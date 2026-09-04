@@ -3,7 +3,7 @@ import hashlib
 from datetime import datetime, timezone
 from enum import Enum
 from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 class TaxScopeEnum(str, Enum):
     FEDERAL = "FEDERAL"
@@ -35,23 +35,10 @@ class AssessmentConfidenceEnum(str, Enum):
     INSUFFICIENT = "INSUFFICIENT"
 
 class TaxCatalogMethodEnum(str, Enum):
-    STATUTORY_DOMESTIC_RATE = "STATUTORY_DOMESTIC_RATE"
-    MULTIYEAR_MEDIAN_EFFECTIVE_RATE = "MULTIYEAR_MEDIAN_EFFECTIVE_RATE"
-    PROFITABLE_YEARS_MEDIAN_RATE = "PROFITABLE_YEARS_MEDIAN_RATE"
-    CASH_TAX_RATE_MEDIAN = "CASH_TAX_RATE_MEDIAN"
-    IMPLIED_OPERATING_TAX_RATE = "IMPLIED_OPERATING_TAX_RATE"
-    NO_TAX_SHIELD_SENSITIVITY = "NO_TAX_SHIELD_SENSITIVITY"
-
-class TaxCandidateCalculationStatusEnum(str, Enum):
-    CALCULATED_USABLE = "CALCULATED_USABLE"
-    CALCULATED_DIAGNOSTIC = "CALCULATED_DIAGNOSTIC"
-    CALCULATED_LOW_EVIDENCE = "CALCULATED_LOW_EVIDENCE"
-    NOT_APPLICABLE_UNUSABLE_OBSERVED_RATE = "NOT_APPLICABLE_UNUSABLE_OBSERVED_RATE"
-    NOT_CALCULATED_SOURCE_NOT_AVAILABLE = "NOT_CALCULATED_SOURCE_NOT_AVAILABLE"
-    NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS = "NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS"
-    NOT_CALCULATED_MISSING_CASH_TAXES_PAID = "NOT_CALCULATED_MISSING_CASH_TAXES_PAID"
-    NOT_APPLICABLE_CROSSES_RATE_REGIMES = "NOT_APPLICABLE_CROSSES_RATE_REGIMES"
-    ZERO_ELIGIBLE_INTEREST_CONFIRMED = "ZERO_ELIGIBLE_INTEREST_CONFIRMED"
+    REPORTED_EFFECTIVE_TAX_RATE = "REPORTED_EFFECTIVE_TAX_RATE"
+    PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE = "PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE"
+    STATUTORY_FEDERAL_RATE = "STATUTORY_FEDERAL_RATE"
+    NO_CURRENT_TAX_BENEFIT_SENSITIVITY = "NO_CURRENT_TAX_BENEFIT_SENSITIVITY"
 
 class CandidateTypeEnum(str, Enum):
     ORDINARY_TAX_POLICY = "ORDINARY_TAX_POLICY"
@@ -62,6 +49,16 @@ class SelectionEligibilityEnum(str, Enum):
     DIAGNOSTIC_ONLY = "DIAGNOSTIC_ONLY"
     NOT_ELIGIBLE = "NOT_ELIGIBLE"
     BLOCKED = "BLOCKED"
+
+class TaxCandidateCalculationStatusEnum(str, Enum):
+    CALCULATED_USABLE = "CALCULATED_USABLE"
+    CALCULATED_DIAGNOSTIC = "CALCULATED_DIAGNOSTIC"
+    CALCULATED_LOW_EVIDENCE = "CALCULATED_LOW_EVIDENCE"
+    NOT_APPLICABLE_UNUSABLE_OBSERVED_RATE = "NOT_APPLICABLE_UNUSABLE_OBSERVED_RATE"
+    NOT_CALCULATED_UNRESOLVED_JURISDICTION = "NOT_CALCULATED_UNRESOLVED_JURISDICTION"
+    NOT_CALCULATED_SOURCE_NOT_AVAILABLE = "NOT_CALCULATED_SOURCE_NOT_AVAILABLE"
+    NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS = "NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS"
+    ZERO_ELIGIBLE_INTEREST_CONFIRMED = "ZERO_ELIGIBLE_INTEREST_CONFIRMED"
 
 class ObservedTaxAnomalyTypeEnum(str, Enum):
     NEGATIVE_PRETAX_INCOME = "NEGATIVE_PRETAX_INCOME"
@@ -122,13 +119,23 @@ class IssuerTaxJurisdictionAvailabilityAssessment(BaseModel):
     assessment_confidence: AssessmentConfidenceEnum = AssessmentConfidenceEnum.INSUFFICIENT
     blocking_reasons: List[str] = Field(default_factory=list)
 
-# Backward compatibility alias
 IssuerTaxJurisdictionAssessment = IssuerTaxJurisdictionAvailabilityAssessment
+
+class CashTaxReconciliation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    observed_cash_tax_rates: List[Dict[str, Any]] = Field(default_factory=list)
+    median_cash_tax_rate: Optional[float] = None
+    coverage: str = "MULTIYEAR_CASH_TAX"
+    limitations: List[str] = Field(default_factory=list)
+    role: str = "RECONCILIATION_ONLY"
+    selection_eligibility: str = "NOT_ELIGIBLE"
 
 class TaxCandidateAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    candidate_method: TaxCatalogMethodEnum
+    method: TaxCatalogMethodEnum
+    candidate_type: CandidateTypeEnum = CandidateTypeEnum.ORDINARY_TAX_POLICY
     candidate_rate: Optional[float] = None
     calculation_status: TaxCandidateCalculationStatusEnum
     source_type: str
@@ -145,7 +152,7 @@ class TaxCandidateAssessment(BaseModel):
 class DiagnosticFcffCandidate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    method: str
+    method: TaxCatalogMethodEnum
     candidate_type: CandidateTypeEnum
     candidate_tax_rate: float
     after_tax_interest_adjustment: float
@@ -169,26 +176,50 @@ class MarginalTaxYearAssessment(BaseModel):
     interest_paid_participates_in_calculation: bool = False
     pretax_income: Optional[float] = None
     income_tax_expense: Optional[float] = None
-    cash_taxes_paid: Optional[float] = None
     observed_rate: Optional[float] = None
-    observed_cash_tax_rate: Optional[float] = None
     observed_tax_rate_status: str = "UNRESOLVED"
     observed_tax_anomaly_type: ObservedTaxAnomalyTypeEnum = ObservedTaxAnomalyTypeEnum.NONE
     economic_tax_anomaly_cause: str = "UNRESOLVED"
     assessment_status: str = "DIAGNOSTIC_EVALUATED"
     debt_and_interest_status: str = "DEBT_STATUS_UNRESOLVED"
-    interest_semantics_status: str = "UNRESOLVED_INTEREST_SEMANTICS"
+    interest_semantics_status: str = "INTEREST_EXPENSE_RECONCILED"
     reported_tax_rate_usable: bool
     realization_status: MarginalTaxShieldRealizationStatusEnum
     period_comparability_status: PeriodComparabilityStatusEnum = PeriodComparabilityStatusEnum.COMPARABLE
-    tax_candidates: Dict[str, TaxCandidateAssessment] = Field(default_factory=dict)
-    diagnostic_fcff_candidates: Dict[str, DiagnosticFcffCandidate] = Field(default_factory=dict)
+    interest_methodology_source_artifact: Optional[str] = None
+    interest_methodology_source_field: Optional[str] = None
+    interest_methodology_source_value: Optional[str] = None
+    interest_methodology_source_hash: Optional[str] = None
+    cash_tax_reconciliation: Optional[CashTaxReconciliation] = None
+    tax_candidates: List[TaxCandidateAssessment] = Field(default_factory=list)
+    diagnostic_fcff_candidates: List[DiagnosticFcffCandidate] = Field(default_factory=list)
     recommended_tax_rate: Optional[float] = None
     recommended_diagnostic_fcff: Optional[float] = None
     tax_policy_recommendation: TaxPolicyRecommendationEnum = TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE
     valuation_eligibility: str = "NOT_AUTHORIZED"
     blocking_reasons: List[str] = Field(default_factory=list)
     diagnostic_notes: List[str] = Field(default_factory=list)
+
+    @field_validator("tax_candidates")
+    @classmethod
+    def validate_unique_tax_candidates(cls, v: List[TaxCandidateAssessment]) -> List[TaxCandidateAssessment]:
+        methods = [c.method for c in v]
+        if len(methods) != len(set(methods)):
+            raise ValueError(f"Duplicate method found in tax_candidates: {methods}")
+        sens_types = [c.candidate_type for c in v if c.candidate_type == CandidateTypeEnum.SENSITIVITY_BOUND]
+        if len(sens_types) > 1:
+            raise ValueError(f"Multiple sensitivities found in tax_candidates: {sens_types}")
+        return v
+
+    @model_validator(mode="after")
+    def validate_fcff_candidates_origin(self) -> "MarginalTaxYearAssessment":
+        tax_methods = {c.method for c in self.tax_candidates}
+        for fcff_cand in self.diagnostic_fcff_candidates:
+            if fcff_cand.method not in tax_methods:
+                raise ValueError(
+                    f"Diagnostic FCFF candidate method '{fcff_cand.method}' has no originating candidate in tax_candidates!"
+                )
+        return self
 
 class MarginalTaxAssessmentSeries(BaseModel):
     model_config = ConfigDict(extra="forbid")

@@ -31,17 +31,21 @@ PHASE2C_EXPECTED_HASHES = {
 FORBIDDEN_TICKERS = {"CRS", "DOCS", "INMD", "LANC", "MEDP"}
 
 UPSTREAM_VERIFIED_BASELINES = {
-    ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "cfo": 1559000000.0, "capex": 7676000000.0, "eligible_int": 388000000.0, "cash_taxes": 532000000.0},
-    ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "cfo": 27537000000.0, "capex": 623000000.0, "eligible_int": 3210000000.0, "cash_taxes": 2589000000.0},
-    ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "cfo": 86073000.0, "capex": 58329000.0, "eligible_int": 4534000.0, "cash_taxes": None},
-    ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "cfo": 79067000.0, "capex": 19789000.0, "eligible_int": 1468000.0, "cash_taxes": 193000.0},
-    ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "cfo": 43229000.0, "capex": 65060000.0, "eligible_int": 0.0, "cash_taxes": 179000.0},
-    ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "cfo": 72495000.0, "capex": 38706000.0, "eligible_int": 112000.0, "cash_taxes": 9000.0},
-    ("DUOL", 2021): {"pretax": -59958000.0, "tax_exp": 177000.0, "cfo": 9170000.0, "capex": 3586000.0, "eligible_int": None, "cash_taxes": 132000.0},
-    ("DUOL", 2022): {"pretax": -58636000.0, "tax_exp": 938000.0, "cfo": 53656000.0, "capex": 5562000.0, "eligible_int": None, "cash_taxes": 615000.0},
-    ("DUOL", 2023): {"pretax": 17777000.0, "tax_exp": 1710000.0, "cfo": 153614000.0, "capex": 3191000.0, "eligible_int": None, "cash_taxes": 2320000.0},
-    ("DUOL", 2024): {"pretax": 102306000.0, "tax_exp": 13732000.0, "cfo": 285513000.0, "capex": 12116000.0, "eligible_int": None, "cash_taxes": 7620000.0},
-    ("DUOL", 2025): {"pretax": 182410000.0, "tax_exp": -231655000.0, "cfo": 387823000.0, "capex": 18096000.0, "eligible_int": None, "cash_taxes": 14357000.0},
+    ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "cfo": 1559000000.0, "capex": 7676000000.0, "eligible_int": 388000000.0, "interest_paid": 323000000.0},
+    ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "cfo": 27537000000.0, "capex": 623000000.0, "eligible_int": 3210000000.0, "interest_paid": 2672000000.0},
+    ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "cfo": 86073000.0, "capex": 58329000.0, "eligible_int": 4534000.0, "interest_paid": 3234000.0},
+    ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "cfo": 79067000.0, "capex": 19789000.0, "eligible_int": 1468000.0, "interest_paid": 875000.0},
+    ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "cfo": 43229000.0, "capex": 65060000.0, "eligible_int": 0.0, "interest_paid": 411000.0},
+    ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "cfo": 72495000.0, "capex": 38706000.0, "eligible_int": 112000.0, "interest_paid": 503000.0},
+}
+
+UPSTREAM_METHODOLOGY_BASELINES = {
+    ("MU", 2023): {"debt_status": "DEBT_STATUS_UNRESOLVED", "interest_semantics": "INTEREST_EXPENSE_RECONCILED", "eligible_int": 388000000.0},
+    ("AVGO", 2025): {"debt_status": "DEBT_PRESENT_INTEREST_REPORTED", "interest_semantics": "INTEREST_EXPENSE_RECONCILED", "eligible_int": 3210000000.0},
+    ("REPX", 2021): {"debt_status": "DEBT_STATUS_UNRESOLVED", "interest_semantics": "INTEREST_EXPENSE_RECONCILED", "eligible_int": 4534000.0},
+    ("IPI", 2021): {"debt_status": "DEBT_PRESENT_INTEREST_REPORTED", "interest_semantics": "INTEREST_EXPENSE_RECONCILED", "eligible_int": 1468000.0},
+    ("IPI", 2023): {"debt_status": "DEBT_STATUS_UNRESOLVED", "interest_semantics": "INTEREST_EXPENSE_RECONCILED", "eligible_int": 0.0},
+    ("IPI", 2024): {"debt_status": "DEBT_STATUS_UNRESOLVED", "interest_semantics": "INTEREST_EXPENSE_RECONCILED", "eligible_int": 112000.0},
 }
 
 def verify_phase2c_hash_mapping(p2c_base_dir: str) -> Dict[str, str]:
@@ -104,7 +108,7 @@ def verify_source_financial_values_reconciliation(
         cfo = m.get("cfo").value if m.get("cfo") else None
         capex = abs(m.get("capex").value) if (m.get("capex") and m.get("capex").value is not None) else None
         int_exp = m.get("interest_expense").value if (m.get("interest_expense") and m.get("interest_expense").value is not None) else None
-        cash_taxes = m.get("cash_taxes_paid").value if (m.get("cash_taxes_paid") and m.get("cash_taxes_paid").value is not None) else None
+        int_paid = m.get("interest_paid").value if (m.get("interest_paid") and m.get("interest_paid").value is not None) else None
 
         if pretax != base["pretax"]:
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} pretax_income: got {pretax}, expected {base['pretax']}.")
@@ -116,11 +120,36 @@ def verify_source_financial_values_reconciliation(
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} capex: upstream={capex}, expected={base['capex']}.")
         if int_exp != base["eligible_int"]:
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} eligible_interest_expense: upstream={int_exp}, expected={base['eligible_int']}.")
-        if cash_taxes != base["cash_taxes"]:
-            raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} cash_taxes_paid: upstream={cash_taxes}, expected={base['cash_taxes']}.")
+        if int_paid != base["interest_paid"]:
+            raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} interest_paid: upstream={int_paid}, expected={base['interest_paid']}.")
 
         if p2c_y.operating_cash_flow is not None and p2c_y.operating_cash_flow != base["cfo"]:
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} p2c operating_cash_flow: got {p2c_y.operating_cash_flow}, expected {base['cfo']}.")
+
+    return "EXACT_MATCH"
+
+def verify_interest_methodology_source_status(
+    ticker: str,
+    target_fys: set,
+    p2c_series: HistoricalFcffSeries,
+) -> str:
+    p2c_by_fy = {y.fiscal_year: y for y in p2c_series.years}
+    for fy in target_fys:
+        key = (ticker, fy)
+        if key not in UPSTREAM_METHODOLOGY_BASELINES:
+            continue
+        expected = UPSTREAM_METHODOLOGY_BASELINES[key]
+        p2c_y = p2c_by_fy.get(fy)
+        if not p2c_y:
+            raise ValueError(f"ERR_P2C_PERIOD_MISSING: {ticker} FY{fy} missing in Phase 2C series.")
+
+        debt_st = p2c_y.debt_and_interest_status.value if hasattr(p2c_y.debt_and_interest_status, "value") else str(p2c_y.debt_and_interest_status)
+        int_sem = p2c_y.interest_semantics_status.value if hasattr(p2c_y.interest_semantics_status, "value") else str(p2c_y.interest_semantics_status)
+
+        if debt_st != expected["debt_status"]:
+            raise ValueError(f"DEBT_STATUS_MISMATCH for {ticker} FY{fy}: got {debt_st}, expected {expected['debt_status']}.")
+        if int_sem != expected["interest_semantics"]:
+            raise ValueError(f"INTEREST_SEMANTICS_MISMATCH for {ticker} FY{fy}: got {int_sem}, expected {expected['interest_semantics']}.")
 
     return "EXACT_MATCH"
 
@@ -194,6 +223,14 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
         )
         print(f"[{ticker}] Pre-flight Gate passed: source_financial_values_reconciliation = {reconcil_status}")
 
+        # PRE-FLIGHT REQUIREMENT 3: Verify interest methodology source status
+        interest_status = verify_interest_methodology_source_status(
+            ticker=ticker,
+            target_fys=target_fys,
+            p2c_series=p2c_series,
+        )
+        print(f"[{ticker}] Pre-flight Gate passed: interest_methodology_source_status = {interest_status}")
+
         # Execute audit
         series_assessment = auditor.audit_series(
             ticker=ticker,
@@ -217,9 +254,7 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
                     "fiscal_year": y.fiscal_year,
                     "pretax_income": y.pretax_income,
                     "income_tax_expense": y.income_tax_expense,
-                    "cash_taxes_paid": y.cash_taxes_paid,
                     "observed_rate": y.observed_rate,
-                    "observed_cash_tax_rate": y.observed_cash_tax_rate,
                     "observed_tax_rate_status": y.observed_tax_rate_status,
                     "observed_tax_anomaly_type": y.observed_tax_anomaly_type.value,
                     "economic_tax_anomaly_cause": y.economic_tax_anomaly_cause,
@@ -230,11 +265,17 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
                     "capex": y.original_capex,
                     "eligible_interest_expense": y.original_eligible_interest_expense,
                     "interest_paid": y.original_interest_paid,
+                    "interest_paid_participates_in_calculation": y.interest_paid_participates_in_calculation,
                     "reported_tax_rate_usable": y.reported_tax_rate_usable,
                     "realization_status": y.realization_status.value,
                     "period_comparability_status": y.period_comparability_status.value,
-                    "tax_candidates": {k: v.model_dump() for k, v in y.tax_candidates.items()},
-                    "diagnostic_fcff_candidates": {k: v.model_dump() for k, v in y.diagnostic_fcff_candidates.items()},
+                    "interest_methodology_source_artifact": y.interest_methodology_source_artifact,
+                    "interest_methodology_source_field": y.interest_methodology_source_field,
+                    "interest_methodology_source_value": y.interest_methodology_source_value,
+                    "interest_methodology_source_hash": y.interest_methodology_source_hash,
+                    "cash_tax_reconciliation": y.cash_tax_reconciliation.model_dump() if y.cash_tax_reconciliation else None,
+                    "tax_candidates": [c.model_dump() for c in y.tax_candidates],
+                    "diagnostic_fcff_candidates": [c.model_dump() for c in y.diagnostic_fcff_candidates],
                     "recommended_tax_rate": y.recommended_tax_rate,
                     "recommended_diagnostic_fcff": y.recommended_diagnostic_fcff,
                     "tax_policy_recommendation": y.tax_policy_recommendation.value,

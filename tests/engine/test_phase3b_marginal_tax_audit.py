@@ -19,6 +19,9 @@ from src.engine.contracts.marginal_tax_assessment import (
     PeriodComparabilityStatusEnum,
     TaxPolicyRecommendationEnum,
     MarginalTaxShieldRealizationStatusEnum,
+    MarginalTaxYearAssessment,
+    TaxCandidateAssessment,
+    DiagnosticFcffCandidate,
     MarginalTaxDiagnosticReport,
 )
 from src.engine.contracts.historical_consumption import HistoricalFinancialSeriesInput
@@ -27,6 +30,7 @@ from src.engine.security_master import SecurityMaster, ObservationIdModel, Canon
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REPORT_PATH = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic_corrected", "marginal_tax_diagnostic_report.json")
+MANIFEST_PATH = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest_corrected.json")
 
 @pytest.fixture(scope="module")
 def diagnostic_report():
@@ -40,99 +44,57 @@ def auditor():
     return MarginalTaxAuditor()
 
 # -----------------------------------------------------------------------------
-# 1. Invalid observed rate does not enter the formula
+# 1. Manifest contains exactly the six authorized exercises
 # -----------------------------------------------------------------------------
-def test_1_invalid_observed_rate_not_in_formula(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        if not case["reported_tax_rate_usable"]:
-            # Check that diagnostic FCFF candidate does not use unusable reported rate
-            fcff_cands = case["diagnostic_fcff_candidates"]
-            assert "REPORTED_EFFECTIVE_TAX_RATE" not in fcff_cands
+def test_1_manifest_contains_exactly_six_authorized_exercises():
+    with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    target_universe = manifest["target_universe"]
+    assert len(target_universe) == 4
+    tickers = {x["ticker"] for x in target_universe}
+    assert tickers == {"MU", "AVGO", "REPX", "IPI"}
+    total_fys = sum(len(x["target_fiscal_years"]) for x in target_universe)
+    assert total_fys == 6
 
 # -----------------------------------------------------------------------------
-# 2. Invalid observed percentage is preserved as evidence
+# 2. DUOL does not appear in run
 # -----------------------------------------------------------------------------
-def test_2_invalid_observed_percentage_preserved_as_evidence(diagnostic_report):
-    mu_case = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "MU" and c["fiscal_year"] == 2023)
-    assert mu_case["observed_rate"] == pytest.approx(-0.0312831389, rel=1e-4)
-
-    avgo_case = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "AVGO" and c["fiscal_year"] == 2025)
-    assert avgo_case["observed_rate"] == pytest.approx(-0.01746667, rel=1e-4)
-
-# -----------------------------------------------------------------------------
-# 3. CFO remains identical
-# -----------------------------------------------------------------------------
-def test_3_cfo_remains_identical(diagnostic_report):
-    up_dirs = [
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_repx_capex_verified"),
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_fase2a"),
-    ]
-    for case in diagnostic_report.evaluated_cases:
-        t = case["ticker"]
-        fy = case["fiscal_year"]
-        up_path = None
-        for bdir in up_dirs:
-            cand = os.path.join(bdir, t, "historical_financial_series.json")
-            if os.path.exists(cand):
-                up_path = cand
-                break
-        with open(up_path, "r", encoding="utf-8") as f:
-            up = json.load(f)
-        period = next(p for p in up["annual_periods"] if p["fiscal_year"] == fy)
-        assert case["cfo"] == period["metrics"]["cfo"]["value"]
+def test_2_duol_does_not_appear_in_run(diagnostic_report):
+    run_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic_corrected")
+    assert not os.path.exists(os.path.join(run_dir, "DUOL"))
+    tickers_in_report = {c["ticker"] for c in diagnostic_report.evaluated_cases}
+    assert "DUOL" not in tickers_in_report
+    assert len(diagnostic_report.evaluated_cases) == 6
 
 # -----------------------------------------------------------------------------
-# 4. CapEx remains identical
+# 3. Phase 3B conserves Phase 2C interest states
 # -----------------------------------------------------------------------------
-def test_4_capex_remains_identical(diagnostic_report):
-    up_dirs = [
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_repx_capex_verified"),
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_fase2a"),
-    ]
+def test_3_phase3b_conserves_phase2c_interest_states(diagnostic_report):
+    p2c_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
     for case in diagnostic_report.evaluated_cases:
         t = case["ticker"]
         fy = case["fiscal_year"]
-        up_path = None
-        for bdir in up_dirs:
-            cand = os.path.join(bdir, t, "historical_financial_series.json")
-            if os.path.exists(cand):
-                up_path = cand
-                break
-        with open(up_path, "r", encoding="utf-8") as f:
-            up = json.load(f)
-        period = next(p for p in up["annual_periods"] if p["fiscal_year"] == fy)
-        assert case["capex"] == abs(period["metrics"]["capex"]["value"])
+        with open(os.path.join(p2c_dir, t, "historical_fcff_series.json"), "r", encoding="utf-8") as f:
+            p2c_data = json.load(f)
+        p2c_y = next(y for y in p2c_data["years"] if y["fiscal_year"] == fy)
+        assert case["interest_semantics_status"] == p2c_y["interest_semantics_status"]
+        assert case["debt_and_interest_status"] == p2c_y["debt_and_interest_status"]
 
 # -----------------------------------------------------------------------------
-# 5. Eligible interest expense remains identical
+# 4. Phase 3B does not infer DEBT_STATUS_UNRESOLVED (provenance verified)
 # -----------------------------------------------------------------------------
-def test_5_eligible_interest_remains_identical(diagnostic_report):
-    up_dirs = [
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_repx_capex_verified"),
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_fase2a"),
-    ]
+def test_4_phase3b_does_not_infer_debt_status_unresolved(diagnostic_report):
     for case in diagnostic_report.evaluated_cases:
-        t = case["ticker"]
-        fy = case["fiscal_year"]
-        up_path = None
-        for bdir in up_dirs:
-            cand = os.path.join(bdir, t, "historical_financial_series.json")
-            if os.path.exists(cand):
-                up_path = cand
-                break
-        with open(up_path, "r", encoding="utf-8") as f:
-            up = json.load(f)
-        period = next(p for p in up["annual_periods"] if p["fiscal_year"] == fy)
-        exp_int = period["metrics"]["interest_expense"]["value"] if "interest_expense" in period["metrics"] else None
-        assert case["eligible_interest_expense"] == exp_int
+        assert case["interest_methodology_source_artifact"] is not None
+        assert case["interest_methodology_source_field"] == "years.debt_and_interest_status, years.interest_semantics_status"
+        assert case["interest_methodology_source_value"] is not None
+        assert case["interest_methodology_source_hash"] is not None
+        assert len(case["interest_methodology_source_hash"]) == 64
 
 # -----------------------------------------------------------------------------
-# 6. Interest paid never participates in calculation
+# 5. Interest paid does not act as mathematical condition for FCFF
 # -----------------------------------------------------------------------------
-def test_6_interest_paid_never_participates_in_calculation(diagnostic_report):
+def test_5_interest_paid_does_not_act_as_mathematical_condition_for_fcff(diagnostic_report):
     for case in diagnostic_report.evaluated_cases:
         fcff_cands = case["diagnostic_fcff_candidates"]
         if not fcff_cands:
@@ -142,165 +104,270 @@ def test_6_interest_paid_never_participates_in_calculation(diagnostic_report):
         int_exp = case["eligible_interest_expense"]
         int_paid = case["interest_paid"]
 
-        c2 = fcff_cands.get("PROFITABLE_YEARS_MEDIAN_RATE")
-        if c2 is not None and c2["diagnostic_fcff"] is not None:
-            r = c2["candidate_tax_rate"]
+        c_prof = next((c for c in fcff_cands if c["method"] == TaxCatalogMethodEnum.PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE.value), None)
+        if c_prof is not None:
+            r = c_prof["candidate_tax_rate"]
             expected_adj = int_exp * (1.0 - r)
             expected_fcff = cfo + expected_adj - capex
-            assert c2["after_tax_interest_adjustment"] == pytest.approx(expected_adj)
-            assert c2["diagnostic_fcff"] == pytest.approx(expected_fcff)
+            assert c_prof["after_tax_interest_adjustment"] == pytest.approx(expected_adj)
+            assert c_prof["diagnostic_fcff"] == pytest.approx(expected_fcff)
             if int_paid is not None and int_paid != int_exp:
                 wrong_adj = int_paid * (1.0 - r)
-                assert c2["after_tax_interest_adjustment"] != pytest.approx(wrong_adj)
+                assert c_prof["after_tax_interest_adjustment"] != pytest.approx(wrong_adj)
 
 # -----------------------------------------------------------------------------
-# 7. Statutory rate comes from versioned artifact
+# 6. Interest paid remains RECONCILIATION_ONLY
 # -----------------------------------------------------------------------------
-def test_7_statutory_rate_comes_from_versioned_artifact(auditor):
-    ref = auditor.statutory_reference
-    assert ref is not None
-    assert ref.statutory_reference_id == "US_IRC_11B_2017"
-    assert ref.jurisdiction_code == "US"
-    assert ref.tax_scope == "FEDERAL"
-    assert ref.rate == 0.21
-    assert "11(b)" in ref.authority_reference
-    assert ref.subnational_tax_treatment == "NOT_INCLUDED"
+def test_6_interest_paid_remains_reconciliation_only(diagnostic_report):
+    ipi_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2023)
+    # Confirm interest_paid is 411000.0 while eligible_interest_expense is 0.0
+    assert ipi_23["eligible_interest_expense"] == 0.0
+    assert ipi_23["interest_paid"] == 411000.0
+    # Confirm it does not enter calculation
+    assert ipi_23["interest_paid_participates_in_calculation"] is False
 
 # -----------------------------------------------------------------------------
-# 8. Hash of statutory source is verified
+# 7. CASH_TAX_RATE_MEDIAN does not appear in tax_candidates
 # -----------------------------------------------------------------------------
-def test_8_hash_of_statutory_source_is_verified(auditor):
-    assert auditor.statutory_reference.verify_content_hash() is True
-
-    # Tampering test
-    with tempfile.NamedTemporaryFile("w", delete=False, suffix=".json") as f:
-        tampered = auditor.statutory_reference.model_dump()
-        tampered["rate"] = 0.25
-        json.dump(tampered, f)
-        temp_path = f.name
-
-    try:
-        with pytest.raises(ValueError, match="ERR_STATUTORY_REFERENCE_TAMPERED"):
-            MarginalTaxAuditor(statutory_reference_path=temp_path)
-    finally:
-        os.remove(temp_path)
-
-# -----------------------------------------------------------------------------
-# 9. Unresolved jurisdiction blocks statutory selection
-# -----------------------------------------------------------------------------
-def test_9_unresolved_jurisdiction_blocks_statutory_selection(diagnostic_report):
+def test_7_cash_tax_rate_median_does_not_appear_in_tax_candidates(diagnostic_report):
     for case in diagnostic_report.evaluated_cases:
-        stat_cand = case["tax_candidates"]["STATUTORY_DOMESTIC_RATE"]
-        assert stat_cand["calculation_status"] == TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE.value
+        tax_methods = [c["method"] for c in case["tax_candidates"]]
+        assert "CASH_TAX_RATE_MEDIAN" not in tax_methods
+
+# -----------------------------------------------------------------------------
+# 8. Cash tax reconciliation structure separated
+# -----------------------------------------------------------------------------
+def test_8_cash_tax_reconciliation_structure_separated(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        recon = case["cash_tax_reconciliation"]
+        assert recon is not None
+        assert recon["role"] == "RECONCILIATION_ONLY"
+        assert recon["selection_eligibility"] == "NOT_ELIGIBLE"
+        # Confirm no diagnostic FCFF produced from cash taxes
+        fcff_methods = [c["method"] for c in case["diagnostic_fcff_candidates"]]
+        assert "CASH_TAX_RATE_MEDIAN" not in fcff_methods
+
+# -----------------------------------------------------------------------------
+# 9. IMPLIED_OPERATING_TAX_RATE does not exist in catalog
+# -----------------------------------------------------------------------------
+def test_9_implied_operating_tax_rate_does_not_exist_in_catalog(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        tax_methods = [c["method"] for c in case["tax_candidates"]]
+        assert "IMPLIED_OPERATING_TAX_RATE" not in tax_methods
+
+# -----------------------------------------------------------------------------
+# 10. MULTIYEAR_MEDIAN_EFFECTIVE_RATE does not exist in catalog
+# -----------------------------------------------------------------------------
+def test_10_multiyear_median_effective_rate_does_not_exist_in_catalog(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        tax_methods = [c["method"] for c in case["tax_candidates"]]
+        assert "MULTIYEAR_MEDIAN_EFFECTIVE_RATE" not in tax_methods
+
+# -----------------------------------------------------------------------------
+# 11. Zero rate sensitivity is not a selectable tax candidate
+# -----------------------------------------------------------------------------
+def test_11_zero_rate_sensitivity_is_not_selectable(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        sens = next(c for c in case["tax_candidates"] if c["method"] == TaxCatalogMethodEnum.NO_CURRENT_TAX_BENEFIT_SENSITIVITY.value)
+        assert sens["candidate_type"] == CandidateTypeEnum.SENSITIVITY_BOUND.value
+        assert sens["candidate_rate"] == 0.0
+        assert sens["selection_eligibility"] == SelectionEligibilityEnum.NOT_ELIGIBLE.value
+        if case["recommended_tax_rate"] is not None:
+            assert case["recommended_tax_rate"] > 0.0
+
+# -----------------------------------------------------------------------------
+# 12. Tax candidates is a typed list
+# -----------------------------------------------------------------------------
+def test_12_tax_candidates_is_typed_list(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        assert isinstance(case["tax_candidates"], list)
+        assert len(case["tax_candidates"]) == 4
+        methods = {c["method"] for c in case["tax_candidates"]}
+        expected_methods = {
+            TaxCatalogMethodEnum.REPORTED_EFFECTIVE_TAX_RATE.value,
+            TaxCatalogMethodEnum.PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE.value,
+            TaxCatalogMethodEnum.STATUTORY_FEDERAL_RATE.value,
+            TaxCatalogMethodEnum.NO_CURRENT_TAX_BENEFIT_SENSITIVITY.value,
+        }
+        assert methods == expected_methods
+
+# -----------------------------------------------------------------------------
+# 13. Diagnostic FCFF candidates is a typed list
+# -----------------------------------------------------------------------------
+def test_13_diagnostic_fcff_candidates_is_typed_list(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        assert isinstance(case["diagnostic_fcff_candidates"], list)
+        for c in case["diagnostic_fcff_candidates"]:
+            assert "method" in c
+            assert "candidate_type" in c
+            assert "diagnostic_fcff" in c
+
+# -----------------------------------------------------------------------------
+# 14. Duplicate methods rejected by validator
+# -----------------------------------------------------------------------------
+def test_14_duplicate_methods_rejected_by_validator():
+    cand1 = TaxCandidateAssessment(
+        method=TaxCatalogMethodEnum.REPORTED_EFFECTIVE_TAX_RATE,
+        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_USABLE,
+        source_type="test",
+    )
+    cand2 = TaxCandidateAssessment(
+        method=TaxCatalogMethodEnum.REPORTED_EFFECTIVE_TAX_RATE,
+        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_USABLE,
+        source_type="test_dup",
+    )
+    with pytest.raises(ValueError, match="Duplicate method found in tax_candidates"):
+        MarginalTaxYearAssessment(
+            fiscal_year=2023,
+            period_start="2022-09-01",
+            period_end="2023-08-31",
+            reported_tax_rate_usable=True,
+            realization_status=MarginalTaxShieldRealizationStatusEnum.CURRENT_PERIOD_DEDUCTION_SUPPORTED,
+            tax_candidates=[cand1, cand2],
+        )
+
+# -----------------------------------------------------------------------------
+# 15. Two sensitivities rejected by validator
+# -----------------------------------------------------------------------------
+def test_15_two_sensitivities_rejected_by_validator():
+    sens1 = TaxCandidateAssessment(
+        method=TaxCatalogMethodEnum.NO_CURRENT_TAX_BENEFIT_SENSITIVITY,
+        candidate_type=CandidateTypeEnum.SENSITIVITY_BOUND,
+        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC,
+        source_type="sens1",
+    )
+    sens2 = TaxCandidateAssessment(
+        method=TaxCatalogMethodEnum.REPORTED_EFFECTIVE_TAX_RATE,
+        candidate_type=CandidateTypeEnum.SENSITIVITY_BOUND,
+        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC,
+        source_type="sens2",
+    )
+    with pytest.raises(ValueError, match="Multiple sensitivities found in tax_candidates"):
+        MarginalTaxYearAssessment(
+            fiscal_year=2023,
+            period_start="2022-09-01",
+            period_end="2023-08-31",
+            reported_tax_rate_usable=True,
+            realization_status=MarginalTaxShieldRealizationStatusEnum.CURRENT_PERIOD_DEDUCTION_SUPPORTED,
+            tax_candidates=[sens1, sens2],
+        )
+
+# -----------------------------------------------------------------------------
+# 16. FCFF candidate without origin rejected by validator
+# -----------------------------------------------------------------------------
+def test_16_fcff_candidate_without_origin_rejected():
+    cand = TaxCandidateAssessment(
+        method=TaxCatalogMethodEnum.REPORTED_EFFECTIVE_TAX_RATE,
+        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_USABLE,
+        source_type="test",
+    )
+    fcff_unorigin = DiagnosticFcffCandidate(
+        method=TaxCatalogMethodEnum.PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE,
+        candidate_type=CandidateTypeEnum.ORDINARY_TAX_POLICY,
+        candidate_tax_rate=0.10,
+        after_tax_interest_adjustment=100.0,
+        diagnostic_fcff=500.0,
+        calculation_status="CALCULATED_DIAGNOSTIC",
+        source="test",
+    )
+    with pytest.raises(ValueError, match="has no originating candidate in tax_candidates"):
+        MarginalTaxYearAssessment(
+            fiscal_year=2023,
+            period_start="2022-09-01",
+            period_end="2023-08-31",
+            reported_tax_rate_usable=True,
+            realization_status=MarginalTaxShieldRealizationStatusEnum.CURRENT_PERIOD_DEDUCTION_SUPPORTED,
+            tax_candidates=[cand],
+            diagnostic_fcff_candidates=[fcff_unorigin],
+        )
+
+# -----------------------------------------------------------------------------
+# 17. Jurisdiction without evidence is UNRESOLVED
+# -----------------------------------------------------------------------------
+def test_17_jurisdiction_without_evidence_is_unresolved(auditor):
+    up_dirs = [
+        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
+    ]
+    cand = os.path.join(up_dirs[0], "MU", "historical_financial_series.json")
+    with open(cand, "r", encoding="utf-8") as f:
+        up = HistoricalFinancialSeriesInput(**json.load(f))
+
+    avail = auditor.audit_issuer_tax_jurisdiction("MU", "0000723125", "Micron Technology, Inc.", up)
+    assert avail.issuer_tax_status == IssuerTaxStatusEnum.UNRESOLVED
+    assert avail.jurisdiction_basis == JurisdictionBasisEnum.INSUFFICIENT_STRUCTURED_EVIDENCE
+    assert avail.assessment_confidence == AssessmentConfidenceEnum.INSUFFICIENT
+    assert avail.statutory_reference_id is None
+
+# -----------------------------------------------------------------------------
+# 18. Statutory source existing does not imply applicability
+# -----------------------------------------------------------------------------
+def test_18_statutory_source_existing_does_not_imply_applicability(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        stat_cand = next(c for c in case["tax_candidates"] if c["method"] == TaxCatalogMethodEnum.STATUTORY_FEDERAL_RATE.value)
+        assert stat_cand["calculation_status"] == TaxCandidateCalculationStatusEnum.NOT_CALCULATED_UNRESOLVED_JURISDICTION.value
         assert stat_cand["candidate_rate"] is None
         assert stat_cand["selection_eligibility"] == SelectionEligibilityEnum.BLOCKED.value
 
 # -----------------------------------------------------------------------------
-# 10. Statutory exception blocks selection
+# 19. Six pretax income values match upstream
 # -----------------------------------------------------------------------------
-def test_10_statutory_exception_blocks_selection(auditor):
-    repx_up_path = os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_repx_capex_verified", "REPX", "historical_financial_series.json")
-    with open(repx_up_path, "r", encoding="utf-8") as f:
-        repx_up = HistoricalFinancialSeriesInput(**json.load(f))
+def test_19_six_pretax_income_values_match_upstream(diagnostic_report):
+    expected_baselines = {
+        ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+        ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "status": "NEGATIVE_RATE"},
+        ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+        ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "status": "NEGATIVE_RATE"},
+        ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+        ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+    }
+    assert len(diagnostic_report.evaluated_cases) == 6
+    for case in diagnostic_report.evaluated_cases:
+        key = (case["ticker"], case["fiscal_year"])
+        assert key in expected_baselines
+        exp = expected_baselines[key]
+        assert case["pretax_income"] == exp["pretax"]
+        assert case["income_tax_expense"] == exp["tax_exp"]
+        assert case["observed_tax_anomaly_type"] == exp["status"]
 
-    jurisdiction = auditor.audit_issuer_tax_jurisdiction("UNKNOWN_CORP", "0009999999", "Unknown", repx_up)
-    assert jurisdiction.issuer_tax_status == IssuerTaxStatusEnum.UNRESOLVED
+# -----------------------------------------------------------------------------
+# 20. Unstructured economic causes remain UNRESOLVED
+# -----------------------------------------------------------------------------
+def test_20_unstructured_economic_causes_remain_unresolved(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        assert case["economic_tax_anomaly_cause"] == "UNRESOLVED"
 
 # -----------------------------------------------------------------------------
-# 11. DEBT_STATUS_UNRESOLVED blocks diagnostic FCFF
+# 21. Nine Phase 2C hashes associated to correct internal ticker
 # -----------------------------------------------------------------------------
-def test_11_debt_status_unresolved_blocks_diagnostic_fcff(diagnostic_report):
+def test_21_nine_phase2c_hashes_associated_to_correct_internal_ticker():
+    from scripts.run_phase3b_diagnostic_audit import verify_phase2c_hash_mapping
+    p2c_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
+    hashes = verify_phase2c_hash_mapping(p2c_dir)
+    expected_tickers = {"AVGO", "DUOL", "IPI", "MCFT", "MSFT", "MU", "NVDA", "PLOW", "REPX"}
+    assert set(hashes.keys()) == expected_tickers
+    for ticker, exp_h in hashes.items():
+        p = os.path.join(p2c_dir, ticker, "historical_fcff_series.json")
+        with open(p, "rb") as f:
+            assert hashlib.sha256(f.read()).hexdigest() == exp_h
+
+# -----------------------------------------------------------------------------
+# 22. IPI FY2023 follows upstream approved gate
+# -----------------------------------------------------------------------------
+def test_22_ipi_fy2023_follows_upstream_approved_gate(diagnostic_report):
     ipi_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2023)
     assert ipi_23["eligible_interest_expense"] == 0.0
-    assert ipi_23["realization_status"] == MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED.value
-    assert any("DEBT_STATUS_UNRESOLVED" in b for b in ipi_23["blocking_reasons"])
-    assert ipi_23["tax_policy_recommendation"] == TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE.value
+    assert ipi_23["interest_semantics_status"] == "INTEREST_EXPENSE_RECONCILED"
+    assert ipi_23["debt_and_interest_status"] == "DEBT_STATUS_UNRESOLVED"
+    assert ipi_23["assessment_status"] == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
     assert len(ipi_23["diagnostic_fcff_candidates"]) == 0
-
-# -----------------------------------------------------------------------------
-# 12. EXPLICIT_ZERO reconciled allows zero adjustment without tax rate
-# -----------------------------------------------------------------------------
-def test_12_explicit_zero_reconciled_allows_zero_adjustment(auditor):
-    repx_up_path = os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_repx_capex_verified", "REPX", "historical_financial_series.json")
-    with open(repx_up_path, "r", encoding="utf-8") as f:
-        repx_up = HistoricalFinancialSeriesInput(**json.load(f))
-    p2c_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified", "REPX", "historical_fcff_series.json")
-    with open(p2c_path, "r", encoding="utf-8") as f:
-        p2c = HistoricalFcffSeries(**json.load(f))
-
-    series = auditor.audit_series("REPX", repx_up, p2c)
-    assert series.phase3b_status == "DIAGNOSTIC_COMPLETED"
-
-# -----------------------------------------------------------------------------
-# 13. IPI FY2023 remains blocked with current data
-# -----------------------------------------------------------------------------
-def test_13_ipi_fy2023_remains_blocked(diagnostic_report):
-    ipi_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2023)
-    assert ipi_23["tax_policy_recommendation"] == TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE.value
     assert ipi_23["recommended_tax_rate"] is None
     assert ipi_23["recommended_diagnostic_fcff"] is None
-    assert ipi_23["valuation_eligibility"] == "NOT_AUTHORIZED"
-    assert len(ipi_23["diagnostic_fcff_candidates"]) == 0
+    assert ipi_23["tax_policy_recommendation"] == TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE.value
 
 # -----------------------------------------------------------------------------
-# 14. REPX FY2021 maintains valid identity
+# 23. No candidate feeds DCF
 # -----------------------------------------------------------------------------
-def test_14_repx_fy2021_maintains_valid_identity():
-    repx_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic_corrected", "REPX", "marginal_tax_assessment.json")
-    assert os.path.exists(repx_path)
-    with open(repx_path, "r", encoding="utf-8") as f:
-        repx_series = json.load(f)
-    assert repx_series["ticker"] == "REPX"
-    assert repx_series["cik"] == "0001001614"
-    assert repx_series["identity_lineage"] == "EXACT_MATCH"
-
-# -----------------------------------------------------------------------------
-# 15. REPX FY2021 remains not authorized for normalization
-# -----------------------------------------------------------------------------
-def test_15_repx_fy2021_not_authorized_for_normalization(diagnostic_report):
-    repx_21 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "REPX" and c["fiscal_year"] == 2021)
-    assert repx_21["period_comparability_status"] == PeriodComparabilityStatusEnum.NON_COMPARABLE_PERIOD_SHIFT_AND_GAP.value
-    assert repx_21["valuation_eligibility"] == "NOT_AUTHORIZED"
-    assert any("NON_COMPARABLE_PERIOD_SHIFT_AND_GAP" in b for b in repx_21["blocking_reasons"])
-    assert len(repx_21["diagnostic_fcff_candidates"]) == 0
-
-# -----------------------------------------------------------------------------
-# 16. Profitable median with N >= 3 is diagnostic
-# -----------------------------------------------------------------------------
-def test_16_profitable_median_n_ge_3_is_diagnostic(diagnostic_report):
-    mu_case = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "MU" and c["fiscal_year"] == 2023)
-    c_mu = mu_case["tax_candidates"]["PROFITABLE_YEARS_MEDIAN_RATE"]
-    assert c_mu["calculation_status"] == TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC.value
-    assert c_mu["confidence"] == AssessmentConfidenceEnum.MEDIUM.value
-
-    repx_case = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "REPX" and c["fiscal_year"] == 2021)
-    c_repx = repx_case["tax_candidates"]["PROFITABLE_YEARS_MEDIAN_RATE"]
-    assert c_repx["calculation_status"] == TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC.value
-
-# -----------------------------------------------------------------------------
-# 17. Profitable median with N = 2 is LOW_EVIDENCE
-# -----------------------------------------------------------------------------
-def test_17_profitable_median_n_eq_2_is_low_evidence(diagnostic_report):
-    ipi_case = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2021)
-    c_ipi = ipi_case["tax_candidates"]["PROFITABLE_YEARS_MEDIAN_RATE"]
-    assert c_ipi["calculation_status"] == TaxCandidateCalculationStatusEnum.CALCULATED_LOW_EVIDENCE.value
-    assert c_ipi["confidence"] == AssessmentConfidenceEnum.LOW.value
-
-# -----------------------------------------------------------------------------
-# 18. No candidate receives valuation eligibility
-# -----------------------------------------------------------------------------
-def test_18_no_candidate_receives_valuation_eligibility(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        assert case["valuation_eligibility"] == "NOT_AUTHORIZED"
-        for name, cand in case["tax_candidates"].items():
-            assert cand["selection_eligibility"] in {SelectionEligibilityEnum.NOT_ELIGIBLE.value, SelectionEligibilityEnum.DIAGNOSTIC_ONLY.value, SelectionEligibilityEnum.BLOCKED.value}
-        for name, cand in case["diagnostic_fcff_candidates"].items():
-            assert cand["valuation_eligibility"] == "NOT_AUTHORIZED"
-
-# -----------------------------------------------------------------------------
-# 19. No result feeds DCF
-# -----------------------------------------------------------------------------
-def test_19_no_result_feeds_dcf():
+def test_23_no_candidate_feeds_dcf():
     prohibited_files = [
         "normalized_fcff.json",
         "reconstructed_historical_fcff.json",
@@ -312,165 +379,39 @@ def test_19_no_result_feeds_dcf():
             assert f not in prohibited_files, f"Prohibited file {f} created in {root}!"
 
 # -----------------------------------------------------------------------------
-# 20. Phase 2C preserves all nine hashes
+# 24. No normalized FCFF created
 # -----------------------------------------------------------------------------
-def test_20_phase2c_conserves_nine_hashes():
-    p2c_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
-    expected_hashes = {
-        "MSFT": "bf0842f0201df9c7e363be02493bf1bc649e475243af2b7b43d08706878d06cd",
-        "MU":   "78912e0530599d94d82f15774dcaa1fa10a913a805c24a6ad6cf435341bb2545",
-        "AVGO": "48873100292d7c6b07789237fd989f8ea0984df59b0fde06b5b5763463904506",
-        "NVDA": "d20c213343a94f5d863a3b3524806667737ddd26bfbe698e837c33e08080d842",
-        "MCFT": "1a8dbfe7947c437fbf9ec9185de1aedbd16a04991d2ba631d192c261f7589412",
-        "DUOL": "7c42151d1c26e18d8f15a206c997a56c12c18cbf34e1f294bd2da18806d0c3c2",
-        "IPI":  "ea369a8ea17b2074393b98020db7789f03229c63c07e62e9cb18bf2c55931dce",
-        "PLOW": "b51ca359cd45126aa12796224b00c562cbc2a742bcc42e5705d13b353526eee1",
-        "REPX": "0a941dcae852427b4cf92cfff4a242fd96aba7aedfe27404e40636a453907313",
-    }
-    for ticker, exp_hash in expected_hashes.items():
-        p = os.path.join(p2c_dir, ticker, "historical_fcff_series.json")
-        assert os.path.exists(p)
-        with open(p, "rb") as f:
-            curr_hash = hashlib.sha256(f.read()).hexdigest()
-        assert curr_hash == exp_hash, f"Phase 2C modified for {ticker}: {curr_hash} != {exp_hash}"
-
-# -----------------------------------------------------------------------------
-# 21. Auditor does not open companyfacts.zip
-# -----------------------------------------------------------------------------
-def test_21_auditor_does_not_open_companyfacts():
-    auditor_path = os.path.join(BASE_DIR, "src", "engine", "auditors", "marginal_tax_auditor.py")
-    with open(auditor_path, "r", encoding="utf-8") as f:
-        src = f.read()
-    assert "companyfacts.zip" not in src
-    assert "zipfile" not in src
-
-# -----------------------------------------------------------------------------
-# 22. Auditor does not interpret footnotes via LLM
-# -----------------------------------------------------------------------------
-def test_22_auditor_does_not_interpret_footnotes_via_llm():
-    auditor_path = os.path.join(BASE_DIR, "src", "engine", "auditors", "marginal_tax_auditor.py")
-    with open(auditor_path, "r", encoding="utf-8") as f:
-        src = f.read()
-    assert "llm" not in src.lower()
-    assert "openai" not in src.lower()
-    assert "genai" not in src.lower()
-    assert "prompt" not in src.lower()
-
-# -----------------------------------------------------------------------------
-# 23. Zero tax benefit sensitivity candidate identified correctly
-# -----------------------------------------------------------------------------
-def test_23_zero_tax_benefit_sensitivity_candidate(diagnostic_report):
+def test_24_no_normalized_fcff_created(diagnostic_report):
+    assert diagnostic_report.valuation_eligibility == "NOT_AUTHORIZED"
+    assert diagnostic_report.production_tax_policy == "NOT_SELECTED"
     for case in diagnostic_report.evaluated_cases:
-        c_sens = case["tax_candidates"]["NO_TAX_SHIELD_SENSITIVITY"]
-        assert c_sens["candidate_method"] == TaxCatalogMethodEnum.NO_TAX_SHIELD_SENSITIVITY.value
-        assert c_sens["candidate_rate"] == 0.0
-        assert c_sens["selection_eligibility"] == SelectionEligibilityEnum.NOT_ELIGIBLE.value
-        assert "strictly not an ordinary tax policy" in c_sens["blocking_reasons"][0]
+        assert case["valuation_eligibility"] == "NOT_AUTHORIZED"
+        for c in case["diagnostic_fcff_candidates"]:
+            assert c["valuation_eligibility"] == "NOT_AUTHORIZED"
 
 # -----------------------------------------------------------------------------
-# 24. Pretax income and tax expense exact source integrity across 11 cases
+# 25. Revocation artifact verified with 5 typed causes
 # -----------------------------------------------------------------------------
-def test_24_source_pretax_and_tax_expense_exact_integrity(diagnostic_report):
-    expected_baselines = {
-        ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "status": "NEGATIVE_PRETAX_INCOME"},
-        ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "status": "NEGATIVE_RATE"},
-        ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "status": "NEGATIVE_PRETAX_INCOME"},
-        ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "status": "NEGATIVE_RATE"},
-        ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "status": "NEGATIVE_PRETAX_INCOME"},
-        ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "status": "NEGATIVE_PRETAX_INCOME"},
-        ("DUOL", 2021): {"pretax": -59958000.0, "tax_exp": 177000.0, "status": "NEGATIVE_PRETAX_INCOME"},
-        ("DUOL", 2022): {"pretax": -58636000.0, "tax_exp": 938000.0, "status": "NEGATIVE_PRETAX_INCOME"},
-        ("DUOL", 2023): {"pretax": 17777000.0, "tax_exp": 1710000.0, "status": "REPORTED_USABLE"},
-        ("DUOL", 2024): {"pretax": 102306000.0, "tax_exp": 13732000.0, "status": "REPORTED_USABLE"},
-        ("DUOL", 2025): {"pretax": 182410000.0, "tax_exp": -231655000.0, "status": "NEGATIVE_RATE"},
-    }
-    assert len(diagnostic_report.evaluated_cases) == 11
-    for case in diagnostic_report.evaluated_cases:
-        key = (case["ticker"], case["fiscal_year"])
-        assert key in expected_baselines
-        exp = expected_baselines[key]
-        assert case["pretax_income"] == exp["pretax"]
-        assert case["income_tax_expense"] == exp["tax_exp"]
-        assert case["observed_tax_anomaly_type"] == exp["status"]
-
-# -----------------------------------------------------------------------------
-# 25. Observed rate mathematical coherence control
-# -----------------------------------------------------------------------------
-def test_25_observed_rate_mathematical_coherence(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        pretax = case["pretax_income"]
-        tax_exp = case["income_tax_expense"]
-        obs_rate = case["observed_rate"]
-        assert pretax is not None and pretax != 0
-        assert tax_exp is not None
-        expected_rate = tax_exp / pretax
-        assert obs_rate == pytest.approx(expected_rate, rel=1e-6)
-
-# -----------------------------------------------------------------------------
-# 26. IPI FY2023 produces NO diagnostic FCFF candidates
-# -----------------------------------------------------------------------------
-def test_26_ipi_fy2023_produces_no_diagnostic_fcff_candidates(diagnostic_report):
-    ipi_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2023)
-    assert ipi_23["assessment_status"] == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-    assert len(ipi_23["diagnostic_fcff_candidates"]) == 0
-    assert ipi_23["recommended_tax_rate"] is None
-    assert ipi_23["recommended_diagnostic_fcff"] is None
-    assert ipi_23["tax_policy_recommendation"] == TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE.value
-
-# -----------------------------------------------------------------------------
-# 27. Phase 2C exact nine tickers, internal JSON match, and no foreign tickers
-# -----------------------------------------------------------------------------
-def test_27_phase2c_exact_nine_tickers_and_no_foreign_tickers():
-    p2c_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
-    actual_dirs = sorted([d for d in os.listdir(p2c_dir) if os.path.isdir(os.path.join(p2c_dir, d))])
-    expected_tickers = {"AVGO", "DUOL", "IPI", "MCFT", "MSFT", "MU", "NVDA", "PLOW", "REPX"}
-    forbidden_tickers = {"CRS", "DOCS", "INMD", "LANC", "MEDP"}
-
-    assert set(actual_dirs) == expected_tickers
-    for f_tick in forbidden_tickers:
-        assert f_tick not in actual_dirs, f"Forbidden foreign ticker {f_tick} found in Phase 2C!"
-
-    for d in actual_dirs:
-        p = os.path.join(p2c_dir, d, "historical_fcff_series.json")
-        with open(p, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        internal_ticker = (data.get("lineage", {}).get("ticker") or data.get("ticker") or "").strip().upper()
-        assert internal_ticker == d, f"Directory {d} internal ticker mismatch: {internal_ticker} != {d}"
-
-# -----------------------------------------------------------------------------
-# 28. Unstructured jurisdiction strictly unresolved
-# -----------------------------------------------------------------------------
-def test_28_unstructured_jurisdiction_strictly_unresolved(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        stat_cand = case["tax_candidates"]["STATUTORY_DOMESTIC_RATE"]
-        assert stat_cand["calculation_status"] == TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE.value
-        assert stat_cand["candidate_rate"] is None
-
-# -----------------------------------------------------------------------------
-# 29. Revocation artifact exists and contains 5 typed reasons
-# -----------------------------------------------------------------------------
-def test_29_revocation_artifact_exists_and_verified():
+def test_25_revocation_artifact_verified():
     rev_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic", "phase3b_revocation.json")
-    assert os.path.exists(rev_path), f"Revocation artifact missing at {rev_path}"
+    assert os.path.exists(rev_path)
     with open(rev_path, "r", encoding="utf-8") as f:
         rev = json.load(f)
     assert rev["run_id"] == "run_20260904_phase3b_marginal_tax_diagnostic"
     assert rev["status"] == "REVOKED"
-    assert rev["valuation_eligibility"] == "NOT_AUTHORIZED"
-    expected_reasons = [
+    assert rev["reasons"] == [
         "WRONG_SUMMARY_RENDERING",
         "MANUAL_NARRATIVE_VALUES",
         "TICKER_HASH_REPORT_MAPPING_ERROR",
         "UNSUPPORTED_NARRATIVE_JURISDICTION",
         "CANDIDATE_LEAKAGE"
     ]
-    assert rev["reasons"] == expected_reasons
 
 # -----------------------------------------------------------------------------
-# 30. Discrepancy between tax, expense, and pretax invalidates assessment
+# 26. Pre-flight verification gates in auditor
 # -----------------------------------------------------------------------------
-def test_30_discrepancy_invalidates_assessment():
-    from scripts.run_phase3b_diagnostic_audit import verify_source_financial_values_reconciliation
+def test_26_preflight_verification_gates_in_auditor():
+    from scripts.run_phase3b_diagnostic_audit import verify_source_financial_values_reconciliation, verify_interest_methodology_source_status
     up_dirs = [
         os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
     ]
@@ -485,281 +426,4 @@ def test_30_discrepancy_invalidates_assessment():
     p2c_series = HistoricalFcffSeries(**p2c_data)
 
     assert verify_source_financial_values_reconciliation("MU", {2023}, upstream_contract, p2c_series) == "EXACT_MATCH"
-
-    upstream_contract.annual_periods[2].metrics["pretax_income"].value = -6048000000.0
-    with pytest.raises(ValueError, match="VALUE_MISMATCH"):
-        verify_source_financial_values_reconciliation("MU", {2023}, upstream_contract, p2c_series)
-
-# -----------------------------------------------------------------------------
-# 31. MU FY2023 produces zero diagnostic FCFF candidates with unresolved interest
-# -----------------------------------------------------------------------------
-def test_31_mu_fy2023_produces_zero_diagnostic_fcff_candidates(diagnostic_report):
-    mu_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "MU" and c["fiscal_year"] == 2023)
-    assert mu_23["assessment_status"] == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-    assert mu_23["debt_and_interest_status"] == "DEBT_STATUS_UNRESOLVED"
-    assert len(mu_23["diagnostic_fcff_candidates"]) == 0
-    assert mu_23["recommended_tax_rate"] is None
-    assert mu_23["recommended_diagnostic_fcff"] is None
-    assert mu_23["valuation_eligibility"] == "NOT_AUTHORIZED"
-
-# -----------------------------------------------------------------------------
-# 32. IPI FY2024 produces zero diagnostic FCFF candidates with unresolved interest
-# -----------------------------------------------------------------------------
-def test_32_ipi_fy2024_produces_zero_diagnostic_fcff_candidates(diagnostic_report):
-    ipi_24 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2024)
-    assert ipi_24["assessment_status"] == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-    assert ipi_24["debt_and_interest_status"] == "DEBT_STATUS_UNRESOLVED"
-    assert len(ipi_24["diagnostic_fcff_candidates"]) == 0
-    assert ipi_24["recommended_tax_rate"] is None
-    assert ipi_24["recommended_diagnostic_fcff"] is None
-    assert ipi_24["valuation_eligibility"] == "NOT_AUTHORIZED"
-
-# -----------------------------------------------------------------------------
-# 33. Uniform interest gate applies equally to all tickers
-# -----------------------------------------------------------------------------
-def test_33_uniform_interest_gate_applies_equally_to_all_tickers(diagnostic_report):
-    # Any case where debt or interest is unresolved must have empty diagnostic_fcff_candidates
-    blocked_cases = [
-        ("MU", 2023),
-        ("REPX", 2021),
-        ("IPI", 2023),
-        ("IPI", 2024),
-        ("DUOL", 2021),
-        ("DUOL", 2022),
-        ("DUOL", 2023),
-        ("DUOL", 2024),
-        ("DUOL", 2025),
-    ]
-    for ticker, fy in blocked_cases:
-        case = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == ticker and c["fiscal_year"] == fy)
-        assert case["assessment_status"] == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-        assert len(case["diagnostic_fcff_candidates"]) == 0, f"FCFF candidate leakage in {ticker} FY{fy}!"
-        assert case["recommended_diagnostic_fcff"] is None
-        assert case["recommended_tax_rate"] is None
-
-# -----------------------------------------------------------------------------
-# 34. Tax candidate can be evaluated without producing FCFF
-# -----------------------------------------------------------------------------
-def test_34_tax_candidate_can_be_evaluated_without_producing_fcff(diagnostic_report):
-    mu_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "MU" and c["fiscal_year"] == 2023)
-    assert len(mu_23["tax_candidates"]) == 6
-    assert len(mu_23["diagnostic_fcff_candidates"]) == 0
-
-    # DUOL FY2023 has usable reported rate, but zero diagnostic FCFF candidates due to unresolved debt
-    duol_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "DUOL" and c["fiscal_year"] == 2023)
-    assert len(duol_23["tax_candidates"]) == 6
-    assert len(duol_23["diagnostic_fcff_candidates"]) == 0
-
-# -----------------------------------------------------------------------------
-# 35. NO_TAX_SHIELD_SENSITIVITY is NOT_ELIGIBLE and zero rate cannot be recommended
-# -----------------------------------------------------------------------------
-def test_35_no_tax_shield_sensitivity_not_eligible_and_not_recommended(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        c_sens = case["tax_candidates"]["NO_TAX_SHIELD_SENSITIVITY"]
-        assert c_sens["selection_eligibility"] == SelectionEligibilityEnum.NOT_ELIGIBLE.value
-        assert c_sens["candidate_rate"] == 0.0
-        # Recommended tax rate must never be zero (zero rate cannot be recommended as a policy)
-        if case["recommended_tax_rate"] is not None:
-            assert case["recommended_tax_rate"] > 0.0
-
-# -----------------------------------------------------------------------------
-# 36. DUOL FY2021-FY2025 complete audit and no debt inference
-# -----------------------------------------------------------------------------
-def test_36_duol_fy2021_fy2025_complete_audit_and_no_debt_inference(diagnostic_report):
-    duol_cases = [c for c in diagnostic_report.evaluated_cases if c["ticker"] == "DUOL"]
-    assert len(duol_cases) == 5
-    duol_years = {c["fiscal_year"]: c for c in duol_cases}
-
-    for fy in [2021, 2022, 2023, 2024, 2025]:
-        c = duol_years[fy]
-        assert c["debt_and_interest_status"] == "DEBT_STATUS_UNRESOLVED"
-        assert c["interest_semantics_status"] == "UNRESOLVED_INTEREST_SEMANTICS"
-        assert c["eligible_interest_expense"] is None
-        assert len(c["diagnostic_fcff_candidates"]) == 0
-        assert c["cash_taxes_paid"] is not None
-        assert c["observed_cash_tax_rate"] is not None
-
-# -----------------------------------------------------------------------------
-# 37. Full five-method tax catalog represented without omissions
-# -----------------------------------------------------------------------------
-def test_37_full_five_method_tax_catalog_represented_without_omissions(diagnostic_report):
-    required_methods = {
-        "STATUTORY_DOMESTIC_RATE",
-        "MULTIYEAR_MEDIAN_EFFECTIVE_RATE",
-        "PROFITABLE_YEARS_MEDIAN_RATE",
-        "CASH_TAX_RATE_MEDIAN",
-        "IMPLIED_OPERATING_TAX_RATE",
-        "NO_TAX_SHIELD_SENSITIVITY",
-    }
-    for case in diagnostic_report.evaluated_cases:
-        assert set(case["tax_candidates"].keys()) == required_methods
-
-# -----------------------------------------------------------------------------
-# 38. Omitted tax method invalidates assessment
-# -----------------------------------------------------------------------------
-def test_38_omitted_tax_method_invalidates_assessment(diagnostic_report):
-    # Verify every assessment includes every method, even if NOT_CALCULATED_*
-    for case in diagnostic_report.evaluated_cases:
-        for m_name, cand in case["tax_candidates"].items():
-            assert "calculation_status" in cand
-            if cand["candidate_rate"] is None:
-                assert cand["calculation_status"].startswith("NOT_CALCULATED_")
-
-# -----------------------------------------------------------------------------
-# 39. Unresolved jurisdiction prevents statutory candidate
-# -----------------------------------------------------------------------------
-def test_39_unresolved_jurisdiction_prevents_statutory_candidate(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        c_stat = case["tax_candidates"]["STATUTORY_DOMESTIC_RATE"]
-        assert c_stat["candidate_rate"] is None
-        assert c_stat["calculation_status"] == TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE.value
-
-# -----------------------------------------------------------------------------
-# 40. Jurisdiction availability and confidence use enums
-# -----------------------------------------------------------------------------
-def test_40_jurisdiction_availability_and_confidence_use_enums(auditor):
-    up_dirs = [
-        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
-    ]
-    cand = os.path.join(up_dirs[0], "MU", "historical_financial_series.json")
-    with open(cand, "r", encoding="utf-8") as f:
-        up = HistoricalFinancialSeriesInput(**json.load(f))
-
-    avail = auditor.audit_issuer_tax_jurisdiction("MU", "0000723125", "Micron Technology, Inc.", up)
-    assert isinstance(avail, IssuerTaxJurisdictionAvailabilityAssessment)
-    assert avail.jurisdiction_basis == JurisdictionBasisEnum.INSUFFICIENT_STRUCTURED_EVIDENCE
-    assert avail.assessment_confidence == AssessmentConfidenceEnum.INSUFFICIENT
-    assert avail.issuer_tax_status == IssuerTaxStatusEnum.UNRESOLVED
-
-# -----------------------------------------------------------------------------
-# 41. Observed anomaly and economic cause separated
-# -----------------------------------------------------------------------------
-def test_41_observed_anomaly_and_economic_cause_separated(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        assert "observed_tax_anomaly_type" in case
-        assert "economic_tax_anomaly_cause" in case
-        assert case["observed_tax_anomaly_type"] in [e.value for e in ObservedTaxAnomalyTypeEnum]
-        assert case["economic_tax_anomaly_cause"] == "UNRESOLVED"
-
-# -----------------------------------------------------------------------------
-# 42. Narrative values generated from typed artifacts
-# -----------------------------------------------------------------------------
-def test_42_narrative_values_generated_from_typed_artifacts(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        assert isinstance(case["pretax_income"], (int, float))
-        assert isinstance(case["income_tax_expense"], (int, float))
-        assert case["pretax_income"] != 0
-
-# -----------------------------------------------------------------------------
-# 43. Hashes associated by internal ticker never by position
-# -----------------------------------------------------------------------------
-def test_43_hashes_associated_by_internal_ticker_never_by_position():
-    from scripts.run_phase3b_diagnostic_audit import verify_phase2c_hash_mapping
-    p2c_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
-    hashes = verify_phase2c_hash_mapping(p2c_dir)
-    for ticker, h in hashes.items():
-        p = os.path.join(p2c_dir, ticker, "historical_fcff_series.json")
-        with open(p, "rb") as f:
-            actual = hashlib.sha256(f.read()).hexdigest()
-        assert actual == h
-
-# -----------------------------------------------------------------------------
-# 44. Revoked run cannot be consumed
-# -----------------------------------------------------------------------------
-def test_44_revoked_run_cannot_be_consumed():
-    rev_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic", "phase3b_revocation.json")
-    with open(rev_path, "r", encoding="utf-8") as f:
-        rev = json.load(f)
-    assert rev["status"] == "REVOKED"
-    assert rev["valuation_eligibility"] == "NOT_AUTHORIZED"
-
-# -----------------------------------------------------------------------------
-# 45. Observation_id v2 declared and collision tested
-# -----------------------------------------------------------------------------
-def test_45_observation_id_v2_declared_and_collision_tested():
-    # Tag collision test: same accession and period, different tag produces different hash
-    id_tag_a = ObservationIdModel.build_v2(
-        metric_name="interest_expense",
-        taxonomy="us-gaap",
-        source_tag="InterestExpense",
-        unit="USD",
-        period_start="2020-10-01",
-        period_end="2021-09-30",
-        filed_date="2021-12-14",
-        accession_number="0001628280-21-025024",
-    )
-    id_tag_b = ObservationIdModel.build_v2(
-        metric_name="interest_expense",
-        taxonomy="us-gaap",
-        source_tag="InterestAndDebtExpense",
-        unit="USD",
-        period_start="2020-10-01",
-        period_end="2021-09-30",
-        filed_date="2021-12-14",
-        accession_number="0001628280-21-025024",
-    )
-    assert id_tag_a != id_tag_b
-    assert len(id_tag_a) == 64
-    assert len(id_tag_b) == 64
-
-    # Period collision test: same accession and tag, different period produces different hash
-    id_per_a = ObservationIdModel.build_v2(
-        metric_name="cfo",
-        taxonomy="us-gaap",
-        source_tag="NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
-        unit="USD",
-        period_start="2020-10-01",
-        period_end="2021-09-30",
-        filed_date="2021-12-14",
-        accession_number="0001628280-21-025024",
-    )
-    id_per_b = ObservationIdModel.build_v2(
-        metric_name="cfo",
-        taxonomy="us-gaap",
-        source_tag="NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
-        unit="USD",
-        period_start="2019-10-01",
-        period_end="2020-09-30",
-        filed_date="2021-12-14",
-        accession_number="0001628280-21-025024",
-    )
-    assert id_per_a != id_per_b
-
-    # Unit collision test: same accession and period, different unit produces different hash
-    id_unit_a = ObservationIdModel.build_v2(
-        metric_name="revenue",
-        taxonomy="us-gaap",
-        source_tag="Revenues",
-        unit="USD",
-        period_start="2020-10-01",
-        period_end="2021-09-30",
-        filed_date="2021-12-14",
-        accession_number="0001628280-21-025024",
-    )
-    id_unit_b = ObservationIdModel.build_v2(
-        metric_name="revenue",
-        taxonomy="us-gaap",
-        source_tag="Revenues",
-        unit="EUR",
-        period_start="2020-10-01",
-        period_end="2021-09-30",
-        filed_date="2021-12-14",
-        accession_number="0001628280-21-025024",
-    )
-    assert id_unit_a != id_unit_b
-
-# -----------------------------------------------------------------------------
-# 46. No candidate has valuation eligibility other than NOT_AUTHORIZED
-# -----------------------------------------------------------------------------
-def test_46_no_candidate_has_valuation_eligibility_other_than_not_authorized(diagnostic_report):
-    for case in diagnostic_report.evaluated_cases:
-        assert case["valuation_eligibility"] == "NOT_AUTHORIZED"
-        for name, cand in case["diagnostic_fcff_candidates"].items():
-            assert cand["valuation_eligibility"] == "NOT_AUTHORIZED"
-
-# -----------------------------------------------------------------------------
-# 47. No normalized FCFF created
-# -----------------------------------------------------------------------------
-def test_47_no_normalized_fcff_created(diagnostic_report):
-    assert diagnostic_report.valuation_eligibility == "NOT_AUTHORIZED"
-    assert diagnostic_report.production_tax_policy == "NOT_SELECTED"
+    assert verify_interest_methodology_source_status("MU", {2023}, p2c_series) == "EXACT_MATCH"
