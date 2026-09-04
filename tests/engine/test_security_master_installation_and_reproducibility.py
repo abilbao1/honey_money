@@ -2,6 +2,7 @@ import os
 import json
 import tempfile
 import pytest
+from typing import Optional
 from pydantic import BaseModel, Field
 
 from src.engine.security_master import SecurityMaster
@@ -154,6 +155,8 @@ class SecurityMasterRequirementModel(BaseModel):
     source_reference: str
     source_raw_hash: str
     snapshot_hash: str
+    filesystem_sha256: Optional[str] = None
+    physical_sha256: Optional[str] = None
     data_cutoff: str
     entities_count: int
     expected_runtime_path: str
@@ -175,7 +178,8 @@ def test_security_master_manifest_validates_against_schema():
     assert model.version == "1.0.0"
     assert len(model.snapshot_hash) == 64
     assert len(model.source_raw_hash) == 64
-    assert model.entities_count >= 10000
+    assert model.entities_count == 10414
+    assert model.filesystem_sha256 == "3315c6092746e9d123161b92ffb923d8dcbaa6fb5e78aa25a2219e2df7b1b439"
 
 # -----------------------------------------------------------------------------
 # 9. Used manifest is not modified retrospectively
@@ -328,3 +332,50 @@ def test_fast_validator_ranking_non_productive_status():
 def test_federales_does_not_extract_raw_sec_data():
     extractor_path = os.path.join(BASE_DIR, "src", "engine", "extraction", "sec_history_extractor.py")
     assert not os.path.exists(extractor_path), "sec_history_extractor.py must not exist in federales"
+
+# -----------------------------------------------------------------------------
+# 19. Requirement manifest strictly matches installed production snapshot
+# -----------------------------------------------------------------------------
+def test_requirement_manifest_matches_installed_production_snapshot():
+    import hashlib
+    manifest_path = os.path.join(BASE_DIR, "data", "manifests", "security_master_requirement.json")
+    assert os.path.exists(manifest_path)
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    # 1. Exact canonical values in requirement manifest
+    assert manifest["snapshot_id"] == "sec_security_master_20260904_v1"
+    assert manifest["version"] == "1.0.0"
+    assert manifest["entities_count"] == 10414
+    assert manifest["source_raw_hash"] == "9e7dbf1bf12c24c91f593e8d0ee01bfcb0bb4b2c4745be38d31b80d2c43d9f7a"
+    assert manifest["snapshot_hash"] == "f06c9518b000f787438b4b4c2698a0b0101cd6d50710ec2548b8dddc38eb90e1"
+    assert manifest["filesystem_sha256"] == "3315c6092746e9d123161b92ffb923d8dcbaa6fb5e78aa25a2219e2df7b1b439"
+    assert manifest["data_cutoff"] == "2026-09-04T00:00:00Z"
+
+    # 2. Contractual distinction of three hash concepts
+    assert manifest["source_raw_hash"] != manifest["snapshot_hash"]
+    assert manifest["snapshot_hash"] != manifest["filesystem_sha256"]
+    assert manifest["source_raw_hash"] != manifest["filesystem_sha256"]
+
+    # 3. Match against installed production file on disk
+    prod_path = os.path.join(BASE_DIR, manifest["expected_runtime_path"])
+    if os.path.exists(prod_path):
+        with open(prod_path, "rb") as f:
+            raw_bytes = f.read()
+        calc_fs_sha = hashlib.sha256(raw_bytes).hexdigest()
+        assert calc_fs_sha == manifest["filesystem_sha256"]
+
+        data = json.loads(raw_bytes.decode("utf-8"))
+        assert data["snapshot_id"] == manifest["snapshot_id"]
+        assert data["version"] == manifest["version"]
+        assert data["entities_count"] == manifest["entities_count"]
+        assert len(data["entities"]) == manifest["entities_count"]
+        assert data["data_cutoff"] == manifest["data_cutoff"]
+
+        # Canonical hash computation (snapshot_hash: None)
+        data_copy = dict(data)
+        data_copy["snapshot_hash"] = None
+        canon_bytes = json.dumps(data_copy, sort_keys=True, indent=2).encode("utf-8")
+        calc_snap_hash = hashlib.sha256(canon_bytes).hexdigest()
+        assert calc_snap_hash == manifest["snapshot_hash"]
+
