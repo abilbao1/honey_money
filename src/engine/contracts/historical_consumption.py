@@ -36,6 +36,8 @@ class HistoricalObservationInput(BaseModel):
     selection_reason: str = "PRIMARY_10K"
     restatement_status: str = "ORIGINAL"
     observation_ref: Optional[FactObservationRef] = None
+    observation_id: Optional[str] = None
+    observation_id_version: str = "1.0.0"
     availability_status: Optional[AvailabilityStatusEnum] = None
 
     @model_validator(mode="after")

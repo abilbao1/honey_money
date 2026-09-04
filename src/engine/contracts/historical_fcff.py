@@ -68,14 +68,50 @@ class HistoricalFcffPolicy(BaseModel):
         return hashlib.sha256(canonical_bytes).hexdigest()
 
 class FcffComponentLineage(BaseModel):
+    """
+    Component lineage for historical FCFF calculations.
+
+    Formal structure of observation_id:
+        observation_id = metric_name + ":" + accession_number
+        Example: "cfo:0001628280-21-025024"
+
+    CRITICAL ARCHITECTURAL PRINCIPLE:
+        The substring following ":" is the SEC accession_number (e.g. "0001628280-21-025024").
+        Its first 10 digits represent the accession_prefix, NOT the issuer_cik.
+        Explicitly: accession_prefix is not issuer_cik.
+        The accession number may belong to the filing agent or technical submitter.
+        Company identity MUST be verified from the filing metadata or official SEC company facts,
+        never by parsing or splitting the accession number.
+    """
     model_config = ConfigDict(extra="forbid")
 
+    observation_id_version: str = "1.0.0"
     operating_cash_flow_observation_id: Optional[str] = None
     capex_observation_id: Optional[str] = None
     interest_expense_observation_id: Optional[str] = None
     pretax_income_observation_id: Optional[str] = None
     income_tax_expense_observation_id: Optional[str] = None
     zero_debt_confirmation_refs: List[str] = Field(default_factory=list)
+
+    @staticmethod
+    def parse_observation_id(observation_id: str) -> dict:
+        """
+        Parses an observation_id into metric_name, accession_number, and accession_prefix.
+        Explicitly documents: accession_prefix is NOT issuer_cik.
+        """
+        if not observation_id or ":" not in observation_id:
+            return {
+                "metric_name": observation_id or "",
+                "accession_number": "",
+                "accession_prefix": "",
+            }
+        metric_name, accession_number = observation_id.split(":", 1)
+        accession_prefix = accession_number.split("-", 1)[0] if "-" in accession_number else accession_number[:10]
+        return {
+            "metric_name": metric_name,
+            "accession_number": accession_number,
+            "accession_prefix": accession_prefix,
+        }
 
 class HistoricalFcffYear(BaseModel):
     model_config = ConfigDict(extra="forbid")

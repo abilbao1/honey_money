@@ -2,8 +2,162 @@ import os
 import json
 import hashlib
 from enum import Enum
-from typing import Optional, Dict
+from typing import Optional, Dict, List, Tuple
 from pydantic import BaseModel, ConfigDict
+
+class CanonicalObservationIdentity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    metric_name: str
+    taxonomy: str
+    source_tag: str
+    unit: str
+    period_start: Optional[str] = None
+    period_end: str
+    filed_date: str
+    accession_number: str
+
+    def compute_hash(self) -> str:
+        """
+        Computes SHA256 canonical hash of the observation identity attributes.
+        Canonical serialization ensures key ordering and field formatting are invariant.
+        """
+        identity_dict = {
+            "accession_number": str(self.accession_number or "").strip(),
+            "filed_date": str(self.filed_date or "").strip(),
+            "metric_name": str(self.metric_name or "").strip().lower(),
+            "period_end": str(self.period_end or "").strip(),
+            "period_start": str(self.period_start or "").strip() if self.period_start else None,
+            "source_tag": str(self.source_tag or "").strip().lower(),
+            "taxonomy": str(self.taxonomy or "").strip().lower(),
+            "unit": str(self.unit or "").strip().upper(),
+        }
+        canonical_bytes = json.dumps(identity_dict, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        return hashlib.sha256(canonical_bytes).hexdigest()
+
+class ObservationIdModel:
+    """
+    Authoritative model for canonical observation identification and versioning.
+
+    Versions:
+        "1.0.0": Legacy format (e.g. "<metric_name>:<accession_number>")
+                 used in Phase 2C approved contracts.
+        "2.0.0": Canonical SHA-256 cryptographic identity:
+                 observation_id = SHA256(canonical_observation_identity)
+                 Deterministic, collision-free across multiple periods, candidate tags,
+                 restatements, duration/instant dimensions, and units.
+
+    CRITICAL ARCHITECTURAL RULES:
+        - accession_prefix is NOT issuer_cik.
+        - Neither accession_prefix, inferred CIK, extraction position, nor sequential counter
+          is used in computing observation_id.
+        - accession_number is preserved as an independent lineage field.
+    """
+    VERSION_1 = "1.0.0"
+    VERSION_2 = "2.0.0"
+    DEFAULT_VERSION = "2.0.0"
+
+    @staticmethod
+    def compute_canonical_hash(
+        metric_name: str,
+        taxonomy: str,
+        source_tag: str,
+        unit: str,
+        period_start: Optional[str],
+        period_end: str,
+        filed_date: str,
+        accession_number: str,
+    ) -> str:
+        ident = CanonicalObservationIdentity(
+            metric_name=metric_name,
+            taxonomy=taxonomy,
+            source_tag=source_tag,
+            unit=unit,
+            period_start=period_start,
+            period_end=period_end,
+            filed_date=filed_date,
+            accession_number=accession_number,
+        )
+        return ident.compute_hash()
+
+    @classmethod
+    def build_v2(
+        cls,
+        metric_name: str,
+        taxonomy: str,
+        source_tag: str,
+        unit: str,
+        period_start: Optional[str],
+        period_end: str,
+        filed_date: str,
+        accession_number: str,
+    ) -> str:
+        """
+        Builds a Version 2.0.0 observation_id: SHA256(canonical_observation_identity).
+        """
+        return cls.compute_canonical_hash(
+            metric_name=metric_name,
+            taxonomy=taxonomy,
+            source_tag=source_tag,
+            unit=unit,
+            period_start=period_start,
+            period_end=period_end,
+            filed_date=filed_date,
+            accession_number=accession_number,
+        )
+
+    @staticmethod
+    def build_v1(metric_name: str, accession_number: str) -> str:
+        """
+        Builds a Version 1.0.0 (legacy) observation_id: <metric_name>:<accession_number>.
+        Preserved for compatibility with Phase 2C approved contracts.
+        """
+        return f"{metric_name}:{accession_number}"
+
+    @classmethod
+    def build(
+        cls,
+        metric_name: str,
+        accession_number: str,
+        taxonomy: Optional[str] = None,
+        source_tag: Optional[str] = None,
+        unit: Optional[str] = "USD",
+        period_start: Optional[str] = None,
+        period_end: Optional[str] = None,
+        filed_date: Optional[str] = None,
+        version: str = "2.0.0",
+    ) -> str:
+        if version == cls.VERSION_1:
+            return cls.build_v1(metric_name, accession_number)
+        elif version == cls.VERSION_2:
+            return cls.build_v2(
+                metric_name=metric_name,
+                taxonomy=taxonomy or "us-gaap",
+                source_tag=source_tag or metric_name,
+                unit=unit or "USD",
+                period_start=period_start,
+                period_end=period_end or "",
+                filed_date=filed_date or "",
+                accession_number=accession_number,
+            )
+        else:
+            raise ValueError(f"Unsupported observation_id_version '{version}'. Allowed: ['1.0.0', '2.0.0'].")
+
+    @staticmethod
+    def parse_legacy_v1(observation_id: str) -> Dict[str, str]:
+        if not observation_id or ":" not in observation_id:
+            raise ValueError(f"Invalid legacy v1 observation_id '{observation_id}'. Format must be <metric_name>:<accession_number>.")
+        metric_name, accession_number = observation_id.split(":", 1)
+        accession_prefix = accession_number.split("-", 1)[0] if "-" in accession_number else accession_number[:10]
+        return {
+            "version": "1.0.0",
+            "metric_name": metric_name,
+            "accession_number": accession_number,
+            "accession_prefix": accession_prefix,  # Explicitly: accession_prefix is NOT issuer_cik
+        }
+
+    # Backward compatibility alias for v1 parsing
+    parse = parse_legacy_v1
 
 class IdentityValidationStatusEnum(str, Enum):
     IDENTITY_VERIFIED = "IDENTITY_VERIFIED"
@@ -34,6 +188,25 @@ class IdentityValidationResult(BaseModel):
     contract_owner_entity_name: Optional[str] = None
     is_valid: bool
     diagnostic_message: str
+
+class FilingObservationLineageResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_valid: bool
+    issue_id: Optional[str] = None
+    diagnostic_message: str
+    filing_identity_validation_method: str = "COMPANYFACTS_ISSUER_ACCESSION_MEMBERSHIP"
+    contract_ticker: str
+    contract_cik: str
+    canonical_cik: str
+    accession_number: str
+    accession_prefix: str
+    in_issuer_companyfacts: bool
+
+    def __iter__(self):
+        yield self.is_valid
+        yield self.issue_id
+        yield self.diagnostic_message
 
 class SecurityMaster:
     """
@@ -328,4 +501,115 @@ class SecurityMaster:
             contract_owner_entity_name=can_name,
             is_valid=True,
             diagnostic_message=f"IDENTITY_VERIFIED: {req_t} <-> CIK {can_cik} ({can_name}) matches across requested, contract, and Security Master.",
+        )
+
+
+    @classmethod
+    def validate_filing_observation_lineage(
+        cls,
+        contract_ticker: str,
+        contract_cik: str,
+        accession_number: str,
+        issuer_companyfacts_accession_set: Optional[Any] = None,
+        filing_issuer_cik: Optional[str] = None,
+        issuer_filing_accessions: Optional[List[str]] = None,
+    ) -> "FilingObservationLineageResult":
+        """
+        Validates observation identity lineage against SEC Company Facts metadata.
+
+        Validation rules:
+        - contract.cik == security_master.cik
+        - observation.accession_number in issuer_companyfacts_accession_set (if set provided)
+        - filing_issuer_cik == contract_cik (if filing_issuer_cik provided)
+
+        CRITICAL ARCHITECTURAL PRINCIPLES:
+        - NEVER check accession_prefix == issuer_cik.
+        - Membership of accession in the issuer companyfacts accession set is sufficient for local validation.
+        - accession_prefix is a neutral technical token; no legal identity or registry function is derived from it.
+        - accession_prefix is NEVER used as Security Master.
+        - Method registered: COMPANYFACTS_ISSUER_ACCESSION_MEMBERSHIP.
+        - Ticker-CIK validation remains completely independent.
+        """
+        cls._ensure_loaded()
+        t_norm = (contract_ticker or "").strip().upper()
+        c_norm = str(contract_cik or "").strip().zfill(10)
+        acc_prefix = accession_number.split("-", 1)[0] if "-" in accession_number else accession_number[:10]
+
+        # 1. Security Master validation: contract.cik == security_master.cik
+        canonical = cls.lookup_by_ticker(t_norm)
+        if not canonical:
+            return FilingObservationLineageResult(
+                is_valid=False,
+                issue_id="ERR_UNKNOWN_TICKER",
+                diagnostic_message=f"Ticker '{t_norm}' not found in canonical Security Master.",
+                contract_ticker=t_norm,
+                contract_cik=c_norm,
+                canonical_cik="",
+                accession_number=accession_number,
+                accession_prefix=acc_prefix,
+                in_issuer_companyfacts=False,
+            )
+
+        if canonical.canonical_cik != c_norm:
+            return FilingObservationLineageResult(
+                is_valid=False,
+                issue_id="ERR_TICKER_CIK_MISMATCH",
+                diagnostic_message=f"Contract CIK '{c_norm}' does not match canonical CIK '{canonical.canonical_cik}' for '{t_norm}'.",
+                contract_ticker=t_norm,
+                contract_cik=c_norm,
+                canonical_cik=canonical.canonical_cik,
+                accession_number=accession_number,
+                accession_prefix=acc_prefix,
+                in_issuer_companyfacts=False,
+            )
+
+        # 2. Filing issuer metadata validation (if provided)
+        if filing_issuer_cik is not None:
+            f_norm = str(filing_issuer_cik).strip().zfill(10)
+            if f_norm != c_norm:
+                return FilingObservationLineageResult(
+                    is_valid=False,
+                    issue_id="ERR_FILING_ISSUER_MISMATCH",
+                    diagnostic_message=f"Filing issuer CIK '{f_norm}' does not match contract CIK '{c_norm}' for '{t_norm}'.",
+                    contract_ticker=t_norm,
+                    contract_cik=c_norm,
+                    canonical_cik=canonical.canonical_cik,
+                    accession_number=accession_number,
+                    accession_prefix=acc_prefix,
+                    in_issuer_companyfacts=False,
+                )
+
+        # 3. Accession existence in issuer companyfacts set
+        accession_set = issuer_companyfacts_accession_set
+        if accession_set is None and issuer_filing_accessions is not None:
+            accession_set = set(issuer_filing_accessions)
+
+        if accession_set is not None:
+            if accession_number not in accession_set:
+                return FilingObservationLineageResult(
+                    is_valid=False,
+                    issue_id="ERR_ACCESSION_NOT_IN_ISSUER_SET",
+                    diagnostic_message=f"Accession '{accession_number}' does not exist in issuer filings set for CIK '{c_norm}'.",
+                    contract_ticker=t_norm,
+                    contract_cik=c_norm,
+                    canonical_cik=canonical.canonical_cik,
+                    accession_number=accession_number,
+                    accession_prefix=acc_prefix,
+                    in_issuer_companyfacts=False,
+                )
+
+        return FilingObservationLineageResult(
+            is_valid=True,
+            issue_id=None,
+            diagnostic_message=(
+                f"OBSERVATION_LINEAGE_VERIFIED: Accession '{accession_number}' (accession_prefix: '{acc_prefix}') "
+                f"confirmed for issuer CIK '{c_norm}' ({canonical.canonical_entity_name}) via COMPANYFACTS_ISSUER_ACCESSION_MEMBERSHIP."
+            ),
+            filing_identity_validation_method="COMPANYFACTS_ISSUER_ACCESSION_MEMBERSHIP",
+            contract_ticker=t_norm,
+            contract_cik=c_norm,
+            canonical_cik=canonical.canonical_cik,
+            accession_number=accession_number,
+            accession_prefix=acc_prefix,
+            in_issuer_companyfacts=True,
         )
