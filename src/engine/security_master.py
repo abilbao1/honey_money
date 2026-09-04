@@ -47,6 +47,10 @@ class SecurityMaster:
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
         "data", "security_master", "sec_security_master_snapshot_v1.json"
     )
+    _FIXTURE_PATH = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "tests", "fixtures", "security_master", "security_master_fixture.json"
+    )
 
     _snapshot_path: str = _DEFAULT_SNAPSHOT_PATH
     _entities_by_ticker: Dict[str, CanonicalSecurityIdentity] = {}
@@ -65,17 +69,30 @@ class SecurityMaster:
         cls.load_and_validate_snapshot()
 
     @classmethod
-    def load_and_validate_snapshot(cls, snapshot_path: Optional[str] = None) -> None:
-        path = snapshot_path or cls._snapshot_path
+    def load_and_validate_snapshot(cls, snapshot_path: Optional[str] = None, require_production: bool = False) -> None:
+        if snapshot_path:
+            path = snapshot_path
+        elif require_production:
+            path = cls._DEFAULT_SNAPSHOT_PATH
+        elif os.path.exists(cls._snapshot_path):
+            path = cls._snapshot_path
+        elif os.path.exists(cls._FIXTURE_PATH) and ("pytest" in sys.modules or os.environ.get("SECURITY_MASTER_ENV") == "TEST"):
+            path = cls._FIXTURE_PATH
+        else:
+            path = cls._DEFAULT_SNAPSHOT_PATH
+
         if not os.path.exists(path):
-            raise FileNotFoundError(f"Canonical Security Master snapshot not found at: {path}")
+            raise FileNotFoundError(
+                f"ERR_SECURITY_MASTER_NOT_PROVIDED: Canonical Security Master snapshot not found at: {path}. "
+                "For production runs, install the verified snapshot with scripts/install_security_master.py."
+            )
 
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
         expected_hash = data.get("snapshot_hash")
         if not expected_hash:
-            raise ValueError("Security Master snapshot corrupted: missing snapshot_hash.")
+            raise ValueError("ERR_SECURITY_MASTER_HASH_MISMATCH: Security Master snapshot corrupted: missing snapshot_hash.")
 
         # Cryptographic verification of snapshot content integrity
         data_copy = dict(data)
@@ -85,11 +102,15 @@ class SecurityMaster:
 
         if calculated_hash != expected_hash:
             raise ValueError(
-                f"ERR_SECURITY_MASTER_CORRUPTED: Snapshot hash mismatch! "
+                f"ERR_SECURITY_MASTER_HASH_MISMATCH: Snapshot hash mismatch! "
                 f"Calculated: {calculated_hash}, Expected: {expected_hash}. Snapshot has been tampered with."
             )
 
         cls.version = data.get("version", "")
+        if cls.version != "1.0.0":
+            raise ValueError(
+                f"ERR_SECURITY_MASTER_VERSION_MISMATCH: Incompatible Security Master version '{cls.version}', expected '1.0.0'."
+            )
         cls.snapshot_id = data.get("snapshot_id", "")
         cls.data_cutoff = data.get("data_cutoff", "")
         cls.snapshot_hash = expected_hash

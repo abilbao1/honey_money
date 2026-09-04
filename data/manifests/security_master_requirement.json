@@ -1,0 +1,14 @@
+{
+  "$schema": "../../config/schemas/security_master_requirement_schema.json",
+  "manifest_type": "SECURITY_MASTER_REQUIREMENT",
+  "snapshot_id": "sec_security_master_20260904_v1",
+  "version": "1.0.0",
+  "source_reference": "https://www.sec.gov/files/company_tickers.json",
+  "source_raw_hash": "9e7dbf1bf12c24c91f593e8d0ee01bfcb0bb4b2c4745be38d31b80d2c43d9f7a",
+  "snapshot_hash": "f06c9518b000f787438b4b4c2698a0b0101cd6d50710ec2548b8dddc38eb90e1",
+  "physical_sha256": "3315c6092746e9d123161b92ffb923d8dcbaa6fb5e78aa25a2219e2df7b1b439",
+  "data_cutoff": "2026-09-04T00:00:00Z",
+  "entities_count": 10414,
+  "expected_runtime_path": "data/security_master/sec_security_master_snapshot_v1.json",
+  "required": true
+}

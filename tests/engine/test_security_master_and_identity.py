@@ -68,7 +68,7 @@ def test_3_tampered_snapshot_blocks_consumption():
     try:
         with pytest.raises(ValueError) as exc:
             SecurityMaster.load_and_validate_snapshot(tmp_name)
-        assert "ERR_SECURITY_MASTER_CORRUPTED" in str(exc.value)
+        assert "ERR_SECURITY_MASTER_HASH_MISMATCH" in str(exc.value) or "ERR_SECURITY_MASTER_CORRUPTED" in str(exc.value)
     finally:
         if os.path.exists(tmp_name):
             os.remove(tmp_name)

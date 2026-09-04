@@ -1,0 +1,110 @@
+{
+  "version": "1.0.0",
+  "snapshot_id": "sec_security_master_fixture_v1",
+  "source_reference": "https://www.sec.gov/files/company_tickers.json (test fixture subset)",
+  "data_cutoff": "2026-09-04T00:00:00Z",
+  "entities_count": 20,
+  "entities": {
+    "MSFT": {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_name": "MICROSOFT CORP"
+    },
+    "MU": {
+      "ticker": "MU",
+      "cik": "0000723125",
+      "legal_name": "MICRON TECHNOLOGY INC"
+    },
+    "AVGO": {
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "legal_name": "Broadcom Inc."
+    },
+    "NVDA": {
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "legal_name": "NVIDIA CORP"
+    },
+    "MCFT": {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "legal_name": "MasterCraft Boat Holdings, Inc."
+    },
+    "PLOW": {
+      "ticker": "PLOW",
+      "cik": "0001287213",
+      "legal_name": "DOUGLAS DYNAMICS, INC"
+    },
+    "DUOL": {
+      "ticker": "DUOL",
+      "cik": "0001562088",
+      "legal_name": "Duolingo, Inc."
+    },
+    "REPX": {
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "legal_name": "Riley Exploration Permian, Inc."
+    },
+    "IPI": {
+      "ticker": "IPI",
+      "cik": "0001421461",
+      "legal_name": "Intrepid Potash, Inc."
+    },
+    "SD": {
+      "ticker": "SD",
+      "cik": "0001349436",
+      "legal_name": "SANDRIDGE ENERGY INC"
+    },
+    "AAPL": {
+      "ticker": "AAPL",
+      "cik": "0000320193",
+      "legal_name": "Apple Inc."
+    },
+    "GOOGL": {
+      "ticker": "GOOGL",
+      "cik": "0001652044",
+      "legal_name": "Alphabet Inc."
+    },
+    "CAT": {
+      "ticker": "CAT",
+      "cik": "0000018230",
+      "legal_name": "CATERPILLAR INC"
+    },
+    "DHR": {
+      "ticker": "DHR",
+      "cik": "0000313616",
+      "legal_name": "DANAHER CORP /DE/"
+    },
+    "DNA": {
+      "ticker": "DNA",
+      "cik": "0001830214",
+      "legal_name": "Ginkgo Bioworks Holdings, Inc."
+    },
+    "ADM": {
+      "ticker": "ADM",
+      "cik": "0000007084",
+      "legal_name": "Archer-Daniels-Midland Co"
+    },
+    "BA": {
+      "ticker": "BA",
+      "cik": "0000012927",
+      "legal_name": "BOEING CO"
+    },
+    "CSCO": {
+      "ticker": "CSCO",
+      "cik": "0000858877",
+      "legal_name": "CISCO SYSTEMS, INC."
+    },
+    "BGRY": {
+      "ticker": "BGRY",
+      "cik": "0001824734",
+      "legal_name": "Berkshire Grey, Inc."
+    },
+    "OPTN": {
+      "ticker": "OPTN",
+      "cik": "0001494650",
+      "legal_name": "OPTINOSE, INC."
+    }
+  },
+  "snapshot_hash": "432039957ba362bb9c9f9d6e5788a9eb8142c5b9c2a48c4c1fde3b9d8903f639"
+}

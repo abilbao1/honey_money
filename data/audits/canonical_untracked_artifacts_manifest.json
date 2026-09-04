@@ -15,6 +15,7 @@
       "tracked_configuration": "config/",
       "tracked_contracts": "src/historical_contracts.py, src/models.py, src/historical/models.py",
       "tracked_fixtures": "tests/",
+      "tracked_manifests": "data/manifests/ (TRACKED_EXECUTION_MANIFEST)",
       "untracked_runtime_data": "data/ (e.g. companyfacts.zip, security_master/)",
       "untracked_generated_outputs": "outputs/ (e.g. historical/, screener runs/)"
     },
@@ -23,6 +24,7 @@
       "tracked_configuration": "config/",
       "tracked_contracts": "src/engine/contracts/",
       "tracked_fixtures": "tests/",
+      "tracked_manifests": "data/manifests/ (TRACKED_EXECUTION_MANIFEST)",
       "untracked_runtime_data": "data/security_master/, data/validated/, data/valued/",
       "untracked_generated_outputs": "data/runs/"
     }
