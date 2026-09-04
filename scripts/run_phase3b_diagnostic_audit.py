@@ -155,7 +155,7 @@ def verify_interest_methodology_source_status(
 
 def run_diagnostic_audit(manifest_path: str = None) -> None:
     if manifest_path is None:
-        manifest_path = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest_corrected.json")
+        manifest_path = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest_final.json")
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
@@ -269,6 +269,7 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
                     "reported_tax_rate_usable": y.reported_tax_rate_usable,
                     "realization_status": y.realization_status.value,
                     "period_comparability_status": y.period_comparability_status.value,
+                    "normalized_series_inclusion": y.normalized_series_inclusion,
                     "interest_methodology_source_artifact": y.interest_methodology_source_artifact,
                     "interest_methodology_source_field": y.interest_methodology_source_field,
                     "interest_methodology_source_value": y.interest_methodology_source_value,

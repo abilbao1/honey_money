@@ -100,7 +100,7 @@ class MarginalTaxAuditor:
         ticker: str,
         upstream_contract: HistoricalFinancialSeriesInput,
         p2c_series: HistoricalFcffSeries,
-        run_id: str = "run_20260904_phase3b_marginal_tax_diagnostic_corrected",
+        run_id: str = "run_20260904_phase3b_marginal_tax_diagnostic_final",
     ) -> MarginalTaxAssessmentSeries:
         # 1. Identity validation via SecurityMaster
         sec_identity = SecurityMaster.lookup_by_ticker(ticker)
@@ -219,36 +219,39 @@ class MarginalTaxAuditor:
             # Check for zero eligible interest
             is_zero_interest = (int_exp_val == 0.0)
             zero_confirmed = False
+            allow_diagnostic_fcff = False
 
-            # Check if debt status is unresolved in canonical Phase 2C artifact
-            is_unresolved_debt = (debt_status_str == "DEBT_STATUS_UNRESOLVED")
-
-            if is_zero_interest:
-                # Upstream approved gate for zero interest:
-                # availability_state = EXPLICIT_ZERO, interest_semantics_status = INTEREST_EXPENSE_RECONCILED, debt_and_interest_status != DEBT_STATUS_UNRESOLVED
-                if is_unresolved_debt:
-                    realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
-                    assessment_st = "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-                    blocking_reasons.append(
-                        f"Eligible interest is 0.0 but debt_and_interest_status is {debt_status_str} in canonical Phase 2C; cannot confirm zero borrowing cost."
-                    )
-                else:
-                    realization_st = MarginalTaxShieldRealizationStatusEnum.ZERO_ELIGIBLE_INTEREST_CONFIRMED
-                    zero_confirmed = True
-                    assessment_st = "DIAGNOSTIC_EVALUATED"
-            elif is_unresolved_debt:
-                realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
+            # Strict Gate Logic:
+            if interest_semantics_str != "INTEREST_EXPENSE_RECONCILED":
                 assessment_st = "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-                blocking_reasons.append(
-                    f"debt_and_interest_status is {debt_status_str} in canonical Phase 2C; zero diagnostic FCFF candidates permitted."
-                )
-            elif reported_usable:
-                realization_st = MarginalTaxShieldRealizationStatusEnum.CURRENT_PERIOD_DEDUCTION_SUPPORTED
-                assessment_st = "DIAGNOSTIC_EVALUATED"
-            else:
                 realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
+                blocking_reasons.append(
+                    f"interest_semantics_status is {interest_semantics_str}; strictly blocked from diagnostic evaluation."
+                )
+            elif is_zero_interest and debt_status_str == "DEBT_STATUS_UNRESOLVED":
+                assessment_st = "BLOCKED_UNRESOLVED_ZERO_INTEREST_SEMANTICS"
+                realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
+                blocking_reasons.append(
+                    "Eligible interest is 0.0 but debt_and_interest_status is DEBT_STATUS_UNRESOLVED in canonical Phase 2C; cannot confirm zero borrowing cost."
+                )
+            elif int_exp_val is not None and int_exp_val > 0.0 and interest_semantics_str == "INTEREST_EXPENSE_RECONCILED":
+                allow_diagnostic_fcff = True
                 assessment_st = "DIAGNOSTIC_EVALUATED"
-                blocking_reasons.append(f"Reported effective tax rate is unusable ({observed_rate_status}) and structured footnote evidence is unresolved.")
+                if reported_usable:
+                    realization_st = MarginalTaxShieldRealizationStatusEnum.CURRENT_PERIOD_DEDUCTION_SUPPORTED
+                else:
+                    realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
+                    blocking_reasons.append(
+                        f"Reported effective tax rate is unusable ({observed_rate_status}) and structured footnote evidence is unresolved."
+                    )
+            elif is_zero_interest and debt_status_str != "DEBT_STATUS_UNRESOLVED" and interest_semantics_str == "INTEREST_EXPENSE_RECONCILED":
+                allow_diagnostic_fcff = True
+                zero_confirmed = True
+                assessment_st = "DIAGNOSTIC_EVALUATED"
+                realization_st = MarginalTaxShieldRealizationStatusEnum.ZERO_ELIGIBLE_INTEREST_CONFIRMED
+            else:
+                assessment_st = "DIAGNOSTIC_EVALUATED"
+                realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
 
             # Record interest_paid divergence as a reconciliation diagnostic incident (NEVER a mathematical condition)
             if int_paid_val is not None and int_exp_val is not None and int_paid_val != int_exp_val:
@@ -377,8 +380,7 @@ class MarginalTaxAuditor:
             # -------------------------------------------------------------
             diagnostic_fcff_candidates: List[DiagnosticFcffCandidate] = []
 
-            if is_unresolved_debt:
-                # Strict Gate: Zero diagnostic FCFF candidates permitted when debt is unresolved
+            if not allow_diagnostic_fcff:
                 diagnostic_fcff_candidates = []
                 rec_rate = None
                 rec_fcff = None
@@ -459,6 +461,7 @@ class MarginalTaxAuditor:
                 reported_tax_rate_usable=reported_usable,
                 realization_status=realization_st,
                 period_comparability_status=comp_status,
+                normalized_series_inclusion="NOT_AUTHORIZED",
                 interest_methodology_source_artifact=p2c_series.upstream_artifact_reference,
                 interest_methodology_source_field="years.debt_and_interest_status, years.interest_semantics_status",
                 interest_methodology_source_value=f"{debt_status_str}, {interest_semantics_str}",

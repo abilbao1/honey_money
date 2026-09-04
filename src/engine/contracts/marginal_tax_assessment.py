@@ -186,6 +186,7 @@ class MarginalTaxYearAssessment(BaseModel):
     reported_tax_rate_usable: bool
     realization_status: MarginalTaxShieldRealizationStatusEnum
     period_comparability_status: PeriodComparabilityStatusEnum = PeriodComparabilityStatusEnum.COMPARABLE
+    normalized_series_inclusion: str = "NOT_AUTHORIZED"
     interest_methodology_source_artifact: Optional[str] = None
     interest_methodology_source_field: Optional[str] = None
     interest_methodology_source_value: Optional[str] = None
@@ -218,6 +219,15 @@ class MarginalTaxYearAssessment(BaseModel):
             if fcff_cand.method not in tax_methods:
                 raise ValueError(
                     f"Diagnostic FCFF candidate method '{fcff_cand.method}' has no originating candidate in tax_candidates!"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def validate_blocked_semantics_empty_candidates(self) -> "MarginalTaxYearAssessment":
+        if self.assessment_status in ("BLOCKED_UNRESOLVED_ZERO_INTEREST_SEMANTICS", "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"):
+            if len(self.diagnostic_fcff_candidates) > 0:
+                raise ValueError(
+                    f"diagnostic_fcff_candidates must be empty when assessment_status is {self.assessment_status}!"
                 )
         return self
 

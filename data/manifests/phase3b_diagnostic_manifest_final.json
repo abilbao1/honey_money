@@ -1,0 +1,42 @@
+{
+  "manifest_version": "1.0.0",
+  "run_id": "run_20260904_phase3b_marginal_tax_diagnostic_final",
+  "phase3b_status": "DIAGNOSTIC_COMPLETED",
+  "production_tax_policy": "NOT_SELECTED",
+  "valuation_eligibility": "NOT_AUTHORIZED",
+  "normalized_fcff": "NOT_CREATED",
+  "statutory_tax_reference_file": "data/tax_reference/us_federal_corporate_tax_v1.json",
+  "expected_statutory_hash": "a0c3c4d8502e06093a6390aa2c499b6fe7e6e8279e9e40bf6b3a7fed0395aa47",
+  "target_universe": [
+    {
+      "ticker": "MU",
+      "cik": "0000723125",
+      "target_fiscal_years": [
+        2023
+      ]
+    },
+    {
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "target_fiscal_years": [
+        2025
+      ]
+    },
+    {
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "target_fiscal_years": [
+        2021
+      ]
+    },
+    {
+      "ticker": "IPI",
+      "cik": "0001421461",
+      "target_fiscal_years": [
+        2021,
+        2023,
+        2024
+      ]
+    }
+  ]
+}
