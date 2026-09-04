@@ -1,0 +1,15 @@
+{
+  "statutory_reference_id": "US_IRC_11B_2017",
+  "jurisdiction_code": "US",
+  "tax_scope": "FEDERAL",
+  "subnational_tax_treatment": "NOT_INCLUDED",
+  "rate": 0.21,
+  "valid_from": "2018-01-01",
+  "valid_to": null,
+  "authority_name": "United States Internal Revenue Code",
+  "authority_reference": "26 U.S.C. Â§ 11(b)",
+  "retrieved_at": "2026-09-05T00:00:00Z",
+  "data_cutoff": "2026-09-04T23:59:59Z",
+  "version": "1.0.0",
+  "artifact_content_hash": "a0c3c4d8502e06093a6390aa2c499b6fe7e6e8279e9e40bf6b3a7fed0395aa47"
+}
