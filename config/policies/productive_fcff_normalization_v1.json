@@ -1,0 +1,26 @@
+{
+  "policy_id": "productive_fcff_normalization_v1",
+  "version": "1.0.0",
+  "allowed_classifications": [
+    "STABLE",
+    "CYCLICAL"
+  ],
+  "minimum_calculated_years": 5,
+  "require_contiguous_history": true,
+  "require_exact_phase2c_reconciliation": true,
+  "require_phase3a_methodological_validity": true,
+  "allowed_methods": [
+    "HISTORICAL_MEDIAN"
+  ],
+  "class_to_role_mapping": {
+    "STABLE": "NORMALIZED_FCFF",
+    "CYCLICAL": "MID_CYCLE_FCFF"
+  },
+  "prohibited_exclusions": [
+    "STATISTICAL_OUTLIER",
+    "CYCLICAL_EXTREME",
+    "NEGATIVE_FCFF"
+  ],
+  "valuation_connection_status": "NOT_AUTHORIZED",
+  "artifact_content_hash": "ea9e5a2badbc35dc031400ea6d1980a429e08d9fdb9a62d81a878033565e9ebf"
+}

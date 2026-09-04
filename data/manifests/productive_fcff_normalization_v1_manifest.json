@@ -1,0 +1,47 @@
+{
+  "manifest_id": "manifest_20260904_productive_fcff_normalization_v1",
+  "policy_id": "productive_fcff_normalization_v1",
+  "policy_file": "config/policies/productive_fcff_normalization_v1.json",
+  "expected_policy_hash": "ea9e5a2badbc35dc031400ea6d1980a429e08d9fdb9a62d81a878033565e9ebf",
+  "source_phase2c_run_id": "run_20260904_phase2c_verified",
+  "source_phase3a_run_id": "run_20260904_phase3a_normalization_final",
+  "output_run_id": "run_20260904_productive_fcff_normalization_v1",
+  "target_universe": [
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "expected_phase2c_hash": "bf0842f0201df9c7e363be02493bf1bc649e475243af2b7b43d08706878d06cd",
+      "expected_phase3a_hash": "4e5a741d0258a6dc3ef5cdd7c61173d91d3ff7a030e63c0edb6ac0b2f55ed440"
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638280",
+      "expected_phase2c_hash": "1a8dbfe7947c437fbf9ec9185de1aedbd16a04991d2ba631d192c261f7589412",
+      "expected_phase3a_hash": "59c885ee6ca71d29314620f34d607245e1c16f43167c3dcd7027c78dabd7b63b"
+    },
+    {
+      "ticker": "MU",
+      "cik": "0000723125",
+      "expected_phase2c_hash": "78912e0530599d94d82f15774dcaa1fa10a913a805c24a6ad6cf435341bb2545",
+      "expected_phase3a_hash": "6dfb0857bf3546b75c3b50acb1f3fc0d54a68e4cc23ecb775f472cb5df887db7"
+    },
+    {
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "expected_phase2c_hash": "48873100292d7c6b07789237fd989f8ea0984df59b0fde06b5b5763463904506",
+      "expected_phase3a_hash": "44be7281980e1661549e8c4442b9b39d88b7b5611662ec3793b4ec596d08a452"
+    },
+    {
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "expected_phase2c_hash": "d20c213343a94f5d863a3b3524806667737ddd26bfbe698e837c33e08080d842",
+      "expected_phase3a_hash": "b27ed73d00a2b9eb60492b6226c9a7515b06be6f708261b28c93248a7a967a4a"
+    },
+    {
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "expected_phase2c_hash": "0a941dcae852427b4cf92cfff4a242fd96aba7aedfe27404e40636a453907313",
+      "expected_phase3a_hash": "b8ad4e3ab40f6d025a5f258e218eccc523336f0238979e60c09ad3bced5db6e7"
+    }
+  ]
+}
