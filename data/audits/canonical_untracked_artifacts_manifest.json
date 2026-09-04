@@ -29,7 +29,7 @@
       "untracked_generated_outputs": "data/runs/"
     }
   },
-  "total_canonical_artifacts": 24,
+  "total_canonical_artifacts": 26,
   "artifacts": [
     {
       "project": "investment_os",
@@ -43,7 +43,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_APPLICABLE",
-      "status": "CANONICAL_REFERENCE_DATA"
+      "status": "CANONICAL_REFERENCE_DATA",
+      "input_eligibility": "AUTHORIZED_PRODUCTION_SNAPSHOT"
     },
     {
       "project": "federales",
@@ -57,7 +58,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_APPLICABLE",
-      "status": "CANONICAL_REFERENCE_DATA_MIRROR"
+      "status": "CANONICAL_REFERENCE_DATA_MIRROR",
+      "input_eligibility": "AUTHORIZED_PRODUCTION_SNAPSHOT"
     },
     {
       "project": "federales",
@@ -71,7 +73,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "federales",
@@ -85,7 +88,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "federales",
@@ -99,7 +103,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "federales",
@@ -113,7 +118,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "federales",
@@ -127,7 +133,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "federales",
@@ -141,7 +148,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "federales",
@@ -155,7 +163,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "DIAGNOSTIC",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_DIAGNOSTIC"
+      "status": "VALID_DIAGNOSTIC",
+      "input_eligibility": "AUTHORIZED_DIAGNOSTIC_ONLY"
     },
     {
       "project": "federales",
@@ -169,7 +178,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "DIAGNOSTIC",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_DIAGNOSTIC"
+      "status": "VALID_DIAGNOSTIC",
+      "input_eligibility": "AUTHORIZED_DIAGNOSTIC_ONLY"
     },
     {
       "project": "federales",
@@ -183,7 +193,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "DIAGNOSTIC",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_DIAGNOSTIC"
+      "status": "VALID_DIAGNOSTIC",
+      "input_eligibility": "AUTHORIZED_DIAGNOSTIC_ONLY"
     },
     {
       "project": "federales",
@@ -197,7 +208,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "DIAGNOSTIC",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_DIAGNOSTIC"
+      "status": "VALID_DIAGNOSTIC",
+      "input_eligibility": "AUTHORIZED_DIAGNOSTIC_ONLY"
     },
     {
       "project": "federales",
@@ -211,7 +223,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "DIAGNOSTIC",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_DIAGNOSTIC"
+      "status": "VALID_DIAGNOSTIC",
+      "input_eligibility": "AUTHORIZED_DIAGNOSTIC_ONLY"
     },
     {
       "project": "federales",
@@ -225,7 +238,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "DIAGNOSTIC",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_DIAGNOSTIC"
+      "status": "VALID_DIAGNOSTIC",
+      "input_eligibility": "AUTHORIZED_DIAGNOSTIC_ONLY"
     },
     {
       "project": "investment_os",
@@ -239,7 +253,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -253,7 +268,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -267,7 +283,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -281,7 +298,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -295,7 +313,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -309,7 +328,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -323,7 +343,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -337,7 +358,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -351,7 +373,8 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
     },
     {
       "project": "investment_os",
@@ -365,7 +388,38 @@
       "data_cutoff": "2026-09-04T00:00:00Z",
       "data_status": "PRODUCTION",
       "valuation_eligibility": "NOT_AUTHORIZED",
-      "status": "VALID_BASELINE"
+      "status": "VALID_BASELINE",
+      "input_eligibility": "AUTHORIZED_HISTORICAL_BASELINE"
+    },
+    {
+      "project": "federales",
+      "absolute_or_project_relative_path": "data/runs/run_20260904_phase3a_normalization/phase3a_revocation.json",
+      "artifact_type": "REVOCATION_NOTICE",
+      "physical_sha256": "994775b5bc5ff8cbf3f4408efb8efb633b19774d148ed319c1b64d153b99cf23",
+      "artifact_hash": "994775b5bc5ff8cbf3f4408efb8efb633b19774d148ed319c1b64d153b99cf23",
+      "producer_commit": "a5781e3",
+      "contract_version": "1.0.0",
+      "run_id": "run_20260904_phase3a_normalization",
+      "data_cutoff": "2026-09-04T00:00:00Z",
+      "data_status": "REVOKED",
+      "valuation_eligibility": "NOT_AUTHORIZED",
+      "input_eligibility": "NOT_AUTHORIZED_REVOKED",
+      "status": "REVOKED"
+    },
+    {
+      "project": "federales",
+      "absolute_or_project_relative_path": "data/runs/run_20260904_phase3a_normalization_corrected/phase3a_revocation.json",
+      "artifact_type": "REVOCATION_NOTICE",
+      "physical_sha256": "7836147ad52f8c23d600c362064ba30458f20395316c891d177a3999ba2c100e",
+      "artifact_hash": "7836147ad52f8c23d600c362064ba30458f20395316c891d177a3999ba2c100e",
+      "producer_commit": "a5781e3",
+      "contract_version": "1.0.0",
+      "run_id": "run_20260904_phase3a_normalization_corrected",
+      "data_cutoff": "2026-09-04T00:00:00Z",
+      "data_status": "REVOKED",
+      "valuation_eligibility": "NOT_AUTHORIZED",
+      "input_eligibility": "NOT_AUTHORIZED_REVOKED",
+      "status": "REVOKED"
     }
   ]
 }

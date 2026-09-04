@@ -43,12 +43,13 @@ class SecurityMaster:
     Prevents directory path or self-declared contract attributes from spoofing entities.
     """
 
+    _BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     _DEFAULT_SNAPSHOT_PATH = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        _BASE_DIR,
         "data", "security_master", "sec_security_master_snapshot_v1.json"
     )
     _FIXTURE_PATH = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        _BASE_DIR,
         "tests", "fixtures", "security_master", "security_master_fixture.json"
     )
 
@@ -62,6 +63,9 @@ class SecurityMaster:
     entities_count: int = 0
     _loaded: bool = False
 
+    loaded_environment: str = ""
+    is_test_fixture: bool = False
+
     @classmethod
     def set_snapshot_path(cls, path: str) -> None:
         cls._snapshot_path = path
@@ -69,17 +73,36 @@ class SecurityMaster:
         cls.load_and_validate_snapshot()
 
     @classmethod
-    def load_and_validate_snapshot(cls, snapshot_path: Optional[str] = None, require_production: bool = False) -> None:
-        if snapshot_path:
-            path = snapshot_path
-        elif require_production:
-            path = cls._DEFAULT_SNAPSHOT_PATH
-        elif os.path.exists(cls._snapshot_path):
-            path = cls._snapshot_path
-        elif os.path.exists(cls._FIXTURE_PATH) and ("pytest" in sys.modules or os.environ.get("SECURITY_MASTER_ENV") == "TEST"):
-            path = cls._FIXTURE_PATH
+    def load_and_validate_snapshot(
+        cls,
+        snapshot_path: Optional[str] = None,
+        require_production: bool = False,
+        use_test_fixture: bool = False,
+    ) -> None:
+        # Precedence:
+        # 1. require_production=True strictly forbids test fixture
+        if require_production:
+            if use_test_fixture:
+                raise ValueError("ERR_SECURITY_MASTER_FIXTURE_REJECTED: Test fixture cannot be used when require_production=True.")
+            if snapshot_path:
+                if os.path.abspath(snapshot_path) == os.path.abspath(cls._FIXTURE_PATH):
+                    raise ValueError("ERR_SECURITY_MASTER_FIXTURE_REJECTED: Test fixture path rejected when require_production=True.")
+                path = snapshot_path
+            else:
+                path = cls._DEFAULT_SNAPSHOT_PATH
         else:
-            path = cls._DEFAULT_SNAPSHOT_PATH
+            # 2. Explicit snapshot_path has highest non-production precedence
+            if snapshot_path:
+                path = snapshot_path
+            elif use_test_fixture:
+                path = cls._FIXTURE_PATH
+            elif os.environ.get("SECURITY_MASTER_ENV") == "TEST":
+                path = cls._FIXTURE_PATH
+            elif os.path.exists(cls._snapshot_path) and cls._snapshot_path != cls._DEFAULT_SNAPSHOT_PATH:
+                path = cls._snapshot_path
+            else:
+                # pytest presence alone does NOT trigger fixture
+                path = cls._DEFAULT_SNAPSHOT_PATH
 
         if not os.path.exists(path):
             raise FileNotFoundError(
@@ -115,6 +138,35 @@ class SecurityMaster:
         cls.data_cutoff = data.get("data_cutoff", "")
         cls.snapshot_hash = expected_hash
         cls.entities_count = data.get("entities_count", 0)
+
+        is_fixture = (
+            os.path.abspath(path) == os.path.abspath(cls._FIXTURE_PATH)
+            or cls.snapshot_id.startswith("sec_security_master_fixture")
+            or cls.entities_count < 1000
+        )
+        if require_production and is_fixture:
+            raise ValueError(
+                "ERR_SECURITY_MASTER_FIXTURE_REJECTED: Test fixture cannot be used when require_production=True."
+            )
+
+        if is_fixture:
+            cls.loaded_environment = "TEST"
+            cls.is_test_fixture = True
+        else:
+            cls.loaded_environment = "PRODUCTION"
+            cls.is_test_fixture = False
+            req_path = os.path.join(cls._BASE_DIR, "data", "manifests", "security_master_requirement.json")
+            if os.path.exists(req_path):
+                with open(req_path, "r", encoding="utf-8") as rf:
+                    req = json.load(rf)
+                if req.get("snapshot_hash") and expected_hash != req["snapshot_hash"]:
+                    raise ValueError(
+                        f"ERR_SECURITY_MASTER_HASH_MISMATCH: Snapshot hash {expected_hash} does not match requirement {req['snapshot_hash']}."
+                    )
+                if req.get("version") and cls.version != req["version"]:
+                    raise ValueError(
+                        f"ERR_SECURITY_MASTER_VERSION_MISMATCH: Snapshot version {cls.version} does not match requirement {req['version']}."
+                    )
 
         cls._entities_by_ticker.clear()
         cls._entities_by_cik.clear()

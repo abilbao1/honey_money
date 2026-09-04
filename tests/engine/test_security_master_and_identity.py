@@ -33,6 +33,7 @@ def auditor():
 # 1. Productive Security Master does not depend on a closed list of 9 tickers
 # -----------------------------------------------------------------------------
 def test_1_security_master_not_limited_to_sample_universe():
+    SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH, require_production=True)
     assert SecurityMaster.entities_count >= 10000
     # Verifies arbitrary tickers from the wider SEC master
     aapl = SecurityMaster.lookup_by_ticker("AAPL")
@@ -48,6 +49,7 @@ def test_1_security_master_not_limited_to_sample_universe():
 # 2. Snapshot has version, cutoff, and hash
 # -----------------------------------------------------------------------------
 def test_2_snapshot_has_version_cutoff_hash():
+    SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH, require_production=True)
     assert SecurityMaster.version == "1.0.0"
     assert SecurityMaster.snapshot_id == "sec_security_master_20260904_v1"
     assert SecurityMaster.data_cutoff == "2026-09-04T00:00:00Z"
