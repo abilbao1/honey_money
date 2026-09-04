@@ -21,7 +21,7 @@ from src.engine.contracts.historical_fcff import HistoricalFcffSeries
 from src.engine.security_master import SecurityMaster
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-REPORT_PATH = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic", "marginal_tax_diagnostic_report.json")
+REPORT_PATH = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic_corrected", "marginal_tax_diagnostic_report.json")
 
 @pytest.fixture(scope="module")
 def diagnostic_report():
@@ -39,6 +39,8 @@ def auditor():
 # -----------------------------------------------------------------------------
 def test_1_invalid_observed_rate_not_in_formula(diagnostic_report):
     for case in diagnostic_report.evaluated_cases:
+        if not case["candidates"]:
+            continue
         c1 = case["candidates"]["REPORTED_EFFECTIVE_TAX_RATE"]
         if not case["reported_tax_rate_usable"]:
             assert c1["calculation_status"] == TaxCandidateCalculationStatusEnum.NOT_APPLICABLE_UNUSABLE_OBSERVED_RATE.value
@@ -128,6 +130,8 @@ def test_5_eligible_interest_remains_identical(diagnostic_report):
 # -----------------------------------------------------------------------------
 def test_6_interest_paid_never_participates_in_calculation(diagnostic_report):
     for case in diagnostic_report.evaluated_cases:
+        if not case["candidates"]:
+            continue
         cfo = case["cfo"]
         capex = case["capex"]
         int_exp = case["eligible_interest_expense"]
@@ -247,7 +251,7 @@ def test_13_ipi_fy2023_remains_blocked(diagnostic_report):
 # 14. REPX FY2021 maintains valid identity
 # -----------------------------------------------------------------------------
 def test_14_repx_fy2021_maintains_valid_identity():
-    repx_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic", "REPX", "marginal_tax_assessment.json")
+    repx_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic_corrected", "REPX", "marginal_tax_assessment.json")
     assert os.path.exists(repx_path)
     with open(repx_path, "r", encoding="utf-8") as f:
         repx_series = json.load(f)
@@ -305,7 +309,7 @@ def test_19_no_result_feeds_dcf():
         "reconstructed_historical_fcff.json",
         "valuation_fcf.json",
     ]
-    run_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic")
+    run_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic_corrected")
     for root, dirs, files in os.walk(run_dir):
         for f in files:
             assert f not in prohibited_files, f"Prohibited file {f} created in {root}!"
@@ -360,7 +364,126 @@ def test_22_auditor_does_not_interpret_footnotes_via_llm():
 # -----------------------------------------------------------------------------
 def test_23_zero_tax_benefit_sensitivity_candidate(diagnostic_report):
     for case in diagnostic_report.evaluated_cases:
+        if not case["candidates"]:
+            continue
         c4 = case["candidates"]["ZERO_CURRENT_TAX_BENEFIT_SENSITIVITY"]
         assert c4["method"] == TaxCandidateMethodEnum.ZERO_CURRENT_TAX_BENEFIT_SENSITIVITY.value
         assert c4["candidate_rate"] == 0.0
         assert "not a factual determination" in c4["limitations"][0].lower()
+
+# -----------------------------------------------------------------------------
+# 24. Pretax income and tax expense exact source integrity across 6 cases
+# -----------------------------------------------------------------------------
+def test_24_source_pretax_and_tax_expense_exact_integrity(diagnostic_report):
+    expected_baselines = {
+        ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+        ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "status": "NEGATIVE_RATE"},
+        ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+        ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "status": "NEGATIVE_RATE"},
+        ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+        ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "status": "NEGATIVE_PRETAX_INCOME"},
+    }
+    for case in diagnostic_report.evaluated_cases:
+        key = (case["ticker"], case["fiscal_year"])
+        assert key in expected_baselines
+        exp = expected_baselines[key]
+        assert case["pretax_income"] == exp["pretax"]
+        assert case["income_tax_expense"] == exp["tax_exp"]
+        assert case["observed_rate_status"] == exp["status"]
+
+# -----------------------------------------------------------------------------
+# 25. Observed rate mathematical coherence control
+# -----------------------------------------------------------------------------
+def test_25_observed_rate_mathematical_coherence(diagnostic_report):
+    for case in diagnostic_report.evaluated_cases:
+        pretax = case["pretax_income"]
+        tax_exp = case["income_tax_expense"]
+        obs_rate = case["observed_rate"]
+        assert pretax is not None and pretax != 0
+        assert tax_exp is not None
+        expected_rate = tax_exp / pretax
+        assert obs_rate == pytest.approx(expected_rate, rel=1e-6)
+
+# -----------------------------------------------------------------------------
+# 26. IPI FY2023 produces NO calculated candidates
+# -----------------------------------------------------------------------------
+def test_26_ipi_fy2023_produces_no_calculated_candidates(diagnostic_report):
+    ipi_23 = next(c for c in diagnostic_report.evaluated_cases if c["ticker"] == "IPI" and c["fiscal_year"] == 2023)
+    assert ipi_23["assessment_status"] == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
+    assert len(ipi_23["candidates"]) == 0
+    assert ipi_23["recommended_tax_rate"] is None
+    assert ipi_23["recommended_diagnostic_fcff"] is None
+    assert ipi_23["tax_policy_recommendation"] == TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE.value
+
+# -----------------------------------------------------------------------------
+# 27. Phase 2C exact nine tickers, internal JSON match, and no foreign tickers
+# -----------------------------------------------------------------------------
+def test_27_phase2c_exact_nine_tickers_and_no_foreign_tickers():
+    p2c_dir = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
+    actual_dirs = sorted([d for d in os.listdir(p2c_dir) if os.path.isdir(os.path.join(p2c_dir, d))])
+    expected_tickers = {"AVGO", "DUOL", "IPI", "MCFT", "MSFT", "MU", "NVDA", "PLOW", "REPX"}
+    forbidden_tickers = {"CRS", "DOCS", "INMD", "LANC", "MEDP"}
+
+    assert set(actual_dirs) == expected_tickers
+    for f_tick in forbidden_tickers:
+        assert f_tick not in actual_dirs, f"Forbidden foreign ticker {f_tick} found in Phase 2C!"
+
+    # Verify each ticker matches internal JSON
+    for d in actual_dirs:
+        p = os.path.join(p2c_dir, d, "historical_fcff_series.json")
+        with open(p, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        internal_ticker = (data.get("lineage", {}).get("ticker") or data.get("ticker") or "").strip().upper()
+        assert internal_ticker == d, f"Directory {d} internal ticker mismatch: {internal_ticker} != {d}"
+
+# -----------------------------------------------------------------------------
+# 28. Unstructured jurisdiction strictly unresolved
+# -----------------------------------------------------------------------------
+def test_28_unstructured_jurisdiction_strictly_unresolved(diagnostic_report, auditor):
+    # Verify in report that STATUTORY_FEDERAL_RATE candidate is blocked for all cases
+    for case in diagnostic_report.evaluated_cases:
+        if not case["candidates"]:
+            continue
+        c3 = case["candidates"]["STATUTORY_FEDERAL_RATE"]
+        assert c3["calculation_status"] == TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE.value
+        assert c3["candidate_rate"] is None
+        assert c3["diagnostic_fcff"] is None
+
+# -----------------------------------------------------------------------------
+# 29. Revocation artifact exists and is verified
+# -----------------------------------------------------------------------------
+def test_29_revocation_artifact_exists_and_verified():
+    rev_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3b_marginal_tax_diagnostic", "phase3b_revocation.json")
+    assert os.path.exists(rev_path), f"Revocation artifact missing at {rev_path}"
+    with open(rev_path, "r", encoding="utf-8") as f:
+        rev = json.load(f)
+    assert rev["run_id"] == "run_20260904_phase3b_marginal_tax_diagnostic"
+    assert rev["status"] == "REVOKED"
+    assert rev["reason"] == "SOURCE_VALUE_AND_TICKER_HASH_MAPPING_CONTAMINATION"
+    assert rev["valuation_eligibility"] == "NOT_AUTHORIZED"
+
+# -----------------------------------------------------------------------------
+# 30. Discrepancy between tax, expense, and pretax invalidates assessment
+# -----------------------------------------------------------------------------
+def test_30_discrepancy_invalidates_assessment():
+    from scripts.run_phase3b_diagnostic_audit import verify_source_financial_values_reconciliation
+    up_dirs = [
+        os.path.join(BASE_DIR, "..", "investment_os", "outputs", "historical", "upstream_run_20260904_identity_verified"),
+    ]
+    cand = os.path.join(up_dirs[0], "MU", "historical_financial_series.json")
+    with open(cand, "r", encoding="utf-8") as f:
+        up_data = json.load(f)
+    upstream_contract = HistoricalFinancialSeriesInput(**up_data)
+
+    p2c_cand = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified", "MU", "historical_fcff_series.json")
+    with open(p2c_cand, "r", encoding="utf-8") as f:
+        p2c_data = json.load(f)
+    p2c_series = HistoricalFcffSeries(**p2c_data)
+
+    # Valid contract matches
+    assert verify_source_financial_values_reconciliation("MU", {2023}, upstream_contract, p2c_series) == "EXACT_MATCH"
+
+    # Corrupted pretax income raises ValueError
+    upstream_contract.annual_periods[2].metrics["pretax_income"].value = -6048000000.0  # corrupted value
+    with pytest.raises(ValueError, match="VALUE_MISMATCH"):
+        verify_source_financial_values_reconciliation("MU", {2023}, upstream_contract, p2c_series)

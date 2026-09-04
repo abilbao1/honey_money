@@ -116,6 +116,10 @@ class MarginalTaxYearAssessment(BaseModel):
     interest_paid_participates_in_calculation: bool = False
     pretax_income: Optional[float] = None
     income_tax_expense: Optional[float] = None
+    observed_rate: Optional[float] = None
+    observed_rate_status: str = "UNRESOLVED"
+    assessment_status: str = "DIAGNOSTIC_EVALUATED"
+    debt_and_interest_status: str = "DEBT_STATUS_UNRESOLVED"
     reported_tax_rate_usable: bool
     realization_status: MarginalTaxShieldRealizationStatusEnum
     period_comparability_status: PeriodComparabilityStatusEnum = PeriodComparabilityStatusEnum.COMPARABLE
