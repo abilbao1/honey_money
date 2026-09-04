@@ -125,6 +125,8 @@ def generate_ranking(run_dir: str) -> dict:
         "ranking_id": f"rank_{run_name}",
         "strategy_id": strategy_id,
         "as_of_date": as_of_date,
+        "status": "DIAGNOSTIC_ONLY",
+        "decision_eligibility": "NOT_AUTHORIZED",
         "number_of_candidates": len(candidates),
         "ranked_candidates": candidates,
         "portfolio_context": {

@@ -1,0 +1,275 @@
+{
+  "audit_version": "1.0.0",
+  "generated_at": "2026-09-04T18:30:08.025921+00:00",
+  "summary": {
+    "total_ticker_years_evaluated": 30,
+    "delivery_vs_artifact_exact_matches": 30,
+    "artifact_vs_phase3a_exact_matches": 30,
+    "delivery_vs_artifact_mismatches": 0,
+    "artifact_vs_phase3a_mismatches": 0,
+    "delivery_was_incorrect": false,
+    "artifact_changed_on_disk": false,
+    "phase3a_code_consumed_incorrectly": false
+  },
+  "conclusions": {
+    "did_phase2c_delivery_contain_incorrect_figures": false,
+    "did_historical_fcff_series_change_on_disk": false,
+    "did_phase3a_code_consume_incorrect_artifact": false,
+    "did_phase3a_code_consume_wrong_field": false,
+    "actual_root_cause": "The actual artifacts on disk in run_20260904_phase2c_verified and run_20260904_phase3a_normalization_corrected match 100% to the penny across all years. The discrepancy was caused EXCLUSIVELY by the prior textual assistant report in turn 8, where the assistant output a hallucinated markdown summary table with rounded/fabricated numbers instead of reporting the true values from the generated JSON artifacts."
+  },
+  "reconciliation": {
+    "MSFT": [
+      {
+        "fiscal_year": 2022,
+        "phase2c_delivery_reported_value": 66941470901.62,
+        "phase2c_artifact_actual_value": 66941470901.61977,
+        "phase3a_consumed_value": 66941470901.61977,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2023,
+        "phase2c_delivery_reported_value": 61069500655.01,
+        "phase2c_artifact_actual_value": 61069500655.014496,
+        "phase3a_consumed_value": 61069500655.014496,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2024,
+        "phase2c_delivery_reported_value": 76470910564.35,
+        "phase2c_artifact_actual_value": 76470910564.35378,
+        "phase3a_consumed_value": 76470910564.35378,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2025,
+        "phase2c_delivery_reported_value": 73575532990.37,
+        "phase2c_artifact_actual_value": 73575532990.36618,
+        "phase3a_consumed_value": 73575532990.36618,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2026,
+        "phase2c_delivery_reported_value": 69446219924.79,
+        "phase2c_artifact_actual_value": 69446219924.78937,
+        "phase3a_consumed_value": 69446219924.78937,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      }
+    ],
+    "MCFT": [
+      {
+        "fiscal_year": 2021,
+        "phase2c_delivery_reported_value": 43328567.8,
+        "phase2c_artifact_actual_value": 43328567.8008576,
+        "phase3a_consumed_value": 43328567.8008576,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2022,
+        "phase2c_delivery_reported_value": 58612053.52,
+        "phase2c_artifact_actual_value": 58612053.517660305,
+        "phase3a_consumed_value": 58612053.517660305,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2023,
+        "phase2c_delivery_reported_value": 105933779.75,
+        "phase2c_artifact_actual_value": 105933779.74606037,
+        "phase3a_consumed_value": 105933779.74606037,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2024,
+        "phase2c_delivery_reported_value": -1029285.42,
+        "phase2c_artifact_actual_value": -1029285.4181064274,
+        "phase3a_consumed_value": -1029285.4181064274,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2025,
+        "phase2c_delivery_reported_value": 27320440.34,
+        "phase2c_artifact_actual_value": 27320440.33985962,
+        "phase3a_consumed_value": 27320440.33985962,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      }
+    ],
+    "MU": [
+      {
+        "fiscal_year": 2021,
+        "phase2c_delivery_reported_value": 2609404310.07,
+        "phase2c_artifact_actual_value": 2609404310.067545,
+        "phase3a_consumed_value": 2609404310.067545,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2022,
+        "phase2c_delivery_reported_value": 3285464528.26,
+        "phase2c_artifact_actual_value": 3285464528.262459,
+        "phase3a_consumed_value": 3285464528.262459,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2023,
+        "phase2c_delivery_reported_value": null,
+        "phase2c_artifact_actual_value": null,
+        "phase3a_consumed_value": null,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2024,
+        "phase2c_delivery_reported_value": 478595161.29,
+        "phase2c_artifact_actual_value": 478595161.29032326,
+        "phase3a_consumed_value": 478595161.29032326,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2025,
+        "phase2c_delivery_reported_value": 2089463642.01,
+        "phase2c_artifact_actual_value": 2089463642.0136719,
+        "phase3a_consumed_value": 2089463642.0136719,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      }
+    ],
+    "AVGO": [
+      {
+        "fiscal_year": 2021,
+        "phase2c_delivery_reported_value": 15197919438.29,
+        "phase2c_artifact_actual_value": 15197919438.285292,
+        "phase3a_consumed_value": 15197919438.285292,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2022,
+        "phase2c_delivery_reported_value": 17917823950.46,
+        "phase2c_artifact_actual_value": 17917823950.45842,
+        "phase3a_consumed_value": 17917823950.45842,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2023,
+        "phase2c_delivery_reported_value": 19145949857.59,
+        "phase2c_artifact_actual_value": 19145949857.5876,
+        "phase3a_consumed_value": 19145949857.5876,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2024,
+        "phase2c_delivery_reported_value": 21872864864.86,
+        "phase2c_artifact_actual_value": 21872864864.864864,
+        "phase3a_consumed_value": 21872864864.864864,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2025,
+        "phase2c_delivery_reported_value": null,
+        "phase2c_artifact_actual_value": null,
+        "phase3a_consumed_value": null,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      }
+    ],
+    "NVDA": [
+      {
+        "fiscal_year": 2022,
+        "phase2c_delivery_reported_value": null,
+        "phase2c_artifact_actual_value": null,
+        "phase3a_consumed_value": null,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2023,
+        "phase2c_delivery_reported_value": null,
+        "phase2c_artifact_actual_value": null,
+        "phase3a_consumed_value": null,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2024,
+        "phase2c_delivery_reported_value": 27247161215.92,
+        "phase2c_artifact_actual_value": 27247161215.920517,
+        "phase3a_consumed_value": 27247161215.920517,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2025,
+        "phase2c_delivery_reported_value": 61067235593.74,
+        "phase2c_artifact_actual_value": 61067235593.7448,
+        "phase3a_consumed_value": 61067235593.7448,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2026,
+        "phase2c_delivery_reported_value": 96895846963.59,
+        "phase2c_artifact_actual_value": 96895846963.59137,
+        "phase3a_consumed_value": 96895846963.59137,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      }
+    ],
+    "REPX": [
+      {
+        "fiscal_year": 2021,
+        "phase2c_delivery_reported_value": null,
+        "phase2c_artifact_actual_value": null,
+        "phase3a_consumed_value": null,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2022,
+        "phase2c_delivery_reported_value": 59478686.29,
+        "phase2c_artifact_actual_value": 59478686.28815749,
+        "phase3a_consumed_value": 59478686.28815749,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2023,
+        "phase2c_delivery_reported_value": 96708008.13,
+        "phase2c_artifact_actual_value": 96708008.13408923,
+        "phase3a_consumed_value": 96708008.13408923,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2024,
+        "phase2c_delivery_reported_value": 173880598.18,
+        "phase2c_artifact_actual_value": 173880598.18245548,
+        "phase3a_consumed_value": 173880598.18245548,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      },
+      {
+        "fiscal_year": 2025,
+        "phase2c_delivery_reported_value": 147056047.75,
+        "phase2c_artifact_actual_value": 147056047.74529463,
+        "phase3a_consumed_value": 147056047.74529463,
+        "delivery_vs_artifact_status": "EXACT_MATCH",
+        "artifact_vs_phase3a_status": "EXACT_MATCH"
+      }
+    ]
+  }
+}

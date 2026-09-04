@@ -1,0 +1,1371 @@
+{
+  "audit_meta": {
+    "timestamp": "2026-09-04T19:11:51.760484+00:00",
+    "script_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\audits\\tools\\run_global_audit_collector.py",
+    "execution_cwd": "C:\\Users\\angel\\Desktop\\merkel\\federales",
+    "python_executable": "C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe",
+    "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]"
+  },
+  "residues": [
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.741973+00:00",
+      "modified_at": "2026-09-04T18:08:41.741973+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\init.txt",
+      "type": "FILE",
+      "size_bytes": 16,
+      "created_at": "2026-09-04T17:19:51.807518+00:00",
+      "modified_at": "2026-09-04T17:19:51.807518+00:00",
+      "probable_origin": "Workspace placeholder",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.741973+00:00",
+      "modified_at": "2026-09-04T18:08:41.764951+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_amend",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.759672+00:00",
+      "modified_at": "2026-09-04T18:08:41.761753+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_cutoff",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.756519+00:00",
+      "modified_at": "2026-09-04T18:08:41.757037+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_nulls",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.764951+00:00",
+      "modified_at": "2026-09-04T18:08:41.764951+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_reproducibility",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.741973+00:00",
+      "modified_at": "2026-09-04T18:08:41.741973+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_amend\\TEST_AMEND",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.761753+00:00",
+      "modified_at": "2026-09-04T18:08:41.762796+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_amend\\TEST_AMEND\\historical_financial_series.json",
+      "type": "FILE",
+      "size_bytes": 10734,
+      "created_at": "2026-09-04T18:08:41.761753+00:00",
+      "modified_at": "2026-09-04T18:08:41.762273+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_amend\\TEST_AMEND\\historical_series_audit.json",
+      "type": "FILE",
+      "size_bytes": 2133,
+      "created_at": "2026-09-04T18:08:41.762796+00:00",
+      "modified_at": "2026-09-04T18:08:41.762796+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_cutoff\\TEST",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.757037+00:00",
+      "modified_at": "2026-09-04T18:08:41.757569+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_cutoff\\TEST\\historical_financial_series.json",
+      "type": "FILE",
+      "size_bytes": 10710,
+      "created_at": "2026-09-04T18:08:41.757037+00:00",
+      "modified_at": "2026-09-04T18:08:41.757569+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_cutoff\\TEST\\historical_series_audit.json",
+      "type": "FILE",
+      "size_bytes": 1590,
+      "created_at": "2026-09-04T18:08:41.757569+00:00",
+      "modified_at": "2026-09-04T18:08:41.758102+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_nulls\\TEST_NULLS",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.764951+00:00",
+      "modified_at": "2026-09-04T18:08:41.766005+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_nulls\\TEST_NULLS\\historical_financial_series.json",
+      "type": "FILE",
+      "size_bytes": 10692,
+      "created_at": "2026-09-04T18:08:41.765466+00:00",
+      "modified_at": "2026-09-04T18:08:41.765466+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_nulls\\TEST_NULLS\\historical_series_audit.json",
+      "type": "FILE",
+      "size_bytes": 1584,
+      "created_at": "2026-09-04T18:08:41.766005+00:00",
+      "modified_at": "2026-09-04T18:08:41.766005+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_reproducibility\\MU",
+      "type": "DIRECTORY",
+      "size_bytes": 0,
+      "created_at": "2026-09-04T18:08:41.741973+00:00",
+      "modified_at": "2026-09-04T18:08:41.744090+00:00",
+      "probable_origin": "Subdirectorio generado en TIA por ejecucion de tests con cwd no autorizado",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Directorio residual fuera de repositorios oficiales",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_reproducibility\\MU\\historical_financial_series.json",
+      "type": "FILE",
+      "size_bytes": 89496,
+      "created_at": "2026-09-04T18:08:41.743018+00:00",
+      "modified_at": "2026-09-04T18:08:41.749407+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\TIA\\outputs\\test_historical\\test_run_reproducibility\\MU\\historical_series_audit.json",
+      "type": "FILE",
+      "size_bytes": 118671,
+      "created_at": "2026-09-04T18:08:41.744090+00:00",
+      "modified_at": "2026-09-04T18:08:41.750415+00:00",
+      "probable_origin": "Output de test generado por investment_os cuando cwd fue TIA",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Archivo residual generado en carpeta no autorizada",
+      "classification": "TEMPORARY_RESIDUE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\.pytest_cache\\.gitignore",
+      "type": "FILE",
+      "size_bytes": 37,
+      "created_at": "2026-09-04T18:05:59.831821+00:00",
+      "modified_at": "2026-09-04T18:05:59.831821+00:00",
+      "probable_origin": "Cache de pytest creado por ejecucion directa en el Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Cache de testing fuera de repositorios",
+      "classification": "PYTHON_CACHE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\.pytest_cache\\CACHEDIR.TAG",
+      "type": "FILE",
+      "size_bytes": 191,
+      "created_at": "2026-09-04T18:05:59.831821+00:00",
+      "modified_at": "2026-09-04T18:05:59.832844+00:00",
+      "probable_origin": "Cache de pytest creado por ejecucion directa en el Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Cache de testing fuera de repositorios",
+      "classification": "PYTHON_CACHE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\.pytest_cache\\README.md",
+      "type": "FILE",
+      "size_bytes": 302,
+      "created_at": "2026-09-04T18:05:59.829748+00:00",
+      "modified_at": "2026-09-04T18:05:59.829748+00:00",
+      "probable_origin": "Cache de pytest creado por ejecucion directa en el Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Cache de testing fuera de repositorios",
+      "classification": "PYTHON_CACHE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\.pytest_cache\\v\\cache\\lastfailed",
+      "type": "FILE",
+      "size_bytes": 241,
+      "created_at": "2026-09-04T18:05:59.834864+00:00",
+      "modified_at": "2026-09-04T18:59:25.956807+00:00",
+      "probable_origin": "Cache de pytest creado por ejecucion directa en el Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Cache de testing fuera de repositorios",
+      "classification": "PYTHON_CACHE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\.pytest_cache\\v\\cache\\nodeids",
+      "type": "FILE",
+      "size_bytes": 40742,
+      "created_at": "2026-09-04T18:05:59.833845+00:00",
+      "modified_at": "2026-09-04T18:59:25.956291+00:00",
+      "probable_origin": "Cache de pytest creado por ejecucion directa en el Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": true,
+      "deletion_reason": "Cache de testing fuera de repositorios",
+      "classification": "PYTHON_CACHE"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\agnda.txt",
+      "type": "FILE",
+      "size_bytes": 367,
+      "created_at": "2026-07-10T16:52:53.150041+00:00",
+      "modified_at": "2026-09-02T18:41:58.390266+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Antigravity IDE.lnk",
+      "type": "FILE",
+      "size_bytes": 1433,
+      "created_at": "2026-08-28T10:51:54.057599+00:00",
+      "modified_at": "2026-08-28T10:51:54.063151+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Antigravity.lnk",
+      "type": "FILE",
+      "size_bytes": 2393,
+      "created_at": "2026-08-28T10:14:00.461624+00:00",
+      "modified_at": "2026-08-28T10:14:00.467330+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Call of Duty Black Ops III.url",
+      "type": "FILE",
+      "size_bytes": 222,
+      "created_at": "2025-12-23T22:49:28.021214+00:00",
+      "modified_at": "2025-12-23T22:49:28.050513+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\CloverPit.url",
+      "type": "FILE",
+      "size_bytes": 223,
+      "created_at": "2026-04-20T16:48:38.046343+00:00",
+      "modified_at": "2026-04-20T16:48:38.050734+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Cyberpunk 2077.url",
+      "type": "FILE",
+      "size_bytes": 223,
+      "created_at": "2025-12-11T16:08:12.701349+00:00",
+      "modified_at": "2025-12-11T16:08:12.737077+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\desktop.ini",
+      "type": "FILE",
+      "size_bytes": 282,
+      "created_at": "2025-12-04T11:22:18.504113+00:00",
+      "modified_at": "2025-12-04T11:22:18.504113+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Disco Elysium.url",
+      "type": "FILE",
+      "size_bytes": 222,
+      "created_at": "2026-01-02T23:36:43.756550+00:00",
+      "modified_at": "2026-01-02T23:36:43.793792+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Discord.lnk",
+      "type": "FILE",
+      "size_bytes": 2243,
+      "created_at": "2025-12-04T12:17:15.951392+00:00",
+      "modified_at": "2026-01-15T18:42:20.017344+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Filmin.lnk",
+      "type": "FILE",
+      "size_bytes": 2765,
+      "created_at": "2025-12-04T12:40:09.164840+00:00",
+      "modified_at": "2025-12-04T12:40:09.164840+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Google Gemini.lnk",
+      "type": "FILE",
+      "size_bytes": 3035,
+      "created_at": "2025-12-20T17:30:02.712899+00:00",
+      "modified_at": "2025-12-20T17:30:02.715344+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\IBKR Desktop.lnk",
+      "type": "FILE",
+      "size_bytes": 1501,
+      "created_at": "2026-06-12T11:51:27.552485+00:00",
+      "modified_at": "2026-07-05T17:54:12.583000+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Joplin.lnk",
+      "type": "FILE",
+      "size_bytes": 2267,
+      "created_at": "2025-12-04T12:43:45.369753+00:00",
+      "modified_at": "2025-12-04T12:43:45.385847+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\minecrafj launcrer.bat",
+      "type": "FILE",
+      "size_bytes": 10007,
+      "created_at": "2025-12-15T17:39:08.280286+00:00",
+      "modified_at": "2025-12-15T17:48:18.730220+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Obsidian.lnk",
+      "type": "FILE",
+      "size_bytes": 2255,
+      "created_at": "2026-08-29T09:14:31.162614+00:00",
+      "modified_at": "2026-08-29T09:14:31.169660+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Outlast.url",
+      "type": "FILE",
+      "size_bytes": 222,
+      "created_at": "2026-04-02T17:57:30.164809+00:00",
+      "modified_at": "2026-04-02T17:57:30.171504+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\Prime Video.lnk",
+      "type": "FILE",
+      "size_bytes": 2889,
+      "created_at": "2025-12-04T12:14:29.401818+00:00",
+      "modified_at": "2025-12-04T12:14:29.401818+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    },
+    {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\SumatraPDF.lnk",
+      "type": "FILE",
+      "size_bytes": 2063,
+      "created_at": "2025-12-04T13:37:30.036995+00:00",
+      "modified_at": "2025-12-04T13:37:30.038998+00:00",
+      "probable_origin": "Acceso directo / archivo personal en Escritorio",
+      "referenced_by_repository": false,
+      "safe_to_delete": false,
+      "deletion_reason": "Archivo de usuario o acceso directo del sistema operativo",
+      "classification": "UNRELATED"
+    }
+  ],
+  "git_repositories": {
+    "investment_os": {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os",
+      "current_branch": "main",
+      "HEAD_commit": "a8702a49635de32d7424539496bbfa47b4a7173f",
+      "git_status": "DIRTY",
+      "tracked_changes": [
+        {
+          "path": "ain.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\ain.py",
+          "status_code": "M ",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/__pycache__/candidate_loader.cpython-314.pyc",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/__pycache__/candidate_loader.cpython-314.pyc",
+          "status_code": " M",
+          "category": "CACHE"
+        },
+        {
+          "path": "src/__pycache__/metrics.cpython-314.pyc",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/__pycache__/metrics.cpython-314.pyc",
+          "status_code": " M",
+          "category": "CACHE"
+        },
+        {
+          "path": "src/__pycache__/models.cpython-314.pyc",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/__pycache__/models.cpython-314.pyc",
+          "status_code": " M",
+          "category": "CACHE"
+        },
+        {
+          "path": "src/__pycache__/screener.cpython-314.pyc",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/__pycache__/screener.cpython-314.pyc",
+          "status_code": " M",
+          "category": "CACHE"
+        },
+        {
+          "path": "src/candidate_loader.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/candidate_loader.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/enrichment.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/enrichment.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/metrics.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/metrics.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/models.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/models.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/providers/edgar_provider.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/providers/edgar_provider.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/providers/yfinance_provider.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/providers/yfinance_provider.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "src/screener.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/screener.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        },
+        {
+          "path": "tests/test_gates_and_architecture.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_gates_and_architecture.py",
+          "status_code": " M",
+          "category": "TRACKED_MODIFICATION"
+        }
+      ],
+      "untracked_files": [
+        {
+          "path": "audit_functional_equivalence.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\audit_functional_equivalence.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "benchmark.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\benchmark.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "config/strategies.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\config/strategies.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "scripts/",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\scripts/",
+          "status_code": "??",
+          "category": "TEMPORARY_SCRIPT"
+        },
+        {
+          "path": "src/filter_engine.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/filter_engine.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "src/historical/",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/historical/",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "src/historical_contracts.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/historical_contracts.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "src/historical_exporter.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/historical_exporter.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "src/screener_legacy.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/screener_legacy.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "src/security_master.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\src/security_master.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_filter_engine_generic.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_filter_engine_generic.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_historical_exporter.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_historical_exporter.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_historical_series.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_historical_series.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_mid_large_v2_gates.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_mid_large_v2_gates.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_screener_refactor.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_screener_refactor.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_screener_regression_baseline.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_screener_regression_baseline.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_security_master_and_identity.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_security_master_and_identity.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "tests/test_small_cap_v2_gates.py",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\tests/test_small_cap_v2_gates.py",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        }
+      ],
+      "ignored_files_relevant_to_audit": [
+        ".pytest_cache/",
+        "config/.env",
+        "config/__pycache__/strategies.cpython-314.pyc",
+        "data/",
+        "outputs/",
+        "scripts/__pycache__/",
+        "src/__pycache__/enrichment.cpython-314.pyc",
+        "src/__pycache__/filter_engine.cpython-314.pyc",
+        "src/__pycache__/historical_contracts.cpython-314.pyc",
+        "src/__pycache__/historical_exporter.cpython-314.pyc",
+        "src/__pycache__/screener_legacy.cpython-314.pyc",
+        "src/__pycache__/security_master.cpython-314.pyc",
+        "src/__pycache__/validator.cpython-314.pyc",
+        "src/historical/__pycache__/",
+        "src/providers/__pycache__/",
+        "tests/__pycache__/"
+      ],
+      "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+      "virtual_environment": null,
+      "test_command": "$env:PYTHONPATH='C:\\Users\\angel\\Desktop\\merkel\\investment_os'; & 'C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe' -m pytest tests -v"
+    },
+    "federales": {
+      "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales",
+      "current_branch": "main",
+      "HEAD_commit": "75b9ad0a8accb0340645ad3c3447a2bcbc6182ce",
+      "git_status": "DIRTY",
+      "tracked_changes": [],
+      "untracked_files": [
+        {
+          "path": "config/strategies/mid_large/",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\config/strategies/mid_large/",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        },
+        {
+          "path": "scripts/",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\scripts/",
+          "status_code": "??",
+          "category": "TEMPORARY_SCRIPT"
+        },
+        {
+          "path": "src/engine/",
+          "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\src/engine/",
+          "status_code": "??",
+          "category": "UNTRACKED_SOURCE"
+        }
+      ],
+      "ignored_files_relevant_to_audit": [
+        ".env",
+        ".pytest_cache/",
+        "data/",
+        "tests/"
+      ],
+      "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+      "virtual_environment": null,
+      "test_command": "$env:PYTHONPATH='C:\\Users\\angel\\Desktop\\merkel\\federales'; & 'C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe' -m pytest tests -v"
+    }
+  },
+  "test_execution": {
+    "investment_os": {
+      "command": "$env:PYTHONPATH='C:\\Users\\angel\\Desktop\\merkel\\investment_os'; & 'C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe' -m pytest tests -v",
+      "cwd": "C:\\Users\\angel\\Desktop\\merkel\\investment_os",
+      "python_executable": "C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe",
+      "tests_collected": 87,
+      "passed": 87,
+      "failed": 0,
+      "errors": 0,
+      "warnings": 3,
+      "duration_seconds": 10.36,
+      "exit_code": 0
+    },
+    "federales": {
+      "command": "$env:PYTHONPATH='C:\\Users\\angel\\Desktop\\merkel\\federales'; & 'C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe' -m pytest tests -v",
+      "cwd": "C:\\Users\\angel\\Desktop\\merkel\\federales",
+      "python_executable": "C:\\Users\\angel\\AppData\\Local\\Python\\bin\\python.exe",
+      "tests_collected": 263,
+      "passed": 263,
+      "failed": 0,
+      "errors": 0,
+      "warnings": 5,
+      "duration_seconds": 2.84,
+      "exit_code": 0
+    }
+  },
+  "runs_inventory": [
+    {
+      "run_id": "benchmark_val_001",
+      "phase": "UNKNOWN",
+      "created_at": "2026-09-04T06:15:18.489814+00:00",
+      "status": "UNKNOWN",
+      "revoked": false,
+      "superseded": false,
+      "input_references": [],
+      "output_artifacts": [
+        "GMED",
+        "MSFT",
+        "MU",
+        "NVDA",
+        "ranking",
+        "TDG",
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "fast_run_001",
+      "phase": "PHASE_2_FAST",
+      "created_at": "2026-09-01T13:01:09.747460+00:00",
+      "status": "VALID_DIAGNOSTIC",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU",
+        "ranking",
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "fast_run_final_001",
+      "phase": "PHASE_2_FAST",
+      "created_at": "2026-09-02T19:15:42.680242+00:00",
+      "status": "VALID_DIAGNOSTIC",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU",
+        "ranking",
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "fast_run_llm_migrated_001",
+      "phase": "PHASE_2_FAST",
+      "created_at": "2026-09-03T16:22:03.740518+00:00",
+      "status": "VALID_DIAGNOSTIC",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU",
+        "ranking",
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "fast_run_regression_001",
+      "phase": "PHASE_2_FAST",
+      "created_at": "2026-09-02T19:05:45.095001+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU",
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "real_test_phase2a",
+      "phase": "UNKNOWN",
+      "created_at": "2026-09-04T13:14:56.993404+00:00",
+      "status": "UNKNOWN",
+      "revoked": false,
+      "superseded": false,
+      "input_references": [],
+      "output_artifacts": [
+        "MSFT"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "run_20260904_phase2c_verified",
+      "phase": "PHASE_2C",
+      "created_at": "2026-09-04T17:07:40.731284+00:00",
+      "status": "VALID_BASELINE",
+      "revoked": false,
+      "superseded": false,
+      "input_references": [],
+      "output_artifacts": [
+        "AVGO",
+        "DUOL",
+        "historical_fcff_production_summary.json",
+        "IPI",
+        "MCFT",
+        "MSFT",
+        "MU",
+        "NVDA",
+        "PLOW",
+        "REPX"
+      ],
+      "policy_versions": {
+        "tax_policy": "1.0.0 (hash: 978931eb...)",
+        "interest_policy": "1.0.0 (hash: 6739989f...)"
+      },
+      "artifact_hashes": {
+        "summary_hash": null
+      },
+      "usable_as_input": true
+    },
+    {
+      "run_id": "run_20260904_phase3a_normalization",
+      "phase": "PHASE_3A",
+      "created_at": "2026-09-04T17:21:44.569576+00:00",
+      "status": "REVOKED",
+      "revoked": true,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "AVGO",
+        "fcff_normalization_methodology_report.json",
+        "MCFT",
+        "MSFT",
+        "MU",
+        "NVDA",
+        "phase3a_revocation.json",
+        "REPX"
+      ],
+      "policy_versions": {
+        "fcff_normalization_policy": "0.9.0"
+      },
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "run_20260904_phase3a_normalization_corrected",
+      "phase": "PHASE_3A",
+      "created_at": "2026-09-04T17:32:01.402467+00:00",
+      "status": "REVOKED",
+      "revoked": true,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "AVGO",
+        "fcff_normalization_methodology_report.json",
+        "MCFT",
+        "MSFT",
+        "MU",
+        "NVDA",
+        "phase3a_revocation.json",
+        "REPX"
+      ],
+      "policy_versions": {
+        "fcff_normalization_policy": "1.0.0"
+      },
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "run_20260904_phase3a_normalization_final",
+      "phase": "PHASE_3A",
+      "created_at": "2026-09-04T18:58:55.954339+00:00",
+      "status": "VALID_DIAGNOSTIC",
+      "revoked": false,
+      "superseded": false,
+      "input_references": [
+        "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160",
+        "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2",
+        "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44",
+        "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33",
+        "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a",
+        "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa"
+      ],
+      "output_artifacts": [
+        "AVGO",
+        "fcff_normalization_methodology_report.json",
+        "MCFT",
+        "MSFT",
+        "MU",
+        "NVDA",
+        "REPX",
+        "walkthrough.md"
+      ],
+      "policy_versions": {
+        "fcff_normalization_policy": "1.0.0"
+      },
+      "artifact_hashes": {
+        "report_hash": "12c878498499b4e215d3746232d7181c95dd3cd6eeab62f65b64fcb6dd630a96",
+        "MSFT": "7dac8d6833ffbdf6e20469b4b788f4e3c577c0768850daddd33aa1771b573a3b",
+        "MCFT": "7427021e530b5258d96e06450a234ea4156e28c428dca893e54fb0e3b4416d34",
+        "MU": "dff418a7f08563c42bbad0f140e431be194762d522d23685f0575d7745522e86",
+        "AVGO": "d93d5f5924237202217539a0a1455ecba65332132a01a4106e2b92a46d50b844",
+        "NVDA": "7b3363fcdfffe63937a5fe5b59de4fff969618fc2945649b71f779edcb721035",
+        "REPX": "7d16aa417b3a8dde0a9e8c1a741121beeb98b7d958170c2d774b29d837289cc7"
+      },
+      "usable_as_input": true
+    },
+    {
+      "run_id": "test_run",
+      "phase": "TEST_FIXTURE",
+      "created_at": "2026-09-02T18:56:11.887694+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "test_run_35",
+      "phase": "TEST_FIXTURE",
+      "created_at": "2026-09-02T18:56:18.168567+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "test_val_001",
+      "phase": "TEST_FIXTURE",
+      "created_at": "2026-09-02T19:03:33.444632+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "test_val_groq_001",
+      "phase": "TEST_FIXTURE",
+      "created_at": "2026-09-03T16:22:29.938049+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "test_val_small_001",
+      "phase": "TEST_FIXTURE",
+      "created_at": "2026-09-02T19:16:59.045241+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "upstream_run_20260904_fase2a",
+      "phase": "PHASE_2B_UPSTREAM_MIRROR",
+      "created_at": "2026-09-04T13:31:59.612485+00:00",
+      "status": "SUPERSEDED_BY_PHASE2C",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "AVGO",
+        "DUOL",
+        "historical_fcff_coverage_report.json",
+        "IPI",
+        "MCFT",
+        "MSFT",
+        "MU",
+        "NVDA",
+        "PLOW",
+        "REPX"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "upstream_run_20260904_identity_verified",
+      "phase": "PHASE_2B_UPSTREAM_MIRROR",
+      "created_at": "2026-09-04T16:38:09.957072+00:00",
+      "status": "SUPERSEDED_BY_PHASE2C",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "historical_fcff_coverage_report.json",
+        "PLOW",
+        "REPX"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "upstream_run_20260904_repx_capex_verified",
+      "phase": "PHASE_2B_UPSTREAM_MIRROR",
+      "created_at": "2026-09-04T16:57:42.651472+00:00",
+      "status": "SUPERSEDED_BY_PHASE2C",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "historical_fcff_coverage_report.json",
+        "REPX"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "validation_test_001",
+      "phase": "UNKNOWN",
+      "created_at": "2026-08-29T20:29:21.225239+00:00",
+      "status": "UNKNOWN",
+      "revoked": false,
+      "superseded": false,
+      "input_references": [],
+      "output_artifacts": [
+        "validation.csv",
+        "validation.md"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "val_phase1_controlled_001",
+      "phase": "PHASE_1",
+      "created_at": "2026-09-04T11:04:07.153223+00:00",
+      "status": "VALID_BASELINE",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "val_phase1_controlled_mu_v2",
+      "phase": "PHASE_1",
+      "created_at": "2026-09-04T11:19:25.919751+00:00",
+      "status": "VALID_BASELINE",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "val_phase1_mu_pure_upstream",
+      "phase": "PHASE_1",
+      "created_at": "2026-09-04T11:19:25.911573+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "val_phase1_real_mu_upstream",
+      "phase": "PHASE_1",
+      "created_at": "2026-09-04T11:34:54.127225+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "MU"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "val_phase2a_historical",
+      "phase": "UNKNOWN",
+      "created_at": "2026-09-04T12:34:13.088082+00:00",
+      "status": "UNKNOWN",
+      "revoked": false,
+      "superseded": false,
+      "input_references": [],
+      "output_artifacts": [
+        "upstream_run_20260904_fase2a"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    },
+    {
+      "run_id": "_template",
+      "phase": "TEST_FIXTURE",
+      "created_at": "2026-08-30T21:35:10.448924+00:00",
+      "status": "TEMPORARY",
+      "revoked": false,
+      "superseded": true,
+      "input_references": [],
+      "output_artifacts": [
+        "companies",
+        "ranking",
+        "validation"
+      ],
+      "policy_versions": {},
+      "artifact_hashes": {},
+      "usable_as_input": false
+    }
+  ],
+  "lineage_audit": {
+    "MSFT": {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_name": "MICROSOFT CORP",
+      "transitions": [
+        {
+          "step": 1,
+          "transition": "SEC_FACTS_TO_OBSERVATION",
+          "producer": "SEC EDGAR API / companyfacts.zip",
+          "consumer": "investment_os.src.historical.extractor.py",
+          "status": "VERIFIED",
+          "evidence": "CIK 0000789019 en companyfacts.zip (1.4 GB, official SEC snapshot)"
+        },
+        {
+          "step": 2,
+          "transition": "OBSERVATIONS_TO_HISTORICAL_CONTRACT",
+          "producer": "investment_os.src.historical.exporter.py",
+          "consumer": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\outputs\\historical\\upstream_run_20260904_identity_verified\\MSFT\\historical_financial_series.json",
+          "status": "VERIFIED",
+          "evidence": "Contract hash: 25a0b466f3650b5fa3696ba22829226f97f325d47f6866286a298b1789c7f24b (sha256: a44e3a33430969f8ea6c62f0243137fb9749f66fc3541d1551de6b7f2911d9b6)"
+        },
+        {
+          "step": 3,
+          "transition": "HISTORICAL_CONTRACT_TO_FEDERALES_ADAPTATION",
+          "producer": "investment_os.src.historical_contracts.py",
+          "consumer": "federales.src.engine.contracts.historical_consumption.py",
+          "status": "BROKEN",
+          "evidence": "upstream_artifact_hash coincide: False"
+        },
+        {
+          "step": 4,
+          "transition": "HISTORICAL_CONTRACT_TO_HISTORICAL_FCFF_SERIES",
+          "producer": "federales.src.engine.auditors.fcff_production_auditor.py",
+          "consumer": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MSFT\\historical_fcff_series.json",
+          "status": "VERIFIED",
+          "evidence": "Phase 2C FCFF series hash: 79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160"
+        },
+        {
+          "step": 5,
+          "transition": "HISTORICAL_FCFF_TO_DIAGNOSTIC_NORMALIZATION",
+          "producer": "federales.data.runs.run_20260904_phase2c_verified",
+          "consumer": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_final\\MSFT\\fcff_normalization_assessment.json",
+          "status": "VERIFIED",
+          "evidence": "Reconciliation status: EXACT_MATCH (5/5 periodos exactos)"
+        },
+        {
+          "step": 6,
+          "transition": "DIAGNOSTIC_NORMALIZATION_TO_VALUATION_DCF",
+          "producer": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_final\\MSFT\\fcff_normalization_assessment.json",
+          "consumer": "federales.src.engine.profiles.general_operating.py (ValuationEngine)",
+          "status": "NOT_CONNECTED",
+          "evidence": "valuation_eligibility = 'NOT_AUTHORIZED'. Candidatos son DIAGNOSTIC_ONLY, prohibido su uso en valoracion."
+        }
+      ],
+      "overall_status": "VERIFIED_UP_TO_DIAGNOSTIC_ISOLATED_FROM_DCF"
+    },
+    "MCFT": {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "legal_name": "MasterCraft Boat Holdings, Inc.",
+      "transitions": [
+        {
+          "step": 1,
+          "transition": "SEC_FACTS_TO_OBSERVATION",
+          "producer": "SEC EDGAR API / companyfacts.zip",
+          "consumer": "investment_os.src.historical.extractor.py",
+          "status": "VERIFIED",
+          "evidence": "CIK 0001638290 en companyfacts.zip (1.4 GB, official SEC snapshot)"
+        },
+        {
+          "step": 2,
+          "transition": "OBSERVATIONS_TO_HISTORICAL_CONTRACT",
+          "producer": "investment_os.src.historical.exporter.py",
+          "consumer": "C:\\Users\\angel\\Desktop\\merkel\\investment_os\\outputs\\historical\\upstream_run_20260904_identity_verified\\MCFT\\historical_financial_series.json",
+          "status": "VERIFIED",
+          "evidence": "Contract hash: 304c5c59cdc3ffff50f93548ccd82e2e0477325c07799650040ee80293ac3724 (sha256: 11b643e2f4512eef2d8d571bab2b8a22b5f96ae4e71fceebeefb2960daa0c8fe)"
+        },
+        {
+          "step": 3,
+          "transition": "HISTORICAL_CONTRACT_TO_FEDERALES_ADAPTATION",
+          "producer": "investment_os.src.historical_contracts.py",
+          "consumer": "federales.src.engine.contracts.historical_consumption.py",
+          "status": "BROKEN",
+          "evidence": "upstream_artifact_hash coincide: False"
+        },
+        {
+          "step": 4,
+          "transition": "HISTORICAL_CONTRACT_TO_HISTORICAL_FCFF_SERIES",
+          "producer": "federales.src.engine.auditors.fcff_production_auditor.py",
+          "consumer": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MCFT\\historical_fcff_series.json",
+          "status": "VERIFIED",
+          "evidence": "Phase 2C FCFF series hash: 011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2"
+        },
+        {
+          "step": 5,
+          "transition": "HISTORICAL_FCFF_TO_DIAGNOSTIC_NORMALIZATION",
+          "producer": "federales.data.runs.run_20260904_phase2c_verified",
+          "consumer": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_final\\MCFT\\fcff_normalization_assessment.json",
+          "status": "VERIFIED",
+          "evidence": "Reconciliation status: EXACT_MATCH (5/5 periodos exactos)"
+        },
+        {
+          "step": 6,
+          "transition": "DIAGNOSTIC_NORMALIZATION_TO_VALUATION_DCF",
+          "producer": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_final\\MCFT\\fcff_normalization_assessment.json",
+          "consumer": "federales.src.engine.profiles.general_operating.py (ValuationEngine)",
+          "status": "NOT_CONNECTED",
+          "evidence": "valuation_eligibility = 'NOT_AUTHORIZED'. Candidatos son DIAGNOSTIC_ONLY, prohibido su uso en valoracion."
+        }
+      ],
+      "overall_status": "VERIFIED_UP_TO_DIAGNOSTIC_ISOLATED_FROM_DCF"
+    }
+  }
+}

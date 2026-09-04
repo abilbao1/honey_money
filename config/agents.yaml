@@ -199,10 +199,12 @@ agents:
   # ---------------------------------------------------------------------------
   valuation:
     runtime: "python"
-    entrypoint: "src/valuation/deterministic_models.py"
+    entrypoint: "src/engine/profiles/general_operating.py"
     invokes_llm: false
     migration_status: "not_applicable"
-    description: "Ejecuta modelos matemáticos y financieros deterministas en Python (DCF, reverse DCF, ratios). No consume LLM directamente."
+    status: "CANONICAL_VALUATION_PROFILE"
+    production_eligible: true
+    description: "Motor formal de valoración determinista (GeneralOperatingProfileExecutor). El anterior helper defectuoso deterministic_models.py ha sido retirado a legacy/unsupported/."
 
   orchestrator:
     runtime: "python"

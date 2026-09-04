@@ -338,6 +338,8 @@ class ValidatorRunner:
         summary = {
             "run_id": self.run_id,
             "validator_model": self.model,
+            "system_status": "UNSAFE_FOR_CANONICAL_DATA_MUTATION",
+            "decision_eligibility": "NOT_AUTHORIZED",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "total_tickers": len(df),
             "validated_count": 0,

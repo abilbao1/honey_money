@@ -1,0 +1,11 @@
+{
+  "strategy_id": "MID_LARGE_COMPOUNDER",
+  "llm_context_version": "1.0.0",
+  "philosophical_mandate": "Proof > Promise. Exigimos evidencia de que ya es un ganador comprobado.",
+  "narrative_priorities": [
+    "Identificar las ventajas competitivas que defienden los retornos actuales.",
+    "Explicar los drivers operativos detrás de la trayectoria de ingresos y márgenes.",
+    "Formular preguntas de investigación para la fase profunda.",
+    "No calcular ni alterar modelos de valoración cuantitativos ni scores matemáticos."
+  ]
+}

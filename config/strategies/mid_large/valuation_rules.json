@@ -1,0 +1,65 @@
+{
+  "strategy_id": "MID_LARGE_COMPOUNDER",
+  "valuation_rules_version": "1.0.0",
+  "horizon_years": 10,
+  "default_fcf_basis": "TTM",
+  "allow_fcf_fallback_to_ttm": false,
+  "terminal_growth_rule": "min(risk_free_rate, 0.025)",
+  "max_terminal_growth_absolute": 0.025,
+  "min_wacc_terminal_growth_spread": 0.015,
+  "allow_partial_valuation": true,
+  "reverse_dcf": {
+    "search_interval": [-0.50, 1.00],
+    "max_iterations": 100,
+    "target_tolerance": 0.0001
+  },
+  "allowed_methods": {
+    "growth_methods": ["MULTI_STAGE_CONVERGENCE", "EXPLICIT_TRAJECTORY"],
+    "wacc_sources": ["UPSTREAM", "EXTERNAL_VERIFIED", "MANUAL_CONTROLLED_ASSUMPTION"]
+  },
+  "authorized_ranges": {
+    "wacc": [0.05, 0.20],
+    "annual_growth_rate": [-0.30, 0.50],
+    "terminal_growth": [0.01, 0.025]
+  },
+  "cyclicality_rules": {
+    "require_normalized_fcf_for_cyclical": true
+  },
+  "dilution_defaults": {
+    "default_annual_rate": 0.0,
+    "default_years": 0,
+    "allow_buybacks": true,
+    "mark_provisional_if_extrapolated": true
+  },
+  "plausibility_limits": {
+    "max_target_price_multiple_warning": 10.0,
+    "max_target_price_multiple_blocking": 50.0,
+    "min_target_price_multiple_blocking": 0.02,
+    "max_ev_to_sales_warning": 50.0,
+    "max_ev_to_sales_blocking": 100.0,
+    "max_terminal_value_share_warning": 0.85,
+    "max_terminal_value_share_blocking": 0.95,
+    "max_fcf_expansion_warning": 10.0,
+    "max_fcf_expansion_blocking": 20.0,
+    "max_annual_growth_rate_blocking": 1.00
+  },
+  "tolerances": {
+    "market_cap_reconciliation_max_rel_tol": 0.05,
+    "ratios": {
+      "abs_tol": 0.001,
+      "rel_tol": 0.0001
+    },
+    "monetary": {
+      "abs_tol": 100.0,
+      "rel_tol": 0.0001
+    },
+    "per_share": {
+      "abs_tol": 0.01,
+      "rel_tol": 0.0001
+    },
+    "probabilities": {
+      "abs_tol": 0.0001,
+      "rel_tol": 0.0
+    }
+  }
+}

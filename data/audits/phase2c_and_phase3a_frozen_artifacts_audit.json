@@ -1,0 +1,131 @@
+{
+  "audit_version": "1.0.0",
+  "generated_at": "2026-09-04T18:38:20.582887+00:00",
+  "audit_description": "Frozen artifact cryptographic and metadata inspection for Phase 2C and Phase 3A.",
+  "results": {
+    "phase2c_artifacts": {
+      "MSFT": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MSFT\\historical_fcff_series.json",
+        "file_size": 9012,
+        "filesystem_sha256": "bf0842f0201df9c7e363be02493bf1bc649e475243af2b7b43d08706878d06cd",
+        "embedded_artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160",
+        "generated_at": "2026-09-04T17:08:49.658216+00:00",
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0-accrual-primary",
+        "policy_hash": "3901e3de992eda1b0a667ed55ad0d5f8c395649b09d70f713c8562f6b433e8ed"
+      },
+      "MCFT": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MCFT\\historical_fcff_series.json",
+        "file_size": 8742,
+        "filesystem_sha256": "1a8dbfe7947c437fbf9ec9185de1aedbd16a04991d2ba631d192c261f7589412",
+        "embedded_artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2",
+        "generated_at": "2026-09-04T17:08:49.674739+00:00",
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0-accrual-primary",
+        "policy_hash": "3901e3de992eda1b0a667ed55ad0d5f8c395649b09d70f713c8562f6b433e8ed"
+      },
+      "MU": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MU\\historical_fcff_series.json",
+        "file_size": 8831,
+        "filesystem_sha256": "78912e0530599d94d82f15774dcaa1fa10a913a805c24a6ad6cf435341bb2545",
+        "embedded_artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44",
+        "generated_at": "2026-09-04T17:08:49.664128+00:00",
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0-accrual-primary",
+        "policy_hash": "3901e3de992eda1b0a667ed55ad0d5f8c395649b09d70f713c8562f6b433e8ed"
+      },
+      "AVGO": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\AVGO\\historical_fcff_series.json",
+        "file_size": 8671,
+        "filesystem_sha256": "48873100292d7c6b07789237fd989f8ea0984df59b0fde06b5b5763463904506",
+        "embedded_artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33",
+        "generated_at": "2026-09-04T17:08:49.667376+00:00",
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0-accrual-primary",
+        "policy_hash": "3901e3de992eda1b0a667ed55ad0d5f8c395649b09d70f713c8562f6b433e8ed"
+      },
+      "NVDA": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\NVDA\\historical_fcff_series.json",
+        "file_size": 8565,
+        "filesystem_sha256": "d20c213343a94f5d863a3b3524806667737ddd26bfbe698e837c33e08080d842",
+        "embedded_artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a",
+        "generated_at": "2026-09-04T17:08:49.670921+00:00",
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0-accrual-primary",
+        "policy_hash": "3901e3de992eda1b0a667ed55ad0d5f8c395649b09d70f713c8562f6b433e8ed"
+      },
+      "REPX": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\REPX\\historical_fcff_series.json",
+        "file_size": 8863,
+        "filesystem_sha256": "0a941dcae852427b4cf92cfff4a242fd96aba7aedfe27404e40636a453907313",
+        "embedded_artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa",
+        "generated_at": "2026-09-04T17:08:49.687241+00:00",
+        "upstream_run_id": "upstream_run_20260904_repx_capex_verified",
+        "methodology_version": "1.0.0-accrual-primary",
+        "policy_hash": "3901e3de992eda1b0a667ed55ad0d5f8c395649b09d70f713c8562f6b433e8ed"
+      }
+    },
+    "phase3a_artifacts": {
+      "MSFT": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_corrected\\MSFT\\fcff_normalization_assessment.json",
+        "file_size": 20832,
+        "filesystem_sha256": "565845338d89f43a0e12839c45689f16fe3a2bd5c75deb0479675930ac9eb0ed",
+        "embedded_artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160",
+        "generated_at": null,
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0",
+        "policy_hash": "64dad2e08ca4445de1f19115e8a5441581f74dc43e5d61456c6053f0976b1fdf"
+      },
+      "MCFT": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_corrected\\MCFT\\fcff_normalization_assessment.json",
+        "file_size": 33943,
+        "filesystem_sha256": "b50ada4836f6fe96af893e0ffe8214c7c72e65ba4401e1a43f99c56dd0ce271f",
+        "embedded_artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2",
+        "generated_at": null,
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0",
+        "policy_hash": "64dad2e08ca4445de1f19115e8a5441581f74dc43e5d61456c6053f0976b1fdf"
+      },
+      "MU": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_corrected\\MU\\fcff_normalization_assessment.json",
+        "file_size": 31953,
+        "filesystem_sha256": "028654d6a1b3b378ec72a6dde9435c49b9ae624d30e050245b194895bedfb492",
+        "embedded_artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44",
+        "generated_at": null,
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0",
+        "policy_hash": "64dad2e08ca4445de1f19115e8a5441581f74dc43e5d61456c6053f0976b1fdf"
+      },
+      "AVGO": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_corrected\\AVGO\\fcff_normalization_assessment.json",
+        "file_size": 20419,
+        "filesystem_sha256": "77bef96efc2bfd987ecb92f91d2749ed3309f29d6333931d9f75ae7c9124ca7a",
+        "embedded_artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33",
+        "generated_at": null,
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0",
+        "policy_hash": "64dad2e08ca4445de1f19115e8a5441581f74dc43e5d61456c6053f0976b1fdf"
+      },
+      "NVDA": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_corrected\\NVDA\\fcff_normalization_assessment.json",
+        "file_size": 19489,
+        "filesystem_sha256": "d933ff635a28ff250b01d3449e3064bc645ea200d0a0a54f8b8d8f1d61373039",
+        "embedded_artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a",
+        "generated_at": null,
+        "upstream_run_id": "upstream_run_20260904_fase2a",
+        "methodology_version": "1.0.0",
+        "policy_hash": "64dad2e08ca4445de1f19115e8a5441581f74dc43e5d61456c6053f0976b1fdf"
+      },
+      "REPX": {
+        "absolute_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase3a_normalization_corrected\\REPX\\fcff_normalization_assessment.json",
+        "file_size": 20158,
+        "filesystem_sha256": "b902e3fed05d1e3e4a890c43cb40f6da7c675e4b0dcfe3c9d2580cafc66bd90c",
+        "embedded_artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa",
+        "generated_at": null,
+        "upstream_run_id": "upstream_run_20260904_repx_capex_verified",
+        "methodology_version": "1.0.0",
+        "policy_hash": "64dad2e08ca4445de1f19115e8a5441581f74dc43e5d61456c6053f0976b1fdf"
+      }
+    }
+  }
+}

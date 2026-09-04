@@ -1,8 +1,24 @@
 # Secrets
 .env
 
-# Tests
-/tests
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
 
-# Data
-/data
+# Runtime Data & Generated Outputs
+data/runs/
+data/validated/
+data/valued/
+data/security_master/
+
+# Virtual environments
+.venv/
+venv/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,278 @@
+{
+  "audit_version": "1.0.0",
+  "generated_at": "2026-09-04T18:26:06.204523+00:00",
+  "source_run_id": "run_20260904_phase2c_verified",
+  "description": "Direct forensic extraction of Phase 2C historical FCFF series without calculations or builders.",
+  "records": [
+    {
+      "ticker": "MSFT",
+      "fiscal_year": 2022,
+      "period_start": "2021-07-01",
+      "period_end": "2022-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 66941470901.61977,
+      "artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160"
+    },
+    {
+      "ticker": "MSFT",
+      "fiscal_year": 2023,
+      "period_start": "2022-07-01",
+      "period_end": "2023-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 61069500655.014496,
+      "artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160"
+    },
+    {
+      "ticker": "MSFT",
+      "fiscal_year": 2024,
+      "period_start": "2023-07-01",
+      "period_end": "2024-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 76470910564.35378,
+      "artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160"
+    },
+    {
+      "ticker": "MSFT",
+      "fiscal_year": 2025,
+      "period_start": "2024-07-01",
+      "period_end": "2025-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 73575532990.36618,
+      "artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160"
+    },
+    {
+      "ticker": "MSFT",
+      "fiscal_year": 2026,
+      "period_start": "2025-07-01",
+      "period_end": "2026-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 69446219924.78937,
+      "artifact_content_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160"
+    },
+    {
+      "ticker": "MCFT",
+      "fiscal_year": 2021,
+      "period_start": "2020-07-01",
+      "period_end": "2021-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 43328567.8008576,
+      "artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2"
+    },
+    {
+      "ticker": "MCFT",
+      "fiscal_year": 2022,
+      "period_start": "2021-07-01",
+      "period_end": "2022-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 58612053.517660305,
+      "artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2"
+    },
+    {
+      "ticker": "MCFT",
+      "fiscal_year": 2023,
+      "period_start": "2022-07-01",
+      "period_end": "2023-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 105933779.74606037,
+      "artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2"
+    },
+    {
+      "ticker": "MCFT",
+      "fiscal_year": 2024,
+      "period_start": "2023-07-01",
+      "period_end": "2024-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": -1029285.4181064274,
+      "artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2"
+    },
+    {
+      "ticker": "MCFT",
+      "fiscal_year": 2025,
+      "period_start": "2024-07-01",
+      "period_end": "2025-06-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 27320440.33985962,
+      "artifact_content_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2"
+    },
+    {
+      "ticker": "MU",
+      "fiscal_year": 2021,
+      "period_start": "2020-09-04",
+      "period_end": "2021-09-02",
+      "production_status": "CALCULATED",
+      "historical_fcff": 2609404310.067545,
+      "artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44"
+    },
+    {
+      "ticker": "MU",
+      "fiscal_year": 2022,
+      "period_start": "2021-09-03",
+      "period_end": "2022-09-01",
+      "production_status": "CALCULATED",
+      "historical_fcff": 3285464528.262459,
+      "artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44"
+    },
+    {
+      "ticker": "MU",
+      "fiscal_year": 2023,
+      "period_start": "2022-09-02",
+      "period_end": "2023-08-31",
+      "production_status": "NOT_CALCULATED_UNRELIABLE_TAX_RATE",
+      "historical_fcff": null,
+      "artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44"
+    },
+    {
+      "ticker": "MU",
+      "fiscal_year": 2024,
+      "period_start": "2023-09-01",
+      "period_end": "2024-08-29",
+      "production_status": "CALCULATED",
+      "historical_fcff": 478595161.29032326,
+      "artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44"
+    },
+    {
+      "ticker": "MU",
+      "fiscal_year": 2025,
+      "period_start": "2024-08-30",
+      "period_end": "2025-08-28",
+      "production_status": "CALCULATED",
+      "historical_fcff": 2089463642.0136719,
+      "artifact_content_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44"
+    },
+    {
+      "ticker": "AVGO",
+      "fiscal_year": 2021,
+      "period_start": "2020-11-02",
+      "period_end": "2021-10-31",
+      "production_status": "CALCULATED",
+      "historical_fcff": 15197919438.285292,
+      "artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33"
+    },
+    {
+      "ticker": "AVGO",
+      "fiscal_year": 2022,
+      "period_start": "2021-11-01",
+      "period_end": "2022-10-30",
+      "production_status": "CALCULATED",
+      "historical_fcff": 17917823950.45842,
+      "artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33"
+    },
+    {
+      "ticker": "AVGO",
+      "fiscal_year": 2023,
+      "period_start": "2022-10-31",
+      "period_end": "2023-10-29",
+      "production_status": "CALCULATED",
+      "historical_fcff": 19145949857.5876,
+      "artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33"
+    },
+    {
+      "ticker": "AVGO",
+      "fiscal_year": 2024,
+      "period_start": "2023-10-30",
+      "period_end": "2024-11-03",
+      "production_status": "CALCULATED",
+      "historical_fcff": 21872864864.864864,
+      "artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33"
+    },
+    {
+      "ticker": "AVGO",
+      "fiscal_year": 2025,
+      "period_start": "2024-11-04",
+      "period_end": "2025-11-02",
+      "production_status": "NOT_CALCULATED_UNRELIABLE_TAX_RATE",
+      "historical_fcff": null,
+      "artifact_content_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33"
+    },
+    {
+      "ticker": "NVDA",
+      "fiscal_year": 2022,
+      "period_start": "2021-02-01",
+      "period_end": "2022-01-30",
+      "production_status": "NOT_CALCULATED_MISSING_COMPONENT",
+      "historical_fcff": null,
+      "artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a"
+    },
+    {
+      "ticker": "NVDA",
+      "fiscal_year": 2023,
+      "period_start": "2022-01-31",
+      "period_end": "2023-01-29",
+      "production_status": "NOT_CALCULATED_MISSING_COMPONENT",
+      "historical_fcff": null,
+      "artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a"
+    },
+    {
+      "ticker": "NVDA",
+      "fiscal_year": 2024,
+      "period_start": "2023-01-30",
+      "period_end": "2024-01-28",
+      "production_status": "CALCULATED",
+      "historical_fcff": 27247161215.920517,
+      "artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a"
+    },
+    {
+      "ticker": "NVDA",
+      "fiscal_year": 2025,
+      "period_start": "2024-01-29",
+      "period_end": "2025-01-26",
+      "production_status": "CALCULATED",
+      "historical_fcff": 61067235593.7448,
+      "artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a"
+    },
+    {
+      "ticker": "NVDA",
+      "fiscal_year": 2026,
+      "period_start": "2025-01-27",
+      "period_end": "2026-01-25",
+      "production_status": "CALCULATED",
+      "historical_fcff": 96895846963.59137,
+      "artifact_content_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a"
+    },
+    {
+      "ticker": "REPX",
+      "fiscal_year": 2021,
+      "period_start": "2020-10-01",
+      "period_end": "2021-09-30",
+      "production_status": "NOT_CALCULATED_UNRELIABLE_TAX_RATE",
+      "historical_fcff": null,
+      "artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa"
+    },
+    {
+      "ticker": "REPX",
+      "fiscal_year": 2022,
+      "period_start": "2022-01-01",
+      "period_end": "2022-12-31",
+      "production_status": "CALCULATED",
+      "historical_fcff": 59478686.28815749,
+      "artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa"
+    },
+    {
+      "ticker": "REPX",
+      "fiscal_year": 2023,
+      "period_start": "2023-01-01",
+      "period_end": "2023-12-31",
+      "production_status": "CALCULATED",
+      "historical_fcff": 96708008.13408923,
+      "artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa"
+    },
+    {
+      "ticker": "REPX",
+      "fiscal_year": 2024,
+      "period_start": "2024-01-01",
+      "period_end": "2024-12-31",
+      "production_status": "CALCULATED",
+      "historical_fcff": 173880598.18245548,
+      "artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa"
+    },
+    {
+      "ticker": "REPX",
+      "fiscal_year": 2025,
+      "period_start": "2025-01-01",
+      "period_end": "2025-12-31",
+      "production_status": "CALCULATED",
+      "historical_fcff": 147056047.74529463,
+      "artifact_content_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa"
+    }
+  ]
+}

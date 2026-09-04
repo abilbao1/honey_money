@@ -1,0 +1,80 @@
+{
+  "audit_version": "1.0.0",
+  "generated_at": "2026-09-04T18:31:19.954146+00:00",
+  "manifest_path": "C:\\Users\\angel\\Desktop\\merkel\\federales\\data\\manifests\\phase3a_normalization_manifest.json",
+  "all_records_valid": true,
+  "records": [
+    {
+      "ticker": "MSFT",
+      "manifest_fcff_reference": "c:/Users/angel/Desktop/merkel/federales/data/runs/run_20260904_phase2c_verified/MSFT/historical_fcff_series.json",
+      "resolved_absolute_path": "c:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MSFT\\historical_fcff_series.json",
+      "manifest_expected_fcff_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160",
+      "actual_embedded_fcff_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160",
+      "actual_filesystem_sha256": "bf0842f0201df9c7e363be02493bf1bc649e475243af2b7b43d08706878d06cd",
+      "manifest_expected_file_sha256": "bf0842f0201df9c7e363be02493bf1bc649e475243af2b7b43d08706878d06cd",
+      "assessment_source_fcff_hash": "79f84fa081fef05d212e180c1bab1f4e1797d2f27d28c099e9005de2fed80160",
+      "canonical_hashes_triple_match": true,
+      "physical_sha256_matches_manifest": true
+    },
+    {
+      "ticker": "MCFT",
+      "manifest_fcff_reference": "c:/Users/angel/Desktop/merkel/federales/data/runs/run_20260904_phase2c_verified/MCFT/historical_fcff_series.json",
+      "resolved_absolute_path": "c:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MCFT\\historical_fcff_series.json",
+      "manifest_expected_fcff_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2",
+      "actual_embedded_fcff_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2",
+      "actual_filesystem_sha256": "1a8dbfe7947c437fbf9ec9185de1aedbd16a04991d2ba631d192c261f7589412",
+      "manifest_expected_file_sha256": "1a8dbfe7947c437fbf9ec9185de1aedbd16a04991d2ba631d192c261f7589412",
+      "assessment_source_fcff_hash": "011db67c9c45304d2e90ad99f5fa2ddddf41a34510b336b8f7ce5ef7ddded4d2",
+      "canonical_hashes_triple_match": true,
+      "physical_sha256_matches_manifest": true
+    },
+    {
+      "ticker": "MU",
+      "manifest_fcff_reference": "c:/Users/angel/Desktop/merkel/federales/data/runs/run_20260904_phase2c_verified/MU/historical_fcff_series.json",
+      "resolved_absolute_path": "c:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\MU\\historical_fcff_series.json",
+      "manifest_expected_fcff_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44",
+      "actual_embedded_fcff_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44",
+      "actual_filesystem_sha256": "78912e0530599d94d82f15774dcaa1fa10a913a805c24a6ad6cf435341bb2545",
+      "manifest_expected_file_sha256": "78912e0530599d94d82f15774dcaa1fa10a913a805c24a6ad6cf435341bb2545",
+      "assessment_source_fcff_hash": "544d083eaa979a47b117d2e18c0395ff88b945373559930a69800da9754aed44",
+      "canonical_hashes_triple_match": true,
+      "physical_sha256_matches_manifest": true
+    },
+    {
+      "ticker": "AVGO",
+      "manifest_fcff_reference": "c:/Users/angel/Desktop/merkel/federales/data/runs/run_20260904_phase2c_verified/AVGO/historical_fcff_series.json",
+      "resolved_absolute_path": "c:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\AVGO\\historical_fcff_series.json",
+      "manifest_expected_fcff_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33",
+      "actual_embedded_fcff_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33",
+      "actual_filesystem_sha256": "48873100292d7c6b07789237fd989f8ea0984df59b0fde06b5b5763463904506",
+      "manifest_expected_file_sha256": "48873100292d7c6b07789237fd989f8ea0984df59b0fde06b5b5763463904506",
+      "assessment_source_fcff_hash": "220ec1fa2b99126ddb6a8b6b0c0fe56cbaa8be9d2f4b02ddb65d9e0ecca3fa33",
+      "canonical_hashes_triple_match": true,
+      "physical_sha256_matches_manifest": true
+    },
+    {
+      "ticker": "NVDA",
+      "manifest_fcff_reference": "c:/Users/angel/Desktop/merkel/federales/data/runs/run_20260904_phase2c_verified/NVDA/historical_fcff_series.json",
+      "resolved_absolute_path": "c:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\NVDA\\historical_fcff_series.json",
+      "manifest_expected_fcff_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a",
+      "actual_embedded_fcff_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a",
+      "actual_filesystem_sha256": "d20c213343a94f5d863a3b3524806667737ddd26bfbe698e837c33e08080d842",
+      "manifest_expected_file_sha256": "d20c213343a94f5d863a3b3524806667737ddd26bfbe698e837c33e08080d842",
+      "assessment_source_fcff_hash": "ee3a78baa52d2b127f7f431a321890606184a34df24d696a2cf7441eed580c5a",
+      "canonical_hashes_triple_match": true,
+      "physical_sha256_matches_manifest": true
+    },
+    {
+      "ticker": "REPX",
+      "manifest_fcff_reference": "c:/Users/angel/Desktop/merkel/federales/data/runs/run_20260904_phase2c_verified/REPX/historical_fcff_series.json",
+      "resolved_absolute_path": "c:\\Users\\angel\\Desktop\\merkel\\federales\\data\\runs\\run_20260904_phase2c_verified\\REPX\\historical_fcff_series.json",
+      "manifest_expected_fcff_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa",
+      "actual_embedded_fcff_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa",
+      "actual_filesystem_sha256": "0a941dcae852427b4cf92cfff4a242fd96aba7aedfe27404e40636a453907313",
+      "manifest_expected_file_sha256": "0a941dcae852427b4cf92cfff4a242fd96aba7aedfe27404e40636a453907313",
+      "assessment_source_fcff_hash": "11bac662a154bf8200b8d39ea00941990d88ab423ca7f3c6cb8d8274ceb88afa",
+      "canonical_hashes_triple_match": true,
+      "physical_sha256_matches_manifest": true
+    }
+  ]
+}

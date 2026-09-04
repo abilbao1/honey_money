@@ -47,6 +47,15 @@ class ResearchQuestion(BaseModel):
     triggering_metric_or_unknown: str
     why_it_matters: str
 
+# System Status & Operational Classifications (Audit Baseline Stabilization):
+# FAST = NON_PRODUCTION_HEURISTIC
+# VALIDATOR = UNSAFE_FOR_CANONICAL_DATA_MUTATION
+# RANKING = DIAGNOSTIC_ONLY
+SYSTEM_STATUS_FAST = "NON_PRODUCTION_HEURISTIC"
+SYSTEM_STATUS_VALIDATOR = "UNSAFE_FOR_CANONICAL_DATA_MUTATION"
+SYSTEM_STATUS_RANKING = "DIAGNOSTIC_ONLY"
+DEFAULT_DECISION_ELIGIBILITY = "NOT_AUTHORIZED"
+
 class ContextFastSchema(BaseModel):
     analysis_mode: str
     business_context: BusinessContext
@@ -57,6 +66,7 @@ class ContextFastSchema(BaseModel):
     research_questions: List[ResearchQuestion]
     warnings: List[str]
     review_status: str
+    decision_eligibility: str = Field(default="NOT_AUTHORIZED")
 
 # ----------------------------------------------------
 # SYNTHESIZER FAST SCHEMAS
@@ -106,3 +116,4 @@ class SynthesizerFastSchema(BaseModel):
     global_assessment: GlobalAssessment
     summary_markdown: str
     warnings: List[str]
+    decision_eligibility: str = Field(default="NOT_AUTHORIZED")
