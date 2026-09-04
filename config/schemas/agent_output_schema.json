@@ -1,0 +1,37 @@
+{
+  "analysis_id": "string",
+  "company_id": "string (ticker)",
+  "agent": "string (e.g., validator, business, valuation)",
+  "strategy_id": "string (e.g., MID_LARGE_CAP)",
+  "strategy_version": "string",
+  "analysis_mode": "string (e.g., FAST_VALUATION, DEEP_RESEARCH)",
+  "analysis_version": "string",
+  "as_of_date": "string (YYYY-MM-DD)",
+  "data_cutoff": "string (YYYY-MM-DD)",
+  "input_hash": "string",
+  "model_version": "string",
+  "scores": {
+    "agent_specific_score": "number"
+  },
+  "claims": [
+    {
+      "claim": "string",
+      "evidence": "string",
+      "source": "string"
+    }
+  ],
+  "risks": [
+    {
+      "risk": "string",
+      "severity": "string",
+      "impact": "string"
+    }
+  ],
+  "unknowns": [
+    "string (explicit missing information)"
+  ],
+  "reliability": "string (VERY_LOW, LOW, MEDIUM, HIGH, VERY_HIGH)",
+  "evidence_coverage": "string (LOW, MEDIUM, HIGH)",
+  "review_status": "string (e.g., VALIDATED, INCOMPLETE)",
+  "confidence": "string (VERY_LOW, LOW, MEDIUM, HIGH, VERY_HIGH)"
+}

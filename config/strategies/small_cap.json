@@ -1,0 +1,221 @@
+{
+  "strategy_id": "SMALL_CAP_ASYMMETRY",
+  "strategy_version": "1.2.0",
+  "philosophical_mandate": "Promise + Evidence + Survivability. Aceptamos evidencia incompleta si existe una vía razonable para convertirse en ganador.",
+  "universe": {
+    "min_market_cap_millions": 300,
+    "max_market_cap_millions": 3999
+  },
+  "objective": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
+
+  "phase1_screener_gates": {
+    "_comment": "Umbrales aplicados por el screener Python (Phase 1 / investment_os). Fuente de verdad para el filtrado cuantitativo inicial.",
+    "market_cap_minimum_usd": {
+      "value": 300000000,
+      "period": "POINT_IN_TIME",
+      "note": "300M mínimo. Alineado con universe.min_market_cap_millions."
+    },
+    "market_cap_maximum_usd": {
+      "value": 4400000000,
+      "period": "POINT_IN_TIME",
+      "note": "4.4B máximo en Phase 1. universe.max_market_cap_millions dice 3999M (3.999B). Discrepancia de 400M en el techo — el solapamiento 3.6B–4.4B con mid_large puede crear candidatos ambiguos."
+    },
+    "revenue_growth_ttm_yoy_minimum": {
+      "value": 0.15,
+      "period": "TTM_YOY",
+      "fail_state": "FAIL",
+      "note": "Alineado con mechanical_gate.revenue_growth_minimum."
+    },
+    "dilution_yoy_maximum": {
+      "value": 0.06,
+      "period": "TTM_YOY",
+      "fail_state": "FAIL",
+      "note": "Alineado con mechanical_gate.dilution_yoy_maximum."
+    },
+    "net_debt_to_ebitda_maximum": {
+      "value": 3.0,
+      "condition": "if_ebitda_positive",
+      "fail_state": "FAIL",
+      "note": "Alineado con mechanical_gate."
+    },
+    "cash_runway_minimum_months": {
+      "value": 18,
+      "condition": "if_cash_burning",
+      "fail_state": "FAIL",
+      "note": "Alineado con mechanical_gate."
+    },
+    "market_liquidity_minimum_usd": {
+      "value": 2000000,
+      "period": "ADV_20D",
+      "fail_state": "WARNING",
+      "note": "Solo advertencia, no exclusión. Alineado con mechanical_gate."
+    },
+    "sector_exceptions": {
+      "BANK": "Sustituye revenue_growth + dilution por TBV_growth > 15%, efficiency_ratio <= 65%, provision_to_loans <= 3%",
+      "INSURANCE": "Sustituye revenue_growth por combined_ratio < 100%",
+      "BIOTECH": "Sustituye dilution_yoy por financing_cash_per_new_share check",
+      "CYCLICAL": "Usa normalized_ebitda_margin > 20%, normalized_fcf_margin > 5% (promedio 5 años)"
+    }
+  },
+
+  "mechanical_gate": {
+    "_comment": "Umbrales aplicados por el Synthesizer LLM (Phase 2) como fatal_flaws cuantitativos.",
+    "revenue_growth_minimum": {
+      "value": 0.15,
+      "period": "TTM",
+      "fail_state": "FAIL"
+    },
+    "dilution_yoy_maximum": {
+      "value": 0.06,
+      "period": "YOY",
+      "fail_state": "FAIL"
+    },
+    "net_debt_to_ebitda_maximum": {
+      "value": 3.0,
+      "condition": "if_ebitda_positive",
+      "fail_state": "FAIL"
+    },
+    "cash_runway_minimum_months": {
+      "value": 18,
+      "condition": "if_cash_burning",
+      "fail_state": "FAIL"
+    },
+    "risk_liquidity_safeguard": {
+      "market_liquidity_minimum_usd": {
+        "value": 2000000,
+        "period": "ADV_20D",
+        "fail_state": "WARNING"
+      }
+    }
+  },
+
+  "scoring_model": {
+    "strict_constraints": [
+      "COMPANY_SCORE_MUST_EXCLUDE_VALUATION_AND_PRICE"
+    ],
+    "company_score_weights": {
+      "growth_potential": 0.35,
+      "financial_survivability_and_operating_leverage": 0.25,
+      "competitive_position": 0.25,
+      "execution_quality": 0.15
+    },
+    "investment_score_weights": {
+      "asymmetry_and_scenario_value": 0.40,
+      "implied_expectations": 0.25,
+      "expectation_gap": 0.20,
+      "relative_valuation": 0.10,
+      "multiples": 0.05
+    },
+    "scenario_modeling": {
+      "horizon_years": 3,
+      "required_cases": ["bear", "base", "bull"],
+      "probability_weighted": true,
+      "mandate": "derive_target_from_revenue_margin_and_multiple",
+      "prevent_triple_optimism": true
+    },
+    "red_flag_override": {
+      "condition": "existential_risk_or_fraud",
+      "action": "cap_company_score_at_60"
+    }
+  },
+
+  "confidence_metadata": {
+    "required_tags": [
+      "data_confidence",
+      "valuation_confidence"
+    ]
+  },
+
+  "company_quality_framework": {
+    "priorities": [
+      "customer_adoption",
+      "retention",
+      "gross_margin_trajectory",
+      "operating_leverage",
+      "cash_runway",
+      "funding_needs",
+      "plausible_mature_economics"
+    ],
+    "longitudinal_tracking": {
+      "competitive_trajectory": ["strengthening", "stable", "weakening"],
+      "growth_trajectory": ["accelerating", "stable", "decelerating"]
+    },
+    "required_checks": {
+      "path_to_profitability": [
+        "gross_margin_trajectory",
+        "operating_margin_trajectory",
+        "fcf_trajectory",
+        "operating_leverage",
+        "estimated_time_to_fcf_positive"
+      ],
+      "accounting_and_earnings_quality": [
+        "cash_flow_conversion",
+        "accrual_quality",
+        "stock_based_compensation",
+        "working_capital"
+      ],
+      "customer_concentration": [
+        "largest_customer_revenue_share",
+        "top_5_customer_revenue_share",
+        "concentration_trend"
+      ]
+    },
+    "tolerable_defects": [
+      "negative_fcf",
+      "not_meaningful_roic",
+      "negative_operating_margin",
+      "short_trading_history",
+      "emerging_competitive_position",
+      "high_volatility",
+      "temporary_concentration_if_decreasing"
+    ],
+    "fatal_flaws": [
+      "structurally_dependent_on_funding",
+      "runway_shorter_than_next_milestone",
+      "growth_without_operating_leverage",
+      "extreme_concentration",
+      "large_tam_without_accessible_opportunity",
+      "management_misses_milestones"
+    ]
+  },
+
+  "investment_attractiveness_framework": {
+    "priorities": [
+      "bear_base_bull_asymmetry",
+      "probability_weighted_upside",
+      "permanent_downside_risk",
+      "dilution_adjusted_return",
+      "funding_probability",
+      "residual_value_if_expansion_fails"
+    ],
+    "fatal_flaws": [
+      "bull_case_needs_growth_margin_and_multiple_expansion",
+      "apparent_return_disappears_after_future_dilution",
+      "illiquidity"
+    ]
+  },
+
+  "thesis_monitoring": {
+    "key_investment_driver": {
+      "metric": "define_primary_kpi",
+      "current": "current_value",
+      "target": "target_value",
+      "monitoring_frequency": "quarterly"
+    },
+    "what_would_change_my_mind": {
+      "positive_catalysts": [],
+      "negative_invalidators": []
+    }
+  },
+
+  "condition_of_excellence": [
+    "validated_demand",
+    "large_accessible_market",
+    "economics_improving_with_scale",
+    "sufficient_runway",
+    "controllable_funding",
+    "reasonable_dilution",
+    "emerging_competitive_position",
+    "extraordinary_upside"
+  ]
+}

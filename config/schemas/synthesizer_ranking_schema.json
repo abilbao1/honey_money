@@ -1,0 +1,22 @@
+{
+  "ranking_id": "string",
+  "strategy_id": "string",
+  "as_of_date": "string",
+  "number_of_candidates": "number",
+  "ranked_candidates": [
+    {
+      "rank": "number",
+      "ticker": "string",
+      "fast_score": "number",
+      "fast_decision": "string",
+      "primary_strength": "string",
+      "binding_weakness": "string",
+      "deep_research_reason": "string"
+    }
+  ],
+  "portfolio_context": {
+    "sector_concentration_warning": ["string"],
+    "overall_quality_assessment": "string"
+  },
+  "summary_markdown": "string"
+}

@@ -1,0 +1,212 @@
+# =============================================================================
+# Investment OS — Declarative Agents Taxonomy & LLM Configuration Matrix
+# =============================================================================
+# Distingue entre:
+# 1. Agentes ejecutados programáticamente por el motor Python (migración Fase 1).
+# 2. Agentes previstos para fases futuras (DEEP track / Antigravity IDE).
+# 3. Componentes coordinadores o deterministas que NO invocan LLM.
+# =============================================================================
+
+defaults:
+  primary_provider: "groq"
+  secondary_model: "qwen/qwen3.8-27b"
+  fallback_providers: ["gemini"]
+  fallback_mode: "fallback_enabled" # options: only_primary, fallback_enabled, only_fallback
+
+qwen_defaults:
+  model: "qwen/qwen3.8-27b"
+  reasoning_format: "hidden"
+  temperature: 0.1
+  profiles:
+    fast:
+      reasoning_effort: "none"
+    standard:
+      reasoning_effort: "low"
+    deep:
+      reasoning_effort: "medium"
+
+profiles:
+  deep:
+    provider: "groq"
+    model: "openai/gpt-oss-120b"
+    reasoning_effort: "high"
+    reasoning_format: "hidden"
+    temperature: 0.1
+    max_output_tokens: 6000
+    timeout_seconds: 180
+    max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  standard:
+    provider: "groq"
+    model: "openai/gpt-oss-120b"
+    reasoning_effort: "medium"
+    reasoning_format: "hidden"
+    temperature: 0.1
+    max_output_tokens: 4000
+    timeout_seconds: 120
+    max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  fast:
+    provider: "groq"
+    model: "openai/gpt-oss-20b"
+    reasoning_effort: "low"
+    reasoning_format: "hidden"
+    temperature: 0.2
+    max_output_tokens: 3000
+    timeout_seconds: 60
+    max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+# =============================================================================
+# Matriz de Agentes
+# =============================================================================
+agents:
+  # ---------------------------------------------------------------------------
+  # Agentes Activos (Programáticos en Python - Migración Fase 1)
+  # ---------------------------------------------------------------------------
+  context_fast:
+    runtime: "python"
+    entrypoint: "src/orchestration/fast_orchestrator.py"
+    invokes_llm: true
+    migration_status: "phase_1"
+    profile: "fast"
+    llm:
+      provider: "groq"
+      model: "openai/gpt-oss-20b"
+      temperature: 0.2
+      max_output_tokens: 3500
+      timeout_seconds: 90
+      max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  synthesizer_fast:
+    runtime: "python"
+    entrypoint: "src/orchestration/fast_orchestrator.py"
+    invokes_llm: true
+    migration_status: "phase_1"
+    profile: "standard" # Decisión preliminar de inversión: requiere GPT-OSS 120B
+    llm:
+      provider: "groq"
+      model: "openai/gpt-oss-120b"
+      reasoning_effort: "medium"
+      reasoning_format: "hidden"
+      temperature: 0.1
+      max_output_tokens: 4000
+      timeout_seconds: 120
+      max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  validator:
+    runtime: "python"
+    entrypoint: "src/orchestration/validator_runner.py"
+    invokes_llm: true
+    migration_status: "phase_1"
+    profile: "fast"
+    llm:
+      provider: "groq"
+      model: "openai/gpt-oss-20b"
+      temperature: 0.1
+      max_output_tokens: 2500
+      timeout_seconds: 60
+      max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  # ---------------------------------------------------------------------------
+  # Agentes Diferidos (Fase 3: DEEP Track / Antigravity IDE)
+  # ---------------------------------------------------------------------------
+  synthesizer_deep:
+    runtime: "antigravity_or_future_python"
+    entrypoint: "src/orchestration/deep_orchestrator.py (future)"
+    invokes_llm: true
+    migration_status: "deferred"
+    profile: "deep"
+    llm:
+      provider: "groq"
+      model: "openai/gpt-oss-120b"
+      reasoning_effort: "high"
+      reasoning_format: "hidden"
+      temperature: 0.1
+      max_output_tokens: 6000
+      timeout_seconds: 180
+      max_retries: 2
+    tools_allowed:
+      web: false # Prohibido expresamente: no investiga, no recalcula
+      write: false # Python prepara inputs y escribe resultados
+      mcp: false
+
+  critical_review:
+    runtime: "antigravity_or_future_python"
+    entrypoint: "src/orchestration/deep_orchestrator.py (future)"
+    invokes_llm: true
+    migration_status: "deferred"
+    profile: "deep"
+    llm:
+      provider: "groq"
+      model: "openai/gpt-oss-120b"
+      reasoning_effort: "high"
+      reasoning_format: "hidden"
+      temperature: 0.1
+      max_output_tokens: 5000
+      timeout_seconds: 180
+      max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  deep_context_thesis:
+    runtime: "antigravity_or_future_python"
+    entrypoint: "src/orchestration/deep_orchestrator.py (future)"
+    invokes_llm: true
+    migration_status: "deferred"
+    profile: "deep"
+    llm:
+      provider: "groq"
+      model: "openai/gpt-oss-120b"
+      reasoning_effort: "high"
+      reasoning_format: "hidden"
+      temperature: 0.1
+      max_output_tokens: 6000
+      timeout_seconds: 180
+      max_retries: 2
+    tools_allowed:
+      web: false
+      write: false
+      mcp: false
+
+  # ---------------------------------------------------------------------------
+  # Componentes No-LLM (Deterministas o Coordinadores)
+  # ---------------------------------------------------------------------------
+  valuation:
+    runtime: "python"
+    entrypoint: "src/valuation/deterministic_models.py"
+    invokes_llm: false
+    migration_status: "not_applicable"
+    description: "Ejecuta modelos matemáticos y financieros deterministas en Python (DCF, reverse DCF, ratios). No consume LLM directamente."
+
+  orchestrator:
+    runtime: "python"
+    entrypoint: "src/orchestration/fast_orchestrator.py"
+    invokes_llm: false
+    migration_status: "not_applicable"
+    description: "Coordinador central del pipeline Python. Orquesta el flujo de trabajo sin realizar llamadas analíticas propias a LLM."

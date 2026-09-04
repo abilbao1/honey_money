@@ -1,0 +1,96 @@
+{
+  "type": "object",
+  "properties": {
+    "analysis_mode": {
+      "type": "string",
+      "enum": ["FAST_SYNTHESIS"]
+    },
+    "economic_archetype": {
+      "type": "object",
+      "properties": {
+        "primary": { "type": "string" },
+        "secondary": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["primary", "secondary"],
+      "additionalProperties": false
+    },
+    "structural_diagnosis": {
+      "type": "object",
+      "properties": {
+        "revenue_durability": { "type": "string" },
+        "margin_resilience": { "type": "string" },
+        "capital_intensity_impact": { "type": "string" }
+      },
+      "required": ["revenue_durability", "margin_resilience", "capital_intensity_impact"],
+      "additionalProperties": false
+    },
+    "valuation_signals": {
+      "type": "object",
+      "properties": {
+        "fcf_yield_interpretation": { "type": "string" },
+        "multiples_context": { "type": "string" },
+        "consensus_growth_alignment": { "type": "string" }
+      },
+      "required": ["fcf_yield_interpretation", "multiples_context", "consensus_growth_alignment"],
+      "additionalProperties": false
+    },
+    "strategy_alignment": {
+      "type": "object",
+      "properties": {
+        "strengths_for_strategy": { "type": "array", "items": { "type": "string" } },
+        "fatal_flaws_for_strategy": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["strengths_for_strategy", "fatal_flaws_for_strategy"],
+      "additionalProperties": false
+    },
+    "global_assessment": {
+      "type": "object",
+      "properties": {
+        "score_calculation": {
+          "type": "object",
+          "properties": {
+            "pre_constraint_band": { "type": "string" },
+            "pre_constraint_score": { "type": "number", "nullable": true },
+            "constraints": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "rule_id": { "type": "string" },
+                  "trigger_fields": { "type": "array", "items": { "type": "string" } },
+                  "effect": { "type": "string" }
+                },
+                "required": ["rule_id", "trigger_fields", "effect"],
+                "additionalProperties": false
+              }
+            },
+            "final_score": { "type": "number", "nullable": true }
+          },
+          "required": ["pre_constraint_band", "pre_constraint_score", "constraints", "final_score"],
+          "additionalProperties": false
+        },
+        "band": { "type": "string" },
+        "next_action": {
+          "type": "string",
+          "enum": ["RUN_DEEP", "MONITOR", "REJECT", "BLOCKED"]
+        },
+        "deep_research_reason": { "type": "string", "nullable": true }
+      },
+      "required": ["score_calculation", "band", "next_action", "deep_research_reason"],
+      "additionalProperties": false
+    },
+    "summary_markdown": { "type": "string" },
+    "warnings": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": [
+    "analysis_mode",
+    "economic_archetype",
+    "structural_diagnosis",
+    "valuation_signals",
+    "strategy_alignment",
+    "global_assessment",
+    "summary_markdown",
+    "warnings"
+  ],
+  "additionalProperties": false
+}

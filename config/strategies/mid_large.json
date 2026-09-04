@@ -1,0 +1,215 @@
+{
+  "strategy_id": "MID_LARGE_COMPOUNDER",
+  "strategy_version": "1.2.0",
+  "philosophical_mandate": "Proof > Promise. Exigimos evidencia de que ya es un ganador comprobado.",
+  "universe": {
+    "min_market_cap_millions": 4000
+  },
+  "objective": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
+
+  "phase1_screener_gates": {
+    "_comment": "Umbrales aplicados por el screener Python (Phase 1 / investment_os). Son la fuente de verdad para el filtrado cuantitativo inicial. El mechanical_gate de Phase 2 (LLM) puede ser distinto en período o umbral; cualquier divergencia debe estar documentada aquí.",
+    "market_cap_minimum_usd": {
+      "value": 3600000000,
+      "note": "3.6B. Discrepancia pendiente de resolución: universe.min_market_cap_millions dice 4000M. Phase 1 aplica 3.6B. Recomendación: alinear a 4.0B en settings.py."
+    },
+    "revenue_growth_ttm_yoy_minimum": {
+      "value": 0.15,
+      "period": "TTM_YOY",
+      "note": "Gate principal de crecimiento en Phase 1. Phase 2 mechanical_gate usa CAGR_3Y 12% — métrica y umbral distintos."
+    },
+    "revenue_cagr_3y_minimum": {
+      "value": 0.10,
+      "period": "CAGR_3Y",
+      "note": "Gate secundario de crecimiento CAGR en Phase 1."
+    },
+    "roic_wacc_spread_minimum": {
+      "value": 0.03,
+      "period": "TTM",
+      "note": "Phase 1 exige ROIC > WACC + 3pp. Phase 2 mechanical_gate exige ROIC > 10% absoluto — conceptos distintos."
+    },
+    "fcf_margin_minimum": {
+      "value": 0.12,
+      "period": "TTM",
+      "note": "12% en Phase 1. Phase 2 mechanical_gate dice 8%. Discrepancia material. Pendiente de resolución."
+    },
+    "dilution_yoy_maximum": {
+      "value": 0.02,
+      "period": "TTM_YOY",
+      "fail_state": "FAIL",
+      "note": "2% en Phase 1 (hard fail). Phase 2 mechanical_gate dice 4% con PASS_WITH_WARNING. Discrepancia material."
+    },
+    "sector_exceptions": {
+      "BANK": "Sustituye revenue_growth + fcf_margin por TBV_growth > 15%, efficiency_ratio <= 65%, provision_to_loans <= 3%",
+      "INSURANCE": "Sustituye revenue_growth por combined_ratio < 100%",
+      "BIOTECH": "Sustituye dilution_yoy por financing_cash_per_new_share check",
+      "CYCLICAL": "Usa normalized_ebitda_margin > 20%, normalized_fcf_margin > 5% (promedio 5 años)"
+    }
+  },
+
+  "mechanical_gate": {
+    "_comment": "Umbrales aplicados por el Synthesizer LLM (Phase 2) como fatal_flaws cuantitativos. No son los mismos que phase1_screener_gates.",
+    "revenue_growth_minimum": {
+      "value": 0.12,
+      "period": "TTM",
+      "fail_state": "FAIL",
+      "organic_check": "WARNING_IF_ACQUISITION_DRIVEN",
+      "archetype_exemptions": {
+        "BIOTECH": {
+          "applies": false,
+          "replacement_criterion": "rnd_growth_ttm_yoy",
+          "evaluation_layer": "PYTHON_LAYER_1",
+          "reason": "Para BIOTECH, el crecimiento de ingresos no es representativo. Se utiliza rnd_growth_ttm_yoy como criterio sustituto."
+        }
+      }
+    },
+    "roic_minimum": {
+      "value": 0.10,
+      "period": "TTM",
+      "fail_state": "FAIL"
+    },
+    "fcf_margin_minimum": {
+      "value": 0.08,
+      "period": "TTM",
+      "fail_state": "FAIL"
+    },
+    "dilution_yoy_maximum": {
+      "value": 0.04,
+      "period": "YOY",
+      "fail_state": "FAIL",
+      "archetype_exemptions": {
+        "BIOTECH": {
+          "applies": false,
+          "replacement_criterion": "financing_cash_per_new_share",
+          "evaluation_layer": "PYTHON_LAYER_1",
+          "reason": "Para BIOTECH, el umbral bruto de dilución se sustituye por financing_cash_per_new_share."
+        }
+      }
+    },
+    "sector_exceptions": {
+      "banks": ["roe > 0.12", "cet1 > 0.11", "tangible_book_growth > 0.08"],
+      "reits": ["affo_margin > 0.15", "occupancy > 0.90"],
+      "insurance": ["combined_ratio < 0.95"],
+      "mining_energy": ["aisc_bottom_quartile", "reserves_life > 8"]
+    }
+  },
+
+  "scoring_model": {
+    "strict_constraints": [
+      "COMPANY_SCORE_MUST_EXCLUDE_VALUATION_AND_PRICE"
+    ],
+    "company_score_weights": {
+      "growth_quality": 0.20,
+      "growth_duration": 0.15,
+      "financial_health_and_shareholder_economics": 0.25,
+      "competitive_strength": 0.30,
+      "execution_and_risk": 0.10
+    },
+    "investment_score_weights": {
+      "dcf_intrinsic_value": 0.35,
+      "implied_expectations": 0.25,
+      "expectation_gap": 0.20,
+      "relative_valuation": 0.10,
+      "multiples": 0.10
+    },
+    "red_flag_override": {
+      "condition": "existential_risk_or_fraud",
+      "action": "cap_company_score_at_60"
+    }
+  },
+
+  "confidence_metadata": {
+    "required_tags": [
+      "data_confidence",
+      "valuation_confidence"
+    ]
+  },
+
+  "company_quality_framework": {
+    "priorities": [
+      "organic_growth",
+      "gross_profit_growth",
+      "margin_stability",
+      "fcf_conversion",
+      "roic_trend_and_stability",
+      "per_share_growth",
+      "balance_capaz_de_soportar_periodos_adversos_sin_destruir_valor"
+    ],
+    "longitudinal_tracking": {
+      "competitive_trajectory": ["strengthening", "stable", "weakening"],
+      "growth_trajectory": ["accelerating", "stable", "decelerating"]
+    },
+    "required_checks": {
+      "accounting_and_earnings_quality": [
+        "cash_flow_conversion",
+        "accrual_quality",
+        "stock_based_compensation",
+        "non_recurring_adjustments",
+        "capitalized_costs",
+        "working_capital"
+      ],
+      "customer_concentration": [
+        "largest_customer_revenue_share",
+        "top_5_customer_revenue_share",
+        "concentration_trend"
+      ]
+    },
+    "tolerable_defects": [
+      "moderate_deceleration_if_duration_remains_high",
+      "reasonable_and_well_covered_debt",
+      "valuation_premium_justified_by_superior_economics",
+      "one_off_acquisition_if_value_accretive"
+    ],
+    "fatal_flaws": [
+      "persistent_operational_deterioration",
+      "aggregate_growth_without_per_share_growth",
+      "heavy_reliance_on_m_and_a",
+      "narrative_moat_without_economic_capture",
+      "destructive_capital_allocation",
+      "accounting_or_cash_conversion_deterioration"
+    ]
+  },
+
+  "investment_attractiveness_framework": {
+    "required_outputs": [
+      "fair_value_range",
+      "margin_of_safety",
+      "implied_growth",
+      "expectation_gap"
+    ],
+    "priorities": [
+      "intrinsic_valuation",
+      "implied_expectations_vs_evidence",
+      "expected_return",
+      "return_quality_source",
+      "fragility",
+      "terminal_multiple_dependency"
+    ],
+    "fatal_flaws": [
+      "valuation_requiring_perfect_execution",
+      "return_driven_mostly_by_multiple_expansion"
+    ]
+  },
+
+  "thesis_monitoring": {
+    "key_investment_driver": {
+      "metric": "define_primary_kpi",
+      "current": "current_value",
+      "target": "target_value",
+      "monitoring_frequency": "quarterly"
+    },
+    "what_would_change_my_mind": {
+      "positive_catalysts": [],
+      "negative_invalidators": []
+    }
+  },
+
+  "condition_of_excellence": [
+    "demonstrated_superior_economics",
+    "per_share_growth",
+    "moat_with_economic_capture",
+    "extended_reinvestment_runway",
+    "price_does_not_require_perfection",
+    "business_driven_returns"
+  ]
+}

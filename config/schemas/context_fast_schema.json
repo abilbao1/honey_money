@@ -1,0 +1,102 @@
+{
+  "type": "object",
+  "properties": {
+    "analysis_mode": {
+      "type": "string",
+      "enum": ["FAST_SYNTHESIS"]
+    },
+    "business_context": {
+      "type": "object",
+      "properties": {
+        "revenue_drivers": { "type": "array", "items": { "type": "string" } },
+        "margin_drivers": { "type": "array", "items": { "type": "string" } },
+        "economic_moat_signals": { "type": "array", "items": { "type": "string" } },
+        "competitive_trajectory": { "type": "string" }
+      },
+      "required": ["revenue_drivers", "margin_drivers", "economic_moat_signals", "competitive_trajectory"],
+      "additionalProperties": false
+    },
+    "sector_context": {
+      "type": "object",
+      "properties": {
+        "market_structure": { "type": "string" },
+        "market_growth_context": { "type": "string" },
+        "penetration_context": { "type": "string" },
+        "regulatory_context": { "type": "string" },
+        "technology_context": { "type": "string" }
+      },
+      "required": ["market_structure", "market_growth_context", "penetration_context", "regulatory_context", "technology_context"],
+      "additionalProperties": false
+    },
+    "recent_material_developments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event": { "type": "string" },
+          "event_date": { "type": "string" },
+          "source": { "type": "string" },
+          "confirmed": { "type": "boolean" },
+          "materiality": { "type": "string" }
+        },
+        "required": ["event", "event_date", "source", "confirmed", "materiality"],
+        "additionalProperties": false
+      }
+    },
+    "context_assessment": {
+      "type": "object",
+      "properties": {
+        "main_supporting_factors": { "type": "array", "items": { "type": "string" } },
+        "main_limiting_factors": { "type": "array", "items": { "type": "string" } },
+        "critical_unknowns": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["main_supporting_factors", "main_limiting_factors", "critical_unknowns"],
+      "additionalProperties": false
+    },
+    "traceable_claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "claim_id": { "type": "string" },
+          "claim": { "type": "string" },
+          "source": { "type": "string" },
+          "source_date": { "type": "string" },
+          "source_type": { "type": "string" },
+          "evidence_ids": { "type": "array", "items": { "type": "string" } },
+          "observation_type": { "type": "string" },
+          "confidence": { "type": "string" }
+        },
+        "required": ["claim_id", "claim", "source", "source_date", "source_type", "evidence_ids", "observation_type", "confidence"],
+        "additionalProperties": false
+      }
+    },
+    "research_questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "research_question": { "type": "string" },
+          "triggering_metric_or_unknown": { "type": "string" },
+          "why_it_matters": { "type": "string" }
+        },
+        "required": ["research_question", "triggering_metric_or_unknown", "why_it_matters"],
+        "additionalProperties": false
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "review_status": { "type": "string" }
+  },
+  "required": [
+    "analysis_mode",
+    "business_context",
+    "sector_context",
+    "recent_material_developments",
+    "context_assessment",
+    "traceable_claims",
+    "research_questions",
+    "warnings",
+    "review_status"
+  ],
+  "additionalProperties": false
+}

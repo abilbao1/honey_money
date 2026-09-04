@@ -1,0 +1,134 @@
+{
+  "analysis_id": "string",
+  "company_id": "string",
+  "ticker": "string",
+  "strategy_id": "string",
+  "strategy_version": "string",
+  "analysis_mode": "string",
+  "analysis_version": "string",
+  "as_of_date": "string",
+  "data_cutoff": "string",
+  "input_hash": "string",
+
+  "valuation_method_selected": {
+    "primary_method": "string",
+    "secondary_methods": ["string"],
+    "rationale": "string",
+    "method_limitations": ["string"]
+  },
+
+  "price_reference": {
+    "price": "number or null",
+    "timestamp": "string",
+    "currency": "string",
+    "source": "string"
+  },
+
+  "current_valuation": {
+    "selected_multiples": {}
+  },
+
+  "historical_valuation": {
+    "metrics": {},
+    "historical_comparability": "string (HIGH, MEDIUM, LOW, NOT_AVAILABLE)",
+    "point_in_time_methodology": "string",
+    "limitations": ["string"]
+  },
+
+  "relative_valuation": {
+    "included_peers": ["string"],
+    "excluded_peers": ["string"],
+    "exclusion_reasons": ["string"],
+    "peer_quality": "string (HIGH, MEDIUM, LOW, NOT_AVAILABLE)",
+    "relative_conclusion": "string"
+  },
+
+  "implied_expectations": {
+    "conditional_solutions": [
+      {
+        "solved_variable": "string",
+        "fixed_assumptions": {},
+        "implied_value": "number or null",
+        "sensitivity_range": {
+          "low": "number or null",
+          "high": "number or null"
+        }
+      }
+    ],
+    "binding_assumptions": ["string"],
+    "sensitivity_surface": "string"
+  },
+
+  "required_business_performance": {
+    "conditional_solutions": [],
+    "binding_assumption": "string",
+    "comparison_status": "string (NOT_YET_COMPARED, GAP_DETECTED, ALIGNED)"
+  },
+
+  "valuation_range": {
+    "low": "number or null",
+    "central_reference": "number or null",
+    "high": "number or null",
+    "currency": "string",
+    "confidence": "string (VERY_LOW, LOW, MEDIUM, HIGH, VERY_HIGH)"
+  },
+
+  "scenario_valuation": {
+    "bear": {},
+    "base": {},
+    "bull": {}
+  },
+
+  "probability_weighted_value": {
+    "value": "number or null",
+    "status": "string (e.g. INSUFFICIENT_BASIS_FOR_PROBABILITIES)"
+  },
+
+  "expected_returns": {
+    "expected_return": "number or null",
+    "expected_upside": "number or null",
+    "expected_downside": "number or null",
+    "reward_risk": "number or null",
+    "scenario_dispersion": "string"
+  },
+
+  "return_decomposition": {
+    "fcf_share_growth_contribution": "number or null",
+    "dividend_yield_contribution": "number or null",
+    "multiple_change_contribution": "number or null"
+  },
+
+  "valuation_fragility": {
+    "downside_from_growth_shock": "number or null",
+    "downside_from_margin_shock": "number or null",
+    "downside_from_wacc_shock": "number or null",
+    "downside_from_dilution_shock": "number or null",
+    "largest_sensitivity": "string",
+    "terminal_value_share": "number or null"
+  },
+
+  "valuation_risks": ["string"],
+  "terminal_value_dependency": "string",
+
+  "cross_check_with_growth_moat": {
+    "status": "string (NOT_YET_COMPARED, ALIGNED, EXPECTATION_GAP)",
+    "findings": ["string"],
+    "expectation_gaps": ["string"]
+  },
+
+  "claims": [
+    {
+      "claim": "string",
+      "evidence": "string",
+      "source": "string",
+      "source_date": "string",
+      "observation_type": "string (OBSERVED, CALCULATED, MANAGEMENT_REPORTED, EXTERNALLY_ESTIMATED, MODEL_ASSUMPTION, LLM_INFERENCE, UNKNOWN, NOT_APPLICABLE)",
+      "evidence_strength": "string",
+      "confidence": "string"
+    }
+  ],
+  "evidence": ["string"],
+  "unknowns": ["string"],
+
+  "review_status": "string (VALIDATED)"
+}

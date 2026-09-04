@@ -1,0 +1,232 @@
+{
+  "analysis_id": "string",
+  "company_id": "string",
+  "ticker": "string",
+  "strategy_id": "string",
+  "strategy_version": "string",
+  "analysis_mode": "string (DEEP_RESEARCH)",
+  "analysis_version": "string",
+  "as_of_date": "string",
+  "data_cutoff": "string",
+  "input_hash": "string",
+
+  "fast_baseline_review": {
+    "reused": ["string"],
+    "updated": ["string"],
+    "researched": ["string"],
+    "invalidated": ["string"]
+  },
+
+  "business_model": {
+    "products_services": "string",
+    "customer_groups": "string",
+    "revenue_model": "string",
+    "pricing_mechanism": "string",
+    "capital_intensity": "string",
+    "working_capital_structure": "string",
+    "segment_relationships": "string"
+  },
+  
+  "historical_economic_bridge": {
+    "revenue_growth_drivers": ["string"],
+    "margin_drivers": ["string"],
+    "cash_conversion_drivers": ["string"],
+    "structural_vs_temporary": ["string"]
+  },
+  
+  "market_opportunity": {
+    "tam_reported": "string",
+    "credible_serviceable_opportunity": "string",
+    "current_penetration": "string",
+    "potential_penetration_range": "string",
+    "company_capture_constraints": ["string"]
+  },
+
+  "growth_analysis": {
+    "growth_drivers": [
+      {
+        "driver": "string",
+        "mechanism": "string",
+        "historical_evidence": ["string"],
+        "forward_evidence": ["string"],
+        "expected_contribution": {
+          "low": "string or null",
+          "central": "string or null",
+          "high": "string or null"
+        },
+        "time_horizon": "string",
+        "durability": "string",
+        "dependency": "string",
+        "threats": ["string"],
+        "confidence": "string"
+      }
+    ],
+    "growth_range": {},
+    "growth_duration": {
+      "duration_band": "string (SHORT, MEDIUM, LONG, EXTENDED, UNKNOWN)",
+      "confidence": "string",
+      "supporting_factors": ["string"],
+      "limiting_factors": ["string"],
+      "conditions_for_extension": ["string"],
+      "conditions_for_compression": ["string"]
+    },
+    "growth_dependencies": ["string"],
+    "growth_threats": ["string"]
+  },
+
+  "reinvestment_runway": {
+    "reinvestment_capacity": "string",
+    "reinvestment_return_evidence": "string",
+    "reinvestment_duration": "string",
+    "funding_source": "string",
+    "incremental_return_range": "string",
+    "principal_constraint": "string"
+  },
+
+  "competitive_analysis": {
+    "moat_mechanisms": [
+      {
+        "mechanism": "string",
+        "observable_evidence": ["string"],
+        "causal_explanation": "string",
+        "customer_behavior_evidence": ["string"],
+        "competitor_evidence": ["string"],
+        "persistence": "string",
+        "economic_capture": "string",
+        "threats": ["string"],
+        "confidence": "string"
+      }
+    ],
+    "economic_capture": "string",
+    "competitive_trajectory": "string (STRENGTHENING, STABLE, ERODING, UNCLEAR)",
+    "moat_threats": ["string"]
+  },
+
+  "scaling_and_mature_economics": {
+    "current_phase": "string (Survival, Validation, Scaling, Efficient Growth, Mature Economics)",
+    "next_phase_requirements": "string",
+    "mature_margin_range": "string",
+    "principal_transition_risk": "string"
+  },
+  
+  "capital_allocation_interpretation": {
+    "historical_allocation_analysis": "string",
+    "consistency_with_strategy": "string"
+  },
+  
+  "management_execution": {
+    "management_claims": ["string"],
+    "management_execution_evidence": ["string"],
+    "management_quality_inference": "string"
+  },
+  
+  "accounting_and_normalization": {
+    "adjustments": [
+      {
+        "reported_value": "string",
+        "adjustment": "string",
+        "normalized_value": "string",
+        "rationale": "string",
+        "source": "string",
+        "recurring_or_non_recurring_assessment": "string"
+      }
+    ]
+  },
+  
+  "external_dependencies": [
+    {
+      "dependency": "string",
+      "business_component": "string",
+      "mechanism": "string",
+      "current_evidence": ["string"],
+      "monitoring_indicator": "string",
+      "potential_effect": "string",
+      "confidence": "string"
+    }
+  ],
+
+  "standalone_operating_conclusions": "string",
+
+  "valuation_integration": {
+    "expectations_bridge": {
+      "price_required_conditions": ["string"],
+      "research_supported_conditions": ["string"],
+      "partially_supported_conditions": ["string"],
+      "unsupported_conditions": ["string"],
+      "unresolved_conditions": ["string"],
+      "largest_expectation_gap": "string",
+      "largest_valuation_dependency": "string"
+    },
+    "return_driver_thesis": "string (FUNDAMENTAL_COMPOUNDING, MIXED, RERATING_DEPENDENT, EVENT_DEPENDENT, UNCLEAR)",
+    "valuation_dependencies": ["string"],
+    "specialist_rerun_requests": [
+      {
+        "target": "string (VALUATION)",
+        "affected_block": "string",
+        "reason": "string",
+        "requested_change": "string",
+        "supporting_evidence": ["string"]
+      }
+    ]
+  },
+
+  "provisional_thesis": {
+    "core_claim": "string",
+    "operating_thesis": "string",
+    "investment_thesis": "string",
+    "source_of_potential_mispricing": "string (e.g. TEMPORARY_EXECUTION_ISSUE, CYCLICAL_PRESSURE, MARKET_UNDERESTIMATES_DURATION, NO_CLEAR_MISPRICING_SOURCE)",
+    "key_claims": [
+      {
+        "claim_id": "string",
+        "claim": "string",
+        "domain": "string (BUSINESS, GROWTH, MOAT, REINVESTMENT, EXECUTION, VALUATION)",
+        "necessity": "string (ESSENTIAL, SUPPORTING)",
+        "evidence": ["string"],
+        "counterevidence": ["string"],
+        "confidence": "string",
+        "dependencies": ["string"],
+        "monitoring_indicators": ["string"]
+      }
+    ],
+    "required_conditions": ["string"],
+    "return_drivers": ["string"],
+    "known_uncertainties": ["string"]
+  },
+
+  "monitoring_framework": {
+    "confirming_indicators": ["string"],
+    "warning_triggers": ["string"],
+    "thesis_break_conditions": [
+      {
+        "claim_id": "string",
+        "condition": "string",
+        "monitoring_frequency": "string",
+        "source_expected": "string"
+      }
+    ]
+  },
+
+  "main_strengths": ["string"],
+  "main_weaknesses": ["string"],
+  "key_dependencies": ["string"],
+  "material_unknowns": ["string"],
+  "research_gaps": ["string"],
+
+  "claims": [
+    {
+      "claim": "string",
+      "source": "string",
+      "source_date": "string",
+      "publication_date": "string",
+      "period_referenced": "string",
+      "observation_type": "string (OBSERVED, CALCULATED, MANAGEMENT_REPORTED, THIRD_PARTY_ESTIMATE, MODEL_OUTPUT, LLM_INFERENCE, UNKNOWN, NOT_APPLICABLE)",
+      "evidence_strength": "string"
+    }
+  ],
+  "evidence": ["string"],
+  "unknowns": ["string"],
+
+  "research_completeness": "string",
+  "human_review_required": "boolean",
+  "review_status": "string"
+}
