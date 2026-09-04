@@ -2,6 +2,8 @@ import os
 import sys
 import json
 from datetime import datetime
+from typing import List, Dict, Any, Optional
+import hashlib
 
 # Add project root to sys.path
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,7 +14,6 @@ from src.engine.auditors.marginal_tax_auditor import MarginalTaxAuditor
 from src.engine.contracts.historical_consumption import HistoricalFinancialSeriesInput
 from src.engine.contracts.historical_fcff import HistoricalFcffSeries
 from src.engine.contracts.marginal_tax_assessment import MarginalTaxDiagnosticReport
-import hashlib
 from src.engine.security_master import SecurityMaster
 
 PHASE2C_EXPECTED_HASHES = {
@@ -30,12 +31,17 @@ PHASE2C_EXPECTED_HASHES = {
 FORBIDDEN_TICKERS = {"CRS", "DOCS", "INMD", "LANC", "MEDP"}
 
 UPSTREAM_VERIFIED_BASELINES = {
-    ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "cfo": 1559000000.0, "capex": 7676000000.0, "eligible_int": 388000000.0},
-    ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "cfo": 27537000000.0, "capex": 623000000.0, "eligible_int": 3210000000.0},
-    ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "cfo": 86073000.0, "capex": 58329000.0, "eligible_int": 4534000.0},
-    ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "cfo": 79067000.0, "capex": 19789000.0, "eligible_int": 1468000.0},
-    ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "cfo": 43229000.0, "capex": 65060000.0, "eligible_int": 0.0},
-    ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "cfo": 72495000.0, "capex": 38706000.0, "eligible_int": 112000.0},
+    ("MU", 2023): {"pretax": -5658000000.0, "tax_exp": 177000000.0, "cfo": 1559000000.0, "capex": 7676000000.0, "eligible_int": 388000000.0, "cash_taxes": 532000000.0},
+    ("AVGO", 2025): {"pretax": 22729000000.0, "tax_exp": -397000000.0, "cfo": 27537000000.0, "capex": 623000000.0, "eligible_int": 3210000000.0, "cash_taxes": 2589000000.0},
+    ("REPX", 2021): {"pretax": -33853000.0, "tax_exp": 13016000.0, "cfo": 86073000.0, "capex": 58329000.0, "eligible_int": 4534000.0, "cash_taxes": None},
+    ("IPI", 2021): {"pretax": 40965000.0, "tax_exp": -208869000.0, "cfo": 79067000.0, "capex": 19789000.0, "eligible_int": 1468000.0, "cash_taxes": 193000.0},
+    ("IPI", 2023): {"pretax": -44062000.0, "tax_exp": -8389000.0, "cfo": 43229000.0, "capex": 65060000.0, "eligible_int": 0.0, "cash_taxes": 179000.0},
+    ("IPI", 2024): {"pretax": -18512000.0, "tax_exp": 194333000.0, "cfo": 72495000.0, "capex": 38706000.0, "eligible_int": 112000.0, "cash_taxes": 9000.0},
+    ("DUOL", 2021): {"pretax": -59958000.0, "tax_exp": 177000.0, "cfo": 9170000.0, "capex": 3586000.0, "eligible_int": None, "cash_taxes": 132000.0},
+    ("DUOL", 2022): {"pretax": -58636000.0, "tax_exp": 938000.0, "cfo": 53656000.0, "capex": 5562000.0, "eligible_int": None, "cash_taxes": 615000.0},
+    ("DUOL", 2023): {"pretax": 17777000.0, "tax_exp": 1710000.0, "cfo": 153614000.0, "capex": 3191000.0, "eligible_int": None, "cash_taxes": 2320000.0},
+    ("DUOL", 2024): {"pretax": 102306000.0, "tax_exp": 13732000.0, "cfo": 285513000.0, "capex": 12116000.0, "eligible_int": None, "cash_taxes": 7620000.0},
+    ("DUOL", 2025): {"pretax": 182410000.0, "tax_exp": -231655000.0, "cfo": 387823000.0, "capex": 18096000.0, "eligible_int": None, "cash_taxes": 14357000.0},
 }
 
 def verify_phase2c_hash_mapping(p2c_base_dir: str) -> Dict[str, str]:
@@ -97,7 +103,8 @@ def verify_source_financial_values_reconciliation(
         tax_exp = m.get("income_tax_expense").value if m.get("income_tax_expense") else None
         cfo = m.get("cfo").value if m.get("cfo") else None
         capex = abs(m.get("capex").value) if (m.get("capex") and m.get("capex").value is not None) else None
-        int_exp = m.get("interest_expense").value if m.get("interest_expense") else 0.0
+        int_exp = m.get("interest_expense").value if (m.get("interest_expense") and m.get("interest_expense").value is not None) else None
+        cash_taxes = m.get("cash_taxes_paid").value if (m.get("cash_taxes_paid") and m.get("cash_taxes_paid").value is not None) else None
 
         if pretax != base["pretax"]:
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} pretax_income: got {pretax}, expected {base['pretax']}.")
@@ -109,8 +116,9 @@ def verify_source_financial_values_reconciliation(
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} capex: upstream={capex}, expected={base['capex']}.")
         if int_exp != base["eligible_int"]:
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} eligible_interest_expense: upstream={int_exp}, expected={base['eligible_int']}.")
+        if cash_taxes != base["cash_taxes"]:
+            raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} cash_taxes_paid: upstream={cash_taxes}, expected={base['cash_taxes']}.")
 
-        # In Phase 2C, verify that this year is registered and blocked
         if p2c_y.operating_cash_flow is not None and p2c_y.operating_cash_flow != base["cfo"]:
             raise ValueError(f"VALUE_MISMATCH for {ticker} FY{fy} p2c operating_cash_flow: got {p2c_y.operating_cash_flow}, expected {base['cfo']}.")
 
@@ -118,9 +126,7 @@ def verify_source_financial_values_reconciliation(
 
 def run_diagnostic_audit(manifest_path: str = None) -> None:
     if manifest_path is None:
-        corrected_manifest = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest_corrected.json")
-        default_manifest = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest.json")
-        manifest_path = corrected_manifest if os.path.exists(corrected_manifest) else default_manifest
+        manifest_path = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest_corrected.json")
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
@@ -129,7 +135,6 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
     statutory_file = os.path.join(BASE_DIR, manifest["statutory_tax_reference_file"])
     auditor = MarginalTaxAuditor(statutory_reference_path=statutory_file)
 
-    # Initialize SecurityMaster
     SecurityMaster.load_and_validate_snapshot()
 
     upstream_base_dirs = [
@@ -156,7 +161,7 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
         ticker = item["ticker"]
         target_fys = set(item["target_fiscal_years"])
 
-        # 1. Locate upstream contract
+        # Locate upstream contract
         upstream_contract_path = None
         for bdir in upstream_base_dirs:
             cand = os.path.join(bdir, ticker, "historical_financial_series.json")
@@ -171,7 +176,7 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
             up_data = json.load(f)
         upstream_contract = HistoricalFinancialSeriesInput(**up_data)
 
-        # 2. Locate Phase 2C series
+        # Locate Phase 2C series
         p2c_path = os.path.join(p2c_base_dir, ticker, "historical_fcff_series.json")
         if not os.path.exists(p2c_path):
             raise FileNotFoundError(f"Missing Phase 2C series for {ticker}")
@@ -180,7 +185,7 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
             p2c_data = json.load(f)
         p2c_series = HistoricalFcffSeries(**p2c_data)
 
-        # PRE-FLIGHT REQUIREMENT 2: Verify Source Financial Values Reconciliation
+        # PRE-FLIGHT REQUIREMENT 2: Reconcile source financial values
         reconcil_status = verify_source_financial_values_reconciliation(
             ticker=ticker,
             target_fys=target_fys,
@@ -189,7 +194,7 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
         )
         print(f"[{ticker}] Pre-flight Gate passed: source_financial_values_reconciliation = {reconcil_status}")
 
-        # 3. Execute audit
+        # Execute audit
         series_assessment = auditor.audit_series(
             ticker=ticker,
             upstream_contract=upstream_contract,
@@ -197,14 +202,14 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
             run_id=run_id,
         )
 
-        # 4. Save ticker assessment artifact
+        # Save ticker assessment artifact
         ticker_out_dir = os.path.join(out_run_dir, ticker)
         os.makedirs(ticker_out_dir, exist_ok=True)
         assessment_file = os.path.join(ticker_out_dir, "marginal_tax_assessment.json")
         with open(assessment_file, "w", encoding="utf-8") as f:
             f.write(series_assessment.model_dump_json(indent=2))
 
-        # 5. Collect target years for diagnostic report
+        # Collect target years for diagnostic report
         for y in series_assessment.years:
             if y.fiscal_year in target_fys:
                 summary_entry = {
@@ -212,9 +217,14 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
                     "fiscal_year": y.fiscal_year,
                     "pretax_income": y.pretax_income,
                     "income_tax_expense": y.income_tax_expense,
+                    "cash_taxes_paid": y.cash_taxes_paid,
                     "observed_rate": y.observed_rate,
-                    "observed_rate_status": y.observed_rate_status,
+                    "observed_cash_tax_rate": y.observed_cash_tax_rate,
+                    "observed_tax_rate_status": y.observed_tax_rate_status,
+                    "observed_tax_anomaly_type": y.observed_tax_anomaly_type.value,
+                    "economic_tax_anomaly_cause": y.economic_tax_anomaly_cause,
                     "debt_and_interest_status": y.debt_and_interest_status,
+                    "interest_semantics_status": y.interest_semantics_status,
                     "assessment_status": y.assessment_status,
                     "cfo": y.original_cfo,
                     "capex": y.original_capex,
@@ -223,20 +233,21 @@ def run_diagnostic_audit(manifest_path: str = None) -> None:
                     "reported_tax_rate_usable": y.reported_tax_rate_usable,
                     "realization_status": y.realization_status.value,
                     "period_comparability_status": y.period_comparability_status.value,
+                    "tax_candidates": {k: v.model_dump() for k, v in y.tax_candidates.items()},
+                    "diagnostic_fcff_candidates": {k: v.model_dump() for k, v in y.diagnostic_fcff_candidates.items()},
                     "recommended_tax_rate": y.recommended_tax_rate,
                     "recommended_diagnostic_fcff": y.recommended_diagnostic_fcff,
                     "tax_policy_recommendation": y.tax_policy_recommendation.value,
                     "valuation_eligibility": y.valuation_eligibility,
                     "blocking_reasons": y.blocking_reasons,
-                    "candidates": {k: v.model_dump() for k, v in y.candidates.items()},
                 }
                 evaluated_cases.append(summary_entry)
                 if y.blocking_reasons:
                     global_blocking_reasons.extend([f"{ticker} FY{y.fiscal_year}: {r}" for r in y.blocking_reasons])
 
-                print(f"[{ticker} FY{y.fiscal_year}] Status: {y.assessment_status} | Realization: {y.realization_status.value} | Candidates: {len(y.candidates)}")
+                print(f"[{ticker} FY{y.fiscal_year}] Status: {y.assessment_status} | Anomaly: {y.observed_tax_anomaly_type.value} | Tax Cand: {len(y.tax_candidates)} | FCFF Cand: {len(y.diagnostic_fcff_candidates)}")
 
-    # 6. Generate consolidated report
+    # Generate consolidated report
     report = MarginalTaxDiagnosticReport(
         run_id=run_id,
         phase3b_status="DIAGNOSTIC_COMPLETED",

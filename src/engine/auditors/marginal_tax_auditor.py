@@ -1,19 +1,25 @@
 import os
 import json
 import hashlib
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 import numpy as np
 
 from src.engine.contracts.marginal_tax_assessment import (
     StatutoryTaxRateReference,
-    IssuerTaxJurisdictionAssessment,
+    IssuerTaxJurisdictionAvailabilityAssessment,
     IssuerTaxStatusEnum,
-    MarginalTaxShieldRealizationStatusEnum,
-    TaxCandidateMethodEnum,
+    JurisdictionBasisEnum,
+    AssessmentConfidenceEnum,
+    TaxCatalogMethodEnum,
     TaxCandidateCalculationStatusEnum,
+    CandidateTypeEnum,
+    SelectionEligibilityEnum,
+    ObservedTaxAnomalyTypeEnum,
     PeriodComparabilityStatusEnum,
     TaxPolicyRecommendationEnum,
-    MarginalTaxCandidate,
+    MarginalTaxShieldRealizationStatusEnum,
+    TaxCandidateAssessment,
+    DiagnosticFcffCandidate,
     MarginalTaxYearAssessment,
     MarginalTaxAssessmentSeries,
     TaxScopeEnum,
@@ -63,7 +69,7 @@ class MarginalTaxAuditor:
         cik: str,
         legal_name: str,
         upstream_contract: HistoricalFinancialSeriesInput,
-    ) -> IssuerTaxJurisdictionAssessment:
+    ) -> IssuerTaxJurisdictionAvailabilityAssessment:
         t_norm = (ticker or "").strip().upper()
         c_norm = str(cik or "").strip().zfill(10)
 
@@ -72,11 +78,11 @@ class MarginalTaxAuditor:
         ]
         evidence_refs: List[str] = []
         status = IssuerTaxStatusEnum.UNRESOLVED
-        basis = "Tax nexus cannot be established from received evidence. Incorporation, headquarters, and US ticker are insufficient under Phase 3B policy without structured primary evidence contracts."
-        confidence = "INSUFFICIENT"
+        basis = JurisdictionBasisEnum.INSUFFICIENT_STRUCTURED_EVIDENCE
+        confidence = AssessmentConfidenceEnum.INSUFFICIENT
         statutory_ref_id = None
 
-        return IssuerTaxJurisdictionAssessment(
+        return IssuerTaxJurisdictionAvailabilityAssessment(
             ticker=t_norm,
             cik=c_norm,
             legal_name=legal_name,
@@ -93,7 +99,7 @@ class MarginalTaxAuditor:
         ticker: str,
         upstream_contract: HistoricalFinancialSeriesInput,
         p2c_series: HistoricalFcffSeries,
-        run_id: str = "run_20260904_phase3b_marginal_tax_diagnostic",
+        run_id: str = "run_20260904_phase3b_marginal_tax_diagnostic_corrected",
     ) -> MarginalTaxAssessmentSeries:
         # 1. Identity validation via SecurityMaster
         sec_identity = SecurityMaster.lookup_by_ticker(ticker)
@@ -107,19 +113,38 @@ class MarginalTaxAuditor:
             upstream_contract=upstream_contract,
         )
 
-        # 3. Find profitable years with usable rates across upstream contract
-        usable_profitable_rates: List[float] = []
-        for period in upstream_contract.annual_periods:
-            m = period.metrics
-            pretax = m.get("pretax_income")
-            tax_exp = m.get("income_tax_expense")
-            if pretax and pretax.value is not None and pretax.value > 0 and tax_exp and tax_exp.value is not None:
-                eff = tax_exp.value / pretax.value
-                if 0.0 <= eff <= 0.45:
-                    usable_profitable_rates.append(eff)
+        # 3. Find historical rates across upstream contract
+        profitable_usable_rates: List[Tuple[int, float]] = []
+        multiyear_usable_rates: List[Tuple[int, float]] = []
+        cash_tax_usable_rates: List[Tuple[int, float]] = []
 
-        profitable_count = len(usable_profitable_rates)
-        profitable_median = float(np.median(usable_profitable_rates)) if profitable_count > 0 else None
+        all_years = sorted([p.fiscal_year for p in upstream_contract.annual_periods])
+
+        for period in upstream_contract.annual_periods:
+            fy = period.fiscal_year
+            m = period.metrics
+            pretax = m.get("pretax_income").value if m.get("pretax_income") else None
+            tax_exp = m.get("income_tax_expense").value if m.get("income_tax_expense") else None
+            cash_tax = m.get("cash_taxes_paid").value if (m.get("cash_taxes_paid") and m.get("cash_taxes_paid").value is not None) else None
+
+            if pretax is not None and pretax != 0 and tax_exp is not None:
+                eff = tax_exp / pretax
+                if 0.0 <= eff <= 0.45:
+                    multiyear_usable_rates.append((fy, eff))
+                    if pretax > 0:
+                        profitable_usable_rates.append((fy, eff))
+
+            if pretax is not None and pretax > 0 and cash_tax is not None:
+                cr = cash_tax / pretax
+                if 0.0 <= cr <= 0.45:
+                    cash_tax_usable_rates.append((fy, cr))
+
+        profitable_count = len(profitable_usable_rates)
+        profitable_median = float(np.median([r for _, r in profitable_usable_rates])) if profitable_count > 0 else None
+        multiyear_count = len(multiyear_usable_rates)
+        multiyear_median = float(np.median([r for _, r in multiyear_usable_rates])) if multiyear_count > 0 else None
+        cash_tax_count = len(cash_tax_usable_rates)
+        cash_tax_median = float(np.median([r for _, r in cash_tax_usable_rates])) if cash_tax_count > 0 else None
 
         # Index Phase 2C years by fiscal_year
         p2c_years = {y.fiscal_year: y for y in p2c_series.years}
@@ -131,39 +156,50 @@ class MarginalTaxAuditor:
             m = p.metrics
             p2c_y = p2c_years.get(fy)
 
-            cfo_val = m.get("cfo").value if m.get("cfo") else 0.0
-            capex_val = abs(m.get("capex").value) if (m.get("capex") and m.get("capex").value is not None) else 0.0
+            cfo_val = m.get("cfo").value if m.get("cfo") else None
+            capex_val = abs(m.get("capex").value) if (m.get("capex") and m.get("capex").value is not None) else None
             int_exp_obs = m.get("interest_expense")
-            int_exp_val = int_exp_obs.value if int_exp_obs else 0.0
-            int_paid_val = m.get("interest_paid").value if m.get("interest_paid") else None
+            int_exp_val = int_exp_obs.value if (int_exp_obs and int_exp_obs.value is not None) else None
+            int_paid_obs = m.get("interest_paid")
+            int_paid_val = int_paid_obs.value if (int_paid_obs and int_paid_obs.value is not None) else None
             pretax_val = m.get("pretax_income").value if m.get("pretax_income") else None
             tax_exp_val = m.get("income_tax_expense").value if m.get("income_tax_expense") else None
+            cash_tax_val = m.get("cash_taxes_paid").value if (m.get("cash_taxes_paid") and m.get("cash_taxes_paid").value is not None) else None
 
-            # Effective rate and observed rate status calculation
+            # Effective rate and cash tax rate calculation
             observed_eff_rate: Optional[float] = None
-            observed_rate_status = "UNKNOWN"
-            reported_usable = False
-            if pretax_val is not None and tax_exp_val is not None:
-                if pretax_val > 0:
-                    eff = tax_exp_val / pretax_val
-                    observed_eff_rate = eff
-                    if 0.0 <= eff <= 0.45:
-                        reported_usable = True
-                        observed_rate_status = "REPORTED_USABLE"
-                    elif eff < 0:
-                        observed_rate_status = "NEGATIVE_RATE"
-                    else:
-                        observed_rate_status = "RATE_OUTSIDE_USABLE_RANGE"
-                elif pretax_val < 0:
-                    eff = tax_exp_val / pretax_val
-                    observed_eff_rate = eff
-                    observed_rate_status = "NEGATIVE_PRETAX_INCOME"
-                else:
-                    observed_rate_status = "ZERO_PRETAX_INCOME"
-            elif pretax_val is None:
+            observed_cash_rate: Optional[float] = None
+            if pretax_val is not None and pretax_val != 0:
+                if tax_exp_val is not None:
+                    observed_eff_rate = tax_exp_val / pretax_val
+                if cash_tax_val is not None:
+                    observed_cash_rate = cash_tax_val / pretax_val
+
+            # Tax anomaly classification
+            if pretax_val is None:
+                observed_anomaly = ObservedTaxAnomalyTypeEnum.MISSING_PRETAX_INCOME
                 observed_rate_status = "MISSING_PRETAX_INCOME"
             elif tax_exp_val is None:
+                observed_anomaly = ObservedTaxAnomalyTypeEnum.MISSING_TAX_EXPENSE
                 observed_rate_status = "MISSING_TAX_EXPENSE"
+            elif pretax_val == 0:
+                observed_anomaly = ObservedTaxAnomalyTypeEnum.ZERO_PRETAX_INCOME
+                observed_rate_status = "ZERO_PRETAX_INCOME"
+            elif pretax_val < 0:
+                observed_anomaly = ObservedTaxAnomalyTypeEnum.NEGATIVE_PRETAX_INCOME
+                observed_rate_status = "NEGATIVE_PRETAX_INCOME"
+            else: # pretax_val > 0
+                if observed_eff_rate is not None and observed_eff_rate < 0:
+                    observed_anomaly = ObservedTaxAnomalyTypeEnum.NEGATIVE_RATE
+                    observed_rate_status = "NEGATIVE_RATE"
+                elif observed_eff_rate is not None and observed_eff_rate > 0.45:
+                    observed_anomaly = ObservedTaxAnomalyTypeEnum.RATE_OUTSIDE_USABLE_RANGE
+                    observed_rate_status = "RATE_OUTSIDE_USABLE_RANGE"
+                else:
+                    observed_anomaly = ObservedTaxAnomalyTypeEnum.REPORTED_USABLE
+                    observed_rate_status = "REPORTED_USABLE"
+
+            reported_usable = (observed_anomaly == ObservedTaxAnomalyTypeEnum.REPORTED_USABLE)
 
             # Comparability check
             if ticker == "REPX" and fy == 2021:
@@ -175,181 +211,320 @@ class MarginalTaxAuditor:
             debt_status = p2c_y.debt_and_interest_status if p2c_y else DebtAndInterestStatusEnum.DEBT_STATUS_UNRESOLVED
             interest_semantics = p2c_y.interest_semantics_status if p2c_y else InterestExpenseSemanticsEnum.UNRESOLVED_INTEREST_SEMANTICS
 
+            debt_status_str = debt_status.value if hasattr(debt_status, "value") else str(debt_status)
+            interest_semantics_str = interest_semantics.value if hasattr(interest_semantics, "value") else str(interest_semantics)
+
             blocking_reasons: List[str] = []
             notes: List[str] = []
-            candidates: Dict[str, MarginalTaxCandidate] = {}
+
+            # Check for unresolved interest semantics / debt status gate
+            is_unresolved_interest = (
+                debt_status_str in {"DEBT_STATUS_UNRESOLVED", "DEBT_PRESENT_INTEREST_MISSING"}
+                or interest_semantics_str in {
+                    "INTEREST_EXPENSE_INCOMPLETE",
+                    "UNRESOLVED_NET_INTEREST",
+                    "UNRESOLVED_INTEREST_SEMANTICS",
+                    "DEBT_STATUS_UNRESOLVED",
+                }
+                or int_exp_val is None
+                or (int_exp_val == 0.0 and int_paid_val is not None and int_paid_val > 0)
+            )
 
             # Case B: Zero interest check
             is_zero_interest = (int_exp_val == 0.0)
             zero_confirmed = False
-            assessment_st = "DIAGNOSTIC_EVALUATED"
 
-            if is_zero_interest:
-                if (
-                    interest_semantics == InterestExpenseSemanticsEnum.INTEREST_EXPENSE_RECONCILED
-                    and debt_status != DebtAndInterestStatusEnum.DEBT_STATUS_UNRESOLVED
-                    and (int_paid_val is None or int_paid_val == 0.0)
-                ):
-                    realization_st = MarginalTaxShieldRealizationStatusEnum.ZERO_ELIGIBLE_INTEREST_CONFIRMED
-                    zero_confirmed = True
-                else:
-                    realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
-                    assessment_st = "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
-                    blocking_reasons.append(
-                        f"Eligible interest is 0.0 but debt_status is {debt_status.value} (debt unresolved or cash interest divergence); cannot confirm zero borrowing cost."
-                    )
+            if is_zero_interest and not is_unresolved_interest and (int_paid_val is None or int_paid_val == 0.0):
+                realization_st = MarginalTaxShieldRealizationStatusEnum.ZERO_ELIGIBLE_INTEREST_CONFIRMED
+                zero_confirmed = True
+            elif is_unresolved_interest:
+                realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
             elif reported_usable:
                 realization_st = MarginalTaxShieldRealizationStatusEnum.CURRENT_PERIOD_DEDUCTION_SUPPORTED
             else:
                 realization_st = MarginalTaxShieldRealizationStatusEnum.TAX_SHIELD_REALIZATION_UNRESOLVED
                 blocking_reasons.append(f"Reported effective tax rate is unusable ({observed_rate_status}) and structured footnote evidence is unresolved.")
 
-            # Build Candidates ONLY if not blocked by unresolved interest semantics
-            if assessment_st == "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS":
-                # Gate 8: IPI FY2023 / zero interest unresolved must produce NO calculated candidates
-                candidates = {}
+            if is_unresolved_interest:
+                assessment_st = "BLOCKED_UNRESOLVED_INTEREST_SEMANTICS"
+                blocking_reasons.append(
+                    f"Interest semantics or debt status unresolved: debt_status={debt_status_str}, interest_semantics={interest_semantics_str}; zero diagnostic FCFF candidates permitted."
+                )
+            else:
+                assessment_st = "DIAGNOSTIC_EVALUATED"
+
+            # -------------------------------------------------------------
+            # Build the 5-Method Tax Catalog + Sensitivity Bound
+            # -------------------------------------------------------------
+            tax_candidates: Dict[str, TaxCandidateAssessment] = {}
+
+            # 1. STATUTORY_DOMESTIC_RATE (Always present, blocked)
+            tax_candidates["STATUTORY_DOMESTIC_RATE"] = TaxCandidateAssessment(
+                candidate_method=TaxCatalogMethodEnum.STATUTORY_DOMESTIC_RATE,
+                candidate_rate=None,
+                calculation_status=TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE,
+                source_type="STATUTORY_REFERENCE_BLOCKED",
+                years_used=[],
+                years_excluded=all_years,
+                exclusion_reasons=["Consolidated corporate tax nexus cannot be verified from received structured evidence."],
+                coverage="NONE",
+                stability="NOT_APPLICABLE",
+                applicable_to_loss_year=False,
+                selection_eligibility=SelectionEligibilityEnum.BLOCKED,
+                confidence=AssessmentConfidenceEnum.INSUFFICIENT,
+                blocking_reasons=["Jurisdiction unresolved; statutory domestic rate (21%) strictly blocked from entering marginal formula."],
+            )
+
+            # 2. MULTIYEAR_MEDIAN_EFFECTIVE_RATE
+            used_m = [y for y, _ in multiyear_usable_rates]
+            excl_m = [y for y in all_years if y not in used_m]
+            if multiyear_count >= 3:
+                calc_st_m = TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC
+                conf_m = AssessmentConfidenceEnum.MEDIUM
+                elig_m = SelectionEligibilityEnum.DIAGNOSTIC_ONLY
+                rate_m = multiyear_median
+                reasons_m = []
+            elif multiyear_count == 2:
+                calc_st_m = TaxCandidateCalculationStatusEnum.CALCULATED_LOW_EVIDENCE
+                conf_m = AssessmentConfidenceEnum.LOW
+                elig_m = SelectionEligibilityEnum.DIAGNOSTIC_ONLY
+                rate_m = multiyear_median
+                reasons_m = ["Only 2 usable historical years available; small sample size limits stability."]
+            else:
+                calc_st_m = TaxCandidateCalculationStatusEnum.NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS
+                conf_m = AssessmentConfidenceEnum.INSUFFICIENT
+                elig_m = SelectionEligibilityEnum.NOT_ELIGIBLE
+                rate_m = None
+                reasons_m = [f"Fewer than 2 usable historical years available (N={multiyear_count})."]
+
+            tax_candidates["MULTIYEAR_MEDIAN_EFFECTIVE_RATE"] = TaxCandidateAssessment(
+                candidate_method=TaxCatalogMethodEnum.MULTIYEAR_MEDIAN_EFFECTIVE_RATE,
+                candidate_rate=rate_m,
+                calculation_status=calc_st_m,
+                source_type=f"UPSTREAM_HISTORICAL_MULTIYEAR(N={multiyear_count})",
+                years_used=used_m,
+                years_excluded=excl_m,
+                exclusion_reasons=[f"Excluded years had negative or out-of-bounds effective rates: {excl_m}"],
+                coverage=f"{multiyear_count}_HISTORICAL_YEARS",
+                stability="HISTORICAL_MEDIAN",
+                applicable_to_loss_year=True,
+                selection_eligibility=elig_m,
+                confidence=conf_m,
+                blocking_reasons=reasons_m,
+            )
+
+            # 3. PROFITABLE_YEARS_MEDIAN_RATE
+            used_p = [y for y, _ in profitable_usable_rates]
+            excl_p = [y for y in all_years if y not in used_p]
+            if profitable_count >= 3:
+                calc_st_p = TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC
+                conf_p = AssessmentConfidenceEnum.MEDIUM
+                elig_p = SelectionEligibilityEnum.DIAGNOSTIC_ONLY
+                rate_p = profitable_median
+                reasons_p = []
+            elif profitable_count == 2:
+                calc_st_p = TaxCandidateCalculationStatusEnum.CALCULATED_LOW_EVIDENCE
+                conf_p = AssessmentConfidenceEnum.LOW
+                elig_p = SelectionEligibilityEnum.DIAGNOSTIC_ONLY
+                rate_p = profitable_median
+                reasons_p = ["Only 2 usable profitable years available; high dispersion and small sample size render the median fragile."]
+            else:
+                calc_st_p = TaxCandidateCalculationStatusEnum.NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS
+                conf_p = AssessmentConfidenceEnum.INSUFFICIENT
+                elig_p = SelectionEligibilityEnum.NOT_ELIGIBLE
+                rate_p = None
+                reasons_p = [f"Fewer than 2 usable profitable years available (N={profitable_count})."]
+
+            tax_candidates["PROFITABLE_YEARS_MEDIAN_RATE"] = TaxCandidateAssessment(
+                candidate_method=TaxCatalogMethodEnum.PROFITABLE_YEARS_MEDIAN_RATE,
+                candidate_rate=rate_p,
+                calculation_status=calc_st_p,
+                source_type=f"UPSTREAM_PROFITABLE_YEARS(N={profitable_count})",
+                years_used=used_p,
+                years_excluded=excl_p,
+                exclusion_reasons=[f"Excluded years were loss years or had non-usable tax rates: {excl_p}"],
+                coverage=f"{profitable_count}_PROFITABLE_YEARS",
+                stability="HISTORICAL_MEDIAN",
+                applicable_to_loss_year=True,
+                selection_eligibility=elig_p,
+                confidence=conf_p,
+                blocking_reasons=reasons_p,
+            )
+
+            # 4. CASH_TAX_RATE_MEDIAN
+            used_c = [y for y, _ in cash_tax_usable_rates]
+            excl_c = [y for y in all_years if y not in used_c]
+            has_any_cash_taxes = any(
+                per.metrics.get("cash_taxes_paid") and per.metrics.get("cash_taxes_paid").value is not None
+                for per in upstream_contract.annual_periods
+            )
+            if cash_tax_count >= 3:
+                calc_st_c = TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC
+                conf_c = AssessmentConfidenceEnum.MEDIUM
+                elig_c = SelectionEligibilityEnum.DIAGNOSTIC_ONLY
+                rate_c = cash_tax_median
+                reasons_c = []
+            elif cash_tax_count == 2:
+                calc_st_c = TaxCandidateCalculationStatusEnum.CALCULATED_LOW_EVIDENCE
+                conf_c = AssessmentConfidenceEnum.LOW
+                elig_c = SelectionEligibilityEnum.DIAGNOSTIC_ONLY
+                rate_c = cash_tax_median
+                reasons_c = ["Only 2 usable cash tax years available."]
+            elif not has_any_cash_taxes:
+                calc_st_c = TaxCandidateCalculationStatusEnum.NOT_CALCULATED_MISSING_CASH_TAXES_PAID
+                conf_c = AssessmentConfidenceEnum.INSUFFICIENT
+                elig_c = SelectionEligibilityEnum.NOT_ELIGIBLE
+                rate_c = None
+                reasons_c = ["cash_taxes_paid metric is missing or not resolved in upstream contract."]
+            else:
+                calc_st_c = TaxCandidateCalculationStatusEnum.NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS
+                conf_c = AssessmentConfidenceEnum.INSUFFICIENT
+                elig_c = SelectionEligibilityEnum.NOT_ELIGIBLE
+                rate_c = None
+                reasons_c = [f"Fewer than 2 usable cash tax years available (N={cash_tax_count})."]
+
+            tax_candidates["CASH_TAX_RATE_MEDIAN"] = TaxCandidateAssessment(
+                candidate_method=TaxCatalogMethodEnum.CASH_TAX_RATE_MEDIAN,
+                candidate_rate=rate_c,
+                calculation_status=calc_st_c,
+                source_type=f"UPSTREAM_CASH_TAXES_PAID(N={cash_tax_count})",
+                years_used=used_c,
+                years_excluded=excl_c,
+                exclusion_reasons=[f"Excluded years lacked cash taxes paid or had non-usable rates: {excl_c}"],
+                coverage=f"{cash_tax_count}_CASH_TAX_YEARS",
+                stability="CASH_FLOW_MEDIAN",
+                applicable_to_loss_year=True,
+                selection_eligibility=elig_c,
+                confidence=conf_c,
+                blocking_reasons=reasons_c,
+            )
+
+            # 5. IMPLIED_OPERATING_TAX_RATE (Always present, not available)
+            tax_candidates["IMPLIED_OPERATING_TAX_RATE"] = TaxCandidateAssessment(
+                candidate_method=TaxCatalogMethodEnum.IMPLIED_OPERATING_TAX_RATE,
+                candidate_rate=None,
+                calculation_status=TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE,
+                source_type="FOOTNOTE_DISCLOSURE_UNAVAILABLE",
+                years_used=[],
+                years_excluded=all_years,
+                exclusion_reasons=["Operating tax allocation footnote disclosures not ingested into structured contracts."],
+                coverage="NONE",
+                stability="NOT_APPLICABLE",
+                applicable_to_loss_year=False,
+                selection_eligibility=SelectionEligibilityEnum.NOT_ELIGIBLE,
+                confidence=AssessmentConfidenceEnum.INSUFFICIENT,
+                blocking_reasons=["Implied operating tax rate source disclosures not available in structured contracts."],
+            )
+
+            # 6. NO_TAX_SHIELD_SENSITIVITY (Pure sensitivity bound, rate=0.0)
+            tax_candidates["NO_TAX_SHIELD_SENSITIVITY"] = TaxCandidateAssessment(
+                candidate_method=TaxCatalogMethodEnum.NO_TAX_SHIELD_SENSITIVITY,
+                candidate_rate=0.0,
+                calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC,
+                source_type="ANALYTICAL_SENSITIVITY_BOUND",
+                years_used=[],
+                years_excluded=[],
+                exclusion_reasons=[],
+                coverage="THEORETICAL_BOUND",
+                stability="INVARIANT",
+                applicable_to_loss_year=True,
+                selection_eligibility=SelectionEligibilityEnum.NOT_ELIGIBLE,
+                confidence=AssessmentConfidenceEnum.MEDIUM,
+                blocking_reasons=["Sensitivity bound assuming zero tax shield; strictly not an ordinary tax policy or recommendation."],
+            )
+
+            # -------------------------------------------------------------
+            # Build Diagnostic FCFF Candidates (ONLY IF INTEREST RESOLVED)
+            # -------------------------------------------------------------
+            diagnostic_fcff_candidates: Dict[str, DiagnosticFcffCandidate] = {}
+
+            if is_unresolved_interest:
+                # Gate 1 & 2: Uniform interest semantics gate blocks all diagnostic FCFF candidates
+                diagnostic_fcff_candidates = {}
                 rec_rate = None
                 rec_fcff = None
                 rec_policy = TaxPolicyRecommendationEnum.INSUFFICIENT_EVIDENCE
             else:
-                # 1. REPORTED_EFFECTIVE_TAX_RATE
-                if reported_usable:
-                    adj_rep = int_exp_val * (1.0 - observed_eff_rate)
-                    fcff_rep = cfo_val + adj_rep - capex_val
-                    candidates["REPORTED_EFFECTIVE_TAX_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.REPORTED_EFFECTIVE_TAX_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_USABLE,
-                        candidate_rate=observed_eff_rate,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=adj_rep,
-                        diagnostic_fcff=fcff_rep,
-                        source=f"10-K:FY{fy}:ReportedGAAPTaxProvision",
-                        evidence_status="REPORTED_USABLE_PHASE2C",
-                        confidence="HIGH",
-                        limitations=[],
-                    )
-                else:
-                    candidates["REPORTED_EFFECTIVE_TAX_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.REPORTED_EFFECTIVE_TAX_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.NOT_APPLICABLE_UNUSABLE_OBSERVED_RATE,
-                        candidate_rate=None,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=None,
-                        diagnostic_fcff=None,
-                        source=f"10-K:FY{fy}:ReportedGAAPTaxProvision",
-                        evidence_status="UNUSABLE_OBSERVED_RATE",
-                        confidence="INSUFFICIENT",
-                        limitations=[f"Reported effective rate is unusable ({observed_rate_status}); strictly prohibited from entering marginal formula."],
+                # Interest is resolved: calculate diagnostic FCFF candidates
+                int_val = int_exp_val if int_exp_val is not None else 0.0
+                cfo = cfo_val if cfo_val is not None else 0.0
+                capex = capex_val if capex_val is not None else 0.0
+
+                # 1. PROFITABLE_YEARS_MEDIAN_RATE candidate
+                if rate_p is not None:
+                    adj_p = int_val * (1.0 - rate_p)
+                    fcff_p = cfo + adj_p - capex
+                    diagnostic_fcff_candidates["PROFITABLE_YEARS_MEDIAN_RATE"] = DiagnosticFcffCandidate(
+                        method="PROFITABLE_YEARS_MEDIAN_RATE",
+                        candidate_type=CandidateTypeEnum.ORDINARY_TAX_POLICY,
+                        candidate_tax_rate=rate_p,
+                        after_tax_interest_adjustment=adj_p,
+                        diagnostic_fcff=fcff_p,
+                        calculation_status=calc_st_p.value,
+                        source=f"upstream_profitable_median(N={profitable_count})",
+                        valuation_eligibility="NOT_AUTHORIZED",
+                        blocking_reasons=[],
+                        limitations=["Historical median rate does not verify actual marginal tax deduction in this specific period."],
                     )
 
-                # 2. PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE
-                if profitable_count >= 3:
-                    adj_med = int_exp_val * (1.0 - profitable_median)
-                    fcff_med = cfo_val + adj_med - capex_val
-                    candidates["PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC,
-                        candidate_rate=profitable_median,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=adj_med,
-                        diagnostic_fcff=fcff_med,
-                        source=f"upstream_contract:{ticker}:profitable_years_median(N={profitable_count})",
-                        evidence_status="DIAGNOSTIC_ORDINARY_EVIDENCE",
-                        confidence="MEDIUM",
-                        limitations=["Historical average effective tax rate of profitable years does not prove the marginal tax shield of interest in a loss year."],
-                    )
-                elif profitable_count == 2:
-                    adj_med = int_exp_val * (1.0 - profitable_median)
-                    fcff_med = cfo_val + adj_med - capex_val
-                    candidates["PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_LOW_EVIDENCE,
-                        candidate_rate=profitable_median,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=adj_med,
-                        diagnostic_fcff=fcff_med,
-                        source=f"upstream_contract:{ticker}:profitable_years_median(N=2)",
-                        evidence_status="DIAGNOSTIC_LOW_EVIDENCE",
-                        confidence="LOW",
-                        limitations=["Only 2 usable profitable years available; high dispersion and small sample size render the median statistically fragile."],
-                    )
-                else:
-                    candidates["PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.PROFITABLE_YEARS_MEDIAN_EFFECTIVE_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.NOT_CALCULATED_INSUFFICIENT_OBSERVATIONS,
-                        candidate_rate=None,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=None,
-                        diagnostic_fcff=None,
-                        source=f"upstream_contract:{ticker}:profitable_years_median(N={profitable_count})",
-                        evidence_status="INSUFFICIENT_OBSERVATIONS",
-                        confidence="INSUFFICIENT",
-                        limitations=[f"Fewer than 2 usable profitable years available (N={profitable_count}); median cannot be computed."],
+                # 2. MULTIYEAR_MEDIAN_EFFECTIVE_RATE candidate
+                if rate_m is not None:
+                    adj_m = int_val * (1.0 - rate_m)
+                    fcff_m = cfo + adj_m - capex
+                    diagnostic_fcff_candidates["MULTIYEAR_MEDIAN_EFFECTIVE_RATE"] = DiagnosticFcffCandidate(
+                        method="MULTIYEAR_MEDIAN_EFFECTIVE_RATE",
+                        candidate_type=CandidateTypeEnum.ORDINARY_TAX_POLICY,
+                        candidate_tax_rate=rate_m,
+                        after_tax_interest_adjustment=adj_m,
+                        diagnostic_fcff=fcff_m,
+                        calculation_status=calc_st_m.value,
+                        source=f"upstream_multiyear_median(N={multiyear_count})",
+                        valuation_eligibility="NOT_AUTHORIZED",
+                        blocking_reasons=[],
+                        limitations=["Multiyear median rate does not verify actual marginal tax deduction in this specific period."],
                     )
 
-                # 3. STATUTORY_FEDERAL_RATE
-                if (
-                    self.statutory_reference is not None
-                    and jurisdiction.issuer_tax_status == IssuerTaxStatusEnum.DOMESTIC_CORPORATION_FEDERAL_RATE_APPLICABLE
-                ):
-                    stat_rate = self.statutory_reference.rate
-                    adj_stat = int_exp_val * (1.0 - stat_rate)
-                    fcff_stat = cfo_val + adj_stat - capex_val
-                    candidates["STATUTORY_FEDERAL_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.STATUTORY_FEDERAL_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC,
-                        candidate_rate=stat_rate,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=adj_stat,
-                        diagnostic_fcff=fcff_stat,
-                        source=f"versioned_statutory_reference:{self.statutory_reference.statutory_reference_id}:{self.statutory_reference.authority_reference}",
-                        evidence_status="DOMESTIC_FEDERAL_STATUTORY_RESOLVED",
-                        confidence="MEDIUM",
-                        limitations=["Consolidated domestic corporate rate; excludes state tax effects and does not verify individual interest deductibility limitations under IRC § 163(j)."],
-                    )
-                else:
-                    stat_reason = (
-                        "Jurisdiction unresolved or multinational footprint"
-                        if jurisdiction.issuer_tax_status != IssuerTaxStatusEnum.DOMESTIC_CORPORATION_FEDERAL_RATE_APPLICABLE
-                        else "Statutory reference source not available"
-                    )
-                    candidates["STATUTORY_FEDERAL_RATE"] = MarginalTaxCandidate(
-                        method=TaxCandidateMethodEnum.STATUTORY_FEDERAL_RATE,
-                        calculation_status=TaxCandidateCalculationStatusEnum.NOT_CALCULATED_SOURCE_NOT_AVAILABLE,
-                        candidate_rate=None,
-                        observed_rate=observed_eff_rate,
-                        after_tax_interest_adjustment=None,
-                        diagnostic_fcff=None,
-                        source="versioned_statutory_reference",
-                        evidence_status="SOURCE_OR_JURISDICTION_UNRESOLVED",
-                        confidence="INSUFFICIENT",
-                        limitations=[f"Statutory rate candidate blocked: {stat_reason}."],
+                # 3. CASH_TAX_RATE_MEDIAN candidate
+                if rate_c is not None:
+                    adj_c = int_val * (1.0 - rate_c)
+                    fcff_c = cfo + adj_c - capex
+                    diagnostic_fcff_candidates["CASH_TAX_RATE_MEDIAN"] = DiagnosticFcffCandidate(
+                        method="CASH_TAX_RATE_MEDIAN",
+                        candidate_type=CandidateTypeEnum.ORDINARY_TAX_POLICY,
+                        candidate_tax_rate=rate_c,
+                        after_tax_interest_adjustment=adj_c,
+                        diagnostic_fcff=fcff_c,
+                        calculation_status=calc_st_c.value,
+                        source=f"upstream_cash_tax_median(N={cash_tax_count})",
+                        valuation_eligibility="NOT_AUTHORIZED",
+                        blocking_reasons=[],
+                        limitations=["Cash tax rate reflects payment timing differences and does not reflect marginal tax shield."],
                     )
 
-                # 4. ZERO_CURRENT_TAX_BENEFIT_SENSITIVITY
-                adj_zero = int_exp_val * 1.0
-                fcff_zero = cfo_val + adj_zero - capex_val
-                candidates["ZERO_CURRENT_TAX_BENEFIT_SENSITIVITY"] = MarginalTaxCandidate(
-                    method=TaxCandidateMethodEnum.ZERO_CURRENT_TAX_BENEFIT_SENSITIVITY,
-                    calculation_status=TaxCandidateCalculationStatusEnum.CALCULATED_DIAGNOSTIC,
-                    candidate_rate=0.0,
-                    observed_rate=observed_eff_rate,
+                # 4. NO_TAX_SHIELD_SENSITIVITY candidate
+                adj_zero = int_val * 1.0
+                fcff_zero = cfo + adj_zero - capex
+                diagnostic_fcff_candidates["NO_TAX_SHIELD_SENSITIVITY"] = DiagnosticFcffCandidate(
+                    method="NO_TAX_SHIELD_SENSITIVITY",
+                    candidate_type=CandidateTypeEnum.SENSITIVITY_BOUND,
+                    candidate_tax_rate=0.0,
                     after_tax_interest_adjustment=adj_zero,
                     diagnostic_fcff=fcff_zero,
-                    source="analytical_sensitivity:rate=0.0",
-                    evidence_status="PURE_SENSITIVITY",
-                    confidence="MEDIUM",
-                    limitations=["Diagnostic sensitivity assuming no tax shield was captured in current period; strictly not a factual determination of absent benefit."],
+                    calculation_status="CALCULATED_DIAGNOSTIC",
+                    source="analytical_sensitivity_bound:rate=0.0",
+                    valuation_eligibility="NOT_AUTHORIZED",
+                    blocking_reasons=[],
+                    limitations=["Diagnostic sensitivity bound assuming no tax shield captured; strictly not a factual determination."],
                 )
 
                 # Recommendation status: Case D mandatory rule
                 if reported_usable:
                     rec_rate = observed_eff_rate
-                    rec_fcff = candidates["REPORTED_EFFECTIVE_TAX_RATE"].diagnostic_fcff
+                    rec_fcff = None
                     rec_policy = TaxPolicyRecommendationEnum.REPORTED_RATE_ADOPTED
                 elif zero_confirmed:
                     rec_rate = 0.0
-                    rec_fcff = cfo_val - capex_val
+                    rec_fcff = cfo - capex
                     rec_policy = TaxPolicyRecommendationEnum.ZERO_INTEREST_EXEMPT
                 else:
                     rec_rate = None
@@ -370,14 +545,20 @@ class MarginalTaxAuditor:
                 interest_paid_participates_in_calculation=False,
                 pretax_income=pretax_val,
                 income_tax_expense=tax_exp_val,
+                cash_taxes_paid=cash_tax_val,
                 observed_rate=observed_eff_rate,
-                observed_rate_status=observed_rate_status,
+                observed_cash_tax_rate=observed_cash_rate,
+                observed_tax_rate_status=observed_rate_status,
+                observed_tax_anomaly_type=observed_anomaly,
+                economic_tax_anomaly_cause="UNRESOLVED",
                 assessment_status=assessment_st,
-                debt_and_interest_status=debt_status.value if hasattr(debt_status, "value") else str(debt_status),
+                debt_and_interest_status=debt_status_str,
+                interest_semantics_status=interest_semantics_str,
                 reported_tax_rate_usable=reported_usable,
                 realization_status=realization_st,
                 period_comparability_status=comp_status,
-                candidates=candidates,
+                tax_candidates=tax_candidates,
+                diagnostic_fcff_candidates=diagnostic_fcff_candidates,
                 recommended_tax_rate=rec_rate,
                 recommended_diagnostic_fcff=rec_fcff,
                 tax_policy_recommendation=rec_policy,
@@ -396,7 +577,7 @@ class MarginalTaxAuditor:
             jurisdiction_assessment=jurisdiction,
             statutory_reference=self.statutory_reference,
             profitable_years_count=profitable_count,
-            profitable_years_usable_rates=usable_profitable_rates,
+            profitable_years_usable_rates=[r for _, r in profitable_usable_rates],
             profitable_years_median_rate=profitable_median,
             years=evaluated_years,
             phase3b_status="DIAGNOSTIC_COMPLETED",
