@@ -73,6 +73,29 @@ class ProductiveFcffNormalizer:
                 f"BLOCKED_PHASE3A_METHODOLOGICAL_VALIDITY: Phase 3A methodological validity status is {mv_val}."
             )
 
+        # 2b. Period comparability gate (strictly required explicit contractual field)
+        if policy.require_comparable_periods:
+            raw_comp = getattr(p3a_assessment, "period_comparability_status", None)
+            comp_status = (
+                raw_comp.value
+                if hasattr(raw_comp, "value")
+                else (str(raw_comp) if raw_comp is not None else None)
+            )
+            if not comp_status or comp_status in ("NOT_AVAILABLE", "NOT_EVALUATED", "None"):
+                blocking_reasons.append(
+                    "BLOCKED_INCOMPLETE_OR_NONCOMPARABLE_HISTORY: period_comparability_status is NOT_AVAILABLE in Phase 3A contract (mandatory upstream gate not evaluated)."
+                )
+                blocking_reasons.append(
+                    "BLOCKED_POLICY_REQUIREMENTS_NOT_MET: Required policy gate period_comparability_status is NOT_AVAILABLE."
+                )
+            elif comp_status != "COMPARABLE":
+                blocking_reasons.append(
+                    f"BLOCKED_INCOMPLETE_OR_NONCOMPARABLE_HISTORY: period_comparability_status is {comp_status}, expected COMPARABLE."
+                )
+                blocking_reasons.append(
+                    f"BLOCKED_POLICY_REQUIREMENTS_NOT_MET: Required policy gate period_comparability_status is {comp_status}."
+                )
+
         # 3. Economic classification gate
         prelim = p3a_assessment.preliminary_behavior_assessment
         econ_class = (
@@ -212,26 +235,30 @@ class ProductiveFcffNormalizer:
                     f"BLOCKED_NONCONTIGUOUS_HISTORY: Non-contiguous history detected: {internal_gaps} internal gap(s) between FY{min_y} and FY{max_y}."
                 )
 
-        # 9. Determine cycle coverage status from empirical evidence
+        # 9. Determine cycle coverage status from explicit contractual field (no dynamic inference)
         cycle_coverage_status = "NOT_APPLICABLE"
         if econ_class == "CYCLICAL":
-            cycle_coverage_status = "INCOMPLETE_CYCLE"
-            if prelim and hasattr(prelim, "classification_evidence") and prelim.classification_evidence:
-                ev = prelim.classification_evidence
-                if hasattr(ev, "model_dump"):
-                    ev_dict = ev.model_dump()
-                elif isinstance(ev, dict):
-                    ev_dict = ev
-                else:
-                    ev_dict = {}
-                rev_det = ev_dict.get("reversal_detected", False)
-                seq_val = ev_dict.get("cycle_sequence_valid", False)
-                phases = [
-                    p.get("phase") if isinstance(p, dict) else getattr(p, "phase", None)
-                    for p in ev_dict.get("cycle_phases", [])
-                ]
-                if rev_det and seq_val and ("CONTRACTION" in phases) and ("RECOVERY" in phases):
-                    cycle_coverage_status = "FULL_CYCLE"
+            raw_cycle = getattr(p3a_assessment, "cycle_coverage_status", None)
+            cycle_coverage_status = (
+                raw_cycle.value
+                if hasattr(raw_cycle, "value")
+                else (str(raw_cycle) if raw_cycle is not None else "NOT_AVAILABLE")
+            )
+            if not raw_cycle or cycle_coverage_status in ("NOT_AVAILABLE", "NOT_EVALUATED", "None"):
+                cycle_coverage_status = "NOT_AVAILABLE"
+                blocking_reasons.append(
+                    "BLOCKED_CYCLE_COVERAGE: cycle_coverage_status is NOT_AVAILABLE in Phase 3A contract (mandatory upstream gate not evaluated)."
+                )
+                blocking_reasons.append(
+                    "BLOCKED_POLICY_REQUIREMENTS_NOT_MET: Required policy gate cycle_coverage_status is NOT_AVAILABLE."
+                )
+            elif cycle_coverage_status != "FULL_CYCLE":
+                blocking_reasons.append(
+                    f"BLOCKED_CYCLE_COVERAGE: CYCLICAL classification requires explicit FULL_CYCLE, got '{cycle_coverage_status}'."
+                )
+                blocking_reasons.append(
+                    f"BLOCKED_POLICY_REQUIREMENTS_NOT_MET: Required policy gate cycle_coverage_status is {cycle_coverage_status}."
+                )
 
         # 10. Role assessment evaluation
         structural_break_status = (
