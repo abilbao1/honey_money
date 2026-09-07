@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import json
 import hashlib
@@ -11,107 +11,124 @@ if BASE_DIR not in sys.path:
 
 from src.engine.contracts.productive_fcff_normalization import (
     ProductiveFcffNormalization,
+    ProductiveFcffNormalizationPolicy,
     ProductiveFcffNormalizationReport,
     MethodologicalEligibilityEnum,
 )
-from src.engine.contracts.historical_fcff import HistoricalFcffSeries
-from src.engine.contracts.fcff_normalization_assessment import FcffNormalizationMethodAssessment
+from src.engine.loaders.productive_normalization_input_loader import ProductiveNormalizationInputLoader
 from src.engine.auditors.productive_fcff_normalizer import ProductiveFcffNormalizer
 from src.engine.security_master import SecurityMaster
 
-def run_productive_normalization(manifest_path: str = None) -> None:
+
+def run_productive_normalization(manifest_path: str = None) -> ProductiveFcffNormalizationReport:
     if manifest_path is None:
         manifest_path = os.path.join(BASE_DIR, "data", "manifests", "productive_fcff_normalization_v1_manifest.json")
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
 
-    run_id = manifest["output_run_id"]
-    policy_file = os.path.join(BASE_DIR, manifest["policy_file"])
-    normalizer = ProductiveFcffNormalizer(policy_path=policy_file)
+    # 1. Verify previous run revocation
+    replaces_run_id = manifest.get("replaces_revoked_run_id")
+    if replaces_run_id:
+        revocation_path = os.path.join(
+            BASE_DIR, "data", "runs", replaces_run_id, "normalization_revocation.json"
+        )
+        if not os.path.exists(revocation_path):
+            raise FileNotFoundError(
+                f"ERR_REVOCATION_NOT_FOUND: Expected revocation file for {replaces_run_id} at {revocation_path}"
+            )
+        with open(revocation_path, "r", encoding="utf-8") as f:
+            rev_data = json.load(f)
+        if rev_data.get("status") != "REVOKED":
+            raise ValueError(
+                f"ERR_PREVIOUS_RUN_NOT_REVOKED: Run {replaces_run_id} has status {rev_data.get('status')}"
+            )
 
-    # Pre-flight check on policy hash
-    if normalizer.policy.artifact_content_hash != manifest["expected_policy_hash"]:
+    # 2. Load policy and verify hash
+    policy_file = os.path.join(BASE_DIR, manifest["policy_file"])
+    if not os.path.exists(policy_file):
+        raise FileNotFoundError(f"Policy file not found at {policy_file}")
+
+    with open(policy_file, "r", encoding="utf-8") as f:
+        policy_data = json.load(f)
+    policy = ProductiveFcffNormalizationPolicy(**policy_data)
+
+    if not policy.verify_content_hash():
         raise ValueError(
-            f"ERR_POLICY_HASH_MISMATCH: got {normalizer.policy.artifact_content_hash}, expected {manifest['expected_policy_hash']}"
+            f"ERR_POLICY_HASH_TAMPERED: Canonical hash verification failed for {policy_file}"
+        )
+    if policy.artifact_content_hash != manifest["expected_policy_hash"]:
+        raise ValueError(
+            f"ERR_POLICY_HASH_MISMATCH: Computed {policy.artifact_content_hash}, expected {manifest['expected_policy_hash']}"
         )
 
+    # 3. Security master initialization
     SecurityMaster.load_and_validate_snapshot()
+
+    # 4. Loader and Normalizer setup
+    loader = ProductiveNormalizationInputLoader(base_dir=BASE_DIR)
+    normalizer = ProductiveFcffNormalizer(policy=policy)
 
     p2c_base_dir = os.path.join(BASE_DIR, "data", "runs", manifest["source_phase2c_run_id"])
     p3a_base_dir = os.path.join(BASE_DIR, "data", "runs", manifest["source_phase3a_run_id"])
 
+    run_id = manifest["output_run_id"]
     out_run_dir = os.path.join(BASE_DIR, "data", "runs", run_id)
     os.makedirs(out_run_dir, exist_ok=True)
 
     evaluations: List[ProductiveFcffNormalization] = []
 
     print(f"=== EXECUTING PRODUCTIVE FCFF NORMALIZATION V1 ({run_id}) ===")
-    print(f"Policy: {normalizer.policy.policy_id} (hash={normalizer.policy.artifact_content_hash[:12]}...)")
+    print(f"Policy: {policy.policy_id} (hash={policy.artifact_content_hash[:12]}...)")
 
     for target in manifest["target_universe"]:
         ticker = target["ticker"]
-        exp_p2c_hash = target["expected_phase2c_hash"]
-        exp_p3a_hash = target["expected_phase3a_hash"]
-
-        # 1. Phase 2C artifact loading and verification
+        cik = target["cik"]
         p2c_path = os.path.join(p2c_base_dir, ticker, "historical_fcff_series.json")
-        if not os.path.exists(p2c_path):
-            raise FileNotFoundError(f"Missing Phase 2C artifact for {ticker} at {p2c_path}")
-        with open(p2c_path, "rb") as f:
-            p2c_raw = f.read()
-        p2c_hash = hashlib.sha256(p2c_raw).hexdigest()
-        if p2c_hash != exp_p2c_hash:
-            raise ValueError(f"ERR_PHASE2C_HASH_TAMPERED for {ticker}: got {p2c_hash}, expected {exp_p2c_hash}")
-        p2c_series = HistoricalFcffSeries(**json.loads(p2c_raw.decode("utf-8")))
-
-        # 2. Phase 3A artifact loading and verification
         p3a_path = os.path.join(p3a_base_dir, ticker, "fcff_normalization_assessment.json")
-        if not os.path.exists(p3a_path):
-            raise FileNotFoundError(f"Missing Phase 3A artifact for {ticker} at {p3a_path}")
-        with open(p3a_path, "rb") as f:
-            p3a_raw = f.read()
-        p3a_hash = hashlib.sha256(p3a_raw).hexdigest()
-        if p3a_hash != exp_p3a_hash:
-            raise ValueError(f"ERR_PHASE3A_HASH_TAMPERED for {ticker}: got {p3a_hash}, expected {exp_p3a_hash}")
-        p3a_ass = FcffNormalizationMethodAssessment(**json.loads(p3a_raw.decode("utf-8")))
 
-        # 3. Execute normalization audit
-        res = normalizer.normalize(
+        val_input = loader.load_and_validate(
             ticker=ticker,
-            p2c_series=p2c_series,
-            p2c_artifact_reference=os.path.relpath(p2c_path, BASE_DIR),
-            p2c_artifact_hash=p2c_hash,
-            p3a_assessment=p3a_ass,
-            p3a_assessment_reference=os.path.relpath(p3a_path, BASE_DIR),
-            p3a_assessment_hash=p3a_hash,
-            source_p2c_run_id=manifest["source_phase2c_run_id"],
-            source_p3a_run_id=manifest["source_phase3a_run_id"],
+            cik=cik,
+            p2c_path=p2c_path,
+            p3a_path=p3a_path,
+            policy=policy,
+            source_phase2c_run_id=manifest["source_phase2c_run_id"],
+            source_phase3a_run_id=manifest["source_phase3a_run_id"],
+            expected_phase2c_physical_hash=target.get("expected_phase2c_physical_hash"),
+            expected_phase2c_canonical_hash=target.get("expected_phase2c_canonical_hash"),
+            expected_phase3a_physical_hash=target.get("expected_phase3a_physical_hash"),
+            expected_phase3a_canonical_hash=target.get("expected_phase3a_canonical_hash"),
         )
 
-        # 4. Save per-ticker output
+        result = normalizer.normalize(val_input)
+
+        # Atomic persistence of entity normalization artifact
         ticker_dir = os.path.join(out_run_dir, ticker)
         os.makedirs(ticker_dir, exist_ok=True)
-        ticker_out_file = os.path.join(ticker_dir, "productive_fcff_normalization.json")
-        with open(ticker_out_file, "w", encoding="utf-8") as f:
-            f.write(res.model_dump_json(indent=2))
+        out_file = os.path.join(ticker_dir, "productive_fcff_normalization.json")
+        with open(out_file, "w", encoding="utf-8") as f:
+            f.write(result.model_dump_json(indent=2))
 
-        evaluations.append(res)
-        print(f"[{ticker}] Status: {res.methodological_eligibility.value} | Role: {res.normalization_role} | Value: {res.normalized_fcff}")
+        evaluations.append(result)
+        role_str = result.normalization_role.value if result.normalization_role else "NONE"
+        val_str = f"{result.productive_normalized_fcff:,.2f}" if result.productive_normalized_fcff is not None else "None"
+        print(f"[{ticker}] Status: {result.methodological_eligibility.value} | Role: {role_str} | Value: {val_str}")
 
-    # Build and write consolidated report
     eligible_count = sum(1 for e in evaluations if e.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE)
     blocked_count = sum(1 for e in evaluations if e.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED)
+    status_str = "COMPLETED_WITH_BLOCKED_ENTITIES" if blocked_count > 0 else "COMPLETED_LIMITED_SCOPE"
 
     report = ProductiveFcffNormalizationReport(
         run_id=run_id,
-        policy_id=normalizer.policy.policy_id,
-        policy_hash=normalizer.policy.artifact_content_hash,
+        policy_id=policy.policy_id,
+        policy_hash=policy.artifact_content_hash,
         scope_entities_count=len(evaluations),
-        eligible_entities_count=eligible_count,
-        blocked_entities_count=blocked_count,
-        productive_normalization_status="COMPLETED_LIMITED_SCOPE",
-        valuation_input_eligibility="ELIGIBLE_FOR_VALUATION_ADAPTATION",
+        eligible_productive_methodology_count=eligible_count,
+        blocked_productive_methodology_count=blocked_count,
+        authorized_for_valuation_count=0,
+        not_authorized_for_valuation_count=len(evaluations),
+        productive_normalization_status=status_str,
         dcf_connection="NOT_IMPLEMENTED",
         evaluations=evaluations,
     )
@@ -126,6 +143,9 @@ def run_productive_normalization(manifest_path: str = None) -> None:
     print(f" - Report File: {report_path}")
     print(f" - Eligible Entities ({eligible_count}): {[e.ticker for e in evaluations if e.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE]}")
     print(f" - Blocked Entities ({blocked_count}): {[e.ticker for e in evaluations if e.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED]}")
+
+    return report
+
 
 if __name__ == "__main__":
     cli_manifest = sys.argv[1] if len(sys.argv) > 1 else None

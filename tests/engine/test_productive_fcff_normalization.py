@@ -1,28 +1,49 @@
-﻿import os
+import os
+import ast
 import json
 import hashlib
+from datetime import date
 import pytest
-import numpy as np
+import statistics
 
 from src.engine.contracts.productive_fcff_normalization import (
     ProductiveFcffNormalization,
     ProductiveFcffNormalizationPolicy,
     ProductiveFcffNormalizationReport,
+    ProductiveNormalizationValidatedInput,
     NormalizationRoleEnum,
     NormalizationMethodEnum,
     MethodologicalEligibilityEnum,
-    ValuationInputEligibilityEnum,
+    RoleAssignmentStatusEnum,
+    HistoricalFcffProductionStatusEnum,
+    ConfidenceEnum,
+    QualityFlagEnum,
+    ObservationExclusionReasonEnum,
+    HistoricalFcffObservationUsed,
+    HistoricalFcffObservationExcluded,
+    NormalizationRoleAssessment,
 )
-from src.engine.contracts.historical_fcff import HistoricalFcffSeries
+from src.engine.contracts.historical_fcff import (
+    HistoricalFcffSeries,
+    HistoricalFcffYear,
+    ProductionFcffStatusEnum,
+    FcffConfidenceEnum,
+    FcffMethodEnum,
+    ProductionTaxRateSourceEnum,
+)
 from src.engine.contracts.fcff_normalization_assessment import FcffNormalizationMethodAssessment
+from src.engine.loaders.productive_normalization_input_loader import ProductiveNormalizationInputLoader
 from src.engine.auditors.productive_fcff_normalizer import ProductiveFcffNormalizer
 from src.engine.security_master import SecurityMaster
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-REPORT_PATH = os.path.join(BASE_DIR, "data", "runs", "run_20260904_productive_fcff_normalization_v1", "productive_fcff_normalization_report.json")
+RUN_ID = "run_20260904_productive_fcff_normalization_v1_corrected"
+REPORT_PATH = os.path.join(BASE_DIR, "data", "runs", RUN_ID, "productive_fcff_normalization_report.json")
 POLICY_PATH = os.path.join(BASE_DIR, "config", "policies", "productive_fcff_normalization_v1.json")
+MANIFEST_PATH = os.path.join(BASE_DIR, "data", "manifests", "productive_fcff_normalization_v1_manifest.json")
 P2C_DIR = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase2c_verified")
 P3A_DIR = os.path.join(BASE_DIR, "data", "runs", "run_20260904_phase3a_normalization_final")
+
 
 @pytest.fixture(scope="module")
 def report():
@@ -31,271 +52,761 @@ def report():
         data = json.load(f)
     return ProductiveFcffNormalizationReport(**data)
 
+
 @pytest.fixture(scope="module")
-def normalizer():
-    SecurityMaster.load_and_validate_snapshot()
-    return ProductiveFcffNormalizer()
+def policy():
+    assert os.path.exists(POLICY_PATH), f"Policy not found at {POLICY_PATH}."
+    with open(POLICY_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    pol = ProductiveFcffNormalizationPolicy(**data)
+    assert pol.verify_content_hash()
+    return pol
+
+
+@pytest.fixture(scope="module")
+def loader():
+    return ProductiveNormalizationInputLoader(base_dir=BASE_DIR)
+
+
+@pytest.fixture(scope="module")
+def normalizer(policy):
+    return ProductiveFcffNormalizer(policy=policy)
+
 
 # -----------------------------------------------------------------------------
-# 1. MSFT utiliza cinco ejercicios exactos de Fase 2C
+# 1. AST: No ticker comparisons in normalizer
 # -----------------------------------------------------------------------------
-def test_1_msft_uses_five_exact_phase2c_years(report):
-    msft = next(e for e in report.evaluations if e.ticker == "MSFT")
-    assert msft.years_used == [2022, 2023, 2024, 2025, 2026]
-    assert len(msft.years_used) == 5
+def test_1_ast_no_ticker_comparisons_in_normalizer():
+    normalizer_path = os.path.join(BASE_DIR, "src", "engine", "auditors", "productive_fcff_normalizer.py")
+    with open(normalizer_path, "r", encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            # Check left operand
+            if isinstance(node.left, ast.Name) and "ticker" in node.left.id.lower():
+                for comp in node.comparators:
+                    if isinstance(comp, (ast.Constant, ast.Set, ast.List, ast.Tuple)):
+                        pytest.fail(f"Prohibited ticker comparison found in normalizer: {ast.dump(node)}")
+            # Check comparators
+            for comp in node.comparators:
+                if isinstance(comp, ast.Name) and "ticker" in comp.id.lower():
+                    if isinstance(node.left, (ast.Constant, ast.Set, ast.List, ast.Tuple)):
+                        pytest.fail(f"Prohibited ticker comparison found in normalizer: {ast.dump(node)}")
+
 
 # -----------------------------------------------------------------------------
-# 2. MSFT produce la mediana esperada
+# 2. AST: No ticker comparisons in loader, runner, or policy contract
 # -----------------------------------------------------------------------------
-def test_2_msft_produces_expected_median(report):
-    msft = next(e for e in report.evaluations if e.ticker == "MSFT")
-    expected_median = 69446219924.78937
-    assert msft.normalized_fcff == pytest.approx(expected_median, rel=1e-6)
+def test_2_ast_no_ticker_comparisons_in_loader_runner_policy():
+    target_files = [
+        os.path.join(BASE_DIR, "src", "engine", "loaders", "productive_normalization_input_loader.py"),
+        os.path.join(BASE_DIR, "scripts", "run_productive_fcff_normalization_v1.py"),
+        os.path.join(BASE_DIR, "src", "engine", "contracts", "productive_fcff_normalization.py"),
+    ]
+    for fpath in target_files:
+        with open(fpath, "r", encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare):
+                for comp in node.comparators:
+                    if isinstance(comp, ast.Constant) and comp.value in {"MU", "AVGO", "NVDA", "REPX", "MSFT", "MCFT"}:
+                        pytest.fail(f"Hardcoded ticker literal comparison found in {fpath}: {ast.dump(node)}")
+
 
 # -----------------------------------------------------------------------------
-# 3. MSFT recibe rol NORMALIZED_FCFF
+# 3. Invariance: Two different identities with identical data produce same result
 # -----------------------------------------------------------------------------
-def test_3_msft_receives_normalized_fcff_role(report):
-    msft = next(e for e in report.evaluations if e.ticker == "MSFT")
-    assert msft.normalization_role == NormalizationRoleEnum.NORMALIZED_FCFF
-    assert msft.economic_classification == "STABLE"
-    assert msft.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
+def test_3_invariance_two_identities_with_same_data_produce_same_result(loader, normalizer, policy):
+    # Load MSFT validated input
+    p2c_path = os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json")
+    p3a_path = os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json")
+    v_in = loader.load_and_validate(
+        ticker="MSFT",
+        cik="0000789019",
+        p2c_path=p2c_path,
+        p3a_path=p3a_path,
+        policy=policy,
+        source_phase2c_run_id="run_20260904_phase2c_verified",
+        source_phase3a_run_id="run_20260904_phase3a_normalization_final",
+    )
+    res_1 = normalizer.normalize(v_in)
+
+    # Create synthetic clone with synthetic ticker 'SYNTH'
+    v_in_clone = v_in.model_copy(update={"ticker": "SYNTH", "cik": "0009999999", "legal_name": "Synthetic Corp"})
+    res_2 = normalizer.normalize(v_in_clone)
+
+    assert res_1.methodological_eligibility == res_2.methodological_eligibility
+    assert res_1.normalization_role == res_2.normalization_role
+    assert res_1.productive_normalized_fcff == pytest.approx(res_2.productive_normalized_fcff)
+    assert len(res_1.observations_used) == len(res_2.observations_used)
+
 
 # -----------------------------------------------------------------------------
-# 4. MCFT utiliza FY2021-FY2025
+# 4. Synthetic valid stable entity is eligible
 # -----------------------------------------------------------------------------
-def test_4_mcft_uses_fy2021_to_fy2025(report):
-    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
-    assert mcft.years_used == [2021, 2022, 2023, 2024, 2025]
-    assert len(mcft.years_used) == 5
+def test_4_synthetic_valid_stable_entity_eligible(normalizer, policy):
+    # Construct a synthetic validated input
+    years = []
+    for yr in range(2021, 2026):
+        years.append(
+            HistoricalFcffYear(
+                fiscal_year=yr,
+                period_start=date(yr - 1, 7, 1),
+                period_end=date(yr, 6, 30),
+                fcff_method=FcffMethodEnum.ACCRUAL_INTEREST_ADJUSTED,
+                production_status=ProductionFcffStatusEnum.CALCULATED,
+                operating_cash_flow=1000.0,
+                eligible_interest_expense=100.0,
+                interest_adjustment=80.0,
+                applied_tax_rate=0.20,
+                tax_rate_source=ProductionTaxRateSourceEnum.REPORTED_EFFECTIVE_TAX_RATE,
+                capex=200.0,
+                historical_fcff=880.0,
+                confidence=FcffConfidenceEnum.HIGH,
+                interest_semantics_status="INTEREST_EXPENSE_RECONCILED",
+                debt_and_interest_status="DEBT_PRESENT_INTEREST_REPORTED",
+                capitalized_interest_risk="LOW_RISK",
+                component_lineage={
+                    "operating_cash_flow_observation_id": f"cfo:{yr}",
+                    "capex_observation_id": f"capex:{yr}",
+                    "interest_expense_observation_id": f"interest_expense:{yr}",
+                    "pretax_income_observation_id": f"pretax_income:{yr}",
+                    "income_tax_expense_observation_id": f"income_tax_expense:{yr}",
+                },
+                upstream_artifact_hash="abc" * 21 + "a",
+                methodology_version="1.0.0",
+                quality_flags=[],
+                blocking_reasons=[],
+            )
+        )
+    p2c = HistoricalFcffSeries(
+        ticker="STBL",
+        cik="0001111111",
+        upstream_run_id="up1",
+        upstream_artifact_reference="ref1",
+        upstream_artifact_hash="abc" * 21 + "a",
+        methodology_version="1.0.0",
+        policy_version="1.0.0",
+        policy_hash="pol1",
+        years=years,
+        calculated_years=list(range(2021, 2026)),
+        non_calculated_years=[],
+        non_comparable_years=[],
+        series_status="AVAILABLE",
+        series_confidence="HIGH",
+        generated_at="2026-09-04T00:00:00Z",
+    )
+    with open(os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json"), "r") as f:
+        p3a_dict = json.load(f)
+    p3a_dict["ticker"] = "STBL"
+    p3a_dict["cik"] = "0001111111"
+    p3a = FcffNormalizationMethodAssessment(**p3a_dict)
+
+    v_in = ProductiveNormalizationValidatedInput(
+        ticker="STBL",
+        cik="0001111111",
+        legal_name="Stable Corp",
+        currency="USD",
+        p2c_series=p2c,
+        p2c_artifact_reference="ref",
+        p2c_artifact_physical_hash="a" * 64,
+        p2c_canonical_hash="b" * 64,
+        p3a_assessment=p3a,
+        p3a_assessment_reference="ref_p3a",
+        p3a_assessment_physical_hash="c" * 64,
+        p3a_canonical_hash="d" * 64,
+        source_phase2c_run_id="r1",
+        source_phase3a_run_id="r2",
+        source_reconciliation_status="EXACT_MATCH",
+        policy=policy,
+    )
+    res = normalizer.normalize(v_in)
+    assert res.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
+    assert res.normalization_role == NormalizationRoleEnum.NORMALIZED_FCFF
+    assert res.productive_normalized_fcff == 880.0
+
 
 # -----------------------------------------------------------------------------
-# 5. MCFT conserva FY2024 negativo
+# 5. Synthetic entity with systematic tax exclusion is blocked
 # -----------------------------------------------------------------------------
-def test_5_mcft_preserves_negative_fy2024(report):
-    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
-    assert "2024" in mcft.historical_fcff_values
-    val_2024 = mcft.historical_fcff_values["2024"]
-    assert val_2024 < 0.0
-    assert val_2024 == pytest.approx(-1029285.4181064274, rel=1e-6)
+def test_5_synthetic_entity_with_systematic_tax_exclusion_blocked(normalizer, policy):
+    with open(os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json"), "r") as f:
+        p3a_dict = json.load(f)
+    p3a_dict["selection_bias_status"] = "SYSTEMATIC_TAX_EXCLUSION"
+    p3a = FcffNormalizationMethodAssessment(**p3a_dict)
 
-# -----------------------------------------------------------------------------
-# 6. MCFT produce la mediana esperada
-# -----------------------------------------------------------------------------
-def test_6_mcft_produces_expected_median(report):
-    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
-    expected_median = 43328567.8008576
-    assert mcft.normalized_fcff == pytest.approx(expected_median, rel=1e-6)
+    with open(os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json"), "r") as f:
+        p2c_dict = json.load(f)
+    p2c = HistoricalFcffSeries(**p2c_dict)
 
-# -----------------------------------------------------------------------------
-# 7. MCFT recibe rol MID_CYCLE_FCFF
-# -----------------------------------------------------------------------------
-def test_7_mcft_receives_mid_cycle_fcff_role(report):
-    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
-    assert mcft.normalization_role == NormalizationRoleEnum.MID_CYCLE_FCFF
-    assert mcft.economic_classification == "CYCLICAL"
-    assert mcft.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
-
-# -----------------------------------------------------------------------------
-# 8. Ningun outlier es eliminado
-# -----------------------------------------------------------------------------
-def test_8_no_outliers_eliminated(report):
-    for ticker, expected_years in [("MSFT", [2022, 2023, 2024, 2025, 2026]), ("MCFT", [2021, 2022, 2023, 2024, 2025])]:
-        entry = next(e for e in report.evaluations if e.ticker == ticker)
-        assert entry.years_used == expected_years
-        assert len(entry.historical_fcff_values) == len(expected_years)
-
-# -----------------------------------------------------------------------------
-# 9-12. El normalizador no lee CFO, CapEx, intereses ni impuestos
-# -----------------------------------------------------------------------------
-def test_9_to_12_normalizer_does_not_read_or_contain_cfo_capex_interest_taxes():
-    model_fields = set(ProductiveFcffNormalization.model_fields.keys())
-    prohibited_fields = {"cfo", "capex", "eligible_interest_expense", "interest_paid", "income_tax_expense", "tax_rate"}
-    assert len(model_fields.intersection(prohibited_fields)) == 0
-    # Also inspect auditor source code to ensure it only reads historical_fcff
-    import inspect
-    from src.engine.auditors.productive_fcff_normalizer import ProductiveFcffNormalizer
-    src = inspect.getsource(ProductiveFcffNormalizer.normalize)
-    assert "y.operating_cash_flow" not in src
-    assert "y.capex" not in src
-    assert "y.eligible_interest_expense" not in src
-    assert "y.applied_tax_rate" not in src
-
-# -----------------------------------------------------------------------------
-# 13. El normalizador no consume Fase 3B
-# -----------------------------------------------------------------------------
-def test_13_normalizer_does_not_consume_phase3b():
-    import inspect
-    import src.engine.contracts.productive_fcff_normalization as c_mod
-    import src.engine.auditors.productive_fcff_normalizer as a_mod
-    src_c = inspect.getsource(c_mod)
-    src_a = inspect.getsource(a_mod)
-    assert "phase3b" not in src_c.lower()
-    assert "phase3b" not in src_a.lower()
-    assert "marginal_tax" not in src_c.lower()
-    assert "marginal_tax" not in src_a.lower()
-
-# -----------------------------------------------------------------------------
-# 14. Un hash de Fase 2C divergente bloquea
-# -----------------------------------------------------------------------------
-def test_14_divergent_phase2c_hash_blocks():
-    from scripts.run_productive_fcff_normalization_v1 import run_productive_normalization
-    bad_manifest = {
-        "manifest_id": "bad_p2c_manifest",
-        "policy_id": "productive_fcff_normalization_v1",
-        "policy_file": "config/policies/productive_fcff_normalization_v1.json",
-        "expected_policy_hash": "ea9e5a2badbc35dc031400ea6d1980a429e08d9fdb9a62d81a878033565e9ebf",
-        "source_phase2c_run_id": "run_20260904_phase2c_verified",
-        "source_phase3a_run_id": "run_20260904_phase3a_normalization_final",
-        "output_run_id": "bad_run",
-        "target_universe": [
-            {
-                "ticker": "MSFT",
-                "cik": "0000789019",
-                "expected_phase2c_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-                "expected_phase3a_hash": "4e5a741d0258a6dc3ef5cdd7c61173d91d3ff7a030e63c0edb6ac0b2f55ed440",
-            }
-        ]
-    }
-    tmp_path = os.path.join(BASE_DIR, "data", "manifests", "tmp_bad_p2c_manifest.json")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(bad_manifest, f)
-    try:
-        with pytest.raises(ValueError, match="ERR_PHASE2C_HASH_TAMPERED"):
-            run_productive_normalization(tmp_path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-
-# -----------------------------------------------------------------------------
-# 15. Un hash de Fase 3A divergente bloquea
-# -----------------------------------------------------------------------------
-def test_15_divergent_phase3a_hash_blocks():
-    from scripts.run_productive_fcff_normalization_v1 import run_productive_normalization
-    bad_manifest = {
-        "manifest_id": "bad_p3a_manifest",
-        "policy_id": "productive_fcff_normalization_v1",
-        "policy_file": "config/policies/productive_fcff_normalization_v1.json",
-        "expected_policy_hash": "ea9e5a2badbc35dc031400ea6d1980a429e08d9fdb9a62d81a878033565e9ebf",
-        "source_phase2c_run_id": "run_20260904_phase2c_verified",
-        "source_phase3a_run_id": "run_20260904_phase3a_normalization_final",
-        "output_run_id": "bad_run",
-        "target_universe": [
-            {
-                "ticker": "MSFT",
-                "cik": "0000789019",
-                "expected_phase2c_hash": "bf0842f0201df9c7e363be02493bf1bc649e475243af2b7b43d08706878d06cd",
-                "expected_phase3a_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-            }
-        ]
-    }
-    tmp_path = os.path.join(BASE_DIR, "data", "manifests", "tmp_bad_p3a_manifest.json")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(bad_manifest, f)
-    try:
-        with pytest.raises(ValueError, match="ERR_PHASE3A_HASH_TAMPERED"):
-            run_productive_normalization(tmp_path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-
-# -----------------------------------------------------------------------------
-# 16. Una identidad divergente bloquea
-# -----------------------------------------------------------------------------
-def test_16_divergent_identity_blocks(normalizer):
-    p2c_data = json.load(open(os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json")))
-    p2c_series = HistoricalFcffSeries(**p2c_data)
-    p3a_data = json.load(open(os.path.join(P3A_DIR, "MCFT", "fcff_normalization_assessment.json")))
-    p3a_ass = FcffNormalizationMethodAssessment(**p3a_data)
-
-    res = normalizer.normalize("MSFT", p2c_series, "dummy", "dummy", p3a_ass, "dummy", "dummy")
+    v_in = ProductiveNormalizationValidatedInput(
+        ticker="MSFT",
+        cik="0000789019",
+        legal_name="Microsoft Corp",
+        currency="USD",
+        p2c_series=p2c,
+        p2c_artifact_reference="ref",
+        p2c_artifact_physical_hash="a" * 64,
+        p2c_canonical_hash="b" * 64,
+        p3a_assessment=p3a,
+        p3a_assessment_reference="ref_p3a",
+        p3a_assessment_physical_hash="c" * 64,
+        p3a_canonical_hash="d" * 64,
+        source_phase2c_run_id="r1",
+        source_phase3a_run_id="r2",
+        source_reconciliation_status="EXACT_MATCH",
+        policy=policy,
+    )
+    res = normalizer.normalize(v_in)
     assert res.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
-    assert res.source_reconciliation_status == "IDENTITY_MISMATCH"
-    assert res.normalized_fcff is None
+    assert any("BLOCKED_SYSTEMATIC_TAX_EXCLUSION" in r for r in res.blocking_reasons)
+
 
 # -----------------------------------------------------------------------------
-# 17. Menos de cinco anos bloquea
+# 6. Physical hash mismatch blocks (loader raises)
 # -----------------------------------------------------------------------------
-def test_17_fewer_than_five_years_blocks(report):
-    # NVDA has only 3 calculated years
-    nvda = next(e for e in report.evaluations if e.ticker == "NVDA")
-    assert nvda.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
-    assert len(nvda.years_used) == 3
-    assert nvda.normalized_fcff is None
-    assert any("Calculated years count (3) < required minimum (5)" in r for r in nvda.blocking_reasons)
+def test_6_wrong_physical_hash_blocks(loader, policy):
+    p2c_path = os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json")
+    p3a_path = os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json")
+    with pytest.raises(ValueError, match="ERR_PHASE2C_PHYSICAL_HASH_MISMATCH"):
+        loader.load_and_validate(
+            ticker="MSFT",
+            cik="0000789019",
+            p2c_path=p2c_path,
+            p3a_path=p3a_path,
+            policy=policy,
+            source_phase2c_run_id="run_20260904_phase2c_verified",
+            source_phase3a_run_id="run_20260904_phase3a_normalization_final",
+            expected_phase2c_physical_hash="0" * 64,
+        )
+
 
 # -----------------------------------------------------------------------------
-# 18. Un hueco interno bloquea
+# 7. Canonical hash mismatch blocks (loader raises)
 # -----------------------------------------------------------------------------
-def test_18_internal_gap_blocks(report):
-    # MU has calculated years [2021, 2022, 2024, 2025] with 2023 missing -> gap
+def test_7_wrong_canonical_hash_blocks(loader, policy):
+    p2c_path = os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json")
+    p3a_path = os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json")
+    with pytest.raises(ValueError, match="ERR_PHASE2C_CANONICAL_HASH_MISMATCH"):
+        loader.load_and_validate(
+            ticker="MSFT",
+            cik="0000789019",
+            p2c_path=p2c_path,
+            p3a_path=p3a_path,
+            policy=policy,
+            source_phase2c_run_id="run_20260904_phase2c_verified",
+            source_phase3a_run_id="run_20260904_phase3a_normalization_final",
+            expected_phase2c_canonical_hash="0" * 64,
+        )
+
+
+# -----------------------------------------------------------------------------
+# 8. Dummy hash blocks (loader raises)
+# -----------------------------------------------------------------------------
+def test_8_dummy_hash_blocks(loader, policy):
+    p2c_path = os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json")
+    p3a_path = os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json")
+    with pytest.raises(ValueError, match="ERR_INVALID_OR_DUMMY_HASH"):
+        loader.load_and_validate(
+            ticker="MSFT",
+            cik="0000789019",
+            p2c_path=p2c_path,
+            p3a_path=p3a_path,
+            policy=policy,
+            source_phase2c_run_id="run_20260904_phase2c_verified",
+            source_phase3a_run_id="run_20260904_phase3a_normalization_final",
+            expected_phase2c_physical_hash="dummy",
+        )
+
+
+# -----------------------------------------------------------------------------
+# 9. Revoked run blocks (loader raises)
+# -----------------------------------------------------------------------------
+def test_9_revoked_source_run_blocks(loader, policy):
+    p2c_path = os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json")
+    p3a_path = os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json")
+    with pytest.raises(ValueError, match="ERR_REVOKED_SOURCE_RUN"):
+        loader.load_and_validate(
+            ticker="MSFT",
+            cik="0000789019",
+            p2c_path=p2c_path,
+            p3a_path=p3a_path,
+            policy=policy,
+            source_phase2c_run_id="run_20260904_productive_fcff_normalization_v1",  # Known revoked run
+            source_phase3a_run_id="run_20260904_phase3a_normalization_final",
+        )
+
+
+# -----------------------------------------------------------------------------
+# 10. observations_used is a typed list
+# -----------------------------------------------------------------------------
+def test_10_observations_used_is_typed_list(report):
+    msft = next(e for e in report.evaluations if e.ticker == "MSFT")
+    assert isinstance(msft.observations_used, list)
+    assert len(msft.observations_used) == 5
+    for obs in msft.observations_used:
+        assert isinstance(obs, HistoricalFcffObservationUsed)
+        assert isinstance(obs.fiscal_year, int)
+        assert isinstance(obs.source_period_start, date)
+        assert isinstance(obs.source_period_end, date)
+        assert isinstance(obs.historical_fcff, float)
+        assert obs.currency == "USD"
+        assert obs.production_status == HistoricalFcffProductionStatusEnum.CALCULATED
+
+
+# -----------------------------------------------------------------------------
+# 11. Duplicate years in observations block validation
+# -----------------------------------------------------------------------------
+def test_11_duplicate_years_in_observations_block_validation():
+    obs1 = HistoricalFcffObservationUsed(
+        fiscal_year=2022,
+        source_period_start=date(2021, 7, 1),
+        source_period_end=date(2022, 6, 30),
+        historical_fcff=100.0,
+        currency="USD",
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="a" * 64,
+        component_observation_ids=["cfo:1"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    obs2 = HistoricalFcffObservationUsed(
+        fiscal_year=2022,  # Duplicate year
+        source_period_start=date(2022, 7, 1),
+        source_period_end=date(2023, 6, 30),
+        historical_fcff=200.0,
+        currency="USD",
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="b" * 64,
+        component_observation_ids=["cfo:2"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    with pytest.raises(ValueError, match="Duplicate fiscal years found in observations_used"):
+        ProductiveFcffNormalization(
+            ticker="TEST",
+            cik="0001234567",
+            legal_name="Test Corp",
+            policy_id="pol1",
+            policy_version="1.0.0",
+            policy_hash="h1",
+            methodological_eligibility=MethodologicalEligibilityEnum.BLOCKED,
+            currency="USD",
+            observations_used=[obs1, obs2],
+            source_phase2c_artifact_reference="ref1",
+            source_phase2c_artifact_hash="h1",
+            source_phase2c_canonical_hash="h2",
+            source_phase3a_assessment_reference="ref2",
+            source_phase3a_assessment_hash="h3",
+            source_phase3a_canonical_hash="h4",
+            source_reconciliation_status="EXACT_MATCH",
+            blocking_reasons=["Test error"],
+        )
+
+
+# -----------------------------------------------------------------------------
+# 12. Duplicate temporal keys block validation
+# -----------------------------------------------------------------------------
+def test_12_duplicate_temporal_keys_block_validation():
+    obs1 = HistoricalFcffObservationUsed(
+        fiscal_year=2022,
+        source_period_start=date(2021, 7, 1),
+        source_period_end=date(2022, 6, 30),
+        historical_fcff=100.0,
+        currency="USD",
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="a" * 64,
+        component_observation_ids=["cfo:1"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    obs2 = HistoricalFcffObservationUsed(
+        fiscal_year=2023,
+        source_period_start=date(2021, 7, 1),  # Duplicate temporal key
+        source_period_end=date(2022, 6, 30),
+        historical_fcff=200.0,
+        currency="USD",
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="b" * 64,
+        component_observation_ids=["cfo:2"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    with pytest.raises(ValueError, match="Duplicate temporal keys found in observations_used"):
+        ProductiveFcffNormalization(
+            ticker="TEST",
+            cik="0001234567",
+            legal_name="Test Corp",
+            policy_id="pol1",
+            policy_version="1.0.0",
+            policy_hash="h1",
+            methodological_eligibility=MethodologicalEligibilityEnum.BLOCKED,
+            currency="USD",
+            observations_used=[obs1, obs2],
+            source_phase2c_artifact_reference="ref1",
+            source_phase2c_artifact_hash="h1",
+            source_phase2c_canonical_hash="h2",
+            source_phase3a_assessment_reference="ref2",
+            source_phase3a_assessment_hash="h3",
+            source_phase3a_canonical_hash="h4",
+            source_reconciliation_status="EXACT_MATCH",
+            blocking_reasons=["Test error"],
+        )
+
+
+# -----------------------------------------------------------------------------
+# 13. Overlapping periods block validation
+# -----------------------------------------------------------------------------
+def test_13_overlapping_periods_block_validation():
+    obs1 = HistoricalFcffObservationUsed(
+        fiscal_year=2022,
+        source_period_start=date(2021, 7, 1),
+        source_period_end=date(2022, 9, 30),  # Overlaps with next start
+        historical_fcff=100.0,
+        currency="USD",
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="a" * 64,
+        component_observation_ids=["cfo:1"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    obs2 = HistoricalFcffObservationUsed(
+        fiscal_year=2023,
+        source_period_start=date(2022, 7, 1),
+        source_period_end=date(2023, 6, 30),
+        historical_fcff=200.0,
+        currency="USD",
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="b" * 64,
+        component_observation_ids=["cfo:2"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    with pytest.raises(ValueError, match="Overlapping observation periods detected"):
+        ProductiveFcffNormalization(
+            ticker="TEST",
+            cik="0001234567",
+            legal_name="Test Corp",
+            policy_id="pol1",
+            policy_version="1.0.0",
+            policy_hash="h1",
+            methodological_eligibility=MethodologicalEligibilityEnum.BLOCKED,
+            currency="USD",
+            observations_used=[obs1, obs2],
+            source_phase2c_artifact_reference="ref1",
+            source_phase2c_artifact_hash="h1",
+            source_phase2c_canonical_hash="h2",
+            source_phase3a_assessment_reference="ref2",
+            source_phase3a_assessment_hash="h3",
+            source_phase3a_canonical_hash="h4",
+            source_reconciliation_status="EXACT_MATCH",
+            blocking_reasons=["Test error"],
+        )
+
+
+# -----------------------------------------------------------------------------
+# 14. Different currency blocks validation
+# -----------------------------------------------------------------------------
+def test_14_different_currency_blocks_validation():
+    obs1 = HistoricalFcffObservationUsed(
+        fiscal_year=2022,
+        source_period_start=date(2021, 7, 1),
+        source_period_end=date(2022, 6, 30),
+        historical_fcff=100.0,
+        currency="EUR",  # Divergent currency
+        production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+        confidence=ConfidenceEnum.HIGH,
+        source_phase2c_year_hash="a" * 64,
+        component_observation_ids=["cfo:1"],
+        tax_policy_version="1.0.0",
+        interest_policy_version="1.0.0",
+    )
+    with pytest.raises(ValueError, match="does not match series currency"):
+        ProductiveFcffNormalization(
+            ticker="TEST",
+            cik="0001234567",
+            legal_name="Test Corp",
+            policy_id="pol1",
+            policy_version="1.0.0",
+            policy_hash="h1",
+            methodological_eligibility=MethodologicalEligibilityEnum.BLOCKED,
+            currency="USD",
+            observations_used=[obs1],
+            source_phase2c_artifact_reference="ref1",
+            source_phase2c_artifact_hash="h1",
+            source_phase2c_canonical_hash="h2",
+            source_phase3a_assessment_reference="ref2",
+            source_phase3a_assessment_hash="h3",
+            source_phase3a_canonical_hash="h4",
+            source_reconciliation_status="EXACT_MATCH",
+            blocking_reasons=["Test error"],
+        )
+
+
+# -----------------------------------------------------------------------------
+# 15. Non-CALCULATED observations go to observations_excluded
+# -----------------------------------------------------------------------------
+def test_15_non_calculated_observations_go_to_excluded(report):
+    mu = next(e for e in report.evaluations if e.ticker == "MU")
+    assert len(mu.observations_excluded) == 1
+    excl = mu.observations_excluded[0]
+    assert excl.fiscal_year == 2023
+    assert excl.exclusion_reason == ObservationExclusionReasonEnum.NON_CALCULATED_PHASE2C
+    assert excl.source_status == "NOT_CALCULATED_UNRELIABLE_TAX_RATE"
+
+
+# -----------------------------------------------------------------------------
+# 16. Non-contiguous history blocks
+# -----------------------------------------------------------------------------
+def test_16_non_contiguous_history_blocks(report):
     mu = next(e for e in report.evaluations if e.ticker == "MU")
     assert mu.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
-    assert any("Non-contiguous history detected" in r for r in mu.blocking_reasons)
-    assert mu.normalized_fcff is None
+    assert any("BLOCKED_NONCONTIGUOUS_HISTORY" in r for r in mu.blocking_reasons)
+
 
 # -----------------------------------------------------------------------------
-# 19. SYSTEMATIC_TAX_EXCLUSION bloquea
+# 17. Structural break blocks
 # -----------------------------------------------------------------------------
-def test_19_systematic_tax_exclusion_blocks(report):
-    mu = next(e for e in report.evaluations if e.ticker == "MU")
-    assert mu.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
-    assert mu.normalized_fcff is None
-    assert any("BLOCKED_SYSTEMATIC_TAX_EXCLUSION" in r for r in mu.blocking_reasons)
-
-# -----------------------------------------------------------------------------
-# 20. STRUCTURAL_BREAK_UNRESOLVED bloquea
-# -----------------------------------------------------------------------------
-def test_20_structural_break_unresolved_blocks(report):
+def test_17_structural_break_blocks(report):
     nvda = next(e for e in report.evaluations if e.ticker == "NVDA")
     assert nvda.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
-    assert nvda.normalized_fcff is None
     assert any("BLOCKED_STRUCTURAL_BREAK_UNRESOLVED" in r for r in nvda.blocking_reasons)
 
+
 # -----------------------------------------------------------------------------
-# 21. La politica no contiene tickers
+# 18. Systematic tax exclusion blocks
 # -----------------------------------------------------------------------------
-def test_21_policy_contains_no_hardcoded_tickers():
+def test_18_systematic_tax_exclusion_blocks(report):
+    avgo = next(e for e in report.evaluations if e.ticker == "AVGO")
+    assert avgo.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
+    assert any("BLOCKED_SYSTEMATIC_TAX_EXCLUSION" in r for r in avgo.blocking_reasons)
+
+
+# -----------------------------------------------------------------------------
+# 19. Reconciliation mismatch blocks
+# -----------------------------------------------------------------------------
+def test_19_reconciliation_mismatch_blocks(normalizer, policy):
+    with open(os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json"), "r") as f:
+        p3a = FcffNormalizationMethodAssessment(**json.load(f))
+    with open(os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json"), "r") as f:
+        p2c = HistoricalFcffSeries(**json.load(f))
+
+    v_in = ProductiveNormalizationValidatedInput(
+        ticker="MSFT",
+        cik="0000789019",
+        legal_name="Microsoft Corp",
+        currency="USD",
+        p2c_series=p2c,
+        p2c_artifact_reference="ref",
+        p2c_artifact_physical_hash="a" * 64,
+        p2c_canonical_hash="b" * 64,
+        p3a_assessment=p3a,
+        p3a_assessment_reference="ref_p3a",
+        p3a_assessment_physical_hash="c" * 64,
+        p3a_canonical_hash="d" * 64,
+        source_phase2c_run_id="r1",
+        source_phase3a_run_id="r2",
+        source_reconciliation_status="IDENTITY_MISMATCH",  # Non-exact match
+        policy=policy,
+    )
+    res = normalizer.normalize(v_in)
+    assert res.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
+    assert any("BLOCKED_SOURCE_RECONCILIATION" in r for r in res.blocking_reasons)
+
+
+# -----------------------------------------------------------------------------
+# 20. Unauthorized Phase 3A methodological validity blocks
+# -----------------------------------------------------------------------------
+def test_20_unauthorized_phase3a_methodological_validity_blocks(normalizer, policy):
+    with open(os.path.join(P3A_DIR, "MSFT", "fcff_normalization_assessment.json"), "r") as f:
+        p3a_dict = json.load(f)
+    p3a_dict["methodological_validity_status"] = "DIAGNOSTIC_LIMITED"
+    p3a = FcffNormalizationMethodAssessment(**p3a_dict)
+
+    with open(os.path.join(P2C_DIR, "MSFT", "historical_fcff_series.json"), "r") as f:
+        p2c = HistoricalFcffSeries(**json.load(f))
+
+    v_in = ProductiveNormalizationValidatedInput(
+        ticker="MSFT",
+        cik="0000789019",
+        legal_name="Microsoft Corp",
+        currency="USD",
+        p2c_series=p2c,
+        p2c_artifact_reference="ref",
+        p2c_artifact_physical_hash="a" * 64,
+        p2c_canonical_hash="b" * 64,
+        p3a_assessment=p3a,
+        p3a_assessment_reference="ref_p3a",
+        p3a_assessment_physical_hash="c" * 64,
+        p3a_canonical_hash="d" * 64,
+        source_phase2c_run_id="r1",
+        source_phase3a_run_id="r2",
+        source_reconciliation_status="EXACT_MATCH",
+        policy=policy,
+    )
+    res = normalizer.normalize(v_in)
+    assert res.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
+    assert any("BLOCKED_PHASE3A_METHODOLOGICAL_VALIDITY" in r for r in res.blocking_reasons)
+
+
+# -----------------------------------------------------------------------------
+# 21. Cyclical entity without full cycle is blocked from MID_CYCLE_FCFF
+# -----------------------------------------------------------------------------
+def test_21_cyclical_without_full_cycle_blocked_from_mid_cycle(report):
+    repx = next(e for e in report.evaluations if e.ticker == "REPX")
+    assert repx.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
+    assert any("BLOCKED_CYCLE_COVERAGE" in r for r in repx.blocking_reasons)
+    assert repx.normalization_role is None
+
+
+# -----------------------------------------------------------------------------
+# 22. Cyclical entity with full cycle receives MID_CYCLE_FCFF
+# -----------------------------------------------------------------------------
+def test_22_cyclical_with_full_cycle_receives_mid_cycle(report):
+    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
+    assert mcft.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
+    assert mcft.normalization_role == NormalizationRoleEnum.MID_CYCLE_FCFF
+    assert mcft.normalization_role_assessment.role_assignment_status == RoleAssignmentStatusEnum.ASSIGNED
+
+
+# -----------------------------------------------------------------------------
+# 23. Valid stable entity receives NORMALIZED_FCFF
+# -----------------------------------------------------------------------------
+def test_23_valid_stable_entity_receives_normalized_fcff(report):
+    msft = next(e for e in report.evaluations if e.ticker == "MSFT")
+    assert msft.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
+    assert msft.normalization_role == NormalizationRoleEnum.NORMALIZED_FCFF
+    assert msft.normalization_role_assessment.role_assignment_status == RoleAssignmentStatusEnum.ASSIGNED
+
+
+# -----------------------------------------------------------------------------
+# 24. Negative values not excluded by policy
+# -----------------------------------------------------------------------------
+def test_24_negative_values_not_excluded_by_policy(policy, report):
+    assert ObservationExclusionReasonEnum.NEGATIVE_FCFF in policy.prohibited_observation_exclusion_reasons
+    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
+    obs_2024 = next(o for o in mcft.observations_used if o.fiscal_year == 2024)
+    assert obs_2024.historical_fcff < 0.0
+
+
+# -----------------------------------------------------------------------------
+# 25. Statistical extremes not excluded
+# -----------------------------------------------------------------------------
+def test_25_statistical_extremes_not_excluded(policy, report):
+    assert ObservationExclusionReasonEnum.STATISTICAL_OUTLIER in policy.prohibited_observation_exclusion_reasons
+    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
+    # FY2023 was a cyclical peak / outlier in Phase 3A
+    obs_2023 = next(o for o in mcft.observations_used if o.fiscal_year == 2023)
+    assert obs_2023.historical_fcff == pytest.approx(105933779.74606037)
+
+
+# -----------------------------------------------------------------------------
+# 26. Cyclical extremes not excluded
+# -----------------------------------------------------------------------------
+def test_26_cyclical_extremes_not_excluded(policy):
+    assert ObservationExclusionReasonEnum.CYCLICAL_EXTREME in policy.prohibited_observation_exclusion_reasons
+
+
+# -----------------------------------------------------------------------------
+# 27. MCFT FY2024 preserved in observations_used
+# -----------------------------------------------------------------------------
+def test_27_mcft_fy2024_preserved(report):
+    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
+    years_used = [o.fiscal_year for o in mcft.observations_used]
+    assert 2024 in years_used
+    obs_2024 = next(o for o in mcft.observations_used if o.fiscal_year == 2024)
+    assert obs_2024.historical_fcff == pytest.approx(-1029285.4181064274)
+
+
+# -----------------------------------------------------------------------------
+# 28. statistics.median reproduces control values
+# -----------------------------------------------------------------------------
+def test_28_statistics_median_reproduces_control_values(report):
+    msft = next(e for e in report.evaluations if e.ticker == "MSFT")
+    mcft = next(e for e in report.evaluations if e.ticker == "MCFT")
+
+    assert msft.productive_normalized_fcff == pytest.approx(69446219924.78937)
+    assert mcft.productive_normalized_fcff == pytest.approx(43328567.8008576)
+
+    # Double check manual calculation
+    msft_manual = statistics.median([o.historical_fcff for o in msft.observations_used])
+    mcft_manual = statistics.median([o.historical_fcff for o in mcft.observations_used])
+    assert msft.productive_normalized_fcff == msft_manual
+    assert mcft.productive_normalized_fcff == mcft_manual
+
+
+# -----------------------------------------------------------------------------
+# 29. Policy schema matches JSON exactly
+# -----------------------------------------------------------------------------
+def test_29_policy_schema_matches_json_exactly():
+    with open(POLICY_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    pol = ProductiveFcffNormalizationPolicy(**data)
+    dumped = pol.model_dump(mode="json")
+    assert set(data.keys()) == set(dumped.keys())
+
+
+# -----------------------------------------------------------------------------
+# 30. class_to_role_mapping does NOT exist in policy or contracts
+# -----------------------------------------------------------------------------
+def test_30_class_to_role_mapping_not_present():
     with open(POLICY_PATH, "r", encoding="utf-8") as f:
         content = f.read()
-    for t in ["MSFT", "MCFT", "MU", "AVGO", "NVDA", "REPX", "IPI", "DUOL", "PLOW"]:
-        assert t not in content, f"Hardcoded ticker {t} found in policy!"
+    assert "class_to_role_mapping" not in content
+
+    policy_fields = set(ProductiveFcffNormalizationPolicy.model_fields.keys())
+    assert "class_to_role_mapping" not in policy_fields
+
 
 # -----------------------------------------------------------------------------
-# 22. Solo HISTORICAL_MEDIAN esta autorizado
+# 31. Observation exclusion reasons use enum
 # -----------------------------------------------------------------------------
-def test_22_only_historical_median_authorized():
-    with open(POLICY_PATH, "r", encoding="utf-8") as f:
-        pol = json.load(f)
-    assert pol["allowed_methods"] == ["HISTORICAL_MEDIAN"]
+def test_31_exclusion_reasons_use_enum(report):
+    for e in report.evaluations:
+        for excl in e.observations_excluded:
+            assert isinstance(excl.exclusion_reason, ObservationExclusionReasonEnum)
+
 
 # -----------------------------------------------------------------------------
-# 23. Ningun resultado se conecta al DCF
+# 32. Report declares 0 authorized for valuation
 # -----------------------------------------------------------------------------
-def test_23_no_result_connects_to_dcf(report):
+def test_32_report_declares_zero_authorized_for_valuation(report):
+    assert report.authorized_for_valuation_count == 0
+    assert report.not_authorized_for_valuation_count == 6
     assert report.dcf_connection == "NOT_IMPLEMENTED"
     for e in report.evaluations:
-        assert e.valuation_input_eligibility in (
-            ValuationInputEligibilityEnum.ELIGIBLE_FOR_VALUATION_ADAPTATION,
-            ValuationInputEligibilityEnum.NOT_AUTHORIZED
-        )
-        assert e.valuation_input_eligibility != "VALUATION_AUTHORIZED"
-        assert e.valuation_input_eligibility != "DCF_CONNECTED"
+        assert e.valuation_eligibility == "NOT_AUTHORIZED"
+        assert e.dcf_connection == "NOT_IMPLEMENTED"
+
 
 # -----------------------------------------------------------------------------
-# 24. ELIGIBLE_FOR_VALUATION_ADAPTATION no equivale a autorizacion DCF
+# 33. No DCF connection artifacts created
 # -----------------------------------------------------------------------------
-def test_24_valuation_adaptation_is_not_dcf_authorization():
-    val_enum_vals = {v.value for v in ValuationInputEligibilityEnum}
-    assert "DCF_CONNECTED" not in val_enum_vals
-    assert "VALUATION_AUTHORIZED" not in val_enum_vals
-    assert ValuationInputEligibilityEnum.ELIGIBLE_FOR_VALUATION_ADAPTATION.value == "ELIGIBLE_FOR_VALUATION_ADAPTATION"
+def test_33_no_dcf_connection_artifacts_created():
+    prohibited_files = [
+        "normalized_fcff.json",
+        "valuation_fcf.json",
+        "dcf_valuation.json",
+        "dcf_input.json",
+    ]
+    out_dir = os.path.join(BASE_DIR, "data", "runs", RUN_ID)
+    for root, dirs, files in os.walk(out_dir):
+        for f in files:
+            assert f not in prohibited_files, f"Prohibited valuation file '{f}' found in {root}!"
+
 
 # -----------------------------------------------------------------------------
-# 25. Las nueve series de Fase 2C permanecen intactas
+# 34. Nine Phase 2C series maintain exact hashes
 # -----------------------------------------------------------------------------
-def test_25_nine_phase2c_hashes_remain_intact():
-    expected_p2c_hashes = {
+def test_34_nine_phase2c_hashes_maintained():
+    expected_hashes = {
         "AVGO": "48873100292d7c6b07789237fd989f8ea0984df59b0fde06b5b5763463904506",
         "DUOL": "7c42151d1c26e18d8f15a206c997a56c12c18cbf34e1f294bd2da18806d0c3c2",
         "IPI": "ea369a8ea17b2074393b98020db7789f03229c63c07e62e9cb18bf2c55931dce",
@@ -306,9 +817,91 @@ def test_25_nine_phase2c_hashes_remain_intact():
         "PLOW": "b51ca359cd45126aa12796224b00c562cbc2a742bcc42e5705d13b353526eee1",
         "REPX": "0a941dcae852427b4cf92cfff4a242fd96aba7aedfe27404e40636a453907313",
     }
-    for ticker, exp_hash in expected_p2c_hashes.items():
+    for ticker, exp_hash in expected_hashes.items():
         p = os.path.join(P2C_DIR, ticker, "historical_fcff_series.json")
-        assert os.path.exists(p)
         with open(p, "rb") as f:
-            actual_hash = hashlib.sha256(f.read()).hexdigest()
-        assert actual_hash == exp_hash, f"Hash tampered for {ticker}: got {actual_hash}, expected {exp_hash}"
+            actual = hashlib.sha256(f.read()).hexdigest()
+        assert actual == exp_hash, f"Hash mismatch for {ticker} Phase 2C"
+
+
+# -----------------------------------------------------------------------------
+# 35. Phase 3B remains unchanged
+# -----------------------------------------------------------------------------
+def test_35_phase3b_remains_unchanged():
+    p3b_manifest = os.path.join(BASE_DIR, "data", "manifests", "phase3b_diagnostic_manifest_final.json")
+    with open(p3b_manifest, "r", encoding="utf-8") as f:
+        m = json.load(f)
+    assert m["phase3b_status"] == "DIAGNOSTIC_COMPLETED"
+    tickers = {x["ticker"] for x in m["target_universe"]}
+    assert tickers == {"MU", "AVGO", "REPX", "IPI"}
+    assert "DUOL" not in tickers
+    total_fys = sum(len(x["target_fiscal_years"]) for x in m["target_universe"])
+    assert total_fys == 6
+
+
+# -----------------------------------------------------------------------------
+# 36. Run v1 remains revoked with four reasons
+# -----------------------------------------------------------------------------
+def test_36_run_v1_remains_revoked():
+    rev_path = os.path.join(BASE_DIR, "data", "runs", "run_20260904_productive_fcff_normalization_v1", "normalization_revocation.json")
+    assert os.path.exists(rev_path)
+    with open(rev_path, "r", encoding="utf-8") as f:
+        rev = json.load(f)
+    assert rev["status"] == "REVOKED"
+    assert rev["valuation_eligibility"] == "NOT_AUTHORIZED"
+    assert rev["replacement_run_id"] == "run_20260904_productive_fcff_normalization_v1_corrected"
+    expected_reasons = [
+        "TICKER_SPECIFIC_LOGIC",
+        "INCOMPLETE_HASH_ENFORCEMENT",
+        "UNTYPED_OBSERVATION_COLLECTION",
+        "AMBIGUOUS_REPORT_ELIGIBILITY",
+    ]
+    for r in expected_reasons:
+        assert r in rev["reasons"]
+
+
+# -----------------------------------------------------------------------------
+# 37. Normalizer does not open files directly
+# -----------------------------------------------------------------------------
+def test_37_normalizer_does_not_open_files():
+    normalizer_path = os.path.join(BASE_DIR, "src", "engine", "auditors", "productive_fcff_normalizer.py")
+    with open(normalizer_path, "r", encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id == "open":
+                pytest.fail("open() call found inside productive_fcff_normalizer.py!")
+
+
+# -----------------------------------------------------------------------------
+# 38. observations_used + observations_excluded == observations_assessed
+# -----------------------------------------------------------------------------
+def test_38_observations_used_plus_excluded_equals_assessed(report):
+    for e in report.evaluations:
+        assert len(e.observations_used) + len(e.observations_excluded) == e.observations_assessed
+        # Matches count of years in Phase 2C series
+        with open(os.path.join(P2C_DIR, e.ticker, "historical_fcff_series.json"), "r") as f:
+            p2c_data = json.load(f)
+        assert e.observations_assessed == len(p2c_data["years"])
+
+
+# -----------------------------------------------------------------------------
+# 39. Blocked result never contains productive_normalized_fcff
+# -----------------------------------------------------------------------------
+def test_39_blocked_result_never_contains_normalized_fcff(report):
+    for e in report.evaluations:
+        if e.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED:
+            assert e.productive_normalized_fcff is None
+            assert e.normalized_fcff is None
+            assert len(e.blocking_reasons) > 0
+
+
+# -----------------------------------------------------------------------------
+# 40. Eligible result contains at least five observations
+# -----------------------------------------------------------------------------
+def test_40_eligible_result_contains_at_least_five_observations(report):
+    for e in report.evaluations:
+        if e.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE:
+            assert len(e.observations_used) >= 5
+            assert e.productive_normalized_fcff is not None
+            assert len(e.blocking_reasons) == 0

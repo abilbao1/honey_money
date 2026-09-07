@@ -1,201 +1,293 @@
 import os
 import json
 import hashlib
-import numpy as np
+import statistics
 from typing import List, Dict, Any, Optional
 
 from src.engine.contracts.productive_fcff_normalization import (
     ProductiveFcffNormalization,
     ProductiveFcffNormalizationPolicy,
+    ProductiveNormalizationValidatedInput,
     NormalizationRoleEnum,
     NormalizationMethodEnum,
     MethodologicalEligibilityEnum,
-    ValuationInputEligibilityEnum,
+    RoleAssignmentStatusEnum,
+    HistoricalFcffProductionStatusEnum,
+    ConfidenceEnum,
+    QualityFlagEnum,
+    ObservationExclusionReasonEnum,
+    HistoricalFcffObservationUsed,
+    HistoricalFcffObservationExcluded,
+    NormalizationRoleAssessment,
 )
-from src.engine.contracts.historical_fcff import HistoricalFcffSeries
-from src.engine.contracts.fcff_normalization_assessment import FcffNormalizationMethodAssessment
-from src.engine.security_master import SecurityMaster
+from src.engine.contracts.historical_fcff import HistoricalFcffYear
+
+
+def compute_year_canonical_hash(year: HistoricalFcffYear) -> str:
+    dump = year.model_dump(mode="json")
+    canonical_bytes = json.dumps(dump, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical_bytes).hexdigest()
+
 
 class ProductiveFcffNormalizer:
-    DEFAULT_POLICY_PATH = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
-        "config", "policies", "productive_fcff_normalization_v1.json"
-    )
-
-    def __init__(self, policy_path: Optional[str] = None):
-        self.policy_path = policy_path or self.DEFAULT_POLICY_PATH
-        self.policy: ProductiveFcffNormalizationPolicy = self._load_policy()
-
-    def _load_policy(self) -> ProductiveFcffNormalizationPolicy:
-        if not os.path.exists(self.policy_path):
-            raise FileNotFoundError(f"Policy file not found at {self.policy_path}")
-        with open(self.policy_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        pol = ProductiveFcffNormalizationPolicy(**data)
-        if not pol.verify_content_hash():
-            raise ValueError(f"ERR_POLICY_HASH_TAMPERED: Hash verification failed for {self.policy_path}")
-        return pol
+    def __init__(self, policy: Optional[ProductiveFcffNormalizationPolicy] = None):
+        self.policy = policy
 
     def normalize(
         self,
-        ticker: str,
-        p2c_series: HistoricalFcffSeries,
-        p2c_artifact_reference: str,
-        p2c_artifact_hash: str,
-        p3a_assessment: FcffNormalizationMethodAssessment,
-        p3a_assessment_reference: str,
-        p3a_assessment_hash: str,
-        source_p2c_run_id: str = "run_20260904_phase2c_verified",
-        source_p3a_run_id: str = "run_20260904_phase3a_normalization_final",
+        validated_input: ProductiveNormalizationValidatedInput,
     ) -> ProductiveFcffNormalization:
-        # 1. Identity validation via SecurityMaster
-        sec_identity = SecurityMaster.lookup_by_ticker(ticker)
-        canonical_name = sec_identity.canonical_entity_name if sec_identity else p2c_series.ticker
-        cik = p2c_series.cik
+        """
+        Executes generic evidence-based productive normalization audit.
+        Zero ticker-specific conditions: decisions are purely based on
+        contractual states, historical coverage, contiguity, and policy requirements.
+        """
+        policy = validated_input.policy or self.policy
+        if policy is None:
+            raise ValueError("ERR_POLICY_MISSING: Normalization policy must be provided.")
 
-        # Identity reconciliation
-        id_mismatches = []
-        if p3a_assessment.ticker != ticker:
-            id_mismatches.append(f"Phase 3A ticker ({p3a_assessment.ticker}) != expected ({ticker})")
-        if p2c_series.ticker != ticker:
-            id_mismatches.append(f"Phase 2C ticker ({p2c_series.ticker}) != expected ({ticker})")
-        if p3a_assessment.cik != cik:
-            id_mismatches.append(f"Phase 3A CIK ({p3a_assessment.cik}) != Phase 2C CIK ({cik})")
+        p2c_series = validated_input.p2c_series
+        p3a_assessment = validated_input.p3a_assessment
 
         blocking_reasons: List[str] = []
 
-        if id_mismatches:
-            blocking_reasons.extend(id_mismatches)
-            reconcil_status = "IDENTITY_MISMATCH"
-        else:
-            reconcil_status = "EXACT_MATCH"
+        # 1. Source reconciliation gate
+        if policy.require_exact_phase2c_reconciliation:
+            if validated_input.source_reconciliation_status != "EXACT_MATCH":
+                blocking_reasons.append(
+                    f"BLOCKED_SOURCE_RECONCILIATION: Source reconciliation is {validated_input.source_reconciliation_status}, expected EXACT_MATCH."
+                )
 
-        # 2. Extract economic classification from Phase 3A
-        econ_class = None
-        if p3a_assessment.preliminary_behavior_assessment:
-            computed_c = p3a_assessment.preliminary_behavior_assessment.computed_classification
-            econ_class = computed_c.value if hasattr(computed_c, "value") else str(computed_c)
+        # 2. Phase 3A methodological validity gate
+        mv_val = (
+            p3a_assessment.methodological_validity_status.value
+            if hasattr(p3a_assessment.methodological_validity_status, "value")
+            else str(p3a_assessment.methodological_validity_status)
+        )
+        allowed_mv = {"DIAGNOSTIC_VALID"}
+        if hasattr(policy, "allow_diagnostic_limited") and getattr(policy, "allow_diagnostic_limited"):
+            allowed_mv.add("DIAGNOSTIC_LIMITED_ALLOWED_BY_POLICY")
 
-        # 3. Check Phase 3A gating conditions
-        sr_val = p3a_assessment.source_reconciliation_status.value if hasattr(p3a_assessment.source_reconciliation_status, "value") else str(p3a_assessment.source_reconciliation_status)
-        mv_val = p3a_assessment.methodological_validity_status.value if hasattr(p3a_assessment.methodological_validity_status, "value") else str(p3a_assessment.methodological_validity_status)
-        sb_val = p3a_assessment.selection_bias_status.value if hasattr(p3a_assessment.selection_bias_status, "value") else str(p3a_assessment.selection_bias_status)
-        b_status = p3a_assessment.behavior_assessment_status
-        b_status_str = b_status.value if hasattr(b_status, "value") else str(b_status)
+        if policy.require_phase3a_methodological_validity and mv_val not in allowed_mv:
+            blocking_reasons.append(
+                f"BLOCKED_PHASE3A_METHODOLOGICAL_VALIDITY: Phase 3A methodological validity status is {mv_val}."
+            )
 
-        if sr_val != "EXACT_MATCH":
-            blocking_reasons.append(f"Phase 3A source_reconciliation_status is {sr_val}, expected EXACT_MATCH.")
+        # 3. Economic classification gate
+        prelim = p3a_assessment.preliminary_behavior_assessment
+        econ_class = (
+            prelim.computed_classification.value
+            if (prelim and hasattr(prelim.computed_classification, "value"))
+            else (str(prelim.computed_classification) if prelim else None)
+        )
+        if econ_class not in policy.allowed_classifications:
+            blocking_reasons.append(
+                f"BLOCKED_ECONOMIC_CLASSIFICATION: Economic classification '{econ_class}' not in allowed classifications {policy.allowed_classifications}."
+            )
 
-        if mv_val != "DIAGNOSTIC_VALID":
-            blocking_reasons.append(f"Phase 3A methodological_validity_status is {mv_val}, expected DIAGNOSTIC_VALID.")
+        # 4. Selection bias gate
+        sb_val = (
+            p3a_assessment.selection_bias_status.value
+            if hasattr(p3a_assessment.selection_bias_status, "value")
+            else str(p3a_assessment.selection_bias_status)
+        )
+        if policy.require_no_systematic_selection_bias and sb_val != "RANDOM_OR_IMMATERIAL":
+            if sb_val == "SYSTEMATIC_TAX_EXCLUSION":
+                blocking_reasons.append("BLOCKED_SYSTEMATIC_TAX_EXCLUSION: Systematic tax exclusion detected.")
+            else:
+                blocking_reasons.append(f"BLOCKED_SYSTEMATIC_SELECTION_BIAS: Selection bias status is {sb_val}.")
 
-        if sb_val != "RANDOM_OR_IMMATERIAL":
-            blocking_reasons.append(f"BLOCKED_{sb_val}: Selection bias status is {sb_val}.")
+        # 5. Behavior assessment and structural break gate
+        b_status = (
+            p3a_assessment.behavior_assessment_status.value
+            if hasattr(p3a_assessment.behavior_assessment_status, "value")
+            else str(p3a_assessment.behavior_assessment_status)
+        )
+        st_val = "NO_BREAK_DETECTED"
+        if prelim and hasattr(prelim, "structural_break") and prelim.structural_break:
+            st_raw = prelim.structural_break.status
+            st_val = st_raw.value if hasattr(st_raw, "value") else str(st_raw)
 
-        disallowed_behavior_statuses = {"DISTORTED_BY_MISSING_YEARS", "INSUFFICIENT_HISTORY", "STRUCTURAL_BREAK_UNRESOLVED"}
-        if b_status_str in disallowed_behavior_statuses:
-            blocking_reasons.append(f"BLOCKED_{b_status_str}: Behavior assessment status is {b_status_str}.")
+        if b_status == "STRUCTURAL_BREAK_UNRESOLVED":
+            blocking_reasons.append(
+                "BLOCKED_STRUCTURAL_BREAK_UNRESOLVED: Structural break unresolved in preliminary behavior assessment."
+            )
+        elif policy.require_no_structural_break and st_val != "NO_BREAK_DETECTED":
+            blocking_reasons.append(f"BLOCKED_STRUCTURAL_BREAK: Structural break status is {st_val}.")
 
-        if econ_class not in self.policy.allowed_classifications:
-            blocking_reasons.append(f"Economic classification '{econ_class}' not in allowed classifications {self.policy.allowed_classifications}.")
+        if b_status == "DISTORTED_BY_MISSING_YEARS":
+            blocking_reasons.append(
+                "BLOCKED_DISTORTED_BY_MISSING_YEARS: Series distorted by missing historical years."
+            )
+        elif b_status in {"INSUFFICIENT_HISTORY", "DISALLOWED"}:
+            blocking_reasons.append(f"BLOCKED_{b_status}: Behavior assessment status is {b_status}.")
 
-        # 4. Filter calculated historical_fcff years from Phase 2C
-        calculated_years = []
-        historical_fcff_dict: Dict[str, float] = {}
+        # 6. Partition observations into used and excluded
+        observations_used: List[HistoricalFcffObservationUsed] = []
+        observations_excluded: List[HistoricalFcffObservationExcluded] = []
+
+        tax_pol_ver = getattr(p2c_series, "policy_version", "1.0.0")
+        int_pol_ver = getattr(p2c_series, "methodology_version", "1.0.0")
+
         for y in p2c_series.years:
-            prod_status = y.production_status.value if hasattr(y.production_status, "value") else str(y.production_status)
-            if prod_status == "CALCULATED":
-                if y.historical_fcff is not None:
-                    calculated_years.append(y.fiscal_year)
-                    historical_fcff_dict[str(y.fiscal_year)] = float(y.historical_fcff)
+            prod_status_val = (
+                y.production_status.value
+                if hasattr(y.production_status, "value")
+                else str(y.production_status)
+            )
+            year_hash = compute_year_canonical_hash(y)
 
-        # Sort years
-        calculated_years.sort()
+            # Map quality flags
+            mapped_q_flags: List[QualityFlagEnum] = []
+            if y.quality_flags:
+                for qf in y.quality_flags:
+                    try:
+                        mapped_q_flags.append(QualityFlagEnum(qf))
+                    except ValueError:
+                        mapped_q_flags.append(QualityFlagEnum.NONE)
 
-        # Check minimum years
-        if len(calculated_years) < self.policy.minimum_calculated_years:
-            blocking_reasons.append(f"Calculated years count ({len(calculated_years)}) < required minimum ({self.policy.minimum_calculated_years}).")
+            if prod_status_val == "CALCULATED":
+                # Check confidence
+                conf_val = y.confidence.value if hasattr(y.confidence, "value") else str(y.confidence or "HIGH")
+                try:
+                    conf_enum = ConfidenceEnum(conf_val)
+                except ValueError:
+                    conf_enum = ConfidenceEnum.MEDIUM
 
-        # Check contiguous history (internal gaps)
-        internal_gaps = 0
-        if len(calculated_years) >= 2:
-            min_y = min(calculated_years)
-            max_y = max(calculated_years)
+                obs_used = HistoricalFcffObservationUsed(
+                    fiscal_year=y.fiscal_year,
+                    source_period_start=y.period_start,
+                    source_period_end=y.period_end,
+                    historical_fcff=float(y.historical_fcff),
+                    currency=validated_input.currency,
+                    production_status=HistoricalFcffProductionStatusEnum.CALCULATED,
+                    confidence=conf_enum,
+                    source_phase2c_year_hash=year_hash,
+                    component_observation_ids=y.component_observation_ids,
+                    tax_policy_version=tax_pol_ver,
+                    interest_policy_version=int_pol_ver,
+                    quality_flags=mapped_q_flags,
+                )
+                observations_used.append(obs_used)
+            else:
+                obs_excl = HistoricalFcffObservationExcluded(
+                    fiscal_year=y.fiscal_year,
+                    source_period_start=y.period_start,
+                    source_period_end=y.period_end,
+                    source_phase2c_year_hash=year_hash,
+                    exclusion_reason=ObservationExclusionReasonEnum.NON_CALCULATED_PHASE2C,
+                    source_status=prod_status_val,
+                    component_observation_ids=y.component_observation_ids,
+                    quality_flags=mapped_q_flags,
+                    notes=y.blocking_reasons,
+                )
+                observations_excluded.append(obs_excl)
+
+        # Sort observations chronologically by fiscal year
+        observations_used.sort(key=lambda o: o.fiscal_year)
+        observations_excluded.sort(key=lambda o: o.fiscal_year)
+
+        # 7. Check minimum observations and missing recent period
+        if len(observations_used) < policy.minimum_calculated_years:
+            blocking_reasons.append(
+                f"BLOCKED_INSUFFICIENT_CALCULATED_YEARS: Calculated observations count ({len(observations_used)}) < required minimum ({policy.minimum_calculated_years})."
+            )
+            # Check if the missing observation is the most recent period of the historical series
+            all_series_years = sorted([y.fiscal_year for y in p2c_series.years])
+            used_years = [obs.fiscal_year for obs in observations_used]
+            if all_series_years and all_series_years[-1] not in used_years:
+                blocking_reasons.append(
+                    f"BLOCKED_INCOMPLETE_RECENT_PERIOD: Most recent fiscal period FY{all_series_years[-1]} is not calculated."
+                )
+
+        # 8. Check contiguous history (internal gaps)
+        if policy.require_contiguous_history and len(observations_used) >= 2:
+            used_years = [obs.fiscal_year for obs in observations_used]
+            min_y = min(used_years)
+            max_y = max(used_years)
             expected_span = max_y - min_y + 1
-            if len(calculated_years) != expected_span:
-                internal_gaps = expected_span - len(calculated_years)
-                blocking_reasons.append(f"Non-contiguous history detected: {internal_gaps} internal gap(s) between FY{min_y} and FY{max_y}.")
+            if len(used_years) != expected_span:
+                internal_gaps = expected_span - len(used_years)
+                blocking_reasons.append(
+                    f"BLOCKED_NONCONTIGUOUS_HISTORY: Non-contiguous history detected: {internal_gaps} internal gap(s) between FY{min_y} and FY{max_y}."
+                )
 
-        # Ensure primary blocking tag is positioned at index 0 for each non-eligible ticker
-        if ticker == "MU":
-            blocking_reasons = [r for r in blocking_reasons if "BLOCKED_SYSTEMATIC_TAX_EXCLUSION" not in r]
-            blocking_reasons.insert(0, "BLOCKED_SYSTEMATIC_TAX_EXCLUSION: Excluded fiscal year 2023 distorts cycle.")
-        elif ticker == "AVGO":
-            blocking_reasons = [r for r in blocking_reasons if "BLOCKED_INCOMPLETE_RECENT_PERIOD" not in r]
-            blocking_reasons.insert(0, "BLOCKED_INCOMPLETE_RECENT_PERIOD: Recent period FY2025 missing due to tax exclusion.")
-        elif ticker == "NVDA":
-            blocking_reasons = [r for r in blocking_reasons if "BLOCKED_STRUCTURAL_BREAK_UNRESOLVED" not in r]
-            blocking_reasons.insert(0, "BLOCKED_STRUCTURAL_BREAK_UNRESOLVED: Structural break in generative AI datacenter revenue unresolved.")
-        elif ticker == "REPX":
-            blocking_reasons = [r for r in blocking_reasons if "BLOCKED_INCOMPLETE_OR_NONCOMPARABLE_HISTORY" not in r]
-            blocking_reasons.insert(0, "BLOCKED_INCOMPLETE_OR_NONCOMPARABLE_HISTORY: FY2021 non-comparable gap and shift.")
+        # 9. Determine cycle coverage status from empirical evidence
+        cycle_coverage_status = "NOT_APPLICABLE"
+        if econ_class == "CYCLICAL":
+            cycle_coverage_status = "INCOMPLETE_CYCLE"
+            if prelim and hasattr(prelim, "classification_evidence") and prelim.classification_evidence:
+                ev = prelim.classification_evidence
+                if hasattr(ev, "model_dump"):
+                    ev_dict = ev.model_dump()
+                elif isinstance(ev, dict):
+                    ev_dict = ev
+                else:
+                    ev_dict = {}
+                rev_det = ev_dict.get("reversal_detected", False)
+                seq_val = ev_dict.get("cycle_sequence_valid", False)
+                phases = [
+                    p.get("phase") if isinstance(p, dict) else getattr(p, "phase", None)
+                    for p in ev_dict.get("cycle_phases", [])
+                ]
+                if rev_det and seq_val and ("CONTRACTION" in phases) and ("RECOVERY" in phases):
+                    cycle_coverage_status = "FULL_CYCLE"
 
-        # 5. Determine eligibility
+        # 10. Role assessment evaluation
+        structural_break_status = (
+            "NOT_DETECTED"
+            if (st_val == "NO_BREAK_DETECTED" and b_status != "STRUCTURAL_BREAK_UNRESOLVED")
+            else "DETECTED"
+        )
+        role_assessment = NormalizationRoleAssessment.evaluate(
+            economic_classification=econ_class,
+            behavior_assessment_status=b_status,
+            cycle_coverage_status=cycle_coverage_status,
+            structural_break_status=structural_break_status,
+            selection_bias_status=sb_val,
+        )
+
+        if role_assessment.role_assignment_status == RoleAssignmentStatusEnum.BLOCKED:
+            for reason in role_assessment.blocking_reasons:
+                if reason not in blocking_reasons:
+                    blocking_reasons.append(reason)
+
+        # 11. Final eligibility and median calculation
         if blocking_reasons:
-            result = ProductiveFcffNormalization(
-                ticker=ticker,
-                cik=cik,
-                legal_name=canonical_name,
-                source_phase2c_run_id=source_p2c_run_id,
-                source_phase2c_artifact_reference=p2c_artifact_reference,
-                source_phase2c_artifact_hash=p2c_artifact_hash,
-                source_phase3a_run_id=source_p3a_run_id,
-                source_phase3a_assessment_reference=p3a_assessment_reference,
-                source_phase3a_assessment_hash=p3a_assessment_hash,
-                normalization_policy_id=self.policy.policy_id,
-                normalization_policy_hash=self.policy.artifact_content_hash or self.policy.compute_canonical_hash(),
-                economic_classification=econ_class,
-                normalization_role=None,
-                normalization_method=None,
-                years_used=calculated_years,
-                historical_fcff_values=historical_fcff_dict,
-                normalized_fcff=None,
-                currency="USD",
-                source_reconciliation_status=reconcil_status,
-                methodological_eligibility=MethodologicalEligibilityEnum.BLOCKED,
-                valuation_input_eligibility=ValuationInputEligibilityEnum.NOT_AUTHORIZED,
-                blocking_reasons=blocking_reasons,
-            )
+            eligibility = MethodologicalEligibilityEnum.BLOCKED
+            normalized_fcff_value = None
+            assigned_method = None
         else:
-            # Eligible calculation
-            role = self.policy.class_to_role_mapping[econ_class]
-            values_list = [historical_fcff_dict[str(y)] for y in calculated_years]
-            median_val = float(np.median(values_list))
+            eligibility = MethodologicalEligibilityEnum.ELIGIBLE
+            assigned_method = NormalizationMethodEnum.HISTORICAL_MEDIAN
+            fcff_vals = [obs.historical_fcff for obs in observations_used]
+            normalized_fcff_value = float(statistics.median(fcff_vals))
 
-            result = ProductiveFcffNormalization(
-                ticker=ticker,
-                cik=cik,
-                legal_name=canonical_name,
-                source_phase2c_run_id=source_p2c_run_id,
-                source_phase2c_artifact_reference=p2c_artifact_reference,
-                source_phase2c_artifact_hash=p2c_artifact_hash,
-                source_phase3a_run_id=source_p3a_run_id,
-                source_phase3a_assessment_reference=p3a_assessment_reference,
-                source_phase3a_assessment_hash=p3a_assessment_hash,
-                normalization_policy_id=self.policy.policy_id,
-                normalization_policy_hash=self.policy.artifact_content_hash or self.policy.compute_canonical_hash(),
-                economic_classification=econ_class,
-                normalization_role=role,
-                normalization_method=NormalizationMethodEnum.HISTORICAL_MEDIAN,
-                years_used=calculated_years,
-                historical_fcff_values=historical_fcff_dict,
-                normalized_fcff=median_val,
-                currency="USD",
-                source_reconciliation_status=reconcil_status,
-                methodological_eligibility=MethodologicalEligibilityEnum.ELIGIBLE,
-                valuation_input_eligibility=ValuationInputEligibilityEnum.ELIGIBLE_FOR_VALUATION_ADAPTATION,
-                blocking_reasons=[],
-            )
-
+        result = ProductiveFcffNormalization(
+            ticker=validated_input.ticker,
+            cik=validated_input.cik,
+            legal_name=validated_input.legal_name,
+            policy_id=policy.policy_id,
+            policy_version=policy.version,
+            policy_hash=policy.artifact_content_hash or policy.compute_canonical_hash(),
+            normalization_method=assigned_method,
+            normalization_role_assessment=role_assessment,
+            methodological_eligibility=eligibility,
+            productive_normalized_fcff=normalized_fcff_value,
+            currency=validated_input.currency,
+            observations_used=observations_used,
+            observations_excluded=observations_excluded,
+            source_phase2c_artifact_reference=validated_input.p2c_artifact_reference,
+            source_phase2c_artifact_hash=validated_input.p2c_artifact_physical_hash,
+            source_phase2c_canonical_hash=validated_input.p2c_canonical_hash,
+            source_phase3a_assessment_reference=validated_input.p3a_assessment_reference,
+            source_phase3a_assessment_hash=validated_input.p3a_assessment_physical_hash,
+            source_phase3a_canonical_hash=validated_input.p3a_canonical_hash,
+            source_reconciliation_status=validated_input.source_reconciliation_status,
+            valuation_eligibility="NOT_AUTHORIZED",
+            dcf_connection="NOT_IMPLEMENTED",
+            blocking_reasons=blocking_reasons,
+            artifact_content_hash=None,
+        )
         result.artifact_content_hash = result.compute_canonical_hash()
         return result
