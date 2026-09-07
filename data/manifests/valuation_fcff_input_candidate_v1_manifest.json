@@ -1,0 +1,37 @@
+{
+  "manifest_id": "manifest_20260907_valuation_fcff_input_candidate_v1",
+  "version": "1.0.0",
+  "source_productive_normalization_run_id": "run_20260907_productive_fcff_normalization_v1_with_certification_v2",
+  "source_methodological_certification_run_id": "run_20260907_phase3a_methodological_certification_v2",
+  "output_run_id": "run_20260907_valuation_fcff_input_candidate_v1",
+  "policy_reference": "config/policies/valuation_fcff_input_candidate_v1.json",
+  "policy_filesystem_sha256": "6808be694eaf356fc18957a046b653419f6e425119a4e02fc954ba155b65a2a2",
+  "policy_canonical_hash": "e92d8b0e1c00bd1d9fe862bfe3bcd3ac30e100b11e82bacbb72e10492a68beb1",
+  "loader_version": "1.0.0",
+  "adapter_version": "1.0.0",
+  "valuation_authorization_status": "NOT_AUTHORIZED",
+  "dcf_connection_status": "NOT_IMPLEMENTED",
+  "entities": [
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "productive_normalization_reference": "data/runs/run_20260907_productive_fcff_normalization_v1_with_certification_v2/MSFT/productive_normalized_fcff.json",
+      "productive_normalization_filesystem_sha256": "e75e39548c1c8915519440cafb3b6c0559992aef3095182e1c91e7e20e49eafe",
+      "productive_normalization_canonical_hash": "23efcb762b4cc8a3605dbbde877fdf0729c8d46a19fc1e1095c4e43c18773146",
+      "methodological_certification_reference": "data/runs/run_20260907_phase3a_methodological_certification_v2/MSFT/fcff_methodological_certification.json",
+      "methodological_certification_filesystem_sha256": "df44c61f8923955c9eb39bae39dcff34afc9a832c37ae79b88f25c4e90c148a4",
+      "methodological_certification_canonical_hash": "f201aa4dc2e28a6ba077dbdc1877f2fbfd1e34e2bf70bb34110a8a8fed8b2268"
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "productive_normalization_reference": "data/runs/run_20260907_productive_fcff_normalization_v1_with_certification_v2/MCFT/productive_normalized_fcff.json",
+      "productive_normalization_filesystem_sha256": "6edafea3ea26c4b04643ccf9041316aa139040baa7b55af7cf96f584341c3cc7",
+      "productive_normalization_canonical_hash": "da3edea48831ed803d86f3a607ce6fd713a76a5dd0a0385d120e427920c812e9",
+      "methodological_certification_reference": "data/runs/run_20260907_phase3a_methodological_certification_v2/MCFT/fcff_methodological_certification.json",
+      "methodological_certification_filesystem_sha256": "d9e0124e5a71e1d71a1abedf6643444725441712d8fef9df1775967e11619c96",
+      "methodological_certification_canonical_hash": "fad77c43bb80b52f82f14a2881fb075f655c68cbd73e48b423cfdfb322a9d009"
+    }
+  ],
+  "artifact_content_hash": "6cf870c2f98a386925503b589cf49afad26455723883f1c7f77217de1b5a8d5a"
+}
