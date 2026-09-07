@@ -10,6 +10,7 @@ from src.engine.contracts.productive_fcff_normalization import (
 )
 from src.engine.contracts.historical_fcff import HistoricalFcffSeries
 from src.engine.contracts.fcff_normalization_assessment import FcffNormalizationMethodAssessment
+from src.engine.contracts.fcff_methodological_certification_v2 import FcffMethodologicalCertificationV2
 from src.engine.security_master import SecurityMaster
 
 
@@ -60,10 +61,14 @@ class ProductiveNormalizationInputLoader:
         expected_phase2c_canonical_hash: Optional[str] = None,
         expected_phase3a_physical_hash: Optional[str] = None,
         expected_phase3a_canonical_hash: Optional[str] = None,
+        source_certification_v2_path: Optional[str] = None,
+        source_certification_v2_run_id: Optional[str] = None,
+        expected_certification_v2_physical_hash: Optional[str] = None,
+        expected_certification_v2_canonical_hash: Optional[str] = None,
     ) -> ProductiveNormalizationValidatedInput:
         """
         Loads and performs strict physical and canonical hash verification,
-        identity reconciliation, and source coherence between Phase 2C and Phase 3A.
+        identity reconciliation, source coherence, and optional certification v2 integration.
         """
         # 1. Reject revoked runs
         self.check_revocation(source_phase2c_run_id)
@@ -147,12 +152,60 @@ class ProductiveNormalizationInputLoader:
                 f"Phase 3A ({p3a_assessment.source_historical_contract_hash})"
             )
 
+        # 10. Optional certification v2 loading and verification
+        cert_v2_obj = None
+        cert_v2_rel = None
+        cert_v2_phys = None
+        cert_v2_canon = None
+        cert_v2_verif_status = None
+
+        if source_certification_v2_path is not None:
+            if source_certification_v2_run_id:
+                self.check_revocation(source_certification_v2_run_id)
+
+            abs_cert_path = (
+                source_certification_v2_path
+                if os.path.isabs(source_certification_v2_path)
+                else os.path.join(self.base_dir, source_certification_v2_path)
+            )
+            if not os.path.exists(abs_cert_path):
+                raise FileNotFoundError(f"ERR_CERTIFICATION_V2_NOT_FOUND: Missing certification at {abs_cert_path}")
+
+            with open(abs_cert_path, "rb") as f:
+                cert_bytes = f.read()
+            cert_v2_phys = hashlib.sha256(cert_bytes).hexdigest()
+
+            if expected_certification_v2_physical_hash is not None:
+                self._validate_hash_format(expected_certification_v2_physical_hash, "expected_certification_v2_physical_hash")
+                if cert_v2_phys != expected_certification_v2_physical_hash:
+                    raise ValueError(
+                        f"ERR_CERTIFICATION_V2_PHYSICAL_HASH_MISMATCH: Computed {cert_v2_phys}, expected {expected_certification_v2_physical_hash}"
+                    )
+
+            cert_v2_obj = FcffMethodologicalCertificationV2(**json.loads(cert_bytes.decode("utf-8")))
+            cert_v2_canon = cert_v2_obj.compute_canonical_content_hash()
+
+            if expected_certification_v2_canonical_hash is not None:
+                self._validate_hash_format(expected_certification_v2_canonical_hash, "expected_certification_v2_canonical_hash")
+                if cert_v2_canon != expected_certification_v2_canonical_hash:
+                    raise ValueError(
+                        f"ERR_CERTIFICATION_V2_CANONICAL_HASH_MISMATCH: Computed {cert_v2_canon}, expected {expected_certification_v2_canonical_hash}"
+                    )
+
+            if cert_v2_obj.ticker != ticker:
+                id_mismatches.append(f"Certification V2 ticker '{cert_v2_obj.ticker}' != expected '{ticker}'")
+            if cert_v2_obj.cik != cik:
+                id_mismatches.append(f"Certification V2 CIK '{cert_v2_obj.cik}' != expected '{cik}'")
+
+            cert_v2_rel = os.path.relpath(abs_cert_path, self.base_dir)
+            cert_v2_verif_status = "VERIFIED"
+
         if id_mismatches:
             reconcil_status = "IDENTITY_MISMATCH"
         else:
             reconcil_status = "EXACT_MATCH"
 
-        # 10. Extract currency from upstream financial contract
+        # 11. Extract currency from upstream financial contract
         currency = "USD"
         up_path = p2c_series.upstream_artifact_reference
         if up_path and os.path.exists(up_path):
@@ -184,4 +237,9 @@ class ProductiveNormalizationInputLoader:
             source_phase3a_run_id=source_phase3a_run_id,
             source_reconciliation_status=reconcil_status,
             policy=policy,
+            methodological_certification_v2=cert_v2_obj,
+            certification_reference=cert_v2_rel,
+            certification_filesystem_sha256=cert_v2_phys,
+            certification_canonical_hash=cert_v2_canon,
+            certification_verification_status=cert_v2_verif_status,
         )

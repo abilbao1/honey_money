@@ -250,6 +250,10 @@ class ProductiveFcffNormalization(BaseModel):
     source_phase3a_assessment_hash: str
     source_phase3a_canonical_hash: str
     source_reconciliation_status: str
+    source_certification_v2_reference: Optional[str] = None
+    source_certification_v2_hash: Optional[str] = None
+    source_certification_v2_canonical_hash: Optional[str] = None
+    certification_status: Optional[str] = None
     valuation_eligibility: str = "NOT_AUTHORIZED"
     dcf_connection: str = "NOT_IMPLEMENTED"
     blocking_reasons: List[str] = Field(default_factory=list)
@@ -411,3 +415,8 @@ class ProductiveNormalizationValidatedInput(BaseModel):
     source_phase3a_run_id: str
     source_reconciliation_status: str
     policy: ProductiveFcffNormalizationPolicy
+    methodological_certification_v2: Optional[Any] = None
+    certification_reference: Optional[str] = None
+    certification_filesystem_sha256: Optional[str] = None
+    certification_canonical_hash: Optional[str] = None
+    certification_verification_status: Optional[str] = None

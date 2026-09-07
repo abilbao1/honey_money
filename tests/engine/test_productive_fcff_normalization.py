@@ -478,3 +478,120 @@ def test_20_phase3a_contract_forbids_adhoc_gate_injection():
     p3a_dict["cycle_coverage_status"] = "FULL_CYCLE"
     with pytest.raises(Exception):
         FcffNormalizationMethodAssessment(**p3a_dict)
+
+
+# -----------------------------------------------------------------------------
+# 21. Phase 3C with Certification v2 executes cleanly
+# -----------------------------------------------------------------------------
+def test_21_phase3c_with_certification_v2_report_parses_cleanly():
+    run_id_v2 = "run_20260907_productive_fcff_normalization_v1_with_certification_v2"
+    rep_path = os.path.join(BASE_DIR, "data", "runs", run_id_v2, "productive_fcff_normalization_report.json")
+    assert os.path.exists(rep_path)
+    with open(rep_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    rep = ProductiveFcffNormalizationReport(**data)
+    assert rep.scope_entities_count == 6
+    assert rep.eligible_productive_methodology_count == 2
+    assert rep.blocked_productive_methodology_count == 4
+    assert rep.authorized_for_valuation_count == 0
+    assert rep.not_authorized_for_valuation_count == 6
+    assert rep.dcf_connection == "NOT_IMPLEMENTED"
+
+
+# -----------------------------------------------------------------------------
+# 22. MSFT is eligible under Certification v2 with median FCFF
+# -----------------------------------------------------------------------------
+def test_22_msft_eligible_with_certification_v2():
+    run_id_v2 = "run_20260907_productive_fcff_normalization_v1_with_certification_v2"
+    msft_path = os.path.join(BASE_DIR, "data", "runs", run_id_v2, "MSFT", "productive_normalized_fcff.json")
+    assert os.path.exists(msft_path)
+    with open(msft_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    res = ProductiveFcffNormalization(**data)
+    assert res.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
+    assert res.normalization_method == NormalizationMethodEnum.HISTORICAL_MEDIAN
+    assert res.normalization_role_assessment.assigned_role == NormalizationRoleEnum.NORMALIZED_FCFF
+    assert res.productive_normalized_fcff is not None
+    assert round(res.productive_normalized_fcff, 2) == 69446219924.79
+    assert res.valuation_eligibility == "NOT_AUTHORIZED"
+    assert res.dcf_connection == "NOT_IMPLEMENTED"
+
+
+# -----------------------------------------------------------------------------
+# 23. MCFT is eligible under Certification v2 with median mid-cycle FCFF
+# -----------------------------------------------------------------------------
+def test_23_mcft_eligible_with_certification_v2():
+    run_id_v2 = "run_20260907_productive_fcff_normalization_v1_with_certification_v2"
+    mcft_path = os.path.join(BASE_DIR, "data", "runs", run_id_v2, "MCFT", "productive_normalized_fcff.json")
+    assert os.path.exists(mcft_path)
+    with open(mcft_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    res = ProductiveFcffNormalization(**data)
+    assert res.methodological_eligibility == MethodologicalEligibilityEnum.ELIGIBLE
+    assert res.normalization_method == NormalizationMethodEnum.HISTORICAL_MEDIAN
+    assert res.normalization_role_assessment.assigned_role == NormalizationRoleEnum.MID_CYCLE_FCFF
+    assert res.productive_normalized_fcff is not None
+    assert round(res.productive_normalized_fcff, 2) == 43328567.80
+    assert res.valuation_eligibility == "NOT_AUTHORIZED"
+    assert res.dcf_connection == "NOT_IMPLEMENTED"
+
+
+# -----------------------------------------------------------------------------
+# 24. MU, AVGO, NVDA, and REPX remain blocked under Certification v2
+# -----------------------------------------------------------------------------
+def test_24_blocked_entities_under_certification_v2():
+    run_id_v2 = "run_20260907_productive_fcff_normalization_v1_with_certification_v2"
+    for ticker in ["MU", "AVGO", "NVDA", "REPX"]:
+        p = os.path.join(BASE_DIR, "data", "runs", run_id_v2, ticker, "productive_normalized_fcff.json")
+        assert os.path.exists(p)
+        with open(p, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        res = ProductiveFcffNormalization(**data)
+        assert res.methodological_eligibility == MethodologicalEligibilityEnum.BLOCKED
+        assert res.productive_normalized_fcff is None
+        assert len(res.blocking_reasons) > 0
+
+
+# -----------------------------------------------------------------------------
+# 25. DCF isolation preserved in Certification v2 run
+# -----------------------------------------------------------------------------
+def test_25_dcf_isolation_in_certification_v2_run():
+    run_id_v2 = "run_20260907_productive_fcff_normalization_v1_with_certification_v2"
+    out_dir = os.path.join(BASE_DIR, "data", "runs", run_id_v2)
+    prohibited_files = [
+        "normalized_fcff.json",
+        "valuation_fcf.json",
+        "dcf_valuation.json",
+        "dcf_input.json",
+    ]
+    for root, dirs, files in os.walk(out_dir):
+        for f in files:
+            assert f not in prohibited_files, f"Prohibited valuation file '{f}' found in {root}!"
+
+
+# -----------------------------------------------------------------------------
+# 26. Historical runs remain unmodified and intact on disk
+# -----------------------------------------------------------------------------
+def test_26_historical_runs_remain_unmodified():
+    # run v1 has revocation
+    v1_rev = os.path.join(BASE_DIR, "data", "runs", "run_20260904_productive_fcff_normalization_v1", "normalization_revocation.json")
+    assert os.path.exists(v1_rev)
+    with open(v1_rev, "r", encoding="utf-8") as f:
+        d_v1 = json.load(f)
+    assert d_v1["status"] == "REVOKED"
+
+    # run v1_corrected has revocation
+    v1_corr_rev = os.path.join(BASE_DIR, "data", "runs", "run_20260904_productive_fcff_normalization_v1_corrected", "normalization_revocation.json")
+    assert os.path.exists(v1_corr_rev)
+    with open(v1_corr_rev, "r", encoding="utf-8") as f:
+        d_corr = json.load(f)
+    assert d_corr["status"] == "REVOKED"
+
+    # run v1_corrected_2 report has 6 blocked entities
+    v1_corr2_rep = os.path.join(BASE_DIR, "data", "runs", "run_20260904_productive_fcff_normalization_v1_corrected_2", "productive_fcff_normalization_report.json")
+    assert os.path.exists(v1_corr2_rep)
+    with open(v1_corr2_rep, "r", encoding="utf-8") as f:
+        d_corr2 = json.load(f)
+    assert d_corr2["blocked_productive_methodology_count"] == 6
+    assert d_corr2["eligible_productive_methodology_count"] == 0
+
