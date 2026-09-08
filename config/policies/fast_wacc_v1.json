@@ -1,0 +1,58 @@
+{
+  "policy_id": "fast_wacc_v1",
+  "version": "1.0.0",
+  "cost_of_equity_formula": "cost_of_equity = risk_free_rate + levered_beta * equity_risk_premium",
+  "cost_of_debt_priority": [
+    "OBSERVED_MARKET_YIELD",
+    "IMPLIED_AVERAGE_DEBT_RATE",
+    "IMPLIED_ENDING_DEBT_RATE_PROVISIONAL"
+  ],
+  "tax_rate_priority": [
+    "MARGINAL_CERTIFIED",
+    "STATUTORY_VERIFIED",
+    "REPORTED_EFFECTIVE_PROVISIONAL"
+  ],
+  "capital_weight_priority": [
+    "MARKET_VALUE_OF_DEBT",
+    "BOOK_DEBT_PROXY"
+  ],
+  "plausibility_ranges": {
+    "risk_free_rate": [
+      0.0,
+      0.15
+    ],
+    "equity_risk_premium": [
+      0.0001,
+      0.15
+    ],
+    "levered_beta": [
+      0.0001,
+      5.0
+    ],
+    "cost_of_equity": [
+      0.0001,
+      0.4
+    ],
+    "pre_tax_cost_of_debt": [
+      0.0,
+      0.3
+    ],
+    "marginal_tax_rate": [
+      0.0,
+      0.5
+    ]
+  },
+  "allowed_provisional_methods": [
+    "BOOK_DEBT_PROXY",
+    "REPORTED_EFFECTIVE_PROVISIONAL",
+    "IMPLIED_ENDING_DEBT_RATE_PROVISIONAL",
+    "TRACEABLE_PROVISIONAL_MACRO"
+  ],
+  "maximum_market_data_age_days": 365,
+  "maximum_balance_sheet_age_days": 540,
+  "allow_currency_conversion": false,
+  "allow_manual_override": false,
+  "valuation_authorization_status": "NOT_AUTHORIZED",
+  "dcf_connection_status": "NOT_IMPLEMENTED",
+  "artifact_content_hash": "3bfe4d470c0a5c917b866786ea62a8cc57569dff5a114f2db732d39992306884"
+}
