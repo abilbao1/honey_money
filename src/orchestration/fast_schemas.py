@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional
+from enum import Enum
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field, model_validator
 
 class EconomicMoatSignal(BaseModel):
     signal: str
@@ -117,3 +118,69 @@ class SynthesizerFastSchema(BaseModel):
     summary_markdown: str
     warnings: List[str]
     decision_eligibility: str = Field(default="NOT_AUTHORIZED")
+
+
+# ----------------------------------------------------
+# FAST QUALITATIVE ASSESSOR SCHEMAS
+# ----------------------------------------------------
+
+class AssessmentDirectionEnum(str, Enum):
+    QUALITY = "QUALITY"
+    RISK = "RISK"
+
+
+class AssessmentValueEnum(str, Enum):
+    VERY_STRONG = "VERY_STRONG"
+    STRONG = "STRONG"
+    MODERATE = "MODERATE"
+    WEAK = "WEAK"
+    VERY_WEAK = "VERY_WEAK"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+
+
+class AssessmentConfidenceEnum(str, Enum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+    INSUFFICIENT = "INSUFFICIENT"
+
+
+class AssessmentItemStatusEnum(str, Enum):
+    COMPLETED = "COMPLETED"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+    CONFLICTING_EVIDENCE = "CONFLICTING_EVIDENCE"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    INVALID_INPUT = "INVALID_INPUT"
+
+
+class FastQualitativeAssessmentItem(BaseModel):
+    component: str
+    assessment_direction: AssessmentDirectionEnum
+    value: AssessmentValueEnum
+    confidence: AssessmentConfidenceEnum
+    evidence_ids: List[str] = Field(default_factory=list)
+    justification: str
+    limitations: Optional[str] = None
+    status: AssessmentItemStatusEnum = AssessmentItemStatusEnum.COMPLETED
+
+    @model_validator(mode="after")
+    def validate_evidence_and_status(self):
+        if self.value != AssessmentValueEnum.INSUFFICIENT_EVIDENCE and self.status == AssessmentItemStatusEnum.COMPLETED:
+            if not self.evidence_ids:
+                raise ValueError(f"evidence_ids must not be empty for non-insufficient value '{self.value}'")
+        if self.value == AssessmentValueEnum.INSUFFICIENT_EVIDENCE and self.status == AssessmentItemStatusEnum.COMPLETED:
+            self.status = AssessmentItemStatusEnum.INSUFFICIENT_EVIDENCE
+        return self
+
+
+class FastQualitativeAssessmentBundle(BaseModel):
+    ticker: str
+    cik: str
+    strategy: str
+    assessment_status: str  # COMPLETED, INSUFFICIENT_DATA, PARTIAL
+    assessments: List[FastQualitativeAssessmentItem] = Field(default_factory=list)
+    unresolved_assessments: List[str] = Field(default_factory=list)
+    evidence_coverage: Optional[float] = None
+    generated_at: str
+    decision_eligibility: str = Field(default="NOT_AUTHORIZED")
+

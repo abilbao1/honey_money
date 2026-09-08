@@ -39,9 +39,18 @@ from src.engine.loaders.fast_scoring_loader import FastScoringLoader
 from src.engine.scoring.fast_scoring_engine import FastScoringEngine
 
 
-def run_fast_scoring_v1(manifest_filename: str = "fast_scoring_v1_corrected_manifest.json"):
+def run_fast_scoring_v1(manifest_filename: str = None, manifest_path: str = None):
     base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    manifest_path = os.path.join(base_dir, "data", "manifests", manifest_filename)
+    if manifest_path is not None:
+        if not os.path.isabs(manifest_path):
+            manifest_path = os.path.join(base_dir, manifest_path)
+    elif manifest_filename is not None:
+        if os.path.isabs(manifest_filename) or os.path.sep in manifest_filename:
+            manifest_path = manifest_filename
+        else:
+            manifest_path = os.path.join(base_dir, "data", "manifests", manifest_filename)
+    else:
+        manifest_path = os.path.join(base_dir, "data", "manifests", "fast_scoring_v1_corrected_manifest.json")
 
     print(f"Loading manifest from: {manifest_path}")
     with open(manifest_path, "r", encoding="utf-8") as f:
@@ -149,4 +158,8 @@ def run_fast_scoring_v1(manifest_filename: str = "fast_scoring_v1_corrected_mani
 
 
 if __name__ == "__main__":
-    run_fast_scoring_v1()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run Fast Scoring v1")
+    parser.add_argument("--manifest", default=None, help="Path or filename of manifest JSON")
+    args = parser.parse_args()
+    run_fast_scoring_v1(manifest_path=args.manifest)

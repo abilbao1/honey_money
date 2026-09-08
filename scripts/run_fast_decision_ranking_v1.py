@@ -31,9 +31,22 @@ from src.engine.loaders.fast_decision_ranking_loader import FastDecisionRankingL
 from src.engine.decision.fast_decision_ranking_engine import FastDecisionRankingEngine
 
 
-def run_fast_decision_ranking_v1(manifest_filename: str = "fast_decision_ranking_v1_manifest.json"):
+def run_fast_decision_ranking_v1(manifest_filename: str = None, manifest_path: str = None):
     base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    manifest_rel_path = os.path.join("data", "manifests", manifest_filename)
+    if manifest_path is not None:
+        if os.path.isabs(manifest_path):
+            manifest_rel_path = os.path.relpath(manifest_path, base_dir)
+        else:
+            manifest_rel_path = manifest_path
+    elif manifest_filename is not None:
+        if os.path.isabs(manifest_filename):
+            manifest_rel_path = os.path.relpath(manifest_filename, base_dir)
+        elif os.path.sep in manifest_filename:
+            manifest_rel_path = manifest_filename
+        else:
+            manifest_rel_path = os.path.join("data", "manifests", manifest_filename)
+    else:
+        manifest_rel_path = os.path.join("data", "manifests", "fast_decision_ranking_v1_manifest.json")
 
     print(f"Loading and validating run via manifest: {manifest_rel_path}")
     loader = FastDecisionRankingLoader(base_dir)
@@ -89,4 +102,8 @@ def run_fast_decision_ranking_v1(manifest_filename: str = "fast_decision_ranking
 
 
 if __name__ == "__main__":
-    run_fast_decision_ranking_v1()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run Fast Decision Ranking v1")
+    parser.add_argument("--manifest", default=None, help="Path or filename of manifest JSON")
+    args = parser.parse_args()
+    run_fast_decision_ranking_v1(manifest_path=args.manifest)

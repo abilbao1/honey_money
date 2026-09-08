@@ -22,10 +22,14 @@ from src.engine.auditors.productive_fcff_normalizer import (
 )
 
 
-def run():
-    manifest_path = os.path.join(
-        base_dir, "data", "manifests", "productive_fcff_normalization_v1_with_certification_v2_manifest.json"
-    )
+def run(manifest_path: str = None):
+    if manifest_path is None:
+        manifest_path = os.path.join(
+            base_dir, "data", "manifests", "productive_fcff_normalization_v1_with_certification_v2_manifest.json"
+        )
+    elif not os.path.isabs(manifest_path):
+        manifest_path = os.path.join(base_dir, manifest_path)
+
     if not os.path.exists(manifest_path):
         raise FileNotFoundError(f"ERR_MANIFEST_NOT_FOUND: {manifest_path}")
 
@@ -126,4 +130,8 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run Productive FCFF Normalization v1 with Certification v2")
+    parser.add_argument("--manifest", default=None, help="Path to manifest JSON")
+    args = parser.parse_args()
+    run(manifest_path=args.manifest)

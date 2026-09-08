@@ -328,6 +328,9 @@ class FastScoringManifestEntity(BaseModel):
     qualitative_assessment_reference: Optional[str] = None
     qualitative_assessment_filesystem_sha256: Optional[str] = None
     qualitative_assessment_canonical_hash: Optional[str] = None
+    fast_metric_pack_reference: Optional[str] = None
+    fast_metric_pack_filesystem_sha256: Optional[str] = None
+    fast_metric_pack_canonical_hash: Optional[str] = None
 
 
 class FastScoringManifest(BaseModel):

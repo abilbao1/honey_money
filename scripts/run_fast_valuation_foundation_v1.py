@@ -30,10 +30,13 @@ from src.engine.loaders.fast_valuation_foundation_loader import FastValuationFou
 from src.engine.adapters.fast_valuation_foundation_adapter import FastValuationFoundationAdapter
 
 
-def main():
+def main(manifest_path: str = None):
     print("=== Running Fast Valuation Foundation Layer v1 (Block 1) ===")
 
-    manifest_path = os.path.join(BASE_DIR, "data", "manifests", "fast_valuation_foundation_v1_manifest.json")
+    if manifest_path is None:
+        manifest_path = os.path.join(BASE_DIR, "data", "manifests", "fast_valuation_foundation_v1_manifest.json")
+    elif not os.path.isabs(manifest_path):
+        manifest_path = os.path.join(BASE_DIR, manifest_path)
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest_data = json.load(f)
     manifest = FastValuationFoundationManifest(**manifest_data)
@@ -147,4 +150,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run Fast Valuation Foundation v1")
+    parser.add_argument("--manifest", default=None, help="Path to manifest JSON")
+    args = parser.parse_args()
+    main(manifest_path=args.manifest)

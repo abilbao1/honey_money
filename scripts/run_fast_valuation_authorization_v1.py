@@ -39,9 +39,12 @@ from src.engine.loaders.fast_valuation_loader import FastValuationLoader
 from src.engine.adapters.fast_valuation_adapter import FastValuationAdapter
 
 
-def run_fast_valuation_authorization_v1():
+def run_fast_valuation_authorization_v1(manifest_path: str = None):
     base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    manifest_path = os.path.join(base_dir, "data", "manifests", "fast_valuation_authorization_v1_manifest.json")
+    if manifest_path is None:
+        manifest_path = os.path.join(base_dir, "data", "manifests", "fast_valuation_authorization_v1_manifest.json")
+    elif not os.path.isabs(manifest_path):
+        manifest_path = os.path.join(base_dir, manifest_path)
 
     print(f"Loading manifest from: {manifest_path}")
     with open(manifest_path, "r", encoding="utf-8") as f:
@@ -160,4 +163,8 @@ def run_fast_valuation_authorization_v1():
 
 
 if __name__ == "__main__":
-    run_fast_valuation_authorization_v1()
+    import argparse
+    parser = argparse.ArgumentParser(description="Run Fast Valuation Authorization v1")
+    parser.add_argument("--manifest", default=None, help="Path to manifest JSON")
+    args = parser.parse_args()
+    run_fast_valuation_authorization_v1(manifest_path=args.manifest)

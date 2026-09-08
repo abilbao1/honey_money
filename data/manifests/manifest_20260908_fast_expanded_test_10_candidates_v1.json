@@ -1,0 +1,102 @@
+{
+  "manifest_id": "manifest_20260908_fast_expanded_test_10_candidates_v1",
+  "version": "1.0.0",
+  "source_candidate_run_id": "run_20260908_canonical_screening_v1",
+  "source_candidate_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json",
+  "source_candidate_filesystem_sha256": "c874710aa23b25255071d85835d9c26861ee4df7a1821bd8311cd9c9e2814af4",
+  "source_candidate_canonical_hash": "36ed3a602dceda1b397424517f8dcccc5f13330437d4785eaf6d66b8aa70af66",
+  "selection_method": "FIRST_10_IN_CANONICAL_CANDIDATE_ORDER",
+  "selected_candidates": [
+    {
+      "candidate_position": 1,
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "legal_name": "NVIDIA CORP",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 2,
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_name": "MICROSOFT CORP",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 3,
+      "ticker": "ISRG",
+      "cik": "0001035267",
+      "legal_name": "INTUITIVE SURGICAL INC",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 4,
+      "ticker": "FTNT",
+      "cik": "0001262039",
+      "legal_name": "Fortinet, Inc.",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 5,
+      "ticker": "APP",
+      "cik": "0001751008",
+      "legal_name": "AppLovin Corp",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 6,
+      "ticker": "MELI",
+      "cik": "0001099590",
+      "legal_name": "MERCADOLIBRE INC",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 7,
+      "ticker": "TDG",
+      "cik": "0001260221",
+      "legal_name": "TransDigm Group INC",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 8,
+      "ticker": "MPWR",
+      "cik": "0001280452",
+      "legal_name": "MONOLITHIC POWER SYSTEMS, INC.",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 9,
+      "ticker": "ADSK",
+      "cik": "0000769397",
+      "legal_name": "Autodesk, Inc.",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    },
+    {
+      "candidate_position": 10,
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "legal_name": "Monster Beverage Corp",
+      "candidate_status": "SELECTED",
+      "source_reference": "..\\investment_os\\outputs\\canonical_candidates_mid_large_v1.json"
+    }
+  ],
+  "pipeline_baseline_commit": "43b531f",
+  "pipeline_baseline_tag": "federales-baseline-2026-09-08.decision-ranking-v1",
+  "strategy": "MID_LARGE_CAP_V1",
+  "agents_enabled": [
+    "context_fast",
+    "synthesizer_fast"
+  ],
+  "output_run_id": "run_20260908_fast_expanded_test_10_candidates_v1",
+  "data_cutoff": "2026-09-08",
+  "started_at": "2026-09-08T15:01:51.363970+00:00",
+  "artifact_content_hash": "87842f95bacb1c8d60c7c63c0078a14a06a2675704a5c48a6953329bc23e5b26"
+}

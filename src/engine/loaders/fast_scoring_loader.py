@@ -47,6 +47,7 @@ class FastScoringEntityInput(BaseModel):
     financial_series: HistoricalFinancialSeriesInput
     fast_projection_assessment: FastProjectionTerminalAssessment
     qualitative_assessments: Dict[str, FastQualitativeAssessment] = Field(default_factory=dict)
+    fast_metric_pack: Optional[Dict[str, Any]] = None
     source_references: Dict[str, str] = Field(default_factory=dict)
     source_hashes: Dict[str, str] = Field(default_factory=dict)
 
@@ -156,8 +157,35 @@ class FastScoringLoader:
             qual_path = self._resolve_path(entity_manifest.qualitative_assessment_reference)
             with open(qual_path, "r", encoding="utf-8") as f:
                 qual_data = json.load(f)
-            for k, v in qual_data.get("assessments", {}).items():
-                qualitative_map[k] = FastQualitativeAssessment(**v)
+            assessments_raw = qual_data.get("assessments", {})
+            if isinstance(assessments_raw, list):
+                for it in assessments_raw:
+                    comp = it.get("component")
+                    if comp:
+                        qualitative_map[comp] = FastQualitativeAssessment(
+                            value=it["value"],
+                            confidence=it["confidence"],
+                            evidence_ids=it.get("evidence_ids", []),
+                            justification=it.get("justification", ""),
+                        )
+            elif isinstance(assessments_raw, dict):
+                for k, v in assessments_raw.items():
+                    qualitative_map[k] = FastQualitativeAssessment(**v)
+
+        # 7. Optional Fast Metric Pack (Investment OS)
+        fmp_data = None
+        if entity_manifest.fast_metric_pack_reference:
+            fmp_path = self._resolve_path(entity_manifest.fast_metric_pack_reference)
+            if os.path.exists(fmp_path):
+                with open(fmp_path, "rb") as f:
+                    actual_fmp_sha = hashlib.sha256(f.read()).hexdigest()
+                if entity_manifest.fast_metric_pack_filesystem_sha256 and actual_fmp_sha != entity_manifest.fast_metric_pack_filesystem_sha256:
+                    raise ValueError(
+                        f"Filesystem hash mismatch for fast_metric_pack {entity_manifest.fast_metric_pack_reference}: "
+                        f"actual {actual_fmp_sha} != expected {entity_manifest.fast_metric_pack_filesystem_sha256}"
+                    )
+                with open(fmp_path, "r", encoding="utf-8") as f:
+                    fmp_data = json.load(f)
 
         source_refs = {
             "fast_valuation_assessment": entity_manifest.fast_valuation_assessment_reference,
@@ -166,6 +194,8 @@ class FastScoringLoader:
             "upstream_financial_series": entity_manifest.upstream_financial_series_reference,
             "fast_projection_assessment": entity_manifest.fast_projection_reference,
         }
+        if entity_manifest.fast_metric_pack_reference:
+            source_refs["fast_metric_pack"] = entity_manifest.fast_metric_pack_reference
 
         source_hashes = {
             "fast_valuation_assessment": entity_manifest.fast_valuation_assessment_canonical_hash,
@@ -174,6 +204,8 @@ class FastScoringLoader:
             "upstream_financial_series": entity_manifest.upstream_financial_series_canonical_hash,
             "fast_projection_assessment": entity_manifest.fast_projection_canonical_hash,
         }
+        if entity_manifest.fast_metric_pack_canonical_hash:
+            source_hashes["fast_metric_pack"] = entity_manifest.fast_metric_pack_canonical_hash
 
         return FastScoringEntityInput(
             ticker=ticker,
@@ -186,6 +218,7 @@ class FastScoringLoader:
             financial_series=up_fin,
             fast_projection_assessment=proj,
             qualitative_assessments=qualitative_map,
+            fast_metric_pack=fmp_data,
             source_references=source_refs,
             source_hashes=source_hashes,
         )
