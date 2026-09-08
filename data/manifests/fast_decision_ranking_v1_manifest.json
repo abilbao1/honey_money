@@ -1,0 +1,34 @@
+{
+  "manifest_id": "fast_decision_ranking_v1_manifest",
+  "version": "1.0.0",
+  "strategy": "MID_LARGE_CAP_V1",
+  "output_run_id": "run_20260908_fast_decision_ranking_v1",
+  "source_scoring_run_id": "run_20260908_fast_scoring_v1_corrected",
+  "source_scoring_report_reference": "data/runs/run_20260908_fast_scoring_v1_corrected/fast_scoring_report.json",
+  "source_scoring_report_filesystem_sha256": "66df0f090366a03b91ca9ef96e3ae6ee1f0f0c9bf0f447222fa609bc925ff3af",
+  "source_scoring_report_canonical_hash": "a7789485720bf55270155ce3844ff71ec4f09d4419a2694c9a21598b1d890bf0",
+  "policy_reference": "config/policies/fast_decision_ranking_v1.json",
+  "policy_filesystem_sha256": "7fc32d98b92b68400bfa860581aa493d3b5bc28d719cc1a8d71c6eaf5dbfbe7f",
+  "policy_canonical_hash": "a9292b333471337fb1141fb0a1593dc938e1d08b1921410939759dcb53d20f6e",
+  "entities": [
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_name": "MICROSOFT CORP",
+      "strategy_classification": "MID_LARGE_CAP_V1",
+      "scoring_assessment_reference": "data/runs/run_20260908_fast_scoring_v1_corrected/MSFT/fast_scoring_assessment.json",
+      "scoring_assessment_filesystem_sha256": "2492b7b6359cf29dc60fac929f9cb5b876c2bf2392d58424634775389610910a",
+      "scoring_assessment_canonical_hash": "153128eccae1c6304a20990ef58e685b534bb8fb0a467befcb1063798eb5e148"
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "legal_name": "MasterCraft Boat Holdings, Inc.",
+      "strategy_classification": "MID_LARGE_CAP_V1",
+      "scoring_assessment_reference": "data/runs/run_20260908_fast_scoring_v1_corrected/MCFT/fast_scoring_assessment.json",
+      "scoring_assessment_filesystem_sha256": "1c8f8d24b34807f4bace2b018ab1cdbd89c39a65146fa95689652b04f97bc32e",
+      "scoring_assessment_canonical_hash": "54622a34bfe12b27b723efcbb682de874b19236baae43e6050719e64f7139355"
+    }
+  ],
+  "artifact_content_hash": "e557b4a322cea178e5a6db410a3345141cca5580ed7db5ba741872938749e20a"
+}
