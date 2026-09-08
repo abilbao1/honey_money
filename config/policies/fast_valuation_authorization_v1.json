@@ -1,0 +1,73 @@
+{
+  "policy_id": "fast_valuation_authorization_v1",
+  "version": "1.0.0",
+  "accepted_upstream_statuses": [
+    "PROVISIONAL",
+    "VALID",
+    "FAST_VALUATION_BASE_AUTHORIZED"
+  ],
+  "enterprise_to_equity_formula": "enterprise_value - total_debt + cash_and_cash_equivalents + eligible_short_term_investments - minority_interest - preferred_equity + eligible_non_operating_assets",
+  "share_count_priority": [
+    "DILUTED_SHARES_OUTSTANDING",
+    "BASIC_SHARES_PROVISIONAL"
+  ],
+  "valuation_status_rules": [
+    {
+      "target_status": "VALIDATED",
+      "requirements": [
+        "All components VALID, bridge READY, zero provisional inputs, zero blocking reasons"
+      ]
+    },
+    {
+      "target_status": "PROVISIONAL",
+      "requirements": [
+        "EV, net debt, and diluted shares available, ordered scenarios, no invalidating issues"
+      ]
+    },
+    {
+      "target_status": "INSUFFICIENT_DATA",
+      "requirements": [
+        "Missing EV, net debt, diluted shares, or WACC"
+      ]
+    },
+    {
+      "target_status": "INVALID",
+      "requirements": [
+        "Divergent hashes, identity mismatch, currency mismatch, ordering violation, or revoked run"
+      ]
+    }
+  ],
+  "fast_consumption_rules": [
+    {
+      "valuation_status": "VALIDATED",
+      "fast_consumption_eligibility": "FAST_ANALYSIS_AUTHORIZED"
+    },
+    {
+      "valuation_status": "PROVISIONAL",
+      "fast_consumption_eligibility": "FAST_ANALYSIS_PROVISIONAL"
+    },
+    {
+      "valuation_status": "INSUFFICIENT_DATA",
+      "fast_consumption_eligibility": "NOT_AUTHORIZED"
+    },
+    {
+      "valuation_status": "INVALID",
+      "fast_consumption_eligibility": "NOT_AUTHORIZED"
+    }
+  ],
+  "market_comparison_rules": {
+    "formula": "equity_value_per_share / market_price - 1.0",
+    "accepted_market_price_statuses": [
+      "AVAILABLE_VERIFIED",
+      "AVAILABLE_PROVISIONAL"
+    ],
+    "required_currency": "USD"
+  },
+  "maximum_market_price_age_days": 365,
+  "allow_scenario_probabilities": false,
+  "allow_expected_value_calculation": false,
+  "allow_currency_conversion": false,
+  "allow_manual_override": false,
+  "investment_decision_authorization": "NOT_AUTHORIZED",
+  "artifact_content_hash": "97f2f5f57b5463b47879f9066ad3ba4197020a4985826f1a5beb372bcdc878c9"
+}
