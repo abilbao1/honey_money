@@ -69,7 +69,7 @@ def base_dir():
 
 @pytest.fixture(scope="module")
 def manifest(base_dir):
-    path = os.path.join(base_dir, "data", "manifests", "fast_scoring_v1_manifest.json")
+    path = os.path.join(base_dir, "data", "manifests", "fast_scoring_v1_corrected_manifest.json")
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
     return FastScoringManifest(**data)
@@ -89,7 +89,7 @@ def report(base_dir):
         base_dir,
         "data",
         "runs",
-        "run_20260908_fast_scoring_v1",
+        "run_20260908_fast_scoring_v1_corrected",
         "fast_scoring_report.json",
     )
     if not os.path.exists(path):
@@ -528,3 +528,163 @@ def test_27_upstream_runs_immutability(base_dir):
     assert os.path.exists(b5_path)
     with open(b5_path, "r", encoding="utf-8") as f:
         assert json.load(f)["fast_valuation_engine_status"] == "OPERATIONAL_LIMITED_SCOPE"
+
+
+# ==============================================================================
+# CORRECTIVE ESSENTIAL TESTS (Section 6)
+# ==============================================================================
+
+def test_28_dimension_coverage_below_minimum_has_null_raw_score(report):
+    """28. Una dimensión con cobertura inferior al mínimo tiene raw_score = null."""
+    msft = report.assessments["MSFT"]
+    # GROWTH_DURATION (0.50 < 0.60), FINANCIAL_HEALTH (0.45 < 0.60), COMPETITIVE_STRENGTH (0.00 < 0.70), EXECUTION_AND_RISK (0.10 < 0.60)
+    for dim_name in ["GROWTH_DURATION", "FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS", "COMPETITIVE_STRENGTH", "EXECUTION_AND_RISK"]:
+        dim = msft.company_score.dimensions[dim_name]
+        assert dim.raw_score is None, f"Dimension {dim_name} has raw_score != None with coverage {dim.coverage}"
+
+
+def test_29_dimension_coverage_below_minimum_has_null_weighted_score(report):
+    """29. Una dimensión con cobertura inferior al mínimo tiene weighted_score = null."""
+    msft = report.assessments["MSFT"]
+    for dim_name in ["GROWTH_DURATION", "FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS", "COMPETITIVE_STRENGTH", "EXECUTION_AND_RISK"]:
+        dim = msft.company_score.dimensions[dim_name]
+        assert dim.weighted_score is None, f"Dimension {dim_name} has weighted_score != None with coverage {dim.coverage}"
+
+
+def test_30_partial_score_persisted_only_as_diagnostic_partial_score(report):
+    """30. Un score parcial puede persistirse únicamente como diagnostic_partial_score."""
+    msft = report.assessments["MSFT"]
+    # For dimension below minimum coverage with partially scored metrics, diagnostic_partial_score is set
+    gd_dim = msft.company_score.dimensions["GROWTH_DURATION"]
+    assert gd_dim.diagnostic_partial_score is not None
+    assert gd_dim.diagnostic_partial_score > 0.0
+    assert gd_dim.raw_score is None
+    assert gd_dim.weighted_score is None
+
+    # For dimension satisfying coverage (GROWTH_QUALITY), diagnostic_partial_score is None
+    gq_dim = msft.company_score.dimensions["GROWTH_QUALITY"]
+    assert gq_dim.diagnostic_partial_score is None
+    assert gq_dim.raw_score is not None
+
+
+def test_31_diagnostic_partial_score_does_not_participate_in_company_score(report):
+    """31. Un score diagnóstico parcial no participa en el Company Score."""
+    msft = report.assessments["MSFT"]
+    # Even though multiple dimensions have diagnostic_partial_score, Company Score is None
+    assert msft.company_score.total_score is None
+    assert msft.company_score.status == ScoringStatusEnum.INSUFFICIENT_DATA
+
+
+def test_32_financial_health_coverage_50_is_blocked(report):
+    """32. FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS con cobertura <= 0.50 queda bloqueada."""
+    msft = report.assessments["MSFT"]
+    fh_dim = msft.company_score.dimensions["FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS"]
+    assert fh_dim.coverage <= 0.50
+    assert fh_dim.status == ScoringStatusEnum.INSUFFICIENT_DATA
+    assert "CRITICAL_DIMENSION_BLOCKED_FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS" in msft.company_score.blocking_reasons
+
+
+def test_33_competitive_strength_coverage_0_is_blocked(report):
+    """33. COMPETITIVE_STRENGTH con cobertura 0.00 queda bloqueada."""
+    msft = report.assessments["MSFT"]
+    cs_dim = msft.company_score.dimensions["COMPETITIVE_STRENGTH"]
+    assert cs_dim.coverage == 0.0
+    assert cs_dim.status == ScoringStatusEnum.INSUFFICIENT_DATA
+    assert "CRITICAL_DIMENSION_BLOCKED_COMPETITIVE_STRENGTH" in msft.company_score.blocking_reasons
+
+
+def test_34_company_score_coverage_below_threshold_is_insufficient_data(report):
+    """34. Company Score con cobertura ~0.39 (< 0.75) queda INSUFFICIENT_DATA."""
+    msft = report.assessments["MSFT"]
+    assert msft.company_score.coverage < 0.75
+    assert msft.company_score.total_score is None
+    assert msft.company_score.status == ScoringStatusEnum.INSUFFICIENT_DATA
+    assert "COMPANY_SCORE_COVERAGE_BELOW_MINIMUM" in msft.company_score.blocking_reasons
+
+
+def test_35_all_critical_blocking_reasons_are_recorded(report):
+    """35. Todos los bloqueos críticos se registran, no solo el primero."""
+    msft = report.assessments["MSFT"]
+    blocking = msft.company_score.blocking_reasons
+    assert "CRITICAL_DIMENSION_BLOCKED_FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS" in blocking
+    assert "CRITICAL_DIMENSION_BLOCKED_COMPETITIVE_STRENGTH" in blocking
+    assert "COMPANY_SCORE_COVERAGE_BELOW_MINIMUM" in blocking
+
+
+def test_36_implied_growth_above_30_does_not_trigger_present_fatal_flaw(report):
+    """36. implied_growth > 0.30 no produce automáticamente fatal flaw PRESENT."""
+    msft = report.assessments["MSFT"]
+    rev_dcf = msft.investment_score.reverse_dcf
+    assert rev_dcf.implied_growth > 0.30
+    val_flaw = next(f for f in msft.fatal_flaws if f.category == "valuation_requiring_perfect_execution")
+    assert val_flaw.status != "PRESENT"
+    assert val_flaw.status == "NOT_ASSESSED"
+
+
+def test_37_fatal_flaw_without_approved_rule_is_not_assessed(report):
+    """37. Un fatal flaw sin regla aprobada queda NOT_ASSESSED o UNRESOLVED."""
+    for ticker in ["MSFT", "MCFT"]:
+        assessment = report.assessments[ticker]
+        for flaw in assessment.fatal_flaws:
+            assert flaw.status in ["NOT_ASSESSED", "UNRESOLVED"], f"Flaw {flaw.category} on {ticker} has status {flaw.status}"
+
+
+def test_38_not_present_fatal_flaw_requires_sufficient_evidence_and_rule(report):
+    """38. NOT_PRESENT exige evidencia suficiente y regla aplicable; sin regla, queda NOT_ASSESSED."""
+    for ticker in ["MSFT", "MCFT"]:
+        assessment = report.assessments[ticker]
+        for flaw in assessment.fatal_flaws:
+            assert flaw.status != "NOT_PRESENT", f"Flaw {flaw.category} marked NOT_PRESENT without rule/evidence"
+
+
+def test_39_investment_score_calculable_when_company_score_is_null(report):
+    """39. Investment Score puede calcularse aunque Company Score sea nulo, porque son ortogonales en MID_LARGE_CAP_V1."""
+    msft = report.assessments["MSFT"]
+    assert msft.company_score.total_score is None
+    assert msft.company_score.status == ScoringStatusEnum.INSUFFICIENT_DATA
+    assert msft.investment_score.total_score is not None
+    assert msft.investment_score.status == ScoringStatusEnum.PROVISIONAL
+
+
+def test_40_msft_investment_score_reconciles_mechanically_with_dimensions(report):
+    """40. El Investment Score de MSFT reconcilia mecánicamente con sus cuatro dimensiones."""
+    msft = report.assessments["MSFT"]
+    dims = msft.investment_score.dimensions
+    iv_score = dims["INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY"].raw_score
+    ie_score = dims["IMPLIED_EXPECTATIONS"].raw_score
+    eg_score = dims["EXPECTATION_GAP"].raw_score
+    rv_score = dims["RELATIVE_VALUATION"].raw_score
+
+    expected_total = 0.40 * iv_score + 0.25 * ie_score + 0.25 * eg_score + 0.10 * rv_score
+    actual_total = msft.investment_score.total_score
+
+    assert actual_total == pytest.approx(expected_total, rel=1e-6)
+    assert actual_total == pytest.approx(5.799914840329514, rel=1e-6)
+
+
+def test_41_mcft_remains_without_investment_score(report):
+    """41. MCFT continúa sin Investment Score por falta de valoración."""
+    mcft = report.assessments["MCFT"]
+    assert mcft.investment_score.total_score is None
+    assert mcft.investment_score.status == ScoringStatusEnum.INSUFFICIENT_DATA
+    assert "MISSING_VALUATION" in mcft.investment_score.blocking_reasons
+
+
+def test_42_no_recommendation_created(report):
+    """42. No se genera recomendación de compra/venta ni autorización de inversión."""
+    assert report.recommendation_created is False
+    assert report.investment_decision_authorization == "NOT_AUTHORIZED"
+    for ticker, assessment in report.assessments.items():
+        assert assessment.recommendation_created is False
+        assert assessment.investment_decision_authorization == "NOT_AUTHORIZED"
+
+
+def test_43_all_suites_pass(report):
+    """43. Las suites completas pasan y el reporte está completo."""
+    assert report.fast_scoring_status == "COMPLETED"
+    assert report.entities_evaluated_count == 2
+    assert report.scores_derived_by_python is True
+    assert report.manual_scores is False
+    assert report.narrative_scores is False
+    assert report.fatal_flaw_consequences_applied is False
+

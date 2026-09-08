@@ -39,9 +39,9 @@ from src.engine.loaders.fast_scoring_loader import FastScoringLoader
 from src.engine.scoring.fast_scoring_engine import FastScoringEngine
 
 
-def run_fast_scoring_v1():
+def run_fast_scoring_v1(manifest_filename: str = "fast_scoring_v1_corrected_manifest.json"):
     base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    manifest_path = os.path.join(base_dir, "data", "manifests", "fast_scoring_v1_manifest.json")
+    manifest_path = os.path.join(base_dir, "data", "manifests", manifest_filename)
 
     print(f"Loading manifest from: {manifest_path}")
     with open(manifest_path, "r", encoding="utf-8") as f:

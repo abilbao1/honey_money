@@ -198,9 +198,15 @@ class FastScoringEngine:
         if cov >= min_coverage:
             raw_dim = sum(m.weighted_score for m in metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         return FastScoreDimension(
             dimension=dimension_name,
@@ -210,6 +216,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else (ConfidenceEnum.MEDIUM if cov >= min_coverage else ConfidenceEnum.INSUFFICIENT),
             limitations=[],
@@ -418,9 +425,15 @@ class FastScoringEngine:
         if cov >= min_cov:
             raw_dim = sum(m.weighted_score for m in gq_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in gq_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.company_score_weights["GROWTH_QUALITY"]
         c_dims["GROWTH_QUALITY"] = FastScoreDimension(
@@ -431,6 +444,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=[] if cov >= 1.0 else ["Partial metrics coverage in growth quality."],
@@ -519,9 +533,15 @@ class FastScoringEngine:
         if cov >= min_cov:
             raw_dim = sum(m.weighted_score for m in gd_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in gd_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.company_score_weights["GROWTH_DURATION"]
         c_dims["GROWTH_DURATION"] = FastScoreDimension(
@@ -532,6 +552,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=[] if cov >= 1.0 else ["Partial metrics coverage in growth duration."],
@@ -700,9 +721,15 @@ class FastScoringEngine:
         if cov >= min_cov:
             raw_dim = sum(m.weighted_score for m in fh_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in fh_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.company_score_weights["FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS"]
         c_dims["FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS"] = FastScoreDimension(
@@ -713,6 +740,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=["Invested capital not reconciled; ROIC and spread excluded."],
@@ -753,9 +781,15 @@ class FastScoringEngine:
         if cov >= cs_min_cov and has_mandatories:
             raw_dim = sum(m.weighted_score for m in cs_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in cs_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.company_score_weights["COMPETITIVE_STRENGTH"]
         c_dims["COMPETITIVE_STRENGTH"] = FastScoreDimension(
@@ -766,6 +800,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=["Qualitative structured assessments required; not substitutable by gross margin."],
@@ -838,9 +873,15 @@ class FastScoringEngine:
         if cov >= min_cov:
             raw_dim = sum(m.weighted_score for m in er_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in er_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.company_score_weights["EXECUTION_AND_RISK"]
         c_dims["EXECUTION_AND_RISK"] = FastScoreDimension(
@@ -851,6 +892,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=[] if cov >= 1.0 else ["Partial metrics coverage in execution and risk."],
@@ -869,11 +911,10 @@ class FastScoringEngine:
             for d in c_crit:
                 if c_dims[d].status == ScoringStatusEnum.INSUFFICIENT_DATA:
                     c_blocking.append(f"CRITICAL_DIMENSION_BLOCKED_{d}")
-            c_score_val = None
-            c_status = ScoringStatusEnum.INSUFFICIENT_DATA
-            c_reweight = False
-        elif c_overall_cov < c_min_tot_cov:
-            c_blocking.append(f"OVERALL_COVERAGE_BELOW_MINIMUM: {c_overall_cov:.2f} < {c_min_tot_cov}")
+        if c_overall_cov < c_min_tot_cov:
+            c_blocking.append("COMPANY_SCORE_COVERAGE_BELOW_MINIMUM")
+
+        if not c_crit_satisfied or c_overall_cov < c_min_tot_cov:
             c_score_val = None
             c_status = ScoringStatusEnum.INSUFFICIENT_DATA
             c_reweight = False
@@ -1040,9 +1081,15 @@ class FastScoringEngine:
         if cov >= iv_min_cov:
             raw_dim = sum(m.weighted_score for m in iv_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in iv_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.investment_score_weights["INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY"]
         inv_dims["INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY"] = FastScoreDimension(
@@ -1053,6 +1100,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=[] if cov >= 1.0 else ["Partial metrics in intrinsic value dimension."],
@@ -1295,9 +1343,15 @@ class FastScoringEngine:
         if cov >= rv_min_cov:
             raw_dim = sum(m.weighted_score for m in rv_metrics.values() if m.weighted_score is not None) / cov
             dim_status = ScoringStatusEnum.PROVISIONAL
+            diag_partial = None
         else:
             raw_dim = None
             dim_status = ScoringStatusEnum.INSUFFICIENT_DATA
+            diag_partial = (
+                sum(m.weighted_score for m in rv_metrics.values() if m.weighted_score is not None) / cov
+                if cov > 0
+                else None
+            )
 
         orig_w = self.policy.investment_score_weights["RELATIVE_VALUATION"]
         inv_dims["RELATIVE_VALUATION"] = FastScoreDimension(
@@ -1308,6 +1362,7 @@ class FastScoringEngine:
             effective_weight=orig_w,
             weighted_score=raw_dim * orig_w if raw_dim is not None else None,
             coverage=cov,
+            diagnostic_partial_score=diag_partial,
             status=dim_status,
             confidence=ConfidenceEnum.HIGH if cov >= 0.8 else ConfidenceEnum.MEDIUM,
             limitations=[
@@ -1324,15 +1379,17 @@ class FastScoringEngine:
         inv_min_tot_cov = self.policy.coverage_rules["investment_score_minimum_coverage"]
         inv_blocking: List[str] = []
 
+        if val_assess.base.equity_value_per_share is None:
+            inv_blocking.append("MISSING_VALUATION")
+
         if not inv_crit_satisfied:
             for d in inv_crit:
                 if inv_dims[d].status == ScoringStatusEnum.INSUFFICIENT_DATA:
                     inv_blocking.append(f"CRITICAL_DIMENSION_BLOCKED_{d}")
-            inv_score_val = None
-            inv_status = ScoringStatusEnum.INSUFFICIENT_DATA
-            inv_reweight = False
-        elif inv_overall_cov < inv_min_tot_cov:
-            inv_blocking.append(f"OVERALL_COVERAGE_BELOW_MINIMUM: {inv_overall_cov:.2f} < {inv_min_tot_cov}")
+        if inv_overall_cov < inv_min_tot_cov:
+            inv_blocking.append("INVESTMENT_SCORE_COVERAGE_BELOW_MINIMUM")
+
+        if not inv_crit_satisfied or inv_overall_cov < inv_min_tot_cov:
             inv_score_val = None
             inv_status = ScoringStatusEnum.INSUFFICIENT_DATA
             inv_reweight = False
@@ -1377,28 +1434,50 @@ class FastScoringEngine:
                 score_family="COMPANY_SCORE",
                 category="persistent_operational_deterioration",
                 status=FatalFlawStatusEnum.NOT_ASSESSED,
-                confidence=ConfidenceEnum.MEDIUM,
+                confidence=ConfidenceEnum.INSUFFICIENT,
                 evidence_ids=[],
-                justification="Not evaluated in Fast Scoring v1 baseline.",
+                justification="No approved automated assessment rule in Fast Scoring v1 baseline.",
                 declared_consequence=FatalFlawConsequenceEnum.COMPONENT_PENALTY,
             ),
             FastFatalFlawAssessment(
                 score_family="COMPANY_SCORE",
                 category="aggregate_growth_without_per_share_growth",
                 status=FatalFlawStatusEnum.NOT_ASSESSED,
-                confidence=ConfidenceEnum.MEDIUM,
+                confidence=ConfidenceEnum.INSUFFICIENT,
                 evidence_ids=[],
-                justification="Not evaluated in Fast Scoring v1 baseline.",
+                justification="No approved automated assessment rule in Fast Scoring v1 baseline.",
                 declared_consequence=FatalFlawConsequenceEnum.COMPONENT_PENALTY,
             ),
             FastFatalFlawAssessment(
                 score_family="INVESTMENT_SCORE",
                 category="valuation_requiring_perfect_execution",
-                status=FatalFlawStatusEnum.PRESENT if (implied_g is not None and implied_g > 0.30) else FatalFlawStatusEnum.NOT_ASSESSED,
-                confidence=ConfidenceEnum.HIGH if implied_g is not None else ConfidenceEnum.INSUFFICIENT,
+                status=FatalFlawStatusEnum.NOT_ASSESSED,
+                confidence=ConfidenceEnum.INSUFFICIENT,
                 evidence_ids=["REVERSE_DCF_G_IMPLIED"] if implied_g is not None else [],
-                justification=f"Market implies {implied_g*100:.2f}% annual FCFF growth" if implied_g is not None else "Valuation unavailable.",
+                justification=(
+                    f"Implied growth {implied_g*100:.2f}% observed via Reverse DCF, but fatal flaw classification rule not approved."
+                    if implied_g is not None
+                    else "Valuation unavailable."
+                ),
                 declared_consequence=FatalFlawConsequenceEnum.SCORE_CAP,
+            ),
+            FastFatalFlawAssessment(
+                score_family="INVESTMENT_SCORE",
+                category="return_driven_mostly_by_multiple_expansion",
+                status=FatalFlawStatusEnum.NOT_ASSESSED,
+                confidence=ConfidenceEnum.INSUFFICIENT,
+                evidence_ids=[],
+                justification="No approved automated assessment rule in Fast Scoring v1 baseline.",
+                declared_consequence=FatalFlawConsequenceEnum.SCORE_CAP,
+            ),
+            FastFatalFlawAssessment(
+                score_family="INVESTMENT_SCORE",
+                category="unresolved_debt_burden",
+                status=FatalFlawStatusEnum.NOT_ASSESSED,
+                confidence=ConfidenceEnum.INSUFFICIENT,
+                evidence_ids=[],
+                justification="No approved automated assessment rule in Fast Scoring v1 baseline.",
+                declared_consequence=FatalFlawConsequenceEnum.REVIEW_REQUIRED,
             ),
         ]
 

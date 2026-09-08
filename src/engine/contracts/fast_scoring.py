@@ -122,6 +122,7 @@ class FastScoreDimension(BaseModel):
     effective_weight: float
     weighted_score: Optional[float] = None
     coverage: float
+    diagnostic_partial_score: Optional[float] = None
     status: ScoringStatusEnum
     confidence: ConfidenceEnum
     scoring_rule_ids: List[str] = Field(default_factory=list)
@@ -248,6 +249,8 @@ class FastScoringReport(BaseModel):
     fatal_flaw_consequences_applied: bool = False
     investment_decision_authorization: str = "NOT_AUTHORIZED"
     recommendation_created: bool = False
+    superseded_reason: Optional[str] = None
+    replacement_run_id: Optional[str] = None
     assessments: Dict[str, FastScoringAssessment] = Field(default_factory=dict)
     artifact_content_hash: Optional[str] = None
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
