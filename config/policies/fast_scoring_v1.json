@@ -1,0 +1,805 @@
+{
+  "policy_id": "fast_scoring_v1",
+  "version": "1.0.0",
+  "strategy": "MID_LARGE_CAP_V1",
+  "qualitative_score_mapping": {
+    "VERY_STRONG": 100.0,
+    "STRONG": 80.0,
+    "MODERATE": 60.0,
+    "WEAK": 35.0,
+    "VERY_WEAK": 10.0,
+    "INSUFFICIENT_EVIDENCE": null
+  },
+  "company_score_dimensions": [
+    "GROWTH_QUALITY",
+    "GROWTH_DURATION",
+    "FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS",
+    "COMPETITIVE_STRENGTH",
+    "EXECUTION_AND_RISK"
+  ],
+  "company_score_weights": {
+    "GROWTH_QUALITY": 0.2,
+    "GROWTH_DURATION": 0.15,
+    "FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS": 0.25,
+    "COMPETITIVE_STRENGTH": 0.3,
+    "EXECUTION_AND_RISK": 0.1
+  },
+  "company_score_critical_dimensions": [
+    "GROWTH_QUALITY",
+    "FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS",
+    "COMPETITIVE_STRENGTH"
+  ],
+  "investment_score_dimensions": [
+    "INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY",
+    "IMPLIED_EXPECTATIONS",
+    "EXPECTATION_GAP",
+    "RELATIVE_VALUATION"
+  ],
+  "investment_score_weights": {
+    "INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY": 0.4,
+    "IMPLIED_EXPECTATIONS": 0.25,
+    "EXPECTATION_GAP": 0.25,
+    "RELATIVE_VALUATION": 0.1
+  },
+  "investment_score_critical_dimensions": [
+    "INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY",
+    "IMPLIED_EXPECTATIONS",
+    "EXPECTATION_GAP"
+  ],
+  "dimension_metric_weights": {
+    "GROWTH_QUALITY": {
+      "revenue_cagr": 0.3,
+      "gross_profit_cagr": 0.25,
+      "revenue_per_diluted_share_cagr": 0.2,
+      "cash_conversion_of_growth": 0.15,
+      "organic_growth_quality": 0.1
+    },
+    "GROWTH_DURATION": {
+      "historical_growth_persistence": 0.3,
+      "recent_growth_trend": 0.2,
+      "addressable_market_runway": 0.2,
+      "competitive_growth_runway": 0.15,
+      "deceleration_risk": 0.1,
+      "cyclical_or_structural_character": 0.05
+    },
+    "FINANCIAL_HEALTH_AND_SHAREHOLDER_ECONOMICS": {
+      "return_on_invested_capital": 0.2,
+      "roic_minus_wacc_spread": 0.15,
+      "cash_conversion": 0.15,
+      "leverage_and_interest_burden": 0.15,
+      "liquidity": 0.1,
+      "dilution": 0.1,
+      "stock_based_compensation": 0.05,
+      "capital_allocation": 0.1
+    },
+    "COMPETITIVE_STRENGTH": {
+      "moat": 0.2,
+      "pricing_power": 0.15,
+      "retention": 0.15,
+      "switching_costs": 0.15,
+      "scale_advantage": 0.1,
+      "cost_advantage": 0.1,
+      "economic_value_capture": 0.1,
+      "competitive_trajectory": 0.05
+    },
+    "EXECUTION_AND_RISK": {
+      "operational_execution": 0.2,
+      "capital_allocation_execution": 0.15,
+      "accounting_risk": 0.15,
+      "customer_or_product_concentration": 0.15,
+      "management_dependency": 0.1,
+      "operating_volatility": 0.1,
+      "structural_risk": 0.1,
+      "unresolved_uncertainties": 0.05
+    },
+    "INTRINSIC_VALUE_AND_MARGIN_OF_SAFETY": {
+      "base_margin_of_safety": 0.4,
+      "bear_expected_upside": 0.2,
+      "base_expected_upside": 0.2,
+      "bull_expected_upside": 0.1,
+      "valuation_sensitivity_resilience": 0.1
+    },
+    "IMPLIED_EXPECTATIONS": {
+      "constant_fcf_growth_equivalent": 1.0
+    },
+    "EXPECTATION_GAP": {
+      "expectation_gap": 1.0
+    },
+    "RELATIVE_VALUATION": {
+      "fcf_yield": 0.4,
+      "p_to_fcf": 0.25,
+      "ev_to_fcff": 0.2,
+      "own_history_percentile": 0.1,
+      "valid_peer_percentile": 0.05
+    }
+  },
+  "dimension_scoring_rules": {
+    "cagr_curve": [
+      [
+        -0.2,
+        0.0
+      ],
+      [
+        -0.1,
+        15.0
+      ],
+      [
+        0.0,
+        40.0
+      ],
+      [
+        0.05,
+        60.0
+      ],
+      [
+        0.1,
+        80.0
+      ],
+      [
+        0.15,
+        95.0
+      ],
+      [
+        0.2,
+        100.0
+      ]
+    ],
+    "cash_conversion_of_growth_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.5,
+        35.0
+      ],
+      [
+        0.8,
+        60.0
+      ],
+      [
+        1.0,
+        80.0
+      ],
+      [
+        1.2,
+        95.0
+      ],
+      [
+        1.5,
+        100.0
+      ]
+    ],
+    "historical_growth_persistence_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.25,
+        20.0
+      ],
+      [
+        0.5,
+        45.0
+      ],
+      [
+        0.75,
+        75.0
+      ],
+      [
+        1.0,
+        100.0
+      ]
+    ],
+    "recent_growth_trend_curve": [
+      [
+        -0.15,
+        0.0
+      ],
+      [
+        -0.1,
+        20.0
+      ],
+      [
+        -0.05,
+        40.0
+      ],
+      [
+        0.0,
+        65.0
+      ],
+      [
+        0.05,
+        85.0
+      ],
+      [
+        0.1,
+        100.0
+      ]
+    ],
+    "roic_curve": [
+      [
+        -0.05,
+        0.0
+      ],
+      [
+        0.0,
+        20.0
+      ],
+      [
+        0.05,
+        45.0
+      ],
+      [
+        0.1,
+        65.0
+      ],
+      [
+        0.15,
+        80.0
+      ],
+      [
+        0.2,
+        90.0
+      ],
+      [
+        0.3,
+        100.0
+      ]
+    ],
+    "roic_wacc_spread_curve": [
+      [
+        -0.1,
+        0.0
+      ],
+      [
+        -0.05,
+        15.0
+      ],
+      [
+        0.0,
+        45.0
+      ],
+      [
+        0.05,
+        70.0
+      ],
+      [
+        0.1,
+        85.0
+      ],
+      [
+        0.15,
+        100.0
+      ]
+    ],
+    "cash_conversion_curve": [
+      [
+        0.4,
+        0.0
+      ],
+      [
+        0.6,
+        30.0
+      ],
+      [
+        0.8,
+        60.0
+      ],
+      [
+        1.0,
+        80.0
+      ],
+      [
+        1.2,
+        95.0
+      ],
+      [
+        1.5,
+        100.0
+      ]
+    ],
+    "net_debt_to_opinc_curve": [
+      [
+        -1.0,
+        100.0
+      ],
+      [
+        0.0,
+        90.0
+      ],
+      [
+        1.0,
+        75.0
+      ],
+      [
+        2.0,
+        55.0
+      ],
+      [
+        3.0,
+        35.0
+      ],
+      [
+        4.0,
+        15.0
+      ],
+      [
+        5.0,
+        0.0
+      ]
+    ],
+    "interest_coverage_curve": [
+      [
+        1.0,
+        0.0
+      ],
+      [
+        1.5,
+        20.0
+      ],
+      [
+        2.0,
+        40.0
+      ],
+      [
+        3.0,
+        60.0
+      ],
+      [
+        5.0,
+        75.0
+      ],
+      [
+        10.0,
+        90.0
+      ],
+      [
+        20.0,
+        100.0
+      ]
+    ],
+    "current_ratio_curve": [
+      [
+        0.5,
+        0.0
+      ],
+      [
+        0.75,
+        25.0
+      ],
+      [
+        1.0,
+        55.0
+      ],
+      [
+        1.25,
+        75.0
+      ],
+      [
+        1.5,
+        90.0
+      ],
+      [
+        2.0,
+        100.0
+      ],
+      [
+        3.0,
+        90.0
+      ],
+      [
+        5.0,
+        70.0
+      ]
+    ],
+    "dilution_curve": [
+      [
+        -0.05,
+        100.0
+      ],
+      [
+        -0.02,
+        95.0
+      ],
+      [
+        0.0,
+        85.0
+      ],
+      [
+        0.01,
+        70.0
+      ],
+      [
+        0.03,
+        40.0
+      ],
+      [
+        0.05,
+        15.0
+      ],
+      [
+        0.1,
+        0.0
+      ]
+    ],
+    "sbc_to_revenue_curve": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        0.02,
+        90.0
+      ],
+      [
+        0.05,
+        70.0
+      ],
+      [
+        0.1,
+        40.0
+      ],
+      [
+        0.15,
+        15.0
+      ],
+      [
+        0.2,
+        0.0
+      ]
+    ],
+    "operating_volatility_curve": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        0.1,
+        90.0
+      ],
+      [
+        0.25,
+        70.0
+      ],
+      [
+        0.5,
+        45.0
+      ],
+      [
+        0.75,
+        20.0
+      ],
+      [
+        1.0,
+        0.0
+      ]
+    ],
+    "margin_of_safety_curve": [
+      [
+        -3.0,
+        0.0
+      ],
+      [
+        -1.0,
+        5.0
+      ],
+      [
+        -0.5,
+        15.0
+      ],
+      [
+        0.0,
+        45.0
+      ],
+      [
+        0.1,
+        60.0
+      ],
+      [
+        0.2,
+        75.0
+      ],
+      [
+        0.3,
+        88.0
+      ],
+      [
+        0.4,
+        96.0
+      ],
+      [
+        0.5,
+        100.0
+      ]
+    ],
+    "expected_upside_curve": [
+      [
+        -0.8,
+        0.0
+      ],
+      [
+        -0.5,
+        10.0
+      ],
+      [
+        -0.3,
+        25.0
+      ],
+      [
+        -0.1,
+        40.0
+      ],
+      [
+        0.0,
+        50.0
+      ],
+      [
+        0.1,
+        60.0
+      ],
+      [
+        0.25,
+        75.0
+      ],
+      [
+        0.5,
+        90.0
+      ],
+      [
+        1.0,
+        100.0
+      ]
+    ],
+    "sensitivity_floor_curve": [
+      [
+        0.4,
+        0.0
+      ],
+      [
+        0.6,
+        30.0
+      ],
+      [
+        0.75,
+        55.0
+      ],
+      [
+        0.9,
+        80.0
+      ],
+      [
+        1.0,
+        100.0
+      ]
+    ],
+    "implied_growth_curve": [
+      [
+        -0.1,
+        100.0
+      ],
+      [
+        0.0,
+        90.0
+      ],
+      [
+        0.05,
+        75.0
+      ],
+      [
+        0.1,
+        55.0
+      ],
+      [
+        0.15,
+        35.0
+      ],
+      [
+        0.2,
+        20.0
+      ],
+      [
+        0.3,
+        5.0
+      ],
+      [
+        0.5,
+        0.0
+      ]
+    ],
+    "expectation_gap_curve": [
+      [
+        -0.15,
+        0.0
+      ],
+      [
+        -0.1,
+        10.0
+      ],
+      [
+        -0.05,
+        25.0
+      ],
+      [
+        0.0,
+        50.0
+      ],
+      [
+        0.03,
+        65.0
+      ],
+      [
+        0.05,
+        80.0
+      ],
+      [
+        0.1,
+        100.0
+      ]
+    ],
+    "fcf_yield_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.01,
+        15.0
+      ],
+      [
+        0.02,
+        30.0
+      ],
+      [
+        0.04,
+        55.0
+      ],
+      [
+        0.06,
+        75.0
+      ],
+      [
+        0.08,
+        90.0
+      ],
+      [
+        0.1,
+        100.0
+      ]
+    ],
+    "p_to_fcf_curve": [
+      [
+        5.0,
+        100.0
+      ],
+      [
+        10.0,
+        90.0
+      ],
+      [
+        15.0,
+        75.0
+      ],
+      [
+        20.0,
+        60.0
+      ],
+      [
+        30.0,
+        35.0
+      ],
+      [
+        40.0,
+        20.0
+      ],
+      [
+        60.0,
+        5.0
+      ],
+      [
+        80.0,
+        0.0
+      ]
+    ],
+    "ev_to_fcff_curve": [
+      [
+        5.0,
+        100.0
+      ],
+      [
+        10.0,
+        90.0
+      ],
+      [
+        15.0,
+        75.0
+      ],
+      [
+        20.0,
+        60.0
+      ],
+      [
+        30.0,
+        35.0
+      ],
+      [
+        40.0,
+        20.0
+      ],
+      [
+        60.0,
+        5.0
+      ],
+      [
+        80.0,
+        0.0
+      ]
+    ],
+    "history_and_peer_percentile_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.25,
+        25.0
+      ],
+      [
+        0.5,
+        50.0
+      ],
+      [
+        0.75,
+        75.0
+      ],
+      [
+        1.0,
+        100.0
+      ]
+    ]
+  },
+  "coverage_rules": {
+    "company_dimension_minimum_coverage": 0.6,
+    "competitive_strength_minimum_coverage": 0.7,
+    "company_score_minimum_coverage": 0.75,
+    "intrinsic_value_minimum_coverage": 0.8,
+    "implied_expectations_minimum_coverage": 1.0,
+    "expectation_gap_minimum_coverage": 1.0,
+    "relative_valuation_minimum_coverage": 0.6,
+    "investment_score_minimum_coverage": 0.8
+  },
+  "missing_data_policy": "REWEIGHT_AVAILABLE_DIMENSIONS",
+  "provisional_input_policy": "PROPAGATE_PROVISIONAL",
+  "reverse_dcf_rules": {
+    "solver_method": "BISECTION",
+    "search_interval": [
+      -0.5,
+      1.0
+    ],
+    "absolute_ev_tolerance": 1.0,
+    "maximum_iterations": 200,
+    "projection_horizon_years": 5
+  },
+  "fatal_flaw_observation_policy": {
+    "enabled": true,
+    "apply_consequences": false,
+    "categories": [
+      "persistent_operational_deterioration",
+      "aggregate_growth_without_per_share_growth",
+      "valuation_requiring_perfect_execution",
+      "return_driven_mostly_by_multiple_expansion",
+      "unresolved_debt_burden"
+    ]
+  },
+  "score_range": [
+    0,
+    100
+  ],
+  "allow_reweighting": true,
+  "allow_manual_override": false,
+  "allow_narrative_scoring": false,
+  "apply_fatal_flaw_consequences": false,
+  "investment_decision_authorization": "NOT_AUTHORIZED",
+  "artifact_content_hash": "c61d75b5f3205eac3cf110fc15014f9ca2ab2e6dbe66009d4e3834ef44e5ca89"
+}
