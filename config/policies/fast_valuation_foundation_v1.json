@@ -1,0 +1,60 @@
+{
+  "policy_id": "fast_valuation_foundation_v1",
+  "version": "1.0.0",
+  "accepted_candidate_statuses": [
+    "CANDIDATE_CREATED"
+  ],
+  "accepted_certification_statuses": [
+    "CERTIFIED"
+  ],
+  "accepted_valuation_input_roles": [
+    "BASE_YEAR_NORMALIZED_FCFF",
+    "MID_CYCLE_REFERENCE_FCFF"
+  ],
+  "capital_structure_required_fields": [
+    "cash_and_cash_equivalents",
+    "total_debt",
+    "diluted_shares_outstanding"
+  ],
+  "net_debt_rules": {
+    "formula": "net_debt = total_debt - cash_and_cash_equivalents - eligible_short_term_investments",
+    "require_total_debt": true,
+    "require_cash_and_equivalents": true,
+    "eligible_deductions": [
+      "CASH_EQUIVALENT",
+      "ELIGIBLE_SHORT_TERM_INVESTMENT"
+    ],
+    "ineligible_deductions": [
+      "OPERATING_RESTRICTED_CASH",
+      "LONG_TERM_STRATEGIC_INVESTMENT",
+      "UNRESOLVED"
+    ],
+    "missing_debt_policy": "BLOCK_NET_DEBT_CALCULATION",
+    "missing_cash_policy": "BLOCK_NET_DEBT_CALCULATION",
+    "missing_short_term_investments_policy": "PROVISIONAL_EXCLUDE_FROM_DEDUCTIONS"
+  },
+  "enterprise_to_equity_rules": {
+    "formula": "equity_value = enterprise_value - total_debt + cash_and_cash_equivalents + eligible_short_term_investments - minority_interest - preferred_equity + eligible_non_operating_assets",
+    "require_enterprise_value_for_execution": true,
+    "missing_non_operating_assets_policy": "PROVISIONAL_OMIT_ADDITION",
+    "missing_minority_interest_policy": "PROVISIONAL_OMIT_SUBTRACTION",
+    "missing_preferred_equity_policy": "PROVISIONAL_OMIT_SUBTRACTION"
+  },
+  "cash_eligibility_rules": {
+    "allow_unrestricted_cash": true,
+    "require_explicit_evidence_for_restricted_cash": true,
+    "default_classification": "CASH_EQUIVALENT"
+  },
+  "share_count_fallback_policy": {
+    "preferred_metric": "diluted_shares_outstanding",
+    "fallback_metric": "basic_shares_outstanding",
+    "fallback_status": "PROVISIONAL_BASIC_SHARES",
+    "missing_all_shares_status": "BLOCKED_MISSING_SHARE_COUNT"
+  },
+  "maximum_balance_sheet_age_days": 540,
+  "maximum_share_count_age_days": 540,
+  "allow_currency_conversion": false,
+  "allow_manual_override": false,
+  "valuation_connection_status": "PREPARED_NOT_EXECUTED",
+  "artifact_content_hash": "bfdbb6772783cfe4eb4bf20668be51e5ac5b0683260e78ab981b677749d7e038"
+}

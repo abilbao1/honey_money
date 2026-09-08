@@ -1,0 +1,30 @@
+{
+  "manifest_id": "manifest_fast_valuation_foundation_v1",
+  "version": "1.0.0",
+  "source_candidate_run_id": "run_20260907_valuation_fcff_input_candidate_v1",
+  "output_run_id": "run_20260908_fast_valuation_foundation_v1",
+  "policy_reference": "config/policies/fast_valuation_foundation_v1.json",
+  "policy_filesystem_sha256": "2e0b5575fc343609f92132695d649e8b83302a2fe61a03a4d08779fb34378279",
+  "policy_canonical_hash": "bfdbb6772783cfe4eb4bf20668be51e5ac5b0683260e78ab981b677749d7e038",
+  "entities": [
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "candidate_reference": "data/runs/run_20260907_valuation_fcff_input_candidate_v1/MSFT/valuation_fcff_input_candidate.json",
+      "candidate_filesystem_sha256": "48401a5869d346e27eaa25e2ac681c69a13a16144460645e1e0450eca7acfb2a",
+      "candidate_canonical_hash": "3064412f270cbea9be89f0da1c26a7d271da0366ecb4ce16eab9f9ba60da3999",
+      "financial_series_reference": "../investment_os/outputs/historical/upstream_run_20260904_fase2a/MSFT/historical_financial_series.json",
+      "financial_series_filesystem_sha256": "a10cb72c37e0b140a0a9ed6a8442316b749f8af7c6b70410771cbf88c0966d4d"
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "candidate_reference": "data/runs/run_20260907_valuation_fcff_input_candidate_v1/MCFT/valuation_fcff_input_candidate.json",
+      "candidate_filesystem_sha256": "cf0c565fa327c8bdd5bc2d08f6d0197852f81286bf2806c3c4275911fe6c99f4",
+      "candidate_canonical_hash": "3313da59e7d5cdd375f29afe4be23b189c93abcfd0a4dbd6f26609e2e313df5a",
+      "financial_series_reference": "../investment_os/outputs/historical/upstream_run_20260904_fase2a/MCFT/historical_financial_series.json",
+      "financial_series_filesystem_sha256": "9df95c172580a7f116b6b61cea6c2d38262e638b438c22eb9df5120dcc92de56"
+    }
+  ],
+  "artifact_content_hash": "4632582cf595120fb00966e4974f0fa392b37cb34e7975ad65aa900b74f301f3"
+}
