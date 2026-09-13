@@ -170,6 +170,11 @@ class FastDecisionRankingEngine:
                 }:
                     matched = [r for r in group_rules if r.rule_id == "DECISION-VALUATION-STATUS-INSUFFICIENT"]
                     group_matched_rules.extend(matched)
+                elif any(r.rule_id == "DECISION-MISSING-COMPANY-SCORE" for r in group_rules) and (
+                    candidate.company_score is None or candidate.company_score_status == "INSUFFICIENT_DATA"
+                ):
+                    matched = [r for r in group_rules if r.rule_id == "DECISION-MISSING-COMPANY-SCORE"]
+                    group_matched_rules.extend(matched)
 
                 if group_matched_rules:
                     if len(group_matched_rules) != 1:
@@ -181,7 +186,14 @@ class FastDecisionRankingEngine:
                     decision = DecisionTypeEnum.INSUFFICIENT_DATA
                     decision_status = DecisionStatusEnum.INSUFFICIENT_DATA
                     decision_basis = applied_rule.decision_basis
-                    ranking_eligibility = RankingEligibilityEnum.NOT_ELIGIBLE
+                    if applied_rule.rule_id == "DECISION-MISSING-COMPANY-SCORE":
+                        ranking_eligibility = (
+                            RankingEligibilityEnum.ELIGIBLE
+                            if candidate.investment_score is not None
+                            else RankingEligibilityEnum.NOT_ELIGIBLE
+                        )
+                    else:
+                        ranking_eligibility = RankingEligibilityEnum.NOT_ELIGIBLE
                     actionable_shortlist_eligibility = ShortlistEligibilityEnum.NOT_ELIGIBLE
                     blocking_reasons.append(decision_basis)
                     break
@@ -367,6 +379,8 @@ class FastDecisionRankingEngine:
                 rank_limitations.append("SINGLE_RANKABLE_ENTITY")
             if a.decision == DecisionTypeEnum.REJECT_FAST:
                 rank_limitations.append("REJECTED_ENTITY_INCLUDED_FOR_ANALYTICAL_ORDERING")
+            if a.decision == DecisionTypeEnum.INSUFFICIENT_DATA:
+                rank_limitations.append("INSUFFICIENT_DATA_INCLUDED_FOR_ANALYTICAL_ORDERING")
             a.ranking_limitations = rank_limitations
 
             entry = FastAnalyticalRankingEntry(

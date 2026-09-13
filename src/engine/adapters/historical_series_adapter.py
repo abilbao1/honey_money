@@ -117,8 +117,8 @@ class HistoricalFinancialSeriesAdapter:
         info_issues: List[str] = []
 
         # 1. Contract Version Validation
-        if contract_ver != "1.0.0":
-            msg = f"ERR_INCOMPATIBLE_CONTRACT_VERSION: Unsupported contract version '{contract_ver}'. Expected '1.0.0'."
+        if contract_ver not in ("1.0.0", "1.1.0"):
+            msg = f"ERR_INCOMPATIBLE_CONTRACT_VERSION: Unsupported contract version '{contract_ver}'. Expected '1.0.0' or '1.1.0'."
             blocking_issues.append(msg)
             if raise_on_blocking:
                 raise ValueError(msg)

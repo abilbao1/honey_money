@@ -644,14 +644,39 @@ class FastScoringEngine:
                 blocking_reasons=["MISSING_DEBT_AND_INTEREST_METRICS"],
             )
 
-        # Liquidity: current_ratio (not available in standard annual metrics)
-        fh_metrics["liquidity"] = FastScoringMetric(
-            metric_id="liquidity",
-            weight=fh_weights["liquidity"],
-            status=ScoringStatusEnum.INSUFFICIENT_DATA,
-            confidence=ConfidenceEnum.INSUFFICIENT,
-            blocking_reasons=["CURRENT_RATIO_NOT_REPORTED_IN_AUDITED_SERIES"],
-        )
+        # Liquidity: current_ratio evaluated via authorized current_ratio_curve
+        latest_cr = None
+        if hasattr(periods[-1], "derived_metrics") and periods[-1].derived_metrics:
+            cr_obj = periods[-1].derived_metrics.get("current_ratio")
+            if cr_obj:
+                latest_cr = getattr(cr_obj, "value", None) if hasattr(cr_obj, "value") else (cr_obj.get("value") if isinstance(cr_obj, dict) else None)
+        if latest_cr is None:
+            ca_obj = periods[-1].metrics.get("current_assets")
+            cl_obj = periods[-1].metrics.get("current_liabilities")
+            ca_val = getattr(ca_obj, "value", None) if ca_obj else (ca_obj.get("value") if isinstance(ca_obj, dict) else None)
+            cl_val = getattr(cl_obj, "value", None) if cl_obj else (cl_obj.get("value") if isinstance(cl_obj, dict) else None)
+            if ca_val is not None and cl_val is not None and cl_val > 0:
+                latest_cr = ca_val / cl_val
+
+        if latest_cr is not None and latest_cr > 0:
+            cr_score = self._piecewise_linear(latest_cr, "current_ratio_curve")
+            fh_metrics["liquidity"] = FastScoringMetric(
+                metric_id="liquidity",
+                value=latest_cr,
+                raw_score=cr_score,
+                weight=fh_weights["liquidity"],
+                weighted_score=cr_score * fh_weights["liquidity"],
+                status=ScoringStatusEnum.PROVISIONAL,
+                confidence=ConfidenceEnum.HIGH,
+            )
+        else:
+            fh_metrics["liquidity"] = FastScoringMetric(
+                metric_id="liquidity",
+                weight=fh_weights["liquidity"],
+                status=ScoringStatusEnum.INSUFFICIENT_DATA,
+                confidence=ConfidenceEnum.INSUFFICIENT,
+                blocking_reasons=["CURRENT_RATIO_NOT_REPORTED_IN_AUDITED_SERIES"],
+            )
 
         # Dilution (diluted_share_cagr)
         if s0 and sn and s0 > 0 and sn > 0 and elapsed_years > 0:

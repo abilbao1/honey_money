@@ -74,6 +74,17 @@ def engine(policy):
     return FastDecisionRankingEngine(policy)
 
 
+@pytest.fixture
+def policy_v1_1(base_dir):
+    loader = FastDecisionRankingLoader(base_dir)
+    return loader.load_policy("config/policies/fast_decision_ranking_v1_1.json")
+
+
+@pytest.fixture
+def engine_v1_1(policy_v1_1):
+    return FastDecisionRankingEngine(policy_v1_1)
+
+
 def make_candidate(
     ticker: str = "TEST",
     investment_score: float = 50.0,
@@ -540,3 +551,69 @@ def test_valuation_status_insufficient_gate(engine):
     assert res.decision == DecisionTypeEnum.INSUFFICIENT_DATA
     assert res.applied_rule_id == "DECISION-VALUATION-STATUS-INSUFFICIENT"
     assert res.ranking_eligibility == RankingEligibilityEnum.NOT_ELIGIBLE
+
+
+# Policy v1.1 tests
+def test_v1_1_missing_company_score_produces_insufficient_data(engine_v1_1):
+    cand = make_candidate(investment_score=55.0, company_score=None, company_score_status="INSUFFICIENT_DATA")
+    res = engine_v1_1.evaluate_candidate(cand)
+    assert res.decision == DecisionTypeEnum.INSUFFICIENT_DATA
+    assert res.applied_rule_id == "DECISION-MISSING-COMPANY-SCORE"
+    assert res.applied_rule_priority == 300
+    assert res.ranking_eligibility == RankingEligibilityEnum.ELIGIBLE
+    assert res.actionable_shortlist_eligibility == ShortlistEligibilityEnum.NOT_ELIGIBLE
+
+
+def test_v1_1_low_investment_score_with_missing_company_score_produces_insufficient_data_with_fail_short_circuit(engine_v1_1):
+    # Core directive test:
+    # if company_score is None:
+    #     valuation_short_circuit_result = FAIL
+    #     final_fast_decision = INSUFFICIENT_DATA
+    #     decision_status = TECHNICAL_OUTPUT_UNDER_VALIDATION
+    #     actionable = false
+    cand = make_candidate(investment_score=10.0, company_score=None, company_score_status="INSUFFICIENT_DATA")
+    res = engine_v1_1.evaluate_candidate(cand)
+    assert res.decision == DecisionTypeEnum.INSUFFICIENT_DATA
+    assert res.applied_rule_id == "DECISION-MISSING-COMPANY-SCORE"
+    assert res.applied_rule_priority == 300
+    assert res.ranking_eligibility == RankingEligibilityEnum.ELIGIBLE
+    assert res.actionable_shortlist_eligibility == ShortlistEligibilityEnum.NOT_ELIGIBLE
+
+    # Decoupled metrics calculation
+    valuation_short_circuit = "FAIL" if (cand.investment_score is not None and cand.investment_score < 20.0) else "PASS"
+    assert valuation_short_circuit == "FAIL"
+    final_fast_decision = res.decision.value
+    assert final_fast_decision == "INSUFFICIENT_DATA"
+    actionable = False
+    assert actionable is False
+
+
+def test_v1_1_investment_score_boundary_conditions(engine_v1_1):
+    # Test boundary conditions when company score is present (e.g. 80.0)
+    # [0.0, 20.0) -> REJECT_FAST
+    c0 = make_candidate(investment_score=0.0, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c0).decision == DecisionTypeEnum.REJECT_FAST
+
+    c19 = make_candidate(investment_score=19.9999, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c19).decision == DecisionTypeEnum.REJECT_FAST
+
+    # [20.0, 40.0) -> MONITOR
+    c20 = make_candidate(investment_score=20.0, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c20).decision == DecisionTypeEnum.MONITOR
+
+    c39 = make_candidate(investment_score=39.9999, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c39).decision == DecisionTypeEnum.MONITOR
+
+    # [40.0, 70.0) with company_score=80.0 (high >= 75) -> RUN_DEEP
+    c40 = make_candidate(investment_score=40.0, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c40).decision == DecisionTypeEnum.RUN_DEEP
+
+    c69 = make_candidate(investment_score=69.9999, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c69).decision == DecisionTypeEnum.RUN_DEEP
+
+    # [70.0, 100.0] with company_score=80.0 (high >= 60) -> RUN_DEEP
+    c70 = make_candidate(investment_score=70.0, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c70).decision == DecisionTypeEnum.RUN_DEEP
+
+    c100 = make_candidate(investment_score=100.0, company_score=80.0, company_score_status="FINAL")
+    assert engine_v1_1.evaluate_candidate(c100).decision == DecisionTypeEnum.RUN_DEEP

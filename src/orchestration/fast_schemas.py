@@ -33,6 +33,13 @@ class ContextAssessment(BaseModel):
     main_limiting_factors: List[str]
     critical_unknowns: List[str]
 
+class ClaimObservationTypeEnum(str, Enum):
+    DIRECT_OBSERVATION = "DIRECT_OBSERVATION"
+    COMPANY_REPORTED_CLAIM = "COMPANY_REPORTED_CLAIM"
+    CALCULATED_RESULT = "CALCULATED_RESULT"
+    LLM_INFERENCE = "LLM_INFERENCE"
+    UNRESOLVED_CLAIM_TYPE = "UNRESOLVED_CLAIM_TYPE"
+
 class TraceableClaim(BaseModel):
     claim_id: str
     claim: str
@@ -183,4 +190,28 @@ class FastQualitativeAssessmentBundle(BaseModel):
     evidence_coverage: Optional[float] = None
     generated_at: str
     decision_eligibility: str = Field(default="NOT_AUTHORIZED")
+
+
+class ScoringEligibleComponentView(BaseModel):
+    component: str
+    agent_assessment: Dict[str, Any]
+    referential_status: str
+    semantic_status: str
+    scoring_eligibility: bool
+    requires_human_review: bool = False
+    requires_external_evidence: bool = False
+    exclusion_reason: Optional[str] = None
+
+
+class ScoringEligibleAssessmentView(BaseModel):
+    ticker: str
+    cik: str
+    strategy: str
+    contract_version: str
+    contract_hash: str
+    total_components_count: int
+    eligible_components_count: int
+    components: Dict[str, ScoringEligibleComponentView] = Field(default_factory=dict)
+    generated_at: str
+    scoring_input_hash: Optional[str] = None
 

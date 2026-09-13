@@ -39,6 +39,17 @@ class HistoricalObservationInput(BaseModel):
     observation_id: Optional[str] = None
     observation_id_version: str = "1.0.0"
     availability_status: Optional[AvailabilityStatusEnum] = None
+    # Debt resolution & reconciliation metadata
+    debt_resolution_method: Optional[str] = None
+    includes_finance_leases: Optional[bool] = None
+    total_debt_excluding_finance_leases: Optional[float] = None
+    total_debt_including_finance_leases: Optional[float] = None
+    reconciliation_status: Optional[str] = None
+    reconciliation_details: Optional[Dict[str, Any]] = None
+    # Interest metadata
+    interest_measure: Optional[str] = None
+    methodology_status: Optional[str] = None
+    limitation: Optional[str] = None
 
     @model_validator(mode="after")
     def validate_and_assign_availability_status(self) -> "HistoricalObservationInput":
