@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 class EconomicMoatSignal(BaseModel):
     signal: str
@@ -214,4 +214,70 @@ class ScoringEligibleAssessmentView(BaseModel):
     components: Dict[str, ScoringEligibleComponentView] = Field(default_factory=dict)
     generated_at: str
     scoring_input_hash: Optional[str] = None
+
+
+class FastQualitativeSignalItem(BaseModel):
+    component: str
+    direction: str
+    value: str
+    confidence: str
+    evidence_ids: List[str] = Field(default_factory=list)
+    justification: str
+    layer2_semantic_status: str
+
+
+class FastQualitativeSignalProfile(BaseModel):
+    ticker: str
+    cik: str
+    strategy: str
+    data_cutoff: str
+    contract_version: str = "2.0.0"
+    supported_signals: List[FastQualitativeSignalItem] = Field(default_factory=list)
+    insufficient_evidence_signals: List[str] = Field(default_factory=list)
+    semantically_rejected_signals: List[Dict[str, Any]] = Field(default_factory=list)
+    external_evidence_required: List[Dict[str, Any]] = Field(default_factory=list)
+    human_review_required: List[str] = Field(default_factory=list)
+    observable_quality_coverage: float
+    sources_used: List[str] = Field(default_factory=list)
+    deep_research_requirements: List[Dict[str, Any]] = Field(default_factory=list)
+    generated_at: str
+    # Strict architectural prohibition of aggregate company quality score in FAST:
+    company_score: Optional[float] = None
+    company_score_status: str = "NOT_APPLICABLE_IN_FAST"
+
+
+class UnresolvedConstructHandoffItem(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    construct_name: str = Field(..., alias="construct")
+    reason_not_resolved: str
+    required_source_type: str
+    required_temporal_depth: str
+    required_comparison: str
+    priority: str  # CRITICAL, HIGH, MEDIUM, LOW
+
+    @property
+    def construct(self) -> str:
+        return self.construct_name
+
+
+class FastToDeepHandoff(BaseModel):
+    ticker: str
+    cik: str
+    strategy: str
+    data_cutoff: str
+    handoff_version: str = "2.0.0"
+    generated_at: str
+    quantitative_summary: Dict[str, Any]
+    valuation_summary: Dict[str, Any]
+    investment_score: Optional[float] = None
+    investment_score_status: str
+    supported_fast_signals: List[FastQualitativeSignalItem] = Field(default_factory=list)
+    unresolved_constructs: List[UnresolvedConstructHandoffItem] = Field(default_factory=list)
+    external_evidence_requirements: List[Dict[str, Any]] = Field(default_factory=list)
+    human_review_requirements: List[str] = Field(default_factory=list)
+    fatal_flaws: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    source_manifest: List[str] = Field(default_factory=list)
+    artifact_hashes: Dict[str, str] = Field(default_factory=dict)
 

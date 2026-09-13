@@ -25,6 +25,7 @@ class ScoringStatusEnum(str, Enum):
     INSUFFICIENT_DATA = "INSUFFICIENT_DATA"
     INVALID = "INVALID"
     NOT_APPLICABLE = "NOT_APPLICABLE"
+    NOT_APPLICABLE_IN_FAST = "NOT_APPLICABLE_IN_FAST"
 
 
 class QualitativeValueEnum(str, Enum):

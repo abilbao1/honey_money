@@ -1,0 +1,79 @@
+{
+  "_lineage": {
+    "ticker": "FTNT",
+    "cik": "0001262039",
+    "strategy_id": "MID_LARGE_CAP_V1",
+    "data_cutoff": "2026-07-30",
+    "source_scope": "PRIMARY_FILINGS_ONLY",
+    "generated_at": "2026-09-12T19:08:24.301275+00:00"
+  },
+  "analysis_mode": "FAST_SYNTHESIS",
+  "traceable_claims": [
+    {
+      "claim_id": "FTNT-10K-01",
+      "claim": "Proprietary FortiASIC (Security Processing Unit) technology delivers 5x to 10x price-performance and power efficiency advantages over general-purpose CPUs.",
+      "source": "SEC Form 10-K FY2025 Item 1 Business",
+      "source_date": "2026-02-27",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "FTNT-10K-2025-ITEM1"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "FTNT-10K-02",
+      "claim": "Fortinet Security Fabric integrates network firewalls, SASE, and secure SD-WAN under single FortiOS operating system, creating high customer switching costs.",
+      "source": "SEC Form 10-K FY2025 Item 1 Business",
+      "source_date": "2026-02-27",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "FTNT-10K-2025-ITEM1"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "FTNT-10K-03",
+      "claim": "Organic expansion in high-margin software and service contracts drives durable operating cash flow and high gross margins without funded financial debt.",
+      "source": "SEC Form 10-K FY2025 Item 7 MD&A",
+      "source_date": "2026-02-27",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "FTNT-10K-2025-ITEM7"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "FTNT-10K-04",
+      "claim": "Cyclical enterprise firewall appliance upgrade cycles and extended purchasing approvals create periodic product billings deceleration risk.",
+      "source": "SEC Form 10-K FY2025 Item 7 MD&A",
+      "source_date": "2026-02-27",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "FTNT-10K-2025-ITEM7"
+      ],
+      "confidence": "MEDIUM"
+    },
+    {
+      "claim_id": "FTNT-10K-05",
+      "claim": "Sales distributed through two-tier distribution model where top distributors (e.g. Arrow, Exclusive Networks, Ingram Micro) aggregate downstream enterprise demand.",
+      "source": "SEC Form 10-K FY2025 Note 1 Summary of Significant Accounting Policies",
+      "source_date": "2026-02-27",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "FTNT-10K-2025-NOTE1"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "FTNT-10K-06",
+      "claim": "Capital allocation maintains zero debt, investing in internal ASIC R&D and returning excess cash via share repurchase program.",
+      "source": "SEC Form 10-K FY2025 Item 7 Liquidity and Capital Resources",
+      "source_date": "2026-02-27",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "FTNT-10K-2025-ITEM7-LIQ"
+      ],
+      "confidence": "HIGH"
+    }
+  ]
+}

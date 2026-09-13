@@ -229,7 +229,8 @@ class FastDecisionRankingEngine:
                         decision_status = DecisionStatusEnum.FINAL
 
                     ranking_eligibility = RankingEligibilityEnum.ELIGIBLE
-                    if decision == DecisionTypeEnum.MONITOR:
+                    is_v2 = getattr(self.policy, "version", "1.0.0").startswith("2")
+                    if not is_v2 and decision == DecisionTypeEnum.MONITOR:
                         actionable_shortlist_eligibility = ShortlistEligibilityEnum.ELIGIBLE
                     else:
                         actionable_shortlist_eligibility = ShortlistEligibilityEnum.NOT_ELIGIBLE
@@ -240,7 +241,15 @@ class FastDecisionRankingEngine:
                 inv_score = candidate.investment_score
                 assert inv_score is not None
 
-                if candidate.company_score is None or candidate.company_score_status == "INSUFFICIENT_DATA":
+                if any(r.rule_id == "DECISION-ROUTING-QUALIFIED-RUN-DEEP" for r in group_rules):
+                    matched = [
+                        r
+                        for r in group_rules
+                        if r.rule_id == "DECISION-ROUTING-QUALIFIED-RUN-DEEP"
+                        and (r.min_investment_score is None or inv_score >= r.min_investment_score)
+                    ]
+                    group_matched_rules.extend(matched)
+                elif candidate.company_score is None or candidate.company_score_status == "INSUFFICIENT_DATA":
                     matched = [
                         r
                         for r in group_rules
@@ -249,9 +258,9 @@ class FastDecisionRankingEngine:
                     group_matched_rules.extend(matched)
                 else:
                     comp_score = candidate.company_score
-                    low_thresh = self.policy.company_score_quality_thresholds["low"]
-                    med_thresh = self.policy.company_score_quality_thresholds["medium"]
-                    high_thresh = self.policy.company_score_quality_thresholds["high"]
+                    low_thresh = self.policy.company_score_quality_thresholds.get("low", 40.0)
+                    med_thresh = self.policy.company_score_quality_thresholds.get("medium", 60.0)
+                    high_thresh = self.policy.company_score_quality_thresholds.get("high", 75.0)
 
                     if inv_score < self.policy.investment_score_deep_threshold:  # 40 <= inv < 70
                         if comp_score < low_thresh:
@@ -290,7 +299,8 @@ class FastDecisionRankingEngine:
                         decision_status = DecisionStatusEnum.FINAL
 
                     ranking_eligibility = RankingEligibilityEnum.ELIGIBLE
-                    if decision in {DecisionTypeEnum.RUN_DEEP, DecisionTypeEnum.MONITOR}:
+                    is_v2 = getattr(self.policy, "version", "1.0.0").startswith("2")
+                    if not is_v2 and decision in {DecisionTypeEnum.RUN_DEEP, DecisionTypeEnum.MONITOR}:
                         actionable_shortlist_eligibility = ShortlistEligibilityEnum.ELIGIBLE
                     else:
                         actionable_shortlist_eligibility = ShortlistEligibilityEnum.NOT_ELIGIBLE

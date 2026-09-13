@@ -1,0 +1,57 @@
+{
+  "_lineage": {
+    "ticker": "MCFT",
+    "cik": "0001638290",
+    "strategy_id": "MID_LARGE_CAP_V1",
+    "data_cutoff": "2026-07-30",
+    "source_scope": "PRIMARY_FILINGS_ONLY",
+    "generated_at": "2026-09-12T19:08:24.302900+00:00"
+  },
+  "analysis_mode": "FAST_SYNTHESIS",
+  "traceable_claims": [
+    {
+      "claim_id": "MCFT-10K-01",
+      "claim": "MasterCraft Boat Holdings designs and manufactures premium performance sport boats (MasterCraft, Crest, Aviara) with leading brand equity in watersports.",
+      "source": "SEC Form 10-K FY2023 Item 1 Business",
+      "source_date": "2023-09-08",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "MCFT-10K-2023-ITEM1"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "MCFT-10K-02",
+      "claim": "Operations are highly cyclical and discretionary, exposed to consumer sentiment, interest rate levels, and retail marine dealer inventory destocking.",
+      "source": "SEC Form 10-K FY2023 Item 7 MD&A",
+      "source_date": "2023-09-08",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "MCFT-10K-2023-ITEM7"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "MCFT-10K-03",
+      "claim": "Wholesale distribution relies on independent dealer networks where the top dealer accounts for a material share of wholesale unit volume.",
+      "source": "SEC Form 10-K FY2023 Item 1A Risk Factors",
+      "source_date": "2023-09-08",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "MCFT-10K-2023-ITEM1A"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "MCFT-10K-04",
+      "claim": "Capital allocation prioritizes de-leveraging senior secured credit facilities and flexible operating cost control across boat retail cycles.",
+      "source": "SEC Form 10-K FY2023 Item 7 Liquidity and Capital Resources",
+      "source_date": "2023-09-08",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "MCFT-10K-2023-ITEM7-LIQ"
+      ],
+      "confidence": "HIGH"
+    }
+  ]
+}

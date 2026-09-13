@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class DecisionTypeEnum(str, Enum):
     RUN_DEEP = "RUN_DEEP"
     MONITOR = "MONITOR"
+    MONITOR_FAST = "MONITOR_FAST"
     REJECT_FAST = "REJECT_FAST"
     INSUFFICIENT_DATA = "INSUFFICIENT_DATA"
     INVALID = "INVALID"

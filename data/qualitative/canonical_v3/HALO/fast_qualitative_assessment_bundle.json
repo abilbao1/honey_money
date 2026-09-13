@@ -1,0 +1,263 @@
+{
+  "ticker": "HALO",
+  "cik": "0001159036",
+  "strategy": "MID_LARGE_CAP_V1",
+  "assessment_status": "COMPLETED",
+  "assessments": [
+    {
+      "component": "organic_growth_quality",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "High-margin royalty revenues scaling with partner subcutaneous drug conversions.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "addressable_market_runway",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Expanding pipeline of IV-to-subcutaneous drug delivery partnerships.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "competitive_growth_runway",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Established market leader in subcutaneous drug delivery formulation.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "deceleration_risk",
+      "assessment_direction": "RISK",
+      "value": "MODERATE",
+      "confidence": "MEDIUM",
+      "evidence_ids": [
+        "HALO-10K-02"
+      ],
+      "justification": "Patent cliff considerations for partner biologics and ENHANZE patents.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "cyclical_or_structural_character",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Acyclic biopharmaceutical healthcare royalty cash flows.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "capital_allocation",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Low capex royalty model funding share repurchases and technology acquisitions.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "moat",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01",
+        "HALO-10K-02"
+      ],
+      "justification": "Patent estate and regulatory co-formulation hurdles create strong barriers to entry.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "pricing_power",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Contractually fixed royalty rates on global partner drug sales.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "retention",
+      "assessment_direction": "QUALITY",
+      "value": "VERY_STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Partner biologics cannot substitute delivery technology once regulatory approval is granted.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "switching_costs",
+      "assessment_direction": "QUALITY",
+      "value": "VERY_STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Regulatory refiling required to change drug delivery method prevents partner switching.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "scale_advantage",
+      "assessment_direction": "QUALITY",
+      "value": "MODERATE",
+      "confidence": "MEDIUM",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Scale advantage in bulk API manufacturing of rHuPH20.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "cost_advantage",
+      "assessment_direction": "QUALITY",
+      "value": "INSUFFICIENT_EVIDENCE",
+      "confidence": "INSUFFICIENT",
+      "evidence_ids": [],
+      "justification": "Specialized biologic formulation licensing rather than low-cost manufacturing.",
+      "limitations": null,
+      "status": "INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "component": "economic_value_capture",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "High operating margin on royalty revenue streams.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "competitive_trajectory",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Expanding partner pipeline of subcutaneous formulations.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "operational_execution",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Successful commercialization of ENHANZE with major biopharma partners.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "capital_allocation_execution",
+      "assessment_direction": "QUALITY",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Low capex royalty model funding share repurchases.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "accounting_risk",
+      "assessment_direction": "RISK",
+      "value": "WEAK",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Standard ASC 606 royalty revenue recognition from partner reports.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "customer_or_product_concentration",
+      "assessment_direction": "RISK",
+      "value": "VERY_STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-02"
+      ],
+      "justification": "High revenue concentration in top partner product (DARZALEX FASPRO/SC).",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "management_dependency",
+      "assessment_direction": "RISK",
+      "value": "WEAK",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-01"
+      ],
+      "justification": "Standard biopharma executive team.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "structural_risk",
+      "assessment_direction": "RISK",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-02"
+      ],
+      "justification": "Partial series and patent duration risk; containment policy applied.",
+      "limitations": null,
+      "status": "COMPLETED"
+    },
+    {
+      "component": "unresolved_uncertainties",
+      "assessment_direction": "RISK",
+      "value": "STRONG",
+      "confidence": "HIGH",
+      "evidence_ids": [
+        "HALO-10K-02"
+      ],
+      "justification": "Patent defense and litigation outcomes.",
+      "limitations": null,
+      "status": "COMPLETED"
+    }
+  ],
+  "unresolved_assessments": [],
+  "evidence_coverage": 0.9524,
+  "generated_at": "2026-09-12T19:08:24.309410+00:00",
+  "decision_eligibility": "NOT_AUTHORIZED"
+}

@@ -1,0 +1,35 @@
+{
+  "_lineage": {
+    "ticker": "NVDA",
+    "cik": "0001045810",
+    "strategy_id": "MID_LARGE_CAP_V1",
+    "data_cutoff": "2026-07-30",
+    "source_scope": "PRIMARY_FILINGS_ONLY",
+    "generated_at": "2026-09-12T19:08:24.307457+00:00"
+  },
+  "analysis_mode": "FAST_SYNTHESIS",
+  "traceable_claims": [
+    {
+      "claim_id": "NVDA-10K-01",
+      "claim": "NVIDIA pioneered accelerated computing and GPU hardware, holding dominant market share in AI training and inference processors.",
+      "source": "SEC Form 10-K FY2024 Item 1 Business",
+      "source_date": "2024-02-21",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "NVDA-10K-2024-ITEM1"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "claim_id": "NVDA-10K-02",
+      "claim": "CUDA proprietary software computing platform and developer ecosystem create substantial architectural lock-in for AI researchers.",
+      "source": "SEC Form 10-K FY2024 Item 1 Business",
+      "source_date": "2024-02-21",
+      "source_type": "SEC_FILINGS",
+      "evidence_ids": [
+        "NVDA-10K-2024-ITEM1"
+      ],
+      "confidence": "HIGH"
+    }
+  ]
+}
