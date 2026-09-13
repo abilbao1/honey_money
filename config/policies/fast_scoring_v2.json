@@ -1,0 +1,574 @@
+{
+  "policy_id": "fast_scoring_v2",
+  "version": "2.0.0-shadow.1",
+  "status": "SHADOW",
+  "strategy": "MID_LARGE_CAP_V2",
+  "scope": "FAST",
+  "company_score_dimensions": [
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+    "GROWTH_QUALITY_AND_PERSISTENCE",
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+    "GOVERNANCE_EXECUTION_AND_RISK"
+  ],
+  "company_score_weights": {
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
+    "GROWTH_QUALITY_AND_PERSISTENCE": 0.25,
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
+    "GOVERNANCE_EXECUTION_AND_RISK": 0.2
+  },
+  "candidate_alternatives": {
+    "financial_dimension_candidates": {
+      "F2_balanced_primary": {
+        "operating_roic_curve_c": 0.25,
+        "cash_conversion": 0.2,
+        "leverage_and_interest_capacity": 0.2,
+        "liquidity_and_balance_resilience": 0.15,
+        "net_dilution_and_sbc": 0.2
+      },
+      "F1_roic_central_sensitivity": {
+        "operating_roic_curve_c": 0.35,
+        "cash_conversion": 0.2,
+        "leverage_and_interest_capacity": 0.2,
+        "liquidity_and_balance_resilience": 0.1,
+        "net_dilution_and_sbc": 0.15
+      }
+    },
+    "dimension_weight_candidates": {
+      "WEIGHT_SET_B1": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.25,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
+        "GOVERNANCE_EXECUTION_AND_RISK": 0.2
+      },
+      "WEIGHT_SET_B2": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.3,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
+        "GOVERNANCE_EXECUTION_AND_RISK": 0.15
+      }
+    }
+  },
+  "dimension_metric_weights": {
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": {
+      "operating_roic_curve_c": 0.25,
+      "working_capital_adjusted_cash_conversion": 0.2,
+      "leverage_and_interest_capacity": 0.2,
+      "liquidity_and_balance_resilience": 0.15,
+      "net_dilution_and_sbc": 0.2
+    },
+    "GROWTH_QUALITY_AND_PERSISTENCE": {
+      "revenue_cagr": 0.35,
+      "gross_profit_cagr": 0.3,
+      "cash_conversion_of_growth": 0.2,
+      "positive_revenue_growth_ratio": 0.15
+    },
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": {
+      "operating_margin": 0.4,
+      "gross_margin": 0.35,
+      "operating_margin_stability": 0.25
+    },
+    "GOVERNANCE_EXECUTION_AND_RISK": {
+      "accounting_and_disclosure_integrity": 0.35,
+      "observed_revenue_drawdown_resilience": 0.35,
+      "customer_or_channel_concentration": 0.3
+    }
+  },
+  "diagnostic_inputs": {
+    "roic_minus_wacc_spread": "DIAGNOSTIC_INPUT_TO_ROIC_CURVE",
+    "separate_roic_volatility_component": "REMOVED",
+    "separate_operating_loss_penalty": "INFORMATIONAL_ONLY",
+    "customer_funding_signal": "INFORMATIONAL_ONLY",
+    "share_dilution_control": "DIAGNOSTIC_ONLY",
+    "curve_c1_with_volatility": "DIAGNOSTIC_ONLY",
+    "curve_c2_without_volatility": "PRIMARY_SHADOW",
+    "observed_revenue_drawdown_resilience": "DIAGNOSTIC_LABEL_FOR_DRAWDOWN",
+    "incremental_fcf_conversion": "DIAGNOSTIC_ONLY",
+    "observed_balance_sheet_stress_events": "DIAGNOSTIC_ONLY",
+    "operating_loss_frequency": "DIAGNOSTIC_ONLY",
+    "cash_conversion_reported": "DIAGNOSTIC_ONLY"
+  },
+  "excluded_layer2_signals": [
+    "moat",
+    "pricing_power",
+    "retention",
+    "switching_costs",
+    "competitive_trajectory",
+    "TAM"
+  ],
+  "component_status_declarations": {
+    "operating_roic_curve_c": "IMPLEMENTED_PROVISIONAL",
+    "cash_conversion": "IMPLEMENTED_VALID",
+    "leverage_and_interest_capacity": "IMPLEMENTED_VALID",
+    "liquidity_and_balance_resilience": "IMPLEMENTED_VALID",
+    "net_dilution_and_sbc": "IMPLEMENTED_VALID",
+    "revenue_cagr": "IMPLEMENTED_VALID",
+    "gross_profit_cagr": "IMPLEMENTED_VALID",
+    "cash_conversion_of_growth": "IMPLEMENTED_PROVISIONAL",
+    "positive_revenue_growth_ratio": "IMPLEMENTED_VALID",
+    "operating_margin": "IMPLEMENTED_VALID",
+    "gross_margin": "IMPLEMENTED_VALID",
+    "operating_margin_stability": "IMPLEMENTED_VALID",
+    "maximum_revenue_drawdown": "IMPLEMENTED_VALID",
+    "share_dilution_control": "DIAGNOSTIC_ONLY",
+    "accounting_and_disclosure_integrity": "IMPLEMENTED_VALID",
+    "operating_loss_frequency": "IMPLEMENTED_VALID",
+    "balance_sheet_stress": "IMPLEMENTED_VALID",
+    "customer_or_channel_concentration": "IMPLEMENTED_PROVISIONAL"
+  },
+  "dimension_scoring_rules": {
+    "cagr_curve": [
+      [
+        -0.2,
+        0.0
+      ],
+      [
+        -0.1,
+        15.0
+      ],
+      [
+        0.0,
+        40.0
+      ],
+      [
+        0.05,
+        60.0
+      ],
+      [
+        0.1,
+        80.0
+      ],
+      [
+        0.15,
+        95.0
+      ],
+      [
+        0.2,
+        100.0
+      ]
+    ],
+    "cash_conversion_of_growth_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.5,
+        35.0
+      ],
+      [
+        0.8,
+        60.0
+      ],
+      [
+        1.0,
+        80.0
+      ],
+      [
+        1.2,
+        95.0
+      ],
+      [
+        1.5,
+        100.0
+      ]
+    ],
+    "growth_persistence_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.25,
+        20.0
+      ],
+      [
+        0.5,
+        45.0
+      ],
+      [
+        0.75,
+        75.0
+      ],
+      [
+        1.0,
+        100.0
+      ]
+    ],
+    "cash_conversion_curve": [
+      [
+        0.4,
+        0.0
+      ],
+      [
+        0.6,
+        30.0
+      ],
+      [
+        0.8,
+        60.0
+      ],
+      [
+        1.0,
+        80.0
+      ],
+      [
+        1.2,
+        95.0
+      ],
+      [
+        1.5,
+        100.0
+      ]
+    ],
+    "net_debt_to_opinc_curve": [
+      [
+        -1.0,
+        100.0
+      ],
+      [
+        0.0,
+        90.0
+      ],
+      [
+        1.0,
+        75.0
+      ],
+      [
+        2.0,
+        55.0
+      ],
+      [
+        3.0,
+        35.0
+      ],
+      [
+        4.0,
+        15.0
+      ],
+      [
+        5.0,
+        0.0
+      ]
+    ],
+    "interest_coverage_curve": [
+      [
+        1.0,
+        0.0
+      ],
+      [
+        1.5,
+        20.0
+      ],
+      [
+        2.0,
+        40.0
+      ],
+      [
+        3.0,
+        60.0
+      ],
+      [
+        5.0,
+        75.0
+      ],
+      [
+        10.0,
+        90.0
+      ],
+      [
+        20.0,
+        100.0
+      ]
+    ],
+    "current_ratio_curve": [
+      [
+        0.5,
+        0.0
+      ],
+      [
+        0.75,
+        25.0
+      ],
+      [
+        1.0,
+        55.0
+      ],
+      [
+        1.25,
+        75.0
+      ],
+      [
+        1.5,
+        90.0
+      ],
+      [
+        2.0,
+        100.0
+      ],
+      [
+        3.0,
+        90.0
+      ],
+      [
+        5.0,
+        70.0
+      ]
+    ],
+    "dilution_curve": [
+      [
+        -0.05,
+        100.0
+      ],
+      [
+        -0.02,
+        95.0
+      ],
+      [
+        0.0,
+        85.0
+      ],
+      [
+        0.01,
+        70.0
+      ],
+      [
+        0.03,
+        40.0
+      ],
+      [
+        0.05,
+        15.0
+      ],
+      [
+        0.1,
+        0.0
+      ]
+    ],
+    "sbc_to_revenue_curve": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        0.02,
+        90.0
+      ],
+      [
+        0.05,
+        70.0
+      ],
+      [
+        0.1,
+        40.0
+      ],
+      [
+        0.15,
+        15.0
+      ],
+      [
+        0.2,
+        0.0
+      ]
+    ],
+    "operating_margin_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.05,
+        25.0
+      ],
+      [
+        0.1,
+        50.0
+      ],
+      [
+        0.15,
+        70.0
+      ],
+      [
+        0.25,
+        85.0
+      ],
+      [
+        0.35,
+        95.0
+      ],
+      [
+        0.45,
+        100.0
+      ]
+    ],
+    "gross_margin_curve": [
+      [
+        0.1,
+        0.0
+      ],
+      [
+        0.2,
+        25.0
+      ],
+      [
+        0.35,
+        50.0
+      ],
+      [
+        0.5,
+        70.0
+      ],
+      [
+        0.65,
+        85.0
+      ],
+      [
+        0.8,
+        100.0
+      ]
+    ],
+    "operating_volatility_curve": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        0.1,
+        90.0
+      ],
+      [
+        0.25,
+        70.0
+      ],
+      [
+        0.5,
+        45.0
+      ],
+      [
+        0.75,
+        20.0
+      ],
+      [
+        1.0,
+        0.0
+      ]
+    ],
+    "revenue_drawdown_curve": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        0.05,
+        90.0
+      ],
+      [
+        0.1,
+        75.0
+      ],
+      [
+        0.15,
+        55.0
+      ],
+      [
+        0.2,
+        35.0
+      ],
+      [
+        0.3,
+        15.0
+      ],
+      [
+        0.4,
+        0.0
+      ]
+    ],
+    "nodes_curve_a": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.05,
+        1.0
+      ],
+      [
+        0.1,
+        3.0
+      ],
+      [
+        0.15,
+        5.0
+      ],
+      [
+        0.2,
+        6.5
+      ],
+      [
+        0.3,
+        8.0
+      ],
+      [
+        0.45,
+        9.0
+      ],
+      [
+        0.6,
+        10.0
+      ]
+    ],
+    "nodes_curve_b": [
+      [
+        -0.05,
+        0.0
+      ],
+      [
+        0.0,
+        3.0
+      ],
+      [
+        0.05,
+        5.0
+      ],
+      [
+        0.1,
+        6.5
+      ],
+      [
+        0.2,
+        8.0
+      ],
+      [
+        0.35,
+        9.0
+      ],
+      [
+        0.5,
+        10.0
+      ]
+    ],
+    "accounting_integrity_discrete_curve_v1": {
+      "CLEAN": 90.0,
+      "QUALIFIED_OPINION": 60.0,
+      "MATERIAL_WEAKNESS": 50.0,
+      "RESTATEMENT": 40.0,
+      "ADVERSE_ICFR": 30.0,
+      "GOING_CONCERN": 10.0,
+      "LATE_FILING_PENALTY": -20.0
+    }
+  },
+  "missing_data_policy": "NO_RENORMALIZATION_ZERO_CONTRIBUTION",
+  "score_range": [
+    0,
+    100
+  ],
+  "allow_reweighting": false,
+  "allow_manual_override": false,
+  "allow_narrative_scoring": false,
+  "investment_decision_authorization": "NOT_AUTHORIZED",
+  "fast_routing_policy": "UNCHANGED",
+  "investment_score_policy": "UNCHANGED",
+  "artifact_content_hash": "5df5e029af3757a72cddd5aff130a4675aa58a3d882e7bd0797049415efa1dc7",
+  "shadow_iteration": 4,
+  "primary_governance_variant": "NON_OVERLAPPING",
+  "primary_cash_conversion_method": "WORKING_CAPITAL_ADJUSTED"
+}

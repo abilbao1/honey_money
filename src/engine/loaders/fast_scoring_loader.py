@@ -41,11 +41,11 @@ class FastScoringEntityInput(BaseModel):
     cik: str
     legal_name: str
     strategy_classification: str
-    fast_valuation_assessment: FastValuationAssessment
-    capital_structure_input: CapitalStructureInput
-    historical_fcff_series: HistoricalFcffSeries
-    financial_series: HistoricalFinancialSeriesInput
-    fast_projection_assessment: FastProjectionTerminalAssessment
+    fast_valuation_assessment: Optional[FastValuationAssessment] = None
+    capital_structure_input: Optional[CapitalStructureInput] = None
+    historical_fcff_series: Optional[HistoricalFcffSeries] = None
+    financial_series: Optional[HistoricalFinancialSeriesInput] = None
+    fast_projection_assessment: Optional[FastProjectionTerminalAssessment] = None
     qualitative_assessments: Dict[str, FastQualitativeAssessment] = Field(default_factory=dict)
     fast_metric_pack: Optional[Dict[str, Any]] = None
     source_references: Dict[str, str] = Field(default_factory=dict)

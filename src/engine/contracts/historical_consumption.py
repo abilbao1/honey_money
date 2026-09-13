@@ -161,6 +161,99 @@ class HistoricalYearInput(BaseModel):
     quality_flags: List[str] = Field(default_factory=list)
     metrics: Dict[str, HistoricalObservationInput] = Field(default_factory=dict)
     derived_metrics: Dict[str, HistoricalDerivedMetricInput] = Field(default_factory=dict)
+    # FAST v2 Operating Invested Capital & Tax fields
+    short_term_investments: Optional[float] = None
+    cash_and_short_term_investments: Optional[float] = None
+    current_finance_lease_liabilities: Optional[float] = None
+    non_interest_bearing_current_liabilities: Optional[float] = None
+    operating_cash_requirement: Optional[float] = None
+    excess_cash: Optional[float] = None
+    operating_invested_capital: Optional[float] = None
+    reported_effective_tax_rate: Optional[float] = None
+    applicable_tax_rate: Optional[float] = None
+    nopat: Optional[float] = None
+    tax_rate_status: Optional[str] = None
+    tax_rate_method: Optional[str] = None
+    nopat_reported_tax: Optional[float] = None
+    nopat_prior_median_tax: Optional[float] = None
+    current_finance_lease_status: Optional[str] = None
+    short_term_debt_status: Optional[str] = None
+    short_term_investments_status: Optional[str] = None
+    nibcl_status: Optional[str] = None
+    # FAST v2 Total NIBOL & Noncurrent Operating Liabilities Fields
+    current_nibol: Optional[float] = None
+    noncurrent_nibol: Optional[float] = None
+    total_nibol: Optional[float] = None
+    current_operating_lease_liability: Optional[float] = None
+    noncurrent_operating_lease_liability: Optional[float] = None
+    noncurrent_finance_lease_liability: Optional[float] = None
+    lease_classification_status: Optional[str] = None
+    unresolved_current_liabilities: Optional[float] = None
+    unresolved_noncurrent_liabilities: Optional[float] = None
+    unresolved_liability_amount: Optional[float] = None
+    unresolved_liability_share_of_revenue: Optional[float] = None
+    operating_invested_capital_current_only: Optional[float] = None
+    operating_invested_capital_total_nibol: Optional[float] = None
+    operating_invested_capital_resolved_only: Optional[float] = None
+    operating_invested_capital_including_unresolved_residual: Optional[float] = None
+    nibol_status: Optional[str] = None
+    nibol_resolved_value: Optional[float] = None
+    nibol_maximum_value: Optional[float] = None
+    nibol_minimum_value: Optional[float] = None
+    pre_tax_operating_loss: Optional[float] = None
+    delta_nopat: Optional[float] = None
+    delta_invested_capital: Optional[float] = None
+    delta_invested_capital_to_revenue: Optional[float] = None
+    multi_year_incremental_roic_3y: Optional[float] = None
+    incremental_roic_interpretability: Optional[str] = None
+    previous_roic_current_nibcl_only: Optional[float] = None
+    corrected_roic_total_nibol: Optional[float] = None
+    roic_absolute_delta: Optional[float] = None
+    roic_relative_delta: Optional[float] = None
+    # FAST v2 Contract Liabilities & Cash Reserve Fields (Double Deduction Mitigation)
+    contract_liabilities_current: Optional[float] = None
+    contract_liabilities_noncurrent: Optional[float] = None
+    total_contract_liabilities: Optional[float] = None
+    cash_linked_to_contract_liabilities: Optional[float] = None
+    contract_liability_cash_linkage_status: Optional[str] = None
+    operating_cash_simple_proxy: Optional[float] = None
+    operating_cash_contract_adjusted: Optional[float] = None
+    excess_cash_simple_proxy: Optional[float] = None
+    excess_cash_contract_adjusted: Optional[float] = None
+    # Noncurrent Liabilities Strict Taxonomy
+    resolved_current_nibol: Optional[float] = None
+    resolved_noncurrent_nibol: Optional[float] = None
+    mixed_noncurrent_liabilities: Optional[float] = None
+    maximum_possible_noncurrent_nibol: Optional[float] = None
+    # Operating Invested Capital Methods A, B, C & Average Variants
+    operating_ic_simple_cash_proxy: Optional[float] = None
+    operating_ic_contract_adjusted: Optional[float] = None
+    operating_ic_contract_net: Optional[float] = None
+    average_ic_simple_cash_proxy: Optional[float] = None
+    average_ic_contract_adjusted: Optional[float] = None
+    # Customer-Funded Operating Model & Efficiency Signals
+    customer_funded_operating_model_status: Optional[str] = None
+    capital_efficiency_signal: Optional[str] = None
+    # ROIC Variants & Lease Treatment Sensitivities
+    roic_simple_cash_proxy: Optional[float] = None
+    roic_contract_adjusted: Optional[float] = None
+    operating_lease_roic_convention: Optional[str] = None
+    roic_with_operating_lease_as_operating_financing: Optional[float] = None
+    roic_with_operating_lease_capitalized_as_financing: Optional[float] = None
+    # Deferred Tax Liability Strict Classification & Sensitivities
+    deferred_tax_liability_classification: Optional[str] = "MIXED"
+    operating_ic_with_deferred_tax_as_operating: Optional[float] = None
+    operating_ic_with_deferred_tax_excluded: Optional[float] = None
+    roic_deferred_tax_sensitivity: Optional[float] = None
+    # Customer Funding Profile & Denominator Status Separation
+    roic_denominator_status: Optional[str] = None
+    customer_funding_profile: Optional[str] = None
+    # Contract Cash Adjustment Identity Fields
+    base_operating_cash: Optional[float] = None
+    resolved_contract_liability_nibol: Optional[float] = None
+    other_resolved_nibol: Optional[float] = None
+    contract_related_net_effect: Optional[float] = None
+    year_classification: Optional[str] = None
 
     def get_cash_flow_coverage(self) -> CashFlowComponentCoverageInput:
         def _get_status(m_name: str) -> AvailabilityStatusEnum:
@@ -219,8 +312,16 @@ class HistoricalCoverageSummaryInput(BaseModel):
     requested_years: int = 5
     available_years_count: int = 0
     coverage_status: str = "INSUFFICIENT"
+    balance_input_coverage: Optional[str] = None
+    average_capital_roic_coverage: Optional[str] = None
+    required_balance_periods: Optional[int] = None
+    requested_roic_years: Optional[int] = 5
     available_fiscal_years: List[int] = Field(default_factory=list)
     missing_mandatory_fields_by_year: Dict[str, List[str]] = Field(default_factory=dict)
+    balance_series_hash: Optional[str] = None
+    tax_series_hash: Optional[str] = None
+    operating_income_series_hash: Optional[str] = None
+    roic_input_series_hash: Optional[str] = None
 
 class HistoricalFinancialSeriesInput(BaseModel):
     model_config = ConfigDict(extra="forbid")

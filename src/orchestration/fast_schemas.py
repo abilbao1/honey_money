@@ -280,4 +280,5 @@ class FastToDeepHandoff(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     source_manifest: List[str] = Field(default_factory=list)
     artifact_hashes: Dict[str, str] = Field(default_factory=dict)
+    llm_provenance: Dict[str, Any] = Field(default_factory=dict)
 
