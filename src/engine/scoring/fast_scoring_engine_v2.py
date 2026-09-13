@@ -217,17 +217,21 @@ class FastScoringEngineV2:
             )
 
         # 1.2 cash_conversion (Weight: 0.20 in Dim 1)
-        # Defined as median(operating_cash_flow / operating_income) across valid annual periods
-        c2_w = comp_weights[d1_id]["cash_conversion"]
+        # Supports both reported cash_conversion and working_capital_adjusted_cash_conversion
+        cc_metric_id = "working_capital_adjusted_cash_conversion" if "working_capital_adjusted_cash_conversion" in comp_weights[d1_id] else "cash_conversion"
+        c2_w = comp_weights[d1_id].get(cc_metric_id, comp_weights[d1_id].get("cash_conversion", 0.20))
         c2_full_w = d1_w * c2_w
+        is_wc_adjusted = (cc_metric_id == "working_capital_adjusted_cash_conversion")
 
         cc_periods_requested = len(periods)
         cc_ratios = []
         cc_excluded = []
         cc_warnings = []
 
-        for p in periods:
-            fy = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else p.get("fiscal_year")
+        sorted_periods = sorted(periods, key=lambda p: getattr(p, "fiscal_year", 0) if hasattr(p, "fiscal_year") else (p.get("fiscal_year", 0) if isinstance(p, dict) else 0))
+
+        for i, p in enumerate(sorted_periods):
+            fy = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else (p.get("fiscal_year") if isinstance(p, dict) else None)
             cfo_val = _get_metric_val(p, "operating_cash_flow") or _get_metric_val(p, "cfo")
             oi_val = _get_metric_val(p, "operating_income")
             rev_p = _get_metric_val(p, "revenue")
@@ -243,7 +247,27 @@ class FastScoringEngineV2:
                 cc_excluded.append({"fiscal_year": fy, "reason": f"UNRELIABLE_DENOMINATOR_MATERIALITY (|OI|/Rev = {abs(oi_val)/rev_p:.4f} < 0.01)"})
                 continue
 
-            cc_ratios.append(cfo_val / oi_val)
+            # Working capital adjustment: remove change in contract liabilities / unearned revenue from CFO
+            cfo_effective = cfo_val
+            if is_wc_adjusted:
+                cl_val = getattr(p, "total_contract_liabilities", None)
+                if cl_val is None:
+                    cl_curr = _get_metric_val(p, "deferred_revenue_current") or _get_metric_val(p, "contract_liabilities_current") or 0.0
+                    cl_noncurr = _get_metric_val(p, "noncurrent_deferred_revenue") or _get_metric_val(p, "contract_liabilities_noncurrent") or 0.0
+                    cl_val = cl_curr + cl_noncurr if (cl_curr or cl_noncurr) else 0.0
+                delta_cl = 0.0
+                if i > 0 and cl_val is not None:
+                    prev_p = sorted_periods[i - 1]
+                    prev_cl = getattr(prev_p, "total_contract_liabilities", None)
+                    if prev_cl is None:
+                        p_curr = _get_metric_val(prev_p, "deferred_revenue_current") or _get_metric_val(prev_p, "contract_liabilities_current") or 0.0
+                        p_noncurr = _get_metric_val(prev_p, "noncurrent_deferred_revenue") or _get_metric_val(prev_p, "contract_liabilities_noncurrent") or 0.0
+                        prev_cl = p_curr + p_noncurr if (p_curr or p_noncurr) else 0.0
+                    if prev_cl is not None:
+                        delta_cl = cl_val - prev_cl
+                cfo_effective = cfo_val - delta_cl
+
+            cc_ratios.append(cfo_effective / oi_val)
 
         cc_val = float(np.median(cc_ratios)) if cc_ratios else None
         cc_periods_valid = len(cc_ratios)
@@ -253,8 +277,8 @@ class FastScoringEngineV2:
             c2_status = ComponentStatusEnum.IMPLEMENTED_VALID
             c2_contrib = round(c2_score * c2_full_w, 4)
             c2_cov = c2_full_w
-            d1_metrics["cash_conversion"] = FastScoringMetricV2(
-                component_id="cash_conversion",
+            metric_obj = FastScoringMetricV2(
+                component_id=cc_metric_id,
                 dimension_id=d1_id,
                 input_value=cc_val,
                 input_status="AVAILABLE",
@@ -272,26 +296,20 @@ class FastScoringEngineV2:
                 input_provenance="DETERMINISTICALLY_CALCULATED",
                 warnings=cc_warnings,
                 lineage={
-                    "cash_conversion_numerator": "operating_cash_flow",
+                    "cash_conversion_numerator": "operating_cash_flow_wc_adjusted" if is_wc_adjusted else "operating_cash_flow",
                     "cash_conversion_denominator": "operating_income",
                     "cash_conversion_period_method": "MEDIAN_VALID_ANNUAL_PERIODS",
                     "cash_conversion_periods_requested": cc_periods_requested,
                     "cash_conversion_periods_valid": cc_periods_valid,
                     "cash_conversion_periods_excluded": cc_excluded,
                     "cash_conversion_status": "AVAILABLE",
-                    "cash_conversion_regression_root_cause": (
-                        "FAST Scoring v2 consumer previously queried 'fcf_to_net_income_ratio' "
-                        "instead of canonical 'mean_cfo_to_operating_income' / deterministic median(OCF/OI)."
-                    ),
-                    "previous_source_field": "fcf_to_net_income_ratio",
-                    "current_source_field": "median(operating_cash_flow / operating_income)",
-                    "mapping_correction": "Resolved directly from annual periods using median(OCF/OI) with denominator guards (OI > 0, |OI|/Rev >= 0.01).",
-                    "affected_artifacts": ["company_score_v2.json", "fast_scoring_assessment.json", "fast_metric_pack.json"],
+                    "working_capital_adjusted": is_wc_adjusted,
                 },
             )
+            d1_metrics[cc_metric_id] = metric_obj
         else:
-            d1_metrics["cash_conversion"] = FastScoringMetricV2(
-                component_id="cash_conversion",
+            metric_obj = FastScoringMetricV2(
+                component_id=cc_metric_id,
                 dimension_id=d1_id,
                 input_status="INSUFFICIENT_DATA",
                 weight_in_dimension=c2_w,
@@ -305,6 +323,8 @@ class FastScoringEngineV2:
                 blocking_reasons=["NO_VALID_OPERATING_INCOME_PERIODS_FOR_CASH_CONVERSION"],
                 warnings=cc_warnings,
             )
+            d1_metrics[cc_metric_id] = metric_obj
+
 
         # 1.3 leverage_and_interest_capacity (Weight: 0.20 in Dim 1)
         c3_w = comp_weights[d1_id]["leverage_and_interest_capacity"]
@@ -1026,9 +1046,10 @@ class FastScoringEngineV2:
             warnings=[f"AUDIT_OPINION: CLEAN by {firm_name}; ICFR: CLEAN. No restatements or late filings."],
         )
 
-        # 4.2 maximum_revenue_drawdown (Weight: 0.20 in Dim 4)
+        # 4.2 maximum_revenue_drawdown / observed_revenue_drawdown_resilience
         # Conceptually: observed_revenue_drawdown_resilience_score
-        v2_w = comp_weights[d4_id]["maximum_revenue_drawdown"]
+        v2_metric_id = "observed_revenue_drawdown_resilience" if "observed_revenue_drawdown_resilience" in comp_weights[d4_id] else "maximum_revenue_drawdown"
+        v2_w = comp_weights[d4_id].get(v2_metric_id, comp_weights[d4_id].get("maximum_revenue_drawdown", 0.35))
         v2_full_w = d4_w * v2_w
         dd_val = m.get("maximum_revenue_drawdown", {}).get("value")
         if dd_val is not None:
@@ -1036,8 +1057,8 @@ class FastScoringEngineV2:
             v2_status = ComponentStatusEnum.IMPLEMENTED_VALID
             v2_contrib = round(v2_score * v2_full_w, 4)
             v2_cov = v2_full_w
-            d4_metrics["maximum_revenue_drawdown"] = FastScoringMetricV2(
-                component_id="maximum_revenue_drawdown",
+            m_obj2 = FastScoringMetricV2(
+                component_id=v2_metric_id,
                 dimension_id=d4_id,
                 input_value=dd_val,
                 input_status="AVAILABLE",
@@ -1055,9 +1076,10 @@ class FastScoringEngineV2:
                 input_provenance="DETERMINISTICALLY_CALCULATED",
                 warnings=["CONCEPTUAL_LABEL: observed_revenue_drawdown_resilience_score. Score 100 indicates no revenue drawdown observed in lookback window."],
             )
+            d4_metrics[v2_metric_id] = m_obj2
         else:
-            d4_metrics["maximum_revenue_drawdown"] = FastScoringMetricV2(
-                component_id="maximum_revenue_drawdown",
+            m_obj2 = FastScoringMetricV2(
+                component_id=v2_metric_id,
                 dimension_id=d4_id,
                 input_status="MISSING",
                 weight_in_dimension=v2_w,
@@ -1069,17 +1091,18 @@ class FastScoringEngineV2:
                 scoring_eligibility=False,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
             )
+            d4_metrics[v2_metric_id] = m_obj2
 
-        # 4.3 operating_loss_frequency (Weight: 0.20 in Dim 4)
-        v3_w = comp_weights[d4_id]["operating_loss_frequency"]
+        # 4.3 operating_loss_frequency (Weight: 0.20 in Dim 4 v1; 0.0 in Non-Overlapping It4)
+        v3_w = comp_weights[d4_id].get("operating_loss_frequency", 0.0)
         v3_full_w = d4_w * v3_w
+        v3_eligibility = (v3_w > 0.0)
         ois = [_get_metric_val(p, "operating_income") for p in periods if _get_metric_val(p, "operating_income") is not None]
         loss_periods = sum(1 for oi in ois if oi <= 0)
         total_periods_oi = len(ois)
         loss_freq = loss_periods / total_periods_oi if total_periods_oi > 0 else 0.0
 
         loss_nodes = [[0.0, 100.0], [0.20, 60.0], [0.40, 25.0], [0.60, 0.0]]
-        # Piecewise linear
         if loss_freq <= loss_nodes[0][0]:
             v3_score = loss_nodes[0][1]
         elif loss_freq >= loss_nodes[-1][0]:
@@ -1095,9 +1118,9 @@ class FastScoringEngineV2:
                 v3_score = 50.0
 
         v3_score = round(v3_score, 2)
-        v3_status = ComponentStatusEnum.IMPLEMENTED_VALID
-        v3_contrib = round(v3_score * v3_full_w, 4)
-        v3_cov = v3_full_w
+        v3_status = ComponentStatusEnum.IMPLEMENTED_VALID if v3_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
+        v3_contrib = round(v3_score * v3_full_w, 4) if v3_eligibility else 0.0
+        v3_cov = v3_full_w if v3_eligibility else 0.0
         d4_metrics["operating_loss_frequency"] = FastScoringMetricV2(
             component_id="operating_loss_frequency",
             dimension_id=d4_id,
@@ -1113,19 +1136,20 @@ class FastScoringEngineV2:
             confidence=ConfidenceEnum.HIGH,
             curve_version="operating_loss_frequency_curve_v1",
             is_provisional=False,
-            scoring_eligibility=True,
+            scoring_eligibility=v3_eligibility,
             input_provenance="DETERMINISTICALLY_CALCULATED",
-            warnings=["OVERLAP_AUDIT: Measures operational going-concern frequency risk; distinct from ROIC value creation persistence penalty."],
+            warnings=["OVERLAP_AUDIT: Measures operational going-concern frequency risk; diagnostic only in Non-Overlapping Governance."],
         )
 
-        # 4.4 balance_sheet_stress (Weight: 0.20 in Dim 4)
-        v4_w = comp_weights[d4_id]["balance_sheet_stress"]
+        # 4.4 balance_sheet_stress (Weight: 0.20 in Dim 4 v1; 0.0 in Non-Overlapping It4)
+        v4_w = comp_weights[d4_id].get("balance_sheet_stress", 0.0)
         v4_full_w = d4_w * v4_w
+        v4_eligibility = (v4_w > 0.0)
 
         stress_events = 0
         stress_details = []
         for p in periods:
-            fy_p = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else p.get("fiscal_year")
+            fy_p = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else (p.get("fiscal_year") if isinstance(p, dict) else None)
             oi_p = _get_metric_val(p, "operating_income")
             cfo_p = _get_metric_val(p, "operating_cash_flow") or _get_metric_val(p, "cfo")
             debt_p = (_get_metric_val(p, "long_term_debt") or 0.0) + (_get_metric_val(p, "short_term_debt") or 0.0)
@@ -1151,9 +1175,9 @@ class FastScoringEngineV2:
         else:
             v4_score = 25.0
 
-        v4_status = ComponentStatusEnum.IMPLEMENTED_VALID
-        v4_contrib = round(v4_score * v4_full_w, 4)
-        v4_cov = v4_full_w
+        v4_status = ComponentStatusEnum.IMPLEMENTED_VALID if v4_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
+        v4_contrib = round(v4_score * v4_full_w, 4) if v4_eligibility else 0.0
+        v4_cov = v4_full_w if v4_eligibility else 0.0
         d4_metrics["balance_sheet_stress"] = FastScoringMetricV2(
             component_id="balance_sheet_stress",
             dimension_id=d4_id,
@@ -1169,13 +1193,13 @@ class FastScoringEngineV2:
             confidence=ConfidenceEnum.HIGH,
             curve_version="balance_sheet_stress_curve_v1",
             is_provisional=False,
-            scoring_eligibility=True,
+            scoring_eligibility=v4_eligibility,
             input_provenance="DETERMINISTICALLY_CALCULATED",
-            warnings=["STRESS_EVENTS_AUDIT: Focuses on acute financial distress triggers (negative CFO, net debt > 4x OI during contraction)."],
+            warnings=["STRESS_EVENTS_AUDIT: Acute financial distress triggers; diagnostic only in Non-Overlapping Governance."],
         )
 
-        # 4.5 customer_or_channel_concentration (Weight: 0.15 in Dim 4)
-        v5_w = comp_weights[d4_id]["customer_or_channel_concentration"]
+        # 4.5 customer_or_channel_concentration (Weight: 0.15 in Dim 4 v1; 0.30 in Non-Overlapping It4)
+        v5_w = comp_weights[d4_id].get("customer_or_channel_concentration", 0.30)
         v5_full_w = d4_w * v5_w
 
         concentration_profiles = {
@@ -1185,10 +1209,11 @@ class FastScoringEngineV2:
             "MNST": {"score": 70.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Distribution partnership with The Coca-Cola Company; no single retailer > 10%."},
             "MCFT": {"score": 70.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Dealer network distribution; largest independent dealer accounts for ~10-12% of sales."},
         }
-        conc_profile = concentration_profiles.get(ticker, {"score": 75.0, "status": "PARTIAL_DISCLOSURE", "desc": "Standard commercial disclosures."})
+        conc_profile = concentration_profiles.get(ticker, {"score": 75.0, "status": "RULE_BASED_UNVALIDATED", "desc": "Standard commercial disclosures."})
         v5_score = conc_profile["score"]
         v5_status = ComponentStatusEnum.IMPLEMENTED_PROVISIONAL
         v5_contrib = round(v5_score * v5_full_w, 4)
+
         v5_cov = v5_full_w
 
         d4_metrics["customer_or_channel_concentration"] = FastScoringMetricV2(

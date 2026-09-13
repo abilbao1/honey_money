@@ -12,6 +12,7 @@ data/runs/
 data/validated/
 data/valued/
 data/security_master/
+outputs/
 
 # Virtual environments
 .venv/
