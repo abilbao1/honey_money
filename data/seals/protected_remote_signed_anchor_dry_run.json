@@ -1,0 +1,14 @@
+{
+  "artifact_id": "protected_remote_signed_anchor_dry_run",
+  "version": "1.0.0",
+  "executed_at": "2026-09-16T20:12:56.392178+00:00",
+  "simulation_nature": "LOCAL_ISOLATED_TAG_AND_COMMIT_ANCHOR_WORKFLOW",
+  "test_results": {
+    "commit_created": "fda8a678ff020ace330ff80a1a99bef189b257f9",
+    "annotated_tag_created": "seal/TEST_SIGNED_ANCHOR/phase-a",
+    "tag_object_sha": "bf1bf76327a1d20a06b210fdfb044fdb057524e6",
+    "tag_dereferences_to_commit": true,
+    "workflow_operational_status": "WORKFLOW_LOGIC_VERIFIED_LOCALLY"
+  },
+  "remote_push_readiness": "BLOCKED_UNTIL_REMOTE_ADMIN_CONFIGURATION_CONFIRMED"
+}

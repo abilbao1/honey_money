@@ -1,0 +1,51 @@
+{
+  "artifact_id": "protected_remote_effective_configuration_audit",
+  "version": "1.0.0",
+  "audited_at": "2026-09-16T20:12:56.392178+00:00",
+  "status_flags": {
+    "REMOTE_CONNECTIVITY": "VERIFIED",
+    "REMOTE_PROTECTION_CAPABILITY": "AVAILABLE",
+    "REMOTE_PROTECTION_CONFIGURATION": "PENDING_VERIFICATION",
+    "SIGNED_TAG_WORKFLOW": "PENDING_VERIFICATION",
+    "PROTECTED_REMOTE_ANCHOR": "NOT_YET_VERIFIED"
+  },
+  "effective_properties_audit": {
+    "branch_protection_active": {
+      "status": "UNVERIFIED_REQUIRES_GITHUB_API_AUTH",
+      "evidence": "Git wire protocol (ls-remote) does not expose GitHub repository branch protection rule status without GitHub REST/GraphQL API administrative authentication."
+    },
+    "force_push_disabled": {
+      "status": "UNVERIFIED_REQUIRES_GITHUB_API_AUTH",
+      "evidence": "Requires administrative query of 'allowForcePushes' rule on remote repository branch 'main'."
+    },
+    "required_signed_commits_or_tags": {
+      "status": "NOT_CONFIGURED_LOCALLY",
+      "evidence": "Local git config commit.gpgsign='false', tag.gpgsign='false'. No signing key currently active in local environment."
+    },
+    "tag_protection_active_for_refs_tags_seal": {
+      "status": "UNVERIFIED_REQUIRES_GITHUB_API_AUTH",
+      "evidence": "Requires GitHub API verification of tag protection rule matching pattern 'refs/tags/seal/*'."
+    },
+    "remote_commits_abc_present": {
+      "status": "LOCAL_ONLY_NOT_PUSHED_TO_REMOTE",
+      "evidence": "Local repository is ahead of origin/main. Dry run commits A, B, C were created in isolated temporary test environments and have not been pushed to remote main (remote HEAD is 75b9ad0a)."
+    },
+    "remote_tags_abc_present": {
+      "status": "NO_SEAL_TAGS_ON_REMOTE",
+      "evidence": "ls-remote origin found 0 tags. No tags matching 'refs/tags/seal/*' exist on remote origin."
+    },
+    "signatures_valid": {
+      "status": "PENDING_KEY_PROVISIONING",
+      "evidence": "GPG/SSH signature verification requires provisioned key pairs and signing configuration before confirmatory seal emission."
+    }
+  },
+  "epistemological_distinction": {
+    "administrative_control_vs_mathematical_guarantee": "A GitHub branch protection rule or tag protection setting is an administrative access control enforced by a third-party host. It provides verifiable operational friction against unilateral tampering, but is not an absolute mathematical guarantee. Cryptographic immutability resides in the deterministic hash chain; administrative tamper-resistance resides in remote repository access controls."
+  },
+  "pre_confirmatory_mandates": [
+    "Provision GPG or SSH signing key for validation executor.",
+    "Configure GitHub branch protection rule on 'main': requireLinearHistory = true, allowForcePushes = false.",
+    "Configure GitHub tag protection rule on 'refs/tags/seal/*': prevent update and deletion.",
+    "Push commits A, B, and C with corresponding signed tags before proceeding with confirmatory execution."
+  ]
+}

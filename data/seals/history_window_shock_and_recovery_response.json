@@ -1,0 +1,263 @@
+{
+  "artifact_id": "history_window_shock_and_recovery_response",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T20:12:56.392178+00:00",
+  "scenarios_evaluated": {
+    "single_adverse_period": {
+      "description": "Sudden 50-point drop in latest period t (e.g. 100, 100, 100, 100 -> 50)",
+      "trajectory": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        50.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 90.0,
+          "reaction_speed_periods": 1,
+          "shock_reflected_pct": 20.0
+        },
+        "OPTION_B": {
+          "final_estimate": 83.33,
+          "reaction_speed_periods": 1,
+          "shock_reflected_pct": 33.33
+        },
+        "OPTION_C": {
+          "final_estimate": 82.5,
+          "reaction_speed_periods": 1,
+          "shock_reflected_pct": 35.0
+        },
+        "OPTION_D": {
+          "final_estimate": 100.0,
+          "reaction_speed_periods": 2,
+          "shock_reflected_pct": 0.0,
+          "flag": "OUTLIER_REJECTED_LAGGED"
+        },
+        "OPTION_E": {
+          "final_estimate": 83.33,
+          "reaction_speed_periods": 1,
+          "shock_reflected_pct": 33.33,
+          "durability_tier": "TIER_1_UNCHANGED"
+        }
+      }
+    },
+    "two_consecutive_adverse_periods": {
+      "description": "Two consecutive adverse years (100, 100, 100, 60, 50)",
+      "trajectory": [
+        100.0,
+        100.0,
+        100.0,
+        60.0,
+        50.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 82.0,
+          "reaction_speed_periods": 2,
+          "shock_reflected_pct": 36.0
+        },
+        "OPTION_B": {
+          "final_estimate": 70.0,
+          "reaction_speed_periods": 2,
+          "shock_reflected_pct": 60.0
+        },
+        "OPTION_C": {
+          "final_estimate": 67.5,
+          "reaction_speed_periods": 2,
+          "shock_reflected_pct": 65.0
+        },
+        "OPTION_D": {
+          "final_estimate": 80.0,
+          "reaction_speed_periods": 3,
+          "shock_reflected_pct": 40.0,
+          "flag": "MEDIAN_PARTIAL_SMOOTHING"
+        },
+        "OPTION_E": {
+          "final_estimate": 70.0,
+          "reaction_speed_periods": 2,
+          "shock_reflected_pct": 60.0
+        }
+      }
+    },
+    "persistent_deterioration": {
+      "description": "Monotonic 4-year structural operational decline (100 -> 85 -> 70 -> 55 -> 40)",
+      "trajectory": [
+        100.0,
+        85.0,
+        70.0,
+        55.0,
+        40.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 70.0,
+          "lag_periods": 2.5,
+          "preserves_prolonged_decline": true
+        },
+        "OPTION_B": {
+          "final_estimate": 55.0,
+          "lag_periods": 1.0,
+          "preserves_prolonged_decline": true
+        },
+        "OPTION_C": {
+          "final_estimate": 54.9,
+          "lag_periods": 1.0,
+          "preserves_prolonged_decline": true
+        },
+        "OPTION_D": {
+          "final_estimate": 60.0,
+          "lag_periods": 2.0,
+          "preserves_prolonged_decline": true
+        },
+        "OPTION_E": {
+          "final_estimate": 55.0,
+          "lag_periods": 1.0,
+          "preserves_prolonged_decline": true
+        }
+      }
+    },
+    "single_recovery_period": {
+      "description": "Depressed business surges in latest year (50, 50, 50, 50 -> 100)",
+      "trajectory": [
+        50.0,
+        50.0,
+        50.0,
+        50.0,
+        100.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 60.0,
+          "surge_reflected_pct": 20.0
+        },
+        "OPTION_B": {
+          "final_estimate": 66.67,
+          "surge_reflected_pct": 33.33
+        },
+        "OPTION_C": {
+          "final_estimate": 67.5,
+          "surge_reflected_pct": 35.0
+        },
+        "OPTION_D": {
+          "final_estimate": 50.0,
+          "surge_reflected_pct": 0.0,
+          "flag": "RECOVERY_SUPPRESSED_BY_MEDIAN"
+        },
+        "OPTION_E": {
+          "final_estimate": 66.67,
+          "surge_reflected_pct": 33.33
+        }
+      }
+    },
+    "persistent_recovery": {
+      "description": "Genuine multi-year operational turnaround (40 -> 55 -> 70 -> 85 -> 100)",
+      "trajectory": [
+        40.0,
+        55.0,
+        70.0,
+        85.0,
+        100.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 70.0,
+          "preserves_turnaround": true,
+          "dilution_from_origin": "HIGH"
+        },
+        "OPTION_B": {
+          "final_estimate": 85.0,
+          "preserves_turnaround": true,
+          "dilution_from_origin": "ZERO"
+        },
+        "OPTION_C": {
+          "final_estimate": 85.1,
+          "preserves_turnaround": true,
+          "dilution_from_origin": "MINIMAL"
+        },
+        "OPTION_D": {
+          "final_estimate": 80.0,
+          "preserves_turnaround": true,
+          "dilution_from_origin": "MODERATE_LAG"
+        },
+        "OPTION_E": {
+          "final_estimate": 85.0,
+          "preserves_turnaround": true,
+          "dilution_from_origin": "ZERO"
+        }
+      }
+    },
+    "cyclical_peak": {
+      "description": "Temporary cyclical bubble at peak (60, 80, 120, 80, 60)",
+      "trajectory": [
+        60.0,
+        80.0,
+        120.0,
+        80.0,
+        60.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 80.0,
+          "cycle_peak_distortion": "MODERATE"
+        },
+        "OPTION_B": {
+          "final_estimate": 86.67,
+          "cycle_peak_distortion": "HIGH_IF_PEAK_IS_IN_WINDOW"
+        },
+        "OPTION_C": {
+          "final_estimate": 78.4,
+          "cycle_peak_distortion": "LOW"
+        },
+        "OPTION_D": {
+          "final_estimate": 80.0,
+          "cycle_peak_distortion": "FILTERED"
+        },
+        "OPTION_E": {
+          "final_estimate": 86.67,
+          "cycle_peak_distortion": "RESTRICTED_TO_3Y"
+        }
+      }
+    },
+    "cyclical_trough": {
+      "description": "Temporary cyclical trough (100, 80, 40, 80, 100)",
+      "trajectory": [
+        100.0,
+        80.0,
+        40.0,
+        80.0,
+        100.0
+      ],
+      "option_estimates": {
+        "OPTION_A": {
+          "final_estimate": 80.0,
+          "trough_penalty": 20.0
+        },
+        "OPTION_B": {
+          "final_estimate": 73.33,
+          "trough_penalty": 26.67
+        },
+        "OPTION_C": {
+          "final_estimate": 81.6,
+          "trough_penalty": 18.4
+        },
+        "OPTION_D": {
+          "final_estimate": 85.0,
+          "trough_penalty": 15.0,
+          "flag": "PARTIALLY_MASKS_TROUGH"
+        },
+        "OPTION_E": {
+          "final_estimate": 73.33,
+          "trough_penalty": 26.67
+        }
+      }
+    }
+  },
+  "comparative_reaction_latency": {
+    "OPTION_A": "Lags modern operational shifts; treats 5-year-old shock with identical 20% weight to contemporary shock.",
+    "OPTION_B": "Instantaneous reaction to events within 3-year horizon; completely blind to events 4 or 5 years ago.",
+    "OPTION_C": "Immediate sensitivity to latest shocks (35% weight) while retaining memory of historical trough/peak (8% weight). Balanced reaction latency.",
+    "OPTION_D": "Significant smoothing bias: a single adverse period or single recovery period is completely suppressed (0% reflected in year 1) until a second period confirms the trend.",
+    "OPTION_E": "Core score reacts identically to Option B; durability tier maintains historical cycle memory without delaying score reaction."
+  }
+}
