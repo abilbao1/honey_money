@@ -1,0 +1,165 @@
+{
+  "artifact_id": "history_window_option_c_formula_reconciliation",
+  "version": "1.0.0-UNIVOCAL-FROZEN",
+  "generated_at": "2026-09-16T21:30:46.633335+00:00",
+  "status": "CANONICAL_FORMULAS_FROZEN",
+  "epistemological_requirement": "Exactly ONE single executed mathematical estimator per metric family. Zero ambiguity or disjunctive 'OR' alternatives.",
+  "metric_family_specifications": {
+    "CAGR_METRICS": {
+      "components": [
+        "revenue_cagr",
+        "gross_profit_cagr"
+      ],
+      "implemented_formula": "Decaying Multi-Span CAGR Blending: 0.50 * CAGR_3Y + 0.30 * CAGR_4Y + 0.20 * CAGR_5Y for 5 periods; 0.65 * CAGR_3Y + 0.35 * CAGR_4Y for 4 periods; 1.0 * CAGR_3Y for 3 periods.",
+      "alternative_formula_not_used": "Weighted Log-Linear OLS Regression: slope beta from OLS of ln(V_t) on t with weights w_t. Formally rejected due to mathematical failure on non-positive revenues/profits and inconsistency with endpoint CAGR bounds.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_cagr",
+      "parameters": {
+        "weights_5p": {
+          "cagr_3y": 0.5,
+          "cagr_4y": 0.3,
+          "cagr_5y": 0.2
+        },
+        "weights_4p": {
+          "cagr_3y": 0.65,
+          "cagr_4y": 0.35
+        },
+        "weights_3p": {
+          "cagr_3y": 1.0
+        }
+      },
+      "formula_hash": "43ed63e97944b76441ed74d828ebb698468444afce4ab7d22cd060591964ce0a"
+    },
+    "LEVEL_METRICS": {
+      "components": [
+        "operating_margin",
+        "gross_margin",
+        "operating_roic_curve_c"
+      ],
+      "implemented_formula": "Direct Weighted Arithmetic Mean: sum(w_t * X_t) / sum(w_t) with normalized discrete weights w_t.",
+      "alternative_formula_not_used": "Exponential Moving Average with infinite impulse response. Formally rejected because corporate filings occur at discrete, finite annual intervals.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_weighted_average",
+      "parameters": {
+        "weights_5p": [
+          0.35,
+          0.25,
+          0.2,
+          0.12,
+          0.08
+        ],
+        "weights_4p": [
+          0.3804,
+          0.2717,
+          0.2174,
+          0.1304
+        ],
+        "weights_3p": [
+          0.4375,
+          0.3125,
+          0.25
+        ]
+      },
+      "formula_hash": "dae11f98fca721528604cb856f580db2089ce8b907c2ae790170375d78651a64"
+    },
+    "CASH_CONVERSION_METRICS": {
+      "components": [
+        "working_capital_adjusted_cash_conversion",
+        "cash_conversion_of_growth"
+      ],
+      "implemented_formula": "Weighted Aggregate Operating Cash Conversion Ratio: sum(w_t * adjusted_CFO_t) / sum(w_t * operating_income_t), guarded by operating_income_t > 0 and |operating_income_t| / revenue_t >= 0.01.",
+      "alternative_formula_not_used": "Weighted CFO / EBITDA. Formally rejected as INVALID_METHOD_MUTATION violating the frozen Company Score v2 contract.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_cash_conversion",
+      "parameters": {
+        "denominator": "operating_income",
+        "numerator": "working_capital_adjusted_CFO",
+        "weights_5p": [
+          0.35,
+          0.25,
+          0.2,
+          0.12,
+          0.08
+        ],
+        "guards": [
+          "operating_income > 0",
+          "|operating_income| / revenue >= 0.01"
+        ]
+      },
+      "formula_hash": "e4e16fd979c96b31039065290b56b611e59fafcc113122cf2201a38d99bbf9e3"
+    },
+    "TRANSITION_PERSISTENCE_METRICS": {
+      "components": [
+        "positive_revenue_growth_ratio",
+        "roic_persistence_ratio"
+      ],
+      "implemented_formula": "Transition Recency Weighting: sum(w_trans_k * I(delta_k > 0)) / sum(w_trans_k) where k indexes adjacent annual transitions.",
+      "alternative_formula_not_used": "Unweighted arithmetic ratio of positive annual steps. Formally rejected because it fails to prioritize recent persistent momentum over distant historical transitions.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_transition_ratio",
+      "parameters": {
+        "weights_4_transitions": [
+          0.4,
+          0.3,
+          0.2,
+          0.1
+        ],
+        "weights_3_transitions": [
+          0.45,
+          0.3,
+          0.25
+        ],
+        "weights_2_transitions": [
+          0.6,
+          0.4
+        ]
+      },
+      "formula_hash": "a62a76c94cc15317610074db740897ace8663f7588df4ef122072433fb1bd388"
+    },
+    "STABILITY_DISPERSION_METRICS": {
+      "components": [
+        "operating_margin_stability"
+      ],
+      "implemented_formula": "Weighted Standard Deviation: sqrt(sum(w_t * (X_t - mu_w)^2) / (1 - sum(w_t^2))) measuring variance around weighted mean.",
+      "alternative_formula_not_used": "Unweighted historical standard deviation or Interquartile Range (IQR). Formally rejected because distant cyclical fluctuations would distort current margin stability.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_weighted_std",
+      "parameters": {
+        "weights_5p": [
+          0.35,
+          0.25,
+          0.2,
+          0.12,
+          0.08
+        ]
+      },
+      "formula_hash": "2b19ded4b1d3c8d2f0e10b30f8e1e5ba829f309b31b94cda7450639e7d12d63b"
+    },
+    "DRAWDOWN_RESILIENCE_METRICS": {
+      "components": [
+        "observed_revenue_drawdown_resilience"
+      ],
+      "implemented_formula": "Decaying Drawdown Lookback Penalty: BasePenalty * max(0.50, 1.0 - 0.10 * elapsed_years_since_trough).",
+      "alternative_formula_not_used": "Unattenuated lifetime maximum peak-to-trough drawdown. Formally rejected because it permanently penalizes resolved historical distress from 5+ years prior.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_drawdown",
+      "parameters": {
+        "decay_rate_per_year": 0.1,
+        "floor_factor": 0.5
+      },
+      "formula_hash": "e0ca913b07726ea88521f0cf0b9d147592d0bd91fb4ffb454f40d6df699257e3"
+    },
+    "DILUTION_METRICS": {
+      "components": [
+        "net_dilution_and_sbc"
+      ],
+      "implemented_formula": "Weighted Annual Net Share Expansion: sum(w_t * annual_dilution_t) / sum(w_t).",
+      "alternative_formula_not_used": "Cumulative 5Y total share issuance ratio. Formally rejected because it penalizes companies that have halted dilution in recent fiscal years.",
+      "code_path": "src/engine/scoring/history_window_option_c.py::calculate_option_c_dilution",
+      "parameters": {
+        "weights_5p": [
+          0.35,
+          0.25,
+          0.2,
+          0.12,
+          0.08
+        ]
+      },
+      "formula_hash": "e9f4221daf3f1c6c7b2b7819d1850cf29527a63cec2f5dd5eeacbfd3ede8774b"
+    }
+  }
+}

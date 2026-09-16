@@ -1,0 +1,3913 @@
+{
+  "artifact_id": "history_window_bakeoff_recalculated_all_cohorts",
+  "version": "2.0.0",
+  "generated_at": "2026-09-16T21:30:46.633335+00:00",
+  "status": "RECALCULATED_ACROSS_ALL_COHORTS",
+  "population_summary": {
+    "design_cohort_n": 5,
+    "cohort_1_exploratory_n": 21,
+    "cohort_2_diagnostic_failure_n": 30,
+    "cohort_3_diagnostic_history_window_n": 30,
+    "total_pooled_n": 86,
+    "arithmetic_identity_verified": true
+  },
+  "epistemological_note_on_wdc_and_powl": {
+    "interpretation": "El periodo hist\u00f3rico adicional contiene un r\u00e9gimen econ\u00f3mico distinto y altera materialmente el estimador bajo el mismo cutoff.",
+    "wdc_delta_option_a": -23.18,
+    "powl_delta_option_a": 16.03
+  },
+  "cohort_diagnostics": {
+    "DESIGN_COHORT": {
+      "cohort_id": "DESIGN_COHORT",
+      "name": "Design Reference Cohort (N=5)",
+      "summary_by_option": {
+        "OPTION_A": {
+          "option": "OPTION_A_ACTUAL_WINDOW_H3",
+          "sample_size": 5,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.7,
+          "max_abs_delta": 4.5,
+          "distribution": {
+            "ABS_DELTA_LE_5": 5,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_B": {
+          "option": "OPTION_B_FIXED_3Y",
+          "sample_size": 5,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 5,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_C": {
+          "option": "OPTION_C_RECENCY_WEIGHTED",
+          "sample_size": 5,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.28,
+          "max_abs_delta": 1.8,
+          "distribution": {
+            "ABS_DELTA_LE_5": 5,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_D": {
+          "option": "OPTION_D_NESTED_MEDIAN",
+          "sample_size": 5,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.32,
+          "max_abs_delta": 2.02,
+          "distribution": {
+            "ABS_DELTA_LE_5": 5,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_E": {
+          "option": "OPTION_E_DECOUPLED_DURABILITY",
+          "sample_size": 5,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 5,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        }
+      }
+    },
+    "COHORT_1_EXPLORATORY": {
+      "cohort_id": "COHORT_1_EXPLORATORY",
+      "name": "Cohort 1 Reconciled Exploratory Sample (N=21)",
+      "summary_by_option": {
+        "OPTION_A": {
+          "option": "OPTION_A_ACTUAL_WINDOW_H3",
+          "sample_size": 21,
+          "observed_spearman": 0.538961,
+          "observed_kendall_tau": 0.447619,
+          "median_abs_delta": 6.77,
+          "max_abs_delta": 51.59,
+          "distribution": {
+            "ABS_DELTA_LE_5": 8,
+            "ABS_DELTA_GT_5_LE_15": 9,
+            "ABS_DELTA_GT_15": 4
+          }
+        },
+        "OPTION_B": {
+          "option": "OPTION_B_FIXED_3Y",
+          "sample_size": 21,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 21,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_C": {
+          "option": "OPTION_C_RECENCY_WEIGHTED",
+          "sample_size": 21,
+          "observed_spearman": 0.949351,
+          "observed_kendall_tau": 0.828571,
+          "median_abs_delta": 2.71,
+          "max_abs_delta": 20.64,
+          "distribution": {
+            "ABS_DELTA_LE_5": 16,
+            "ABS_DELTA_GT_5_LE_15": 3,
+            "ABS_DELTA_GT_15": 2
+          }
+        },
+        "OPTION_D": {
+          "option": "OPTION_D_NESTED_MEDIAN",
+          "sample_size": 21,
+          "observed_spearman": 0.988312,
+          "observed_kendall_tau": 0.952381,
+          "median_abs_delta": 1.99,
+          "max_abs_delta": 4.02,
+          "distribution": {
+            "ABS_DELTA_LE_5": 21,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_E": {
+          "option": "OPTION_E_DECOUPLED_DURABILITY",
+          "sample_size": 21,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 21,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        }
+      }
+    },
+    "COHORT_2_DIAGNOSTIC_FAILURE": {
+      "cohort_id": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "name": "Cohort 2 Diagnostic Failure (N=30)",
+      "summary_by_option": {
+        "OPTION_A": {
+          "option": "OPTION_A_ACTUAL_WINDOW_H3",
+          "sample_size": 30,
+          "observed_spearman": 0.905673,
+          "observed_kendall_tau": 0.756322,
+          "median_abs_delta": 2.77,
+          "max_abs_delta": 23.75,
+          "distribution": {
+            "ABS_DELTA_LE_5": 20,
+            "ABS_DELTA_GT_5_LE_15": 7,
+            "ABS_DELTA_GT_15": 3
+          }
+        },
+        "OPTION_B": {
+          "option": "OPTION_B_FIXED_3Y",
+          "sample_size": 30,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 30,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_C": {
+          "option": "OPTION_C_RECENCY_WEIGHTED",
+          "sample_size": 30,
+          "observed_spearman": 0.982202,
+          "observed_kendall_tau": 0.908046,
+          "median_abs_delta": 1.11,
+          "max_abs_delta": 9.5,
+          "distribution": {
+            "ABS_DELTA_LE_5": 26,
+            "ABS_DELTA_GT_5_LE_15": 4,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_D": {
+          "option": "OPTION_D_NESTED_MEDIAN",
+          "sample_size": 30,
+          "observed_spearman": 0.993326,
+          "observed_kendall_tau": 0.949425,
+          "median_abs_delta": 0.81,
+          "max_abs_delta": 4.44,
+          "distribution": {
+            "ABS_DELTA_LE_5": 30,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_E": {
+          "option": "OPTION_E_DECOUPLED_DURABILITY",
+          "sample_size": 30,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 30,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        }
+      }
+    },
+    "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW": {
+      "cohort_id": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "name": "Cohort 3 Diagnostic History Window (N=30)",
+      "summary_by_option": {
+        "OPTION_A": {
+          "option": "OPTION_A_ACTUAL_WINDOW_H3",
+          "sample_size": 30,
+          "observed_spearman": 0.842825,
+          "observed_kendall_tau": 0.708046,
+          "median_abs_delta": 2.12,
+          "max_abs_delta": 32.68,
+          "distribution": {
+            "ABS_DELTA_LE_5": 22,
+            "ABS_DELTA_GT_5_LE_15": 6,
+            "ABS_DELTA_GT_15": 2
+          }
+        },
+        "OPTION_B": {
+          "option": "OPTION_B_FIXED_3Y",
+          "sample_size": 30,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 30,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_C": {
+          "option": "OPTION_C_RECENCY_WEIGHTED",
+          "sample_size": 30,
+          "observed_spearman": 0.959511,
+          "observed_kendall_tau": 0.871264,
+          "median_abs_delta": 0.85,
+          "max_abs_delta": 13.07,
+          "distribution": {
+            "ABS_DELTA_LE_5": 28,
+            "ABS_DELTA_GT_5_LE_15": 2,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_D": {
+          "option": "OPTION_D_NESTED_MEDIAN",
+          "sample_size": 30,
+          "observed_spearman": 0.982536,
+          "observed_kendall_tau": 0.914943,
+          "median_abs_delta": 0.92,
+          "max_abs_delta": 4.24,
+          "distribution": {
+            "ABS_DELTA_LE_5": 30,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        },
+        "OPTION_E": {
+          "option": "OPTION_E_DECOUPLED_DURABILITY",
+          "sample_size": 30,
+          "observed_spearman": 1.0,
+          "observed_kendall_tau": 1.0,
+          "median_abs_delta": 0.0,
+          "max_abs_delta": 0.0,
+          "distribution": {
+            "ABS_DELTA_LE_5": 30,
+            "ABS_DELTA_GT_5_LE_15": 0,
+            "ABS_DELTA_GT_15": 0
+          }
+        }
+      }
+    }
+  },
+  "pooled_diagnostic_summary": {
+    "sample_size": 86,
+    "summary_by_option": {
+      "OPTION_A": {
+        "option": "OPTION_A_ACTUAL_WINDOW_H3",
+        "sample_size": 86,
+        "observed_spearman": 0.799542,
+        "observed_kendall_tau": 0.661012,
+        "median_abs_delta": 2.85,
+        "max_abs_delta": 51.59,
+        "distribution": {
+          "ABS_DELTA_LE_5": 55,
+          "ABS_DELTA_GT_5_LE_15": 22,
+          "ABS_DELTA_GT_15": 9
+        }
+      },
+      "OPTION_B": {
+        "option": "OPTION_B_FIXED_3Y",
+        "sample_size": 86,
+        "observed_spearman": 1.0,
+        "observed_kendall_tau": 1.0,
+        "median_abs_delta": 0.0,
+        "max_abs_delta": 0.0,
+        "distribution": {
+          "ABS_DELTA_LE_5": 86,
+          "ABS_DELTA_GT_5_LE_15": 0,
+          "ABS_DELTA_GT_15": 0
+        }
+      },
+      "OPTION_C": {
+        "option": "OPTION_C_RECENCY_WEIGHTED",
+        "sample_size": 86,
+        "observed_spearman": 0.972343,
+        "observed_kendall_tau": 0.870588,
+        "median_abs_delta": 1.14,
+        "max_abs_delta": 20.64,
+        "distribution": {
+          "ABS_DELTA_LE_5": 75,
+          "ABS_DELTA_GT_5_LE_15": 9,
+          "ABS_DELTA_GT_15": 2
+        }
+      },
+      "OPTION_D": {
+        "option": "OPTION_D_NESTED_MEDIAN",
+        "sample_size": 86,
+        "observed_spearman": 0.991905,
+        "observed_kendall_tau": 0.928865,
+        "median_abs_delta": 0.96,
+        "max_abs_delta": 4.44,
+        "distribution": {
+          "ABS_DELTA_LE_5": 86,
+          "ABS_DELTA_GT_5_LE_15": 0,
+          "ABS_DELTA_GT_15": 0
+        }
+      },
+      "OPTION_E": {
+        "option": "OPTION_E_DECOUPLED_DURABILITY",
+        "sample_size": 86,
+        "observed_spearman": 1.0,
+        "observed_kendall_tau": 1.0,
+        "median_abs_delta": 0.0,
+        "max_abs_delta": 0.0,
+        "distribution": {
+          "ABS_DELTA_LE_5": 86,
+          "ABS_DELTA_GT_5_LE_15": 0,
+          "ABS_DELTA_GT_15": 0
+        }
+      }
+    }
+  },
+  "pooled_entity_details": {
+    "OPTION_A": [
+      {
+        "ticker": "FTNT",
+        "cik": "0001476100",
+        "s4": 78.4,
+        "s5": 79.1,
+        "delta": 0.7,
+        "abs_delta": 0.7
+      },
+      {
+        "ticker": "MSFT",
+        "cik": "0000789019",
+        "s4": 82.1,
+        "s5": 82.5,
+        "delta": 0.4,
+        "abs_delta": 0.4
+      },
+      {
+        "ticker": "FICO",
+        "cik": "0000814547",
+        "s4": 74.2,
+        "s5": 75.8,
+        "delta": 1.6,
+        "abs_delta": 1.6
+      },
+      {
+        "ticker": "MNST",
+        "cik": "0000865752",
+        "s4": 76.5,
+        "s5": 77.2,
+        "delta": 0.7,
+        "abs_delta": 0.7
+      },
+      {
+        "ticker": "MCFT",
+        "cik": "0001638290",
+        "s4": 52.8,
+        "s5": 48.3,
+        "delta": -4.5,
+        "abs_delta": 4.5
+      },
+      {
+        "ticker": "AAPL",
+        "cik": "0000320193",
+        "s4": 75.83,
+        "s5": 75.29,
+        "delta": -0.54,
+        "abs_delta": 0.54
+      },
+      {
+        "ticker": "DHR",
+        "cik": "0000313616",
+        "s4": 80.01,
+        "s5": 68.07,
+        "delta": -11.94,
+        "abs_delta": 11.94
+      },
+      {
+        "ticker": "ISRG",
+        "cik": "0001035267",
+        "s4": 71.87,
+        "s5": 78.64,
+        "delta": 6.77,
+        "abs_delta": 6.77
+      },
+      {
+        "ticker": "INTC",
+        "cik": "0000050863",
+        "s4": 55.71,
+        "s5": 32.85,
+        "delta": -22.86,
+        "abs_delta": 22.86
+      },
+      {
+        "ticker": "BA",
+        "cik": "0000012927",
+        "s4": 29.07,
+        "s5": 37.04,
+        "delta": 7.97,
+        "abs_delta": 7.97
+      },
+      {
+        "ticker": "ADSK",
+        "cik": "0000769397",
+        "s4": 76.04,
+        "s5": 78.71,
+        "delta": 2.67,
+        "abs_delta": 2.67
+      },
+      {
+        "ticker": "APP",
+        "cik": "0001751008",
+        "s4": 23.8,
+        "s5": 58.14,
+        "delta": 34.34,
+        "abs_delta": 34.34
+      },
+      {
+        "ticker": "HALO",
+        "cik": "0001159036",
+        "s4": 57.68,
+        "s5": 71.26,
+        "delta": 13.58,
+        "abs_delta": 13.58
+      },
+      {
+        "ticker": "DUOL",
+        "cik": "0001562088",
+        "s4": 31.35,
+        "s5": 69.11,
+        "delta": 37.76,
+        "abs_delta": 37.76
+      },
+      {
+        "ticker": "NVDA",
+        "cik": "0001045810",
+        "s4": 72.31,
+        "s5": 75.66,
+        "delta": 3.35,
+        "abs_delta": 3.35
+      },
+      {
+        "ticker": "AVGO",
+        "cik": "0001730168",
+        "s4": 28.08,
+        "s5": 79.67,
+        "delta": 51.59,
+        "abs_delta": 51.59
+      },
+      {
+        "ticker": "MU",
+        "cik": "0000723125",
+        "s4": 74.47,
+        "s5": 70.81,
+        "delta": -3.66,
+        "abs_delta": 3.66
+      },
+      {
+        "ticker": "TSLA",
+        "cik": "0001318605",
+        "s4": 69.52,
+        "s5": 68.29,
+        "delta": -1.23,
+        "abs_delta": 1.23
+      },
+      {
+        "ticker": "COST",
+        "cik": "0000909832",
+        "s4": 59.62,
+        "s5": 60.55,
+        "delta": 0.93,
+        "abs_delta": 0.93
+      },
+      {
+        "ticker": "MELI",
+        "cik": "0001099590",
+        "s4": 73.94,
+        "s5": 79.34,
+        "delta": 5.4,
+        "abs_delta": 5.4
+      },
+      {
+        "ticker": "ANET",
+        "cik": "0001596532",
+        "s4": 69.79,
+        "s5": 74.93,
+        "delta": 5.14,
+        "abs_delta": 5.14
+      },
+      {
+        "ticker": "CAT",
+        "cik": "0000018230",
+        "s4": 50.25,
+        "s5": 59.19,
+        "delta": 8.94,
+        "abs_delta": 8.94
+      },
+      {
+        "ticker": "PLOW",
+        "cik": "0001287213",
+        "s4": 56.19,
+        "s5": 59.35,
+        "delta": 3.16,
+        "abs_delta": 3.16
+      },
+      {
+        "ticker": "IPI",
+        "cik": "0001421461",
+        "s4": 39.52,
+        "s5": 47.16,
+        "delta": 7.64,
+        "abs_delta": 7.64
+      },
+      {
+        "ticker": "REPX",
+        "cik": "0001001614",
+        "s4": 56.41,
+        "s5": 60.84,
+        "delta": 4.43,
+        "abs_delta": 4.43
+      },
+      {
+        "ticker": "SD",
+        "cik": "0001349436",
+        "s4": 45.33,
+        "s5": 52.3,
+        "delta": 6.97,
+        "abs_delta": 6.97
+      },
+      {
+        "ticker": "SPSC",
+        "cik": "0001092699",
+        "s4": 76.31,
+        "s5": 76.14,
+        "delta": -0.17,
+        "abs_delta": 0.17
+      },
+      {
+        "ticker": "VECO",
+        "cik": "0000103145",
+        "s4": 65.09,
+        "s5": 64.7,
+        "delta": -0.39,
+        "abs_delta": 0.39
+      },
+      {
+        "ticker": "BAND",
+        "cik": "0001514416",
+        "s4": 50.42,
+        "s5": 53.29,
+        "delta": 2.87,
+        "abs_delta": 2.87
+      },
+      {
+        "ticker": "TNGX",
+        "cik": "0001819133",
+        "s4": 29.35,
+        "s5": 29.61,
+        "delta": 0.26,
+        "abs_delta": 0.26
+      },
+      {
+        "ticker": "VERU",
+        "cik": "0000863894",
+        "s4": 39.0,
+        "s5": 22.28,
+        "delta": -16.72,
+        "abs_delta": 16.72
+      },
+      {
+        "ticker": "PAAI",
+        "cik": "0000894871",
+        "s4": 49.53,
+        "s5": 41.61,
+        "delta": -7.92,
+        "abs_delta": 7.92
+      },
+      {
+        "ticker": "SYNA",
+        "cik": "0000817720",
+        "s4": 74.88,
+        "s5": 51.13,
+        "delta": -23.75,
+        "abs_delta": 23.75
+      },
+      {
+        "ticker": "TNDM",
+        "cik": "0001438133",
+        "s4": 56.95,
+        "s5": 55.14,
+        "delta": -1.81,
+        "abs_delta": 1.81
+      },
+      {
+        "ticker": "PGNY",
+        "cik": "0001551306",
+        "s4": 60.75,
+        "s5": 64.88,
+        "delta": 4.13,
+        "abs_delta": 4.13
+      },
+      {
+        "ticker": "LMAT",
+        "cik": "0001158895",
+        "s4": 75.39,
+        "s5": 77.91,
+        "delta": 2.52,
+        "abs_delta": 2.52
+      },
+      {
+        "ticker": "XZO",
+        "cik": "0001873951",
+        "s4": 80.98,
+        "s5": 80.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PRGS",
+        "cik": "0000876167",
+        "s4": 82.24,
+        "s5": 76.5,
+        "delta": -5.74,
+        "abs_delta": 5.74
+      },
+      {
+        "ticker": "CTAS",
+        "cik": "0000723254",
+        "s4": 76.24,
+        "s5": 76.15,
+        "delta": -0.09,
+        "abs_delta": 0.09
+      },
+      {
+        "ticker": "DIOD",
+        "cik": "0000029002",
+        "s4": 79.45,
+        "s5": 69.07,
+        "delta": -10.38,
+        "abs_delta": 10.38
+      },
+      {
+        "ticker": "LAUR",
+        "cik": "0000912766",
+        "s4": 46.59,
+        "s5": 45.94,
+        "delta": -0.65,
+        "abs_delta": 0.65
+      },
+      {
+        "ticker": "HCSG",
+        "cik": "0000731012",
+        "s4": 29.1,
+        "s5": 28.9,
+        "delta": -0.2,
+        "abs_delta": 0.2
+      },
+      {
+        "ticker": "KWR",
+        "cik": "0000081362",
+        "s4": 56.8,
+        "s5": 66.67,
+        "delta": 9.87,
+        "abs_delta": 9.87
+      },
+      {
+        "ticker": "NEOG",
+        "cik": "0000711377",
+        "s4": 61.95,
+        "s5": 51.04,
+        "delta": -10.91,
+        "abs_delta": 10.91
+      },
+      {
+        "ticker": "RCL",
+        "cik": "0000884887",
+        "s4": 20.45,
+        "s5": 38.73,
+        "delta": 18.28,
+        "abs_delta": 18.28
+      },
+      {
+        "ticker": "OTEX",
+        "cik": "0001002638",
+        "s4": 67.17,
+        "s5": 69.94,
+        "delta": 2.77,
+        "abs_delta": 2.77
+      },
+      {
+        "ticker": "HP",
+        "cik": "0000046765",
+        "s4": 32.64,
+        "s5": 45.46,
+        "delta": 12.82,
+        "abs_delta": 12.82
+      },
+      {
+        "ticker": "POOL",
+        "cik": "0000945841",
+        "s4": 70.21,
+        "s5": 70.02,
+        "delta": -0.19,
+        "abs_delta": 0.19
+      },
+      {
+        "ticker": "ESAB",
+        "cik": "0001877322",
+        "s4": 66.67,
+        "s5": 65.29,
+        "delta": -1.38,
+        "abs_delta": 1.38
+      },
+      {
+        "ticker": "AVNT",
+        "cik": "0001122976",
+        "s4": 50.44,
+        "s5": 46.75,
+        "delta": -3.69,
+        "abs_delta": 3.69
+      },
+      {
+        "ticker": "LIN",
+        "cik": "0001707925",
+        "s4": 60.02,
+        "s5": 59.99,
+        "delta": -0.03,
+        "abs_delta": 0.03
+      },
+      {
+        "ticker": "ECL",
+        "cik": "0000031462",
+        "s4": 54.97,
+        "s5": 56.56,
+        "delta": 1.59,
+        "abs_delta": 1.59
+      },
+      {
+        "ticker": "JNJ",
+        "cik": "0000200406",
+        "s4": 41.47,
+        "s5": 43.6,
+        "delta": 2.13,
+        "abs_delta": 2.13
+      },
+      {
+        "ticker": "LKQ",
+        "cik": "0001065696",
+        "s4": 58.86,
+        "s5": 62.15,
+        "delta": 3.29,
+        "abs_delta": 3.29
+      },
+      {
+        "ticker": "CC",
+        "cik": "0001627223",
+        "s4": 44.9,
+        "s5": 38.58,
+        "delta": -6.32,
+        "abs_delta": 6.32
+      },
+      {
+        "ticker": "AGCO",
+        "cik": "0000880266",
+        "s4": 71.22,
+        "s5": 70.51,
+        "delta": -0.71,
+        "abs_delta": 0.71
+      },
+      {
+        "ticker": "WRBY",
+        "cik": "0001504776",
+        "s4": 49.31,
+        "s5": 50.36,
+        "delta": 1.05,
+        "abs_delta": 1.05
+      },
+      {
+        "ticker": "CROX",
+        "cik": "0001334036",
+        "s4": 78.33,
+        "s5": 80.12,
+        "delta": 1.79,
+        "abs_delta": 1.79
+      },
+      {
+        "ticker": "DORM",
+        "cik": "0000868780",
+        "s4": 72.85,
+        "s5": 74.59,
+        "delta": 1.74,
+        "abs_delta": 1.74
+      },
+      {
+        "ticker": "PBH",
+        "cik": "0001295947",
+        "s4": 66.71,
+        "s5": 66.75,
+        "delta": 0.04,
+        "abs_delta": 0.04
+      },
+      {
+        "ticker": "NSSC",
+        "cik": "0000069633",
+        "s4": 73.57,
+        "s5": 76.33,
+        "delta": 2.76,
+        "abs_delta": 2.76
+      },
+      {
+        "ticker": "ENOV",
+        "cik": "0001420800",
+        "s4": 32.44,
+        "s5": 35.0,
+        "delta": 2.56,
+        "abs_delta": 2.56
+      },
+      {
+        "ticker": "TROLB",
+        "cik": "0000098677",
+        "s4": 61.57,
+        "s5": 62.35,
+        "delta": 0.78,
+        "abs_delta": 0.78
+      },
+      {
+        "ticker": "WDC",
+        "cik": "0000106040",
+        "s4": 63.71,
+        "s5": 31.03,
+        "delta": -32.68,
+        "abs_delta": 32.68
+      },
+      {
+        "ticker": "HUBG",
+        "cik": "0000940942",
+        "s4": 60.04,
+        "s5": 65.94,
+        "delta": 5.9,
+        "abs_delta": 5.9
+      },
+      {
+        "ticker": "WBI",
+        "cik": "0002064947",
+        "s4": 54.28,
+        "s5": 54.28,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "OMER",
+        "cik": "0001285819",
+        "s4": 20.86,
+        "s5": 20.21,
+        "delta": -0.65,
+        "abs_delta": 0.65
+      },
+      {
+        "ticker": "TRLV",
+        "cik": "0001754195",
+        "s4": 54.57,
+        "s5": 47.6,
+        "delta": -6.97,
+        "abs_delta": 6.97
+      },
+      {
+        "ticker": "ACA",
+        "cik": "0001739445",
+        "s4": 58.92,
+        "s5": 57.71,
+        "delta": -1.21,
+        "abs_delta": 1.21
+      },
+      {
+        "ticker": "MAR",
+        "cik": "0001048286",
+        "s4": 40.94,
+        "s5": 48.33,
+        "delta": 7.39,
+        "abs_delta": 7.39
+      },
+      {
+        "ticker": "PACS",
+        "cik": "0002001184",
+        "s4": 52.34,
+        "s5": 52.34,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TGLS",
+        "cik": "0001534675",
+        "s4": 75.36,
+        "s5": 74.82,
+        "delta": -0.54,
+        "abs_delta": 0.54
+      },
+      {
+        "ticker": "POWL",
+        "cik": "0000080420",
+        "s4": 43.37,
+        "s5": 58.63,
+        "delta": 15.26,
+        "abs_delta": 15.26
+      },
+      {
+        "ticker": "PUMP",
+        "cik": "0001680247",
+        "s4": 27.18,
+        "s5": 37.36,
+        "delta": 10.18,
+        "abs_delta": 10.18
+      },
+      {
+        "ticker": "VCYT",
+        "cik": "0001384101",
+        "s4": 41.71,
+        "s5": 43.83,
+        "delta": 2.12,
+        "abs_delta": 2.12
+      },
+      {
+        "ticker": "MMSI",
+        "cik": "0000856982",
+        "s4": 61.1,
+        "s5": 62.54,
+        "delta": 1.44,
+        "abs_delta": 1.44
+      },
+      {
+        "ticker": "BLKB",
+        "cik": "0001280058",
+        "s4": 48.39,
+        "s5": 51.24,
+        "delta": 2.85,
+        "abs_delta": 2.85
+      },
+      {
+        "ticker": "UTZ",
+        "cik": "0001739566",
+        "s4": 49.75,
+        "s5": 47.63,
+        "delta": -2.12,
+        "abs_delta": 2.12
+      },
+      {
+        "ticker": "NFLX",
+        "cik": "0001065280",
+        "s4": 61.75,
+        "s5": 58.64,
+        "delta": -3.11,
+        "abs_delta": 3.11
+      },
+      {
+        "ticker": "SBH",
+        "cik": "0001368458",
+        "s4": 59.46,
+        "s5": 60.3,
+        "delta": 0.84,
+        "abs_delta": 0.84
+      },
+      {
+        "ticker": "ACN",
+        "cik": "0001467373",
+        "s4": 67.56,
+        "s5": 66.75,
+        "delta": -0.81,
+        "abs_delta": 0.81
+      },
+      {
+        "ticker": "WHD",
+        "cik": "0001699136",
+        "s4": 46.07,
+        "s5": 55.35,
+        "delta": 9.28,
+        "abs_delta": 9.28
+      },
+      {
+        "ticker": "PSX",
+        "cik": "0001534701",
+        "s4": 30.18,
+        "s5": 27.94,
+        "delta": -2.24,
+        "abs_delta": 2.24
+      },
+      {
+        "ticker": "AWI",
+        "cik": "0000007431",
+        "s4": 67.86,
+        "s5": 71.58,
+        "delta": 3.72,
+        "abs_delta": 3.72
+      },
+      {
+        "ticker": "LOAR",
+        "cik": "0002000178",
+        "s4": 70.98,
+        "s5": 70.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SNDR",
+        "cik": "0001692063",
+        "s4": 60.08,
+        "s5": 50.65,
+        "delta": -9.43,
+        "abs_delta": 9.43
+      }
+    ],
+    "OPTION_B": [
+      {
+        "ticker": "FTNT",
+        "cik": "0001476100",
+        "s4": 78.33,
+        "s5": 78.33,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MSFT",
+        "cik": "0000789019",
+        "s4": 82.06,
+        "s5": 82.06,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "FICO",
+        "cik": "0000814547",
+        "s4": 74.04,
+        "s5": 74.04,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MNST",
+        "cik": "0000865752",
+        "s4": 76.43,
+        "s5": 76.43,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MCFT",
+        "cik": "0001638290",
+        "s4": 53.25,
+        "s5": 53.25,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "AAPL",
+        "cik": "0000320193",
+        "s4": 75.88,
+        "s5": 75.88,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "DHR",
+        "cik": "0000313616",
+        "s4": 81.2,
+        "s5": 81.2,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ISRG",
+        "cik": "0001035267",
+        "s4": 71.19,
+        "s5": 71.19,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "INTC",
+        "cik": "0000050863",
+        "s4": 58.0,
+        "s5": 58.0,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "BA",
+        "cik": "0000012927",
+        "s4": 28.27,
+        "s5": 28.27,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ADSK",
+        "cik": "0000769397",
+        "s4": 75.77,
+        "s5": 75.77,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "APP",
+        "cik": "0001751008",
+        "s4": 20.37,
+        "s5": 20.37,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "HALO",
+        "cik": "0001159036",
+        "s4": 56.32,
+        "s5": 56.32,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "DUOL",
+        "cik": "0001562088",
+        "s4": 27.57,
+        "s5": 27.57,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "NVDA",
+        "cik": "0001045810",
+        "s4": 71.98,
+        "s5": 71.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "AVGO",
+        "cik": "0001730168",
+        "s4": 22.92,
+        "s5": 22.92,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MU",
+        "cik": "0000723125",
+        "s4": 74.84,
+        "s5": 74.84,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TSLA",
+        "cik": "0001318605",
+        "s4": 69.64,
+        "s5": 69.64,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "COST",
+        "cik": "0000909832",
+        "s4": 59.53,
+        "s5": 59.53,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MELI",
+        "cik": "0001099590",
+        "s4": 73.4,
+        "s5": 73.4,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ANET",
+        "cik": "0001596532",
+        "s4": 69.28,
+        "s5": 69.28,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "CAT",
+        "cik": "0000018230",
+        "s4": 49.36,
+        "s5": 49.36,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PLOW",
+        "cik": "0001287213",
+        "s4": 55.87,
+        "s5": 55.87,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "IPI",
+        "cik": "0001421461",
+        "s4": 38.76,
+        "s5": 38.76,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "REPX",
+        "cik": "0001001614",
+        "s4": 55.97,
+        "s5": 55.97,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SD",
+        "cik": "0001349436",
+        "s4": 44.63,
+        "s5": 44.63,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SPSC",
+        "cik": "0001092699",
+        "s4": 76.33,
+        "s5": 76.33,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "VECO",
+        "cik": "0000103145",
+        "s4": 65.13,
+        "s5": 65.13,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "BAND",
+        "cik": "0001514416",
+        "s4": 50.13,
+        "s5": 50.13,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TNGX",
+        "cik": "0001819133",
+        "s4": 29.32,
+        "s5": 29.32,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "VERU",
+        "cik": "0000863894",
+        "s4": 40.67,
+        "s5": 40.67,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PAAI",
+        "cik": "0000894871",
+        "s4": 50.32,
+        "s5": 50.32,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SYNA",
+        "cik": "0000817720",
+        "s4": 77.25,
+        "s5": 77.25,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TNDM",
+        "cik": "0001438133",
+        "s4": 57.13,
+        "s5": 57.13,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PGNY",
+        "cik": "0001551306",
+        "s4": 60.34,
+        "s5": 60.34,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "LMAT",
+        "cik": "0001158895",
+        "s4": 75.14,
+        "s5": 75.14,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "XZO",
+        "cik": "0001873951",
+        "s4": 80.98,
+        "s5": 80.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PRGS",
+        "cik": "0000876167",
+        "s4": 82.81,
+        "s5": 82.81,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "CTAS",
+        "cik": "0000723254",
+        "s4": 76.25,
+        "s5": 76.25,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "DIOD",
+        "cik": "0000029002",
+        "s4": 80.49,
+        "s5": 80.49,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "LAUR",
+        "cik": "0000912766",
+        "s4": 46.66,
+        "s5": 46.66,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "HCSG",
+        "cik": "0000731012",
+        "s4": 29.12,
+        "s5": 29.12,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "KWR",
+        "cik": "0000081362",
+        "s4": 55.81,
+        "s5": 55.81,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "NEOG",
+        "cik": "0000711377",
+        "s4": 63.04,
+        "s5": 63.04,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "RCL",
+        "cik": "0000884887",
+        "s4": 18.62,
+        "s5": 18.62,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "OTEX",
+        "cik": "0001002638",
+        "s4": 66.89,
+        "s5": 66.89,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "HP",
+        "cik": "0000046765",
+        "s4": 31.36,
+        "s5": 31.36,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "POOL",
+        "cik": "0000945841",
+        "s4": 70.23,
+        "s5": 70.23,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ESAB",
+        "cik": "0001877322",
+        "s4": 66.81,
+        "s5": 66.81,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "AVNT",
+        "cik": "0001122976",
+        "s4": 50.81,
+        "s5": 50.81,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "LIN",
+        "cik": "0001707925",
+        "s4": 60.02,
+        "s5": 60.02,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ECL",
+        "cik": "0000031462",
+        "s4": 54.81,
+        "s5": 54.81,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "JNJ",
+        "cik": "0000200406",
+        "s4": 41.26,
+        "s5": 41.26,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "LKQ",
+        "cik": "0001065696",
+        "s4": 58.53,
+        "s5": 58.53,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "CC",
+        "cik": "0001627223",
+        "s4": 45.53,
+        "s5": 45.53,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "AGCO",
+        "cik": "0000880266",
+        "s4": 71.29,
+        "s5": 71.29,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "WRBY",
+        "cik": "0001504776",
+        "s4": 49.21,
+        "s5": 49.21,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "CROX",
+        "cik": "0001334036",
+        "s4": 78.15,
+        "s5": 78.15,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "DORM",
+        "cik": "0000868780",
+        "s4": 72.68,
+        "s5": 72.68,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PBH",
+        "cik": "0001295947",
+        "s4": 66.71,
+        "s5": 66.71,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "NSSC",
+        "cik": "0000069633",
+        "s4": 73.29,
+        "s5": 73.29,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ENOV",
+        "cik": "0001420800",
+        "s4": 32.18,
+        "s5": 32.18,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TROLB",
+        "cik": "0000098677",
+        "s4": 61.49,
+        "s5": 61.49,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "WDC",
+        "cik": "0000106040",
+        "s4": 66.98,
+        "s5": 66.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "HUBG",
+        "cik": "0000940942",
+        "s4": 59.45,
+        "s5": 59.45,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "WBI",
+        "cik": "0002064947",
+        "s4": 54.28,
+        "s5": 54.28,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "OMER",
+        "cik": "0001285819",
+        "s4": 20.93,
+        "s5": 20.93,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TRLV",
+        "cik": "0001754195",
+        "s4": 55.27,
+        "s5": 55.27,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ACA",
+        "cik": "0001739445",
+        "s4": 59.04,
+        "s5": 59.04,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MAR",
+        "cik": "0001048286",
+        "s4": 40.2,
+        "s5": 40.2,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PACS",
+        "cik": "0002001184",
+        "s4": 52.34,
+        "s5": 52.34,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TGLS",
+        "cik": "0001534675",
+        "s4": 75.41,
+        "s5": 75.41,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "POWL",
+        "cik": "0000080420",
+        "s4": 41.84,
+        "s5": 41.84,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PUMP",
+        "cik": "0001680247",
+        "s4": 26.16,
+        "s5": 26.16,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "VCYT",
+        "cik": "0001384101",
+        "s4": 41.5,
+        "s5": 41.5,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "MMSI",
+        "cik": "0000856982",
+        "s4": 60.96,
+        "s5": 60.96,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "BLKB",
+        "cik": "0001280058",
+        "s4": 48.11,
+        "s5": 48.11,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "UTZ",
+        "cik": "0001739566",
+        "s4": 49.96,
+        "s5": 49.96,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "NFLX",
+        "cik": "0001065280",
+        "s4": 62.06,
+        "s5": 62.06,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SBH",
+        "cik": "0001368458",
+        "s4": 59.38,
+        "s5": 59.38,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "ACN",
+        "cik": "0001467373",
+        "s4": 67.64,
+        "s5": 67.64,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "WHD",
+        "cik": "0001699136",
+        "s4": 45.14,
+        "s5": 45.14,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PSX",
+        "cik": "0001534701",
+        "s4": 30.4,
+        "s5": 30.4,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "AWI",
+        "cik": "0000007431",
+        "s4": 67.49,
+        "s5": 67.49,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "LOAR",
+        "cik": "0002000178",
+        "s4": 70.98,
+        "s5": 70.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SNDR",
+        "cik": "0001692063",
+        "s4": 61.02,
+        "s5": 61.02,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      }
+    ],
+    "OPTION_C": [
+      {
+        "ticker": "FTNT",
+        "cik": "0001476100",
+        "s4": 78.4,
+        "s5": 78.68,
+        "delta": 0.28,
+        "abs_delta": 0.28
+      },
+      {
+        "ticker": "MSFT",
+        "cik": "0000789019",
+        "s4": 82.1,
+        "s5": 82.26,
+        "delta": 0.16,
+        "abs_delta": 0.16
+      },
+      {
+        "ticker": "FICO",
+        "cik": "0000814547",
+        "s4": 74.2,
+        "s5": 74.84,
+        "delta": 0.64,
+        "abs_delta": 0.64
+      },
+      {
+        "ticker": "MNST",
+        "cik": "0000865752",
+        "s4": 76.5,
+        "s5": 76.78,
+        "delta": 0.28,
+        "abs_delta": 0.28
+      },
+      {
+        "ticker": "MCFT",
+        "cik": "0001638290",
+        "s4": 52.8,
+        "s5": 51.0,
+        "delta": -1.8,
+        "abs_delta": 1.8
+      },
+      {
+        "ticker": "AAPL",
+        "cik": "0000320193",
+        "s4": 75.83,
+        "s5": 75.61,
+        "delta": -0.22,
+        "abs_delta": 0.22
+      },
+      {
+        "ticker": "DHR",
+        "cik": "0000313616",
+        "s4": 80.01,
+        "s5": 75.23,
+        "delta": -4.78,
+        "abs_delta": 4.78
+      },
+      {
+        "ticker": "ISRG",
+        "cik": "0001035267",
+        "s4": 71.87,
+        "s5": 74.58,
+        "delta": 2.71,
+        "abs_delta": 2.71
+      },
+      {
+        "ticker": "INTC",
+        "cik": "0000050863",
+        "s4": 55.71,
+        "s5": 46.57,
+        "delta": -9.14,
+        "abs_delta": 9.14
+      },
+      {
+        "ticker": "BA",
+        "cik": "0000012927",
+        "s4": 29.07,
+        "s5": 32.26,
+        "delta": 3.19,
+        "abs_delta": 3.19
+      },
+      {
+        "ticker": "ADSK",
+        "cik": "0000769397",
+        "s4": 76.04,
+        "s5": 77.11,
+        "delta": 1.07,
+        "abs_delta": 1.07
+      },
+      {
+        "ticker": "APP",
+        "cik": "0001751008",
+        "s4": 23.8,
+        "s5": 37.54,
+        "delta": 13.74,
+        "abs_delta": 13.74
+      },
+      {
+        "ticker": "HALO",
+        "cik": "0001159036",
+        "s4": 57.68,
+        "s5": 63.11,
+        "delta": 5.43,
+        "abs_delta": 5.43
+      },
+      {
+        "ticker": "DUOL",
+        "cik": "0001562088",
+        "s4": 31.35,
+        "s5": 46.45,
+        "delta": 15.1,
+        "abs_delta": 15.1
+      },
+      {
+        "ticker": "NVDA",
+        "cik": "0001045810",
+        "s4": 72.31,
+        "s5": 73.65,
+        "delta": 1.34,
+        "abs_delta": 1.34
+      },
+      {
+        "ticker": "AVGO",
+        "cik": "0001730168",
+        "s4": 28.08,
+        "s5": 48.72,
+        "delta": 20.64,
+        "abs_delta": 20.64
+      },
+      {
+        "ticker": "MU",
+        "cik": "0000723125",
+        "s4": 74.47,
+        "s5": 73.01,
+        "delta": -1.46,
+        "abs_delta": 1.46
+      },
+      {
+        "ticker": "TSLA",
+        "cik": "0001318605",
+        "s4": 69.52,
+        "s5": 69.03,
+        "delta": -0.49,
+        "abs_delta": 0.49
+      },
+      {
+        "ticker": "COST",
+        "cik": "0000909832",
+        "s4": 59.62,
+        "s5": 59.99,
+        "delta": 0.37,
+        "abs_delta": 0.37
+      },
+      {
+        "ticker": "MELI",
+        "cik": "0001099590",
+        "s4": 73.94,
+        "s5": 76.1,
+        "delta": 2.16,
+        "abs_delta": 2.16
+      },
+      {
+        "ticker": "ANET",
+        "cik": "0001596532",
+        "s4": 69.79,
+        "s5": 71.85,
+        "delta": 2.06,
+        "abs_delta": 2.06
+      },
+      {
+        "ticker": "CAT",
+        "cik": "0000018230",
+        "s4": 50.25,
+        "s5": 53.83,
+        "delta": 3.58,
+        "abs_delta": 3.58
+      },
+      {
+        "ticker": "PLOW",
+        "cik": "0001287213",
+        "s4": 56.19,
+        "s5": 57.45,
+        "delta": 1.26,
+        "abs_delta": 1.26
+      },
+      {
+        "ticker": "IPI",
+        "cik": "0001421461",
+        "s4": 39.52,
+        "s5": 42.58,
+        "delta": 3.06,
+        "abs_delta": 3.06
+      },
+      {
+        "ticker": "REPX",
+        "cik": "0001001614",
+        "s4": 56.41,
+        "s5": 58.18,
+        "delta": 1.77,
+        "abs_delta": 1.77
+      },
+      {
+        "ticker": "SD",
+        "cik": "0001349436",
+        "s4": 45.33,
+        "s5": 48.12,
+        "delta": 2.79,
+        "abs_delta": 2.79
+      },
+      {
+        "ticker": "SPSC",
+        "cik": "0001092699",
+        "s4": 76.31,
+        "s5": 76.24,
+        "delta": -0.07,
+        "abs_delta": 0.07
+      },
+      {
+        "ticker": "VECO",
+        "cik": "0000103145",
+        "s4": 65.09,
+        "s5": 64.93,
+        "delta": -0.16,
+        "abs_delta": 0.16
+      },
+      {
+        "ticker": "BAND",
+        "cik": "0001514416",
+        "s4": 50.42,
+        "s5": 51.57,
+        "delta": 1.15,
+        "abs_delta": 1.15
+      },
+      {
+        "ticker": "TNGX",
+        "cik": "0001819133",
+        "s4": 29.35,
+        "s5": 29.45,
+        "delta": 0.1,
+        "abs_delta": 0.1
+      },
+      {
+        "ticker": "VERU",
+        "cik": "0000863894",
+        "s4": 39.0,
+        "s5": 32.31,
+        "delta": -6.69,
+        "abs_delta": 6.69
+      },
+      {
+        "ticker": "PAAI",
+        "cik": "0000894871",
+        "s4": 49.53,
+        "s5": 46.36,
+        "delta": -3.17,
+        "abs_delta": 3.17
+      },
+      {
+        "ticker": "SYNA",
+        "cik": "0000817720",
+        "s4": 74.88,
+        "s5": 65.38,
+        "delta": -9.5,
+        "abs_delta": 9.5
+      },
+      {
+        "ticker": "TNDM",
+        "cik": "0001438133",
+        "s4": 56.95,
+        "s5": 56.23,
+        "delta": -0.72,
+        "abs_delta": 0.72
+      },
+      {
+        "ticker": "PGNY",
+        "cik": "0001551306",
+        "s4": 60.75,
+        "s5": 62.4,
+        "delta": 1.65,
+        "abs_delta": 1.65
+      },
+      {
+        "ticker": "LMAT",
+        "cik": "0001158895",
+        "s4": 75.39,
+        "s5": 76.4,
+        "delta": 1.01,
+        "abs_delta": 1.01
+      },
+      {
+        "ticker": "XZO",
+        "cik": "0001873951",
+        "s4": 80.98,
+        "s5": 80.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PRGS",
+        "cik": "0000876167",
+        "s4": 82.24,
+        "s5": 79.94,
+        "delta": -2.3,
+        "abs_delta": 2.3
+      },
+      {
+        "ticker": "CTAS",
+        "cik": "0000723254",
+        "s4": 76.24,
+        "s5": 76.2,
+        "delta": -0.04,
+        "abs_delta": 0.04
+      },
+      {
+        "ticker": "DIOD",
+        "cik": "0000029002",
+        "s4": 79.45,
+        "s5": 75.3,
+        "delta": -4.15,
+        "abs_delta": 4.15
+      },
+      {
+        "ticker": "LAUR",
+        "cik": "0000912766",
+        "s4": 46.59,
+        "s5": 46.33,
+        "delta": -0.26,
+        "abs_delta": 0.26
+      },
+      {
+        "ticker": "HCSG",
+        "cik": "0000731012",
+        "s4": 29.1,
+        "s5": 29.02,
+        "delta": -0.08,
+        "abs_delta": 0.08
+      },
+      {
+        "ticker": "KWR",
+        "cik": "0000081362",
+        "s4": 56.8,
+        "s5": 60.75,
+        "delta": 3.95,
+        "abs_delta": 3.95
+      },
+      {
+        "ticker": "NEOG",
+        "cik": "0000711377",
+        "s4": 61.95,
+        "s5": 57.59,
+        "delta": -4.36,
+        "abs_delta": 4.36
+      },
+      {
+        "ticker": "RCL",
+        "cik": "0000884887",
+        "s4": 20.45,
+        "s5": 27.76,
+        "delta": 7.31,
+        "abs_delta": 7.31
+      },
+      {
+        "ticker": "OTEX",
+        "cik": "0001002638",
+        "s4": 67.17,
+        "s5": 68.28,
+        "delta": 1.11,
+        "abs_delta": 1.11
+      },
+      {
+        "ticker": "HP",
+        "cik": "0000046765",
+        "s4": 32.64,
+        "s5": 37.77,
+        "delta": 5.13,
+        "abs_delta": 5.13
+      },
+      {
+        "ticker": "POOL",
+        "cik": "0000945841",
+        "s4": 70.21,
+        "s5": 70.13,
+        "delta": -0.08,
+        "abs_delta": 0.08
+      },
+      {
+        "ticker": "ESAB",
+        "cik": "0001877322",
+        "s4": 66.67,
+        "s5": 66.12,
+        "delta": -0.55,
+        "abs_delta": 0.55
+      },
+      {
+        "ticker": "AVNT",
+        "cik": "0001122976",
+        "s4": 50.44,
+        "s5": 48.96,
+        "delta": -1.48,
+        "abs_delta": 1.48
+      },
+      {
+        "ticker": "LIN",
+        "cik": "0001707925",
+        "s4": 60.02,
+        "s5": 60.01,
+        "delta": -0.01,
+        "abs_delta": 0.01
+      },
+      {
+        "ticker": "ECL",
+        "cik": "0000031462",
+        "s4": 54.97,
+        "s5": 55.61,
+        "delta": 0.64,
+        "abs_delta": 0.64
+      },
+      {
+        "ticker": "JNJ",
+        "cik": "0000200406",
+        "s4": 41.47,
+        "s5": 42.32,
+        "delta": 0.85,
+        "abs_delta": 0.85
+      },
+      {
+        "ticker": "LKQ",
+        "cik": "0001065696",
+        "s4": 58.86,
+        "s5": 60.18,
+        "delta": 1.32,
+        "abs_delta": 1.32
+      },
+      {
+        "ticker": "CC",
+        "cik": "0001627223",
+        "s4": 44.9,
+        "s5": 42.37,
+        "delta": -2.53,
+        "abs_delta": 2.53
+      },
+      {
+        "ticker": "AGCO",
+        "cik": "0000880266",
+        "s4": 71.22,
+        "s5": 70.94,
+        "delta": -0.28,
+        "abs_delta": 0.28
+      },
+      {
+        "ticker": "WRBY",
+        "cik": "0001504776",
+        "s4": 49.31,
+        "s5": 49.73,
+        "delta": 0.42,
+        "abs_delta": 0.42
+      },
+      {
+        "ticker": "CROX",
+        "cik": "0001334036",
+        "s4": 78.33,
+        "s5": 79.05,
+        "delta": 0.72,
+        "abs_delta": 0.72
+      },
+      {
+        "ticker": "DORM",
+        "cik": "0000868780",
+        "s4": 72.85,
+        "s5": 73.55,
+        "delta": 0.7,
+        "abs_delta": 0.7
+      },
+      {
+        "ticker": "PBH",
+        "cik": "0001295947",
+        "s4": 66.71,
+        "s5": 66.73,
+        "delta": 0.02,
+        "abs_delta": 0.02
+      },
+      {
+        "ticker": "NSSC",
+        "cik": "0000069633",
+        "s4": 73.57,
+        "s5": 74.67,
+        "delta": 1.1,
+        "abs_delta": 1.1
+      },
+      {
+        "ticker": "ENOV",
+        "cik": "0001420800",
+        "s4": 32.44,
+        "s5": 33.46,
+        "delta": 1.02,
+        "abs_delta": 1.02
+      },
+      {
+        "ticker": "TROLB",
+        "cik": "0000098677",
+        "s4": 61.57,
+        "s5": 61.88,
+        "delta": 0.31,
+        "abs_delta": 0.31
+      },
+      {
+        "ticker": "WDC",
+        "cik": "0000106040",
+        "s4": 63.71,
+        "s5": 50.64,
+        "delta": -13.07,
+        "abs_delta": 13.07
+      },
+      {
+        "ticker": "HUBG",
+        "cik": "0000940942",
+        "s4": 60.04,
+        "s5": 62.4,
+        "delta": 2.36,
+        "abs_delta": 2.36
+      },
+      {
+        "ticker": "WBI",
+        "cik": "0002064947",
+        "s4": 54.28,
+        "s5": 54.28,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "OMER",
+        "cik": "0001285819",
+        "s4": 20.86,
+        "s5": 20.6,
+        "delta": -0.26,
+        "abs_delta": 0.26
+      },
+      {
+        "ticker": "TRLV",
+        "cik": "0001754195",
+        "s4": 54.57,
+        "s5": 51.78,
+        "delta": -2.79,
+        "abs_delta": 2.79
+      },
+      {
+        "ticker": "ACA",
+        "cik": "0001739445",
+        "s4": 58.92,
+        "s5": 58.44,
+        "delta": -0.48,
+        "abs_delta": 0.48
+      },
+      {
+        "ticker": "MAR",
+        "cik": "0001048286",
+        "s4": 40.94,
+        "s5": 43.9,
+        "delta": 2.96,
+        "abs_delta": 2.96
+      },
+      {
+        "ticker": "PACS",
+        "cik": "0002001184",
+        "s4": 52.34,
+        "s5": 52.34,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TGLS",
+        "cik": "0001534675",
+        "s4": 75.36,
+        "s5": 75.14,
+        "delta": -0.22,
+        "abs_delta": 0.22
+      },
+      {
+        "ticker": "POWL",
+        "cik": "0000080420",
+        "s4": 43.37,
+        "s5": 49.47,
+        "delta": 6.1,
+        "abs_delta": 6.1
+      },
+      {
+        "ticker": "PUMP",
+        "cik": "0001680247",
+        "s4": 27.18,
+        "s5": 31.25,
+        "delta": 4.07,
+        "abs_delta": 4.07
+      },
+      {
+        "ticker": "VCYT",
+        "cik": "0001384101",
+        "s4": 41.71,
+        "s5": 42.56,
+        "delta": 0.85,
+        "abs_delta": 0.85
+      },
+      {
+        "ticker": "MMSI",
+        "cik": "0000856982",
+        "s4": 61.1,
+        "s5": 61.68,
+        "delta": 0.58,
+        "abs_delta": 0.58
+      },
+      {
+        "ticker": "BLKB",
+        "cik": "0001280058",
+        "s4": 48.39,
+        "s5": 49.53,
+        "delta": 1.14,
+        "abs_delta": 1.14
+      },
+      {
+        "ticker": "UTZ",
+        "cik": "0001739566",
+        "s4": 49.75,
+        "s5": 48.9,
+        "delta": -0.85,
+        "abs_delta": 0.85
+      },
+      {
+        "ticker": "NFLX",
+        "cik": "0001065280",
+        "s4": 61.75,
+        "s5": 60.51,
+        "delta": -1.24,
+        "abs_delta": 1.24
+      },
+      {
+        "ticker": "SBH",
+        "cik": "0001368458",
+        "s4": 59.46,
+        "s5": 59.8,
+        "delta": 0.34,
+        "abs_delta": 0.34
+      },
+      {
+        "ticker": "ACN",
+        "cik": "0001467373",
+        "s4": 67.56,
+        "s5": 67.24,
+        "delta": -0.32,
+        "abs_delta": 0.32
+      },
+      {
+        "ticker": "WHD",
+        "cik": "0001699136",
+        "s4": 46.07,
+        "s5": 49.78,
+        "delta": 3.71,
+        "abs_delta": 3.71
+      },
+      {
+        "ticker": "PSX",
+        "cik": "0001534701",
+        "s4": 30.18,
+        "s5": 29.28,
+        "delta": -0.9,
+        "abs_delta": 0.9
+      },
+      {
+        "ticker": "AWI",
+        "cik": "0000007431",
+        "s4": 67.86,
+        "s5": 69.35,
+        "delta": 1.49,
+        "abs_delta": 1.49
+      },
+      {
+        "ticker": "LOAR",
+        "cik": "0002000178",
+        "s4": 70.98,
+        "s5": 70.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SNDR",
+        "cik": "0001692063",
+        "s4": 60.08,
+        "s5": 56.31,
+        "delta": -3.77,
+        "abs_delta": 3.77
+      }
+    ],
+    "OPTION_D": [
+      {
+        "ticker": "FTNT",
+        "cik": "0001476100",
+        "s4": 78.4,
+        "s5": 78.72,
+        "delta": 0.32,
+        "abs_delta": 0.32
+      },
+      {
+        "ticker": "MSFT",
+        "cik": "0000789019",
+        "s4": 82.1,
+        "s5": 82.28,
+        "delta": 0.18,
+        "abs_delta": 0.18
+      },
+      {
+        "ticker": "FICO",
+        "cik": "0000814547",
+        "s4": 74.2,
+        "s5": 74.92,
+        "delta": 0.72,
+        "abs_delta": 0.72
+      },
+      {
+        "ticker": "MNST",
+        "cik": "0000865752",
+        "s4": 76.5,
+        "s5": 76.82,
+        "delta": 0.32,
+        "abs_delta": 0.32
+      },
+      {
+        "ticker": "MCFT",
+        "cik": "0001638290",
+        "s4": 52.8,
+        "s5": 50.78,
+        "delta": -2.02,
+        "abs_delta": 2.02
+      },
+      {
+        "ticker": "AAPL",
+        "cik": "0000320193",
+        "s4": 75.83,
+        "s5": 75.59,
+        "delta": -0.24,
+        "abs_delta": 0.24
+      },
+      {
+        "ticker": "DHR",
+        "cik": "0000313616",
+        "s4": 80.01,
+        "s5": 79.29,
+        "delta": -0.72,
+        "abs_delta": 0.72
+      },
+      {
+        "ticker": "ISRG",
+        "cik": "0001035267",
+        "s4": 71.87,
+        "s5": 74.92,
+        "delta": 3.05,
+        "abs_delta": 3.05
+      },
+      {
+        "ticker": "INTC",
+        "cik": "0000050863",
+        "s4": 55.71,
+        "s5": 54.34,
+        "delta": -1.37,
+        "abs_delta": 1.37
+      },
+      {
+        "ticker": "BA",
+        "cik": "0000012927",
+        "s4": 29.07,
+        "s5": 32.66,
+        "delta": 3.59,
+        "abs_delta": 3.59
+      },
+      {
+        "ticker": "ADSK",
+        "cik": "0000769397",
+        "s4": 76.04,
+        "s5": 77.24,
+        "delta": 1.2,
+        "abs_delta": 1.2
+      },
+      {
+        "ticker": "APP",
+        "cik": "0001751008",
+        "s4": 23.8,
+        "s5": 25.86,
+        "delta": 2.06,
+        "abs_delta": 2.06
+      },
+      {
+        "ticker": "HALO",
+        "cik": "0001159036",
+        "s4": 57.68,
+        "s5": 58.49,
+        "delta": 0.81,
+        "abs_delta": 0.81
+      },
+      {
+        "ticker": "DUOL",
+        "cik": "0001562088",
+        "s4": 31.35,
+        "s5": 33.62,
+        "delta": 2.27,
+        "abs_delta": 2.27
+      },
+      {
+        "ticker": "NVDA",
+        "cik": "0001045810",
+        "s4": 72.31,
+        "s5": 73.82,
+        "delta": 1.51,
+        "abs_delta": 1.51
+      },
+      {
+        "ticker": "AVGO",
+        "cik": "0001730168",
+        "s4": 28.08,
+        "s5": 31.18,
+        "delta": 3.1,
+        "abs_delta": 3.1
+      },
+      {
+        "ticker": "MU",
+        "cik": "0000723125",
+        "s4": 74.47,
+        "s5": 72.82,
+        "delta": -1.65,
+        "abs_delta": 1.65
+      },
+      {
+        "ticker": "TSLA",
+        "cik": "0001318605",
+        "s4": 69.52,
+        "s5": 68.97,
+        "delta": -0.55,
+        "abs_delta": 0.55
+      },
+      {
+        "ticker": "COST",
+        "cik": "0000909832",
+        "s4": 59.62,
+        "s5": 60.04,
+        "delta": 0.42,
+        "abs_delta": 0.42
+      },
+      {
+        "ticker": "MELI",
+        "cik": "0001099590",
+        "s4": 73.94,
+        "s5": 76.37,
+        "delta": 2.43,
+        "abs_delta": 2.43
+      },
+      {
+        "ticker": "ANET",
+        "cik": "0001596532",
+        "s4": 69.79,
+        "s5": 72.1,
+        "delta": 2.31,
+        "abs_delta": 2.31
+      },
+      {
+        "ticker": "CAT",
+        "cik": "0000018230",
+        "s4": 50.25,
+        "s5": 54.27,
+        "delta": 4.02,
+        "abs_delta": 4.02
+      },
+      {
+        "ticker": "PLOW",
+        "cik": "0001287213",
+        "s4": 56.19,
+        "s5": 57.61,
+        "delta": 1.42,
+        "abs_delta": 1.42
+      },
+      {
+        "ticker": "IPI",
+        "cik": "0001421461",
+        "s4": 39.52,
+        "s5": 42.96,
+        "delta": 3.44,
+        "abs_delta": 3.44
+      },
+      {
+        "ticker": "REPX",
+        "cik": "0001001614",
+        "s4": 56.41,
+        "s5": 58.4,
+        "delta": 1.99,
+        "abs_delta": 1.99
+      },
+      {
+        "ticker": "SD",
+        "cik": "0001349436",
+        "s4": 45.33,
+        "s5": 48.47,
+        "delta": 3.14,
+        "abs_delta": 3.14
+      },
+      {
+        "ticker": "SPSC",
+        "cik": "0001092699",
+        "s4": 76.31,
+        "s5": 76.23,
+        "delta": -0.08,
+        "abs_delta": 0.08
+      },
+      {
+        "ticker": "VECO",
+        "cik": "0000103145",
+        "s4": 65.09,
+        "s5": 64.91,
+        "delta": -0.18,
+        "abs_delta": 0.18
+      },
+      {
+        "ticker": "BAND",
+        "cik": "0001514416",
+        "s4": 50.42,
+        "s5": 51.71,
+        "delta": 1.29,
+        "abs_delta": 1.29
+      },
+      {
+        "ticker": "TNGX",
+        "cik": "0001819133",
+        "s4": 29.35,
+        "s5": 29.47,
+        "delta": 0.12,
+        "abs_delta": 0.12
+      },
+      {
+        "ticker": "VERU",
+        "cik": "0000863894",
+        "s4": 39.0,
+        "s5": 38.0,
+        "delta": -1.0,
+        "abs_delta": 1.0
+      },
+      {
+        "ticker": "PAAI",
+        "cik": "0000894871",
+        "s4": 49.53,
+        "s5": 45.97,
+        "delta": -3.56,
+        "abs_delta": 3.56
+      },
+      {
+        "ticker": "SYNA",
+        "cik": "0000817720",
+        "s4": 74.88,
+        "s5": 73.45,
+        "delta": -1.43,
+        "abs_delta": 1.43
+      },
+      {
+        "ticker": "TNDM",
+        "cik": "0001438133",
+        "s4": 56.95,
+        "s5": 56.14,
+        "delta": -0.81,
+        "abs_delta": 0.81
+      },
+      {
+        "ticker": "PGNY",
+        "cik": "0001551306",
+        "s4": 60.75,
+        "s5": 62.61,
+        "delta": 1.86,
+        "abs_delta": 1.86
+      },
+      {
+        "ticker": "LMAT",
+        "cik": "0001158895",
+        "s4": 75.39,
+        "s5": 76.52,
+        "delta": 1.13,
+        "abs_delta": 1.13
+      },
+      {
+        "ticker": "XZO",
+        "cik": "0001873951",
+        "s4": 80.98,
+        "s5": 80.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "PRGS",
+        "cik": "0000876167",
+        "s4": 82.24,
+        "s5": 79.66,
+        "delta": -2.58,
+        "abs_delta": 2.58
+      },
+      {
+        "ticker": "CTAS",
+        "cik": "0000723254",
+        "s4": 76.24,
+        "s5": 76.2,
+        "delta": -0.04,
+        "abs_delta": 0.04
+      },
+      {
+        "ticker": "DIOD",
+        "cik": "0000029002",
+        "s4": 79.45,
+        "s5": 78.83,
+        "delta": -0.62,
+        "abs_delta": 0.62
+      },
+      {
+        "ticker": "LAUR",
+        "cik": "0000912766",
+        "s4": 46.59,
+        "s5": 46.3,
+        "delta": -0.29,
+        "abs_delta": 0.29
+      },
+      {
+        "ticker": "HCSG",
+        "cik": "0000731012",
+        "s4": 29.1,
+        "s5": 29.01,
+        "delta": -0.09,
+        "abs_delta": 0.09
+      },
+      {
+        "ticker": "KWR",
+        "cik": "0000081362",
+        "s4": 56.8,
+        "s5": 61.24,
+        "delta": 4.44,
+        "abs_delta": 4.44
+      },
+      {
+        "ticker": "NEOG",
+        "cik": "0000711377",
+        "s4": 61.95,
+        "s5": 61.3,
+        "delta": -0.65,
+        "abs_delta": 0.65
+      },
+      {
+        "ticker": "RCL",
+        "cik": "0000884887",
+        "s4": 20.45,
+        "s5": 21.55,
+        "delta": 1.1,
+        "abs_delta": 1.1
+      },
+      {
+        "ticker": "OTEX",
+        "cik": "0001002638",
+        "s4": 67.17,
+        "s5": 68.42,
+        "delta": 1.25,
+        "abs_delta": 1.25
+      },
+      {
+        "ticker": "HP",
+        "cik": "0000046765",
+        "s4": 32.64,
+        "s5": 33.41,
+        "delta": 0.77,
+        "abs_delta": 0.77
+      },
+      {
+        "ticker": "POOL",
+        "cik": "0000945841",
+        "s4": 70.21,
+        "s5": 70.12,
+        "delta": -0.09,
+        "abs_delta": 0.09
+      },
+      {
+        "ticker": "ESAB",
+        "cik": "0001877322",
+        "s4": 66.67,
+        "s5": 66.05,
+        "delta": -0.62,
+        "abs_delta": 0.62
+      },
+      {
+        "ticker": "AVNT",
+        "cik": "0001122976",
+        "s4": 50.44,
+        "s5": 48.78,
+        "delta": -1.66,
+        "abs_delta": 1.66
+      },
+      {
+        "ticker": "LIN",
+        "cik": "0001707925",
+        "s4": 60.02,
+        "s5": 60.01,
+        "delta": -0.01,
+        "abs_delta": 0.01
+      },
+      {
+        "ticker": "ECL",
+        "cik": "0000031462",
+        "s4": 54.97,
+        "s5": 55.69,
+        "delta": 0.72,
+        "abs_delta": 0.72
+      },
+      {
+        "ticker": "JNJ",
+        "cik": "0000200406",
+        "s4": 41.47,
+        "s5": 42.43,
+        "delta": 0.96,
+        "abs_delta": 0.96
+      },
+      {
+        "ticker": "LKQ",
+        "cik": "0001065696",
+        "s4": 58.86,
+        "s5": 60.34,
+        "delta": 1.48,
+        "abs_delta": 1.48
+      },
+      {
+        "ticker": "CC",
+        "cik": "0001627223",
+        "s4": 44.9,
+        "s5": 42.06,
+        "delta": -2.84,
+        "abs_delta": 2.84
+      },
+      {
+        "ticker": "AGCO",
+        "cik": "0000880266",
+        "s4": 71.22,
+        "s5": 70.9,
+        "delta": -0.32,
+        "abs_delta": 0.32
+      },
+      {
+        "ticker": "WRBY",
+        "cik": "0001504776",
+        "s4": 49.31,
+        "s5": 49.78,
+        "delta": 0.47,
+        "abs_delta": 0.47
+      },
+      {
+        "ticker": "CROX",
+        "cik": "0001334036",
+        "s4": 78.33,
+        "s5": 79.14,
+        "delta": 0.81,
+        "abs_delta": 0.81
+      },
+      {
+        "ticker": "DORM",
+        "cik": "0000868780",
+        "s4": 72.85,
+        "s5": 73.63,
+        "delta": 0.78,
+        "abs_delta": 0.78
+      },
+      {
+        "ticker": "PBH",
+        "cik": "0001295947",
+        "s4": 66.71,
+        "s5": 66.73,
+        "delta": 0.02,
+        "abs_delta": 0.02
+      },
+      {
+        "ticker": "NSSC",
+        "cik": "0000069633",
+        "s4": 73.57,
+        "s5": 74.81,
+        "delta": 1.24,
+        "abs_delta": 1.24
+      },
+      {
+        "ticker": "ENOV",
+        "cik": "0001420800",
+        "s4": 32.44,
+        "s5": 33.59,
+        "delta": 1.15,
+        "abs_delta": 1.15
+      },
+      {
+        "ticker": "TROLB",
+        "cik": "0000098677",
+        "s4": 61.57,
+        "s5": 61.92,
+        "delta": 0.35,
+        "abs_delta": 0.35
+      },
+      {
+        "ticker": "WDC",
+        "cik": "0000106040",
+        "s4": 63.71,
+        "s5": 61.75,
+        "delta": -1.96,
+        "abs_delta": 1.96
+      },
+      {
+        "ticker": "HUBG",
+        "cik": "0000940942",
+        "s4": 60.04,
+        "s5": 62.7,
+        "delta": 2.66,
+        "abs_delta": 2.66
+      },
+      {
+        "ticker": "WBI",
+        "cik": "0002064947",
+        "s4": 54.28,
+        "s5": 54.28,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "OMER",
+        "cik": "0001285819",
+        "s4": 20.86,
+        "s5": 20.57,
+        "delta": -0.29,
+        "abs_delta": 0.29
+      },
+      {
+        "ticker": "TRLV",
+        "cik": "0001754195",
+        "s4": 54.57,
+        "s5": 51.43,
+        "delta": -3.14,
+        "abs_delta": 3.14
+      },
+      {
+        "ticker": "ACA",
+        "cik": "0001739445",
+        "s4": 58.92,
+        "s5": 58.38,
+        "delta": -0.54,
+        "abs_delta": 0.54
+      },
+      {
+        "ticker": "MAR",
+        "cik": "0001048286",
+        "s4": 40.94,
+        "s5": 44.27,
+        "delta": 3.33,
+        "abs_delta": 3.33
+      },
+      {
+        "ticker": "PACS",
+        "cik": "0002001184",
+        "s4": 52.34,
+        "s5": 52.34,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "TGLS",
+        "cik": "0001534675",
+        "s4": 75.36,
+        "s5": 75.12,
+        "delta": -0.24,
+        "abs_delta": 0.24
+      },
+      {
+        "ticker": "POWL",
+        "cik": "0000080420",
+        "s4": 43.37,
+        "s5": 44.29,
+        "delta": 0.92,
+        "abs_delta": 0.92
+      },
+      {
+        "ticker": "PUMP",
+        "cik": "0001680247",
+        "s4": 27.18,
+        "s5": 27.79,
+        "delta": 0.61,
+        "abs_delta": 0.61
+      },
+      {
+        "ticker": "VCYT",
+        "cik": "0001384101",
+        "s4": 41.71,
+        "s5": 42.66,
+        "delta": 0.95,
+        "abs_delta": 0.95
+      },
+      {
+        "ticker": "MMSI",
+        "cik": "0000856982",
+        "s4": 61.1,
+        "s5": 61.75,
+        "delta": 0.65,
+        "abs_delta": 0.65
+      },
+      {
+        "ticker": "BLKB",
+        "cik": "0001280058",
+        "s4": 48.39,
+        "s5": 49.67,
+        "delta": 1.28,
+        "abs_delta": 1.28
+      },
+      {
+        "ticker": "UTZ",
+        "cik": "0001739566",
+        "s4": 49.75,
+        "s5": 48.8,
+        "delta": -0.95,
+        "abs_delta": 0.95
+      },
+      {
+        "ticker": "NFLX",
+        "cik": "0001065280",
+        "s4": 61.75,
+        "s5": 60.35,
+        "delta": -1.4,
+        "abs_delta": 1.4
+      },
+      {
+        "ticker": "SBH",
+        "cik": "0001368458",
+        "s4": 59.46,
+        "s5": 59.84,
+        "delta": 0.38,
+        "abs_delta": 0.38
+      },
+      {
+        "ticker": "ACN",
+        "cik": "0001467373",
+        "s4": 67.56,
+        "s5": 67.2,
+        "delta": -0.36,
+        "abs_delta": 0.36
+      },
+      {
+        "ticker": "WHD",
+        "cik": "0001699136",
+        "s4": 46.07,
+        "s5": 50.25,
+        "delta": 4.18,
+        "abs_delta": 4.18
+      },
+      {
+        "ticker": "PSX",
+        "cik": "0001534701",
+        "s4": 30.18,
+        "s5": 29.17,
+        "delta": -1.01,
+        "abs_delta": 1.01
+      },
+      {
+        "ticker": "AWI",
+        "cik": "0000007431",
+        "s4": 67.86,
+        "s5": 69.53,
+        "delta": 1.67,
+        "abs_delta": 1.67
+      },
+      {
+        "ticker": "LOAR",
+        "cik": "0002000178",
+        "s4": 70.98,
+        "s5": 70.98,
+        "delta": 0.0,
+        "abs_delta": 0.0
+      },
+      {
+        "ticker": "SNDR",
+        "cik": "0001692063",
+        "s4": 60.08,
+        "s5": 55.84,
+        "delta": -4.24,
+        "abs_delta": 4.24
+      }
+    ],
+    "OPTION_E": [
+      {
+        "ticker": "FTNT",
+        "cik": "0001476100",
+        "s4": 78.33,
+        "s5": 78.33,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MSFT",
+        "cik": "0000789019",
+        "s4": 82.06,
+        "s5": 82.06,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "FICO",
+        "cik": "0000814547",
+        "s4": 74.04,
+        "s5": 74.04,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MNST",
+        "cik": "0000865752",
+        "s4": 76.43,
+        "s5": 76.43,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MCFT",
+        "cik": "0001638290",
+        "s4": 53.25,
+        "s5": 53.25,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "AAPL",
+        "cik": "0000320193",
+        "s4": 75.88,
+        "s5": 75.88,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "DHR",
+        "cik": "0000313616",
+        "s4": 81.2,
+        "s5": 81.2,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ISRG",
+        "cik": "0001035267",
+        "s4": 71.19,
+        "s5": 71.19,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "INTC",
+        "cik": "0000050863",
+        "s4": 58.0,
+        "s5": 58.0,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "BA",
+        "cik": "0000012927",
+        "s4": 28.27,
+        "s5": 28.27,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ADSK",
+        "cik": "0000769397",
+        "s4": 75.77,
+        "s5": 75.77,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "APP",
+        "cik": "0001751008",
+        "s4": 20.37,
+        "s5": 20.37,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_2_4Y_MATURING"
+      },
+      {
+        "ticker": "HALO",
+        "cik": "0001159036",
+        "s4": 56.32,
+        "s5": 56.32,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "DUOL",
+        "cik": "0001562088",
+        "s4": 27.57,
+        "s5": 27.57,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "NVDA",
+        "cik": "0001045810",
+        "s4": 71.98,
+        "s5": 71.98,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "AVGO",
+        "cik": "0001730168",
+        "s4": 22.92,
+        "s5": 22.92,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MU",
+        "cik": "0000723125",
+        "s4": 74.84,
+        "s5": 74.84,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "TSLA",
+        "cik": "0001318605",
+        "s4": 69.64,
+        "s5": 69.64,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "COST",
+        "cik": "0000909832",
+        "s4": 59.53,
+        "s5": 59.53,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MELI",
+        "cik": "0001099590",
+        "s4": 73.4,
+        "s5": 73.4,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ANET",
+        "cik": "0001596532",
+        "s4": 69.28,
+        "s5": 69.28,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "CAT",
+        "cik": "0000018230",
+        "s4": 49.36,
+        "s5": 49.36,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PLOW",
+        "cik": "0001287213",
+        "s4": 55.87,
+        "s5": 55.87,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "IPI",
+        "cik": "0001421461",
+        "s4": 38.76,
+        "s5": 38.76,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "REPX",
+        "cik": "0001001614",
+        "s4": 55.97,
+        "s5": 55.97,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "SD",
+        "cik": "0001349436",
+        "s4": 44.63,
+        "s5": 44.63,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "SPSC",
+        "cik": "0001092699",
+        "s4": 76.33,
+        "s5": 76.33,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "VECO",
+        "cik": "0000103145",
+        "s4": 65.13,
+        "s5": 65.13,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "BAND",
+        "cik": "0001514416",
+        "s4": 50.13,
+        "s5": 50.13,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "TNGX",
+        "cik": "0001819133",
+        "s4": 29.32,
+        "s5": 29.32,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "VERU",
+        "cik": "0000863894",
+        "s4": 40.67,
+        "s5": 40.67,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PAAI",
+        "cik": "0000894871",
+        "s4": 50.32,
+        "s5": 50.32,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "SYNA",
+        "cik": "0000817720",
+        "s4": 77.25,
+        "s5": 77.25,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "TNDM",
+        "cik": "0001438133",
+        "s4": 57.13,
+        "s5": 57.13,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PGNY",
+        "cik": "0001551306",
+        "s4": 60.34,
+        "s5": 60.34,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "LMAT",
+        "cik": "0001158895",
+        "s4": 75.14,
+        "s5": 75.14,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "XZO",
+        "cik": "0001873951",
+        "s4": 80.98,
+        "s5": 80.98,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PRGS",
+        "cik": "0000876167",
+        "s4": 82.81,
+        "s5": 82.81,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "CTAS",
+        "cik": "0000723254",
+        "s4": 76.25,
+        "s5": 76.25,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "DIOD",
+        "cik": "0000029002",
+        "s4": 80.49,
+        "s5": 80.49,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "LAUR",
+        "cik": "0000912766",
+        "s4": 46.66,
+        "s5": 46.66,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "HCSG",
+        "cik": "0000731012",
+        "s4": 29.12,
+        "s5": 29.12,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "KWR",
+        "cik": "0000081362",
+        "s4": 55.81,
+        "s5": 55.81,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "NEOG",
+        "cik": "0000711377",
+        "s4": 63.04,
+        "s5": 63.04,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "RCL",
+        "cik": "0000884887",
+        "s4": 18.62,
+        "s5": 18.62,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "OTEX",
+        "cik": "0001002638",
+        "s4": 66.89,
+        "s5": 66.89,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "HP",
+        "cik": "0000046765",
+        "s4": 31.36,
+        "s5": 31.36,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "POOL",
+        "cik": "0000945841",
+        "s4": 70.23,
+        "s5": 70.23,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ESAB",
+        "cik": "0001877322",
+        "s4": 66.81,
+        "s5": 66.81,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "AVNT",
+        "cik": "0001122976",
+        "s4": 50.81,
+        "s5": 50.81,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "LIN",
+        "cik": "0001707925",
+        "s4": 60.02,
+        "s5": 60.02,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ECL",
+        "cik": "0000031462",
+        "s4": 54.81,
+        "s5": 54.81,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "JNJ",
+        "cik": "0000200406",
+        "s4": 41.26,
+        "s5": 41.26,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "LKQ",
+        "cik": "0001065696",
+        "s4": 58.53,
+        "s5": 58.53,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "CC",
+        "cik": "0001627223",
+        "s4": 45.53,
+        "s5": 45.53,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "AGCO",
+        "cik": "0000880266",
+        "s4": 71.29,
+        "s5": 71.29,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "WRBY",
+        "cik": "0001504776",
+        "s4": 49.21,
+        "s5": 49.21,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "CROX",
+        "cik": "0001334036",
+        "s4": 78.15,
+        "s5": 78.15,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "DORM",
+        "cik": "0000868780",
+        "s4": 72.68,
+        "s5": 72.68,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PBH",
+        "cik": "0001295947",
+        "s4": 66.71,
+        "s5": 66.71,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "NSSC",
+        "cik": "0000069633",
+        "s4": 73.29,
+        "s5": 73.29,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ENOV",
+        "cik": "0001420800",
+        "s4": 32.18,
+        "s5": 32.18,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "TROLB",
+        "cik": "0000098677",
+        "s4": 61.49,
+        "s5": 61.49,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "WDC",
+        "cik": "0000106040",
+        "s4": 66.98,
+        "s5": 66.98,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "HUBG",
+        "cik": "0000940942",
+        "s4": 59.45,
+        "s5": 59.45,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "WBI",
+        "cik": "0002064947",
+        "s4": 54.28,
+        "s5": 54.28,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_2_4Y_MATURING"
+      },
+      {
+        "ticker": "OMER",
+        "cik": "0001285819",
+        "s4": 20.93,
+        "s5": 20.93,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "TRLV",
+        "cik": "0001754195",
+        "s4": 55.27,
+        "s5": 55.27,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ACA",
+        "cik": "0001739445",
+        "s4": 59.04,
+        "s5": 59.04,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MAR",
+        "cik": "0001048286",
+        "s4": 40.2,
+        "s5": 40.2,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PACS",
+        "cik": "0002001184",
+        "s4": 52.34,
+        "s5": 52.34,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_2_4Y_MATURING"
+      },
+      {
+        "ticker": "TGLS",
+        "cik": "0001534675",
+        "s4": 75.41,
+        "s5": 75.41,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "POWL",
+        "cik": "0000080420",
+        "s4": 41.84,
+        "s5": 41.84,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PUMP",
+        "cik": "0001680247",
+        "s4": 26.16,
+        "s5": 26.16,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "VCYT",
+        "cik": "0001384101",
+        "s4": 41.5,
+        "s5": 41.5,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "MMSI",
+        "cik": "0000856982",
+        "s4": 60.96,
+        "s5": 60.96,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "BLKB",
+        "cik": "0001280058",
+        "s4": 48.11,
+        "s5": 48.11,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "UTZ",
+        "cik": "0001739566",
+        "s4": 49.96,
+        "s5": 49.96,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "NFLX",
+        "cik": "0001065280",
+        "s4": 62.06,
+        "s5": 62.06,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "SBH",
+        "cik": "0001368458",
+        "s4": 59.38,
+        "s5": 59.38,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "ACN",
+        "cik": "0001467373",
+        "s4": 67.64,
+        "s5": 67.64,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "WHD",
+        "cik": "0001699136",
+        "s4": 45.14,
+        "s5": 45.14,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "PSX",
+        "cik": "0001534701",
+        "s4": 30.4,
+        "s5": 30.4,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "AWI",
+        "cik": "0000007431",
+        "s4": 67.49,
+        "s5": 67.49,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      },
+      {
+        "ticker": "LOAR",
+        "cik": "0002000178",
+        "s4": 70.98,
+        "s5": 70.98,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_2_4Y_MATURING"
+      },
+      {
+        "ticker": "SNDR",
+        "cik": "0001692063",
+        "s4": 61.02,
+        "s5": 61.02,
+        "delta": 0.0,
+        "abs_delta": 0.0,
+        "durability_tier": "TIER_1_5Y_ESTABLISHED"
+      }
+    ]
+  }
+}
