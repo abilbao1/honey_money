@@ -1,0 +1,17 @@
+{
+  "validation_id": "VALIDATION_SEAL_DRY_RUN_001",
+  "sample_size": 10,
+  "selected_ids": [
+    "SYNTH_0021",
+    "SYNTH_0022",
+    "SYNTH_0023",
+    "SYNTH_0024",
+    "SYNTH_0025",
+    "SYNTH_0026",
+    "SYNTH_0027",
+    "SYNTH_0028",
+    "SYNTH_0029",
+    "SYNTH_0030"
+  ],
+  "pseudo_random_algorithm": "SHA256_SEED_RANKING"
+}

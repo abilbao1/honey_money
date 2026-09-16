@@ -1,0 +1,12 @@
+{
+  "manifest_id": "VALIDATION_SEAL_EXTERNAL_ANCHOR_SPECIFICATION",
+  "version": "1.0.0",
+  "validation_id": "VALIDATION_SEAL_DRY_RUN_001",
+  "architecture": "THREE_STAGE_ANCESTOR_DESCENDANT_GIT_CHAIN",
+  "commit_a_protocol": "9462424000000000000000000000000000000001",
+  "commit_b_selection": "9462424000000000000000000000000000000002",
+  "commit_c_results": "9462424000000000000000000000000000000003",
+  "commit_a_is_ancestor_of_b": true,
+  "commit_b_is_ancestor_of_c": true,
+  "verification_rule": "git merge-base --is-ancestor commit_A commit_B && git merge-base --is-ancestor commit_B commit_C"
+}

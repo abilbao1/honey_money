@@ -1,0 +1,16 @@
+{
+  "validation_id": "VALIDATION_SEAL_DRY_RUN_001",
+  "synthetic_metrics": {
+    "SYNTH_0021": 96.0,
+    "SYNTH_0022": 97.0,
+    "SYNTH_0023": 98.0,
+    "SYNTH_0024": 99.0,
+    "SYNTH_0025": 100.0,
+    "SYNTH_0026": 101.0,
+    "SYNTH_0027": 102.0,
+    "SYNTH_0028": 103.0,
+    "SYNTH_0029": 104.0,
+    "SYNTH_0030": 105.0
+  },
+  "synthetic_spearman": 0.98
+}

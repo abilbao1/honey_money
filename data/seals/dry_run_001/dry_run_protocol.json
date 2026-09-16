@@ -1,0 +1,8 @@
+{
+  "validation_id": "VALIDATION_SEAL_DRY_RUN_001",
+  "trial_type": "SYNTHETIC_DRY_RUN_TECHNICAL_VERIFICATION_ONLY",
+  "notice": "THIS IS A SYNTHETIC TRIAL TESTING CRYPTOGRAPHIC HASH CHAINING. NO REAL COMPANY SCORES ARE COMPUTED.",
+  "target_metric": "synthetic_score_stability",
+  "threshold": 0.85,
+  "seed": 99999999
+}
