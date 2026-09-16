@@ -1,0 +1,323 @@
+{
+  "artifact_id": "history_window_option_d_results",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T20:00:35.855447+00:00",
+  "summary": {
+    "option_name": "OPTION_D_NESTED_MEDIAN",
+    "sample_size": 30,
+    "rank_stability_spearman": 0.982536,
+    "rank_stability_kendall_tau": 0.914943,
+    "statistical_gate_spearman_ge_085": true,
+    "median_absolute_delta": 0.865,
+    "maximum_absolute_delta": 4.24,
+    "distribution_counts": {
+      "ABS_DELTA_LE_5": 30,
+      "ABS_DELTA_GT_5_LE_15": 0,
+      "ABS_DELTA_GT_15": 0
+    },
+    "top_10_rank_churn_count": 0,
+    "maximum_rank_shift": 5
+  },
+  "entities": [
+    {
+      "ticker": "WRBY",
+      "cik": "0001504776",
+      "legal_name": "Warby Parker Inc.",
+      "score_4p": 49.31,
+      "score_5p": 49.78,
+      "delta": 0.47,
+      "abs_delta": 0.47,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "CROX",
+      "cik": "0001334036",
+      "legal_name": "Crocs, Inc.",
+      "score_4p": 78.33,
+      "score_5p": 79.14,
+      "delta": 0.81,
+      "abs_delta": 0.81,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "DORM",
+      "cik": "0000868780",
+      "legal_name": "Dorman Products, Inc.",
+      "score_4p": 72.85,
+      "score_5p": 73.63,
+      "delta": 0.78,
+      "abs_delta": 0.78,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "PBH",
+      "cik": "0001295947",
+      "legal_name": "Prestige Consumer Healthcare Inc.",
+      "score_4p": 66.71,
+      "score_5p": 66.73,
+      "delta": 0.02,
+      "abs_delta": 0.02,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "NSSC",
+      "cik": "0000069633",
+      "legal_name": "NAPCO SECURITY TECHNOLOGIES, INC",
+      "score_4p": 73.57,
+      "score_5p": 74.81,
+      "delta": 1.24,
+      "abs_delta": 1.24,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "ENOV",
+      "cik": "0001420800",
+      "legal_name": "Enovis CORP",
+      "score_4p": 32.44,
+      "score_5p": 33.59,
+      "delta": 1.15,
+      "abs_delta": 1.15,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "TROLB",
+      "cik": "0000098677",
+      "legal_name": "TOOTSIE ROLL INDUSTRIES INC",
+      "score_4p": 61.57,
+      "score_5p": 61.92,
+      "delta": 0.35,
+      "abs_delta": 0.35,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "WDC",
+      "cik": "0000106040",
+      "legal_name": "WESTERN DIGITAL CORP",
+      "score_4p": 63.71,
+      "score_5p": 61.75,
+      "delta": -1.96,
+      "abs_delta": 1.96,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "HUBG",
+      "cik": "0000940942",
+      "legal_name": "Hub Group, Inc.",
+      "score_4p": 60.04,
+      "score_5p": 62.7,
+      "delta": 2.66,
+      "abs_delta": 2.66,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "WBI",
+      "cik": "0002064947",
+      "legal_name": "WaterBridge Infrastructure LLC",
+      "score_4p": 54.28,
+      "score_5p": 54.28,
+      "delta": 0.0,
+      "abs_delta": 0.0,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "OMER",
+      "cik": "0001285819",
+      "legal_name": "OMEROS CORP",
+      "score_4p": 20.86,
+      "score_5p": 20.57,
+      "delta": -0.29,
+      "abs_delta": 0.29,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "TRLV",
+      "cik": "0001754195",
+      "legal_name": "Trulieve Cannabis Corp.",
+      "score_4p": 54.57,
+      "score_5p": 51.43,
+      "delta": -3.14,
+      "abs_delta": 3.14,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "ACA",
+      "cik": "0001739445",
+      "legal_name": "Arcosa, Inc.",
+      "score_4p": 58.92,
+      "score_5p": 58.38,
+      "delta": -0.54,
+      "abs_delta": 0.54,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "MAR",
+      "cik": "0001048286",
+      "legal_name": "MARRIOTT INTERNATIONAL INC /MD/",
+      "score_4p": 40.94,
+      "score_5p": 44.27,
+      "delta": 3.33,
+      "abs_delta": 3.33,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "PACS",
+      "cik": "0002001184",
+      "legal_name": "PACS Group, Inc.",
+      "score_4p": 52.34,
+      "score_5p": 52.34,
+      "delta": 0.0,
+      "abs_delta": 0.0,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "TGLS",
+      "cik": "0001534675",
+      "legal_name": "Tecnoglass Holdings Inc.",
+      "score_4p": 75.36,
+      "score_5p": 75.12,
+      "delta": -0.24,
+      "abs_delta": 0.24,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "POWL",
+      "cik": "0000080420",
+      "legal_name": "POWELL INDUSTRIES INC",
+      "score_4p": 43.37,
+      "score_5p": 44.29,
+      "delta": 0.92,
+      "abs_delta": 0.92,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "PUMP",
+      "cik": "0001680247",
+      "legal_name": "ProPetro Holding Corp.",
+      "score_4p": 27.18,
+      "score_5p": 27.79,
+      "delta": 0.61,
+      "abs_delta": 0.61,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "VCYT",
+      "cik": "0001384101",
+      "legal_name": "VERACYTE, INC.",
+      "score_4p": 41.71,
+      "score_5p": 42.66,
+      "delta": 0.95,
+      "abs_delta": 0.95,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "MMSI",
+      "cik": "0000856982",
+      "legal_name": "MERIT MEDICAL SYSTEMS INC",
+      "score_4p": 61.1,
+      "score_5p": 61.75,
+      "delta": 0.65,
+      "abs_delta": 0.65,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "BLKB",
+      "cik": "0001280058",
+      "legal_name": "BLACKBAUD INC",
+      "score_4p": 48.39,
+      "score_5p": 49.67,
+      "delta": 1.28,
+      "abs_delta": 1.28,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "UTZ",
+      "cik": "0001739566",
+      "legal_name": "Utz Brands, Inc.",
+      "score_4p": 49.75,
+      "score_5p": 48.8,
+      "delta": -0.95,
+      "abs_delta": 0.95,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "NFLX",
+      "cik": "0001065280",
+      "legal_name": "NETFLIX INC",
+      "score_4p": 61.75,
+      "score_5p": 60.35,
+      "delta": -1.4,
+      "abs_delta": 1.4,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "SBH",
+      "cik": "0001368458",
+      "legal_name": "Sally Beauty Holdings, Inc.",
+      "score_4p": 59.46,
+      "score_5p": 59.84,
+      "delta": 0.38,
+      "abs_delta": 0.38,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "legal_name": "Accenture plc",
+      "score_4p": 67.56,
+      "score_5p": 67.2,
+      "delta": -0.36,
+      "abs_delta": 0.36,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "WHD",
+      "cik": "0001699136",
+      "legal_name": "Cactus, Inc.",
+      "score_4p": 46.07,
+      "score_5p": 50.25,
+      "delta": 4.18,
+      "abs_delta": 4.18,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "PSX",
+      "cik": "0001534701",
+      "legal_name": "Phillips 66",
+      "score_4p": 30.18,
+      "score_5p": 29.17,
+      "delta": -1.01,
+      "abs_delta": 1.01,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "AWI",
+      "cik": "0000007431",
+      "legal_name": "ARMSTRONG WORLD INDUSTRIES INC",
+      "score_4p": 67.86,
+      "score_5p": 69.53,
+      "delta": 1.67,
+      "abs_delta": 1.67,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "LOAR",
+      "cik": "0002000178",
+      "legal_name": "Loar Holdings Inc.",
+      "score_4p": 70.98,
+      "score_5p": 70.98,
+      "delta": 0.0,
+      "abs_delta": 0.0,
+      "classification": "ABS_DELTA_LE_5"
+    },
+    {
+      "ticker": "SNDR",
+      "cik": "0001692063",
+      "legal_name": "Schneider National, Inc.",
+      "score_4p": 60.08,
+      "score_5p": 55.84,
+      "delta": -4.24,
+      "abs_delta": 4.24,
+      "classification": "ABS_DELTA_LE_5"
+    }
+  ]
+}

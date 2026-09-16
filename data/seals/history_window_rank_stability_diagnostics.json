@@ -1,0 +1,39 @@
+{
+  "artifact_id": "history_window_rank_stability_diagnostics",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T20:00:35.855447+00:00",
+  "spearman_threshold_required": 0.85,
+  "diagnostic_findings": {
+    "OPTION_A": {
+      "spearman_rho": 0.842825,
+      "verdict": "FAILED",
+      "root_cause": "Equal-weight dilution from distant cyclical trough (WDC) and peak (POWL) destabilized ordinal ranks."
+    },
+    "OPTION_B": {
+      "spearman_rho": 1.0,
+      "verdict": "PASSED_MECHANICAL",
+      "root_cause": "Mechanical invariance: evaluating identical 3Y window yields rho=1.0000 by construction."
+    },
+    "OPTION_C": {
+      "spearman_rho": 0.959511,
+      "verdict": "PASSED_SUBSTANTIVE",
+      "root_cause": "Decaying weights allow full 5Y cycle memory while dampening single-period shocks below the 15-point cliff threshold."
+    },
+    "OPTION_D": {
+      "spearman_rho": 0.982536,
+      "verdict": "PASSED_SUBSTANTIVE",
+      "root_cause": "Median nested filter effectively eliminates single-year outlier leverage."
+    },
+    "OPTION_E": {
+      "spearman_rho": 1.0,
+      "verdict": "PASSED_ARCHITECTURAL",
+      "root_cause": "Orthogonal durability classification decouples sample length from score ranking."
+    }
+  },
+  "cohort_2_cross_validation_consistency": {
+    "cohort_2_sample_size": 30,
+    "cohort_2_h3_spearman": 0.905673,
+    "cohort_3_h3_spearman": 0.842808,
+    "finding": "H3 Spearman varies between 0.8428 and 0.9057 depending on cyclical composition of the historical cohort."
+  }
+}

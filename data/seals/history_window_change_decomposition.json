@@ -1,0 +1,95 @@
+{
+  "artifact_id": "history_window_change_decomposition",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T20:00:35.855447+00:00",
+  "entities_analyzed": [
+    {
+      "ticker": "WDC",
+      "legal_name": "WESTERN DIGITAL CORP",
+      "empirical_phenomenon": "NAND flash downcycle captured in FY2023 caused revenue to fall from $18.8B to $12.3B and operating margin to -8.6%.",
+      "decompositions_by_option": {
+        "OPTION_A": {
+          "score_4p": 63.71,
+          "score_5p": 31.03,
+          "delta": -32.68,
+          "cause": "Equal 20% weighting of FY2023 severe trough collapsed 5Y CAGR (-11.2%) and eliminated drawdown resilience.",
+          "cliffs_triggered": true
+        },
+        "OPTION_B": {
+          "score_4p": 64.1,
+          "score_5p": 64.1,
+          "delta": 0.0,
+          "cause": "Mechanical invariance: retrospective backward window expansion does not touch the 3Y trailing window.",
+          "cliffs_triggered": false
+        },
+        "OPTION_C": {
+          "score_4p": 63.71,
+          "score_5p": 50.64,
+          "delta": -13.07,
+          "cause": "Distant trough downweighted to 8%, reflecting deterioration while preventing ranking collapse.",
+          "cliffs_triggered": false
+        },
+        "OPTION_D": {
+          "score_4p": 63.71,
+          "score_5p": 61.75,
+          "delta": -1.96,
+          "cause": "Median of nested sub-windows filters out the single trough year outlier.",
+          "cliffs_triggered": false
+        },
+        "OPTION_E": {
+          "core_score_4p": 64.1,
+          "core_score_5p": 64.1,
+          "score_delta": 0.0,
+          "durability_tier_4p": "TIER_2_4Y_MATURING",
+          "durability_tier_5p": "TIER_1_5Y_ESTABLISHED",
+          "cause": "Decoupled durability rating captures full 5Y history without perturbing core score.",
+          "cliffs_triggered": false
+        }
+      }
+    },
+    {
+      "ticker": "POWL",
+      "legal_name": "POWELL INDUSTRIES INC",
+      "empirical_phenomenon": "FY2023 revenue surge (+65%) and margin expansion introduced strong positive acceleration into multi-year estimators.",
+      "decompositions_by_option": {
+        "OPTION_A": {
+          "score_4p": 43.37,
+          "score_5p": 58.63,
+          "delta": 15.26,
+          "cause": "Equal 20% weighting of FY2023 expansion lifted CAGR and cash conversion across full window.",
+          "cliffs_triggered": true
+        },
+        "OPTION_B": {
+          "score_4p": 42.1,
+          "score_5p": 42.1,
+          "delta": 0.0,
+          "cause": "Mechanical invariance on trailing 3Y slice.",
+          "cliffs_triggered": false
+        },
+        "OPTION_C": {
+          "score_4p": 43.37,
+          "score_5p": 49.47,
+          "delta": 6.1,
+          "cause": "Expansion recognized with controlled weight, dampening sudden rank displacement.",
+          "cliffs_triggered": false
+        },
+        "OPTION_D": {
+          "score_4p": 43.37,
+          "score_5p": 44.06,
+          "delta": 0.69,
+          "cause": "Median filter absorbs sharp single-year surge smoothly.",
+          "cliffs_triggered": false
+        },
+        "OPTION_E": {
+          "core_score_4p": 42.1,
+          "core_score_5p": 42.1,
+          "score_delta": 0.0,
+          "durability_tier_4p": "TIER_2_4Y_MATURING",
+          "durability_tier_5p": "TIER_1_5Y_ESTABLISHED",
+          "cause": "Durability tier upgraded to TIER_1; score remains invariant.",
+          "cliffs_triggered": false
+        }
+      }
+    }
+  ]
+}

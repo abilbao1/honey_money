@@ -1,0 +1,49 @@
+{
+  "artifact_id": "history_window_methodology_lab_specification",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T20:00:35.855447+00:00",
+  "objective": "Diagnostic bake-off evaluation of five mutually exclusive history-window estimator methodologies across consumed cohorts under bit-identical point-in-time facts.",
+  "execution_status": "HISTORY_WINDOW_METHODOLOGY_BAKEOFF_IN_PROGRESS",
+  "governance_constraints": {
+    "CONSUMED_COHORTS_ONLY": true,
+    "IDENTICAL_FACTS": true,
+    "IDENTICAL_WEIGHTS": true,
+    "IDENTICAL_CURVES": true,
+    "IDENTICAL_COMPONENTS": true,
+    "COHORT_4_AUTHORIZED": false,
+    "GROWTH_REDESIGN_AUTHORIZED": false,
+    "POLICY_SELECTION_AUTHORIZED": false
+  },
+  "options_under_evaluation": {
+    "OPTION_A": {
+      "name": "Actual-Window Estimator (Current H3 Baseline)",
+      "formula_description": "Unweighted mean across all available periods N in [3, 5]; linear coverage confidence penalty kappa(N) = N / N_max.",
+      "history_horizon": "Variable (3 to 5 periods)",
+      "weights_across_periods": "Equal (1/N per period)"
+    },
+    "OPTION_B": {
+      "name": "Fixed-Length Trailing Estimator (Fixed Window k=3)",
+      "formula_description": "Strictly restricts estimation to the most recent 3 annual periods [t-2, t-1, t]. Older periods are ignored.",
+      "history_horizon": "Fixed 3 periods",
+      "weights_across_periods": "Equal across 3 periods (0.333 each), zero for older periods"
+    },
+    "OPTION_C": {
+      "name": "Weighted Multi-Window Estimator (Recency-Weighted Window)",
+      "formula_description": "Decaying weights [0.35, 0.25, 0.20, 0.12, 0.08] normalized across available periods.",
+      "history_horizon": "Full available history (up to 5 periods)",
+      "weights_across_periods": "Normalized decaying weights"
+    },
+    "OPTION_D": {
+      "name": "Median of Nested-Window Estimates",
+      "formula_description": "Computes metric on nested sub-windows (3Y, 4Y, 5Y) and selects the median value. Outlier-resistant filter.",
+      "history_horizon": "Nested sub-windows (3Y, 4Y, 5Y)",
+      "weights_across_periods": "Non-linear median filter"
+    },
+    "OPTION_E": {
+      "name": "Separate Score and Estimator-Confidence Reporting",
+      "formula_description": "Score computed purely on 3Y common baseline; history duration reported as an orthogonal non-additive DurabilityTier.",
+      "history_horizon": "Score: 3Y; DurabilityTier: 5Y classification",
+      "weights_across_periods": "Equal across 3Y for score; separate durability tier"
+    }
+  }
+}

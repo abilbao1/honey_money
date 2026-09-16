@@ -1,0 +1,65 @@
+{
+  "artifact_id": "validation_seal_infrastructure_frozen_manifest",
+  "version": "1.0.0",
+  "status": "FROZEN_ACTIVE",
+  "frozen_at": "2026-09-16T20:00:35.855447+00:00",
+  "frozen_commit": "807234db72efec7856a0918e17f53556ff8ec7fb",
+  "schema_version": "1.0.0",
+  "composite_infrastructure_hash": "d759aac2d6921cd58b00e4fadbd510e870f360fba4fc72bdf7e320ab81b8fbc2",
+  "canonical_checks_count": 13,
+  "canonical_statuses_count": 11,
+  "tamper_scenarios_covered": 7,
+  "frozen_files": {
+    "src/integrity/validation_seal_registry.py": {
+      "file_exists": true,
+      "size_bytes": 23367,
+      "sha256": "422c72fee4f540fc1a6fca2041fcc8b23a35ee293bf70d65dbbc11a1e222ca63"
+    },
+    "data/seals/validation_seal_registry_schema.json": {
+      "file_exists": true,
+      "size_bytes": 2195,
+      "sha256": "6b67c78868977fdf02e5b30ba696f0a3e1e3a73c79a34e30427b9d0faff11862"
+    },
+    "data/seals/validation_seal_event_order_policy.json": {
+      "file_exists": true,
+      "size_bytes": 1845,
+      "sha256": "2fabebbd82a474a7e0398d1546c525511186e1b9817c9e7561b8059d452cabd3"
+    },
+    "data/seals/validation_seal_verifier_check_inventory.json": {
+      "file_exists": true,
+      "size_bytes": 4421,
+      "sha256": "a4a54d47acb5aae97b3c6abb528d3a4cb9782ca7dba1da24e722cec331c0bb0d"
+    },
+    "data/seals/validation_seal_git_state_capture_specification.json": {
+      "file_exists": true,
+      "size_bytes": 613,
+      "sha256": "33cf678a2444b00dd671dc865f5d430b50df0afcadcffb40b15b51cbea1e2f97"
+    },
+    "data/seals/validation_seal_commit_semantics.json": {
+      "file_exists": true,
+      "size_bytes": 721,
+      "sha256": "e251e0c8d5435d9638f116e495fe33385451b633a66e62b78590d22e976d15aa"
+    },
+    "data/seals/validation_seal_external_anchor_dry_run_report.json": {
+      "file_exists": true,
+      "size_bytes": 2663,
+      "sha256": "3e6b07b4cee1dc33f792f063a8c9d1fac6410ceb96c36e0dead57abd9ae66a84"
+    },
+    "data/seals/validation_seal_infrastructure_final_report.md": {
+      "file_exists": true,
+      "size_bytes": 16877,
+      "sha256": "c02b3f02309517d94e87d61241e9b6d4e87170b57578be2cc63b2c048c335f00"
+    },
+    "tests/engine/test_validation_seal_infrastructure.py": {
+      "file_exists": true,
+      "size_bytes": 26353,
+      "sha256": "e10481545077b405639430afce8ec11ed0b04bd8007b958ad9d95ccb98ac1ef0"
+    }
+  },
+  "invariants_enforced": {
+    "event_hashing": "SHA256(canonical_payload + parent_event_hash)",
+    "git_state_capture": "direct subprocess commands, working tree clean mandatory for confirmatory",
+    "commit_semantics": "source_code_commit (execution) vs anchor_commit (containment)",
+    "verifier_checks": "exact 1:1 match between declared, implemented, and reported (13 checks)"
+  }
+}
