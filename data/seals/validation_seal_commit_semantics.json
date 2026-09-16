@@ -1,0 +1,10 @@
+{
+  "artifact_id": "validation_seal_commit_semantics",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T19:40:09.602185+00:00",
+  "semantic_distinction": {
+    "source_code_commit": "The commit SHA of the codebase executing the phase. Must exist in Git BEFORE event generation.",
+    "anchor_commit": "The Git commit created AFTER the phase event is generated, containing the artifact and the updated validation_seal_registry.jsonl."
+  },
+  "circularity_resolution": "An event cannot contain its own anchor_commit hash. Therefore, the event records source_code_commit as runtime context, and the verifier independently checks that anchor_commit contains the exact bytes of the sealed artifact and registry."
+}

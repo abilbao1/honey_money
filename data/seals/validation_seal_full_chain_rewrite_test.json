@@ -1,0 +1,9 @@
+{
+  "artifact_id": "validation_seal_full_chain_rewrite_test",
+  "scenario": "RETROACTIVE_FULL_CHAIN_REWRITE",
+  "local_hash_chain_status": "INTERNALLY_VALID",
+  "external_anchor_status": "MISMATCH",
+  "overall_status": "EXTERNAL_ANCHOR_MISMATCH",
+  "invalid_reason": "Git object 2f6ed391:protocol.json byte hash mismatch: expected f7ec12284a890e14039525d8cd6af7e0eebbfe11499f2e672ef3bf8fc8f883cb, found c3aa9744214caf6eb993d6f88f3f1dda3e4e60d59f712b6463c4ce2c4b00dfa1",
+  "passed": true
+}

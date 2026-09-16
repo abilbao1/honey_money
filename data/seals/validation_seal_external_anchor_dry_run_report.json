@@ -1,0 +1,74 @@
+{
+  "artifact_id": "validation_seal_external_anchor_dry_run_report",
+  "version": "1.0.0",
+  "generated_at": "2026-09-16T19:40:11.374906+00:00",
+  "validation_id": "VALIDATION_SEAL_EXTERNAL_ANCHOR_DRY_RUN_001",
+  "trial_nature": "SYNTHETIC_DRY_RUN_NO_REAL_COMPANY_DATA",
+  "git_commit_chain": {
+    "commit_a": "936e4e147517fee7339c054daf8dfca9b0f59a9d",
+    "commit_b": "dfa251b69ae94fa53d1a32e5828a2cd9a6d88e73",
+    "commit_c": "1fe5e4e73fa716d62a3f5aeb8aa1531d883fce6b",
+    "commit_a_is_ancestor_of_b": true,
+    "commit_b_is_ancestor_of_c": true,
+    "ancestry_verified": true
+  },
+  "commit_blob_verifications": {
+    "protocol_in_commit_a_matches": true,
+    "selection_in_commit_b_matches": true,
+    "results_in_commit_c_matches": true,
+    "all_commit_blobs_verified": true
+  },
+  "verifier_output": {
+    "seal_chain_status": "VERIFIED_WITH_EXTERNAL_GIT_ANCHOR",
+    "first_invalid_event": null,
+    "invalid_reason": null,
+    "total_events_verified": 7,
+    "target_validation_id": "VALIDATION_SEAL_EXTERNAL_ANCHOR_DRY_RUN_001",
+    "declared_check_count": 13,
+    "implemented_check_count": 13,
+    "checks_executed": [],
+    "artifact_mismatches": [],
+    "sequence_gaps": [],
+    "policy_mutations": [],
+    "temporal_order_violations": [],
+    "external_anchor_verified": true,
+    "verified_events": [
+      {
+        "sequence": 1,
+        "event_type": "PROTOCOL_SEALED",
+        "event_hash": "9349fc528918a995d344eaec8ba67ea0e8db80c4adf7ca72051c5c3c3e065e5d"
+      },
+      {
+        "sequence": 2,
+        "event_type": "UNIVERSE_SEALED",
+        "event_hash": "a273433e5c853f1df50e34163ecfac8128e6cb44fca4777c3de9b6aca9842a75"
+      },
+      {
+        "sequence": 3,
+        "event_type": "EXCLUSIONS_SEALED",
+        "event_hash": "05e36781be9ce1c965136f65f22f518108b4e4932f3a44c031f056bff7ea01a6"
+      },
+      {
+        "sequence": 4,
+        "event_type": "SELECTION_SEALED",
+        "event_hash": "692b0a6b52e6f0c8b5021c86384dfff68fb19b31494c39bbfbec0a38dc365d11"
+      },
+      {
+        "sequence": 5,
+        "event_type": "EXECUTION_STARTED",
+        "event_hash": "42de82e6489e0bdafc4db363056674ace9dcacb5e0b2c31467f81a1f3243f967"
+      },
+      {
+        "sequence": 6,
+        "event_type": "RESULTS_SEALED",
+        "event_hash": "286919dccdc775bd0f903614bb691d6e3e3c90d5a4f1cd16c8f71c75889d7bbc"
+      },
+      {
+        "sequence": 7,
+        "event_type": "VALIDATION_VERDICT_SEALED",
+        "event_hash": "dd66cb75edb6f5133b61ab16cef21cbd290f069035e75db821fe0e58370060e6"
+      }
+    ]
+  },
+  "final_status": "VERIFIED_WITH_EXTERNAL_GIT_ANCHOR"
+}
