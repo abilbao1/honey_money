@@ -3,6 +3,7 @@
 **Estado del Proyecto**:
 - `COHORT_4_PROTOCOL = READY_FOR_FINAL_SEAL`
 - `COHORT_4_SELECTION = BLOCKED_ONLY_BY_EXTERNAL_ANCHOR`
+- `EXTERNAL_ANCHOR_ADMIN_ACTION = PENDING_USER`
 
 Este documento contiene la lista breve y ejecutable para que el Administrador de GitHub active la protección remota requerida sin bloquear el avance analítico ni auditar el entorno sin credenciales.
 

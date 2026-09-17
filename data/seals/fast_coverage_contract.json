@@ -1,0 +1,15 @@
+{
+  "contract_id": "fast_coverage_contract",
+  "version": "1.0.0",
+  "status": "APPROVED_INTERFACE_SPECIFICATION",
+  "coverage_rules": {
+    "overall_coverage": "Sum of weights of all metrics with available inputs (validated + provisional).",
+    "validated_coverage": "Sum of weights of metrics with status IMPLEMENTED_VALID.",
+    "unallocated_coverage": "Weight of components with status ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED.",
+    "gating_thresholds": {
+      "MIN_VALIDATED_COVERAGE_FOR_VALUATION": 0.65,
+      "MIN_OVERALL_COVERAGE_FOR_RANKING": 0.7,
+      "SEVERELY_DEFICIENT_COVERAGE_THRESHOLD": 0.5
+    }
+  }
+}

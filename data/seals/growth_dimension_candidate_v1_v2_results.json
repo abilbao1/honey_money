@@ -1,0 +1,5168 @@
+{
+  "artifact_id": "growth_dimension_candidate_v1_v2_results",
+  "version": "1.0.0",
+  "evaluated_at": "2026-09-17T16:59:05.272623+00:00",
+  "sample_size": 86,
+  "comparison_table": [
+    {
+      "ticker": "FTNT",
+      "cik": "0001476100",
+      "cohort": "DESIGN_COHORT",
+      "current_growth_score": 93.3,
+      "candidate_v1_growth_score": 81.82,
+      "candidate_v2_raw_observed_growth_score": 77.73,
+      "candidate_v2_available_component_sensitivity": 77.73,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.89,
+      "global_company_score_delta_vs_v1": -1.02,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.262558,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.21,
+          "score": 54.75,
+          "status": "VALID",
+          "contribution": 13.6875,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3011,
+          "score": 63.48,
+          "status": "VALID",
+          "contribution": 19.044,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2986,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "cohort": "DESIGN_COHORT",
+      "current_growth_score": 93.39,
+      "candidate_v1_growth_score": 89.57,
+      "candidate_v2_raw_observed_growth_score": 86.96,
+      "candidate_v2_available_component_sensitivity": 86.96,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -1.61,
+      "global_company_score_delta_vs_v1": -0.65,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.137827,
+          "score": 87.08,
+          "status": "VALID",
+          "contribution": 26.124,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.4294,
+          "score": 72.88,
+          "status": "VALID",
+          "contribution": 18.22,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.6179,
+          "score": 92.07,
+          "status": "VALID",
+          "contribution": 27.621,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2712,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "cohort": "DESIGN_COHORT",
+      "current_growth_score": 49.82,
+      "candidate_v1_growth_score": 58.32,
+      "candidate_v2_raw_observed_growth_score": 53.84,
+      "candidate_v2_available_component_sensitivity": 71.79,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 1.01,
+      "global_company_score_delta_vs_v1": -1.12,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.059206,
+          "score": 59.47,
+          "status": "VALID",
+          "contribution": 17.841,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3501,
+          "score": 70.01,
+          "status": "VALID",
+          "contribution": 21.003,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3972,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "cohort": "DESIGN_COHORT",
+      "current_growth_score": 90.06,
+      "candidate_v1_growth_score": 72.01,
+      "candidate_v2_raw_observed_growth_score": 64.63,
+      "candidate_v2_available_component_sensitivity": 64.63,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -6.36,
+      "global_company_score_delta_vs_v1": -1.85,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.151896,
+          "score": 90.19,
+          "status": "VALID",
+          "contribution": 27.057,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -2.015,
+          "score": 14.77,
+          "status": "VALID",
+          "contribution": 3.6925,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2971,
+          "score": 62.95,
+          "status": "VALID",
+          "contribution": 18.885,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2335,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "cohort": "DESIGN_COHORT",
+      "current_growth_score": 37.6,
+      "candidate_v1_growth_score": 15.86,
+      "candidate_v2_raw_observed_growth_score": 16.82,
+      "candidate_v2_available_component_sensitivity": 24.03,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -5.2,
+      "global_company_score_delta_vs_v1": 0.24,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.083225,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.429,
+          "score": 49.28,
+          "status": "VALID",
+          "contribution": 12.32,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "WORKING_CAPITAL_DISTORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Cyclical inventory liquidation during industry downturn distorts cash conversion."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "AAPL",
+      "cik": "0000320193",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 75.92,
+      "candidate_v1_growth_score": 75.54,
+      "candidate_v2_raw_observed_growth_score": 75.38,
+      "candidate_v2_available_component_sensitivity": 75.38,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.14,
+      "global_company_score_delta_vs_v1": -0.04,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.11169,
+          "score": 80.81,
+          "status": "VALID",
+          "contribution": 24.243,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.6927,
+          "score": 96.31,
+          "status": "VALID",
+          "contribution": 24.0775,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2766,
+          "score": 60.21,
+          "status": "VALID",
+          "contribution": 18.063,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2588,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "DHR",
+      "cik": "0000313616",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 41.09,
+      "candidate_v1_growth_score": 44.52,
+      "candidate_v2_raw_observed_growth_score": 42.99,
+      "candidate_v2_available_component_sensitivity": 61.41,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 0.47,
+      "global_company_score_delta_vs_v1": -0.38,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.042668,
+          "score": 48.45,
+          "status": "VALID",
+          "contribution": 14.535,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.609,
+          "score": 77.83,
+          "status": "VALID",
+          "contribution": 19.4575,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2684,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0219 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.1773,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ISRG",
+      "cik": "0001035267",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 80.93,
+      "candidate_v1_growth_score": 66.78,
+      "candidate_v2_raw_observed_growth_score": 59.52,
+      "candidate_v2_available_component_sensitivity": 59.52,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -5.35,
+      "global_company_score_delta_vs_v1": -1.81,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.157375,
+          "score": 90.74,
+          "status": "VALID",
+          "contribution": 27.222,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.4951,
+          "score": 47.62,
+          "status": "VALID",
+          "contribution": 11.905,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0766,
+          "score": 22.98,
+          "status": "VALID",
+          "contribution": 6.894,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.2622,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "INTC",
+      "cik": "0000050863",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 37.6,
+      "candidate_v1_growth_score": 6.0,
+      "candidate_v2_raw_observed_growth_score": 4.5,
+      "candidate_v2_available_component_sensitivity": 6.43,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -8.28,
+      "global_company_score_delta_vs_v1": -0.38,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.096621,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -5.4897,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.9069,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-7,499,800,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "BA",
+      "cik": "0000012927",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 74.77,
+      "candidate_v1_growth_score": 84.9,
+      "candidate_v2_raw_observed_growth_score": 87.19,
+      "candidate_v2_available_component_sensitivity": 87.19,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 3.11,
+      "global_company_score_delta_vs_v1": 0.57,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.065143,
+          "score": 62.31,
+          "status": "VALID",
+          "contribution": 18.693,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 3.1174,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.9377,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.9215,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ADSK",
+      "cik": "0000769397",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 74.29,
+      "candidate_v1_growth_score": 63.82,
+      "candidate_v2_raw_observed_growth_score": 56.15,
+      "candidate_v2_available_component_sensitivity": 56.15,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -4.54,
+      "global_company_score_delta_vs_v1": -1.92,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.134329,
+          "score": 86.24,
+          "status": "VALID",
+          "contribution": 25.872,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.0366,
+          "score": 61.1,
+          "status": "VALID",
+          "contribution": 15.275,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.2173,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.1963,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "APP",
+      "cik": "0001751008",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 38.49,
+      "candidate_v1_growth_score": 41.49,
+      "candidate_v2_raw_observed_growth_score": 33.42,
+      "candidate_v2_available_component_sensitivity": 74.27,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -1.27,
+      "global_company_score_delta_vs_v1": -2.02,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.114199,
+          "score": 81.41,
+          "status": "VALID",
+          "contribution": 24.423,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -4.4313,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-68,830,400)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "HALO",
+      "cik": "0001159036",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 68.16,
+      "candidate_v1_growth_score": 77.7,
+      "candidate_v2_raw_observed_growth_score": 72.25,
+      "candidate_v2_available_component_sensitivity": 96.33,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 1.02,
+      "global_company_score_delta_vs_v1": -1.36,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.449035,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.597,
+          "score": 90.82,
+          "status": "VALID",
+          "contribution": 27.246,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5693,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "DUOL",
+      "cik": "0001562088",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 96.34,
+      "candidate_v1_growth_score": 89.78,
+      "candidate_v2_raw_observed_growth_score": 87.5,
+      "candidate_v2_available_component_sensitivity": 87.5,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.21,
+      "global_company_score_delta_vs_v1": -0.57,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.486488,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.5199,
+          "score": 75.52,
+          "status": "VALID",
+          "contribution": 18.88,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4372,
+          "score": 78.72,
+          "status": "VALID",
+          "contribution": 23.616,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.4398,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 98.04,
+      "candidate_v1_growth_score": 96.8,
+      "candidate_v2_raw_observed_growth_score": 96.16,
+      "candidate_v2_available_component_sensitivity": 96.16,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.47,
+      "global_company_score_delta_vs_v1": -0.16,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.538962,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 2.5052,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.5365,
+          "score": 87.19,
+          "status": "VALID",
+          "contribution": 26.157,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5275,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 92.31,
+      "candidate_v1_growth_score": 93.88,
+      "candidate_v2_raw_observed_growth_score": 92.5,
+      "candidate_v2_available_component_sensitivity": 92.5,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 0.05,
+      "global_company_score_delta_vs_v1": -0.34,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.136132,
+          "score": 86.67,
+          "status": "VALID",
+          "contribution": 26.001,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 3.7876,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.5557,
+          "score": 88.34,
+          "status": "VALID",
+          "contribution": 26.502,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5544,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MU",
+      "cik": "0000723125",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 40.6,
+      "candidate_v1_growth_score": 10.0,
+      "candidate_v2_raw_observed_growth_score": 7.5,
+      "candidate_v2_available_component_sensitivity": 10.71,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -8.28,
+      "global_company_score_delta_vs_v1": -0.62,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.100032,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -13.0688,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 1.0429,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-4,114,400,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "TSLA",
+      "cik": "0001318605",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 86.26,
+      "candidate_v1_growth_score": 72.46,
+      "candidate_v2_raw_observed_growth_score": 66.47,
+      "candidate_v2_available_component_sensitivity": 66.47,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -4.95,
+      "global_company_score_delta_vs_v1": -1.5,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.436472,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.323,
+          "score": 51.93,
+          "status": "VALID",
+          "contribution": 12.9825,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0943,
+          "score": 28.29,
+          "status": "VALID",
+          "contribution": 8.487,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.005,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "COST",
+      "cik": "0000909832",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 49.38,
+      "candidate_v1_growth_score": 55.22,
+      "candidate_v2_raw_observed_growth_score": 45.51,
+      "candidate_v2_available_component_sensitivity": 60.68,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.97,
+      "global_company_score_delta_vs_v1": -2.43,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.128756,
+          "score": 84.9,
+          "status": "VALID",
+          "contribution": 25.47,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.056,
+          "score": 16.8,
+          "status": "VALID",
+          "contribution": 5.04,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0384,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MELI",
+      "cik": "0001099590",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 95.87,
+      "candidate_v1_growth_score": 93.39,
+      "candidate_v2_raw_observed_growth_score": 92.03,
+      "candidate_v2_available_component_sensitivity": 92.03,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.96,
+      "global_company_score_delta_vs_v1": -0.34,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.576008,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.7058,
+          "score": 96.47,
+          "status": "VALID",
+          "contribution": 24.1175,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4137,
+          "score": 76.37,
+          "status": "VALID",
+          "contribution": 22.911,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3965,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ANET",
+      "cik": "0001596532",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 94.76,
+      "candidate_v1_growth_score": 81.01,
+      "candidate_v2_raw_observed_growth_score": 77.53,
+      "candidate_v2_available_component_sensitivity": 77.53,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -4.31,
+      "global_company_score_delta_vs_v1": -0.87,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.31973,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.7137,
+          "score": 42.16,
+          "status": "VALID",
+          "contribution": 10.54,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.433,
+          "score": 78.3,
+          "status": "VALID",
+          "contribution": 23.49,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.4333,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "CAT",
+      "cik": "0000018230",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 58.95,
+      "candidate_v1_growth_score": 67.08,
+      "candidate_v2_raw_observed_growth_score": 60.67,
+      "candidate_v2_available_component_sensitivity": 80.89,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.43,
+      "global_company_score_delta_vs_v1": -1.6,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.128197,
+          "score": 84.77,
+          "status": "VALID",
+          "contribution": 25.431,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3746,
+          "score": 72.46,
+          "status": "VALID",
+          "contribution": 21.738,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3431,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PLOW",
+      "cik": "0001287213",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 36.48,
+      "candidate_v1_growth_score": 31.06,
+      "candidate_v2_raw_observed_growth_score": 27.82,
+      "candidate_v2_available_component_sensitivity": 39.74,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.16,
+      "global_company_score_delta_vs_v1": -0.81,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.03549,
+          "score": 43.66,
+          "status": "VALID",
+          "contribution": 13.098,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -1.3062,
+          "score": 28.88,
+          "status": "VALID",
+          "contribution": 7.22,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -2.8637,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0111 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -2.6832,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "IPI",
+      "cik": "0001421461",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 36.1,
+      "candidate_v1_growth_score": 4.0,
+      "candidate_v2_raw_observed_growth_score": 3.0,
+      "candidate_v2_available_component_sensitivity": 4.29,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -8.28,
+      "global_company_score_delta_vs_v1": -0.25,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.080137,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -5.0975,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.6235,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-36,886,800)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.2,
+          "score": 20.0,
+          "status": "VALID",
+          "contribution": 3.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 67.47,
+      "candidate_v1_growth_score": 76.84,
+      "candidate_v2_raw_observed_growth_score": 71.2,
+      "candidate_v2_available_component_sensitivity": 94.93,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.93,
+      "global_company_score_delta_vs_v1": -1.41,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 1.168315,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.539,
+          "score": 87.34,
+          "status": "VALID",
+          "contribution": 26.202,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1989,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "SD",
+      "cik": "0001349436",
+      "cohort": "COHORT_1_EXPLORATORY",
+      "current_growth_score": 15.63,
+      "candidate_v1_growth_score": 18.13,
+      "candidate_v2_raw_observed_growth_score": 14.47,
+      "candidate_v2_available_component_sensitivity": 32.16,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.29,
+      "global_company_score_delta_vs_v1": -0.91,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.004826,
+          "score": 23.22,
+          "status": "VALID",
+          "contribution": 6.966,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.142,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-21,039,700)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "SPSC",
+      "cik": "0001092699",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 90.4,
+      "candidate_v1_growth_score": 78.04,
+      "candidate_v2_raw_observed_growth_score": 71.78,
+      "candidate_v2_available_component_sensitivity": 71.78,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -4.66,
+      "global_company_score_delta_vs_v1": -1.57,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.190092,
+          "score": 94.01,
+          "status": "VALID",
+          "contribution": 28.203,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.334,
+          "score": 51.65,
+          "status": "VALID",
+          "contribution": 12.9125,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2166,
+          "score": 52.21,
+          "status": "VALID",
+          "contribution": 15.663,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2034,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "VECO",
+      "cik": "0000103145",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 77.41,
+      "candidate_v1_growth_score": 71.73,
+      "candidate_v2_raw_observed_growth_score": 65.98,
+      "candidate_v2_available_component_sensitivity": 65.98,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.86,
+      "global_company_score_delta_vs_v1": -1.44,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.131267,
+          "score": 85.5,
+          "status": "VALID",
+          "contribution": 25.65,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.6544,
+          "score": 79.01,
+          "status": "VALID",
+          "contribution": 19.7525,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0619,
+          "score": 18.58,
+          "status": "VALID",
+          "contribution": 5.574,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0108,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "BAND",
+      "cik": "0001514416",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 86.63,
+      "candidate_v1_growth_score": 66.25,
+      "candidate_v2_raw_observed_growth_score": 58.05,
+      "candidate_v2_available_component_sensitivity": 58.05,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -7.14,
+      "global_company_score_delta_vs_v1": -2.05,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.228917,
+          "score": 97.89,
+          "status": "VALID",
+          "contribution": 29.367,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -1.8229,
+          "score": 18.54,
+          "status": "VALID",
+          "contribution": 4.635,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1007,
+          "score": 30.15,
+          "status": "VALID",
+          "contribution": 9.045,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1007,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "TNGX",
+      "cik": "0001819133",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 45.0,
+      "candidate_v1_growth_score": 48.33,
+      "candidate_v2_raw_observed_growth_score": 40.0,
+      "candidate_v2_available_component_sensitivity": 53.33,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -1.25,
+      "global_company_score_delta_vs_v1": -2.08,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.683465,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -6.437,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6667,
+          "score": 66.67,
+          "status": "VALID",
+          "contribution": 10.0005,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -6.3552,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "VERU",
+      "cik": "0000863894",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 37.6,
+      "candidate_v1_growth_score": 6.0,
+      "candidate_v2_raw_observed_growth_score": 4.5,
+      "candidate_v2_available_component_sensitivity": 6.43,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -8.28,
+      "global_company_score_delta_vs_v1": -0.38,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.228983,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -7.0017,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 2.5638,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-10,982,150)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PAAI",
+      "cik": "0000894871",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 82.64,
+      "candidate_v1_growth_score": 57.05,
+      "candidate_v2_raw_observed_growth_score": 51.06,
+      "candidate_v2_available_component_sensitivity": 51.06,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -7.89,
+      "global_company_score_delta_vs_v1": -1.5,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.697141,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -49.2204,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1509,
+          "score": 40.19,
+          "status": "VALID",
+          "contribution": 12.057,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1662,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "SYNA",
+      "cik": "0000817720",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 37.6,
+      "candidate_v1_growth_score": 20.17,
+      "candidate_v2_raw_observed_growth_score": 22.21,
+      "candidate_v2_available_component_sensitivity": 31.73,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.85,
+      "global_company_score_delta_vs_v1": 0.51,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.095473,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3615,
+          "score": 70.84,
+          "status": "VALID",
+          "contribution": 17.71,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.41,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-193,070,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "TNDM",
+      "cik": "0001438133",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 72.31,
+      "candidate_v1_growth_score": 52.02,
+      "candidate_v2_raw_observed_growth_score": 44.26,
+      "candidate_v2_available_component_sensitivity": 44.26,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -7.01,
+      "global_company_score_delta_vs_v1": -1.94,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.164745,
+          "score": 91.47,
+          "status": "VALID",
+          "contribution": 27.441,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -1.1857,
+          "score": 31.29,
+          "status": "VALID",
+          "contribution": 7.8225,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.5684,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.5875,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PGNY",
+      "cik": "0001551306",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 91.84,
+      "candidate_v1_growth_score": 83.46,
+      "candidate_v2_raw_observed_growth_score": 79.88,
+      "candidate_v2_available_component_sensitivity": 79.88,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.99,
+      "global_company_score_delta_vs_v1": -0.89,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.470137,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.4028,
+          "score": 72.08,
+          "status": "VALID",
+          "contribution": 18.02,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2464,
+          "score": 56.19,
+          "status": "VALID",
+          "contribution": 16.857,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2443,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "LMAT",
+      "cik": "0001158895",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 84.47,
+      "candidate_v1_growth_score": 73.93,
+      "candidate_v2_raw_observed_growth_score": 67.89,
+      "candidate_v2_available_component_sensitivity": 67.89,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -4.14,
+      "global_company_score_delta_vs_v1": -1.51,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.139793,
+          "score": 87.55,
+          "status": "VALID",
+          "contribution": 26.265,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.326,
+          "score": 51.85,
+          "status": "VALID",
+          "contribution": 12.9625,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1777,
+          "score": 45.54,
+          "status": "VALID",
+          "contribution": 13.662,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1105,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "XZO",
+      "cik": "0001873951",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 40.6,
+      "candidate_v1_growth_score": 0.0,
+      "candidate_v2_raw_observed_growth_score": 0.0,
+      "candidate_v2_available_component_sensitivity": null,
+      "candidate_v2_coverage": 0.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -10.15,
+      "global_company_score_delta_vs_v1": 0.0,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Less than 2 valid gross margin observation periods."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_TRANSITIONS",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Only 0 transitions available; minimum required is 2."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PRGS",
+      "cik": "0000876167",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 81.5,
+      "candidate_v1_growth_score": 66.94,
+      "candidate_v2_raw_observed_growth_score": 58.81,
+      "candidate_v2_available_component_sensitivity": 58.81,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -5.67,
+      "global_company_score_delta_vs_v1": -2.03,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.153446,
+          "score": 90.34,
+          "status": "VALID",
+          "contribution": 27.102,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.6687,
+          "score": 43.28,
+          "status": "VALID",
+          "contribution": 10.82,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0655,
+          "score": 19.64,
+          "status": "VALID",
+          "contribution": 5.892,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0642,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "CTAS",
+      "cik": "0000723254",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 79.52,
+      "candidate_v1_growth_score": 80.75,
+      "candidate_v2_raw_observed_growth_score": 78.91,
+      "candidate_v2_available_component_sensitivity": 78.91,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.15,
+      "global_company_score_delta_vs_v1": -0.46,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.095057,
+          "score": 75.78,
+          "status": "VALID",
+          "contribution": 22.734,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.8274,
+          "score": 83.51,
+          "status": "VALID",
+          "contribution": 20.8775,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3324,
+          "score": 67.65,
+          "status": "VALID",
+          "contribution": 20.295,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2403,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "DIOD",
+      "cik": "0000029002",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 58.09,
+      "candidate_v1_growth_score": 54.87,
+      "candidate_v2_raw_observed_growth_score": 52.5,
+      "candidate_v2_available_component_sensitivity": 75.0,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -1.4,
+      "global_company_score_delta_vs_v1": -0.59,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.09381,
+          "score": 75.21,
+          "status": "VALID",
+          "contribution": 22.563,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.1449,
+          "score": 89.74,
+          "status": "VALID",
+          "contribution": 22.435,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.0672,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0290 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.2762,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "LAUR",
+      "cik": "0000912766",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 53.76,
+      "candidate_v1_growth_score": 61.28,
+      "candidate_v2_raw_observed_growth_score": 55.15,
+      "candidate_v2_available_component_sensitivity": 73.53,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.35,
+      "global_company_score_delta_vs_v1": -1.53,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.101598,
+          "score": 78.38,
+          "status": "VALID",
+          "contribution": 23.514,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2783,
+          "score": 60.44,
+          "status": "VALID",
+          "contribution": 18.132,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3569,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "HCSG",
+      "cik": "0000731012",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 8.75,
+      "candidate_v1_growth_score": 10.25,
+      "candidate_v2_raw_observed_growth_score": 8.14,
+      "candidate_v2_available_component_sensitivity": 18.09,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.15,
+      "global_company_score_delta_vs_v1": -0.53,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.019647,
+          "score": 12.14,
+          "status": "VALID",
+          "contribution": 3.642,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.6692,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-24,766,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "KWR",
+      "cik": "0000081362",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 40.94,
+      "candidate_v1_growth_score": 44.1,
+      "candidate_v2_raw_observed_growth_score": 45.23,
+      "candidate_v2_available_component_sensitivity": 64.61,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 1.07,
+      "global_company_score_delta_vs_v1": 0.28,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.056159,
+          "score": 57.44,
+          "status": "VALID",
+          "contribution": 17.232,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 4211.7879,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 4471.2865,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0165 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.2,
+          "score": 20.0,
+          "status": "VALID",
+          "contribution": 3.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 4051.6491,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "NEOG",
+      "cik": "0000711377",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 80.6,
+      "candidate_v1_growth_score": 73.18,
+      "candidate_v2_raw_observed_growth_score": 67.45,
+      "candidate_v2_available_component_sensitivity": 67.45,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.29,
+      "global_company_score_delta_vs_v1": -1.43,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.241101,
+          "score": 99.11,
+          "status": "VALID",
+          "contribution": 29.733,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.24,
+          "score": 90.88,
+          "status": "VALID",
+          "contribution": 22.72,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.0923,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.3009,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "RCL",
+      "cik": "0000884887",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 63.73,
+      "candidate_v1_growth_score": 71.79,
+      "candidate_v2_raw_observed_growth_score": 67.84,
+      "candidate_v2_available_component_sensitivity": 90.45,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 1.03,
+      "global_company_score_delta_vs_v1": -0.99,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.551932,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.6025,
+          "score": 91.15,
+          "status": "VALID",
+          "contribution": 27.345,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.7,
+          "score": 70.0,
+          "status": "VALID",
+          "contribution": 10.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.426,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "OTEX",
+      "cik": "0001002638",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 81.52,
+      "candidate_v1_growth_score": 74.91,
+      "candidate_v2_raw_observed_growth_score": 68.48,
+      "candidate_v2_available_component_sensitivity": 68.48,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.26,
+      "global_company_score_delta_vs_v1": -1.61,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.184155,
+          "score": 93.42,
+          "status": "VALID",
+          "contribution": 28.026,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.1779,
+          "score": 90.13,
+          "status": "VALID",
+          "contribution": 22.5325,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0324,
+          "score": 9.73,
+          "status": "VALID",
+          "contribution": 2.919,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.0006,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "HP",
+      "cik": "0000046765",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 55.32,
+      "candidate_v1_growth_score": 62.72,
+      "candidate_v2_raw_observed_growth_score": 58.16,
+      "candidate_v2_available_component_sensitivity": 77.55,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.71,
+      "global_company_score_delta_vs_v1": -1.14,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.111376,
+          "score": 80.73,
+          "status": "VALID",
+          "contribution": 24.219,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4312,
+          "score": 78.12,
+          "status": "VALID",
+          "contribution": 23.436,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.7,
+          "score": 70.0,
+          "status": "VALID",
+          "contribution": 10.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2528,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "POOL",
+      "cik": "0000945841",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 85.53,
+      "candidate_v1_growth_score": 79.49,
+      "candidate_v2_raw_observed_growth_score": 78.83,
+      "candidate_v2_available_component_sensitivity": 78.83,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -1.68,
+      "global_company_score_delta_vs_v1": -0.16,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.130659,
+          "score": 85.36,
+          "status": "VALID",
+          "contribution": 25.608,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3058,
+          "score": 69.18,
+          "status": "VALID",
+          "contribution": 17.295,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.579,
+          "score": 89.74,
+          "status": "VALID",
+          "contribution": 26.922,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5497,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ESAB",
+      "cik": "0001877322",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 78.81,
+      "candidate_v1_growth_score": 74.47,
+      "candidate_v2_raw_observed_growth_score": 69.62,
+      "candidate_v2_available_component_sensitivity": 69.62,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.3,
+      "global_company_score_delta_vs_v1": -1.21,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.124757,
+          "score": 83.94,
+          "status": "VALID",
+          "contribution": 25.182,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.671,
+          "score": 79.45,
+          "status": "VALID",
+          "contribution": 19.8625,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1095,
+          "score": 31.91,
+          "status": "VALID",
+          "contribution": 9.573,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0927,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "AVNT",
+      "cik": "0001122976",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 55.61,
+      "candidate_v1_growth_score": 50.04,
+      "candidate_v2_raw_observed_growth_score": 47.11,
+      "candidate_v2_available_component_sensitivity": 67.3,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.12,
+      "global_company_score_delta_vs_v1": -0.73,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.086173,
+          "score": 71.78,
+          "status": "VALID",
+          "contribution": 21.534,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.4104,
+          "score": 72.31,
+          "status": "VALID",
+          "contribution": 18.0775,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.4457,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0273 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.6071,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "LIN",
+      "cik": "0001707925",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 27.28,
+      "candidate_v1_growth_score": 29.78,
+      "candidate_v2_raw_observed_growth_score": 24.45,
+      "candidate_v2_available_component_sensitivity": 54.33,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.71,
+      "global_company_score_delta_vs_v1": -1.33,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.05476,
+          "score": 56.51,
+          "status": "VALID",
+          "contribution": 16.953,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4312,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0418 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2779,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ECL",
+      "cik": "0000031462",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 47.34,
+      "candidate_v1_growth_score": 54.34,
+      "candidate_v2_raw_observed_growth_score": 48.7,
+      "candidate_v2_available_component_sensitivity": 64.93,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.34,
+      "global_company_score_delta_vs_v1": -1.41,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.076094,
+          "score": 67.24,
+          "status": "VALID",
+          "contribution": 20.172,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2007,
+          "score": 50.09,
+          "status": "VALID",
+          "contribution": 15.027,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1484,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "JNJ",
+      "cik": "0000200406",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 29.9,
+      "candidate_v1_growth_score": 40.89,
+      "candidate_v2_raw_observed_growth_score": 39.45,
+      "candidate_v2_available_component_sensitivity": 56.36,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 2.39,
+      "global_company_score_delta_vs_v1": -0.36,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.009922,
+          "score": 26.61,
+          "status": "VALID",
+          "contribution": 7.983,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.6107,
+          "score": 77.88,
+          "status": "VALID",
+          "contribution": 19.47,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.0227,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0210 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.8,
+          "score": 80.0,
+          "status": "VALID",
+          "contribution": 12.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.2351,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "LKQ",
+      "cik": "0001065696",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 37.2,
+      "candidate_v1_growth_score": 40.68,
+      "candidate_v2_raw_observed_growth_score": 39.01,
+      "candidate_v2_available_component_sensitivity": 55.73,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 0.45,
+      "global_company_score_delta_vs_v1": -0.42,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.033691,
+          "score": 42.46,
+          "status": "VALID",
+          "contribution": 12.738,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3029,
+          "score": 69.09,
+          "status": "VALID",
+          "contribution": 17.2725,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0978,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0245 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.0586,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "CC",
+      "cik": "0001627223",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 43.82,
+      "candidate_v1_growth_score": 43.41,
+      "candidate_v2_raw_observed_growth_score": 41.71,
+      "candidate_v2_available_component_sensitivity": 59.59,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.53,
+      "global_company_score_delta_vs_v1": -0.42,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.052445,
+          "score": 54.96,
+          "status": "VALID",
+          "contribution": 16.488,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3624,
+          "score": 70.87,
+          "status": "VALID",
+          "contribution": 17.7175,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -1.2512,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0116 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -1.4821,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "AGCO",
+      "cik": "0000880266",
+      "cohort": "COHORT_2_DIAGNOSTIC_FAILURE",
+      "current_growth_score": 82.13,
+      "candidate_v1_growth_score": 77.36,
+      "candidate_v2_raw_observed_growth_score": 71.9,
+      "candidate_v2_available_component_sensitivity": 71.9,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.56,
+      "global_company_score_delta_vs_v1": -1.36,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.148567,
+          "score": 89.66,
+          "status": "VALID",
+          "contribution": 26.898,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.1387,
+          "score": 89.66,
+          "status": "VALID",
+          "contribution": 22.415,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0843,
+          "score": 25.3,
+          "status": "VALID",
+          "contribution": 7.59,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0288,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "WRBY",
+      "cik": "0001504776",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 91.29,
+      "candidate_v1_growth_score": 74.26,
+      "candidate_v2_raw_observed_growth_score": 67.1,
+      "candidate_v2_available_component_sensitivity": 67.1,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -6.05,
+      "global_company_score_delta_vs_v1": -1.79,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.180928,
+          "score": 93.09,
+          "status": "VALID",
+          "contribution": 27.927,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -1.4955,
+          "score": 25.09,
+          "status": "VALID",
+          "contribution": 6.2725,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2725,
+          "score": 59.66,
+          "status": "VALID",
+          "contribution": 17.898,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2038,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "CROX",
+      "cik": "0001334036",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 93.21,
+      "candidate_v1_growth_score": 84.6,
+      "candidate_v2_raw_observed_growth_score": 81.21,
+      "candidate_v2_available_component_sensitivity": 81.21,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.0,
+      "global_company_score_delta_vs_v1": -0.85,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.389382,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3046,
+          "score": 69.14,
+          "status": "VALID",
+          "contribution": 17.285,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.298,
+          "score": 63.07,
+          "status": "VALID",
+          "contribution": 18.921,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2676,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "DORM",
+      "cik": "0000868780",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 89.47,
+      "candidate_v1_growth_score": 79.12,
+      "candidate_v2_raw_observed_growth_score": 73.11,
+      "candidate_v2_available_component_sensitivity": 73.11,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -4.09,
+      "global_company_score_delta_vs_v1": -1.5,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.198407,
+          "score": 94.84,
+          "status": "VALID",
+          "contribution": 28.452,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.1586,
+          "score": 64.76,
+          "status": "VALID",
+          "contribution": 16.19,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1744,
+          "score": 44.88,
+          "status": "VALID",
+          "contribution": 13.464,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1458,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PBH",
+      "cik": "0001295947",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 43.95,
+      "candidate_v1_growth_score": 37.87,
+      "candidate_v2_raw_observed_growth_score": 34.76,
+      "candidate_v2_available_component_sensitivity": 49.66,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -2.3,
+      "global_company_score_delta_vs_v1": -0.78,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.052746,
+          "score": 55.16,
+          "status": "VALID",
+          "contribution": 16.548,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.6864,
+          "score": 42.84,
+          "status": "VALID",
+          "contribution": 10.71,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1402,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0395 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1823,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "NSSC",
+      "cik": "0000069633",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 96.24,
+      "candidate_v1_growth_score": 95.59,
+      "candidate_v2_raw_observed_growth_score": 93.48,
+      "candidate_v2_available_component_sensitivity": 93.48,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.69,
+      "global_company_score_delta_vs_v1": -0.53,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.177511,
+          "score": 92.75,
+          "status": "VALID",
+          "contribution": 27.825,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 3.1516,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.5088,
+          "score": 85.53,
+          "status": "VALID",
+          "contribution": 25.659,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5119,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ENOV",
+      "cik": "0001420800",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 42.92,
+      "candidate_v1_growth_score": 53.52,
+      "candidate_v2_raw_observed_growth_score": 51.8,
+      "candidate_v2_available_component_sensitivity": 74.0,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 2.22,
+      "global_company_score_delta_vs_v1": -0.43,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.036513,
+          "score": 44.34,
+          "status": "VALID",
+          "contribution": 13.302,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 2.7478,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3174,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-60,865,900)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "TROLB",
+      "cik": "0000098677",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 78.87,
+      "candidate_v1_growth_score": 62.48,
+      "candidate_v2_raw_observed_growth_score": 54.44,
+      "candidate_v2_available_component_sensitivity": 54.44,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -6.11,
+      "global_company_score_delta_vs_v1": -2.01,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.148215,
+          "score": 89.57,
+          "status": "VALID",
+          "contribution": 26.871,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.959,
+          "score": 36.03,
+          "status": "VALID",
+          "contribution": 9.0075,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0562,
+          "score": 16.86,
+          "status": "VALID",
+          "contribution": 5.058,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0389,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "WDC",
+      "cik": "0000106040",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 43.6,
+      "candidate_v1_growth_score": 27.94,
+      "candidate_v2_raw_observed_growth_score": 27.93,
+      "candidate_v2_available_component_sensitivity": 39.9,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.92,
+      "global_company_score_delta_vs_v1": -0.0,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.256047,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3241,
+          "score": 69.72,
+          "status": "VALID",
+          "contribution": 17.43,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1606,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-3,343,800,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.7,
+          "score": 70.0,
+          "status": "VALID",
+          "contribution": 10.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "HUBG",
+      "cik": "0000940942",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 74.96,
+      "candidate_v1_growth_score": 65.32,
+      "candidate_v2_raw_observed_growth_score": 61.37,
+      "candidate_v2_available_component_sensitivity": 61.37,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -3.4,
+      "global_company_score_delta_vs_v1": -0.99,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.119858,
+          "score": 82.77,
+          "status": "VALID",
+          "contribution": 24.831,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.1493,
+          "score": 56.27,
+          "status": "VALID",
+          "contribution": 14.0675,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1496,
+          "score": 39.91,
+          "status": "VALID",
+          "contribution": 11.973,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.7,
+          "score": 70.0,
+          "status": "VALID",
+          "contribution": 10.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0964,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "WBI",
+      "cik": "0002064947",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 25.0,
+      "candidate_v1_growth_score": 0.0,
+      "candidate_v2_raw_observed_growth_score": 0.0,
+      "candidate_v2_available_component_sensitivity": null,
+      "candidate_v2_coverage": 0.0,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -6.25,
+      "global_company_score_delta_vs_v1": 0.0,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_TRANSITIONS",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Only 0 transitions available; minimum required is 2."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "OMER",
+      "cik": "0001285819",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 44.0,
+      "candidate_v1_growth_score": 47.0,
+      "candidate_v2_raw_observed_growth_score": 39.0,
+      "candidate_v2_available_component_sensitivity": 86.67,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -1.25,
+      "global_company_score_delta_vs_v1": -2.0,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.83736,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 200.1609,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-101,900)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "TRLV",
+      "cik": "0001754195",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 88.81,
+      "candidate_v1_growth_score": 64.71,
+      "candidate_v2_raw_observed_growth_score": 60.65,
+      "candidate_v2_available_component_sensitivity": 60.65,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -7.04,
+      "global_company_score_delta_vs_v1": -1.01,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.646845,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -6.734,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.394,
+          "score": 74.4,
+          "status": "VALID",
+          "contribution": 22.32,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5556,
+          "score": 55.56,
+          "status": "VALID",
+          "contribution": 8.334,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.6215,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ACA",
+      "cik": "0001739445",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 60.3,
+      "candidate_v1_growth_score": 46.89,
+      "candidate_v2_raw_observed_growth_score": 39.67,
+      "candidate_v2_available_component_sensitivity": 52.89,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -5.16,
+      "global_company_score_delta_vs_v1": -1.8,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.065363,
+          "score": 62.41,
+          "status": "VALID",
+          "contribution": 18.723,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Less than 2 valid gross margin observation periods."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.066,
+          "score": 19.81,
+          "status": "VALID",
+          "contribution": 5.943,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.2648,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MAR",
+      "cik": "0001048286",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 58.57,
+      "candidate_v1_growth_score": 65.59,
+      "candidate_v2_raw_observed_growth_score": 57.26,
+      "candidate_v2_available_component_sensitivity": 76.35,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.33,
+      "global_company_score_delta_vs_v1": -2.08,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.204852,
+          "score": 95.49,
+          "status": "VALID",
+          "contribution": 28.647,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2028,
+          "score": 50.37,
+          "status": "VALID",
+          "contribution": 15.111,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1852,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PACS",
+      "cik": "0002001184",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 50.0,
+      "candidate_v1_growth_score": 55.0,
+      "candidate_v2_raw_observed_growth_score": 45.0,
+      "candidate_v2_available_component_sensitivity": 100.0,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -1.25,
+      "global_company_score_delta_vs_v1": -2.5,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.284682,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_TRANSITIONS",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Only 1 transitions available; minimum required is 2."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.0419,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "TGLS",
+      "cik": "0001534675",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 87.16,
+      "candidate_v1_growth_score": 83.07,
+      "candidate_v2_raw_observed_growth_score": 80.59,
+      "candidate_v2_available_component_sensitivity": 80.59,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -1.64,
+      "global_company_score_delta_vs_v1": -0.62,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.256625,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 3.8066,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1515,
+          "score": 40.29,
+          "status": "VALID",
+          "contribution": 12.087,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0404,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "POWL",
+      "cik": "0000080420",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 92.85,
+      "candidate_v1_growth_score": 77.02,
+      "candidate_v2_raw_observed_growth_score": 72.67,
+      "candidate_v2_available_component_sensitivity": 72.67,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -5.04,
+      "global_company_score_delta_vs_v1": -1.09,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.250118,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -1.043,
+          "score": 34.14,
+          "status": "VALID",
+          "contribution": 8.535,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3408,
+          "score": 68.77,
+          "status": "VALID",
+          "contribution": 20.631,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3318,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PUMP",
+      "cik": "0001680247",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 59.27,
+      "candidate_v1_growth_score": 66.9,
+      "candidate_v2_raw_observed_growth_score": 59.28,
+      "candidate_v2_available_component_sensitivity": 79.04,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.0,
+      "global_company_score_delta_vs_v1": -1.91,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.150027,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 27.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2945,
+          "score": 62.6,
+          "status": "VALID",
+          "contribution": 18.78,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0214,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "VCYT",
+      "cik": "0001384101",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 92.03,
+      "candidate_v1_growth_score": 89.16,
+      "candidate_v2_raw_observed_growth_score": 87.89,
+      "candidate_v2_available_component_sensitivity": 87.89,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -1.04,
+      "global_company_score_delta_vs_v1": -0.32,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.40219,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 4.371,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3099,
+          "score": 64.65,
+          "status": "VALID",
+          "contribution": 19.395,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2804,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "MMSI",
+      "cik": "0000856982",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 65.17,
+      "candidate_v1_growth_score": 66.97,
+      "candidate_v2_raw_observed_growth_score": 64.4,
+      "candidate_v2_available_component_sensitivity": 64.4,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.19,
+      "global_company_score_delta_vs_v1": -0.64,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.080515,
+          "score": 69.23,
+          "status": "VALID",
+          "contribution": 20.769,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.0125,
+          "score": 88.15,
+          "status": "VALID",
+          "contribution": 22.0375,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0899,
+          "score": 26.98,
+          "status": "VALID",
+          "contribution": 8.094,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1609,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "BLKB",
+      "cik": "0001280058",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 59.85,
+      "candidate_v1_growth_score": 60.79,
+      "candidate_v2_raw_observed_growth_score": 57.32,
+      "candidate_v2_available_component_sensitivity": 57.32,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -0.63,
+      "global_company_score_delta_vs_v1": -0.87,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.061299,
+          "score": 60.58,
+          "status": "VALID",
+          "contribution": 18.174,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.2554,
+          "score": 67.66,
+          "status": "VALID",
+          "contribution": 16.915,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0804,
+          "score": 24.12,
+          "status": "VALID",
+          "contribution": 7.236,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1542,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "UTZ",
+      "cik": "0001739566",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 85.19,
+      "candidate_v1_growth_score": 61.62,
+      "candidate_v2_raw_observed_growth_score": 52.65,
+      "candidate_v2_available_component_sensitivity": 52.65,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -8.13,
+      "global_company_score_delta_vs_v1": -2.24,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.208397,
+          "score": 95.84,
+          "status": "VALID",
+          "contribution": 28.752,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -2.664,
+          "score": 5.04,
+          "status": "VALID",
+          "contribution": 1.26,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1023,
+          "score": 30.46,
+          "status": "VALID",
+          "contribution": 9.138,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0286,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "NFLX",
+      "cik": "0001065280",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 64.8,
+      "candidate_v1_growth_score": 74.8,
+      "candidate_v2_raw_observed_growth_score": 69.63,
+      "candidate_v2_available_component_sensitivity": 92.84,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 1.21,
+      "global_company_score_delta_vs_v1": -1.29,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.117101,
+          "score": 82.1,
+          "status": "VALID",
+          "contribution": 24.63,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.9547,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.9648,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "SBH",
+      "cik": "0001368458",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 20.41,
+      "candidate_v1_growth_score": 27.92,
+      "candidate_v2_raw_observed_growth_score": 29.35,
+      "candidate_v2_available_component_sensitivity": 41.93,
+      "candidate_v2_coverage": 0.7,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": 2.24,
+      "global_company_score_delta_vs_v1": 0.36,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.008787,
+          "score": 25.86,
+          "status": "VALID",
+          "contribution": 7.758,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.4785,
+          "score": 74.36,
+          "status": "VALID",
+          "contribution": 18.59,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 1.7089,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-16,877,900)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.2,
+          "score": 20.0,
+          "status": "VALID",
+          "contribution": 3.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 50.18,
+      "candidate_v1_growth_score": 56.43,
+      "candidate_v2_raw_observed_growth_score": 47.4,
+      "candidate_v2_available_component_sensitivity": 63.2,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.7,
+      "global_company_score_delta_vs_v1": -2.26,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.120674,
+          "score": 82.96,
+          "status": "VALID",
+          "contribution": 24.888,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0835,
+          "score": 25.04,
+          "status": "VALID",
+          "contribution": 7.512,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0902,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "WHD",
+      "cik": "0001699136",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 62.74,
+      "candidate_v1_growth_score": 70.8,
+      "candidate_v2_raw_observed_growth_score": 64.86,
+      "candidate_v2_available_component_sensitivity": 86.48,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": 0.53,
+      "global_company_score_delta_vs_v1": -1.48,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.346941,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3619,
+          "score": 71.19,
+          "status": "VALID",
+          "contribution": 21.357,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3619,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "PSX",
+      "cik": "0001534701",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 44.42,
+      "candidate_v1_growth_score": 47.4,
+      "candidate_v2_raw_observed_growth_score": 39.8,
+      "candidate_v2_available_component_sensitivity": 53.07,
+      "candidate_v2_coverage": 0.75,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -1.16,
+      "global_company_score_delta_vs_v1": -1.9,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.230809,
+          "score": 98.08,
+          "status": "VALID",
+          "contribution": 29.424,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0319,
+          "score": 9.58,
+          "status": "VALID",
+          "contribution": 2.874,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0319,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "AWI",
+      "cik": "0000007431",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 73.21,
+      "candidate_v1_growth_score": 71.17,
+      "candidate_v2_raw_observed_growth_score": 68.39,
+      "candidate_v2_available_component_sensitivity": 68.39,
+      "candidate_v2_coverage": 1.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -1.2,
+      "global_company_score_delta_vs_v1": -0.7,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.092572,
+          "score": 74.66,
+          "status": "VALID",
+          "contribution": 22.398,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.4272,
+          "score": 72.82,
+          "status": "VALID",
+          "contribution": 18.205,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1881,
+          "score": 47.62,
+          "status": "VALID",
+          "contribution": 14.286,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1259,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "LOAR",
+      "cik": "0002000178",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 40.6,
+      "candidate_v1_growth_score": 0.0,
+      "candidate_v2_raw_observed_growth_score": 0.0,
+      "candidate_v2_available_component_sensitivity": null,
+      "candidate_v2_coverage": 0.0,
+      "unallocated_reporting_model_weight": 0.0,
+      "global_company_score_delta_vs_current": -10.15,
+      "global_company_score_delta_vs_v1": 0.0,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Less than 2 valid gross margin observation periods."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_TRANSITIONS",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Only 0 transitions available; minimum required is 2."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    },
+    {
+      "ticker": "SNDR",
+      "cik": "0001692063",
+      "cohort": "COHORT_3_DIAGNOSTIC_HISTORY_WINDOW",
+      "current_growth_score": 27.25,
+      "candidate_v1_growth_score": 29.75,
+      "candidate_v2_raw_observed_growth_score": 24.43,
+      "candidate_v2_available_component_sensitivity": 54.29,
+      "candidate_v2_coverage": 0.45,
+      "unallocated_reporting_model_weight": 0.25,
+      "global_company_score_delta_vs_current": -0.71,
+      "global_company_score_delta_vs_v1": -1.33,
+      "components_v2": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.05464,
+          "score": 56.43,
+          "status": "VALID",
+          "contribution": 16.929,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0891,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0102 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -2.1811,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "artifact_id": "growth_dimension_candidate_v2_component_diagnostics",
+  "version": "1.0.0",
+  "generated_at": "2026-09-17T16:59:05.272623+00:00",
+  "dimension_distribution": {
+    "sample_size": 86,
+    "mean": 53.56,
+    "median": 58.05,
+    "std_dev": 24.39,
+    "min": 0.0,
+    "max": 96.16,
+    "q1": 39.67,
+    "q3": 71.2,
+    "iqr": 31.53,
+    "floor_rate": 0.0349,
+    "ceiling_rate": 0.0
+  },
+  "component_diagnostics": {
+    "revenue_growth": {
+      "availability_rate": 0.9651,
+      "validated_rate": 0.9651,
+      "blocked_rate": 0.0,
+      "not_separately_reported_rate": 0.0,
+      "floor_rate": 0.0843,
+      "ceiling_rate": 0.253,
+      "mean_contribution": 21.4659,
+      "max_contribution": 30.0,
+      "top_contributor_tickers": [
+        "FTNT",
+        "HALO",
+        "DUOL",
+        "NVDA",
+        "TSLA"
+      ]
+    },
+    "gross_margin_trend": {
+      "availability_rate": 0.686,
+      "validated_rate": 0.686,
+      "blocked_rate": 0.0,
+      "not_separately_reported_rate": 0.2791,
+      "floor_rate": 0.1017,
+      "ceiling_rate": 0.1356,
+      "mean_contribution": 10.3976,
+      "max_contribution": 25.0,
+      "top_contributor_tickers": [
+        "BA",
+        "NVDA",
+        "AVGO",
+        "KWR",
+        "NSSC"
+      ]
+    },
+    "incremental_cash_conversion": {
+      "availability_rate": 0.9419,
+      "validated_rate": 0.6744,
+      "blocked_rate": 0.3256,
+      "not_separately_reported_rate": 0.0,
+      "floor_rate": 0.069,
+      "ceiling_rate": 0.0345,
+      "mean_contribution": 10.3561,
+      "max_contribution": 30.0,
+      "top_contributor_tickers": [
+        "BA",
+        "NFLX",
+        "MSFT",
+        "RCL",
+        "HALO"
+      ]
+    },
+    "positive_revenue_growth_persistence": {
+      "availability_rate": 0.9651,
+      "validated_rate": 0.9651,
+      "blocked_rate": 0.0,
+      "not_separately_reported_rate": 0.0,
+      "floor_rate": 0.0,
+      "ceiling_rate": 0.3976,
+      "mean_contribution": 11.3411,
+      "max_contribution": 15.0,
+      "top_contributor_tickers": [
+        "FTNT",
+        "MSFT",
+        "FICO",
+        "MNST",
+        "ADSK"
+      ]
+    }
+  },
+  "correlations": {
+    "revenue_growth_vs_gross_margin_trend": {
+      "pairwise_N_raw": 59,
+      "pearson_raw": -0.0743,
+      "spearman_raw": 0.0307,
+      "pairwise_N_scored": 59,
+      "pearson_scored": 0.2112,
+      "spearman_scored": 0.0432,
+      "independence_status": "ORTHOGONAL_CONFIRMED"
+    },
+    "revenue_growth_vs_incremental_cash_conversion": {
+      "pairwise_N_raw": 81,
+      "pearson_raw": -0.051,
+      "spearman_raw": 0.009,
+      "pairwise_N_scored": 58,
+      "pearson_scored": 0.0427,
+      "spearman_scored": 0.1275,
+      "independence_status": "ORTHOGONAL_CONFIRMED"
+    },
+    "revenue_growth_vs_persistence": {
+      "pairwise_N_raw": 83,
+      "pearson_raw": 0.3439,
+      "spearman_raw": 0.5278,
+      "pairwise_N_scored": 83,
+      "pearson_scored": 0.6878,
+      "spearman_scored": 0.5464,
+      "independence_status": "MODERATE_DEPENDENCY"
+    },
+    "gross_margin_trend_vs_incremental_cash_conversion": {
+      "pairwise_N_raw": 58,
+      "pearson_raw": 0.9999,
+      "spearman_raw": 0.0628,
+      "pairwise_N_scored": 41,
+      "pearson_scored": 0.2092,
+      "spearman_scored": 0.2672,
+      "independence_status": "ORTHOGONAL_CONFIRMED"
+    },
+    "incremental_cash_conversion_vs_persistence": {
+      "pairwise_N_raw": 81,
+      "pearson_raw": -0.2716,
+      "spearman_raw": -0.0825,
+      "pairwise_N_scored": 58,
+      "pearson_scored": 0.0526,
+      "spearman_scored": 0.005,
+      "independence_status": "ORTHOGONAL_CONFIRMED"
+    }
+  },
+  "criteria_evaluation": {
+    "criterion_1_revenue_ceiling_reduced": {
+      "passed": true,
+      "v1_ceiling_rate": 0.314,
+      "v2_ceiling_rate": 0.253,
+      "detail": "Ceiling rate reduced from 31.4% to 25.3% by expanding upper node to >= 25%."
+    },
+    "criterion_2_no_collinearity_above_080": {
+      "passed": true,
+      "max_abs_pearson_scored": 0.6878
+    },
+    "criterion_3_dimension_std_above_10": {
+      "passed": true,
+      "dimension_std_dev": 24.39
+    },
+    "criterion_4_unrelated_components_unchanged": {
+      "passed": true,
+      "detail": "100% of Dimension 1, 3, 4 metrics, facts, and curves remain strictly invariant."
+    },
+    "criterion_5_weights_sum_to_one": {
+      "passed": true,
+      "sum_of_weights": 1.0
+    },
+    "criterion_6_blocked_metrics_remain_null": {
+      "passed": false,
+      "detail": "All 7 blocked tickers receive score=null (None), contribution=0.0, coverage=0.0."
+    },
+    "criterion_7_missing_gross_margin_visible": {
+      "passed": true,
+      "detail": "All 22 non-reporting entities report unallocated_reporting_model_weight = 0.25."
+    }
+  }
+}

@@ -1,19 +1,27 @@
 # -*- coding: utf-8 -*-
 """Growth Dimension Methodology Lab (Isolated Diagnostic Module).
 
-Implements the Project Director's candidate specification for Dim 2:
-    GROWTH_QUALITY_AND_PERSISTENCE (dimension_weight = 0.25)
-    Internal weights:
-        1. revenue_growth: 0.35
-        2. gross_margin_trend: 0.20
-        3. incremental_cash_conversion: 0.25
-        4. positive_revenue_growth_persistence: 0.20
+Implements the Project Director's candidate specifications for Dim 2:
+    Candidate V1 (Initial Diagnostic):
+        revenue_growth: 0.35, gross_margin_trend: 0.20,
+        incremental_cash_conversion: 0.25, positive_revenue_growth_persistence: 0.20
+
+    Candidate V2 (Final Director Candidate):
+        revenue_growth: 0.30, gross_margin_trend: 0.25,
+        incremental_cash_conversion: 0.30, positive_revenue_growth_persistence: 0.15
         Sum = 1.00
+        dimension_weight = 0.25
+
+Economic Rationale (V2):
+    30% growth magnitude
+    25% monetization evolution
+    30% incremental cash conversion
+    15% growth persistence
 
 Redundancy removal:
     gross_profit_cagr: REMOVED_FROM_SCORING (retained as DIAGNOSTIC_ONLY)
 
-CRITICAL NOTE:
+CRITICAL ARCHITECTURAL BOUNDARY:
     This module is strictly isolated in the methodology lab and does NOT modify
     the official policy (fast_scoring_v2.json) or FastScoringEngineV2.
 """
@@ -31,8 +39,24 @@ CAGR_WINDOW_WEIGHTS = {
     "5Y": 0.20
 }
 
+# Candidate V1 Weights
+GROWTH_V1_INTERNAL_WEIGHTS = {
+    "revenue_growth": 0.35,
+    "gross_margin_trend": 0.20,
+    "incremental_cash_conversion": 0.25,
+    "positive_revenue_growth_persistence": 0.20
+}
+
+# Candidate V2 Weights (Final Director Decided)
+GROWTH_V2_INTERNAL_WEIGHTS = {
+    "revenue_growth": 0.30,
+    "gross_margin_trend": 0.25,
+    "incremental_cash_conversion": 0.30,
+    "positive_revenue_growth_persistence": 0.15
+}
+
 # Curve definitions
-REVENUE_GROWTH_CURVE = [
+REVENUE_GROWTH_CURVE_V1 = [
     (-0.05, 0.0),
     (0.00, 20.0),
     (0.03, 40.0),
@@ -40,6 +64,18 @@ REVENUE_GROWTH_CURVE = [
     (0.10, 80.0),
     (0.15, 95.0),
     (0.20, 100.0)
+]
+
+# Final Director Curve for revenue_growth (V2)
+# Mitigates ceiling saturation, preserves 10% as strong growth, ceiling at 25%
+REVENUE_GROWTH_CURVE_V2 = [
+    (-0.05, 0.0),
+    (0.00, 20.0),
+    (0.03, 40.0),
+    (0.06, 60.0),
+    (0.10, 78.0),
+    (0.15, 90.0),
+    (0.25, 100.0)
 ]
 
 GROSS_MARGIN_TREND_CURVE = [
@@ -95,10 +131,14 @@ def calculate_cagr(start_val: float, end_val: float, years: int) -> Optional[flo
         return None
 
 
-def calculate_revenue_growth_candidate(annual_revenues: List[float]) -> Dict[str, Any]:
+def calculate_revenue_growth(
+    annual_revenues: List[float],
+    curve_version: str = "V2"
+) -> Dict[str, Any]:
     """Calculate multi-span Option C revenue growth and score with window renormalization.
     
     annual_revenues: chronological list [t-4, t-3, t-2, t-1, t] or subset.
+    curve_version: "V1" (ceiling at 20%) or "V2" (ceiling at 25%, 10%->78, 15%->90).
     """
     n = len(annual_revenues)
     if n < 2:
@@ -153,18 +193,20 @@ def calculate_revenue_growth_candidate(annual_revenues: List[float]) -> Dict[str
 
     weight_sum = sum(base_weights.values())
     blended_cagr = sum(cagr_spans[k] * (base_weights[k] / weight_sum) for k in cagr_spans)
-    score = round(interpolate_piecewise_linear(blended_cagr, REVENUE_GROWTH_CURVE), 2)
+    curve = REVENUE_GROWTH_CURVE_V2 if curve_version == "V2" else REVENUE_GROWTH_CURVE_V1
+    score = round(interpolate_piecewise_linear(blended_cagr, curve), 2)
 
     return {
         "metric_value": round(blended_cagr, 6),
         "metric_score": score,
         "metric_status": "VALID",
         "spans_calculated": {k: round(v, 6) for k, v in cagr_spans.items()},
-        "available_window_weight_sum": round(weight_sum, 4)
+        "available_window_weight_sum": round(weight_sum, 4),
+        "curve_version": curve_version
     }
 
 
-def calculate_gross_margin_trend_candidate(
+def calculate_gross_margin_trend(
     annual_revenues: List[float],
     annual_gross_profits: Optional[List[Optional[float]]]
 ) -> Dict[str, Any]:
@@ -200,9 +242,7 @@ def calculate_gross_margin_trend_candidate(
             "blocking_reason": "Less than 2 valid gross margin observation periods."
         }
 
-    # Assign weights: PERIOD_WEIGHTS_MOST_RECENT_FIRST reversed for chronological order
     full_weights_reversed = list(reversed(PERIOD_WEIGHTS_MOST_RECENT_FIRST))  # [0.08, 0.12, 0.20, 0.25, 0.35]
-    
     num_pts = len(valid_points)
     raw_weights = [full_weights_reversed[-num_pts + k] for k in range(num_pts)]
     w_sum = sum(raw_weights)
@@ -215,11 +255,7 @@ def calculate_gross_margin_trend_candidate(
     y_bar = sum(w * y for w, y in zip(norm_weights, y_vals))
 
     denom = sum(w * ((x - x_bar) ** 2) for w, x in zip(norm_weights, x_vals))
-    if denom == 0:
-        slope = 0.0
-    else:
-        numer = sum(w * (x - x_bar) * (y - y_bar) for w, x, y in zip(norm_weights, x_vals, y_vals))
-        slope = numer / denom
+    slope = (sum(w * (x - x_bar) * (y - y_bar) for w, x, y in zip(norm_weights, x_vals, y_vals)) / denom) if denom != 0 else 0.0
 
     score = round(interpolate_piecewise_linear(slope, GROSS_MARGIN_TREND_CURVE), 2)
 
@@ -242,19 +278,7 @@ def calculate_canonical_working_capital_adjusted_cfo(
     delta_other_operating_current_assets: Optional[float] = 0.0,
     is_incomplete: bool = False
 ) -> Tuple[Optional[float], str]:
-    """Calculate canonical working-capital-adjusted CFO.
-    
-    Formula:
-        working_capital_cash_inflow = (
-            delta_contract_liabilities
-            + delta_accounts_payable
-            + delta_accrued_operating_liabilities
-            - delta_receivables
-            - delta_inventory
-            - delta_other_operating_current_assets
-        )
-        working_capital_adjusted_CFO = reported_CFO - working_capital_cash_inflow
-    """
+    """Calculate canonical working-capital-adjusted CFO."""
     if is_incomplete:
         return None, "INCOMPLETE"
 
@@ -270,7 +294,7 @@ def calculate_canonical_working_capital_adjusted_cfo(
     return adj_cfo, "RECONCILED"
 
 
-def calculate_incremental_cash_conversion_candidate(
+def calculate_incremental_cash_conversion(
     annual_revenues: List[float],
     annual_adj_cfos: List[Optional[float]],
     ticker: str = "",
@@ -373,7 +397,7 @@ def calculate_incremental_cash_conversion_candidate(
     }
 
 
-def calculate_persistence_candidate(annual_revenues: List[float]) -> Dict[str, Any]:
+def calculate_persistence(annual_revenues: List[float]) -> Dict[str, Any]:
     """Calculate positive revenue growth persistence using transition weights.
     
     Weights (most recent transition first): [0.40, 0.30, 0.20, 0.10]
@@ -407,7 +431,7 @@ def calculate_persistence_candidate(annual_revenues: List[float]) -> Dict[str, A
     }
 
 
-def calculate_candidate_growth_dimension(
+def evaluate_growth_dimension_candidate_v2(
     annual_revenues: List[float],
     annual_gross_profits: Optional[List[Optional[float]]],
     annual_adj_cfos: List[Optional[float]],
@@ -418,22 +442,22 @@ def calculate_candidate_growth_dimension(
     wc_distorted: bool = False,
     dim_weight: float = 0.25
 ) -> Dict[str, Any]:
-    """Evaluate full Director Candidate Growth Dimension (Dim 2).
+    """Evaluate Final Director Candidate V2 Growth Dimension.
     
     Weights:
-        revenue_growth: 0.35
-        gross_margin_trend: 0.20
-        incremental_cash_conversion: 0.25
-        positive_revenue_growth_persistence: 0.20
+        revenue_growth: 0.30
+        gross_margin_trend: 0.25
+        incremental_cash_conversion: 0.30
+        positive_revenue_growth_persistence: 0.15
         Sum = 1.00
     """
-    m_rev = calculate_revenue_growth_candidate(annual_revenues)
-    m_gm = calculate_gross_margin_trend_candidate(annual_revenues, annual_gross_profits)
-    m_icc = calculate_incremental_cash_conversion_candidate(
+    m_rev = calculate_revenue_growth(annual_revenues, curve_version="V2")
+    m_gm = calculate_gross_margin_trend(annual_revenues, annual_gross_profits)
+    m_icc = calculate_incremental_cash_conversion(
         annual_revenues, annual_adj_cfos, ticker=ticker,
         ma_distorted=ma_distorted, wc_unreliable=wc_unreliable, wc_distorted=wc_distorted
     )
-    m_pers = calculate_persistence_candidate(annual_revenues)
+    m_pers = calculate_persistence(annual_revenues)
 
     # Diagnostic FCF
     inc_fcf_val = None
@@ -451,11 +475,10 @@ def calculate_candidate_growth_dimension(
             if wd_rev > 0:
                 inc_fcf_val = round(wd_fcf / wd_rev, 4)
 
-    # Internal weights
-    w_rev = 0.35
-    w_gm = 0.20
-    w_icc = 0.25
-    w_pers = 0.20
+    w_rev = GROWTH_V2_INTERNAL_WEIGHTS["revenue_growth"]                     # 0.30
+    w_gm = GROWTH_V2_INTERNAL_WEIGHTS["gross_margin_trend"]                  # 0.25
+    w_icc = GROWTH_V2_INTERNAL_WEIGHTS["incremental_cash_conversion"]        # 0.30
+    w_pers = GROWTH_V2_INTERNAL_WEIGHTS["positive_revenue_growth_persistence"] # 0.15
 
     # Contributions to dimension score (0 - 100)
     c_rev = (m_rev["metric_score"] * w_rev) if m_rev["metric_score"] is not None else 0.0
@@ -463,23 +486,30 @@ def calculate_candidate_growth_dimension(
     c_icc = (m_icc["metric_score"] * w_icc) if m_icc["metric_score"] is not None else 0.0
     c_pers = (m_pers["metric_score"] * w_pers) if m_pers["metric_score"] is not None else 0.0
 
-    raw_dim_score = c_rev + c_gm + c_icc + c_pers
+    raw_observed_score = round(c_rev + c_gm + c_icc + c_pers, 2)
 
-    # Validated coverage inside dimension
     cov_rev = w_rev if m_rev["metric_status"] == "VALID" else 0.0
     cov_gm = w_gm if m_gm["metric_status"] == "VALID" else 0.0
     cov_icc = w_icc if m_icc["metric_status"] == "VALID" else 0.0
     cov_pers = w_pers if m_pers["metric_status"] == "VALID" else 0.0
-    total_val_cov_dim = cov_rev + cov_gm + cov_icc + cov_pers
+    validated_coverage_dim = round(cov_rev + cov_gm + cov_icc + cov_pers, 4)
 
-    missing_gm_weight = w_gm if m_gm["metric_status"] == "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED" else 0.0
+    unallocated_reporting_model_weight = w_gm if m_gm["metric_status"] == "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED" else 0.0
+
+    # Diagnostic Sensitivity: score reweighted over available/validated components
+    if validated_coverage_dim > 0:
+        available_component_sensitivity = round(raw_observed_score / validated_coverage_dim, 2)
+    else:
+        available_component_sensitivity = None
 
     return {
-        "raw_growth_score": round(raw_dim_score, 2),
-        "weighted_growth_score": round(raw_dim_score * dim_weight, 4),
-        "validated_coverage_dim": round(total_val_cov_dim, 4),
-        "validated_coverage_overall": round(total_val_cov_dim * dim_weight, 4),
-        "missing_gross_margin_weight": round(missing_gm_weight, 4),
+        "candidate_version": "DIRECTOR_CANDIDATE_V2",
+        "raw_observed_growth_score": raw_observed_score,  # PRIMARY FIGURE
+        "growth_score_on_available_components": available_component_sensitivity,  # SENSITIVITY ONLY
+        "weighted_growth_score": round(raw_observed_score * dim_weight, 4),
+        "validated_coverage_dim": validated_coverage_dim,
+        "validated_coverage_overall": round(validated_coverage_dim * dim_weight, 4),
+        "unallocated_reporting_model_weight": round(unallocated_reporting_model_weight, 4),
         "components": {
             "revenue_growth": {
                 "weight": w_rev,
@@ -528,3 +558,59 @@ def calculate_candidate_growth_dimension(
             }
         }
     }
+
+
+def evaluate_growth_dimension_candidate_v1(
+    annual_revenues: List[float],
+    annual_gross_profits: Optional[List[Optional[float]]],
+    annual_adj_cfos: List[Optional[float]],
+    annual_capex: Optional[List[Optional[float]]] = None,
+    ticker: str = "",
+    ma_distorted: bool = False,
+    wc_unreliable: bool = False,
+    wc_distorted: bool = False,
+    dim_weight: float = 0.25
+) -> Dict[str, Any]:
+    """Evaluate Candidate V1 (35/20/25/20) for closed comparative analysis."""
+    m_rev = calculate_revenue_growth(annual_revenues, curve_version="V1")
+    m_gm = calculate_gross_margin_trend(annual_revenues, annual_gross_profits)
+    m_icc = calculate_incremental_cash_conversion(
+        annual_revenues, annual_adj_cfos, ticker=ticker,
+        ma_distorted=ma_distorted, wc_unreliable=wc_unreliable, wc_distorted=wc_distorted
+    )
+    m_pers = calculate_persistence(annual_revenues)
+
+    w_rev = GROWTH_V1_INTERNAL_WEIGHTS["revenue_growth"]
+    w_gm = GROWTH_V1_INTERNAL_WEIGHTS["gross_margin_trend"]
+    w_icc = GROWTH_V1_INTERNAL_WEIGHTS["incremental_cash_conversion"]
+    w_pers = GROWTH_V1_INTERNAL_WEIGHTS["positive_revenue_growth_persistence"]
+
+    c_rev = (m_rev["metric_score"] * w_rev) if m_rev["metric_score"] is not None else 0.0
+    c_gm = (m_gm["metric_score"] * w_gm) if m_gm["metric_score"] is not None else 0.0
+    c_icc = (m_icc["metric_score"] * w_icc) if m_icc["metric_score"] is not None else 0.0
+    c_pers = (m_pers["metric_score"] * w_pers) if m_pers["metric_score"] is not None else 0.0
+
+    raw_score = round(c_rev + c_gm + c_icc + c_pers, 2)
+    cov_rev = w_rev if m_rev["metric_status"] == "VALID" else 0.0
+    cov_gm = w_gm if m_gm["metric_status"] == "VALID" else 0.0
+    cov_icc = w_icc if m_icc["metric_status"] == "VALID" else 0.0
+    cov_pers = w_pers if m_pers["metric_status"] == "VALID" else 0.0
+
+    return {
+        "candidate_version": "DIRECTOR_CANDIDATE_V1",
+        "raw_growth_score": raw_score,
+        "weighted_growth_score": round(raw_score * dim_weight, 4),
+        "validated_coverage_dim": round(cov_rev + cov_gm + cov_icc + cov_pers, 4),
+        "components": {
+            "revenue_growth": {"score": m_rev["metric_score"], "contribution": round(c_rev, 4)},
+            "gross_margin_trend": {"score": m_gm["metric_score"], "contribution": round(c_gm, 4)},
+            "incremental_cash_conversion": {"score": m_icc["metric_score"], "contribution": round(c_icc, 4)},
+            "positive_revenue_growth_persistence": {"score": m_pers["metric_score"], "contribution": round(c_pers, 4)}
+        }
+    }
+
+
+# Backward-compatible aliases for diagnostics and test suites
+calculate_incremental_cash_conversion_candidate = calculate_incremental_cash_conversion
+calculate_gross_margin_trend_candidate = calculate_gross_margin_trend
+calculate_candidate_growth_dimension = evaluate_growth_dimension_candidate_v1

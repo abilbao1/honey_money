@@ -1,0 +1,18 @@
+{
+  "contract_id": "fast_fallback_and_rollback_contract",
+  "version": "1.0.0",
+  "status": "APPROVED_INTERFACE_SPECIFICATION",
+  "fallback_rules": {
+    "FAST_V1_FALLBACK": "PRESERVED",
+    "fallback_trigger_conditions": [
+      "Confirmatory statistical gate failure on Shadow.3",
+      "Untracked schema mutation in candidate engine",
+      "Critical SEC XBRL parsing defect across > 5% of universe"
+    ],
+    "deterministic_rollback_procedure": [
+      "Step 1: Point FAST_SCORING_POLICY_ACTIVE pointer to fast_scoring_v1.json (hash fca7c...)",
+      "Step 2: Flush candidate run cache without touching audited audit artifacts",
+      "Step 3: Verify v1 reproducibility suite (100% clean baseline)"
+    ]
+  }
+}

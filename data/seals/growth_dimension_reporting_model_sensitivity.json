@@ -1,0 +1,51 @@
+{
+  "artifact_id": "growth_dimension_reporting_model_sensitivity",
+  "version": "1.0.0",
+  "generated_at": "2026-09-17T16:59:05.272623+00:00",
+  "sample_summary": {
+    "total_entities": 86,
+    "standard_reporting_entities_count": 62,
+    "non_reporting_gross_profit_entities_count": 24,
+    "non_reporting_tickers": [
+      "FICO",
+      "APP",
+      "HALO",
+      "COST",
+      "CAT",
+      "REPX",
+      "SD",
+      "TNGX",
+      "LAUR",
+      "HCSG",
+      "RCL",
+      "HP",
+      "LIN",
+      "ECL",
+      "WBI",
+      "OMER",
+      "MAR",
+      "PACS",
+      "PUMP",
+      "NFLX",
+      "ACN",
+      "WHD",
+      "PSX",
+      "SNDR"
+    ]
+  },
+  "score_comparison": {
+    "standard_reporting_mean_raw_score": 56.54,
+    "non_reporting_mean_raw_score": 45.85,
+    "raw_score_difference": -10.69,
+    "standard_reporting_mean_sensitivity_score": 60.48,
+    "non_reporting_mean_sensitivity_score": 68.13,
+    "sensitivity_score_difference": 7.65
+  },
+  "normative_disclosure": {
+    "rule": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+    "primary_metric": "candidate_v2_raw_observed_growth_score",
+    "diagnostic_sensitivity": "candidate_v2_available_component_sensitivity",
+    "unallocated_weight": 0.25,
+    "interpretation": "The 25% weight of gross_margin_trend remains unallocated for companies without a separate Gross Profit line. This is fully disclosed and visible; the score is not artificially inflated by substituting operating margin or by silent reweighting."
+  }
+}
