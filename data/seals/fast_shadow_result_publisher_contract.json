@@ -1,0 +1,26 @@
+{
+  "contract_id": "fast_shadow_result_publisher_contract",
+  "version": "1.0.0",
+  "status": "AUTHORIZED_INTERFACE_SPECIFICATION",
+  "publisher_class": "FASTShadowResultPublisher",
+  "module_path": "src/engine/scoring/fast_shadow_result_publisher.py",
+  "mandatory_states": {
+    "publisher_mode": "SHADOW_ONLY",
+    "routing_consumption": "DISABLED",
+    "investment_score_consumption": "DISABLED",
+    "production_actionable": false
+  },
+  "responsibilities": [
+    "1. Receive FastCompanyScoreV2 evaluation result dictionary.",
+    "2. Validate against fast_company_score_output_contract schema.",
+    "3. Persist with policy hash, lineage, and cryptographic execution seal.",
+    "4. Publish exclusively to isolated shadow output channel.",
+    "5. Strictly block downstream consumption by routing and Investment Score engines.",
+    "6. Preserve deterministic fallback to FAST v1 baseline."
+  ],
+  "consumption_enforcement": {
+    "can_route": false,
+    "can_feed_investment_score": false,
+    "fallback_target": "fast_scoring_v1.json"
+  }
+}

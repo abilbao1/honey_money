@@ -1,0 +1,173 @@
+{
+  "manifest_id": "fast_shadow_4_composition_draft_manifest",
+  "manifest_role": "DRAFT_COMPOSITION_SPECIFICATION",
+  "version": "1.0.0",
+  "generated_at": "2026-09-17T17:22:55.130431+00:00",
+  "fast_scoring_policy_version": "2.0.0-shadow.4-draft",
+  "status": "COMPOSITION_ONLY_NOT_EXECUTED",
+  "execution_authorization": "NOT_AUTHORIZED",
+  "cohort_4_selection": "BLOCKED_PENDING_EXTERNAL_ANCHOR",
+  "composition_components": {
+    "temporal_policy": {
+      "source": "fast_scoring_v2_shadow_3_frozen_manifest.json",
+      "history_window_method": "OPTION_C_RECENCY_WEIGHTED",
+      "period_weights_descending": [
+        0.35,
+        0.25,
+        0.2,
+        0.12,
+        0.08
+      ],
+      "transition_weights_descending": [
+        0.4,
+        0.3,
+        0.2,
+        0.1
+      ],
+      "status": "FROZEN_ACCEPTED"
+    },
+    "growth_dimension": {
+      "source": "growth_dimension_director_candidate_v2_specification.json",
+      "version": "GROWTH_DIRECTOR_CANDIDATE_V2",
+      "internal_weights": {
+        "revenue_growth": 0.3,
+        "gross_margin_trend": 0.25,
+        "incremental_cash_conversion": 0.3,
+        "positive_revenue_growth_persistence": 0.15
+      },
+      "curves": {
+        "revenue_growth": [
+          [
+            -0.05,
+            0.0
+          ],
+          [
+            0.0,
+            20.0
+          ],
+          [
+            0.03,
+            40.0
+          ],
+          [
+            0.06,
+            60.0
+          ],
+          [
+            0.1,
+            78.0
+          ],
+          [
+            0.15,
+            90.0
+          ],
+          [
+            0.25,
+            100.0
+          ]
+        ],
+        "gross_margin_trend": [
+          [
+            -3.0,
+            0.0
+          ],
+          [
+            -2.0,
+            15.0
+          ],
+          [
+            -1.0,
+            35.0
+          ],
+          [
+            0.0,
+            60.0
+          ],
+          [
+            0.5,
+            75.0
+          ],
+          [
+            1.0,
+            88.0
+          ],
+          [
+            2.0,
+            100.0
+          ]
+        ],
+        "incremental_cash_conversion": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.05,
+            15.0
+          ],
+          [
+            0.1,
+            30.0
+          ],
+          [
+            0.2,
+            50.0
+          ],
+          [
+            0.35,
+            70.0
+          ],
+          [
+            0.5,
+            85.0
+          ],
+          [
+            0.75,
+            100.0
+          ]
+        ],
+        "positive_revenue_growth_persistence": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.25,
+            25.0
+          ],
+          [
+            0.5,
+            50.0
+          ],
+          [
+            0.75,
+            75.0
+          ],
+          [
+            1.0,
+            100.0
+          ]
+        ]
+      },
+      "redundancy_removal": {
+        "gross_profit_cagr": "DIAGNOSTIC_ONLY"
+      },
+      "status": "APPROVED_FOR_SHADOW_4_COMPOSITION"
+    },
+    "preserved_dimensions": {
+      "DIMENSION_1_FINANCIAL_HEALTH": "100% UNCHANGED from fast_scoring_v2.json",
+      "DIMENSION_3_OPERATING_ECONOMICS": "100% UNCHANGED from fast_scoring_v2.json",
+      "DIMENSION_4_GOVERNANCE_EXECUTION": "100% UNCHANGED from fast_scoring_v2.json",
+      "dimension_weights_b1": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "roic_methodology": "PRESERVED",
+      "cash_conversion_methodology": "PRESERVED",
+      "governance_composition": "PRESERVED",
+      "concentration_rules": "PRESERVED"
+    }
+  }
+}

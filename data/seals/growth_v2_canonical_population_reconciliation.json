@@ -1,0 +1,897 @@
+{
+  "artifact_id": "growth_v2_canonical_population_reconciliation",
+  "version": "2.0.0",
+  "generated_at": "2026-09-17T17:22:55.130431+00:00",
+  "status": "CANONICAL_POPULATION_RECONCILED",
+  "population_counts": {
+    "DESIGN": 5,
+    "COHORT_1": 21,
+    "COHORT_2": 30,
+    "COHORT_3": 30,
+    "TOTAL_UNIQUE_CIKS": 86
+  },
+  "verification_rules": {
+    "one_cik_one_cohort": true,
+    "no_duplicated_ciks": true,
+    "no_entities_outside_canonical_manifests": true,
+    "sum_of_unique_ciks": 86
+  },
+  "non_canonical_audit": [
+    {
+      "ticker": "GOOGL",
+      "cik": "0001652044",
+      "status": "NON_CANONICAL_ENTITY",
+      "excluded_from_growth_diagnostics": true,
+      "exclusion_reason": "Not present in canonical cohort manifests (Design, Cohort 1, Cohort 2, Cohort 3)"
+    },
+    {
+      "ticker": "AMZN",
+      "cik": "0001018724",
+      "status": "NON_CANONICAL_ENTITY",
+      "excluded_from_growth_diagnostics": true,
+      "exclusion_reason": "Not present in canonical cohort manifests (Design, Cohort 1, Cohort 2, Cohort 3)"
+    }
+  ],
+  "canonical_entities": [
+    {
+      "ticker": "FTNT",
+      "cik": "0001262039",
+      "legal_name": "Fortinet, Inc.",
+      "canonical_cohort": "DESIGN",
+      "cohort_manifest_source": "data/manifests/fast_scoring_v1_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f80e7dff730d41ff"
+    },
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_name": "MICROSOFT CORP",
+      "canonical_cohort": "DESIGN",
+      "cohort_manifest_source": "data/manifests/fast_scoring_v1_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3cf34bee15f24090"
+    },
+    {
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "legal_name": "FAIR ISAAC CORP",
+      "canonical_cohort": "DESIGN",
+      "cohort_manifest_source": "data/manifests/fast_scoring_v1_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f1489ad7cbbbff92"
+    },
+    {
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "legal_name": "Monster Beverage Corp",
+      "canonical_cohort": "DESIGN",
+      "cohort_manifest_source": "data/manifests/fast_scoring_v1_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "c2733fc9ff3eea5c"
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "legal_name": "MasterCraft Boat Holdings, Inc.",
+      "canonical_cohort": "DESIGN",
+      "cohort_manifest_source": "data/manifests/fast_scoring_v1_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "fbb5834e57bc5117"
+    },
+    {
+      "ticker": "AAPL",
+      "cik": "0000320193",
+      "legal_name": "Apple Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "b656ff1900f67ce9"
+    },
+    {
+      "ticker": "DHR",
+      "cik": "0000313616",
+      "legal_name": "DANAHER CORP /DE/",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "d8f67568b1115596"
+    },
+    {
+      "ticker": "ISRG",
+      "cik": "0001035267",
+      "legal_name": "INTUITIVE SURGICAL INC",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f5cfd61ceeaf41a3"
+    },
+    {
+      "ticker": "INTC",
+      "cik": "0000050863",
+      "legal_name": "INTEL CORP",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "e592f3d74ae731c0"
+    },
+    {
+      "ticker": "BA",
+      "cik": "0000012927",
+      "legal_name": "BOEING CO",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "ec242a22a75d88ff"
+    },
+    {
+      "ticker": "ADSK",
+      "cik": "0000769397",
+      "legal_name": "Autodesk, Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "115633423c57bc99"
+    },
+    {
+      "ticker": "APP",
+      "cik": "0001751008",
+      "legal_name": "AppLovin Corp",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "b6019877a9a28a0d"
+    },
+    {
+      "ticker": "HALO",
+      "cik": "0001159036",
+      "legal_name": "HALOZYME THERAPEUTICS, INC.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "1b59a4bdf008f232"
+    },
+    {
+      "ticker": "DUOL",
+      "cik": "0001562088",
+      "legal_name": "Duolingo, Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "88639d4af3a11e60"
+    },
+    {
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "legal_name": "NVIDIA CORP",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "2197b8dfc707072d"
+    },
+    {
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "legal_name": "Broadcom Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "616dbfdfdbe7329e"
+    },
+    {
+      "ticker": "MU",
+      "cik": "0000723125",
+      "legal_name": "MICRON TECHNOLOGY INC",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "684f500a519c7dfe"
+    },
+    {
+      "ticker": "TSLA",
+      "cik": "0001318605",
+      "legal_name": "Tesla, Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "d8c86b9333dbe92b"
+    },
+    {
+      "ticker": "COST",
+      "cik": "0000909832",
+      "legal_name": "COSTCO WHOLESALE CORP /NEW",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "84e9563839c00be2"
+    },
+    {
+      "ticker": "MELI",
+      "cik": "0001099590",
+      "legal_name": "MERCADOLIBRE INC",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "82f0f527866c09fa"
+    },
+    {
+      "ticker": "ANET",
+      "cik": "0001596532",
+      "legal_name": "Arista Networks, Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "db9a341482ed6ccb"
+    },
+    {
+      "ticker": "CAT",
+      "cik": "0000018230",
+      "legal_name": "CATERPILLAR INC",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "5a2301abebf13752"
+    },
+    {
+      "ticker": "PLOW",
+      "cik": "0001287213",
+      "legal_name": "DOUGLAS DYNAMICS, INC",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "0d96dbb68372160d"
+    },
+    {
+      "ticker": "IPI",
+      "cik": "0001421461",
+      "legal_name": "Intrepid Potash, Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "63199a4ae8c84bb0"
+    },
+    {
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "legal_name": "Riley Exploration Permian, Inc.",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "bb192101bdc5351c"
+    },
+    {
+      "ticker": "SD",
+      "cik": "0001349436",
+      "legal_name": "SANDRIDGE ENERGY INC",
+      "canonical_cohort": "COHORT_1",
+      "cohort_manifest_source": "data/runs/run_20260913_fast_architecture_v2/cohort_1_identity_correction_manifest.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "b5d1d716e16bc6c1"
+    },
+    {
+      "ticker": "SPSC",
+      "cik": "0001092699",
+      "legal_name": "SPS COMMERCE INC",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3ef54fce7eea0cdf"
+    },
+    {
+      "ticker": "VECO",
+      "cik": "0000103145",
+      "legal_name": "VEECO INSTRUMENTS INC",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f55138a1e6a4c0d6"
+    },
+    {
+      "ticker": "BAND",
+      "cik": "0001514416",
+      "legal_name": "Bandwidth Inc.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "83dc8c1fe071f784"
+    },
+    {
+      "ticker": "TNGX",
+      "cik": "0001819133",
+      "legal_name": "Tango Therapeutics, Inc.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3a2e69ee693bab37"
+    },
+    {
+      "ticker": "VERU",
+      "cik": "0000863894",
+      "legal_name": "VERU INC.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3e54d281e4f0bf9d"
+    },
+    {
+      "ticker": "PAAI",
+      "cik": "0000894871",
+      "legal_name": "Arena Group Holdings, Inc.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "88f3fbb8a301b4ac"
+    },
+    {
+      "ticker": "SYNA",
+      "cik": "0000817720",
+      "legal_name": "SYNAPTICS Inc",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "007d28db38b33e20"
+    },
+    {
+      "ticker": "TNDM",
+      "cik": "0001438133",
+      "legal_name": "TANDEM DIABETES CARE INC",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "dfae0acb51f99299"
+    },
+    {
+      "ticker": "PGNY",
+      "cik": "0001551306",
+      "legal_name": "Progyny, Inc.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "08122a33d66a1eec"
+    },
+    {
+      "ticker": "LMAT",
+      "cik": "0001158895",
+      "legal_name": "LEMAITRE VASCULAR INC",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "c3dd42cc1690e483"
+    },
+    {
+      "ticker": "XZO",
+      "cik": "0001873951",
+      "legal_name": "Exzeo Group, Inc.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "55ab1eac4f282534"
+    },
+    {
+      "ticker": "PRGS",
+      "cik": "0000876167",
+      "legal_name": "PROGRESS SOFTWARE CORP /MA",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f04e4d179a6c1bc2"
+    },
+    {
+      "ticker": "CTAS",
+      "cik": "0000723254",
+      "legal_name": "CINTAS CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f4050c3cc98d9036"
+    },
+    {
+      "ticker": "DIOD",
+      "cik": "0000029002",
+      "legal_name": "DIODES INC /DEL/",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "e0b48e0c2670fda4"
+    },
+    {
+      "ticker": "LAUR",
+      "cik": "0000912766",
+      "legal_name": "LAUREATE EDUCATION, INC.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "a47526b5351bf71f"
+    },
+    {
+      "ticker": "HCSG",
+      "cik": "0000731012",
+      "legal_name": "HEALTHCARE SERVICES GROUP INC",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "84cc634796cb6c55"
+    },
+    {
+      "ticker": "KWR",
+      "cik": "0000081362",
+      "legal_name": "QUAKER CHEMICAL CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "02c6267ef7a4b184"
+    },
+    {
+      "ticker": "NEOG",
+      "cik": "0000711377",
+      "legal_name": "NEOGEN CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "2f86aae1be87e4eb"
+    },
+    {
+      "ticker": "RCL",
+      "cik": "0000884887",
+      "legal_name": "ROYAL CARIBBEAN CRUISES LTD",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f68e643f89bf9014"
+    },
+    {
+      "ticker": "OTEX",
+      "cik": "0001002638",
+      "legal_name": "OPEN TEXT CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f242e5f1ee83aa54"
+    },
+    {
+      "ticker": "HP",
+      "cik": "0000046765",
+      "legal_name": "Helmerich & Payne, Inc.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "2db5574cdfd3bf2e"
+    },
+    {
+      "ticker": "POOL",
+      "cik": "0000945841",
+      "legal_name": "POOL CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "353bdeb07075f466"
+    },
+    {
+      "ticker": "ESAB",
+      "cik": "0001877322",
+      "legal_name": "ESAB Corp",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "465775b6e53d51ce"
+    },
+    {
+      "ticker": "AVNT",
+      "cik": "0001122976",
+      "legal_name": "AVIENT CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "12423148e81cbf23"
+    },
+    {
+      "ticker": "LIN",
+      "cik": "0001707925",
+      "legal_name": "LINDE PLC",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "6f6dbc4bb207487e"
+    },
+    {
+      "ticker": "ECL",
+      "cik": "0000031462",
+      "legal_name": "ECOLAB INC.",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "a5f539420a1c939c"
+    },
+    {
+      "ticker": "JNJ",
+      "cik": "0000200406",
+      "legal_name": "JOHNSON & JOHNSON",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "b0cb8b8ea7ab3491"
+    },
+    {
+      "ticker": "LKQ",
+      "cik": "0001065696",
+      "legal_name": "LKQ CORP",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "7dd6937b713df96f"
+    },
+    {
+      "ticker": "CC",
+      "cik": "0001627223",
+      "legal_name": "Chemours Co",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "63a937641770f072"
+    },
+    {
+      "ticker": "AGCO",
+      "cik": "0000880266",
+      "legal_name": "AGCO CORP /DE",
+      "canonical_cohort": "COHORT_2",
+      "cohort_manifest_source": "data/runs/run_20260915_cohort_2_blind_validation/company_score_v2_cohort_2_selection.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "5b13b1297b82396b"
+    },
+    {
+      "ticker": "WRBY",
+      "cik": "0001504776",
+      "legal_name": "Warby Parker Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "dc04e8dde93a155e"
+    },
+    {
+      "ticker": "CROX",
+      "cik": "0001334036",
+      "legal_name": "Crocs, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "7a04eb8122b90a1f"
+    },
+    {
+      "ticker": "DORM",
+      "cik": "0000868780",
+      "legal_name": "Dorman Products, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "ddb4590464da3924"
+    },
+    {
+      "ticker": "PBH",
+      "cik": "0001295947",
+      "legal_name": "Prestige Consumer Healthcare Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3c8916787de6a986"
+    },
+    {
+      "ticker": "NSSC",
+      "cik": "0000069633",
+      "legal_name": "NAPCO SECURITY TECHNOLOGIES, INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "e70d6720f61504d5"
+    },
+    {
+      "ticker": "ENOV",
+      "cik": "0001420800",
+      "legal_name": "Enovis CORP",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "7b9e5ee4856df5fa"
+    },
+    {
+      "ticker": "TROLB",
+      "cik": "0000098677",
+      "legal_name": "TOOTSIE ROLL INDUSTRIES INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "d6b22defd75aa413"
+    },
+    {
+      "ticker": "WDC",
+      "cik": "0000106040",
+      "legal_name": "WESTERN DIGITAL CORP",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "4ace879eb395f2ca"
+    },
+    {
+      "ticker": "HUBG",
+      "cik": "0000940942",
+      "legal_name": "Hub Group, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "5a07fffcd43c20fc"
+    },
+    {
+      "ticker": "WBI",
+      "cik": "0002064947",
+      "legal_name": "WaterBridge Infrastructure LLC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "8976a2f7faedd77f"
+    },
+    {
+      "ticker": "OMER",
+      "cik": "0001285819",
+      "legal_name": "OMEROS CORP",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "44e7b7a54aae1781"
+    },
+    {
+      "ticker": "TRLV",
+      "cik": "0001754195",
+      "legal_name": "Trulieve Cannabis Corp.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "da4402d6e838a1ad"
+    },
+    {
+      "ticker": "ACA",
+      "cik": "0001739445",
+      "legal_name": "Arcosa, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "ecfc1fcbaa94d81d"
+    },
+    {
+      "ticker": "MAR",
+      "cik": "0001048286",
+      "legal_name": "MARRIOTT INTERNATIONAL INC /MD/",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "a17582a5f3dd8103"
+    },
+    {
+      "ticker": "PACS",
+      "cik": "0002001184",
+      "legal_name": "PACS Group, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "d129bfb29a7e7e98"
+    },
+    {
+      "ticker": "TGLS",
+      "cik": "0001534675",
+      "legal_name": "Tecnoglass Holdings Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "1e3fbb2921a2bf42"
+    },
+    {
+      "ticker": "POWL",
+      "cik": "0000080420",
+      "legal_name": "POWELL INDUSTRIES INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "f457aa8e4c5443e1"
+    },
+    {
+      "ticker": "PUMP",
+      "cik": "0001680247",
+      "legal_name": "ProPetro Holding Corp.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "425cf751bf658f7c"
+    },
+    {
+      "ticker": "VCYT",
+      "cik": "0001384101",
+      "legal_name": "VERACYTE, INC.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "0fe1bba9d3701efe"
+    },
+    {
+      "ticker": "MMSI",
+      "cik": "0000856982",
+      "legal_name": "MERIT MEDICAL SYSTEMS INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "feac9ad7e8f8c835"
+    },
+    {
+      "ticker": "BLKB",
+      "cik": "0001280058",
+      "legal_name": "BLACKBAUD INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "c103b1d555fbd18c"
+    },
+    {
+      "ticker": "UTZ",
+      "cik": "0001739566",
+      "legal_name": "Utz Brands, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3858b8075ab7ca62"
+    },
+    {
+      "ticker": "NFLX",
+      "cik": "0001065280",
+      "legal_name": "NETFLIX INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "7cb4c4f463fc98c6"
+    },
+    {
+      "ticker": "SBH",
+      "cik": "0001368458",
+      "legal_name": "Sally Beauty Holdings, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "a4ed462daaef764c"
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "legal_name": "Accenture plc",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "7a4a13ea5a935335"
+    },
+    {
+      "ticker": "WHD",
+      "cik": "0001699136",
+      "legal_name": "Cactus, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "54dd026751fada83"
+    },
+    {
+      "ticker": "PSX",
+      "cik": "0001534701",
+      "legal_name": "Phillips 66",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "3297657fb908fc23"
+    },
+    {
+      "ticker": "AWI",
+      "cik": "0000007431",
+      "legal_name": "ARMSTRONG WORLD INDUSTRIES INC",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "87c58f3e15cabf20"
+    },
+    {
+      "ticker": "LOAR",
+      "cik": "0002000178",
+      "legal_name": "Loar Holdings Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "b92fbe95ebf2d288"
+    },
+    {
+      "ticker": "SNDR",
+      "cik": "0001692063",
+      "legal_name": "Schneider National, Inc.",
+      "canonical_cohort": "COHORT_3",
+      "cohort_manifest_source": "data/runs/run_20260916_cohort_3_blind_validation/cohort_3_preregistration_temporal_order.json",
+      "included_in_growth_evaluation": true,
+      "exclusion_reason": null,
+      "metric_pack_hash": "aec78e16ab088224"
+    }
+  ]
+}
