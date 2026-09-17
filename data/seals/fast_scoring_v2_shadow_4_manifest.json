@@ -1,0 +1,205 @@
+{
+  "policy_id": "fast_scoring_v2",
+  "policy_version": "2.0.0-shadow.4",
+  "status": "IMPLEMENTED_FOR_EXISTING_COHORT_DIAGNOSTIC",
+  "generated_at": "2026-09-17T17:47:23.664798+00:00",
+  "strategy": "MID_LARGE_CAP_V2",
+  "scope": "FAST_SHADOW_DIAGNOSTIC",
+  "execution_scope": "EXISTING_COHORTS_ONLY (Design=5, Cohort 1=21, Cohort 2=30, Cohort 3=30)",
+  "confirmatory_status": "PENDING_COHORT_4_EXTERNAL_ANCHOR",
+  "production_actionable": false,
+  "routing_consumption": "DISABLED",
+  "investment_score_consumption": "DISABLED",
+  "company_score_weights": {
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
+    "GROWTH_QUALITY_AND_PERSISTENCE": 0.25,
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
+    "GOVERNANCE_EXECUTION_AND_RISK": 0.2
+  },
+  "temporal_policy": {
+    "history_window_method": "OPTION_C_RECENCY_WEIGHTED",
+    "period_weights_descending": [
+      0.35,
+      0.25,
+      0.2,
+      0.12,
+      0.08
+    ],
+    "transition_weights_descending": [
+      0.4,
+      0.3,
+      0.2,
+      0.1
+    ],
+    "status": "FROZEN_UNCHANGED_FROM_SHADOW_3"
+  },
+  "growth_dimension": {
+    "version": "GROWTH_DIRECTOR_CANDIDATE_V2",
+    "internal_weights": {
+      "revenue_growth": 0.3,
+      "gross_margin_trend": 0.25,
+      "incremental_cash_conversion": 0.3,
+      "positive_revenue_growth_persistence": 0.15
+    },
+    "curves": {
+      "revenue_growth": [
+        [
+          -0.05,
+          0.0
+        ],
+        [
+          0.0,
+          20.0
+        ],
+        [
+          0.03,
+          40.0
+        ],
+        [
+          0.06,
+          60.0
+        ],
+        [
+          0.1,
+          78.0
+        ],
+        [
+          0.15,
+          90.0
+        ],
+        [
+          0.25,
+          100.0
+        ]
+      ],
+      "gross_margin_trend": [
+        [
+          -3.0,
+          0.0
+        ],
+        [
+          -2.0,
+          15.0
+        ],
+        [
+          -1.0,
+          35.0
+        ],
+        [
+          0.0,
+          60.0
+        ],
+        [
+          0.5,
+          75.0
+        ],
+        [
+          1.0,
+          88.0
+        ],
+        [
+          2.0,
+          100.0
+        ]
+      ],
+      "incremental_cash_conversion": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.05,
+          15.0
+        ],
+        [
+          0.1,
+          30.0
+        ],
+        [
+          0.2,
+          50.0
+        ],
+        [
+          0.35,
+          70.0
+        ],
+        [
+          0.5,
+          85.0
+        ],
+        [
+          0.75,
+          100.0
+        ]
+      ],
+      "positive_revenue_growth_persistence": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.25,
+          25.0
+        ],
+        [
+          0.5,
+          50.0
+        ],
+        [
+          0.75,
+          75.0
+        ],
+        [
+          1.0,
+          100.0
+        ]
+      ]
+    },
+    "redundancy_removal": {
+      "gross_profit_cagr": "DIAGNOSTIC_ONLY"
+    },
+    "validity_guards": [
+      "NEGATIVE_REVENUE_GROWTH",
+      "UNRELIABLE_GROWTH_DENOMINATOR",
+      "M_AND_A_DISTORTED",
+      "WORKING_CAPITAL_UNRELIABLE",
+      "WORKING_CAPITAL_DISTORTED",
+      "INSUFFICIENT_TRANSITIONS"
+    ]
+  },
+  "invariant_dimensions": {
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": {
+      "weight": 0.3,
+      "status": "UNCHANGED_FROM_SHADOW_3",
+      "components": [
+        "operating_roic_curve_c",
+        "working_capital_adjusted_cash_conversion",
+        "leverage_and_interest_capacity",
+        "liquidity_and_balance_resilience",
+        "net_dilution_and_sbc"
+      ]
+    },
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": {
+      "weight": 0.25,
+      "status": "UNCHANGED_FROM_SHADOW_3",
+      "components": [
+        "gross_margin_stability",
+        "operating_margin_expansion",
+        "fcf_margin_expansion",
+        "capex_intensity_discipline"
+      ]
+    },
+    "GOVERNANCE_EXECUTION_AND_RISK": {
+      "weight": 0.2,
+      "status": "UNCHANGED_FROM_SHADOW_3",
+      "components": [
+        "capital_allocation_track_record",
+        "accounting_governance_integrity",
+        "dilution_governance",
+        "concentration_risk"
+      ]
+    }
+  },
+  "fallback_target": "fast_scoring_v1.json",
+  "policy_hash": "e007797f5ae0d6bb"
+}

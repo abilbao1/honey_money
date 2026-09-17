@@ -1,0 +1,28 @@
+{
+  "contract_id": "fast_shadow_result_store_contract",
+  "version": "1.0.0",
+  "status": "APPROVED_INTERFACE_SPECIFICATION",
+  "store_class": "FASTShadowResultStore",
+  "module_path": "src/engine/scoring/fast_shadow_result_store.py",
+  "mandatory_constraints": {
+    "QUERY_ONLY": true,
+    "RANKING_DISABLED": true,
+    "ROUTING_DISABLED": true,
+    "INVESTMENT_DECISION_DISABLED": true
+  },
+  "supported_methods": [
+    "persist_result(published_payload: Dict) -> str",
+    "get_latest_by_cik(cik: str) -> Optional[Dict]",
+    "get_by_cik_and_version(cik: str, policy_version: str) -> Optional[Dict]",
+    "list_versions_for_cik(cik: str) -> List[str]",
+    "compare_versions(cik: str, version_a: str, version_b: str) -> Dict",
+    "verify_payload_hash(cik: str, policy_version: str) -> bool",
+    "detect_corruption(record_or_path: Any) -> bool",
+    "reject_corrupted_record(record: Dict) -> None"
+  ],
+  "prohibited_methods_enforcement": {
+    "rank_entities": "Raises RuntimeError(RANKING_DISABLED)",
+    "route": "Raises RuntimeError(ROUTING_DISABLED)",
+    "make_decision": "Raises RuntimeError(INVESTMENT_DECISION_DISABLED)"
+  }
+}

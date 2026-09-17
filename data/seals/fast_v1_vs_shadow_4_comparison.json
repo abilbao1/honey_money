@@ -1,0 +1,109 @@
+{
+  "artifact_id": "fast_v1_vs_shadow_4_comparison",
+  "version": "1.0.0",
+  "generated_at": "2026-09-17T17:47:23.664798+00:00",
+  "comparison_nature": "DIAGNOSTIC_OPERATIONAL_CONTINUITY_ONLY",
+  "objective": "Verify contract continuity, change traceability, fallback availability, version comparability, and rollback capability.",
+  "entities_compared": [
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "fast_v1_score": null,
+      "fast_v1_status": "INSUFFICIENT_DATA",
+      "fast_v1_coverage": 0.3775,
+      "shadow_4_score": 80.9,
+      "shadow_4_status": "IMPLEMENTED_VALID",
+      "shadow_4_coverage": 1.0,
+      "absolute_delta": null,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 23.66,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 86.96,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 19.72,
+        "GOVERNANCE_EXECUTION_AND_RISK": 15.78
+      },
+      "coverage_difference": 0.6225,
+      "status_difference": "INSUFFICIENT_DATA -> IMPLEMENTED_VALID (Deterministic XBRL resolution)",
+      "largest_component_changes": [
+        "Financial health and capital efficiency now computable via canonical working-capital-adjusted CFO.",
+        "Growth dimension transitioned to 4-component orthogonal Growth V2.",
+        "Operating economics and governance unified under Option C recency-weighted policy."
+      ]
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "fast_v1_score": null,
+      "fast_v1_status": "INSUFFICIENT_DATA",
+      "fast_v1_coverage": 0.3475,
+      "shadow_4_score": 45.36,
+      "shadow_4_status": "IMPLEMENTED_VALID",
+      "shadow_4_coverage": 0.7,
+      "absolute_delta": null,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 16.46,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 16.82,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 13.72,
+        "GOVERNANCE_EXECUTION_AND_RISK": 10.98
+      },
+      "coverage_difference": 0.3525,
+      "status_difference": "INSUFFICIENT_DATA -> IMPLEMENTED_VALID (Deterministic XBRL resolution)",
+      "largest_component_changes": [
+        "Financial health and capital efficiency now computable via canonical working-capital-adjusted CFO.",
+        "Growth dimension transitioned to 4-component orthogonal Growth V2.",
+        "Operating economics and governance unified under Option C recency-weighted policy."
+      ]
+    },
+    {
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "fast_v1_score": null,
+      "fast_v1_status": "INSUFFICIENT_DATA",
+      "fast_v1_coverage": 0.8875,
+      "shadow_4_score": 76.23,
+      "shadow_4_status": "IMPLEMENTED_VALID",
+      "shadow_4_coverage": 0.75,
+      "absolute_delta": null,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 25.11,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 53.84,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 20.92,
+        "GOVERNANCE_EXECUTION_AND_RISK": 16.74
+      },
+      "coverage_difference": 0.4025,
+      "status_difference": "INSUFFICIENT_DATA -> IMPLEMENTED_VALID (Deterministic XBRL resolution)",
+      "largest_component_changes": [
+        "Financial health and capital efficiency now computable via canonical working-capital-adjusted CFO.",
+        "Growth dimension transitioned to 4-component orthogonal Growth V2.",
+        "Operating economics and governance unified under Option C recency-weighted policy."
+      ]
+    },
+    {
+      "ticker": "FTNT",
+      "cik": "0001262039",
+      "fast_v1_score": null,
+      "fast_v1_status": "INSUFFICIENT_DATA",
+      "fast_v1_coverage": 0.8875,
+      "shadow_4_score": 74.97,
+      "shadow_4_status": "IMPLEMENTED_VALID",
+      "shadow_4_coverage": 1.0,
+      "absolute_delta": null,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 22.21,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 77.73,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 18.51,
+        "GOVERNANCE_EXECUTION_AND_RISK": 14.81
+      },
+      "coverage_difference": 0.6525,
+      "status_difference": "INSUFFICIENT_DATA -> IMPLEMENTED_VALID (Deterministic XBRL resolution)",
+      "largest_component_changes": [
+        "Financial health and capital efficiency now computable via canonical working-capital-adjusted CFO.",
+        "Growth dimension transitioned to 4-component orthogonal Growth V2.",
+        "Operating economics and governance unified under Option C recency-weighted policy."
+      ]
+    }
+  ],
+  "rollback_capability": {
+    "FAST_V1_FALLBACK": "PRESERVED",
+    "rollback_procedure": "Deterministic pointer update to fast_scoring_v1.json (policy hash fca7c...); 100% clean baseline."
+  }
+}

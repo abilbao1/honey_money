@@ -1,0 +1,15 @@
+{
+  "artifact_id": "fast_shadow_4_dimension_weight_correction",
+  "version": "1.0.0",
+  "corrected_at": "2026-09-17T17:47:23.664798+00:00",
+  "prior_draft_status": "SUPERSEDED_DRAFT",
+  "correction_classification": "DOCUMENTATION_ERROR_ONLY",
+  "rationale": "The narrative text in the shadow.4 draft manifest erroneously described B1 dimension weights as [0.25, 0.25, 0.25, 0.25]. However, the calculation engines and candidate lab consistently evaluated Growth with weight 0.25, which matches the canonical B1 dimension weight for Growth. The global dimension weights are formally corrected to 0.30 / 0.25 / 0.25 / 0.20.",
+  "canonical_dimension_weights_b1": {
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
+    "GROWTH_QUALITY_AND_PERSISTENCE": 0.25,
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
+    "GOVERNANCE_EXECUTION_AND_RISK": 0.2
+  },
+  "weights_sum": 1.0
+}
