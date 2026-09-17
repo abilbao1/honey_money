@@ -1,0 +1,41 @@
+{
+  "artifact_id": "history_window_option_eligibility_final_verdict",
+  "version": "1.0.0-FINAL-CLOSURE",
+  "generated_at": "2026-09-17T15:43:46.361892+00:00",
+  "system_states": {
+    "HISTORY_WINDOW_BAKEOFF": "FINAL_RECONCILIATION",
+    "HISTORY_WINDOW_POLICY_SELECTION": "NOT_AUTHORIZED",
+    "COHORT_4": "NOT_AUTHORIZED",
+    "GROWTH_REDESIGN": "DEFERRED",
+    "PRODUCTION_ACTIVATION": "NOT_AUTHORIZED",
+    "ROUTING_CONSUMPTION": "DISABLED",
+    "PROTECTED_REMOTE_ANCHOR": "PENDING_EFFECTIVE_VERIFICATION",
+    "CONFIRMATORY_EXECUTION": "BLOCKED"
+  },
+  "final_option_verdicts": {
+    "OPTION_A": {
+      "verdict": "OPTION_REJECTED",
+      "justification": "Fails cross-cohort rank stability criteria. Suffers from unbuffered boundary cliffs (>15 points across 12 entities in pooled sample, worst cohort Spearman 0.5390). Disproportionately penalizes cyclical turns."
+    },
+    "OPTION_B": {
+      "verdict": "OPTION_REQUIRES_REFINEMENT",
+      "justification": "Provides perfect mathematical stability within the 3Y window, but completely blinds the engine to secular capital deterioration and cyclical peaks occurring 3-5 years prior. Unacceptable loss of capital cycle memory."
+    },
+    "OPTION_C": {
+      "verdict": "OPTION_ELIGIBLE_FOR_CONFIRMATORY_TEST",
+      "justification": "Maintains 100% of historical multi-year information while buffering boundary cliffs by ~60% via discrete geometric decay [0.35, 0.25, 0.20, 0.12, 0.08]. Restores clean contracts for working_capital_adjusted_cash_conversion (CFO/OI) and cash_conversion_of_growth (d_CFO/d_Rev). Demonstrates robust cross-cohort consistency (all cohort Spearmans > 0.93)."
+    },
+    "OPTION_D": {
+      "verdict": "OPTION_REJECTED_EXCESSIVE_SMOOTHING",
+      "justification": "Excessive smoothing destroys real operational inflection points and penalizes turnaround recovery. Introduces complex multi-step non-linear sorting that distorts intermediate ranks."
+    },
+    "OPTION_E": {
+      "verdict": "OPTION_ELIGIBLE_FOR_CONFIRMATORY_TEST",
+      "justification": "Elegibilidad te\u00f3rica por desacoplar rendimiento operativo de durabilidad corporativa. Sin embargo, no equivale a adopci\u00f3n.",
+      "OPTION_E_REQUIRES_ARCHITECTURAL_CHANGE": true,
+      "OPTION_E_DOWNSTREAM_IMPACT": "HIGH",
+      "architectural_notes": "Requires re-architecting the downstream decision engine from a scalar ranking to a 2D matrix (Quality Score x Durability Tier)."
+    }
+  },
+  "closure_summary": "Bake-off diagnostic phase is formally completed and closed. Option C and Option E are identified as the only candidate methodologies eligible for future confirmatory testing. No policy change is activated. Confirmatory testing remains strictly BLOCKED until protected remote repository configuration is verified."
+}
