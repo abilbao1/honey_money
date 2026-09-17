@@ -1,0 +1,66 @@
+{
+  "artifact_id": "fast_scoring_v2_shadow_3_frozen_manifest",
+  "policy_id": "FAST_SCORING_POLICY_V2",
+  "policy_version": "2.0.0-shadow.3",
+  "status": "FROZEN_TEMPORAL_CONFIRMATORY_CANDIDATE",
+  "manifest_role": "CANONICAL",
+  "frozen_at": "2026-09-17T16:29:39.812796+00:00",
+  "temporal_weighting_specification": {
+    "period_weights_descending": [
+      0.35,
+      0.25,
+      0.2,
+      0.12,
+      0.08
+    ],
+    "transition_weights_descending": [
+      0.4,
+      0.3,
+      0.2,
+      0.1
+    ],
+    "cagr_formulation": {
+      "formula": "0.50 * CAGR_3Y + 0.30 * CAGR_4Y + 0.20 * CAGR_5Y",
+      "base_span_weights": {
+        "3Y": 0.5,
+        "4Y": 0.3,
+        "5Y": 0.2
+      },
+      "renormalization_rule": "Available window weights renormalize exclusively across valid, calculable spans. Zero-imputation prohibited."
+    },
+    "working_capital_adjusted_cfo": {
+      "inflow_formula": "delta_contract_liabilities + delta_accounts_payable + delta_accrued_operating_liabilities - delta_receivables - delta_inventory - delta_other_operating_current_assets",
+      "adjusted_cfo_formula": "reported_CFO - working_capital_cash_inflow",
+      "shared_object": true
+    },
+    "cash_conversion_contracts": {
+      "working_capital_adjusted_cash_conversion": {
+        "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY (Dim 1)",
+        "formula": "sum(w_t * working_capital_adjusted_CFO_t) / sum(w_t * operating_income_t)",
+        "denominator": "operating_income"
+      },
+      "incremental_cash_conversion": {
+        "dimension": "GROWTH_QUALITY_AND_PERSISTENCE (Dim 2)",
+        "formula": "sum(w_trans_k * delta_working_capital_adjusted_CFO_k) / sum(w_trans_k * delta_revenue_k)",
+        "guards": [
+          "NEGATIVE_REVENUE_GROWTH",
+          "UNRELIABLE_GROWTH_DENOMINATOR",
+          "M_AND_A_DISTORTED",
+          "WORKING_CAPITAL_UNRELIABLE",
+          "WORKING_CAPITAL_DISTORTED",
+          "INSUFFICIENT_TRANSITIONS"
+        ],
+        "blocked_scoring_rule": "score = null, contribution = 0, coverage = 0 (never economic zero)"
+      },
+      "incremental_fcf_conversion": {
+        "status": "DIAGNOSTIC_ONLY",
+        "formula": "sum(w_trans_k * delta_FCF_k) / sum(w_trans_k * delta_revenue_k)",
+        "weight": 0.0,
+        "contribution": 0.0
+      }
+    },
+    "drawdown_metrics": {
+      "method": "PRESERVE_REAL_SEVERITY_WITH_SEPARATE_ANTIQUITY_TRACKING"
+    }
+  }
+}

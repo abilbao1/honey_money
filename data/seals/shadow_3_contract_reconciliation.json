@@ -1,0 +1,60 @@
+{
+  "artifact_id": "shadow_3_contract_reconciliation",
+  "version": "1.0.0",
+  "reconciled_at": "2026-09-17T16:29:39.812796+00:00",
+  "contractual_deviations_reconciled": {
+    "deviation_1_temporal_weights": {
+      "authorized_period_weights_descending": [
+        0.35,
+        0.25,
+        0.2,
+        0.12,
+        0.08
+      ],
+      "authorized_transition_weights_descending": [
+        0.4,
+        0.3,
+        0.2,
+        0.1
+      ],
+      "cagr_window_weights": {
+        "3Y": 0.5,
+        "4Y": 0.3,
+        "5Y": 0.2
+      },
+      "reduced_history_rule": "Use only available periods/transitions, renormalize included weights to 1.00, never zero-impute absent periods.",
+      "action_taken": "Restored exact authorized vectors [0.35, 0.25, 0.20, 0.12, 0.08] and [0.40, 0.30, 0.20, 0.10]."
+    },
+    "deviation_2_working_capital_definition": {
+      "canonical_cash_inflow_formula": "delta_contract_liabilities + delta_accounts_payable + delta_accrued_operating_liabilities - delta_receivables - delta_inventory - delta_other_operating_current_assets",
+      "canonical_adjusted_cfo_formula": "reported_CFO - working_capital_cash_inflow",
+      "shared_canonical_consumer": "Both ordinary (Dim 1) and incremental (Dim 2) cash conversion consume the exact same canonical object.",
+      "incomplete_reconciliation_action": "If incomplete: status = INCOMPLETE, contribution = 0, coverage = 0. No silent fallback to CFO - delta contract liabilities."
+    },
+    "deviation_3_complete_guards": {
+      "all_six_blocking_guards": [
+        "NEGATIVE_REVENUE_GROWTH",
+        "UNRELIABLE_GROWTH_DENOMINATOR",
+        "M_AND_A_DISTORTED",
+        "WORKING_CAPITAL_UNRELIABLE",
+        "WORKING_CAPITAL_DISTORTED",
+        "INSUFFICIENT_TRANSITIONS"
+      ],
+      "scoring_rule": "Only VALID can receive scoring points. In all other states: score = null, contribution = 0, coverage = 0. Blocked does NOT equal economic zero.",
+      "persisted_attributes": [
+        "metric_value",
+        "metric_score",
+        "metric_status",
+        "contribution",
+        "coverage",
+        "blocking_reason"
+      ]
+    },
+    "deviation_4_diagnostic_fcf": {
+      "canonical_fcf_formula": "FCF_t = working_capital_adjusted_CFO_t - capex_t",
+      "delta_fcf_formula": "delta_FCF_k = FCF_k - FCF_{k-1}",
+      "incremental_fcf_formula": "sum(w_trans_k * delta_FCF_k) / sum(w_trans_k * delta_revenue_k)",
+      "contract_status": "DIAGNOSTIC_ONLY (weight = 0.0, contribution = 0.0)"
+    }
+  }
+}

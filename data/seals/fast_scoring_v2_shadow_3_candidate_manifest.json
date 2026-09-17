@@ -4,7 +4,7 @@
   "policy_version": "2.0.0-shadow.3",
   "frozen_at": "2026-09-17T15:56:55.327068+00:00",
   "change_type": "RECENCY_WEIGHTED_HISTORY_POLICY",
-  "status": "CANDIDATE_FROZEN_FOR_CONFIRMATORY_VALIDATION",
+  "status": "SUPERSEDED_INVALID_WEIGHT_AND_WC_SPECIFICATION",
   "temporal_weighting_specification": {
     "period_weights_descending": [
       0.35,
@@ -94,5 +94,6 @@
       "OPTION_E_DECOUPLED_DURABILITY"
     ],
     "downstream_impact": "LOW_DROP_IN_REPLACEMENT"
-  }
+  },
+  "superseded_by": "fast_scoring_v2_shadow_3_frozen_manifest.json"
 }

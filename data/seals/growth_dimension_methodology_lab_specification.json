@@ -1,0 +1,23 @@
+{
+  "artifact_id": "growth_dimension_methodology_lab_specification",
+  "version": "1.0.0",
+  "module_path": "src/engine/scoring/growth_dimension_methodology_lab.py",
+  "status": "LAB_DIAGNOSTIC_CANDIDATE_ONLY",
+  "official_policy_status": "UNCHANGED (fast_scoring_v2.json remains official frozen policy)",
+  "dimension_specification": {
+    "dimension_id": "GROWTH_QUALITY_AND_PERSISTENCE",
+    "dimension_weight": 0.25,
+    "internal_metric_weights": {
+      "revenue_growth": 0.35,
+      "gross_margin_trend": 0.2,
+      "incremental_cash_conversion": 0.25,
+      "positive_revenue_growth_persistence": 0.2
+    },
+    "weights_sum": 1.0,
+    "redundancy_removal": {
+      "removed_from_scoring": "gross_profit_cagr",
+      "retained_as": "DIAGNOSTIC_ONLY",
+      "economic_rationale": "gross_profit growth = revenue growth + gross margin evolution. Replacing gross_profit_cagr with gross_margin_trend and persistence removes severe collinearity (>0.90) and decouples volume growth from pricing/monetization power."
+    }
+  }
+}
