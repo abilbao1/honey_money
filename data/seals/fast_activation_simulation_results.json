@@ -1,0 +1,4550 @@
+{
+  "artifact_id": "fast_activation_simulation_results",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T13:51:57.046423+00:00",
+  "status": "SIMULATION_COMPLETED_NO_LIVE_TRAFFIC",
+  "population_summary": {
+    "total_entities": 126,
+    "canonical_historical_count": 86,
+    "cohort_5_count": 40
+  },
+  "coverage_tier_summary": {
+    "HIGH": 41,
+    "LIMITED": 35,
+    "INSUFFICIENT": 50
+  },
+  "result_status_summary": {
+    "CANARY_ELIGIBLE": 41,
+    "SHADOW_REVIEW_REQUIRED": 35,
+    "NON_ACTIONABLE": 50,
+    "BLOCKED": 0
+  },
+  "canary_phase_1_eligible_count": 41,
+  "fallback_summary": {
+    "fallback_eligible_count": 126,
+    "fallback_availability_rate": 1.0,
+    "simulated_rollback_acknowledgement_ms": 0.014,
+    "simulated_rollback_guarantee_met": true
+  },
+  "critical_gate_failures_count": 0,
+  "warning_counts_by_severity": {
+    "INFO": 0,
+    "REVIEW": 78,
+    "BLOCKING": 50,
+    "SYSTEM_CRITICAL": 0
+  },
+  "breakdown_by_cohort": {
+    "DESIGN_COHORT": {
+      "count": 5,
+      "high_coverage": 3,
+      "limited_coverage": 2,
+      "insufficient_coverage": 0,
+      "canary_phase_1_eligible": 3
+    },
+    "COHORT_1": {
+      "count": 21,
+      "high_coverage": 10,
+      "limited_coverage": 9,
+      "insufficient_coverage": 2,
+      "canary_phase_1_eligible": 10
+    },
+    "COHORT_2": {
+      "count": 30,
+      "high_coverage": 14,
+      "limited_coverage": 13,
+      "insufficient_coverage": 3,
+      "canary_phase_1_eligible": 14
+    },
+    "COHORT_3": {
+      "count": 30,
+      "high_coverage": 14,
+      "limited_coverage": 11,
+      "insufficient_coverage": 5,
+      "canary_phase_1_eligible": 14
+    },
+    "COHORT_5": {
+      "count": 40,
+      "high_coverage": 0,
+      "limited_coverage": 0,
+      "insufficient_coverage": 40,
+      "canary_phase_1_eligible": 0
+    }
+  },
+  "breakdown_by_reporting_model": {
+    "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN": {
+      "count": 43,
+      "high_coverage": 0,
+      "limited_coverage": 16,
+      "insufficient_coverage": 27
+    },
+    "STANDARD_GROSS_MARGIN_REPORTED": {
+      "count": 83,
+      "high_coverage": 41,
+      "limited_coverage": 19,
+      "insufficient_coverage": 23
+    }
+  },
+  "breakdown_by_history_length": {
+    "5P_COMPLETE": {
+      "count": 114,
+      "canary_eligible": 41
+    },
+    "4P_OR_LESS": {
+      "count": 12,
+      "canary_eligible": 0
+    }
+  },
+  "breakdown_by_security_type": {
+    "COMMON_EQUITY": {
+      "count": 126,
+      "unsupported_securities": 0,
+      "canary_eligible": 41
+    }
+  },
+  "breakdown_by_blocking_reason": {
+    "COVERAGE_BELOW_T_LOW": 50
+  },
+  "entities": [
+    {
+      "ticker": "FTNT",
+      "cik": "0001262039",
+      "canonical_cohort": "DESIGN",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 74.97,
+      "score_v1": 78.86,
+      "company_score_delta": -3.89,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "canonical_cohort": "DESIGN",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 80.9,
+      "score_v1": 82.51,
+      "company_score_delta": -1.61,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "canonical_cohort": "DESIGN",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 76.23,
+      "score_v1": 75.23,
+      "company_score_delta": 1.0,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "canonical_cohort": "DESIGN",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 70.95,
+      "score_v1": 77.31,
+      "company_score_delta": -6.36,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "canonical_cohort": "DESIGN",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 45.36,
+      "score_v1": 50.56,
+      "company_score_delta": -5.2,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "AAPL",
+      "cik": "0000320193",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 75.58,
+      "score_v1": 75.72,
+      "company_score_delta": -0.14,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "DHR",
+      "cik": "0000313616",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 74.59,
+      "score_v1": 74.12,
+      "company_score_delta": 0.47,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ISRG",
+      "cik": "0001035267",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 70.46,
+      "score_v1": 75.81,
+      "company_score_delta": -5.35,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "INTC",
+      "cik": "0000050863",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 35.6,
+      "score_v1": 43.88,
+      "company_score_delta": -8.28,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "BA",
+      "cik": "0000012927",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 36.64,
+      "score_v1": 33.54,
+      "company_score_delta": 3.1,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ADSK",
+      "cik": "0000769397",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 73.31,
+      "score_v1": 77.85,
+      "company_score_delta": -4.54,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "APP",
+      "cik": "0001751008",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 40.46,
+      "score_v1": 41.73,
+      "company_score_delta": -1.27,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "HALO",
+      "cik": "0001159036",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 66.08,
+      "score_v1": 65.06,
+      "company_score_delta": 1.02,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "DUOL",
+      "cik": "0001562088",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 48.94,
+      "score_v1": 51.15,
+      "company_score_delta": -2.21,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 73.75,
+      "score_v1": 74.22,
+      "company_score_delta": -0.47,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 55.38,
+      "score_v1": 55.33,
+      "company_score_delta": 0.05,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MU",
+      "cik": "0000723125",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 64.61,
+      "score_v1": 72.89,
+      "company_score_delta": -8.28,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "TSLA",
+      "cik": "0001318605",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 64.25,
+      "score_v1": 69.2,
+      "company_score_delta": -4.95,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "COST",
+      "cik": "0000909832",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 59.45,
+      "score_v1": 60.42,
+      "company_score_delta": -0.97,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MELI",
+      "cik": "0001099590",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 76.21,
+      "score_v1": 77.17,
+      "company_score_delta": -0.96,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ANET",
+      "cik": "0001596532",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.48,
+      "score_v1": 72.79,
+      "company_score_delta": -4.31,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "CAT",
+      "cik": "0000018230",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 55.65,
+      "score_v1": 55.22,
+      "company_score_delta": 0.43,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PLOW",
+      "cik": "0001287213",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 55.98,
+      "score_v1": 58.15,
+      "company_score_delta": -2.17,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "IPI",
+      "cik": "0001421461",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 35.27,
+      "score_v1": 43.55,
+      "company_score_delta": -8.28,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 59.96,
+      "score_v1": 59.03,
+      "company_score_delta": 0.93,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SD",
+      "cik": "0001349436",
+      "canonical_cohort": "COHORT_1",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 48.72,
+      "score_v1": 49.01,
+      "company_score_delta": -0.29,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SPSC",
+      "cik": "0001092699",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 71.76,
+      "score_v1": 76.42,
+      "company_score_delta": -4.66,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "VECO",
+      "cik": "0000103145",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 62.22,
+      "score_v1": 65.08,
+      "company_score_delta": -2.86,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "BAND",
+      "cik": "0001514416",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 44.97,
+      "score_v1": 52.11,
+      "company_score_delta": -7.14,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "TNGX",
+      "cik": "0001819133",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 28.13,
+      "score_v1": 29.38,
+      "company_score_delta": -1.25,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "VERU",
+      "cik": "0000863894",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 21.92,
+      "score_v1": 30.2,
+      "company_score_delta": -8.28,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PAAI",
+      "cik": "0000894871",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 37.72,
+      "score_v1": 45.61,
+      "company_score_delta": -7.89,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SYNA",
+      "cik": "0000817720",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 58.88,
+      "score_v1": 62.73,
+      "company_score_delta": -3.85,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "TNDM",
+      "cik": "0001438133",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 49.2,
+      "score_v1": 56.21,
+      "company_score_delta": -7.01,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PGNY",
+      "cik": "0001551306",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 60.11,
+      "score_v1": 63.1,
+      "company_score_delta": -2.99,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "LMAT",
+      "cik": "0001158895",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 72.76,
+      "score_v1": 76.9,
+      "company_score_delta": -4.14,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "XZO",
+      "cik": "0001873951",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 71.03,
+      "score_v1": 81.18,
+      "company_score_delta": -10.15,
+      "coverage_vector": {
+        "validated_coverage": 0.0,
+        "activation_eligible_coverage": 0.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 1.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 0.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PRGS",
+      "cik": "0000876167",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 73.78,
+      "score_v1": 79.45,
+      "company_score_delta": -5.67,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "CTAS",
+      "cik": "0000723254",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 76.24,
+      "score_v1": 76.39,
+      "company_score_delta": -0.15,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "DIOD",
+      "cik": "0000029002",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 72.85,
+      "score_v1": 74.25,
+      "company_score_delta": -1.4,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "LAUR",
+      "cik": "0000912766",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 46.8,
+      "score_v1": 46.45,
+      "company_score_delta": 0.35,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "HCSG",
+      "cik": "0000731012",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 29.05,
+      "score_v1": 29.2,
+      "company_score_delta": -0.15,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "KWR",
+      "cik": "0000081362",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 63.2,
+      "score_v1": 62.13,
+      "company_score_delta": 1.07,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "NEOG",
+      "cik": "0000711377",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 53.19,
+      "score_v1": 56.48,
+      "company_score_delta": -3.29,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "RCL",
+      "cik": "0000884887",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 31.18,
+      "score_v1": 30.15,
+      "company_score_delta": 1.03,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "OTEX",
+      "cik": "0001002638",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 65.55,
+      "score_v1": 68.81,
+      "company_score_delta": -3.26,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "HP",
+      "cik": "0000046765",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 40.22,
+      "score_v1": 39.51,
+      "company_score_delta": 0.71,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "POOL",
+      "cik": "0000945841",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.63,
+      "score_v1": 70.31,
+      "company_score_delta": -1.68,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ESAB",
+      "cik": "0001877322",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 63.85,
+      "score_v1": 66.15,
+      "company_score_delta": -2.3,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "AVNT",
+      "cik": "0001122976",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 46.6,
+      "score_v1": 48.72,
+      "company_score_delta": -2.12,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "LIN",
+      "cik": "0001707925",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 59.5,
+      "score_v1": 60.21,
+      "company_score_delta": -0.71,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ECL",
+      "cik": "0000031462",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 56.34,
+      "score_v1": 56.0,
+      "company_score_delta": 0.34,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "JNJ",
+      "cik": "0000200406",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 45.17,
+      "score_v1": 42.78,
+      "company_score_delta": 2.39,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "LKQ",
+      "cik": "0001065696",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 61.22,
+      "score_v1": 60.77,
+      "company_score_delta": 0.45,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "CC",
+      "cik": "0001627223",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 41.28,
+      "score_v1": 41.81,
+      "company_score_delta": -0.53,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "AGCO",
+      "cik": "0000880266",
+      "canonical_cohort": "COHORT_2",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.49,
+      "score_v1": 71.05,
+      "company_score_delta": -2.56,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "WRBY",
+      "cik": "0001504776",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 44.01,
+      "score_v1": 50.06,
+      "company_score_delta": -6.05,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "CROX",
+      "cik": "0001334036",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 76.46,
+      "score_v1": 79.46,
+      "company_score_delta": -3.0,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "DORM",
+      "cik": "0000868780",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 69.87,
+      "score_v1": 73.96,
+      "company_score_delta": -4.09,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PBH",
+      "cik": "0001295947",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 64.63,
+      "score_v1": 66.93,
+      "company_score_delta": -2.3,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "NSSC",
+      "cik": "0000069633",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 74.51,
+      "score_v1": 75.2,
+      "company_score_delta": -0.69,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ENOV",
+      "cik": "0001420800",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 36.19,
+      "score_v1": 33.97,
+      "company_score_delta": 2.22,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "TROLB",
+      "cik": "0000098677",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 56.06,
+      "score_v1": 62.17,
+      "company_score_delta": -6.11,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "WDC",
+      "cik": "0000106040",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 43.05,
+      "score_v1": 46.97,
+      "company_score_delta": -3.92,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "HUBG",
+      "cik": "0000940942",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 59.91,
+      "score_v1": 63.31,
+      "company_score_delta": -3.4,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "WBI",
+      "cik": "0002064947",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 48.23,
+      "score_v1": 54.48,
+      "company_score_delta": -6.25,
+      "coverage_vector": {
+        "validated_coverage": 0.0,
+        "activation_eligible_coverage": 0.0,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.75,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 0.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "OMER",
+      "cik": "0001285819",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 19.47,
+      "score_v1": 20.72,
+      "company_score_delta": -1.25,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "TRLV",
+      "cik": "0001754195",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 44.1,
+      "score_v1": 51.14,
+      "company_score_delta": -7.04,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ACA",
+      "cik": "0001739445",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 53.33,
+      "score_v1": 58.49,
+      "company_score_delta": -5.16,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.25,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MAR",
+      "cik": "0001048286",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 44.66,
+      "score_v1": 44.99,
+      "company_score_delta": -0.33,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PACS",
+      "cik": "0002001184",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 51.29,
+      "score_v1": 52.54,
+      "company_score_delta": -1.25,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "TGLS",
+      "cik": "0001534675",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 73.64,
+      "score_v1": 75.28,
+      "company_score_delta": -1.64,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "POWL",
+      "cik": "0000080420",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 46.46,
+      "score_v1": 51.5,
+      "company_score_delta": -5.04,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PUMP",
+      "cik": "0001680247",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 32.67,
+      "score_v1": 32.67,
+      "company_score_delta": 0.0,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "VCYT",
+      "cik": "0001384101",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 41.98,
+      "score_v1": 43.01,
+      "company_score_delta": -1.03,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MMSI",
+      "cik": "0000856982",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 61.86,
+      "score_v1": 62.05,
+      "company_score_delta": -0.19,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "BLKB",
+      "cik": "0001280058",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 49.44,
+      "score_v1": 50.07,
+      "company_score_delta": -0.63,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "UTZ",
+      "cik": "0001739566",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 40.72,
+      "score_v1": 48.85,
+      "company_score_delta": -8.13,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "NFLX",
+      "cik": "0001065280",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 61.55,
+      "score_v1": 60.34,
+      "company_score_delta": 1.21,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SBH",
+      "cik": "0001368458",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 62.33,
+      "score_v1": 60.1,
+      "company_score_delta": 2.23,
+      "coverage_vector": {
+        "validated_coverage": 0.7,
+        "activation_eligible_coverage": 0.7,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 70.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ACN",
+      "cik": "0001467373",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 66.65,
+      "score_v1": 67.34,
+      "company_score_delta": -0.69,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "WHD",
+      "cik": "0001699136",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 51.62,
+      "score_v1": 51.09,
+      "company_score_delta": 0.53,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PSX",
+      "cik": "0001534701",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 28.05,
+      "score_v1": 29.21,
+      "company_score_delta": -1.16,
+      "coverage_vector": {
+        "validated_coverage": 0.75,
+        "activation_eligible_coverage": 0.75,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "LIMITED",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_TIER_LIMITED",
+          "severity": "REVIEW",
+          "message": "Coverage 75.00% in LIMITED tier [70.00%, 85.00%)",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "AWI",
+      "cik": "0000007431",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.79,
+      "score_v1": 70.0,
+      "company_score_delta": -1.21,
+      "coverage_vector": {
+        "validated_coverage": 1.0,
+        "activation_eligible_coverage": 1.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "HIGH",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "canary_phase_1_eligible": true,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [],
+      "blocking_reasons": [],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "LOAR",
+      "cik": "0002000178",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 61.03,
+      "score_v1": 71.18,
+      "company_score_delta": -10.15,
+      "coverage_vector": {
+        "validated_coverage": 0.0,
+        "activation_eligible_coverage": 0.0,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 1.0,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 0.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SNDR",
+      "cik": "0001692063",
+      "canonical_cohort": "COHORT_3",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 54.68,
+      "score_v1": 55.38,
+      "company_score_delta": -0.7,
+      "coverage_vector": {
+        "validated_coverage": 0.45,
+        "activation_eligible_coverage": 0.45,
+        "unallocated_reporting_model_coverage": 0.25,
+        "missing_coverage": 0.3,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.25
+          }
+        },
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 45.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "QCOM",
+      "cik": "0000804328",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.08,
+      "score_v1": 67.12,
+      "company_score_delta": 0.96,
+      "coverage_vector": {
+        "validated_coverage": 0.3236,
+        "activation_eligible_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 32.36% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PTON",
+      "cik": "0001639825",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 38.8,
+      "score_v1": 35.83,
+      "company_score_delta": 2.97,
+      "coverage_vector": {
+        "validated_coverage": 0.333,
+        "activation_eligible_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 33.30% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SM",
+      "cik": "0000893538",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 56.99,
+      "score_v1": 56.65,
+      "company_score_delta": 0.34,
+      "coverage_vector": {
+        "validated_coverage": 0.3236,
+        "activation_eligible_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 32.36% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ATR",
+      "cik": "0000896622",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 63.88,
+      "score_v1": 60.81,
+      "company_score_delta": 3.07,
+      "coverage_vector": {
+        "validated_coverage": 0.3236,
+        "activation_eligible_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 32.36% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ALKT",
+      "cik": "0001529274",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 53.99,
+      "score_v1": 56.2,
+      "company_score_delta": -2.21,
+      "coverage_vector": {
+        "validated_coverage": 0.372,
+        "activation_eligible_coverage": 0.372,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.628,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 37.20% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "XENE",
+      "cik": "0001582313",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 15.89,
+      "score_v1": 15.52,
+      "company_score_delta": 0.37,
+      "coverage_vector": {
+        "validated_coverage": 0.1376,
+        "activation_eligible_coverage": 0.1376,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7999,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 13.76% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "XERS",
+      "cik": "0001867096",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 52.54,
+      "score_v1": 52.09,
+      "company_score_delta": 0.45,
+      "coverage_vector": {
+        "validated_coverage": 0.3056,
+        "activation_eligible_coverage": 0.3056,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6319,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 30.56% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SCCO",
+      "cik": "0001001838",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 53.3,
+      "score_v1": 60.09,
+      "company_score_delta": -6.79,
+      "coverage_vector": {
+        "validated_coverage": 0.2306,
+        "activation_eligible_coverage": 0.2306,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7069,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 23.06% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "DK",
+      "cik": "0001694426",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 39.09,
+      "score_v1": 36.69,
+      "company_score_delta": 2.4,
+      "coverage_vector": {
+        "validated_coverage": 0.3056,
+        "activation_eligible_coverage": 0.3056,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6319,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 30.56% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "CSCO",
+      "cik": "0000858877",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 69.31,
+      "score_v1": 72.92,
+      "company_score_delta": -3.61,
+      "coverage_vector": {
+        "validated_coverage": 0.333,
+        "activation_eligible_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 33.30% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PXLW",
+      "cik": "0001040161",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 39.97,
+      "score_v1": 33.9,
+      "company_score_delta": 6.07,
+      "coverage_vector": {
+        "validated_coverage": 0.297,
+        "activation_eligible_coverage": 0.297,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.703,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 29.70% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "FIZZ",
+      "cik": "0000069891",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 64.78,
+      "score_v1": 62.09,
+      "company_score_delta": 2.69,
+      "coverage_vector": {
+        "validated_coverage": 0.315,
+        "activation_eligible_coverage": 0.315,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.685,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 31.50% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ATEN",
+      "cik": "0001580808",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 70.75,
+      "score_v1": 76.64,
+      "company_score_delta": -5.89,
+      "coverage_vector": {
+        "validated_coverage": 0.333,
+        "activation_eligible_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 33.30% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "EFOR",
+      "cik": "0000890564",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 63.72,
+      "score_v1": 57.6,
+      "company_score_delta": 6.12,
+      "coverage_vector": {
+        "validated_coverage": 0.408,
+        "activation_eligible_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 40.80% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "RES",
+      "cik": "0000742278",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 50.72,
+      "score_v1": 46.6,
+      "company_score_delta": 4.12,
+      "coverage_vector": {
+        "validated_coverage": 0.3056,
+        "activation_eligible_coverage": 0.3056,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6319,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 30.56% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "WMT",
+      "cik": "0000104169",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 56.17,
+      "score_v1": 53.06,
+      "company_score_delta": 3.11,
+      "coverage_vector": {
+        "validated_coverage": 0.3236,
+        "activation_eligible_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 32.36% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "NIQ",
+      "cik": "0002054696",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 27.41,
+      "score_v1": 30.98,
+      "company_score_delta": -3.57,
+      "coverage_vector": {
+        "validated_coverage": 0.0845,
+        "activation_eligible_coverage": 0.0845,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.853,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 8.45% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PLAB",
+      "cik": "0000810136",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 76.34,
+      "score_v1": 72.27,
+      "company_score_delta": 4.07,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "DNTH",
+      "cik": "0001690585",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 23.85,
+      "score_v1": 20.93,
+      "company_score_delta": 2.92,
+      "coverage_vector": {
+        "validated_coverage": 0.2126,
+        "activation_eligible_coverage": 0.2126,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7249,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 21.26% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "CNR",
+      "cik": "0001710366",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 45.1,
+      "score_v1": 40.15,
+      "company_score_delta": 4.95,
+      "coverage_vector": {
+        "validated_coverage": 0.29,
+        "activation_eligible_coverage": 0.29,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6475,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 29.00% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "NTCT",
+      "cik": "0001078075",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 60.4,
+      "score_v1": 58.6,
+      "company_score_delta": 1.8,
+      "coverage_vector": {
+        "validated_coverage": 0.333,
+        "activation_eligible_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 33.30% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "FTEK",
+      "cik": "0000846913",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 35.98,
+      "score_v1": 46.41,
+      "company_score_delta": -10.43,
+      "coverage_vector": {
+        "validated_coverage": 0.297,
+        "activation_eligible_coverage": 0.297,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.703,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 29.70% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "LION",
+      "cik": "0002052959",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 16.22,
+      "score_v1": 16.21,
+      "company_score_delta": 0.01,
+      "coverage_vector": {
+        "validated_coverage": 0.215,
+        "activation_eligible_coverage": 0.215,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7225,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 21.50% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "REZI",
+      "cik": "0001740332",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 60.87,
+      "score_v1": 59.46,
+      "company_score_delta": 1.41,
+      "coverage_vector": {
+        "validated_coverage": 0.408,
+        "activation_eligible_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 40.80% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "PLSE",
+      "cik": "0001625101",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 19.59,
+      "score_v1": 18.76,
+      "company_score_delta": 0.83,
+      "coverage_vector": {
+        "validated_coverage": 0.1196,
+        "activation_eligible_coverage": 0.1196,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.8179,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 11.96% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SNDA",
+      "cik": "0001043000",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 17.99,
+      "score_v1": 18.47,
+      "company_score_delta": -0.48,
+      "coverage_vector": {
+        "validated_coverage": 0.19,
+        "activation_eligible_coverage": 0.19,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7475,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 19.00% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ANDE",
+      "cik": "0000821026",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 42.14,
+      "score_v1": 37.66,
+      "company_score_delta": 4.48,
+      "coverage_vector": {
+        "validated_coverage": 0.3314,
+        "activation_eligible_coverage": 0.3314,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.6686,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 33.14% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "VSH",
+      "cik": "0000103730",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 50.66,
+      "score_v1": 47.75,
+      "company_score_delta": 2.91,
+      "coverage_vector": {
+        "validated_coverage": 0.408,
+        "activation_eligible_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 40.80% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MGTX",
+      "cik": "0001735438",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 25.67,
+      "score_v1": 29.23,
+      "company_score_delta": -3.56,
+      "coverage_vector": {
+        "validated_coverage": 0.2876,
+        "activation_eligible_coverage": 0.2876,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6499,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 28.76% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SXT",
+      "cik": "0000310142",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 54.76,
+      "score_v1": 56.72,
+      "company_score_delta": -1.96,
+      "coverage_vector": {
+        "validated_coverage": 0.2486,
+        "activation_eligible_coverage": 0.2486,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6889,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 24.86% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "EPAC",
+      "cik": "0000006955",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.97,
+      "score_v1": 70.21,
+      "company_score_delta": -1.24,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MREO",
+      "cik": "0001719714",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "4P_OR_LESS",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 15.56,
+      "score_v1": 13.95,
+      "company_score_delta": 1.61,
+      "coverage_vector": {
+        "validated_coverage": 0.104,
+        "activation_eligible_coverage": 0.104,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.8335,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 10.40% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "ADUS",
+      "cik": "0001468328",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 68.34,
+      "score_v1": 68.28,
+      "company_score_delta": 0.06,
+      "coverage_vector": {
+        "validated_coverage": 0.408,
+        "activation_eligible_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 40.80% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "USLM",
+      "cik": "0000082020",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 73.28,
+      "score_v1": 74.92,
+      "company_score_delta": -1.64,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "HIMS",
+      "cik": "0001773751",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 59.55,
+      "score_v1": 60.05,
+      "company_score_delta": -0.5,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "GIC",
+      "cik": "0000945114",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 66.3,
+      "score_v1": 64.37,
+      "company_score_delta": 1.93,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "JBTM",
+      "cik": "0001433660",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 37.8,
+      "score_v1": 43.47,
+      "company_score_delta": -5.67,
+      "coverage_vector": {
+        "validated_coverage": 0.3111,
+        "activation_eligible_coverage": 0.3111,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.6889,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 31.11% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "AMRX",
+      "cik": "0001723128",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 61.42,
+      "score_v1": 57.43,
+      "company_score_delta": 3.99,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "SAH",
+      "cik": "0001043509",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "STANDARD_GROSS_MARGIN_REPORTED",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 50.38,
+      "score_v1": 52.93,
+      "company_score_delta": -2.55,
+      "coverage_vector": {
+        "validated_coverage": 0.39,
+        "activation_eligible_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 39.00% below minimum activation threshold 70.00%",
+          "details": null
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    },
+    {
+      "ticker": "MTDR",
+      "cik": "0001520006",
+      "canonical_cohort": "COHORT_5",
+      "reporting_model": "SINGLE_STEP_NO_SEPARATE_GROSS_MARGIN",
+      "history_length": "5P_COMPLETE",
+      "security_type": "COMMON_EQUITY",
+      "score_shadow4": 62.34,
+      "score_v1": 62.04,
+      "company_score_delta": 0.3,
+      "coverage_vector": {
+        "validated_coverage": 0.3236,
+        "activation_eligible_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "reconciliation_residual": 0.0,
+        "is_reconciled": true
+      },
+      "coverage_tier": "INSUFFICIENT",
+      "fast_result_status": "NON_ACTIONABLE",
+      "canary_phase_1_eligible": false,
+      "critical_gates_passed": true,
+      "critical_gate_failures": [],
+      "warnings": [
+        {
+          "code": "COVERAGE_BELOW_T_LOW",
+          "severity": "BLOCKING",
+          "message": "Coverage 32.36% below minimum activation threshold 70.00%",
+          "details": null
+        },
+        {
+          "code": "REPORTING_MODEL_LIMITATION",
+          "severity": "REVIEW",
+          "message": "Gross margin not separately reported; 0.25 Growth weight unallocated",
+          "details": {
+            "unallocated_weight": 0.0625
+          }
+        }
+      ],
+      "blocking_reasons": [
+        "COVERAGE_BELOW_T_LOW"
+      ],
+      "fallback_eligible": true
+    }
+  ]
+}

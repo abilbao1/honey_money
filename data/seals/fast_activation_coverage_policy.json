@@ -1,0 +1,57 @@
+{
+  "contract_id": "fast_activation_coverage_policy",
+  "version": "1.0.0",
+  "fast_scoring_policy_version": "2.0.0-shadow.4",
+  "shadow_4_policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "status": "FROZEN_APPROVED_BY_DIRECTOR",
+  "coverage_thresholds": {
+    "t_high": 0.85,
+    "t_low": 0.7,
+    "tolerance_residual": 0.0001
+  },
+  "coverage_metric_target": "activation_eligible_coverage",
+  "coverage_formula": {
+    "definition": "activation_eligible_coverage = validated_coverage + authorized_provisional_coverage",
+    "initial_authorized_provisional_coverage": 0.0,
+    "effective_rule": "activation_eligible_coverage == validated_coverage"
+  },
+  "excluded_from_eligible_coverage": [
+    "rule_based_unvalidated_coverage",
+    "unreliable_coverage",
+    "missing_coverage",
+    "unallocated_reporting_model_coverage",
+    "blocked_component_weight"
+  ],
+  "partition_reconciliation_formula": "validated_coverage + provisional_coverage + rule_based_unvalidated_coverage + unreliable_coverage + missing_coverage + unallocated_reporting_model_coverage == 1.0000",
+  "maximum_allowed_residual": 0.0001,
+  "tier_definitions": [
+    {
+      "tier": "HIGH",
+      "condition": "activation_eligible_coverage >= 0.85",
+      "fast_result_status": "CANARY_ELIGIBLE",
+      "operational_meaning": "Score is eligible to participate in canary deployment, subject to critical gates.",
+      "routing_consequence": "Eligible for canary technical comparison and staged promotion."
+    },
+    {
+      "tier": "LIMITED",
+      "condition": "0.70 <= activation_eligible_coverage < 0.85",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "operational_meaning": "Score calculated and published in Shadow; review required; no automatic downstream routing.",
+      "routing_consequence": "Does not feed automatic routing, Investment Score, or canary ranking."
+    },
+    {
+      "tier": "INSUFFICIENT",
+      "condition": "activation_eligible_coverage < 0.70",
+      "fast_result_status": "NON_ACTIONABLE",
+      "operational_meaning": "Score preserved strictly for diagnostic observability; not actionable.",
+      "routing_consequence": "Routing eligible = false; Investment Score eligible = false; Ranking eligible = false."
+    }
+  ],
+  "reporting_model_unallocated_weight_policy": {
+    "gross_margin_trend_status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+    "unallocated_growth_weight": 0.25,
+    "redistribution_policy": "NO_REDISTRIBUTION_TO_OTHER_COMPONENTS",
+    "coverage_effect": "validated_coverage decreases by unallocated weight; unallocated weight remains explicit",
+    "assigned_warning": "REPORTING_MODEL_LIMITATION (Severity: REVIEW)"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "contract_id": "fast_canary_phase_policy",
+  "version": "1.0.0",
+  "status": "FROZEN_APPROVED_BY_DIRECTOR",
+  "phases": [
+    {
+      "phase": "PHASE_0",
+      "name": "SHADOW_ONLY",
+      "traffic_percentage": 0,
+      "current_active_status": true,
+      "authorized_consumers": [
+        "TECHNICAL_COMPARISON_CONSUMER"
+      ],
+      "description": "Scoring runs exclusively in shadow result store; all downstream consumers blocked; actionable=False."
+    },
+    {
+      "phase": "PHASE_1",
+      "name": "CANARY_5_PERCENT",
+      "traffic_percentage": 5,
+      "current_active_status": false,
+      "minimum_observation_window": "2 complete scheduled runs",
+      "admissibility_criteria": [
+        "COVERAGE_TIER == HIGH",
+        "FAST_RESULT_STATUS == CANARY_ELIGIBLE",
+        "Zero BLOCKING warnings",
+        "Zero SYSTEM_CRITICAL warnings",
+        "Canonical common equity",
+        "FAST v1 comparison available"
+      ],
+      "authorized_consumers": [
+        "TECHNICAL_COMPARISON_CONSUMER"
+      ],
+      "blocked_consumers": [
+        "DEEP_RESEARCH_ROUTING",
+        "INVESTMENT_SCORE_ENGINE",
+        "FAST_DECISION_RANKING",
+        "PORTFOLIO_OPTIMIZER"
+      ]
+    },
+    {
+      "phase": "PHASE_2",
+      "name": "CANARY_25_PERCENT",
+      "traffic_percentage": 25,
+      "current_active_status": false,
+      "minimum_observation_window": "3 complete scheduled runs",
+      "capabilities": [
+        "Advisory routing signal permitted (human review required)",
+        "Automatic routing remains BLOCKED"
+      ]
+    },
+    {
+      "phase": "PHASE_3",
+      "name": "CANARY_50_PERCENT",
+      "traffic_percentage": 50,
+      "current_active_status": false,
+      "minimum_observation_window": "5 complete scheduled runs",
+      "capabilities": [
+        "Automatic routing permitted exclusively for HIGH coverage, zero blocking warnings, supported common equity, verified lineage.",
+        "Investment Score remains BLOCKED pending separate director authorization."
+      ]
+    },
+    {
+      "phase": "PHASE_4",
+      "name": "PRODUCTION_FULL",
+      "traffic_percentage": 100,
+      "current_active_status": false,
+      "minimum_observation_window": "Requires explicit director decision; NOT automatic upon Phase 3 completion",
+      "meaning_of_100_percent": "100% means the entire population is routed through the v2 pipeline; each individual company is handled per its own coverage tier and eligibility gates (e.g. LIMITED requires review, INSUFFICIENT is non-actionable)."
+    }
+  ]
+}

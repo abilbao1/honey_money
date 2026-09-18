@@ -1,0 +1,82 @@
+{
+  "contract_id": "fast_activation_critical_gate_policy",
+  "version": "1.0.0",
+  "status": "FROZEN_APPROVED_BY_DIRECTOR",
+  "principle": "Critical gates operate independently of numerical coverage. High coverage cannot compensate for a critical gate failure.",
+  "failure_consequence": {
+    "fast_result_status": "BLOCKED",
+    "production_actionable": false,
+    "routing_eligible": false,
+    "investment_score_eligible": false,
+    "ranking_eligible": false,
+    "silent_fallback_allowed": false
+  },
+  "critical_gates": [
+    {
+      "code": "ISSUER_IDENTITY_FAILED",
+      "description": "Legal entity identity mismatch between SEC registry and entity master."
+    },
+    {
+      "code": "SECURITY_IDENTITY_FAILED",
+      "description": "Security identifier mismatch or unverified ticker-to-CIK lineage."
+    },
+    {
+      "code": "UNSUPPORTED_SECURITY_CLASS",
+      "description": "Security is warrant, unit, right, preferred stock, or non-common equity."
+    },
+    {
+      "code": "POINT_IN_TIME_VIOLATION",
+      "description": "Data timestamp exceeds strict as-of date cutoff."
+    },
+    {
+      "code": "POLICY_HASH_MISMATCH",
+      "description": "Scoring engine policy hash does not match frozen Shadow.4 policy hash."
+    },
+    {
+      "code": "PAYLOAD_HASH_MISMATCH",
+      "description": "Stored payload SHA256 does not match receipt provenance hash."
+    },
+    {
+      "code": "ARITHMETIC_RESIDUAL",
+      "description": "Coverage partition residual exceeds tolerance (0.0001)."
+    },
+    {
+      "code": "MATERIAL_XBRL_MISMATCH",
+      "description": "Fact comparison reveals material numeric discrepancy against SEC primary filing."
+    },
+    {
+      "code": "STALE_DATA_BLOCKING",
+      "description": "Filing data exceeds maximum freshness staleness threshold."
+    },
+    {
+      "code": "UNSUPPORTED_ENTITY",
+      "description": "Entity taxonomy or accounting model unsupported by pipeline."
+    },
+    {
+      "code": "CORRUPTED_RECORD",
+      "description": "Missing schema fields or structural corruption in result record."
+    }
+  ],
+  "critical_components_required_for_canary": [
+    "legal issuer identity",
+    "canonical security identity",
+    "common-equity eligibility",
+    "point-in-time integrity",
+    "policy and payload integrity",
+    "revenue availability",
+    "operating income availability or explicit accounting-format status",
+    "operating cash-flow availability",
+    "total assets availability",
+    "current liabilities availability",
+    "share-count integrity"
+  ],
+  "explicit_fallback_contract": {
+    "fallback_target": "fast_scoring_v1.json",
+    "required_audit_fields": [
+      "fallback_invoked",
+      "fallback_reason",
+      "fallback_policy_version",
+      "fallback_timestamp"
+    ]
+  }
+}
