@@ -1,0 +1,29 @@
+{
+  "artifact_id": "cohort_4_confirmatory_verdict_reassessment",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T12:00:00Z",
+  "COHORT_4_HARD_IDENTITY_GATE": "FAILED",
+  "COHORT_4_FAILURE_REASON": "Selection and scoring of non-common security (VRMWW, Equity Warrant of Vroom, Inc., CIK 0001580864). Under protocol rule 'identity mismatch / non-common security not blocked -> SHADOW_4_CONFIRMATORY_VALIDATION_FAILED'.",
+  "SHADOW_4_CONFIRMATORY_VALIDATION": "FAILED",
+  "SHADOW_4_ANALYTICAL_METRICS": "PROVISIONALLY_FAVORABLE",
+  "SHADOW_4_CONFIRMATORY_STATUS": "SUSPENDED_IDENTITY_RECONCILIATION",
+  "PRODUCTION_ACTIVATION": "NOT_AUTHORIZED",
+  "ROUTING_CONSUMPTION": "DISABLED",
+  "INVESTMENT_SCORE_CONSUMPTION": "DISABLED",
+  "FAST_OUTPUTS_ACTIONABLE": false,
+  "FAST_V1_FALLBACK": "PRESERVED",
+  "REVOKED_CERTIFICATION_STATEMENT": "The phrase 'definitivamente certificada para activaci\u00f3n' is formally and irrevocably revoked.",
+  "analytical_evidence_preservation": {
+    "temporal_stability_spearman": 0.9549,
+    "temporal_stability_kendall": 0.8622,
+    "growth_v2_collinearity_max_abs_pearson": 0.4623,
+    "shadow_result_store_isolation": "VERIFIED_100_PERCENT",
+    "fast_v1_fallback_integrity": "VERIFIED_100_PERCENT",
+    "preservation_scope": "Analytical evidence remains mathematically valid as exploratory evidence, but Cohort 4 is contractually barred from serving as a binding confirmatory validation."
+  },
+  "next_mandatory_steps": [
+    "Amend preselection security master loader to enforce COMMON_EQUITY_ONLY gate (exclude warrants, preferreds, units).",
+    "Seal and verify an explicit security class validator test suite.",
+    "Prepare an amended confirmatory protocol before any production activation or routing authorization."
+  ]
+}

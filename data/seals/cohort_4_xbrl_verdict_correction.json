@@ -1,0 +1,65 @@
+{
+  "artifact_id": "cohort_4_xbrl_verdict_correction",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T12:00:00Z",
+  "XBRL_LEDGER_CLASSIFICATION": "228_OF_228",
+  "XBRL_NUMERIC_COMPARISON": "207_OF_228",
+  "XBRL_COMPARISON_COVERAGE": 0.9079,
+  "XBRL_VALUE_MATCH_AMONG_COMPARED": "207_OF_207",
+  "XBRL_VALUE_MATCH_RATE": 1.0,
+  "LEGITIMATE_STRUCTURAL_OMISSIONS_COUNT": 21,
+  "UNRESOLVED_DISCREPANCIES_COUNT": 0,
+  "MATERIAL_MISMATCHES_COUNT": 0,
+  "PREVIOUS_VERDICT_LABEL": "PASSED_SUBSAMPLE",
+  "CORRECTED_SUBSAMPLE_VERDICT": "PASSED_WITH_DISCLOSURE_LIMITATIONS",
+  "audit_subsample_size": 12,
+  "primary_concepts_audited": 19,
+  "structural_omissions_audit": [
+    {
+      "concept": "inventory",
+      "unreported_entities": [
+        "EXTR",
+        "TGTX",
+        "FIVN",
+        "EPAM",
+        "CRVO",
+        "BEAM",
+        "PTRN",
+        "PAYO"
+      ],
+      "reason": "Service/biotech/software entities with zero physical inventory disclosure"
+    },
+    {
+      "concept": "debt",
+      "unreported_entities": [
+        "CRVO",
+        "PAYO"
+      ],
+      "reason": "Zero-debt capital structures with no debt instrument reported"
+    },
+    {
+      "concept": "SBC",
+      "unreported_entities": [
+        "CULP",
+        "ANF"
+      ],
+      "reason": "Stock-based compensation embedded in operating SG&A without standalone cash flow line tag"
+    },
+    {
+      "concept": "contract_liabilities",
+      "unreported_entities": [
+        "CULP",
+        "BLFS",
+        "ANF",
+        "DGII",
+        "CRVO",
+        "BEAM",
+        "PTRN",
+        "PAYO",
+        "XNCR"
+      ],
+      "reason": "Non-subscription operating models without ASC 606 deferred revenue disclosure"
+    }
+  ],
+  "verdict_rationale": "Because 21 of the 228 evaluated facts are legitimate structural disclosure absences rather than numeric comparisons, labeling the result as 'PASSED_SUBSAMPLE' implied 100% full numeric verification of all 228 items. The authoritative, contractually precise verdict is 'PASSED_WITH_DISCLOSURE_LIMITATIONS'."
+}

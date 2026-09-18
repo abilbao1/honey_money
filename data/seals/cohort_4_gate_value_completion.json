@@ -1,0 +1,61 @@
+{
+  "artifact_id": "cohort_4_gate_value_completion",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T12:00:00Z",
+  "severe_window_change_metric": {
+    "severe_window_change_count": 0,
+    "severe_window_change_denominator": 35,
+    "severe_window_change_rate": 0.0,
+    "threshold": 0.05,
+    "definition": "Proportion of entities with absolute score change |score_5p - score_4p| > 15.0 points.",
+    "observed_max_drift": 8.45,
+    "gate_status": "PASS"
+  },
+  "maximum_growth_scored_pearson_metric": {
+    "maximum_growth_scored_abs_pearson": 0.4623,
+    "maximum_growth_pair_abs": "incremental_cash_conversion_vs_positive_revenue_growth_persistence",
+    "maximum_growth_pairwise_N_abs": 25,
+    "maximum_growth_scored_positive_pearson": 0.3907,
+    "maximum_growth_pair_positive": "revenue_growth_vs_positive_revenue_growth_persistence",
+    "maximum_growth_pairwise_N_positive": 38,
+    "threshold": 0.8,
+    "gate_status": "PASS",
+    "all_scored_subcomponent_pairs": [
+      {
+        "pair": "revenue_growth_vs_gross_margin_trend",
+        "pairwise_N": 18,
+        "pearson_scored": 0.251,
+        "spearman_scored": 0.2788,
+        "orthogonal_status": "ORTHOGONAL_VERIFIED"
+      },
+      {
+        "pair": "revenue_growth_vs_incremental_cash_conversion",
+        "pairwise_N": 25,
+        "pearson_scored": -0.1951,
+        "spearman_scored": -0.1621,
+        "orthogonal_status": "ORTHOGONAL_VERIFIED"
+      },
+      {
+        "pair": "revenue_growth_vs_positive_revenue_growth_persistence",
+        "pairwise_N": 38,
+        "pearson_scored": 0.3907,
+        "spearman_scored": 0.409,
+        "orthogonal_status": "ORTHOGONAL_VERIFIED"
+      },
+      {
+        "pair": "gross_margin_trend_vs_incremental_cash_conversion",
+        "pairwise_N": 12,
+        "pearson_scored": -0.1381,
+        "spearman_scored": -0.3993,
+        "orthogonal_status": "ORTHOGONAL_VERIFIED"
+      },
+      {
+        "pair": "incremental_cash_conversion_vs_positive_revenue_growth_persistence",
+        "pairwise_N": 25,
+        "pearson_scored": -0.4623,
+        "spearman_scored": -0.4425,
+        "orthogonal_status": "CONTROLLED_DEPENDENCY"
+      }
+    ]
+  }
+}
