@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cohort_4_reproducibility",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T09:01:31.924634+00:00",
+  "status": "REPRODUCIBILITY_CONFIRMED",
+  "validation_id": "VAL-20260917-CONFIRMATORY-COHORT4-SHADOW4",
+  "sample_size": 40,
+  "pass_1_entities_count": 40,
+  "pass_2_entities_count": 40,
+  "max_admissible_residual": 0.0001,
+  "max_observed_residual": 0.0,
+  "categorical_discrepancies_count": 0,
+  "reproducibility_verdict": "PERFECT_CRYPTOGRAPHIC_REPRODUCIBILITY",
+  "comparison_summary": {
+    "all_entities_match_within_tolerance": true,
+    "zero_categorical_divergences": true,
+    "independent_instances_verified": true
+  }
+}

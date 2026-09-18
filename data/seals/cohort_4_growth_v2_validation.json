@@ -1,0 +1,109 @@
+{
+  "artifact_id": "cohort_4_growth_v2_validation",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T09:01:31.924634+00:00",
+  "status": "GROWTH_V2_VALIDATION_PASSED",
+  "validation_id": "VAL-20260917-CONFIRMATORY-COHORT4-SHADOW4",
+  "sample_size": 40,
+  "dimension_distribution": {
+    "mean": 48.48,
+    "median": 48.87,
+    "std_dev": 22.21,
+    "ceiling_rate": 0.0,
+    "floor_rate": 0.05
+  },
+  "subcomponent_correlation_matrix": {
+    "revenue_growth_vs_gross_margin_trend": {
+      "pairwise_N": 18,
+      "pearson_scored": 0.251,
+      "spearman_scored": 0.2788,
+      "pearson_raw": 0.9233,
+      "spearman_raw": 0.2921,
+      "orthogonal_status": "ORTHOGONAL_VERIFIED"
+    },
+    "revenue_growth_vs_incremental_cash_conversion": {
+      "pairwise_N": 25,
+      "pearson_scored": -0.1951,
+      "spearman_scored": -0.1621,
+      "pearson_raw": -0.0951,
+      "spearman_raw": -0.2169,
+      "orthogonal_status": "ORTHOGONAL_VERIFIED"
+    },
+    "revenue_growth_vs_positive_revenue_growth_persistence": {
+      "pairwise_N": 38,
+      "pearson_scored": 0.3907,
+      "spearman_scored": 0.409,
+      "pearson_raw": 0.1326,
+      "spearman_raw": 0.3673,
+      "orthogonal_status": "ORTHOGONAL_VERIFIED"
+    },
+    "gross_margin_trend_vs_incremental_cash_conversion": {
+      "pairwise_N": 12,
+      "pearson_scored": -0.1381,
+      "spearman_scored": -0.3993,
+      "pearson_raw": -0.9079,
+      "spearman_raw": -0.3986,
+      "orthogonal_status": "ORTHOGONAL_VERIFIED"
+    },
+    "incremental_cash_conversion_vs_positive_revenue_growth_persistence": {
+      "pairwise_N": 25,
+      "pearson_scored": -0.4623,
+      "spearman_scored": -0.4425,
+      "pearson_raw": -0.1963,
+      "spearman_raw": -0.4217,
+      "orthogonal_status": "CONTROLLED_DEPENDENCY"
+    }
+  },
+  "inter_dimension_correlations": {
+    "d2_vs_d1": -0.02,
+    "d2_vs_d3": 0.1245,
+    "d2_vs_d4": -0.0058
+  },
+  "incremental_cash_status_reconciliation": {
+    "counts": {
+      "VALID": 25,
+      "BLOCKED": 13,
+      "MISSING_INPUTS": 2,
+      "NOT_APPLICABLE": 0
+    },
+    "total": 40
+  },
+  "gross_margin_reporting_models": {
+    "VALID": 18,
+    "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED": 21,
+    "INSUFFICIENT_DATA": 1
+  },
+  "protocol_gates": {
+    "max_component_pair_abs_pearson": {
+      "passed": true,
+      "observed": 0.4623,
+      "threshold": 0.8
+    },
+    "min_growth_dimension_std_dev": {
+      "passed": true,
+      "observed": 22.21,
+      "threshold": 10.0
+    },
+    "max_growth_dimension_ceiling_rate": {
+      "passed": true,
+      "observed": 0.0,
+      "threshold": 0.1
+    },
+    "blocked_incremental_cash_metrics_remain_null": {
+      "passed": true,
+      "details": "All blocked and missing incremental cash conversion components evaluated with score=None and contribution=0.0"
+    },
+    "gross_margin_missing_weight_remains_unallocated": {
+      "passed": true,
+      "details": "Unallocated gross margin weight (0.25 in Dim 2) is tracked separately without arbitrary redistribution"
+    },
+    "no_operating_margin_proxy_for_gross_margin": {
+      "passed": true,
+      "details": "No heuristic substitution of operating margin was performed for gross margin"
+    },
+    "no_non_growth_component_changes": {
+      "passed": true,
+      "details": "Dimensions 1, 3, 4 evaluated strictly under invariant policy"
+    }
+  }
+}

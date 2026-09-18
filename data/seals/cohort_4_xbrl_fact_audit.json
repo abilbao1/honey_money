@@ -1,0 +1,2380 @@
+{
+  "artifact_id": "cohort_4_xbrl_fact_audit",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T09:01:31.924634+00:00",
+  "validation_id": "VAL-20260917-CONFIRMATORY-COHORT4-SHADOW4",
+  "seed": "SEED_20260917_SHADOW_4_XBRL_AUDIT",
+  "subsample_size": 12,
+  "primary_concepts_audited_count": 19,
+  "total_facts_evaluated": 228,
+  "total_primary_facts_verified": 207,
+  "audit_verdict": "PASSED_SUBSAMPLE",
+  "guard_evaluation": {
+    "zero_division_guard_verified": true,
+    "astronomical_growth_damping_verified": true,
+    "no_unhandled_exceptions": true
+  },
+  "audited_entities": [
+    {
+      "audit_rank": 1,
+      "ticker": "CSX",
+      "cik": "0000277948",
+      "legal_name": "CSX CORP",
+      "selection_hash_output": "006a632821b16ea7ad1f03bc57fccceb7edf474f90cd8a6ea0c1ea42d960be4f",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 14,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 2816000000,
+          "period_end": "2010-12-31",
+          "fiscal_year": 2010,
+          "form": "10-K",
+          "accession": "0001140361-11-010655",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "SINGLE_STEP_REPORTING_MODEL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 4521000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "value": 3769000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 880000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 4613000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 1298000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 1149000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 187000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 1958000000,
+          "period_end": "2022-12-31",
+          "fiscal_year": 2022,
+          "form": "10-K",
+          "accession": "0000277948-23-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 43682000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 3133000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 1860000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 54000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 2902000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000277948-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 2,
+      "ticker": "TH",
+      "cik": "0001712189",
+      "legal_name": "Target Hospitality Corp.",
+      "selection_hash_output": "04143ce3425306920b19cfefa3fa715d4cf54c1820af66da85761ea9de4d3620",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 19,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 320635000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 42659000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": -34747000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "value": -43203000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": -6126000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 74092000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 56200000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 2100000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 44393000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 22475000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "DeferredRevenueCurrent",
+          "value": 9282000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 4300000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 8348000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 178093000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0001558370-24-003101",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 530205000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 84043000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 99797242,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ShareBasedCompensation",
+          "value": 7552000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 15500000,
+          "period_end": "2025-01-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-026351",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 3,
+      "ticker": "CRSP",
+      "cik": "0001674416",
+      "legal_name": "CRISPR Therapeutics AG",
+      "selection_hash_output": "05431ec13f5dc20f50900cc4a0dd9539bcab987bedfa99e3f33ab7dcc94550d8",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 16,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 77016000,
+          "period_end": "2019-12-31",
+          "fiscal_year": 2019,
+          "form": "10-K",
+          "accession": "0001564590-20-004355",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "SINGLE_STEP_REPORTING_MODEL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": -664571000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "value": -348056000,
+          "period_end": "2020-12-31",
+          "fiscal_year": 2020,
+          "form": "10-K",
+          "accession": "0001564590-21-006074",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 3634000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": -345014000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 0,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 11138000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 89407000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ContractWithCustomerLiabilityCurrent",
+          "value": 15771000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PrepaidExpenseAndOtherAssetsCurrent",
+          "value": 9843000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 347559000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 2265243000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 149120000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 95894341,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 72499000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 914000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-048957",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 4,
+      "ticker": "VRMWW",
+      "cik": "0001580864",
+      "legal_name": "Vroom, Inc.",
+      "selection_hash_output": "10b1a7bc2c70e55a175aab41a361b7e1afb889b247b38b664ebb2d3e722d5df5",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 19,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "value": 893203000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 161947000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": -270227000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "value": -53752000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 294000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 75154000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 9139000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 163250000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 26762000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 52452000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ContractWithCustomerLiabilityCurrent",
+          "value": 14025000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PrepaidExpenseAndOtherAssetsCurrent",
+          "value": 50899000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 10384000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 454173000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 937385000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 856806000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0000950170-24-030760",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 5199641,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 3724000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 7061000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001193125-26-126253",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 5,
+      "ticker": "AMGN",
+      "cik": "0000318154",
+      "legal_name": "AMGEN INC",
+      "selection_hash_output": "12137b1a963398bc984f56c9f12e28ac9c7f5e655d7bc78f06290982bba33604",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 18,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 25424000000,
+          "period_end": "2020-12-31",
+          "fiscal_year": 2020,
+          "form": "10-K",
+          "accession": "0000318154-21-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 4737000000,
+          "period_end": "2020-12-31",
+          "fiscal_year": 2020,
+          "form": "10-K",
+          "accession": "0000318154-21-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 9080000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "value": 4609000000,
+          "period_end": "2024-12-31",
+          "fiscal_year": 2024,
+          "form": "10-K",
+          "accession": "0000318154-25-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 1265000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 9958000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 9570000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 6225000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 2367000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 18523000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 4133000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 9129000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 50005000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 90586000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 25489000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 538800000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 494000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 1858000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000318154-26-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 6,
+      "ticker": "PAYO",
+      "cik": "0001845815",
+      "legal_name": "Payoneer Global Inc.",
+      "selection_hash_output": "2598f8a3aeca38447b9133d35df0d63d299f662782872469010012f00698c860",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 15,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 1052774000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "SINGLE_STEP_REPORTING_MODEL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 124667000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "value": 1618000,
+          "period_end": "2022-12-31",
+          "fiscal_year": 2022,
+          "form": "10-K",
+          "accession": "0001558370-23-002357",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 42396000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 233489000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 10412000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 17428000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 90671000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 415537000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 18411000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0001558370-24-001998",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 8956589000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 8083720000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 348704315,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 73104000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 26874000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-020487",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 7,
+      "ticker": "NSIT",
+      "cik": "0000932696",
+      "legal_name": "INSIGHT ENTERPRISES INC",
+      "selection_hash_output": "2ccc90e019000ab92b8ff66300835268665f3ee89bf013d229293731a5103d01",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 18,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "value": 8247180000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 1761427000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 334923000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "value": 34534000,
+          "period_end": "2014-12-31",
+          "fiscal_year": 2014,
+          "form": "10-K",
+          "accession": "0001193125-15-056216",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 68472000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 303827000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 5516984000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 160648000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 850951000,
+          "period_end": "2013-12-31",
+          "fiscal_year": 2013,
+          "form": "10-K",
+          "accession": "0001193125-14-062744",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 615464000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "DeferredRevenueCurrent",
+          "value": 62300000,
+          "period_end": "2018-12-31",
+          "fiscal_year": 2018,
+          "form": "10-K",
+          "accession": "0001564590-19-003901",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 260990000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 358020000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 9087372000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 5104303000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 30996000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 7750000,
+          "period_end": "2014-12-31",
+          "fiscal_year": 2014,
+          "form": "10-K",
+          "accession": "0001193125-15-056216",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 24520000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000932696-26-000007",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 8,
+      "ticker": "PRIM",
+      "cik": "0001361538",
+      "legal_name": "Primoris Services Corp",
+      "selection_hash_output": "35d58607b0b760148e6d1981c1755f7622bc7a38657eef736963b3bcabae9caf",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 19,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "value": 1857700000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 175000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 411500000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "value": 384000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 109100000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 470400000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 112200000,
+          "period_end": "2023-12-31",
+          "fiscal_year": 2023,
+          "form": "10-K",
+          "accession": "0001558370-24-001719",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 40922000,
+          "period_end": "2017-12-31",
+          "fiscal_year": 2017,
+          "form": "10-K",
+          "accession": "0001558370-18-001107",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 744300000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 405400000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ContractWithCustomerLiabilityCurrent",
+          "value": 633600000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PrepaidExpenseAndOtherAssetsCurrent",
+          "value": 137800000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 535500000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 409000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 4407800000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 1848500000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 54045067,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 20600000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 129900000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001104659-26-018677",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 9,
+      "ticker": "BDC",
+      "cik": "0000913142",
+      "legal_name": "BELDEN INC.",
+      "selection_hash_output": "3918a2db923f6fb80617722ce3e3ce4e810d28a9f3806482286143d926ff99e2",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 18,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 2715194000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 1031172000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 315692000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "value": 266866000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 29344000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 354864000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 402345000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 361432000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 336067000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ContractWithCustomerLiabilityCurrent",
+          "value": 40207000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 94303000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 389887000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 1285666000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 3543621000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 697499000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 38947000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 30015000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 136172000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000913142-26-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 10,
+      "ticker": "GD",
+      "cik": "0000040533",
+      "legal_name": "GENERAL DYNAMICS CORP",
+      "selection_hash_output": "3c1b1373d80a73289c4b4c2fe05d0144d4585af5323dfe883f65227c0c3b9d69",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 52550000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "SINGLE_STEP_REPORTING_MODEL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 5356000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "value": 3738000000,
+          "period_end": "2020-12-31",
+          "fiscal_year": 2020,
+          "form": "10-K",
+          "accession": "0000040533-21-000010",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 893000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 5120000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 2406000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 9232000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 2678000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ContractWithCustomerLiabilityCurrent",
+          "value": 9824000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 1897000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 2333000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 7007000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 57249000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 16796000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 270389759,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 155000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 1161000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0000040533-26-000006",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 11,
+      "ticker": "CAI",
+      "cik": "0002019410",
+      "legal_name": "Caris Life Sciences, Inc.",
+      "selection_hash_output": "3ee1bea57fb793d47b4e32412e5239380b6f5b7e6e0af4ca2f7d8cd2dd3edd64",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "value": 812033000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "SINGLE_STEP_REPORTING_MODEL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 45113000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "value": -68088000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 0,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 83155000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsReceivableNetCurrent",
+          "value": 112140000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "inventory": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 39206000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccruedLiabilitiesCurrent",
+          "value": 87770000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "ContractWithCustomerLiabilityCurrent",
+          "value": 24492000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 2355000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 796274000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 378823000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 1125663000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 127145000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 282526097,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 70006000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 16260000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0002019410-26-000016",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 12,
+      "ticker": "DCH",
+      "cik": "0001062231",
+      "legal_name": "Dauch Corp",
+      "selection_hash_output": "400f2f76cfbddcbfff0a708e09983a3323633d5b2f8c164fc09c51072b9d4e6a",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "revenue_guard_status": "GUARD_ACTIVE_PREVENTS_ZERO_DIVISION",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Revenues",
+          "value": 5836700000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "GrossProfit",
+          "value": 704500000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OperatingIncomeLoss",
+          "value": 112300000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "value": -533000000,
+          "period_end": "2019-12-31",
+          "fiscal_year": 2019,
+          "form": "10-K",
+          "accession": "0001062231-20-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "IncomeTaxExpenseBenefit",
+          "value": 21200000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "NetCashProvidedByUsedInOperatingActivities",
+          "value": 411600000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "InventoryNet",
+          "value": 466400000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AccountsPayableCurrent",
+          "value": 718300000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "NOT_SEPARATELY_REPORTED",
+          "tag": null,
+          "value": null,
+          "reason": "NOT_SEPARATELY_DISCLOSED_OR_IMMATERIAL",
+          "mapping_status": "DISCLOSURE_MODEL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "DeferredRevenueCurrent",
+          "value": 38500000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "OtherAssetsCurrent",
+          "value": 136800000,
+          "period_end": "2019-12-31",
+          "fiscal_year": 2019,
+          "form": "10-K",
+          "accession": "0001062231-20-000009",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CashAndCashEquivalentsAtCarryingValue",
+          "value": 708900000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LongTermDebtNoncurrent",
+          "value": 4082600000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "Assets",
+          "value": 6670200000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "LiabilitiesCurrent",
+          "value": 1234000000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "CommonStockSharesOutstanding",
+          "value": 118700000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "AllocatedShareBasedCompensationExpense",
+          "value": 1400000,
+          "period_end": "2014-12-31",
+          "fiscal_year": 2016,
+          "form": "10-K",
+          "accession": "0001062231-17-000014",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "value": 256500000,
+          "period_end": "2025-12-31",
+          "fiscal_year": 2025,
+          "form": "10-K",
+          "accession": "0001062231-26-000020",
+          "mapping_status": "EXACT_CANONICAL_MATCH"
+        }
+      }
+    }
+  ]
+}

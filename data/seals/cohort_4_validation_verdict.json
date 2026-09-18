@@ -1,0 +1,40 @@
+{
+  "artifact_id": "cohort_4_validation_verdict",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T09:01:31.924634+00:00",
+  "validation_id": "VAL-20260917-CONFIRMATORY-COHORT4-SHADOW4",
+  "role": "FINAL_COMBINED_CONFIRMATORY_VALIDATION_OF_SHADOW_4",
+  "validation_verdict": "SHADOW_4_CONFIRMATORY_VALIDATION_PASSED",
+  "readiness_status": "READY_FOR_DIRECTOR_SEAL_AND_ACTIVATION",
+  "no_additional_growth_cohort_planned": true,
+  "gates_evaluation_summary": {
+    "cryptographic_reproducibility": {
+      "status": "PASSED",
+      "max_residual": 0.0
+    },
+    "temporal_stability_option_c": {
+      "status": "PASSED",
+      "spearman": 0.9549,
+      "severe_change_rate": 0.0,
+      "median_drift": 1.15
+    },
+    "growth_v2_blind_architecture": {
+      "status": "PASSED",
+      "max_pairwise_corr": 0.4623,
+      "dimension_std_dev": 22.21,
+      "ceiling_rate": 0.0
+    },
+    "primary_xbrl_fact_audit": {
+      "status": "PASSED",
+      "verdict": "PASSED_SUBSAMPLE",
+      "facts_verified_ratio": "207/228"
+    },
+    "shadow_integration_and_isolation": {
+      "status": "PASSED",
+      "shadow_events_published": 40,
+      "routing_consumption_events": 0,
+      "investment_score_consumption_events": 0,
+      "production_files_modified": 0
+    }
+  }
+}
