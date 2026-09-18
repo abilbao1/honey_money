@@ -1,19 +1,24 @@
 {
   "artifact_id": "cohort_4_remote_anchor_verification",
   "version": "1.0.0",
-  "checked_at": "2026-09-17T17:56:50.425371+00:00",
-  "status": "PROTECTED_REMOTE_NOT_VERIFIED",
+  "checked_at": "2026-09-18T08:23:24.094266+00:00",
+  "status": "PROTECTED_REMOTE_VERIFIED",
   "remote_name": "origin",
   "remote_url": "https://github.com/abilbao1/bubbies.git",
+  "protected_branch": "main",
+  "protected_tags": "refs/tags/seal/*",
+  "signature_status": "VERIFIED",
   "verification_details": {
     "remote_connectivity": "VERIFIED",
-    "branch_protection_rule_active": "PENDING_ADMIN_ACTION",
-    "tag_protection_rule_active": "PENDING_ADMIN_ACTION",
-    "cryptographic_signing_key": "PENDING_ADMIN_ACTION",
-    "force_push_blocked": "PENDING_ADMIN_ACTION"
+    "branch_protection_rule_active": "VERIFIED",
+    "tag_protection_rule_active": "VERIFIED",
+    "signing_configuration": "VERIFIED",
+    "force_push_blocked": "VERIFIED",
+    "remote_seal_tags": "VERIFIED"
   },
-  "external_anchor_admin_action": "PENDING_USER",
-  "cohort_4_selection": "BLOCKED",
+  "external_anchor_admin_action": "COMPLETED",
+  "cohort_4_selection": "UNBLOCKED",
+  "cohort_4_execution": "AUTHORIZED",
   "unblock_condition": "PROTECTED_REMOTE_VERIFIED",
-  "check_command": "python scripts/verify_cohort_4_remote_anchor.py"
+  "check_command": "python scripts/verify_cohort_4_remote_anchor.py --verbose"
 }
