@@ -1,0 +1,96 @@
+{
+  "contract_id": "fast_activation_state_machine_contract",
+  "version": "1.0.0",
+  "status": "APPROVED_SPECIFICATION_DESIGN_ONLY",
+  "production_activation_authorized": false,
+  "current_operational_state": "SHADOW_ONLY",
+  "defined_states": [
+    {
+      "state": "SHADOW_ONLY",
+      "description": "Scoring runs entirely in shadow store; all downstream consumers blocked; actionable=False.",
+      "is_active": true
+    },
+    {
+      "state": "CANARY_ELIGIBLE",
+      "description": "Confirmatory validation passed; criteria for canary deployment certified.",
+      "is_active": false
+    },
+    {
+      "state": "CANARY_ACTIVE",
+      "description": "Traffic incrementally routed to Shadow.4 with real-time parity monitoring against v1.",
+      "is_active": false
+    },
+    {
+      "state": "PRODUCTION_ELIGIBLE",
+      "description": "Canary monitoring completed with zero anomalies; certified for production cutover.",
+      "is_active": false
+    },
+    {
+      "state": "PRODUCTION_ACTIVE",
+      "description": "Production routing fully enabled; FAST v2 scores consumed downstream.",
+      "is_active": false
+    },
+    {
+      "state": "SUSPENDED",
+      "description": "Anomalies or telemetry triggers paused active scoring; investigations underway.",
+      "is_active": false
+    },
+    {
+      "state": "ROLLED_BACK",
+      "description": "Rollback invoked; all traffic pointed cleanly back to FAST v1 fallback.",
+      "is_active": false
+    }
+  ],
+  "coverage_decision_state_hooks": {
+    "status": "NUMERIC_THRESHOLDS_UNDEFINED_PENDING_ACTIVATION_POLICY",
+    "hooks": [
+      {
+        "hook_name": "HIGH_COVERAGE_DECISIVE",
+        "description": "Score is authoritative for primary investment and ranking decisions.",
+        "threshold_insertion_point": "coverage_vector.overall_coverage >= T_HIGH"
+      },
+      {
+        "hook_name": "MODERATE_COVERAGE_QUALIFIED",
+        "description": "Score is valid but emitted with reporting model qualification flags.",
+        "threshold_insertion_point": "T_LOW <= coverage_vector.overall_coverage < T_HIGH"
+      },
+      {
+        "hook_name": "LOW_COVERAGE_BLOCKED",
+        "description": "Score is blocked from downstream consumption due to insufficient data.",
+        "threshold_insertion_point": "coverage_vector.overall_coverage < T_LOW"
+      }
+    ]
+  },
+  "warning_severity_levels": [
+    {
+      "level": "INFO",
+      "action": "Logged in audit trail; score remains fully actionable."
+    },
+    {
+      "level": "MODERATE_WARNING",
+      "action": "Flagged in payload; qualified in reporting."
+    },
+    {
+      "level": "CRITICAL_BLOCKING",
+      "action": "Sets score to null; blocks consumer routing."
+    }
+  ],
+  "unsupported_entity_handling": {
+    "non_gaap_taxonomy": "Emit TAXONOMY_UNSUPPORTED warning; block automated scoring.",
+    "foreign_private_issuer_6k": "Require explicit 20-F annual reconciliation.",
+    "structural_omissions": "Track unallocated weights without heuristic proxy substitution."
+  },
+  "audit_logging_contract": {
+    "storage": "write_only_tamper_evident_event_log",
+    "format": "JSONL_APPEND_ONLY",
+    "fields": [
+      "event_id",
+      "timestamp_utc",
+      "from_state",
+      "to_state",
+      "trigger",
+      "operator_id",
+      "policy_hash"
+    ]
+  }
+}

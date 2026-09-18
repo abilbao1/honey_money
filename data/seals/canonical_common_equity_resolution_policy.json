@@ -1,0 +1,57 @@
+{
+  "artifact_id": "canonical_common_equity_resolution_policy",
+  "version": "2.0.0-canonical",
+  "policy_status": "APPROVED_FROZEN",
+  "effective_date": "2026-09-18",
+  "architecture": {
+    "level_1": "CIK identifies the legal issuer entity.",
+    "level_2": "Canonical supported security identifies the eligible common-equity class."
+  },
+  "prohibitions": [
+    "cik_to_ent[c_pad] = ent (overwriting earlier security with last encountered security)",
+    "Inheriting common-equity eligibility simply by sharing a CIK with an issuer",
+    "Retrospective substitution of securities in executed cohorts",
+    "Selection of non-common equity as issuer representative"
+  ],
+  "eligibility_hierarchy": [
+    {
+      "precedence": 1,
+      "rule": "Active common equity at cutoff date."
+    },
+    {
+      "precedence": 2,
+      "rule": "Primary listed common-equity class (major exchange listed over secondary/OTC dual listings)."
+    },
+    {
+      "precedence": 3,
+      "rule": "Security with filing and market-data ticker resolvable."
+    },
+    {
+      "precedence": 4,
+      "rule": "Supported exchange or explicitly supported OTC common equity."
+    },
+    {
+      "precedence": 5,
+      "rule": "Deterministic share-class precedence (Class A or base ticker without secondary share class suffix)."
+    }
+  ],
+  "mandatory_exclusions": [
+    "EQUITY_WARRANT",
+    "UNIT",
+    "RIGHT",
+    "PREFERRED_STOCK",
+    "CONVERTIBLE_SECURITY",
+    "DEBT_SECURITY",
+    "OPTION",
+    "DERIVATIVE",
+    "FUND_SHARE",
+    "HISTORICAL_INACTIVE_SECURITY",
+    "UNRESOLVED_SHARE_CLASS"
+  ],
+  "multi_class_resolution_rules": {
+    "single_common_equity": "If exactly one active supported common-equity class exists, select it as primary.",
+    "multiple_common_equity": "If multiple active supported common-equity classes exist, choose primary class via frozen deterministic precedence (shortest ticker length, alphabetical tie-break).",
+    "ambiguous_common_equity": "If no deterministic primary class can be established, exclude CIK as AMBIGUOUS_COMMON_EQUITY_CLASS."
+  },
+  "sampling_invariance": "Cohorts remain sampled strictly by CIK. Ticker is a canonically resolved property of the CIK, not the sampling unit."
+}

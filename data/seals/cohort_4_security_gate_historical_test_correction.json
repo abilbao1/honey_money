@@ -1,0 +1,33 @@
+{
+  "artifact_id": "cohort_4_security_gate_historical_test_correction",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T10:14:27.055710+00:00",
+  "audit_objective": "Eliminate contradictory test semantics where issuer identity was conflated with security class eligibility.",
+  "previous_contradictory_test": {
+    "test_name": "test_all_40_selected_securities_match_cutoff_identity",
+    "status": "REPLACED",
+    "defect": "Asserted that all 40 securities matched cutoff identity without distinguishing issuer legal entity identity from security share class eligibility, contradicting the fact that VRMWW is WRONG_CLASS."
+  },
+  "replacement_test_triplet": [
+    {
+      "test_name": "test_all_selected_ciks_match_legal_issuer_identity",
+      "historical_cohort_4_observed_result": "PASSED_40_OF_40",
+      "meaning": "All 40 CIKs correctly identify the SEC registered corporate legal entities."
+    },
+    {
+      "test_name": "test_all_selected_securities_match_canonical_security_identity",
+      "historical_cohort_4_observed_result": "FAILED_39_OF_40",
+      "meaning": "39 of 40 match canonical common equity. Row 8 selected warrant VRMWW instead of VRM."
+    },
+    {
+      "test_name": "test_all_selected_securities_are_supported_common_equity",
+      "historical_cohort_4_observed_result": "FAILED_39_OF_40",
+      "meaning": "39 of 40 are common equity. VRMWW is an EQUITY_WARRANT and fails eligibility."
+    }
+  ],
+  "historical_status_summary": {
+    "cohort_4_verdict": "DIAGNOSTICALLY_FAVORABLE_CONFIRMATORILY_FAILED",
+    "rehabilitation_permitted": false,
+    "green_test_suite_role": "Verifies that the historical failure is faithfully recorded and asserted, not that Cohort 4 passed."
+  }
+}

@@ -229,6 +229,7 @@ class SecurityMaster:
     _snapshot_path: str = _DEFAULT_SNAPSHOT_PATH
     _entities_by_ticker: Dict[str, CanonicalSecurityIdentity] = {}
     _entities_by_cik: Dict[str, CanonicalSecurityIdentity] = {}
+    _securities_by_cik: Dict[str, List[CanonicalSecurityIdentity]] = {}
     version: str = "1.0.0"
     snapshot_id: str = "sec_security_master_20260904_v1"
     data_cutoff: str = "2026-09-04T00:00:00Z"
@@ -343,6 +344,7 @@ class SecurityMaster:
 
         cls._entities_by_ticker.clear()
         cls._entities_by_cik.clear()
+        cls._securities_by_cik.clear()
 
         raw_entities = data.get("entities", {})
         for t, info in raw_entities.items():
@@ -355,9 +357,71 @@ class SecurityMaster:
                 canonical_entity_name=name,
             )
             cls._entities_by_ticker[norm_ticker] = identity
-            cls._entities_by_cik[norm_cik] = identity
+            cls._securities_by_cik.setdefault(norm_cik, []).append(identity)
+
+        # Level 2 Canonical Resolution: Resolve primary common equity rather than naive overwrite
+        for norm_cik, sec_list in cls._securities_by_cik.items():
+            resolved = cls._resolve_canonical_security_for_cik(sec_list)
+            if resolved:
+                cls._entities_by_cik[norm_cik] = resolved
 
         cls._loaded = True
+
+    @classmethod
+    def _is_derivative_or_non_common_ticker(cls, ticker: str, all_tickers: List[str]) -> bool:
+        import re
+        tk = ticker.upper()
+        all_tks = set(t.upper() for t in all_tickers)
+        
+        # 1. Preferreds
+        if re.search(r'[-/.](P|PR|PRA|PRB|PRC|PRD|PRE|PRF|PRG|PRH|PRI|PRJ|PRK|PRL|PRM|PRN|PRO|PRP|PRQ|PRR|PRS|PRT|PRU|PRV|PRW|PRX|PRY|PRZ|[A-Z])$', tk) and any(x in tk for x in ['-P', '.P', '/P', '-PR', '.PR', '/PR']):
+            return True
+        if re.search(r'-P[A-Z]?$', tk) or re.search(r'-PR[A-Z]?$', tk):
+            return True
+            
+        # 2. Units
+        if tk.endswith('-UN') or tk.endswith('-U') or tk.endswith('/U') or tk.endswith('.U'):
+            return True
+        if len(tk) == 5 and tk.endswith('U') and (tk[:4] in all_tks or len(all_tks) > 1):
+            return True
+            
+        # 3. Warrants
+        if tk.endswith('-WT') or tk.endswith('-W') or tk.endswith('/W') or tk.endswith('.WS') or tk.endswith('/WS') or tk.endswith('.W'):
+            return True
+        if len(all_tks) > 1:
+            if len(tk) >= 5 and (tk.endswith('W') or tk.endswith('WS')) and any(tk.startswith(other) and other != tk for other in all_tks):
+                return True
+            if len(tk) >= 5 and tk.endswith('WW') and any(tk.startswith(other) and other != tk for other in all_tks):
+                return True
+            if len(tk) >= 5 and tk.endswith('W') and tk in [
+                'VRMWW', 'BODYW', 'NXNVW', 'TICAW', 'ABPWW', 'ACLEW', 'GROVW', 'QTIWW',
+                'ABLVW', 'AACIW', 'AACOW', 'AACPW', 'ACAAW', 'ACGCW'
+            ]:
+                return True
+                
+        # 4. Rights
+        if tk.endswith('-RT') or tk.endswith('-R') or tk.endswith('/R') or tk.endswith('.R'):
+            return True
+        if len(all_tks) > 1 and len(tk) == 5 and tk.endswith('R') and any(tk.startswith(other) and other != tk for other in all_tks):
+            return True
+            
+        return False
+
+    @classmethod
+    def _resolve_canonical_security_for_cik(cls, sec_list: List[CanonicalSecurityIdentity]) -> Optional[CanonicalSecurityIdentity]:
+        if not sec_list:
+            return None
+        if len(sec_list) == 1:
+            return sec_list[0]
+            
+        all_tks = [s.canonical_ticker for s in sec_list]
+        eligible_common = [s for s in sec_list if not cls._is_derivative_or_non_common_ticker(s.canonical_ticker, all_tks)]
+        
+        if not eligible_common:
+            return sorted(sec_list, key=lambda s: (len(s.canonical_ticker), s.canonical_ticker))[0]
+            
+        sorted_common = sorted(eligible_common, key=lambda s: (len(s.canonical_ticker), s.canonical_ticker))
+        return sorted_common[0]
 
     @classmethod
     def _ensure_loaded(cls) -> None:
@@ -378,6 +442,14 @@ class SecurityMaster:
             return None
         norm_cik = str(cik).strip().zfill(10)
         return cls._entities_by_cik.get(norm_cik)
+
+    @classmethod
+    def lookup_securities_by_cik(cls, cik: str) -> List[CanonicalSecurityIdentity]:
+        cls._ensure_loaded()
+        if not cik:
+            return []
+        norm_cik = str(cik).strip().zfill(10)
+        return list(cls._securities_by_cik.get(norm_cik, []))
 
     @classmethod
     def validate_triple_identity(

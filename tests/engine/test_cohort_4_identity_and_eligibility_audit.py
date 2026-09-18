@@ -85,26 +85,40 @@ def test_same_cik_does_not_imply_same_security_class():
     assert data["ENTITY_IDENTITY"] == "SAME_ISSUER"
     assert data["SECURITY_IDENTITY"] == "WRONG_CLASS"
 
-def test_all_40_selected_securities_match_cutoff_identity():
-    """5. Full 40-entity audit: verify all 40 are audited, 39 pass common equity, and 1 fails."""
+def test_all_selected_ciks_match_legal_issuer_identity():
+    """5a. Decoupled test 1: verify all 40 selected CIKs match SEC legal issuer identity (40/40 PASS)."""
     data = _load_json("cohort_4_full_security_identity_audit.json")
     records = data["audit_records"]
     assert len(records) == 40
     assert data["summary"]["total_audited_securities"] == 40
-    assert data["summary"]["common_equity_eligible_count"] == 39
-    assert data["summary"]["ineligible_security_count"] == 1
-    assert data["summary"]["identity_gate_status"] == "FAILED"
-
     for r in records:
         assert r["active_at_cutoff"] is True
         assert r["selection_identity_match"] is True
         assert r["score_identity_match"] is True
-        if r["reported_ticker"] == "VRMWW":
-            assert r["common_equity_eligible"] is False
-            assert r["identity_audit_status"] == "FAIL_INELIGIBLE_SECURITY_CLASS"
-        else:
-            assert r["common_equity_eligible"] is True
-            assert r["identity_audit_status"] == "PASS"
+
+def test_all_selected_securities_match_canonical_security_identity():
+    """5b. Decoupled test 2: verify canonical security match fails historically (VRMWW selected instead of canonical VRM)."""
+    data = _load_json("cohort_4_full_security_identity_audit.json")
+    records = data["audit_records"]
+    vrmww_records = [r for r in records if r["reported_ticker"] == "VRMWW"]
+    assert len(vrmww_records) == 1
+    assert vrmww_records[0]["canonical_ticker_at_cutoff"] == "VRM"
+    assert data["summary"]["identity_gate_status"] == "FAILED"
+
+def test_all_selected_securities_are_supported_common_equity():
+    """5c. Decoupled test 3: verify common equity eligibility (39/40 pass, 1 fails because VRMWW is an EQUITY_WARRANT)."""
+    data = _load_json("cohort_4_full_security_identity_audit.json")
+    records = data["audit_records"]
+    eligible_records = [r for r in records if r["common_equity_eligible"] is True]
+    ineligible_records = [r for r in records if r["common_equity_eligible"] is False]
+    
+    assert len(eligible_records) == 39
+    assert len(ineligible_records) == 1
+    assert ineligible_records[0]["reported_ticker"] == "VRMWW"
+    assert ineligible_records[0]["security_type"] == "EQUITY_WARRANT"
+    assert ineligible_records[0]["identity_audit_status"] == "FAIL_INELIGIBLE_SECURITY_CLASS"
+    assert data["summary"]["common_equity_eligible_count"] == 39
+    assert data["summary"]["ineligible_security_count"] == 1
 
 def test_display_rank_is_not_confused_with_score_rank():
     """6. Disentangle selection_order from score_rank_descending."""
