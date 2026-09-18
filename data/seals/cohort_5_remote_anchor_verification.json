@@ -1,0 +1,24 @@
+{
+  "artifact_id": "cohort_5_remote_anchor_verification",
+  "check_command": "python scripts/verify_cohort_5_remote_anchor.py --verbose",
+  "checked_at": "2026-09-18T10:54:18.880892+00:00",
+  "cohort_5_execution": "AUTHORIZED",
+  "cohort_5_selection": "UNBLOCKED",
+  "external_anchor_admin_action": "COMPLETED",
+  "protected_branch": "main",
+  "protected_tags": "refs/tags/seal/*",
+  "remote_name": "origin",
+  "remote_url": "https://github.com/abilbao1/bubbies.git",
+  "signature_status": "VERIFIED",
+  "status": "PROTECTED_REMOTE_VERIFIED",
+  "unblock_condition": "PROTECTED_REMOTE_VERIFIED",
+  "verification_details": {
+    "branch_protection_rule_active": "VERIFIED",
+    "force_push_blocked": "VERIFIED",
+    "remote_connectivity": "VERIFIED",
+    "remote_seal_tags": "VERIFIED",
+    "signing_configuration": "VERIFIED",
+    "tag_protection_rule_active": "VERIFIED"
+  },
+  "version": "1.0.0"
+}
