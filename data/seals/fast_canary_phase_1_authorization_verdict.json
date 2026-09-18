@@ -1,0 +1,25 @@
+{
+  "artifact_id": "fast_canary_phase_1_authorization_verdict",
+  "version": "1.0.0",
+  "evaluated_at": "2026-09-18T14:18:26.460780+00:00",
+  "criteria_evaluation": {
+    "all_cohort_5_payloads_correct_schema": true,
+    "coverage_partitions_reconcile": true,
+    "no_silent_defaults_used": true,
+    "simulation_inputs_match_persisted_shadow": true,
+    "critical_gate_failures_zero": true,
+    "system_critical_warnings_zero": true,
+    "valid_high_entities_exist": true
+  },
+  "all_criteria_satisfied": true,
+  "canary_authorization_verdict": {
+    "CANARY_PHASE_1": "AUTHORIZED",
+    "CANARY_TRAFFIC": "5%",
+    "AUTHORIZED_CONSUMER": "TECHNICAL_COMPARISON_CONSUMER",
+    "MINIMUM_SCHEDULED_RUNS": 2,
+    "DEEP_RESEARCH_ROUTING": "BLOCKED",
+    "INVESTMENT_SCORE": "BLOCKED",
+    "PORTFOLIO_OPTIMIZER": "BLOCKED",
+    "PRODUCTION_RANKING": "BLOCKED"
+  }
+}

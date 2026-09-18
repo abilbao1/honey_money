@@ -1,0 +1,26 @@
+{
+  "artifact_id": "fast_activation_warning_count_reconciliation",
+  "version": "1.0.0",
+  "evaluated_at": "2026-09-18T14:18:26.460745+00:00",
+  "total_evaluated_entities": 126,
+  "warning_summary": {
+    "total_warning_events": 124,
+    "entities_with_at_least_one_warning": 81,
+    "entities_with_multiple_warnings": 43,
+    "entities_with_zero_warnings": 45
+  },
+  "warning_count_by_severity": {
+    "REVIEW": 97,
+    "BLOCKING": 27
+  },
+  "warning_count_by_code": {
+    "REPORTING_MODEL_LIMITATION": 43,
+    "COVERAGE_TIER_LIMITED": 54,
+    "COVERAGE_BELOW_T_LOW": 27
+  },
+  "reconciliation_mathematics": {
+    "sum_of_codes_equals_total_events": true,
+    "sum_of_severities_equals_total_events": true,
+    "distinct_entity_accounting_guaranteed": true
+  }
+}
