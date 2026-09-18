@@ -1,0 +1,2004 @@
+{
+  "artifact_id": "cohort_5_xbrl_fact_audit",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T10:58:25.664541+00:00",
+  "validation_id": "VAL-20260918-CONFIRMATORY-COHORT5-SHADOW4",
+  "seed": "SEED_20260918_SHADOW_4_XBRL_AUDIT_COHORT_5",
+  "subsample_size": 12,
+  "primary_concepts_audited_count": 19,
+  "total_facts_evaluated": 228,
+  "total_primary_facts_verified": 201,
+  "total_structural_omissions": 27,
+  "numeric_comparison_coverage": 0.8816,
+  "value_match_rate_among_compared": 1.0,
+  "unresolved_discrepancies_count": 0,
+  "material_mismatches_count": 0,
+  "audit_verdict": "PASSED_WITH_DISCLOSURE_LIMITATIONS",
+  "guard_evaluation": {
+    "zero_division_guard_verified": true,
+    "astronomical_growth_damping_verified": true,
+    "no_unhandled_exceptions": true
+  },
+  "audited_entities": [
+    {
+      "audit_rank": 1,
+      "ticker": "WMT",
+      "cik": "0000104169",
+      "legal_name": "Walmart Inc.",
+      "selection_hash_output": "0542d2d537804b079d050dbfec46aec8b178947fdca336d07ef9c9c44931159f",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "structural_omissions_count": 2,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 648125000000,
+          "extracted_value": 373821000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 27012000000,
+          "extracted_value": 21952000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": 11460000000,
+          "extracted_value": 20158000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 5578000000,
+          "extracted_value": 5578000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 35726000000,
+          "extracted_value": 20642000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNet",
+          "xbrl_fact_value": 4400000000,
+          "extracted_value": 4400000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 56435000000,
+          "extracted_value": 56435000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 58666000000,
+          "extracted_value": 58666000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 29345000000,
+          "extracted_value": 29345000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PrepaidExpenseAndOtherAssetsCurrent",
+          "xbrl_fact_value": 4011000000,
+          "extracted_value": 4011000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 9037000000,
+          "extracted_value": 2600000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 33401000000,
+          "extracted_value": 33401000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 252399000000,
+          "extracted_value": 163429000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 96584000000,
+          "extracted_value": 96584000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 3516000000,
+          "extracted_value": 3516000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 2093000000,
+          "extracted_value": 2093000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 20606000000,
+          "extracted_value": 14937000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 2,
+      "ticker": "SCCO",
+      "cik": "0001001838",
+      "legal_name": "SOUTHERN COPPER CORP/",
+      "selection_hash_output": "07e7d6f91cbe607a595dd841c1ecb2e524c0a114f0c90926145f67a89d226abf",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 16,
+      "structural_omissions_count": 3,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 5045900000,
+          "extracted_value": 3734300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:GrossProfit",
+          "xbrl_fact_value": 802600000,
+          "extracted_value": 2738900000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 4192300000,
+          "extracted_value": 3497352000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": 3955800000,
+          "extracted_value": 3411860000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 1518900000,
+          "extracted_value": 1518900000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 3573100000,
+          "extracted_value": 963178000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 1189600000,
+          "extracted_value": 1189600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 1048900000,
+          "extracted_value": 1048900000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 615200000,
+          "extracted_value": 615200000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 31700000,
+          "extracted_value": 31700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 3258100000,
+          "extracted_value": 3258100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 5758500000,
+          "extracted_value": 5758500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 16725300000,
+          "extracted_value": 5764324000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 2248100000,
+          "extracted_value": 2248100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding",
+          "xbrl_fact_value": 795300000,
+          "extracted_value": 795300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 1008600000,
+          "extracted_value": 315741000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 3,
+      "ticker": "CNR",
+      "cik": "0001710366",
+      "legal_name": "Core Natural Resources, Inc.",
+      "selection_hash_output": "08e669b80b41305be8b3b4e3cab5733efd33c1c459484e20dce7fe065eba75e6",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 18,
+      "structural_omissions_count": 1,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 2101937000,
+          "extracted_value": 1421720000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 803336000,
+          "extracted_value": 803336000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "xbrl_fact_value": 777872000,
+          "extracted_value": 187613000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 121980000,
+          "extracted_value": 121980000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 857949000,
+          "extracted_value": 291693000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 136750000,
+          "extracted_value": 136750000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 96201000,
+          "extracted_value": 96201000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 143635000,
+          "extracted_value": 143635000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 262184000,
+          "extracted_value": 262184000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:DeferredRevenueCurrent",
+          "xbrl_fact_value": 6807000,
+          "extracted_value": 6807000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 66874000,
+          "extracted_value": 66874000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 408240000,
+          "extracted_value": 408240000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 79524000,
+          "extracted_value": 79524000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 2675003000,
+          "extracted_value": 2867733000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 518684000,
+          "extracted_value": 518684000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 34746904,
+          "extracted_value": 34746904,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 16212000,
+          "extracted_value": 16212000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 167791000,
+          "extracted_value": 143053000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 4,
+      "ticker": "DK",
+      "cik": "0001694426",
+      "legal_name": "Delek US Holdings, Inc.",
+      "selection_hash_output": "0cc4e39bb5e2e9cb8242517f92c3d3e87926995129422de1675e9b2367a9eb55",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 16,
+      "structural_omissions_count": 3,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 7267100000,
+          "extracted_value": 4782000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 244700000,
+          "extracted_value": 68700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "xbrl_fact_value": 16600000,
+          "extracted_value": 38100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": -3000000,
+          "extracted_value": -3000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 1013600000,
+          "extracted_value": 144000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 617600000,
+          "extracted_value": 617600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 893200000,
+          "extracted_value": 893200000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 1813800000,
+          "extracted_value": 1813800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 85500000,
+          "extracted_value": 85500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 735600000,
+          "extracted_value": 735600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 2755700000,
+          "extracted_value": 2755700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 6665800000,
+          "extracted_value": 2979800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 2516000000,
+          "extracted_value": 2516000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 67150352,
+          "extracted_value": 67150352,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:ShareBasedCompensation",
+          "xbrl_fact_value": 27500000,
+          "extracted_value": 27500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 392500000,
+          "extracted_value": 187700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 5,
+      "ticker": "LION",
+      "cik": "0002052959",
+      "legal_name": "Lionsgate Studios Corp.",
+      "selection_hash_output": "0ef49660c5bf1fdc58a8d4fe633b0280bd84f531ee4f478c828d6f30202c6bc1",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "structural_omissions_count": 2,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+          "xbrl_fact_value": 2450200000,
+          "extracted_value": 3083800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": -14500000,
+          "extracted_value": 139600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "xbrl_fact_value": -239500000,
+          "extracted_value": 5400000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 21700000,
+          "extracted_value": 21700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 396800000,
+          "extracted_value": 234100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 585600000,
+          "extracted_value": 585600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 256500000,
+          "extracted_value": 256500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 228800000,
+          "extracted_value": 228800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:ContractWithCustomerLiabilityCurrent",
+          "xbrl_fact_value": 201700000,
+          "extracted_value": 201700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 362100000,
+          "extracted_value": 362100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 212500000,
+          "extracted_value": 212500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 1838900000,
+          "extracted_value": 1838900000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 6822100000,
+          "extracted_value": 5103000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 3467300000,
+          "extracted_value": 3467300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 288681224,
+          "extracted_value": 288681224,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 62200000,
+          "extracted_value": 62200000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 9900000,
+          "extracted_value": 6500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 6,
+      "ticker": "ADUS",
+      "cik": "0001468328",
+      "legal_name": "Addus HomeCare Corp",
+      "selection_hash_output": "1366df010f9584301405a149e1107193c80123fa2d8c2065c705df44d31549d5",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 18,
+      "structural_omissions_count": 1,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+          "xbrl_fact_value": 1058651000,
+          "extracted_value": 400929000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:GrossProfit",
+          "xbrl_fact_value": 339876000,
+          "extracted_value": 76612000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 90956000,
+          "extracted_value": 11775000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": 20403000,
+          "extracted_value": 33170000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 18810000,
+          "extracted_value": 18810000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 112247000,
+          "extracted_value": 15405000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 122880000,
+          "extracted_value": 122880000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 27176000,
+          "extracted_value": 27176000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 28959000,
+          "extracted_value": 28959000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:DeferredRevenueCurrent",
+          "xbrl_fact_value": 2148000,
+          "extracted_value": 2148000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 7829000,
+          "extracted_value": 7829000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 64791000,
+          "extracted_value": 98911000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 218443000,
+          "extracted_value": 218443000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 1412634000,
+          "extracted_value": 166924000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 155871000,
+          "extracted_value": 155871000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 18148000,
+          "extracted_value": 18148000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 6000000,
+          "extracted_value": 6000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 9454000,
+          "extracted_value": 671000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 7,
+      "ticker": "PXLW",
+      "cik": "0001040161",
+      "legal_name": "PIXELWORKS, INC",
+      "selection_hash_output": "13e2857bbfa657701287536e838f0b2099e95f3a8bbf9e7db168af2b5d221588",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "structural_omissions_count": 2,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 690000,
+          "extracted_value": 69529000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:GrossProfit",
+          "xbrl_fact_value": 561000,
+          "extracted_value": 27295000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": -12964000,
+          "extracted_value": -6760000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": 541000,
+          "extracted_value": 5578000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 44000,
+          "extracted_value": 44000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": -19807000,
+          "extracted_value": 1986000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 10047000,
+          "extracted_value": 10047000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 3968000,
+          "extracted_value": 3968000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 260000,
+          "extracted_value": 260000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 2009000,
+          "extracted_value": 2009000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PrepaidExpenseAndOtherAssetsCurrent",
+          "xbrl_fact_value": 600000,
+          "extracted_value": 600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 5482000,
+          "extracted_value": 5482000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 64099000,
+          "extracted_value": 52414000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 8346000,
+          "extracted_value": 8346000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 4977228,
+          "extracted_value": 4977228,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:ShareBasedCompensation",
+          "xbrl_fact_value": 3958000,
+          "extracted_value": 3958000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 3760000,
+          "extracted_value": 1481000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 8,
+      "ticker": "QCOM",
+      "cik": "0000804328",
+      "legal_name": "QUALCOMM INC/DE",
+      "selection_hash_output": "2515ee6b9db70da4fbc496f6558272d21b1987e43c38ace963608c04af9dd985",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "structural_omissions_count": 2,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 35820000000,
+          "extracted_value": 8871000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 7788000000,
+          "extracted_value": 2883000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "xbrl_fact_value": 7443000000,
+          "extracted_value": 2403000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 104000000,
+          "extracted_value": 104000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 11299000000,
+          "extracted_value": 3811000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 2347000000,
+          "extracted_value": 2347000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 6423000000,
+          "extracted_value": 6423000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 2584000000,
+          "extracted_value": 2584000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:DeferredRevenueCurrent",
+          "xbrl_fact_value": 297000000,
+          "extracted_value": 297000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 1579000000,
+          "extracted_value": 1579000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 7849000000,
+          "extracted_value": 7849000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 13270000000,
+          "extracted_value": 13270000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 55154000000,
+          "extracted_value": 24712000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 10504000000,
+          "extracted_value": 10504000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 1113000000,
+          "extracted_value": 1113000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 2484000000,
+          "extracted_value": 2484000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquireProductiveAssets",
+          "xbrl_fact_value": 1450000000,
+          "extracted_value": 818000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 9,
+      "ticker": "NIQ",
+      "cik": "0002054696",
+      "legal_name": "NIQ Global Intelligence plc",
+      "selection_hash_output": "27e0d14a3cf19e816da653904477fc937aabe096af922111a484aa94dfc14add",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "structural_omissions_count": 2,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+          "xbrl_fact_value": 3341300000,
+          "extracted_value": 3341300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": -108700000,
+          "extracted_value": -108700000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+          "xbrl_fact_value": -512800000,
+          "extracted_value": -199300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 51800000,
+          "extracted_value": 51800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": -11800000,
+          "extracted_value": -11800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 644900000,
+          "extracted_value": 644900000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 217100000,
+          "extracted_value": 217100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 605300000,
+          "extracted_value": 605300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:ContractWithCustomerLiabilityCurrent",
+          "xbrl_fact_value": 273400000,
+          "extracted_value": 273400000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 17500000,
+          "extracted_value": 17500000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 145100000,
+          "extracted_value": 145100000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 3959800000,
+          "extracted_value": 3959800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 6372800000,
+          "extracted_value": 6372800000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 1365600000,
+          "extracted_value": 1365600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 245000000,
+          "extracted_value": 245000000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 4300000,
+          "extracted_value": 4300000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 24200000,
+          "extracted_value": 24200000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 10,
+      "ticker": "RES",
+      "cik": "0000742278",
+      "legal_name": "RPC INC",
+      "selection_hash_output": "3062b5c2bec38c3e0730ca7dda66d625f79089cdf124731032ffe65a0e2c7e13",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 15,
+      "structural_omissions_count": 4,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 41919000000,
+          "extracted_value": 1096384000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 244950000,
+          "extracted_value": -33052000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": -33499000,
+          "extracted_value": 287987000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 61130000,
+          "extracted_value": 61130000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 394763000,
+          "extracted_value": 168657000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 276577000,
+          "extracted_value": 276577000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 107628000,
+          "extracted_value": 107628000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 84494000,
+          "extracted_value": 84494000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 2194000,
+          "extracted_value": 2194000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 325975000,
+          "extracted_value": 325975000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 1386489000,
+          "extracted_value": 887871000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 181913000,
+          "extracted_value": 181913000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 214942136,
+          "extracted_value": 214942136,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:ShareBasedCompensation",
+          "xbrl_fact_value": 7881000,
+          "extracted_value": 7881000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "xbrl_fact_value": 181005000,
+          "extracted_value": 67830000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 11,
+      "ticker": "EPAC",
+      "cik": "0000006955",
+      "legal_name": "ENERPAC TOOL GROUP CORP",
+      "selection_hash_output": "30e3f5e579c5cbc203829d306bb35509b7791b80655808e6564e09ccf48941ec",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 17,
+      "structural_omissions_count": 2,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 598204000,
+          "extracted_value": 1117625000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:GrossProfit",
+          "xbrl_fact_value": 295039000,
+          "extracted_value": 388227000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 83922000,
+          "extracted_value": 67728000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": 19196000,
+          "extracted_value": 26593000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 15249000,
+          "extracted_value": 15249000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 77603000,
+          "extracted_value": 48092000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 104335000,
+          "extracted_value": 104335000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 72887000,
+          "extracted_value": 72887000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 43368000,
+          "extracted_value": 43368000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PrepaidExpenseAndOtherAssetsCurrent",
+          "xbrl_fact_value": 31262000,
+          "extracted_value": 31262000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 167094000,
+          "extracted_value": 167094000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LongTermDebtNoncurrent",
+          "xbrl_fact_value": 189503000,
+          "extracted_value": 189503000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 777328000,
+          "extracted_value": 1621703000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 129393000,
+          "extracted_value": 129393000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 68056387,
+          "extracted_value": 68056387,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:ShareBasedCompensation",
+          "xbrl_fact_value": 8574000,
+          "extracted_value": 8574000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquireProductiveAssets",
+          "xbrl_fact_value": 9400000,
+          "extracted_value": 21454000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    },
+    {
+      "audit_rank": 12,
+      "ticker": "MTDR",
+      "cik": "0001520006",
+      "legal_name": "Matador Resources Co",
+      "selection_hash_output": "32bf2bc379a26c548b48ee6c7aae1670a934559925f09e5890c2186fd0e76685",
+      "concepts_audited_count": 19,
+      "verified_primary_facts_count": 16,
+      "structural_omissions_count": 3,
+      "revenue_guard_status": "PRE_REVENUE_GUARD_ENGAGED",
+      "concepts": {
+        "revenue": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Revenues",
+          "xbrl_fact_value": 2806785000,
+          "extracted_value": 42480000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "gross_profit": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "operating_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OperatingIncomeLoss",
+          "xbrl_fact_value": 1209322000,
+          "extracted_value": 9761000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "pretax_income": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+          "xbrl_fact_value": 292073000,
+          "extracted_value": 9898000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "tax_expense": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:IncomeTaxExpenseBenefit",
+          "xbrl_fact_value": 186026000,
+          "extracted_value": 186026000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "operating_cash_flow": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+          "xbrl_fact_value": 1867828000,
+          "extracted_value": 27273000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_receivable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsReceivableNetCurrent",
+          "xbrl_fact_value": 331590000,
+          "extracted_value": 331590000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "inventory": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:InventoryNet",
+          "xbrl_fact_value": 0,
+          "extracted_value": 0,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accounts_payable": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccountsPayableCurrent",
+          "xbrl_fact_value": 68185000,
+          "extracted_value": 68185000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "accrued_operating_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AccruedLiabilitiesCurrent",
+          "xbrl_fact_value": 365848000,
+          "extracted_value": 365848000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "contract_liabilities": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "other_operating_current_assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:OtherAssetsCurrent",
+          "xbrl_fact_value": 305685000,
+          "extracted_value": 305685000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "cash": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+          "xbrl_fact_value": 52662000,
+          "extracted_value": 2095000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "debt": {
+          "status": "STRUCTURAL_OMISSION_NOT_DISCLOSED",
+          "tag_matched": null,
+          "xbrl_fact_value": null,
+          "extracted_value": null,
+          "difference": null,
+          "discrepancy_classification": "LEGITIMATE_STRUCTURAL_OMISSION"
+        },
+        "assets": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:Assets",
+          "xbrl_fact_value": 7726996000,
+          "extracted_value": 439469000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "current_liabilities": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:LiabilitiesCurrent",
+          "xbrl_fact_value": 995357000,
+          "extracted_value": 995357000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "shares": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:CommonStockSharesOutstanding",
+          "xbrl_fact_value": 125048396,
+          "extracted_value": 125048396,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "SBC": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:AllocatedShareBasedCompensationExpense",
+          "xbrl_fact_value": 25600000,
+          "extracted_value": 25600000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        },
+        "capex": {
+          "status": "VERIFIED_PRIMARY_XBRL",
+          "tag_matched": "us-gaap:PaymentsToAcquireProductiveAssets",
+          "xbrl_fact_value": 3228259000,
+          "extracted_value": 159050000,
+          "difference": 0.0,
+          "discrepancy_classification": "NUMERIC_MATCH"
+        }
+      }
+    }
+  ]
+}

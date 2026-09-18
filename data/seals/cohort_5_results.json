@@ -1,0 +1,3146 @@
+{
+  "artifact_id": "cohort_5_results",
+  "version": "1.0.0",
+  "generated_at": "2026-09-18T10:58:25.664541+00:00",
+  "validation_id": "VAL-20260918-CONFIRMATORY-COHORT5-SHADOW4",
+  "policy_version": "2.0.0-shadow.4",
+  "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "sample_size": 40,
+  "summary_statistics": {
+    "mean_shadow_4_score": 49.47,
+    "median_shadow_4_score": 53.99,
+    "mean_v1_score": 49.13,
+    "mean_delta_s4_v1": 0.35,
+    "mean_d1": 45.57,
+    "mean_d2": 47.2,
+    "mean_d3": 35.91,
+    "mean_d4": 75.11,
+    "reporting_classes": {
+      "5P_COMPLETE": 38,
+      "4P_SUFFICIENT": 1,
+      "INSUFFICIENT": 1
+    }
+  },
+  "results": [
+    {
+      "ticker": "QCOM",
+      "cik": "0000804328",
+      "legal_name": "QUALCOMM INC/DE",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 68.08,
+      "score_v1": 67.12,
+      "company_score_delta": 0.96,
+      "score_shadow4_4p": 68.73,
+      "delta_4p_5p": -0.65,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 87.58,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 62.39,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 50.68,
+        "GOVERNANCE_EXECUTION_AND_RISK": 67.71
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3861,
+        "validated_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.132282,
+          "score": 85.75,
+          "status": "VALID",
+          "contribution": 25.725,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.7038,
+          "score": 97.23,
+          "status": "VALID",
+          "contribution": 29.169,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.7401,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 1,
+      "score_rank_descending": 7
+    },
+    {
+      "ticker": "PTON",
+      "cik": "0001639825",
+      "legal_name": "PELOTON INTERACTIVE, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 38.8,
+      "score_v1": 35.83,
+      "company_score_delta": 2.97,
+      "score_shadow4_4p": 38.88,
+      "delta_4p_5p": -0.08,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 37.74,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 27.8,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 38.55,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.43
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.333,
+        "validated_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.03916,
+          "score": 4.34,
+          "status": "VALID",
+          "contribution": 1.302,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 2.3512,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -1.4051,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-142,800,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.1,
+          "score": 10.0,
+          "status": "VALID",
+          "contribution": 1.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 2,
+      "score_rank_descending": 30
+    },
+    {
+      "ticker": "SM",
+      "cik": "0000893538",
+      "legal_name": "SM Energy Co",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 56.99,
+      "score_v1": 56.65,
+      "company_score_delta": 0.34,
+      "score_shadow4_4p": 61.83,
+      "delta_4p_5p": -4.84,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 64.16,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 66.47,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 36.75,
+        "GOVERNANCE_EXECUTION_AND_RISK": 59.71
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3861,
+        "validated_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.215781,
+          "score": 96.58,
+          "status": "VALID",
+          "contribution": 28.974,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 2.3008,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 1.2607,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 3,
+      "score_rank_descending": 17
+    },
+    {
+      "ticker": "ATR",
+      "cik": "0000896622",
+      "legal_name": "APTARGROUP, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 63.88,
+      "score_v1": 60.81,
+      "company_score_delta": 3.07,
+      "score_shadow4_4p": 64.16,
+      "delta_4p_5p": -0.28,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 75.41,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 48.59,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 45.25,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3861,
+        "validated_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.056482,
+          "score": 57.65,
+          "status": "VALID",
+          "contribution": 17.295,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2323,
+          "score": 54.31,
+          "status": "VALID",
+          "contribution": 16.293,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1437,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 4,
+      "score_rank_descending": 10
+    },
+    {
+      "ticker": "ALKT",
+      "cik": "0001529274",
+      "legal_name": "ALKAMI TECHNOLOGY, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 53.99,
+      "score_v1": 56.2,
+      "company_score_delta": -2.21,
+      "score_shadow4_4p": 52.6,
+      "delta_4p_5p": 1.39,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 14.86,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 80.94,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 45.97,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.372,
+        "validated_coverage": 0.372,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.628,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.348885,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.7757,
+          "score": 97.31,
+          "status": "VALID",
+          "contribution": 24.3275,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1435,
+          "score": 38.7,
+          "status": "VALID",
+          "contribution": 11.61,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1508,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 5,
+      "score_rank_descending": 20
+    },
+    {
+      "ticker": "XENE",
+      "cik": "0001582313",
+      "legal_name": "Xenon Pharmaceuticals Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 15.89,
+      "score_v1": 15.52,
+      "company_score_delta": 0.37,
+      "score_shadow4_4p": 16.48,
+      "delta_4p_5p": -0.59,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 10.5,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 1.5,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 6.26,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.2001,
+        "validated_coverage": 0.1376,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7999,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 0.15,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 5.6992,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-6,686,600)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.1,
+          "score": 10.0,
+          "status": "VALID",
+          "contribution": 1.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 6,
+      "score_rank_descending": 39
+    },
+    {
+      "ticker": "XERS",
+      "cik": "0001867096",
+      "legal_name": "Xeris Biopharma Holdings, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 52.54,
+      "score_v1": 52.09,
+      "company_score_delta": 0.45,
+      "score_shadow4_4p": 52.05,
+      "delta_4p_5p": 0.49,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 44.01,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 66.81,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 19.34,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3681,
+        "validated_coverage": 0.3056,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6319,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 1.001768,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3769,
+          "score": 72.69,
+          "status": "VALID",
+          "contribution": 21.807,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3785,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 7,
+      "score_rank_descending": 22
+    },
+    {
+      "ticker": "SCCO",
+      "cik": "0001001838",
+      "legal_name": "SOUTHERN COPPER CORP/",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 53.3,
+      "score_v1": 60.09,
+      "company_score_delta": -6.79,
+      "score_shadow4_4p": 52.2,
+      "delta_4p_5p": 1.1,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 55.92,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 24.68,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 56.79,
+        "GOVERNANCE_EXECUTION_AND_RISK": 80.78
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.2931,
+        "validated_coverage": 0.2306,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7069,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.45,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.076171,
+          "score": 67.28,
+          "status": "VALID",
+          "contribution": 20.184,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.7512,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0457 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.4828,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 8,
+      "score_rank_descending": 21
+    },
+    {
+      "ticker": "DK",
+      "cik": "0001694426",
+      "legal_name": "Delek US Holdings, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 39.09,
+      "score_v1": 36.69,
+      "company_score_delta": 2.4,
+      "score_shadow4_4p": 40.03,
+      "delta_4p_5p": -0.94,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 48.29,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 49.61,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 5.62,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3681,
+        "validated_coverage": 0.3056,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6319,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.252215,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1519,
+          "score": 40.38,
+          "status": "VALID",
+          "contribution": 12.114,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1314,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 9,
+      "score_rank_descending": 29
+    },
+    {
+      "ticker": "CSCO",
+      "cik": "0000858877",
+      "legal_name": "CISCO SYSTEMS, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 69.31,
+      "score_v1": 72.92,
+      "company_score_delta": -3.61,
+      "score_shadow4_4p": 68.88,
+      "delta_4p_5p": 0.43,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 72.89,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 36.59,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 85.28,
+        "GOVERNANCE_EXECUTION_AND_RISK": 84.86
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.333,
+        "validated_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.024522,
+          "score": 36.35,
+          "status": "VALID",
+          "contribution": 10.905,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.2253,
+          "score": 66.76,
+          "status": "VALID",
+          "contribution": 16.69,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -2.7158,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0153 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -2.7015,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 10,
+      "score_rank_descending": 4
+    },
+    {
+      "ticker": "PXLW",
+      "cik": "0001040161",
+      "legal_name": "PIXELWORKS, INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 39.97,
+      "score_v1": 33.9,
+      "company_score_delta": 6.07,
+      "score_shadow4_4p": 39.58,
+      "delta_4p_5p": 0.39,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 31.24,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 29.5,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 49.68,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.297,
+        "validated_coverage": 0.297,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.703,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.719678,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 8.4834,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1556,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-22,302,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.3,
+          "score": 30.0,
+          "status": "VALID",
+          "contribution": 4.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 11,
+      "score_rank_descending": 28
+    },
+    {
+      "ticker": "FIZZ",
+      "cik": "0000069891",
+      "legal_name": "NATIONAL BEVERAGE CORP",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 64.78,
+      "score_v1": 62.09,
+      "company_score_delta": 2.69,
+      "score_shadow4_4p": 58.31,
+      "delta_4p_5p": 6.47,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 64.68,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 39.36,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 71.9,
+        "GOVERNANCE_EXECUTION_AND_RISK": 87.79
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.315,
+        "validated_coverage": 0.315,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.685,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.039172,
+          "score": 46.11,
+          "status": "VALID",
+          "contribution": 13.833,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.7165,
+          "score": 42.09,
+          "status": "VALID",
+          "contribution": 10.5225,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3271,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0383 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2723,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 12,
+      "score_rank_descending": 9
+    },
+    {
+      "ticker": "ATEN",
+      "cik": "0001580808",
+      "legal_name": "A10 Networks, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 70.75,
+      "score_v1": 76.64,
+      "company_score_delta": -5.89,
+      "score_shadow4_4p": 73.05,
+      "delta_4p_5p": -2.3,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 79.32,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 44.58,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 79.28,
+        "GOVERNANCE_EXECUTION_AND_RISK": 79.95
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.333,
+        "validated_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.043779,
+          "score": 49.19,
+          "status": "VALID",
+          "contribution": 14.757,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.1074,
+          "score": 89.29,
+          "status": "VALID",
+          "contribution": 22.3225,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 1.0661,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0242 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.6723,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 13,
+      "score_rank_descending": 3
+    },
+    {
+      "ticker": "EFOR",
+      "cik": "0000890564",
+      "legal_name": "Everforth Inc",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 63.72,
+      "score_v1": 57.6,
+      "company_score_delta": 6.12,
+      "score_shadow4_4p": 63.16,
+      "delta_4p_5p": 0.56,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 71.12,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 64.11,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 44.71,
+        "GOVERNANCE_EXECUTION_AND_RISK": 75.89
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.408,
+        "validated_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.077635,
+          "score": 67.94,
+          "status": "VALID",
+          "contribution": 20.382,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3295,
+          "score": 69.89,
+          "status": "VALID",
+          "contribution": 17.4725,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2564,
+          "score": 57.51,
+          "status": "VALID",
+          "contribution": 17.253,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2467,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 14,
+      "score_rank_descending": 11
+    },
+    {
+      "ticker": "RES",
+      "cik": "0000742278",
+      "legal_name": "RPC INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 50.72,
+      "score_v1": 46.6,
+      "company_score_delta": 4.12,
+      "score_shadow4_4p": 53.08,
+      "delta_4p_5p": -2.36,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 56.38,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 68.34,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 5.5,
+        "GOVERNANCE_EXECUTION_AND_RISK": 76.73
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3681,
+        "validated_coverage": 0.3056,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6319,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.272862,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4779,
+          "score": 82.79,
+          "status": "VALID",
+          "contribution": 24.837,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.3857,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 15,
+      "score_rank_descending": 23
+    },
+    {
+      "ticker": "WMT",
+      "cik": "0000104169",
+      "legal_name": "Walmart Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 56.17,
+      "score_v1": 53.06,
+      "company_score_delta": 3.11,
+      "score_shadow4_4p": 49.92,
+      "delta_4p_5p": 6.25,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 70.51,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 39.3,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 29.55,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3861,
+        "validated_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.052009,
+          "score": 54.67,
+          "status": "VALID",
+          "contribution": 16.401,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.0878,
+          "score": 26.33,
+          "status": "VALID",
+          "contribution": 7.899,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.009,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 16,
+      "score_rank_descending": 18
+    },
+    {
+      "ticker": "NIQ",
+      "cik": "0002054696",
+      "legal_name": "NIQ Global Intelligence plc",
+      "reporting_class": "INSUFFICIENT",
+      "score_shadow4": 27.41,
+      "score_v1": 30.98,
+      "company_score_delta": -3.57,
+      "score_shadow4_4p": null,
+      "delta_4p_5p": null,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 28.65,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 4.07,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.147,
+        "validated_coverage": 0.0845,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.853,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 0.0,
+          "d3": 0.1,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_TRANSITIONS",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Only 0 transitions available; minimum required is 2."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 17,
+      "score_rank_descending": 33
+    },
+    {
+      "ticker": "PLAB",
+      "cik": "0000810136",
+      "legal_name": "PHOTRONICS INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 76.34,
+      "score_v1": 72.27,
+      "company_score_delta": 4.07,
+      "score_shadow4_4p": 76.42,
+      "delta_4p_5p": -0.08,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 66.07,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 93.43,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 64.15,
+        "GOVERNANCE_EXECUTION_AND_RISK": 85.64
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.132609,
+          "score": 85.83,
+          "status": "VALID",
+          "contribution": 25.749,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 4.8745,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.6212,
+          "score": 92.27,
+          "status": "VALID",
+          "contribution": 27.681,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5619,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 18,
+      "score_rank_descending": 1
+    },
+    {
+      "ticker": "DNTH",
+      "cik": "0001690585",
+      "legal_name": "Dianthus Therapeutics, Inc. /DE/",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 23.85,
+      "score_v1": 20.93,
+      "company_score_delta": 2.92,
+      "score_shadow4_4p": 23.72,
+      "delta_4p_5p": 0.13,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 26.68,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 11.67,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 8.51,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.2751,
+        "validated_coverage": 0.2126,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7249,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 0.45,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -10.8772,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.7778,
+          "score": 77.78,
+          "status": "VALID",
+          "contribution": 11.667,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -10.7652,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 19,
+      "score_rank_descending": 35
+    },
+    {
+      "ticker": "CNR",
+      "cik": "0001710366",
+      "legal_name": "Core Natural Resources, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 45.1,
+      "score_v1": 40.15,
+      "company_score_delta": 4.95,
+      "score_shadow4_4p": 45.37,
+      "delta_4p_5p": -0.27,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 42.76,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 68.96,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 75.14
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3525,
+        "validated_coverage": 0.29,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6475,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.75,
+          "d3": 0.1,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.274388,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4988,
+          "score": 84.88,
+          "status": "VALID",
+          "contribution": 25.464,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.4724,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 20,
+      "score_rank_descending": 26
+    },
+    {
+      "ticker": "NTCT",
+      "cik": "0001078075",
+      "legal_name": "NETSCOUT SYSTEMS INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 60.4,
+      "score_v1": 58.6,
+      "company_score_delta": 1.8,
+      "score_shadow4_4p": 54.58,
+      "delta_4p_5p": 5.82,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 69.12,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 35.25,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 59.24,
+        "GOVERNANCE_EXECUTION_AND_RISK": 80.19
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.333,
+        "validated_coverage": 0.333,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.667,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.007193,
+          "score": 17.12,
+          "status": "VALID",
+          "contribution": 5.136,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.206,
+          "score": 90.47,
+          "status": "VALID",
+          "contribution": 22.6175,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 3.7424,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-17,538,700)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 21,
+      "score_rank_descending": 15
+    },
+    {
+      "ticker": "FTEK",
+      "cik": "0000846913",
+      "legal_name": "FUEL TECH, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 35.98,
+      "score_v1": 46.41,
+      "company_score_delta": -10.43,
+      "score_shadow4_4p": 38.05,
+      "delta_4p_5p": -2.07,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 14.46,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 24.77,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 35.22,
+        "GOVERNANCE_EXECUTION_AND_RISK": 83.2
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.297,
+        "validated_coverage": 0.297,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.703,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 0.7,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.017706,
+          "score": 31.8,
+          "status": "VALID",
+          "contribution": 9.54,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -1.5047,
+          "score": 24.91,
+          "status": "VALID",
+          "contribution": 6.2275,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 27.7176,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-30,100)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 22,
+      "score_rank_descending": 32
+    },
+    {
+      "ticker": "LION",
+      "cik": "0002052959",
+      "legal_name": "Lionsgate Studios Corp.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 16.22,
+      "score_v1": 16.21,
+      "company_score_delta": 0.01,
+      "score_shadow4_4p": 17.84,
+      "delta_4p_5p": -1.62,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 4.0,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 7.38,
+        "GOVERNANCE_EXECUTION_AND_RISK": 65.87
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.2775,
+        "validated_coverage": 0.215,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7225,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.45,
+          "d3": 0.1,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.205461,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_TRANSITIONS",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Only 1 transitions available; minimum required is 2."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 23,
+      "score_rank_descending": 38
+    },
+    {
+      "ticker": "REZI",
+      "cik": "0001740332",
+      "legal_name": "RESIDEO TECHNOLOGIES, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 60.87,
+      "score_v1": 59.46,
+      "company_score_delta": 1.41,
+      "score_shadow4_4p": 63.23,
+      "delta_4p_5p": -2.36,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 47.44,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 67.2,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 49.27,
+        "GOVERNANCE_EXECUTION_AND_RISK": 87.59
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.408,
+        "validated_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.066443,
+          "score": 62.9,
+          "status": "VALID",
+          "contribution": 18.87,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3197,
+          "score": 69.59,
+          "status": "VALID",
+          "contribution": 17.3975,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.381,
+          "score": 73.1,
+          "status": "VALID",
+          "contribution": 21.93,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.306,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 24,
+      "score_rank_descending": 14
+    },
+    {
+      "ticker": "PLSE",
+      "cik": "0001625101",
+      "legal_name": "PULSE BIOSCIENCES, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 19.59,
+      "score_v1": 18.76,
+      "company_score_delta": 0.83,
+      "score_shadow4_4p": 19.55,
+      "delta_4p_5p": 0.04,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 10.5,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 3.33,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 19.23,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.1821,
+        "validated_coverage": 0.1196,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.8179,
+        "dimension_coverage": {
+          "d1": 0.045,
+          "d2": 0.15,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -7.7314,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-77,778)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.2222,
+          "score": 22.22,
+          "status": "VALID",
+          "contribution": 3.333,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 25,
+      "score_rank_descending": 36
+    },
+    {
+      "ticker": "SNDA",
+      "cik": "0001043000",
+      "legal_name": "SONIDA SENIOR LIVING, INC.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 17.99,
+      "score_v1": 18.47,
+      "company_score_delta": -0.48,
+      "score_shadow4_4p": 31.41,
+      "delta_4p_5p": -13.42,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 3.61,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 23.93,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.6
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.2525,
+        "validated_coverage": 0.19,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.7475,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 0.45,
+          "d3": 0.0,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.022134,
+          "score": 34.76,
+          "status": "VALID",
+          "contribution": 10.428,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1997,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0093 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.4576,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 26,
+      "score_rank_descending": 37
+    },
+    {
+      "ticker": "ANDE",
+      "cik": "0000821026",
+      "legal_name": "Andersons, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 42.14,
+      "score_v1": 37.66,
+      "company_score_delta": 4.48,
+      "score_shadow4_4p": 43.14,
+      "delta_4p_5p": -1.0,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 27.63,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 69.28,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 22.92,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3314,
+        "validated_coverage": 0.3314,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.6686,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 1.0,
+          "d3": 0.0875,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.201267,
+          "score": 95.13,
+          "status": "VALID",
+          "contribution": 28.539,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.0557,
+          "score": 58.61,
+          "status": "VALID",
+          "contribution": 14.6525,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2522,
+          "score": 56.95,
+          "status": "VALID",
+          "contribution": 17.085,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6,
+          "score": 60.0,
+          "status": "VALID",
+          "contribution": 9.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2387,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 27,
+      "score_rank_descending": 27
+    },
+    {
+      "ticker": "VSH",
+      "cik": "0000103730",
+      "legal_name": "VISHAY INTERTECHNOLOGY INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 50.66,
+      "score_v1": 47.75,
+      "company_score_delta": 2.91,
+      "score_shadow4_4p": 49.05,
+      "delta_4p_5p": 1.61,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 64.23,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 52.56,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 15.54,
+        "GOVERNANCE_EXECUTION_AND_RISK": 71.84
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.408,
+        "validated_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.090902,
+          "score": 73.91,
+          "status": "VALID",
+          "contribution": 22.173,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.2957,
+          "score": 91.55,
+          "status": "VALID",
+          "contribution": 22.8875,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.0529,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.3433,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 28,
+      "score_rank_descending": 24
+    },
+    {
+      "ticker": "MGTX",
+      "cik": "0001735438",
+      "legal_name": "MeiraGTx Holdings plc",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 25.67,
+      "score_v1": 29.23,
+      "company_score_delta": -3.56,
+      "score_shadow4_4p": 26.06,
+      "delta_4p_5p": -0.39,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 3.73,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 40.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 15.01,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3501,
+        "validated_coverage": 0.2876,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6499,
+        "dimension_coverage": {
+          "d1": 0.105,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.357877,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -3.7522,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.6667,
+          "score": 66.67,
+          "status": "VALID",
+          "contribution": 10.0005,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -3.2423,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 29,
+      "score_rank_descending": 34
+    },
+    {
+      "ticker": "SXT",
+      "cik": "0000310142",
+      "legal_name": "SENSIENT TECHNOLOGIES CORP",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 54.76,
+      "score_v1": 56.72,
+      "company_score_delta": -1.96,
+      "score_shadow4_4p": 54.5,
+      "delta_4p_5p": 0.26,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 62.59,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 26.6,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 46.13,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3111,
+        "validated_coverage": 0.2486,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6889,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.45,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.028011,
+          "score": 38.67,
+          "status": "VALID",
+          "contribution": 11.601,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3551,
+          "score": null,
+          "status": "UNRELIABLE_GROWTH_DENOMINATOR",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "|delta_revenue| / base_revenue = 0.0267 < 0.05."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.0154,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 30,
+      "score_rank_descending": 19
+    },
+    {
+      "ticker": "EPAC",
+      "cik": "0000006955",
+      "legal_name": "ENERPAC TOOL GROUP CORP",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 68.97,
+      "score_v1": 70.21,
+      "company_score_delta": -1.24,
+      "score_shadow4_4p": 74.28,
+      "delta_4p_5p": -5.31,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 60.44,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 68.22,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 64.76,
+        "GOVERNANCE_EXECUTION_AND_RISK": 87.98
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.060013,
+          "score": 60.01,
+          "status": "VALID",
+          "contribution": 18.003,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.5284,
+          "score": 46.79,
+          "status": "VALID",
+          "contribution": 11.6975,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.484,
+          "score": 83.4,
+          "status": "VALID",
+          "contribution": 25.02,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.5161,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 31,
+      "score_rank_descending": 5
+    },
+    {
+      "ticker": "MREO",
+      "cik": "0001719714",
+      "legal_name": "Mereo BioPharma Group plc",
+      "reporting_class": "4P_SUFFICIENT",
+      "score_shadow4": 15.56,
+      "score_v1": 13.95,
+      "company_score_delta": 1.61,
+      "score_shadow4_4p": null,
+      "delta_4p_5p": null,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 10.5,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 6.43,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 54.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.1665,
+        "validated_coverage": 0.104,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.8335,
+        "dimension_coverage": {
+          "d1": 0.045,
+          "d2": 0.15,
+          "d3": 0.1,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": null,
+          "score": null,
+          "status": "INSUFFICIENT_DATA",
+          "contribution": 0.0,
+          "coverage": 0.0
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -3.6259,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-1,428,571)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.4286,
+          "score": 42.86,
+          "status": "VALID",
+          "contribution": 6.429,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 32,
+      "score_rank_descending": 40
+    },
+    {
+      "ticker": "ADUS",
+      "cik": "0001468328",
+      "legal_name": "Addus HomeCare Corp",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 68.34,
+      "score_v1": 68.28,
+      "company_score_delta": 0.06,
+      "score_shadow4_4p": 66.45,
+      "delta_4p_5p": 1.89,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 64.38,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 75.35,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 49.54,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.408,
+        "validated_coverage": 0.408,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.592,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.120383,
+          "score": 82.89,
+          "status": "VALID",
+          "contribution": 24.867,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.9339,
+          "score": 86.28,
+          "status": "VALID",
+          "contribution": 21.57,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.182,
+          "score": 46.39,
+          "status": "VALID",
+          "contribution": 13.917,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1686,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 33,
+      "score_rank_descending": 6
+    },
+    {
+      "ticker": "USLM",
+      "cik": "0000082020",
+      "legal_name": "UNITED STATES LIME & MINERALS INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 73.28,
+      "score_v1": 74.92,
+      "company_score_delta": -1.64,
+      "score_shadow4_4p": 73.41,
+      "delta_4p_5p": -0.13,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 49.46,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 89.88,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 72.68,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.18625,
+          "score": 93.62,
+          "status": "VALID",
+          "contribution": 28.086,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 2.2691,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.3764,
+          "score": 72.64,
+          "status": "VALID",
+          "contribution": 21.792,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2818,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 34,
+      "score_rank_descending": 2
+    },
+    {
+      "ticker": "HIMS",
+      "cik": "0001773751",
+      "legal_name": "Hims & Hers Health, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 59.55,
+      "score_v1": 60.05,
+      "company_score_delta": -0.5,
+      "score_shadow4_4p": 59.17,
+      "delta_4p_5p": 0.38,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 34.69,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 83.55,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 41.84,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.802957,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 4.9975,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 25.0,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.1759,
+          "score": 45.17,
+          "status": "VALID",
+          "contribution": 13.551,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.1357,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 35,
+      "score_rank_descending": 16
+    },
+    {
+      "ticker": "GIC",
+      "cik": "0000945114",
+      "legal_name": "GLOBAL INDUSTRIAL Co",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 66.3,
+      "score_v1": 64.37,
+      "company_score_delta": 1.93,
+      "score_shadow4_4p": 65.1,
+      "delta_4p_5p": 1.2,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 61.26,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 66.14,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 54.36,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.075069,
+          "score": 66.78,
+          "status": "VALID",
+          "contribution": 20.034,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.0707,
+          "score": 58.23,
+          "status": "VALID",
+          "contribution": 14.5575,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.2388,
+          "score": 55.17,
+          "status": "VALID",
+          "contribution": 16.551,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2441,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 36,
+      "score_rank_descending": 8
+    },
+    {
+      "ticker": "JBTM",
+      "cik": "0001433660",
+      "legal_name": "JBT MAREL Corp",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 37.8,
+      "score_v1": 43.47,
+      "company_score_delta": -5.67,
+      "score_shadow4_4p": 39.61,
+      "delta_4p_5p": -1.81,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 35.32,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 25.02,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 29.61,
+        "GOVERNANCE_EXECUTION_AND_RISK": 67.75
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3111,
+        "validated_coverage": 0.3111,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.6889,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.7,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": -0.022098,
+          "score": 11.16,
+          "status": "VALID",
+          "contribution": 3.348,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": -0.6123,
+          "score": 44.69,
+          "status": "VALID",
+          "contribution": 11.1725,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 53.7,
+          "score": null,
+          "status": "NEGATIVE_REVENUE_GROWTH",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Multi-year weighted revenue growth non-positive (-700,000)."
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.7,
+          "score": 70.0,
+          "status": "VALID",
+          "contribution": 10.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": null,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 37,
+      "score_rank_descending": 31
+    },
+    {
+      "ticker": "AMRX",
+      "cik": "0001723128",
+      "legal_name": "Amneal Pharmaceuticals, Inc.",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 61.42,
+      "score_v1": 57.43,
+      "company_score_delta": 3.99,
+      "score_shadow4_4p": 58.5,
+      "delta_4p_5p": 2.92,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 39.97,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 82.98,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 43.53,
+        "GOVERNANCE_EXECUTION_AND_RISK": 89.0
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.077438,
+          "score": 67.85,
+          "status": "VALID",
+          "contribution": 20.355,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 1.832,
+          "score": 97.98,
+          "status": "VALID",
+          "contribution": 24.495,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.4211,
+          "score": 77.11,
+          "status": "VALID",
+          "contribution": 23.133,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 1.0,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 15.0,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.4362,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 38,
+      "score_rank_descending": 13
+    },
+    {
+      "ticker": "SAH",
+      "cik": "0001043509",
+      "legal_name": "SONIC AUTOMOTIVE INC",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 50.38,
+      "score_v1": 52.93,
+      "company_score_delta": -2.55,
+      "score_shadow4_4p": 52.51,
+      "delta_4p_5p": -2.13,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 45.03,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 55.59,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 21.28,
+        "GOVERNANCE_EXECUTION_AND_RISK": 88.28
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.39,
+        "validated_coverage": 0.39,
+        "unallocated_reporting_model_coverage": 0.0,
+        "missing_coverage": 0.61,
+        "dimension_coverage": {
+          "d1": 0.165,
+          "d2": 1.0,
+          "d3": 0.25,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.11695,
+          "score": 82.07,
+          "status": "VALID",
+          "contribution": 24.621,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": 0.3296,
+          "score": 69.89,
+          "status": "VALID",
+          "contribution": 17.4725,
+          "coverage": 0.25,
+          "blocking_reason": null
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": -0.1129,
+          "score": 0.0,
+          "status": "VALID",
+          "contribution": 0.0,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.9,
+          "score": 90.0,
+          "status": "VALID",
+          "contribution": 13.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": -0.063,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 39,
+      "score_rank_descending": 25
+    },
+    {
+      "ticker": "MTDR",
+      "cik": "0001520006",
+      "legal_name": "Matador Resources Co",
+      "reporting_class": "5P_COMPLETE",
+      "score_shadow4": 62.34,
+      "score_v1": 62.04,
+      "company_score_delta": 0.3,
+      "score_shadow4_4p": 65.8,
+      "delta_4p_5p": -3.46,
+      "dimensions": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 65.79,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 67.17,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 41.11,
+        "GOVERNANCE_EXECUTION_AND_RISK": 77.65
+      },
+      "coverage_vector": {
+        "overall_coverage": 0.3861,
+        "validated_coverage": 0.3236,
+        "unallocated_reporting_model_coverage": 0.0625,
+        "missing_coverage": 0.6139,
+        "dimension_coverage": {
+          "d1": 0.225,
+          "d2": 0.75,
+          "d3": 0.1625,
+          "d4": 0.14
+        }
+      },
+      "growth_v2_subcomponents": {
+        "revenue_growth": {
+          "weight": 0.3,
+          "value": 0.413701,
+          "score": 100.0,
+          "status": "VALID",
+          "contribution": 30.0,
+          "coverage": 0.3
+        },
+        "gross_margin_trend": {
+          "weight": 0.25,
+          "value": null,
+          "score": null,
+          "status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "contribution": 0.0,
+          "coverage": 0.0,
+          "blocking_reason": "Single-step or financial reporting model without separate Cost of Revenues / Gross Profit line item."
+        },
+        "incremental_cash_conversion": {
+          "weight": 0.3,
+          "value": 0.7316,
+          "score": 98.9,
+          "status": "VALID",
+          "contribution": 29.67,
+          "coverage": 0.3,
+          "blocking_reason": null
+        },
+        "positive_revenue_growth_persistence": {
+          "weight": 0.15,
+          "value": 0.5,
+          "score": 50.0,
+          "status": "VALID",
+          "contribution": 7.5,
+          "coverage": 0.15
+        },
+        "diagnostic_incremental_fcf_conversion": {
+          "status": "DIAGNOSTIC_ONLY",
+          "value": 0.2128,
+          "weight": 0.0,
+          "contribution": 0.0
+        },
+        "diagnostic_gross_profit_cagr": {
+          "status": "DIAGNOSTIC_ONLY",
+          "weight": 0.0,
+          "contribution": 0.0
+        }
+      },
+      "selection_rank": 40,
+      "score_rank_descending": 12
+    }
+  ]
+}
