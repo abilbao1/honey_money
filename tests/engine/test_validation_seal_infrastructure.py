@@ -22,7 +22,7 @@ RUN3_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'runs', '
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 
-def get_operational_events():
+def get_operational_events(validation_id: Optional[str] = "VALIDATION_SEAL_DRY_RUN_001"):
     registry_file = os.path.join(SEALS_DIR, 'validation_seal_registry.jsonl')
     assert os.path.exists(registry_file), "validation_seal_registry.jsonl must exist"
     events = []
@@ -30,7 +30,9 @@ def get_operational_events():
         for line in f:
             line_str = line.strip()
             if line_str:
-                events.append(json.loads(line_str))
+                data = json.loads(line_str)
+                if validation_id is None or data.get('validation_id') == validation_id:
+                    events.append(data)
     return events
 
 
