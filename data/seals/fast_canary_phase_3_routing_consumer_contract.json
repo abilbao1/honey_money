@@ -1,0 +1,48 @@
+{
+  "artifact_id": "fast_canary_phase_3_routing_consumer_contract",
+  "generated_at": "2026-09-21T19:33:43.955962+00:00",
+  "consumer_id": "DEEP_RESEARCH_ROUTING",
+  "consumer_alias": "DEEP_RESEARCH_ROUTING_AUTOMATIC",
+  "activation_state": "CANARY_ACTIVE_PHASE_3",
+  "authority": "QUALIFIED_ROUTING_CANARY_ONLY",
+  "operational_constraints": {
+    "AUTOMATIC_CANARY_ROUTING": true,
+    "TARGET_QUEUE": "FAST_CANARY_DEEP_RESEARCH_QUEUE",
+    "PRODUCTION_ACTIONABLE": false,
+    "INVESTMENT_ACTIONABLE": false,
+    "WRITE_INVESTMENT_SCORE": false,
+    "WRITE_RANKING": false,
+    "EMIT_PORTFOLIO_INSTRUCTION": false,
+    "USER_VISIBLE_RECOMMENDATION": false,
+    "ISOLATED_QUEUE_REQUIRED": true
+  },
+  "routing_rules": {
+    "version": "fast_canary_routing_v3",
+    "score_threshold": 70.0,
+    "coverage_tier_required": "HIGH",
+    "blocking_warnings_allowed": 0,
+    "system_critical_warnings_allowed": 0,
+    "deduplication_key_schema": [
+      "cik",
+      "policy_version",
+      "scheduled_run_id",
+      "routing_rule_version"
+    ]
+  },
+  "canonical_reason_codes": [
+    "ROUTE_CREATED_SCORE_ELIGIBLE",
+    "NO_ROUTE_SCORE_BELOW_THRESHOLD",
+    "NO_ROUTE_COVERAGE_NOT_HIGH",
+    "NO_ROUTE_BLOCKING_WARNING",
+    "NO_ROUTE_UNSUPPORTED_ENTITY",
+    "ROUTE_REJECTED_AUTHORIZATION",
+    "ROUTE_DEDUPLICATED",
+    "UNEXPLAINED"
+  ],
+  "kill_switch_behavior": {
+    "quarantine_accepted_tasks": true,
+    "reject_subsequent_routes": true,
+    "preserve_task_audit_log": true
+  },
+  "contract_verdict": "ACTIVE_RESTRICTED_ROUTING_CONTRACT"
+}

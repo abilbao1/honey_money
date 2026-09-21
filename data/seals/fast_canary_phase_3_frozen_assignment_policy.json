@@ -1,0 +1,244 @@
+{
+  "artifact_id": "fast_canary_phase_3_frozen_assignment_policy",
+  "generated_at": "2026-09-21T19:33:43.955950+00:00",
+  "canary_phase": "PHASE_3",
+  "canary_seed": "FAST_CANARY_PHASE_3_SEED_20260921",
+  "allocation_percentage": 0.5,
+  "allocation_threshold": 5000,
+  "modulo_base": 10000,
+  "assignment_formula": "integer(first_8_hex_chars(SHA256(canary_seed + ':' + zero_padded_CIK))) mod 10000",
+  "coverage_thresholds": {
+    "t_high": 0.85,
+    "t_low": 0.7
+  },
+  "routing_policy": {
+    "routing_rule_version": "fast_canary_routing_v3",
+    "routing_score_threshold": 70.0,
+    "target_canary_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE",
+    "target_production_queue": "STRICTLY_BLOCKED"
+  },
+  "scoring_policy": {
+    "version": "2.0.0-shadow.4",
+    "hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+  },
+  "authorized_consumers": [
+    "TECHNICAL_COMPARISON_CONSUMER",
+    "FAST_ADVISORY_ROUTING_OBSERVER",
+    "DEEP_RESEARCH_ROUTING_AUTOMATIC"
+  ],
+  "blocked_consumers": [
+    "INVESTMENT_SCORE_ENGINE",
+    "FAST_DECISION_RANKING",
+    "PORTFOLIO_OPTIMIZER",
+    "PRODUCTION_ACTIONS"
+  ],
+  "prohibited_selection_methods": [
+    "score_based_selection",
+    "rank_based_selection",
+    "ticker_based_selection",
+    "sector_based_selection",
+    "expected_routing_selection",
+    "manual_selection",
+    "historical_success_selection"
+  ],
+  "admissibility_criteria": [
+    "coverage_tier == HIGH",
+    "fast_result_status == CANARY_ELIGIBLE",
+    "legal_issuer_identity == PASS",
+    "canonical_security_identity == PASS",
+    "supported_common_equity == PASS",
+    "point_in_time_integrity == PASS",
+    "policy_hash == SHADOW_4_POLICY_HASH",
+    "payload_hash == VERIFIED",
+    "fast_v1_result == AVAILABLE",
+    "blocking_warnings == 0",
+    "system_critical_warnings == 0"
+  ],
+  "eligible_population_summary": {
+    "total_simulation_entities": 126,
+    "eligible_candidates_count": 45,
+    "assigned_canary_entities_count": 20,
+    "assigned_canary_entities": [
+      {
+        "ticker": "FTNT",
+        "cik": "0001262039",
+        "bucket": 118,
+        "score_v1": 78.86,
+        "score_shadow4": 74.97,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "TNDM",
+        "cik": "0001438133",
+        "bucket": 149,
+        "score_v1": 56.21,
+        "score_shadow4": 49.2,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "TGLS",
+        "cik": "0001534675",
+        "bucket": 165,
+        "score_v1": 75.28,
+        "score_shadow4": 73.64,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "ANET",
+        "cik": "0001596532",
+        "bucket": 540,
+        "score_v1": 72.79,
+        "score_shadow4": 68.48,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "EFOR",
+        "cik": "0000890564",
+        "bucket": 608,
+        "score_v1": 57.6,
+        "score_shadow4": 63.72,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "TROLB",
+        "cik": "0000098677",
+        "bucket": 609,
+        "score_v1": 62.17,
+        "score_shadow4": 56.06,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "CTAS",
+        "cik": "0000723254",
+        "bucket": 942,
+        "score_v1": 76.39,
+        "score_shadow4": 76.24,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "MNST",
+        "cik": "0000865752",
+        "bucket": 1676,
+        "score_v1": 77.31,
+        "score_shadow4": 70.95,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "UTZ",
+        "cik": "0001739566",
+        "bucket": 2322,
+        "score_v1": 48.85,
+        "score_shadow4": 40.72,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "DUOL",
+        "cik": "0001562088",
+        "bucket": 3111,
+        "score_v1": 51.15,
+        "score_shadow4": 48.94,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "MSFT",
+        "cik": "0000789019",
+        "bucket": 3203,
+        "score_v1": 82.51,
+        "score_shadow4": 80.9,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "TRLV",
+        "cik": "0001754195",
+        "bucket": 3549,
+        "score_v1": 51.14,
+        "score_shadow4": 44.1,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "POWL",
+        "cik": "0000080420",
+        "bucket": 3554,
+        "score_v1": 51.5,
+        "score_shadow4": 46.46,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "VCYT",
+        "cik": "0001384101",
+        "bucket": 3648,
+        "score_v1": 43.01,
+        "score_shadow4": 41.98,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "POOL",
+        "cik": "0000945841",
+        "bucket": 4085,
+        "score_v1": 70.31,
+        "score_shadow4": 68.63,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "AGCO",
+        "cik": "0000880266",
+        "bucket": 4147,
+        "score_v1": 71.05,
+        "score_shadow4": 68.49,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "NSSC",
+        "cik": "0000069633",
+        "bucket": 4429,
+        "score_v1": 75.2,
+        "score_shadow4": 74.51,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "SPSC",
+        "cik": "0001092699",
+        "bucket": 4598,
+        "score_v1": 76.42,
+        "score_shadow4": 71.76,
+        "canary_routing_eligible": true,
+        "target_queue": "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+      },
+      {
+        "ticker": "ADUS",
+        "cik": "0001468328",
+        "bucket": 4816,
+        "score_v1": 68.28,
+        "score_shadow4": 68.34,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      },
+      {
+        "ticker": "AWI",
+        "cik": "0000007431",
+        "bucket": 4880,
+        "score_v1": 70.0,
+        "score_shadow4": 68.79,
+        "canary_routing_eligible": false,
+        "target_queue": "NONE"
+      }
+    ]
+  }
+}

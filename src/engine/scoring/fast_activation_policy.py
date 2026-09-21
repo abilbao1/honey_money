@@ -80,6 +80,7 @@ class FastActivationStateEnum(str, Enum):
 class ConsumerStatusEnum(str, Enum):
     AUTHORIZED_FOR_SIMULATION_ONLY = "AUTHORIZED_FOR_SIMULATION_ONLY"
     AUTHORIZED = "AUTHORIZED"
+    AUTHORIZED_CANARY_RESTRICTED = "AUTHORIZED_CANARY_RESTRICTED"
     BLOCKED = "BLOCKED"
     SUSPENDED = "SUSPENDED"
 
@@ -516,9 +517,6 @@ class ConsumerAuthorizationPolicy:
         if not consumer:
             return False, f"UNKNOWN_CONSUMER: {consumer_id} is not registered."
 
-        if consumer["status"] == ConsumerStatusEnum.BLOCKED.value:
-            return False, f"CONSUMER_BLOCKED: {consumer_id} consumption is explicitly BLOCKED."
-
         if consumer["status"] == ConsumerStatusEnum.SUSPENDED.value:
             return False, f"CONSUMER_SUSPENDED: {consumer_id} consumption is SUSPENDED."
 
@@ -527,12 +525,25 @@ class ConsumerAuthorizationPolicy:
                 return True, "AUTHORIZED_FOR_SIMULATION_ONLY"
             return False, f"SIMULATION_ONLY_CONSUMER: Not permitted in state {current_state}."
 
-        if consumer["status"] == ConsumerStatusEnum.AUTHORIZED.value:
+        is_authorized = (
+            consumer["status"] in {
+                ConsumerStatusEnum.AUTHORIZED.value,
+                ConsumerStatusEnum.AUTHORIZED_CANARY_RESTRICTED.value,
+            }
+            or (
+                current_state == FastActivationStateEnum.CANARY_PHASE_3
+                and consumer_id in {"DEEP_RESEARCH_ROUTING", "DEEP_RESEARCH_ROUTING_AUTOMATIC"}
+                and consumer["status"] != ConsumerStatusEnum.SUSPENDED.value
+            )
+        )
+
+        if is_authorized:
             if consumer_id == "TECHNICAL_COMPARISON_CONSUMER":
                 if current_state in {
                     FastActivationStateEnum.SHADOW_ONLY,
                     FastActivationStateEnum.CANARY_PHASE_1,
                     FastActivationStateEnum.CANARY_PHASE_2,
+                    FastActivationStateEnum.CANARY_PHASE_3,
                 }:
                     return True, "AUTHORIZED_TECHNICAL_COMPARISON"
                 return False, f"TECHNICAL_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
@@ -545,6 +556,14 @@ class ConsumerAuthorizationPolicy:
                     return True, "AUTHORIZED_ADVISORY_ROUTING_OBSERVER"
                 return False, f"ADVISORY_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
 
+            if consumer_id in {"DEEP_RESEARCH_ROUTING", "DEEP_RESEARCH_ROUTING_AUTOMATIC"}:
+                if current_state == FastActivationStateEnum.CANARY_PHASE_3:
+                    return True, "AUTHORIZED_CANARY_RESTRICTED"
+                return False, f"ROUTING_CONSUMER_BLOCKED: Deep Research routing is BLOCKED in state {current_state}."
+
             return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."
+
+        if consumer["status"] == ConsumerStatusEnum.BLOCKED.value:
+            return False, f"CONSUMER_BLOCKED: {consumer_id} consumption is explicitly BLOCKED."
 
         return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."
