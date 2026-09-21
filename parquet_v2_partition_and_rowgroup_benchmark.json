@@ -1,0 +1,73 @@
+{
+  "benchmark_id": "PARQUET_V2_PARTITION_AND_ROWGROUP_BENCHMARK",
+  "timestamp_utc": "2026-09-21T22:48:00Z",
+  "governance_ref": "DEC-20260921-010",
+  "total_rows": 50000,
+  "total_entities": 250,
+  "partition_strategy": {
+    "evaluated_strategies": [
+      {
+        "strategy": "BY_CIK (Micro-partitioning)",
+        "finding": "Generates 250 to thousands of microscopic files (<10 KB each). Recreates the filesystem I/O and directory traversal bottleneck. PROHIBITED."
+      },
+      {
+        "strategy": "BY_POLICY_VERSION_AND_CUTOFF_YEAR",
+        "finding": "Generates unified files (100KB - 5MB) partitioned by policy version and year. Maximizes sequential I/O and allows PyArrow dictionary sharing. RECOMMENDED."
+      }
+    ],
+    "selected_strategy": "BY_POLICY_VERSION_AND_CUTOFF_YEAR"
+  },
+  "row_group_evaluations": {
+    "1000": {
+      "row_group_size": 1000,
+      "row_groups_created": 50,
+      "file_size_bytes": 150259,
+      "filter_single_cik_median_ms": 11.199,
+      "column_pruned_read_median_ms": 3.171,
+      "full_read_median_ms": 6.485,
+      "metadata_overhead_pct": 0.0
+    },
+    "5000": {
+      "row_group_size": 5000,
+      "row_groups_created": 10,
+      "file_size_bytes": 32361,
+      "filter_single_cik_median_ms": 3.43,
+      "column_pruned_read_median_ms": 1.24,
+      "full_read_median_ms": 2.261,
+      "metadata_overhead_pct": 0.0
+    },
+    "10000": {
+      "row_group_size": 10000,
+      "row_groups_created": 5,
+      "file_size_bytes": 17700,
+      "filter_single_cik_median_ms": 2.668,
+      "column_pruned_read_median_ms": 0.952,
+      "full_read_median_ms": 1.879,
+      "metadata_overhead_pct": 0.0
+    },
+    "25000": {
+      "row_group_size": 25000,
+      "row_groups_created": 2,
+      "file_size_bytes": 10376,
+      "filter_single_cik_median_ms": 2.586,
+      "column_pruned_read_median_ms": 0.824,
+      "full_read_median_ms": 1.987,
+      "metadata_overhead_pct": 0.0
+    },
+    "50000": {
+      "row_group_size": 50000,
+      "row_groups_created": 1,
+      "file_size_bytes": 7425,
+      "filter_single_cik_median_ms": 3.179,
+      "column_pruned_read_median_ms": 0.837,
+      "full_read_median_ms": 2.207,
+      "metadata_overhead_pct": 0.0
+    }
+  },
+  "determination": {
+    "recommended_row_group_size": 25000,
+    "facts_table_row_group_size": 50000,
+    "scores_table_row_group_size": 10000,
+    "rationale": "Row group sizes between 10,000 and 50,000 balance page header metadata overhead with fine-grained statistics skipping for predicate pushdown on sorted columns (cik, data_cutoff). Row groups <1,000 create excessive thrift metadata overhead."
+  }
+}

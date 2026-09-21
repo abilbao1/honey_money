@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "table_name": "company_facts",
+  "storage_format": "PARQUET",
+  "layout_type": "LONG",
+  "description": "Layer A: Normalized primary filing facts from SEC XBRL filings with point-in-time eligibility and accession audit",
+  "grain": ["cik", "fact_id", "fiscal_period", "data_cutoff", "accession"],
+  "primary_key": ["cik", "fact_id", "fiscal_period", "data_cutoff", "accession"],
+  "arrow_schema": [
+    { "name": "cik", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "10-digit zero-padded SEC Central Index Key" },
+    { "name": "canonical_ticker", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Canonical primary equity ticker symbol" },
+    { "name": "fact_id", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Standardized fact concept identifier (e.g. revenues, operating_income, cfo)" },
+    { "name": "value", "type": "float64", "nullable": true, "encoding": "PLAIN", "description": "Numeric fact value in reported currency units; null if unavailable, never 0" },
+    { "name": "unit", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Currency or measurement unit (e.g. USD, shares)" },
+    { "name": "period_start", "type": "string", "nullable": true, "encoding": "PLAIN", "description": "ISO start date of the period" },
+    { "name": "period_end", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "ISO end date of the period" },
+    { "name": "fiscal_year", "type": "int32", "nullable": false, "encoding": "PLAIN", "description": "Fiscal year of the filing" },
+    { "name": "fiscal_period", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Fiscal period (FY, Q1, Q2, Q3, Q4)" },
+    { "name": "form", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "SEC form type (10-K, 10-Q, 20-F, 8-K)" },
+    { "name": "filed_at", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "UTC timestamp of SEC EDGAR filing acceptance" },
+    { "name": "accession", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "SEC 20-character accession number (EDGAR submission ID)" },
+    { "name": "selected", "type": "bool", "nullable": false, "encoding": "PLAIN", "description": "Boolean flag indicating whether fact was selected for historical reconstruction" },
+    { "name": "selection_reason", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Reason for selection or exclusion" },
+    { "name": "point_in_time_eligible", "type": "bool", "nullable": false, "encoding": "PLAIN", "description": "True if filed_at <= data_cutoff" },
+    { "name": "fact_version", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Parser fact extraction version" },
+    { "name": "source_hash", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "SHA-256 hash of the raw XBRL fact node" },
+    { "name": "data_cutoff", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Point-in-time cutoff date" }
+  ],
+  "partition_columns": ["data_cutoff"],
+  "sort_order": ["cik", "data_cutoff", "fact_id", "fiscal_year", "fiscal_period"],
+  "null_handling": "STRICT_NULL_PRESERVATION_PROHIBIT_ZERO_SUBSTITUTION"
+}

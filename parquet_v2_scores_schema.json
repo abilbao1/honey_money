@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "table_name": "company_scores",
+  "storage_format": "PARQUET",
+  "layout_type": "WIDE",
+  "description": "Layer C: Company Score v2 evaluations, dimension breakdowns, coverage tiers, routing decisions and cryptographic hashes",
+  "grain": ["cik", "policy_version", "data_cutoff"],
+  "primary_key": ["cik", "policy_version", "data_cutoff"],
+  "arrow_schema": [
+    { "name": "cik", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "10-digit zero-padded SEC CIK" },
+    { "name": "canonical_ticker", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Canonical primary equity ticker" },
+    { "name": "policy_version", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Frozen policy version (e.g. 2.0.0)" },
+    { "name": "policy_hash", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "Canonical policy hash (0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7)" },
+    { "name": "data_cutoff", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Data cutoff timestamp" },
+    { "name": "score_primary", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "Primary Company Score v2 [0.0, 100.0] under Weight Set B1" },
+    { "name": "score_sensitivity", "type": "float64", "nullable": true, "encoding": "PLAIN", "description": "Diagnostic sensitivity score (e.g. full redistribution diagnostic), null if not evaluated" },
+    { "name": "D1", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "D1 Growth Quality & Persistence score [0.0, 100.0]" },
+    { "name": "D2", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "D2 Operating Economics & Value Capture score [0.0, 100.0]" },
+    { "name": "D3", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "D3 Capital Allocation & Efficiency score [0.0, 100.0]" },
+    { "name": "D4", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "D4 Financial Health & Resiliency score [0.0, 100.0]" },
+    { "name": "validated_coverage", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "Fraction of validated inputs [0.0, 1.0]" },
+    { "name": "activation_eligible_coverage", "type": "float64", "nullable": false, "encoding": "PLAIN", "description": "Coverage eligible for activation decisions" },
+    { "name": "coverage_tier", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Tier: T_HIGH (>=0.85), T_MEDIUM (>=0.70), T_LOW (<0.70)" },
+    { "name": "result_status", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Status: VALIDATED, PROVISIONAL, FAILED_GATE" },
+    { "name": "routing_status", "type": "string", "nullable": false, "encoding": "DICTIONARY", "description": "Decision: ROUTED_TO_DEEP_RESEARCH, NOT_ROUTED, BLOCKED" },
+    { "name": "warning_summary", "type": "string", "nullable": true, "encoding": "PLAIN", "description": "Summary of active warning codes or null" },
+    { "name": "input_bundle_hash", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "SHA-256 hash of all input features entering the score" },
+    { "name": "output_payload_hash", "type": "string", "nullable": false, "encoding": "PLAIN", "description": "SHA-256 hash of the complete output score payload" }
+  ],
+  "partition_columns": ["policy_version"],
+  "sort_order": ["policy_version", "data_cutoff", "cik"],
+  "null_handling": "STRICT_NULL_PRESERVATION_PROHIBIT_ZERO_SUBSTITUTION"
+}

@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "federales_formula_contract_reconciliation",
+  "version": "1.0.0",
+  "generated_at": "2026-09-21T22:45:00Z",
+  "governance_decision_ref": "DEC-20260921-010",
+  "status": "RECONCILED",
+  "overall_viability_status": "ARCHITECTURALLY_VIABLE_PENDING_CONTRACT_RECONCILIATION",
+  "reconciliations": {
+    "cash_conversion": {
+      "metric_id": "working_capital_adjusted_cash_conversion",
+      "reported_description": "Cash Conversion (mediana + guards)",
+      "diagnostic_evaluation": "SITUATION_B_CONFIRMED",
+      "findings": "Legacy implementation in fast_scoring_engine_v2.py (line 272) uses median annual ratio float(np.median(cc_ratios)). This is legacy and non-canonical.",
+      "canonical_fast_2_contract": {
+        "formula": "sum(w_t * working_capital_adjusted_CFO_t) / sum(w_t * operating_income_t)",
+        "weights_most_recent_first": [0.35, 0.25, 0.20, 0.12, 0.08],
+        "excluded_methods": [
+          "median annual ratio",
+          "mean annual ratio",
+          "CFO / EBITDA",
+          "unweighted aggregate",
+          "average of annual ratios"
+        ]
+      },
+      "status": "LEGACY_NONCANONICAL",
+      "migration_authority": "PROHIBITED",
+      "canonical_action": "Exclude legacy median from canonical Parquet facts and features. Only the canonical weighted aggregate formula will be implemented in federales Parquet v2."
+    },
+    "incremental_cash_conversion": {
+      "metric_id": "incremental_cash_conversion",
+      "reported_description": "Incremental Cash Conversion (bounded)",
+      "diagnostic_evaluation": "BOUNDING_LEVEL_DISENTANGLED",
+      "canonical_fast_2_contract": {
+        "formula": "sum(w_k * delta_working_capital_adjusted_CFO_k) / sum(w_k * delta_revenue_k)",
+        "weights_most_recent_first": [0.40, 0.30, 0.20, 0.10],
+        "guards": [
+          "NEGATIVE_REVENUE_GROWTH",
+          "UNRELIABLE_GROWTH_DENOMINATOR",
+          "M_AND_A_DISTORTED",
+          "WORKING_CAPITAL_UNRELIABLE",
+          "WORKING_CAPITAL_DISTORTED",
+          "INSUFFICIENT_TRANSITIONS"
+        ],
+        "scoring_rule": "Only VALID guard status receives a score."
+      },
+      "layer_separation": {
+        "raw_metric": "Continuous, unbounded economic ratio (weighted delta CFO / weighted delta revenue).",
+        "guard_status": "Categorical status enum (VALID or one of the 6 explicit guards).",
+        "curve_input": "Value provided to scoring curve nodes (null if guard is not VALID).",
+        "bounded_score": "Piecewise linear curve output mapped strictly to [0.0, 100.0].",
+        "contribution": "bounded_score * metric_weight."
+      },
+      "bounding_clarification": "Bounding belongs strictly to the piecewise scoring curve [0.0, 100.0], NOT to the underlying economic formula. The raw economic metric is unbounded.",
+      "status": "CANONICAL_SPECIFIED",
+      "migration_authority": "AUTHORIZED_EXPERIMENTAL"
+    },
+    "single_step_gross_margin": {
+      "concept_id": "single_step_reporting_model_treatment",
+      "reported_description": "Redistribución de single-step (FICO)",
+      "diagnostic_evaluation": "DIAGNOSTIC_SENSITIVITY_DISENTANGLED",
+      "canonical_growth_v2_contract": {
+        "gross_margin_trend_status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+        "metric_score": null,
+        "contribution": 0.0,
+        "coverage": 0.0,
+        "unallocated_reporting_model_weight": 0.25,
+        "automatic_redistribution_in_primary": false
+      },
+      "context_identification": "In FICO and similar single-step income statement filers, gross profit is not separately disclosed. The primary canonical score strictly preserves unallocated weight without redistribution. Weight redistribution (resulting in 84.0 for FICO) exists solely as a diagnostic sensitivity (company_score_v2_full_redistribution_diagnostic).",
+      "fast_contract_conflict_rule": "If any calculation redistributes unallocated weight inside the primary score, FAST_CONTRACT_CONFLICT = TRUE. Such redistribution is strictly prohibited from canonical migration.",
+      "status": "DIAGNOSTIC_ONLY_IN_SENSITIVITY",
+      "migration_authority": "PROHIBITED_FOR_PRIMARY_CANONICAL"
+    }
+  },
+  "categorization_matrix": {
+    "DETERMINISTIC_AND_ENTITY_LOCAL": {
+      "definition": "Calculations depending exclusively on entity filings and local time series without cross-company dependence.",
+      "scope": [
+        "normalized_facts",
+        "historical_series",
+        "financial_ratios",
+        "revenue_cagr",
+        "margin_slopes",
+        "operating_roic",
+        "operating_margin",
+        "working_capital_adjustment",
+        "canonical_cash_conversion",
+        "incremental_cash_conversion",
+        "growth_persistence",
+        "revenue_drawdown",
+        "share_dilution",
+        "metric_guards",
+        "metric_statuses",
+        "coverage_metrics",
+        "frozen_curves",
+        "dimension_scores",
+        "primary_scores",
+        "lineage_hashes"
+      ],
+      "architectural_action": "Centralize directly in Federales Parquet v2."
+    },
+    "DETERMINISTIC_CROSS_SECTIONAL": {
+      "definition": "Calculations requiring an entire universe of entities at a synchronized point-in-time.",
+      "scope": [
+        "cross_sectional_percentiles",
+        "universe_benchmarks",
+        "cross_sectional_rankings",
+        "universe_dependent_normalizations",
+        "policy_to_policy_comparisons"
+      ],
+      "mandatory_contract_keys": [
+        "universe_id",
+        "universe_hash",
+        "universe_cutoff",
+        "benchmark_version"
+      ],
+      "architectural_action": "Centralize in Federales Parquet v2 via dedicated cross-sectional contract."
+    },
+    "DETERMINISTIC_BUT_CONSUMER_SPECIFIC": {
+      "definition": "Deterministic rules that apply solely to specific downstream consumers.",
+      "scope": [
+        "deep_research_routing_rules",
+        "portfolio_allocation_eligibility_gates",
+        "client_specific_investment_mandates"
+      ],
+      "architectural_action": "Maintain isolated in downstream consumer policies; do not hardcode into Federales storage core."
+    },
+    "DIAGNOSTIC_ONLY": {
+      "definition": "Sensitivities, shadow comparisons, and legacy implementations used for audit and telemetry.",
+      "scope": [
+        "company_score_v2_full_redistribution_diagnostic",
+        "legacy_median_cash_conversion",
+        "shadow_vs_canary_sensitivity",
+        "stress_test_variations"
+      ],
+      "architectural_action": "Isolate in diagnostic tables or artifacts. Prohibited from canonical primary score."
+    },
+    "QUALITATIVE": {
+      "definition": "Subjective, generative, or contextual research components requiring reasoning agents.",
+      "scope": [
+        "qualitative_evidence_ledger",
+        "deep_research_synthesis",
+        "moat_durability_analysis",
+        "management_quality_assessment",
+        "bull_case_construction",
+        "bear_case_refutation",
+        "thesis_contradiction_detection",
+        "investment_recommendations"
+      ],
+      "architectural_action": "Strictly outside Federales and deterministic engine. Governed by Deep Research / Investment OS qualitative protocols."
+    }
+  }
+}

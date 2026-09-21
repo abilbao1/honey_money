@@ -89,6 +89,16 @@ def sync_state(apply_changes: bool = False) -> Dict[str, Any]:
                 if apply_changes:
                     state["current_authorization"]["fast_retrospective_audit"] = False
 
+        if dec_id == "DEC-20260921-010":  # Centralization preparation
+            if state.get("federales_centralization") != "CONTRACT_AND_DUAL_CALCULATION_PREPARATION":
+                changes.append(f"Setting federales_centralization to CONTRACT_AND_DUAL_CALCULATION_PREPARATION via {dec_id}")
+                if apply_changes:
+                    state["federales_centralization"] = "CONTRACT_AND_DUAL_CALCULATION_PREPARATION"
+            if state.get("federales_canonical_authority_change") != "NOT_AUTHORIZED":
+                changes.append(f"Setting federales_canonical_authority_change to NOT_AUTHORIZED via {dec_id}")
+                if apply_changes:
+                    state["federales_canonical_authority_change"] = "NOT_AUTHORIZED"
+
     if apply_changes and changes:
         with open(CURRENT_STATE_PATH, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)

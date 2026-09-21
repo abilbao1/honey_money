@@ -25,7 +25,7 @@
       "name": "parquet-contract-audit",
       "reason": "Inspection of Parquet artifacts verifying column pruning, schema stability, absence of null-to-zero conversion and dictionary encoding.",
       "occurrence_count": 2,
-      "status": "OBSERVED",
+      "status": "AUTHORIZED",
       "expected_value": "HIGH",
       "implementation_risk": "LOW",
       "requires_director_authorization": false

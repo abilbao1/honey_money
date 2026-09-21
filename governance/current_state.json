@@ -29,5 +29,7 @@
     "rules_and_skills_implementation": true,
     "deep_research_implementation": false,
     "fast_retrospective_audit": false
-  }
+  },
+  "federales_centralization": "CONTRACT_AND_DUAL_CALCULATION_PREPARATION",
+  "federales_canonical_authority_change": "NOT_AUTHORIZED"
 }

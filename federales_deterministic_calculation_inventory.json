@@ -7,7 +7,8 @@
     "auditor": "Antigravity Engineering",
     "total_calculations_audited": 25,
     "target_repository": "federales",
-    "canonical_output_target": "Parquet (Layer A, B, C)"
+    "canonical_output_target": "Parquet (Layer A, B, C)",
+    "viability_verdict": "ARCHITECTURALLY_VIABLE_PENDING_CONTRACT_RECONCILIATION"
   },
   "calculations": [
     {
@@ -18,8 +19,15 @@
       "current_file": "src/metrics.py",
       "current_function": "build_discrete_quarters",
       "current_execution_stage": "MECHANICAL_SCREENING_RAW_INGESTION",
-      "input_fields": ["facts[start]", "facts[end]", "facts[val]", "facts[source_tag]"],
-      "output_fields": ["discrete_quarters[start, end, val, duration_days]"],
+      "input_fields": [
+        "facts[start]",
+        "facts[end]",
+        "facts[val]",
+        "facts[source_tag]"
+      ],
+      "output_fields": [
+        "discrete_quarters[start, end, val, duration_days]"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -37,8 +45,16 @@
       "current_file": "src/metrics.py",
       "current_function": "calculate_ttm",
       "current_execution_stage": "MECHANICAL_SCREENING_FACT_AGGREGATION",
-      "input_fields": ["discrete_quarters[revenue, operating_income, cfo, capex]"],
-      "output_fields": ["revenue_ttm", "operating_income_ttm", "cfo_ttm", "capex_ttm", "fcf_ttm"],
+      "input_fields": [
+        "discrete_quarters[revenue, operating_income, cfo, capex]"
+      ],
+      "output_fields": [
+        "revenue_ttm",
+        "operating_income_ttm",
+        "cfo_ttm",
+        "capex_ttm",
+        "fcf_ttm"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -56,8 +72,17 @@
       "current_file": "src/fast_metrics.py",
       "current_function": "calculate_cagr",
       "current_execution_stage": "FAST_METRIC_PACK_EXPORT",
-      "input_fields": ["v0", "vn", "period_start", "period_end"],
-      "output_fields": ["revenue_cagr", "gross_profit_cagr", "diluted_shares_cagr"],
+      "input_fields": [
+        "v0",
+        "vn",
+        "period_start",
+        "period_end"
+      ],
+      "output_fields": [
+        "revenue_cagr",
+        "gross_profit_cagr",
+        "diluted_shares_cagr"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -75,8 +100,16 @@
       "current_file": "src/metrics.py",
       "current_function": "calculate_roic",
       "current_execution_stage": "MECHANICAL_SCREENING_RATIO_CALCULATION",
-      "input_fields": ["operating_income_ttm", "effective_tax_rate", "total_equity", "total_debt", "cash_and_equivalents"],
-      "output_fields": ["roic"],
+      "input_fields": [
+        "operating_income_ttm",
+        "effective_tax_rate",
+        "total_equity",
+        "total_debt",
+        "cash_and_equivalents"
+      ],
+      "output_fields": [
+        "roic"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -94,8 +127,19 @@
       "current_file": "src/metrics.py",
       "current_function": "calculate_wacc",
       "current_execution_stage": "MECHANICAL_SCREENING_WACC_CALCULATION",
-      "input_fields": ["interest_coverage", "market_cap", "total_debt", "risk_free_rate", "equity_risk_premium"],
-      "output_fields": ["wacc", "cost_of_equity", "pre_tax_cost_of_debt", "after_tax_cost_of_debt"],
+      "input_fields": [
+        "interest_coverage",
+        "market_cap",
+        "total_debt",
+        "risk_free_rate",
+        "equity_risk_premium"
+      ],
+      "output_fields": [
+        "wacc",
+        "cost_of_equity",
+        "pre_tax_cost_of_debt",
+        "after_tax_cost_of_debt"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -113,8 +157,19 @@
       "current_file": "src/engine/historical_fcff_builder.py",
       "current_function": "HistoricalFcffBuilder.build_series",
       "current_execution_stage": "PHASE_2C_FCFF_CONSTRUCTION",
-      "input_fields": ["cfo", "capex", "interest_expense", "debt_status", "interest_semantics_status", "tax_rate"],
-      "output_fields": ["historical_fcff", "production_status", "component_lineage"],
+      "input_fields": [
+        "cfo",
+        "capex",
+        "interest_expense",
+        "debt_status",
+        "interest_semantics_status",
+        "tax_rate"
+      ],
+      "output_fields": [
+        "historical_fcff",
+        "production_status",
+        "component_lineage"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -126,33 +181,48 @@
     },
     {
       "calculation_id": "CALC_CASH_CONVERSION_MEDIAN",
-      "name": "Median Cash Conversion with OI Guards",
-      "economic_meaning": "Median annual ratio of Operating Cash Flow to Operating Income across valid periods with guards (|OI|/Rev >= 0.01)",
+      "name": "Legacy Cash Conversion (Median Annual Ratio)",
+      "economic_meaning": "Legacy median annual ratio of CFO to Operating Income. Non-canonical implementation (fast_scoring_engine_v2.py:272). Canonical FAST 2.0.0 formula is weighted aggregate: sum(w_t * working_capital_adjusted_CFO_t) / sum(w_t * operating_income_t) with weights [0.35, 0.25, 0.20, 0.12, 0.08].",
       "current_repository": "federales",
       "current_file": "src/engine/scoring/fast_scoring_engine_v2.py",
       "current_function": "FastScoringEngineV2.evaluate_company_score_v2",
       "current_execution_stage": "FAST_SCORING_EVALUATION",
-      "input_fields": ["financial_series.annual_periods[cfo, operating_income, revenue]"],
-      "output_fields": ["cash_conversion.value", "cash_conversion.status"],
+      "input_fields": [
+        "financial_series.annual_periods[cfo, operating_income, revenue]"
+      ],
+      "output_fields": [
+        "cash_conversion.value",
+        "cash_conversion.status"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
       "agent_computed": false,
       "duplicated_elsewhere": true,
       "target_layer": "LAYER_B_FEATURES",
-      "migration_recommendation": "ALREADY_CANONICAL_IN_FEDERALES",
-      "migration_risk": "LOW"
+      "migration_recommendation": "EXCLUDE_FROM_CANONICAL_PARQUET",
+      "migration_risk": "HIGH_SEMANTIC_DRIFT",
+      "status": "LEGACY_NONCANONICAL",
+      "migration_authority": "PROHIBITED"
     },
     {
       "calculation_id": "CALC_INCREMENTAL_CASH_CONVERSION",
       "name": "Incremental Cash Conversion of Growth",
-      "economic_meaning": "Ratio of multi-year cumulative delta CFO to delta Revenue with distortion guards",
+      "economic_meaning": "Transition-weighted delta working capital adjusted CFO over delta revenue with 6 guards. Raw metric is unbounded; bounding belongs strictly to curve nodes [0.0, 0.0] -> [1.0, 100.0].",
       "current_repository": "federales",
       "current_file": "src/engine/scoring/fast_scoring_engine_v2.py",
       "current_function": "FastScoringEngineV2.evaluate_company_score_v2",
       "current_execution_stage": "FAST_SCORING_EVALUATION",
-      "input_fields": ["cfo_terminal", "cfo_base", "revenue_terminal", "revenue_base"],
-      "output_fields": ["incremental_cash_conversion.value", "incremental_cash_conversion.status"],
+      "input_fields": [
+        "cfo_terminal",
+        "cfo_base",
+        "revenue_terminal",
+        "revenue_base"
+      ],
+      "output_fields": [
+        "incremental_cash_conversion.value",
+        "incremental_cash_conversion.status"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -160,7 +230,16 @@
       "duplicated_elsewhere": true,
       "target_layer": "LAYER_B_FEATURES",
       "migration_recommendation": "ALREADY_CANONICAL_IN_FEDERALES",
-      "migration_risk": "LOW"
+      "migration_risk": "LOW",
+      "status": "CANONICAL_SPECIFIED",
+      "migration_authority": "AUTHORIZED_EXPERIMENTAL",
+      "layer_separation": {
+        "raw_metric": "Unbounded continuous ratio",
+        "guard_status": "6 explicit guards or VALID",
+        "curve_input": "Passed to curve only if VALID",
+        "bounded_score": "Piecewise curve output [0.0, 100.0]",
+        "contribution": "bounded_score * weight"
+      }
     },
     {
       "calculation_id": "CALC_MAX_REVENUE_DRAWDOWN",
@@ -170,8 +249,12 @@
       "current_file": "src/engine/scoring/fast_scoring_engine_v2.py",
       "current_function": "FastScoringEngineV2.evaluate_company_score_v2",
       "current_execution_stage": "FAST_SCORING_EVALUATION",
-      "input_fields": ["annual_periods[revenue]"],
-      "output_fields": ["maximum_revenue_drawdown.value"],
+      "input_fields": [
+        "annual_periods[revenue]"
+      ],
+      "output_fields": [
+        "maximum_revenue_drawdown.value"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -189,8 +272,13 @@
       "current_file": "src/engine/scoring/fast_scoring_engine_v2.py",
       "current_function": "FastScoringEngineV2._piecewise_linear",
       "current_execution_stage": "FAST_SCORING_COMPONENT_EVALUATION",
-      "input_fields": ["metric_value", "dimension_scoring_rules[curve_name]"],
-      "output_fields": ["component_score"],
+      "input_fields": [
+        "metric_value",
+        "dimension_scoring_rules[curve_name]"
+      ],
+      "output_fields": [
+        "component_score"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -202,14 +290,20 @@
     },
     {
       "calculation_id": "CALC_SINGLE_STEP_REDISTRIBUTION",
-      "name": "Single-Step Comparability Weight Redistribution",
-      "economic_meaning": "Capped re-weighting for financial entities reporting single-step statements (missing Gross Profit)",
+      "name": "Single-Step Gross Margin Treatment (FICO)",
+      "economic_meaning": "In Growth V2, missing gross margin sets gross_margin_trend.status = ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED with metric_score = null, contribution = 0, coverage = 0, unallocated_reporting_model_weight = 0.25. Weight is strictly NOT redistributed in primary score; redistribution exists solely in diagnostic sensitivity.",
       "current_repository": "federales",
       "current_file": "src/engine/scoring/fast_scoring_engine_v2.py",
       "current_function": "FastScoringEngineV2.evaluate_company_score_v2",
       "current_execution_stage": "FAST_SCORING_WEIGHT_CALCULATION",
-      "input_fields": ["is_single_step_statement", "dimension_metric_weights"],
-      "output_fields": ["effective_metric_weights", "redistributed_weight_audit"],
+      "input_fields": [
+        "is_single_step_statement",
+        "dimension_metric_weights"
+      ],
+      "output_fields": [
+        "effective_metric_weights",
+        "redistributed_weight_audit"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -217,7 +311,10 @@
       "duplicated_elsewhere": false,
       "target_layer": "LAYER_C_POLICY_SCORING",
       "migration_recommendation": "ALREADY_CANONICAL_IN_FEDERALES",
-      "migration_risk": "LOW"
+      "migration_risk": "LOW",
+      "status": "DIAGNOSTIC_ONLY_IN_SENSITIVITY",
+      "migration_authority": "PROHIBITED_FOR_PRIMARY_CANONICAL",
+      "fast_contract_conflict_rule": "If weight redistributed in primary score: FAST_CONTRACT_CONFLICT = TRUE."
     },
     {
       "calculation_id": "CALC_COMPANY_SCORE_V2",
@@ -227,8 +324,16 @@
       "current_file": "src/engine/scoring/fast_scoring_engine_v2.py",
       "current_function": "FastScoringEngineV2.evaluate_company_score_v2",
       "current_execution_stage": "FAST_SCORING_FINAL_COMPOSITE",
-      "input_fields": ["dimension_scores", "dimension_weights", "guard_penalties"],
-      "output_fields": ["final_company_score", "primary_weight_set", "scoring_status"],
+      "input_fields": [
+        "dimension_scores",
+        "dimension_weights",
+        "guard_penalties"
+      ],
+      "output_fields": [
+        "final_company_score",
+        "primary_weight_set",
+        "scoring_status"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -246,8 +351,12 @@
       "current_file": "src/engine/scoring/fast_activation_policy.py",
       "current_function": "classify_coverage_tier",
       "current_execution_stage": "FAST_ACTIVATION_ROUTING",
-      "input_fields": ["coverage_ratio"],
-      "output_fields": ["coverage_tier"],
+      "input_fields": [
+        "coverage_ratio"
+      ],
+      "output_fields": [
+        "coverage_tier"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -265,8 +374,16 @@
       "current_file": "src/engine/scoring/fast_activation_policy.py",
       "current_function": "evaluate_fast_result",
       "current_execution_stage": "FAST_ACTIVATION_ROUTING",
-      "input_fields": ["company_score", "coverage_tier", "critical_gate_failures"],
-      "output_fields": ["routing_action", "routing_reason", "canary_eligible"],
+      "input_fields": [
+        "company_score",
+        "coverage_tier",
+        "critical_gate_failures"
+      ],
+      "output_fields": [
+        "routing_action",
+        "routing_reason",
+        "canary_eligible"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": false,
@@ -284,8 +401,15 @@
       "current_file": "src/engine/analysis/economic_behavior_analyzer.py",
       "current_function": "EconomicBehaviorAnalyzer.analyze",
       "current_execution_stage": "HISTORICAL_BEHAVIOR_ANALYSIS",
-      "input_fields": ["historical_series[revenue, operating_margin, fcf]"],
-      "output_fields": ["structural_trend_slope", "structural_trend_r2", "margin_cv", "fcf_sign_changes"],
+      "input_fields": [
+        "historical_series[revenue, operating_margin, fcf]"
+      ],
+      "output_fields": [
+        "structural_trend_slope",
+        "structural_trend_r2",
+        "margin_cv",
+        "fcf_sign_changes"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -303,8 +427,16 @@
       "current_file": "src/engine/consistency_engine.py",
       "current_function": "ConsistencyEngine.audit",
       "current_execution_stage": "VALUATION_CONSISTENCY_GATE",
-      "input_fields": ["dcf.equity_value", "dcf.enterprise_value", "dcf.net_debt", "dcf.target_price"],
-      "output_fields": ["consistency_issues", "is_consistent"],
+      "input_fields": [
+        "dcf.equity_value",
+        "dcf.enterprise_value",
+        "dcf.net_debt",
+        "dcf.target_price"
+      ],
+      "output_fields": [
+        "consistency_issues",
+        "is_consistent"
+      ],
       "deterministic": true,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -322,8 +454,12 @@
       "current_file": "src/filter_engine.py",
       "current_function": "rank_candidates",
       "current_execution_stage": "MECHANICAL_SCREENING_RANKING",
-      "input_fields": ["universe[metric_values]"],
-      "output_fields": ["metric_percentile"],
+      "input_fields": [
+        "universe[metric_values]"
+      ],
+      "output_fields": [
+        "metric_percentile"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": true,
@@ -341,8 +477,12 @@
       "current_file": "src/orchestration/ranking_runner.py",
       "current_function": "generate_ranking",
       "current_execution_stage": "POST_FAST_DECISION_RANKING",
-      "input_fields": ["candidates[fast_score, fast_decision]"],
-      "output_fields": ["ranking[rank, ticker, fast_score]"],
+      "input_fields": [
+        "candidates[fast_score, fast_decision]"
+      ],
+      "output_fields": [
+        "ranking[rank, ticker, fast_score]"
+      ],
       "deterministic": true,
       "policy_dependent": true,
       "cross_sectional": true,
@@ -360,8 +500,16 @@
       "current_file": ".agents/agents/context_fast/agent.md",
       "current_function": "LLM_INFERENCE",
       "current_execution_stage": "QUALITATIVE_CONTEXT_FAST",
-      "input_fields": ["business_description", "10k_mda_text", "quantitative_baseline"],
-      "output_fields": ["moat_status", "pricing_power_status", "switching_cost_status"],
+      "input_fields": [
+        "business_description",
+        "10k_mda_text",
+        "quantitative_baseline"
+      ],
+      "output_fields": [
+        "moat_status",
+        "pricing_power_status",
+        "switching_cost_status"
+      ],
       "deterministic": false,
       "policy_dependent": false,
       "cross_sectional": false,
@@ -379,8 +527,14 @@
       "current_file": ".agents/agents/critical_review/agent.md",
       "current_function": "LLM_INFERENCE",
       "current_execution_stage": "DEEP_RESEARCH_CRITICAL_REVIEW",
-      "input_fields": ["thesis_document", "evidence_ledger"],
-      "output_fields": ["bear_case_arguments", "disconfirmation_triggers"],
+      "input_fields": [
+        "thesis_document",
+        "evidence_ledger"
+      ],
+      "output_fields": [
+        "bear_case_arguments",
+        "disconfirmation_triggers"
+      ],
       "deterministic": false,
       "policy_dependent": false,
       "cross_sectional": false,

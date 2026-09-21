@@ -101,6 +101,23 @@
         "fast_retrospective_audit"
       ],
       "additionalProperties": false
+    },
+    "federales_centralization": {
+      "type": "string",
+      "enum": [
+        "NOT_EVALUATED",
+        "EVALUATION_AUTHORIZED",
+        "CONTRACT_AND_DUAL_CALCULATION_PREPARATION",
+        "DUAL_CALCULATION_ACTIVE",
+        "CENTRALIZED_PRODUCTION"
+      ]
+    },
+    "federales_canonical_authority_change": {
+      "type": "string",
+      "enum": [
+        "NOT_AUTHORIZED",
+        "AUTHORIZED"
+      ]
     }
   },
   "required": [
@@ -111,7 +128,9 @@
     "authorized_consumers",
     "blocked_consumers",
     "fallback",
-    "current_authorization"
+    "current_authorization",
+    "federales_centralization",
+    "federales_canonical_authority_change"
   ],
   "additionalProperties": false
 }

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ParquetContractAuditReport",
+  "description": "Output schema for the parquet-contract-audit skill",
+  "type": "object",
+  "required": [
+    "dataset",
+    "grain",
+    "primary_key",
+    "schema_status",
+    "null_semantics",
+    "nested_data_findings",
+    "partition_findings",
+    "row_group_findings",
+    "compression_findings",
+    "performance_findings",
+    "contract_violations",
+    "recommendation"
+  ],
+  "properties": {
+    "dataset": {
+      "type": "string",
+      "description": "Identifier or file path of the audited Parquet dataset"
+    },
+    "grain": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Declared logical granularity of the dataset"
+    },
+    "primary_key": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Columns forming the unique primary key"
+    },
+    "schema_status": {
+      "type": "string",
+      "enum": ["VALID", "INVALID", "PROVISIONAL"],
+      "description": "Status of the PyArrow schema"
+    },
+    "null_semantics": {
+      "type": "string",
+      "description": "Evaluation of null vs zero and missing value handling"
+    },
+    "nested_data_findings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Findings regarding stringified JSON vs Arrow native list/struct types"
+    },
+    "partition_findings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Evaluation of partitioning strategy against micro-partitioning risk"
+    },
+    "row_group_findings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Evaluation of row group size and count for filtering efficiency"
+    },
+    "compression_findings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Evaluation of compression codec and dictionary encoding"
+    },
+    "performance_findings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Metrics on column pruning and predicate pushdown verification"
+    },
+    "contract_violations": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of explicit contract violation codes or messages"
+    },
+    "recommendation": {
+      "type": "string",
+      "enum": [
+        "APPROVED_FOR_EXPERIMENTAL_PIPELINE",
+        "REVISE_SCHEMA",
+        "BLOCK_PRODUCTION_USE"
+      ],
+      "description": "Formal recommendation on the dataset"
+    }
+  },
+  "additionalProperties": false
+}
