@@ -1,0 +1,47 @@
+{
+  "artifact_id": "fast_canary_phase_1_consumer_isolation_audit",
+  "generated_at": "2026-09-21T16:59:55.374158+00:00",
+  "audit_scope": "CANARY_PHASE_1_SCHEDULED_RUNS_AND_ATTEMPTED_DISPATCHES",
+  "authorized_consumer_delivered_count": 4,
+  "blocked_consumers_leak_count": 0,
+  "isolation_verified": true,
+  "delivered_events_by_consumer": {
+    "TECHNICAL_COMPARISON_CONSUMER": 4
+  },
+  "blocked_events_by_consumer": {
+    "TECHNICAL_COMPARISON_CONSUMER": 1,
+    "DEEP_RESEARCH_ROUTING": 1,
+    "INVESTMENT_SCORE_ENGINE": 1,
+    "FAST_DECISION_RANKING": 1,
+    "PORTFOLIO_OPTIMIZER": 1,
+    "PRODUCTION_ACTIONS": 1
+  },
+  "downstream_consumers_audit": {
+    "DEEP_RESEARCH_ROUTING": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "INVESTMENT_SCORE_ENGINE": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "FAST_DECISION_RANKING": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "PORTFOLIO_OPTIMIZER": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "PRODUCTION_ACTIONS": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    }
+  },
+  "audit_verdict": "STRICT_ISOLATION_PASSED"
+}

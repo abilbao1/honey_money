@@ -1,0 +1,131 @@
+{
+  "artifact_id": "fast_canary_phase_1_comparison_ledger",
+  "generated_at": "2026-09-21T16:59:55.374163+00:00",
+  "summary": {
+    "total_comparison_events": 4,
+    "distinct_entities_count": 2,
+    "scheduled_runs_count": 2,
+    "median_signed_delta": -1.12,
+    "median_absolute_delta": 1.17,
+    "p90_absolute_delta": 2.3,
+    "max_absolute_delta": 2.3,
+    "coverage_tier_distribution": {
+      "HIGH": 4,
+      "LIMITED": 0,
+      "INSUFFICIENT": 0
+    },
+    "warning_distribution": {
+      "SYSTEM_CRITICAL": 0,
+      "BLOCKING": 0,
+      "REVIEW": 0,
+      "INFO": 4
+    },
+    "status_transition_count": 0
+  },
+  "records": [
+    {
+      "cik": "0001730168",
+      "ticker": "AVGO",
+      "scheduled_run_id": "CANARY_PHASE_1_RUN_001",
+      "canary_bucket": 223,
+      "fast_v1_score": 55.33,
+      "shadow_4_score": 55.38,
+      "signed_score_delta": 0.05,
+      "absolute_score_delta": 0.05,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.0,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 0.0
+      },
+      "status_differences": "STABLE_CONSISTENT",
+      "coverage_differences": 0.0,
+      "warning_differences": "NO_NEW_WARNINGS",
+      "payload_lineage": {
+        "source_manifest": "fast_scoring_v2_shadow_4_manifest.json",
+        "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+        "payload_hash": "eb003cf6ca6d3c3b"
+      },
+      "fast_v1_hash": "v1_baseline_0001730168",
+      "shadow_4_hash": "eb003cf6ca6d3c3b"
+    },
+    {
+      "cik": "0001877322",
+      "ticker": "ESAB",
+      "scheduled_run_id": "CANARY_PHASE_1_RUN_001",
+      "canary_bucket": 475,
+      "fast_v1_score": 66.15,
+      "shadow_4_score": 63.85,
+      "signed_score_delta": -2.3,
+      "absolute_score_delta": 2.3,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.0,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 0.0
+      },
+      "status_differences": "STABLE_CONSISTENT",
+      "coverage_differences": 0.0,
+      "warning_differences": "NO_NEW_WARNINGS",
+      "payload_lineage": {
+        "source_manifest": "fast_scoring_v2_shadow_4_manifest.json",
+        "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+        "payload_hash": "7a9a8332d388ca19"
+      },
+      "fast_v1_hash": "v1_baseline_0001877322",
+      "shadow_4_hash": "7a9a8332d388ca19"
+    },
+    {
+      "cik": "0001730168",
+      "ticker": "AVGO",
+      "scheduled_run_id": "CANARY_PHASE_1_RUN_002",
+      "canary_bucket": 223,
+      "fast_v1_score": 55.33,
+      "shadow_4_score": 55.38,
+      "signed_score_delta": 0.05,
+      "absolute_score_delta": 0.05,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.0,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 0.0
+      },
+      "status_differences": "STABLE_CONSISTENT",
+      "coverage_differences": 0.0,
+      "warning_differences": "NO_NEW_WARNINGS",
+      "payload_lineage": {
+        "source_manifest": "fast_scoring_v2_shadow_4_manifest.json",
+        "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+        "payload_hash": "eb003cf6ca6d3c3b"
+      },
+      "fast_v1_hash": "v1_baseline_0001730168",
+      "shadow_4_hash": "eb003cf6ca6d3c3b"
+    },
+    {
+      "cik": "0001877322",
+      "ticker": "ESAB",
+      "scheduled_run_id": "CANARY_PHASE_1_RUN_002",
+      "canary_bucket": 475,
+      "fast_v1_score": 66.15,
+      "shadow_4_score": 63.85,
+      "signed_score_delta": -2.3,
+      "absolute_score_delta": 2.3,
+      "dimension_attribution": {
+        "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.0,
+        "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+        "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+        "GOVERNANCE_EXECUTION_AND_RISK": 0.0
+      },
+      "status_differences": "STABLE_CONSISTENT",
+      "coverage_differences": 0.0,
+      "warning_differences": "NO_NEW_WARNINGS",
+      "payload_lineage": {
+        "source_manifest": "fast_scoring_v2_shadow_4_manifest.json",
+        "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+        "payload_hash": "7a9a8332d388ca19"
+      },
+      "fast_v1_hash": "v1_baseline_0001877322",
+      "shadow_4_hash": "7a9a8332d388ca19"
+    }
+  ]
+}

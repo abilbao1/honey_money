@@ -1,0 +1,14 @@
+{
+  "drill_name": "CONTROLLED_TECHNICAL_CONSUMER_REVOCATION_DRILL",
+  "executed_at": "2026-09-21T16:59:55.374134+00:00",
+  "control_plane_acknowledgement_latency_ms": 0.002,
+  "control_plane_guarantee_met": true,
+  "technical_consumer_disconnection_latency_ms": 0.001,
+  "consumer_status_during_revocation": "SUSPENDED",
+  "subsequent_delivery_status": "BLOCKED_UNAUTHORIZED",
+  "subsequent_delivery_blocked": true,
+  "fast_v1_fallback_available": true,
+  "fast_v1_fallback_latency_ms": 0.005,
+  "shadow_result_preserved": true,
+  "drill_verdict": "PASSED_CONTROLLED_REVOCATION"
+}

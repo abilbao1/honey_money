@@ -411,7 +411,7 @@ class ConsumerAuthorizationPolicy:
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value, WarningSeverityEnum.REVIEW.value],
             "fallback_allowed": True,
             "decision_authority": "TECHNICAL_BENCHMARK_ONLY",
-            "status": ConsumerStatusEnum.AUTHORIZED_FOR_SIMULATION_ONLY.value,
+            "status": ConsumerStatusEnum.AUTHORIZED.value,
             "audit_log_required": True,
             "kill_switch_subscription": True,
         },
@@ -465,9 +465,28 @@ class ConsumerAuthorizationPolicy:
         },
     }
 
+    _registry = None
+
+    @classmethod
+    def get_registry(cls) -> Dict[str, Dict[str, Any]]:
+        if cls._registry is None:
+            cls._registry = {k: dict(v) for k, v in cls.DEFAULT_REGISTRY.items()}
+        return cls._registry
+
+    @classmethod
+    def reset_registry(cls):
+        cls._registry = {k: dict(v) for k, v in cls.DEFAULT_REGISTRY.items()}
+
+    @classmethod
+    def set_consumer_status(cls, consumer_id: str, status: str):
+        registry = cls.get_registry()
+        if consumer_id in registry:
+            registry[consumer_id]["status"] = status
+
     @classmethod
     def get_consumer_status(cls, consumer_id: str) -> str:
-        consumer = cls.DEFAULT_REGISTRY.get(consumer_id)
+        registry = cls.get_registry()
+        consumer = registry.get(consumer_id)
         if not consumer:
             return ConsumerStatusEnum.BLOCKED.value
         return consumer["status"]
@@ -476,16 +495,27 @@ class ConsumerAuthorizationPolicy:
     def verify_consumption_allowed(
         cls, consumer_id: str, current_state: FastActivationStateEnum
     ) -> Tuple[bool, str]:
-        consumer = cls.DEFAULT_REGISTRY.get(consumer_id)
+        registry = cls.get_registry()
+        consumer = registry.get(consumer_id)
         if not consumer:
             return False, f"UNKNOWN_CONSUMER: {consumer_id} is not registered."
 
         if consumer["status"] == ConsumerStatusEnum.BLOCKED.value:
             return False, f"CONSUMER_BLOCKED: {consumer_id} consumption is explicitly BLOCKED."
 
+        if consumer["status"] == ConsumerStatusEnum.SUSPENDED.value:
+            return False, f"CONSUMER_SUSPENDED: {consumer_id} consumption is SUSPENDED."
+
         if consumer["status"] == ConsumerStatusEnum.AUTHORIZED_FOR_SIMULATION_ONLY.value:
             if current_state == FastActivationStateEnum.SHADOW_ONLY:
                 return True, "AUTHORIZED_FOR_SIMULATION_ONLY"
             return False, f"SIMULATION_ONLY_CONSUMER: Not permitted in state {current_state}."
+
+        if consumer["status"] == ConsumerStatusEnum.AUTHORIZED.value:
+            if consumer_id == "TECHNICAL_COMPARISON_CONSUMER":
+                if current_state in {FastActivationStateEnum.SHADOW_ONLY, FastActivationStateEnum.CANARY_PHASE_1}:
+                    return True, "AUTHORIZED_TECHNICAL_COMPARISON"
+                return False, f"TECHNICAL_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
+            return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."
 
         return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."
