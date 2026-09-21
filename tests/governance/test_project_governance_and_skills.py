@@ -283,3 +283,123 @@ def test_rules_and_skills_exist_and_readable():
             with open(res_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             assert data is not None, f"Resource {res} in skill {skill_name} must be non-empty JSON"
+
+
+def test_director_decisions_schema_and_integrity():
+    """7. Verify that governance/director_decisions.jsonl complies with director_decisions.schema.json."""
+    decisions_path = os.path.join(GOVERNANCE_DIR, "director_decisions.jsonl")
+    schema_path = os.path.join(GOVERNANCE_DIR, "director_decisions.schema.json")
+
+    assert os.path.exists(decisions_path), "director_decisions.jsonl must exist"
+    assert os.path.exists(schema_path), "director_decisions.schema.json must exist"
+
+    with open(schema_path, "r", encoding="utf-8") as f:
+        schema = json.load(f)
+
+    with open(decisions_path, "r", encoding="utf-8") as f:
+        lines = [line.strip() for line in f if line.strip()]
+
+    assert len(lines) >= 9, "Must contain at least 9 active director decisions"
+
+    decision_ids = set()
+    directives_text = []
+
+    for line in lines:
+        entry = json.loads(line)
+        validate_dict_against_schema(entry, schema)
+        decision_ids.add(entry["decision_id"])
+        directives_text.append(entry["directive"])
+        assert entry["status"] in ["ACTIVE", "SUPERSEDED", "COMPLETED", "REVOKED"]
+
+    # Verify all 9 required topics are covered
+    full_text = " ".join(directives_text).lower()
+    assert "fast company score v2" in full_text
+    assert "recalibr" in full_text
+    assert "deep research routing" in full_text
+    assert "investment score" in full_text
+    assert "fast v1" in full_text
+    assert "retrospectiv" in full_text
+    assert "preparación de deep research" in full_text or "deep research" in full_text
+    assert "centralización" in full_text or "centralizar" in full_text
+    assert "migración" in full_text
+
+
+def test_skill_candidates_registry():
+    """8. Verify that governance/skill_candidates.json conforms to the expected candidate structure."""
+    candidates_path = os.path.join(GOVERNANCE_DIR, "skill_candidates.json")
+    assert os.path.exists(candidates_path), "skill_candidates.json must exist"
+
+    with open(candidates_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert "candidates" in data
+    assert isinstance(data["candidates"], list)
+    valid_statuses = {"OBSERVED", "PROPOSED", "AUTHORIZED", "IMPLEMENTED", "REJECTED", "SUPERSEDED"}
+
+    for c in data["candidates"]:
+        assert "name" in c
+        assert "reason" in c
+        assert "occurrence_count" in c
+        assert c["status"] in valid_statuses
+        assert "expected_value" in c
+        assert "implementation_risk" in c
+        assert "requires_director_authorization" in c
+
+
+def test_sync_governance_state_script():
+    """9. Verify that scripts/sync_governance_state.py validates synchronization cleanly."""
+    from scripts.sync_governance_state import sync_state
+
+    result = sync_state(apply_changes=False)
+    assert result["synchronized"] is True
+    assert result["active_decisions_count"] >= 9
+    assert len(result["changes_detected"]) == 0
+
+
+def test_project_governance_rule_sections():
+    """10. Verify that 00_project_governance.md contains mandate register and skill detection sections."""
+    rule_path = os.path.join(RULES_DIR, "00_project_governance.md")
+    with open(rule_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    assert "## Registro de mandatos relevantes" in content
+    assert "director_decisions.jsonl" in content
+    assert "## Detección de procedimientos repetitivos" in content
+    assert "skill_candidates.json" in content
+
+
+def test_centralization_assessment_deliverables():
+    """11. Verify that all 7 centralization audit deliverables exist and conform to standards."""
+    deliverables = [
+        "federales_deterministic_calculation_inventory.json",
+        "federales_calculation_duplication_map.json",
+        "federales_parquet_architecture_audit.json",
+        "federales_performance_benchmark.json",
+        "federales_centralization_risk_register.json",
+        "federales_centralization_migration_plan.md",
+        "federales_centralization_verdict.json",
+    ]
+
+    for fname in deliverables:
+        fpath = os.path.join(REPO_ROOT, fname)
+        assert os.path.exists(fpath), f"Deliverable {fname} must exist at {fpath}"
+        assert os.path.getsize(fpath) > 100, f"Deliverable {fname} must have substantive content"
+
+    # Check verdict details
+    verdict_path = os.path.join(REPO_ROOT, "federales_centralization_verdict.json")
+    with open(verdict_path, "r", encoding="utf-8") as f:
+        vdata = json.load(f)
+
+    assert vdata["verdict"] in [
+        "CENTRALIZATION_RECOMMENDED",
+        "CENTRALIZATION_PARTIALLY_RECOMMENDED",
+        "CENTRALIZATION_NOT_RECOMMENDED",
+        "INSUFFICIENT_EVIDENCE",
+    ]
+    assert vdata["verdict"] == "CENTRALIZATION_RECOMMENDED"
+    assert len(vdata["mandate_answers"]) == 10
+    for q_key in [f"q{i}_" for i in range(1, 11)]:
+        matched = [k for k in vdata["mandate_answers"] if k.startswith(q_key)]
+        assert len(matched) == 1, f"Question {q_key} must be answered in mandate_answers"
+
+

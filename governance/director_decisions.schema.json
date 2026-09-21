@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DirectorDecisionsSchema",
+  "description": "Schema for individual entries in the canonical director decisions append-only ledger",
+  "type": "object",
+  "required": [
+    "decision_id",
+    "timestamp_utc",
+    "project_phase",
+    "domain",
+    "decision_type",
+    "directive",
+    "authorized_actions",
+    "prohibited_actions",
+    "affected_artifacts",
+    "supersedes",
+    "status",
+    "source_reference"
+  ],
+  "properties": {
+    "decision_id": {
+      "type": "string",
+      "description": "Unique identifier for the decision, e.g. DEC-20260921-001"
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp of the decision mandate"
+    },
+    "project_phase": {
+      "type": "string",
+      "description": "Project phase at the time the mandate was issued"
+    },
+    "domain": {
+      "type": "string",
+      "description": "Operational or architectural domain (e.g. FAST_SCORING, ROUTING, ARCHITECTURE, GOVERNANCE)"
+    },
+    "decision_type": {
+      "type": "string",
+      "description": "Type of decision (e.g. CLOSURE, POLICY_FREEZE, CONSUMER_AUTHORIZATION, WORKSTREAM_AUTHORIZATION)"
+    },
+    "directive": {
+      "type": "string",
+      "description": "Exact mandate text or core directive"
+    },
+    "rationale": {
+      "type": ["string", "null"],
+      "description": "Formal justification or rationale, if provided by the Director"
+    },
+    "authorized_actions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Explicit list of actions authorized by this decision"
+    },
+    "prohibited_actions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Explicit list of actions prohibited by this decision"
+    },
+    "affected_artifacts": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of artifacts, policies, or contracts affected by this decision"
+    },
+    "supersedes": {
+      "type": ["string", "null"],
+      "description": "ID of previous decision superseded by this one, or null"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ACTIVE", "SUPERSEDED", "COMPLETED", "REVOKED"],
+      "description": "Current status of the decision entry"
+    },
+    "source_reference": {
+      "type": "string",
+      "description": "Provenance pointer or citation to the executive resolution"
+    }
+  },
+  "additionalProperties": false
+}

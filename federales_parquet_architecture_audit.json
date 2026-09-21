@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FederalesParquetArchitectureAudit",
+  "description": "Comprehensive technical architecture audit of Parquet files and data pipelines in Federales and Investment OS",
+  "audit_metadata": {
+    "audit_timestamp": "2026-09-21T22:33:00Z",
+    "target_environments": ["federales", "investment_os"],
+    "audited_artifacts": [
+      "investment_os/outputs/candidates_enriched_mid-large-v2.parquet",
+      "investment_os/outputs/candidates_mid-large-v2.parquet",
+      "federales/data/runs/run_20260913_fast_architecture_v2"
+    ]
+  },
+  "architecture_assessment": {
+    "canonical_facts_table_exists": false,
+    "canonical_facts_table_details": "No existe una tabla canónica de facts en Federales. Los facts normalizados están dispersos entre endpoints de investment_os, JSONs de historical_exporter y archivos de screening.",
+    "canonical_features_table_exists": false,
+    "canonical_features_table_details": "No existe una tabla canónica de features en Federales. Las features cuantitativas se transportan como diccionarios JSON en FastMetricPackV1 o embebidas en columnas JSON tipo large_string dentro del Parquet de screening.",
+    "separation_of_facts_features_scores": false,
+    "separation_details": "Facts, features y scores están acoplados. El Parquet de screening combina atributos descriptivos, métricas derivadas (ROIC, WACC) y scores iniciales de screening en una sola estructura sin capas normalizadas.",
+    "single_execution_guarantee": false,
+    "single_execution_details": "Violada. Cálculos como cash conversion, incremental cash conversion, CAGR y márgenes se ejecutan inicialmente en investment_os y luego se recalculan o filtran nuevamente dentro de fast_scoring_engine_v2.py.",
+    "external_recalculation_scripts": true,
+    "external_recalculation_details": "Existen scripts en scratch/ y tests/ que recalculan TTMs, spreads y ratios de forma ad-hoc en lugar de consultar una tabla persistida inmutable.",
+    "agents_reconstructing_formulas": false,
+    "agents_formula_details": "Actualmente los prompts de agentes FAST tienen prohibido recalcular aritmética; sin embargo, reciben payloads de texto extensos que fuerzan al modelo a interpretar series numéricas en lugar de consumir estados estructurados."
+  },
+  "parquet_design_audit": {
+    "explicit_schema_enforced": false,
+    "explicit_schema_details": "investment_os utiliza pd.DataFrame(rows).to_parquet() con inferencia automática de PyArrow. Cuando todas las filas de un lote son nulas en un campo, PyArrow infiere pa.null() (detectado en cash_runway_months_average_negative_quarters y analyst_target_dispersion), rompiendo la estabilidad de esquemas en lecturas consolidadas.",
+    "numeric_types_stable": false,
+    "numeric_types_details": "Columnas de coma flotante se graban como double (float64) genérico sin control estricto de precisión float32 vs float64; ausencia de validación formal contra NaN e Infinity.",
+    "canonical_primary_key": "ticker",
+    "primary_key_evaluation": "DEFICIENTE. La clave principal utilizada es ticker (ej. MSFT) en lugar de CIK normalizado a 10 dígitos. Viola la regla de gobernanza 06_reporting_contract.",
+    "versioning_and_temporal_metadata": {
+      "policy_version_present": false,
+      "data_cutoff_present": true,
+      "calculation_version_present": false,
+      "input_bundle_hash_present": false,
+      "output_payload_hash_present": false
+    },
+    "component_status_and_coverage_encoded": false,
+    "component_status_details": "El Parquet de screening solo registra un booleano is_valid_for_analysis y conteos agregados de flags, perdiendo la granularidad de estados (AVAILABLE, INSUFFICIENT_DATA, UNRELIABLE, NOT_APPLICABLE).",
+    "partitioning_and_ordering": {
+      "is_partitioned": false,
+      "is_sorted": false,
+      "row_group_sizing_evaluation": "DEFICIENTE. Lotes pequeños generan 1 row group por cada 1 a 5 filas. La metadata de Parquet (33.4 KB) supera el tamaño de los datos crudos (29.0 KB), generando sobrecarga de almacenamiento y lectura.",
+      "dictionary_encoding_used": false,
+      "dictionary_encoding_details": "Columnas de baja cardinalidad (sector, industry, exchange, primary_exchange, entity_type, strategy_id) se almacenan como large_string sin encoding de diccionario."
+    },
+    "embedded_json_antipattern": {
+      "detected": true,
+      "columns_affected": ["quantitative_baseline", "validation_issues"],
+      "impact": "Invalida las ventajas de Parquet (column pruning, vectorización, predicados). Obliga al consumidor a deserializar cadenas JSON en Python fila por fila."
+    }
+  },
+  "execution_engine_profile": {
+    "vectorized_operations_in_engine": false,
+    "engine_library": "Python puro + bucles for + Pydantic + NumPy básico",
+    "polars_used": false,
+    "duckdb_used": false,
+    "pyarrow_used_for_compute": false,
+    "pandas_used_for_pipeline": true,
+    "json_fs_io_dominance": {
+      "ratio_io_to_compute": "46.7x (9.86 ms I/O vs 0.21 ms cálculo por entidad)",
+      "diagnostic": "El cuello de botella no es la matemática del scoring, sino el I/O intensivo de cientos de archivos JSON individuales y la serialización Pydantic en tiempo de ejecución."
+    }
+  },
+  "audit_verdict": "FUNCTIONAL_BUT_UNOPTIMIZED",
+  "summary_statement": "Federales dispone de lógica financiera determinista robusta y verificada en FAST 2.0.0, pero su arquitectura de persistencia es ineficiente: dispersa en cientos de JSONs aislados, sin tablas Parquet canónicas de facts ni features, con esquemas inestables en screening (columnas tipo null) y serialización JSON anidada. La centralización debe introducir un diseño Parquet profesional de 4 tablas desacopladas con esquemas PyArrow explícitos."
+}

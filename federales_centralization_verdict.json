@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FederalesCentralizationVerdict",
+  "description": "Formal technical verdict and architectural determination on centralizing deterministic calculations into Federales",
+  "verdict": "CENTRALIZATION_RECOMMENDED",
+  "verdict_summary": "La centralización de cálculos deterministas en Federales es técnicamente viable, altamente beneficiosa en términos arquitectónicos y capaz de reducir el tiempo de I/O en un 97.9%, pasando de un modelo fragmentado en cientos de archivos JSON a un esquema Parquet canónico de 4 tablas optimizadas con PyArrow. No obstante, la migración física debe ejecutarse de forma estrictamente gradual y por capas, garantizando residual <= 0.0001 y cero conversión de null a cero.",
+  "mandate_answers": {
+    "q1_feasibility": {
+      "question": "¿Es viable trasladar todos los cálculos deterministas a Federales?",
+      "answer": "SÍ, ES 100% VIABLE. Federales ya cuenta con la infraestructura conceptual, contratos Pydantic y el motor matemático más avanzado del ecosistema (Company Score v2 a 4.7k evals/sec). La centralización elimina dependencias circulares con investment_os y unifica la autoridad analítica."
+    },
+    "q2_calculations_already_present": {
+      "question": "¿Qué cálculos ya están allí?",
+      "answer": [
+        "Historical FCFF Builder (flujo de caja libre a la firma con semántica estricta de intereses y deuda)",
+        "Cash Conversion Median (mediana de CFO/OI con guards de positividad y representatividad de ingresos)",
+        "Incremental Cash Conversion (delta CFO / delta Revenue con límites de distorsión)",
+        "Maximum Revenue Drawdown y frecuencia de pérdidas operativas",
+        "Curvas de puntuación lineales por tramos (piecewise linear curves)",
+        "Redistribución acotada de pesos por reporting single-step (ej. FICO)",
+        "Ponderación y agregación de Company Score v2 bajo Weight Set B1",
+        "Clasificación de cobertura dual (T_HIGH=0.85, T_LOW=0.70)",
+        "Gates críticos independientes y regla de enrutamiento a Deep Research (umbral >= 70.0)",
+        "Análisis de comportamiento económico (regresiones lineales, pendiente, r2, CV de márgenes, cambios de signo FCF)",
+        "Auditoría de consistencia de valoración (Equity Value = EV - Net Debt, Target Price = Equity / Shares, Sanity de dilución)"
+      ]
+    },
+    "q3_calculations_duplicated_or_external": {
+      "question": "¿Qué cálculos siguen duplicados o fuera?",
+      "answer": [
+        "Reconstrucción de discrete quarters y cálculo de TTMs (residen en investment_os/src/metrics.py)",
+        "Cálculo de CAGR 3Y a días exactos (reside en investment_os/src/fast_metrics.py)",
+        "Cálculo inicial de ROIC y WACC sintético oficial (reside en investment_os/src/metrics.py)",
+        "Interpolación de curvas piecewise linear (duplicada en investment_os con nodos desactualizados)",
+        "Cálculo de drawdown histórico de ingresos (duplicado entre investment_os y Federales)",
+        "Ordenamiento transversal de decisiones y ranking (en src/orchestration/ranking_runner.py, actualmente bloqueado por gobernanza)"
+      ]
+    },
+    "q4_optimization_status": {
+      "question": "¿Federales está realmente optimizado o solo funcional?",
+      "answer": "SOLO FUNCIONAL. Federales no está optimizado a nivel de datos. Actualmente no escribe Parquet canónico; persiste todas sus salidas intermedias en cientos de archivos JSON atómicos por entidad (22 JSONs por empresa), lo que degrada el rendimiento de disco y consume contexto excesivo. El Parquet generado en investment_os contiene antipatrones graves: serialización JSON en columnas large_string, esquemas inestables con columnas de tipo null (pa.null()) y ausencia de diccionario para variables categóricas."
+    },
+    "q5_dominant_bottleneck": {
+      "question": "¿Cuál es el cuello de botella dominante?",
+      "answer": "I/O DE SISTEMA DE ARCHIVOS Y SERIALIZACIÓN JSON. El benchmark empírico demostró que el cómputo matemático de Company Score v2 toma solo 0.21 ms por entidad, mientras que leer y deserializar los archivos JSON requeridos toma 9.86 ms (46.7 veces más lento). El 97.9% del tiempo de ejecución por empresa se pierde en operaciones de disco y parsing textual."
+    },
+    "q6_recommended_parquet_architecture": {
+      "question": "¿Qué arquitectura Parquet recomienda?",
+      "answer": "ESQUEMA HÍBRIDO RELACIONAL DE 4 TABLAS DESACOPLADAS con PyArrow explícito, claves compuestas (CIK a 10 dígitos, data_cutoff), compresión ZSTD nivel 3 y codificación por diccionario: (1) company_facts.parquet (Capa A: hechos brutos de SEC XBRL normalizados por periodo); (2) company_features.parquet (Capa B: ratios financieros, CAGRs, FCFF, márgenes y pares _val / _status); (3) company_scores.parquet (Capa C: scores por componente, dimensiones, Company Score v2, cobertura y routing); (4) company_lineage.parquet (Hashes de política, input, output y trazabilidad)."
+    },
+    "q7_migration_risk": {
+      "question": "¿Cuál es el riesgo de migración?",
+      "answer": "ALTO SI SE HACE DE GOLPE (Big Bang); MEDIO-BAJO SI SE EJECUTA POR CAPAS. Los riesgos críticos son la deriva semántica en ratios no sincronizadas (ej. Mean vs Median en Cash Conversion), el point-in-time leakage si se mezclan filings posteriores al corte, y la conversión accidental de valores nulos a cero durante el traspaso a DataFrames."
+    },
+    "q8_risk_minimizing_sequence": {
+      "question": "¿Qué secuencia concreta minimiza ese riesgo?",
+      "answer": "SECUENCIA DE 5 FASES CON DUAL CALCULATION: Fase 0 (Inventario y fixtures congeladas) -> Fase 1 (Contratos Parquet PyArrow sin tocar consumidores) -> Fase 2 (Dual calculation en paralelo con reconciliación automatizada: residual <= 0.0001 y 100% match de estados) -> Fase 3 (Declaración de autoridad canónica en Federales Parquet y paso de legacy a fallback) -> Fase 4 (Retiro de código duplicado tras 30 días de estabilidad)."
+    },
+    "q9_changes_without_altering_fast_200": {
+      "question": "¿Qué cambios pueden hacerse sin alterar FAST 2.0.0?",
+      "answer": [
+        "Definir e implementar los esquemas PyArrow y el writer Parquet canónico de Federales",
+        "Trasladar la extracción y reconstrucción de discrete quarters y TTMs hacia Federales (Capa A)",
+        "Centralizar el cálculo de CAGRs y ratios derivados (Capa B) garantizando outputs idénticos",
+        "Sustituir la lectura de archivos JSON individuales por lecturas vectorizadas y pruned de Parquet",
+        "Mejorar compresión (ZSTD) y empaquetado de metadatos"
+      ]
+    },
+    "q10_changes_requiring_new_version": {
+      "question": "¿Qué cambios exigen una nueva versión?",
+      "answer": [
+        "Cualquier modificación a las fórmulas matemáticas de los componentes o sus division guards",
+        "Alteración de los nodos de las curvas de puntuación o de los pesos de la dimensión B1",
+        "Modificación de los umbrales de routing (umbral de score 70.0 o umbral de cobertura T_HIGH=0.85)",
+        "Incorporación de factores relativos de universo (percentiles cross-sectional)",
+        "Cualquier cambio que altere el hash de política 0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+      ]
+    }
+  },
+  "current_authorization_boundary": {
+    "director_decision_ledger": "ACTIVE_AUTHORIZED",
+    "skill_candidate_detection": "ACTIVE_AUTHORIZED",
+    "federales_centralization_assessment": "COMPLETED",
+    "federales_performance_benchmark": "COMPLETED",
+    "federales_calculation_migration": "NOT_AUTHORIZED",
+    "fast_policy_change": "NOT_AUTHORIZED",
+    "fast_production_change": "NOT_AUTHORIZED",
+    "investment_os_change": "NOT_AUTHORIZED"
+  }
+}

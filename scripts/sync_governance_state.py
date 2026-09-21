@@ -1,0 +1,115 @@
+# -*- coding: utf-8 -*-
+"""Simple governance state synchronization script.
+
+Syncs active directives from governance/director_decisions.jsonl into governance/current_state.json.
+Provides a lightweight, deterministic mechanism without complex event sourcing.
+"""
+
+import os
+import sys
+import json
+import argparse
+from typing import Any, Dict, List, Set
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DECISIONS_PATH = os.path.join(REPO_ROOT, "governance", "director_decisions.jsonl")
+CURRENT_STATE_PATH = os.path.join(REPO_ROOT, "governance", "current_state.json")
+SCHEMA_PATH = os.path.join(REPO_ROOT, "governance", "current_state.schema.json")
+
+
+def load_active_decisions(decisions_path: str) -> List[Dict[str, Any]]:
+    """Loads all ACTIVE decisions from the jsonl ledger."""
+    if not os.path.exists(decisions_path):
+        return []
+    active = []
+    with open(decisions_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            item = json.loads(line)
+            if item.get("status") == "ACTIVE":
+                active.append(item)
+    return active
+
+
+def sync_state(apply_changes: bool = False) -> Dict[str, Any]:
+    """Reconciles current_state.json with active director decisions."""
+    if not os.path.exists(CURRENT_STATE_PATH):
+        raise FileNotFoundError(f"State file not found: {CURRENT_STATE_PATH}")
+
+    with open(CURRENT_STATE_PATH, "r", encoding="utf-8") as f:
+        state = json.load(f)
+
+    active_decisions = load_active_decisions(DECISIONS_PATH)
+
+    changes: List[str] = []
+
+    # Map active decisions to state attributes
+    for dec in active_decisions:
+        dec_id = dec.get("decision_id")
+        dec_type = dec.get("decision_type")
+        actions = set(dec.get("authorized_actions", []))
+        prohibitions = set(dec.get("prohibited_actions", []))
+
+        # Check phase updates
+        if dec.get("project_phase") and dec.get("project_phase") != state.get("current_phase"):
+            changes.append(f"Phase change from {state.get('current_phase')} to {dec.get('project_phase')} via {dec_id}")
+            if apply_changes:
+                state["current_phase"] = dec.get("project_phase")
+
+        # Check authorized consumers
+        if dec.get("domain") == "CONSUMER_AUTHORIZATION" and dec_type == "RESTRICTED_ACTIVATION":
+            for auth in actions:
+                if auth not in state.get("authorized_consumers", []):
+                    changes.append(f"Adding authorized consumer: {auth} via {dec_id}")
+                    if apply_changes:
+                        state["authorized_consumers"].append(auth)
+
+        # Check blocked consumers
+        if dec.get("domain") == "CONSUMER_AUTHORIZATION" and dec_type == "DOWNSTREAM_PROHIBITION":
+            downstream_map = {
+                "ACTIVATE_INVESTMENT_SCORE": "INVESTMENT_SCORE_ENGINE",
+                "ACTIVATE_DECISION_RANKING": "FAST_DECISION_RANKING",
+                "ACTIVATE_PORTFOLIO_OPTIMIZER": "PORTFOLIO_OPTIMIZER",
+                "EXECUTE_PORTFOLIO_ACTIONS": "PORTFOLIO_ACTIONS",
+                "PUBLISH_USER_RECOMMENDATIONS": "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS",
+            }
+            for prohib in prohibitions:
+                consumer_name = downstream_map.get(prohib)
+                if consumer_name and consumer_name not in state.get("blocked_consumers", []):
+                    changes.append(f"Ensuring consumer is blocked: {consumer_name} via {dec_id}")
+                    if apply_changes:
+                        state["blocked_consumers"].append(consumer_name)
+
+        # Check workstream authorizations
+        if dec_id == "DEC-20260921-006":  # No retrospective audit
+            if state["current_authorization"].get("fast_retrospective_audit") is not False:
+                changes.append(f"Disabling fast_retrospective_audit via {dec_id}")
+                if apply_changes:
+                    state["current_authorization"]["fast_retrospective_audit"] = False
+
+    if apply_changes and changes:
+        with open(CURRENT_STATE_PATH, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=2)
+            f.write("\n")
+
+    return {
+        "synchronized": len(changes) == 0,
+        "active_decisions_count": len(active_decisions),
+        "changes_detected": changes,
+        "applied": apply_changes and len(changes) > 0,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Synchronize current_state.json with active director decisions.")
+    parser.add_argument("--apply", action="store_true", help="Apply detected changes to current_state.json")
+    args = parser.parse_args()
+
+    res = sync_state(apply_changes=args.apply)
+    print(json.dumps(res, indent=2))
+
+
+if __name__ == "__main__":
+    main()

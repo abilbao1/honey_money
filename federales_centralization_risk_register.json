@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FederalesCentralizationRiskRegister",
+  "description": "Formal risk register for centralizing deterministic calculations into Federales mechanical engine",
+  "risks": [
+    {
+      "risk_id": "RSK-01-SEMANTIC-DRIFT",
+      "risk_category": "METHODOLOGY_CORRUPTION",
+      "title": "Deriva Semántica en Fórmulas Financieras",
+      "description": "Implementaciones aparentemente equivalentes de una ratio producen divergencias materiales (ej. Mean vs Median en Cash Conversion; Unbounded delta vs Bound-guarded delta en Incremental Cash Conversion; Average shares vs Diluted shares).",
+      "severity": "CRITICAL",
+      "likelihood": "HIGH",
+      "unmitigated_impact": "Invalidación de scores históricos, cruce espurio de umbrales de enrutamiento y pérdida de comparabilidad con FAST 2.0.0.",
+      "mandatory_controls": [
+        "Prohibir reimplementación libre de fórmulas; congelar la especificación matemática mediante hash de fórmula.",
+        "Ejecutar verificación dual (legacy vs new) exigiendo residual <= 0.0001 en todas las entidades.",
+        "Adoptar la autoridad canónica de Federales para ratios donde ya existe política cerrada (FAST 2.0.0)."
+      ],
+      "residual_risk": "LOW"
+    },
+    {
+      "risk_id": "RSK-02-POINT-IN-TIME-LEAKAGE",
+      "risk_category": "DATA_INTEGRITY",
+      "title": "Contaminación Retrospectiva (Point-in-Time Leakage)",
+      "description": "Una materialización centralizada en Parquet podría mezclar enmiendas (10-K/A), reexpresiones de estados financieros o precios conocidos con posterioridad a la fecha de corte.",
+      "severity": "CRITICAL",
+      "likelihood": "MEDIUM",
+      "unmitigated_impact": "Sesgo de anticipación (look-ahead bias) que invalida la autenticidad histórica de las validaciones y del routing.",
+      "mandatory_controls": [
+        "Invariablemente persistir en cada fila: data_cutoff, filed_at, accession_number, selected_period, source_fact, point_in_time_eligible.",
+        "Filtrar estrictamente filed_at <= data_cutoff antes de cualquier cálculo de agregación o feature.",
+        "Rechazar hechos cuyo timestamp de archivo sea posterior al corte temporal declarado."
+      ],
+      "residual_risk": "LOW"
+    },
+    {
+      "risk_id": "RSK-03-STATUS-LOSS",
+      "risk_category": "DATA_INTEGRITY",
+      "title": "Pérdida de Granularidad en Estados Categóricos",
+      "description": "Limitarse a exportar valores numéricos perdiendo los estados explicativos (VALID, BLOCKED, MISSING, UNRELIABLE, NOT_APPLICABLE, NOT_SEPARATELY_REPORTED).",
+      "severity": "HIGH",
+      "likelihood": "HIGH",
+      "unmitigated_impact": "Incapacidad para auditar por qué una métrica no computó; falsos positivos en checks de completitud y degradación del control de calidad.",
+      "mandatory_controls": [
+        "Diseñar esquema híbrido donde cada métrica crítica posea columnas paralelas: _value (double) y _status (string/enum con dictionary encoding).",
+        "Preservar la taxonomía unificada de estados en schemas PyArrow explícitos.",
+        "Verificar que el 100% de los estados categóricos coincidan exactamente entre la ejecución legacy y la nueva."
+      ],
+      "residual_risk": "LOW"
+    },
+    {
+      "risk_id": "RSK-04-NULL-TO-ZERO-CONVERSION",
+      "risk_category": "METHODOLOGY_CORRUPTION",
+      "title": "Conversión Errónea de Valores Nulos a Cero (Null -> 0)",
+      "description": "Durante la lectura o escritura en Parquet, frameworks como Pandas o NumPy pueden imputar silenciosamente 0.0 a campos ausentes (ej. R&D ausente interpretado como 0 gasto, o Gross Profit ausente interpretado como margen cero).",
+      "severity": "CRITICAL",
+      "likelihood": "HIGH",
+      "unmitigated_impact": "Distorsión severa de ratios, puntuaciones infladas o deprimidas artificialmente y violación del principio de integridad contable.",
+      "mandatory_controls": [
+        "Definir campos en PyArrow como nullable con tipos estrictos; prohibir fillna(0) global en cualquier pipeline.",
+        "Validar en tests de contrato que todo valor nulo en origen permanece estrictamente nulo tras el ciclo completo de escritura y lectura Parquet.",
+        "Monitorear conteo de nulos antes y después de la materialización."
+      ],
+      "residual_risk": "LOW"
+    },
+    {
+      "risk_id": "RSK-05-TEMPORAL-DUPLICATION",
+      "risk_category": "OPERATIONAL_RISK",
+      "title": "Divergencia por Coexistencia de Motores Duplicados",
+      "description": "Durante la transición, la existencia simultánea de cálculos en investment_os y Federales sin una autoridad canónica declarada puede llevar a que consumidores distintos consuman versiones divergentes.",
+      "severity": "HIGH",
+      "likelihood": "MEDIUM",
+      "unmitigated_impact": "Discrepancias inexplicadas entre reportes, confusión de linaje y fallos en reconciliación.",
+      "mandatory_controls": [
+        "Asignar explícitamente la autoridad canónica por cálculo (canonical_source = FEDERALES_PARQUET).",
+        "Degradar inmediatamente la versión previa a READ_ONLY_FALLBACK una vez superada la fase de dual calculation.",
+        "Eliminar código duplicado en la Fase 4 tras el periodo de observación estabilizado."
+      ],
+      "residual_risk": "LOW"
+    },
+    {
+      "risk_id": "RSK-06-PRECISION-DRIFT",
+      "risk_category": "NUMERICAL_ACCURACY",
+      "title": "Variación Numérica por Tipos y Redondeos (Float vs Double)",
+      "description": "Divergencias en el último dígito decimal derivadas de conversiones entre float32, float64, NumPy types y tipos nativos de Python.",
+      "severity": "MEDIUM",
+      "likelihood": "MEDIUM",
+      "unmitigated_impact": "Deltas residuales > 0.0001 que activarían bloqueos automáticos en skills de reconciliación.",
+      "mandatory_controls": [
+        "Estandarizar todas las columnas numéricas en double (float64) con representación IEEE 754 uniforme.",
+        "Aplicar division guards consistentes (|OI|/Rev >= 0.01) para prevenir explosiones asintóticas.",
+        "Verificar que el residual de reconciliación sea exactamente 0.0000 o menor a 1e-6."
+      ],
+      "residual_risk": "LOW"
+    },
+    {
+      "risk_id": "RSK-07-EXCESSIVE-COUPLING",
+      "risk_category": "ARCHITECTURE",
+      "title": "Acoplamiento de Lógica Cualitativa en el Motor Mecánico",
+      "description": "Contaminar el motor de Federales con lógica subjetiva de agentes, interpretaciones narrativas o dependencias específicas de consumidores downstream (Investment Score, Portfolio).",
+      "severity": "HIGH",
+      "likelihood": "LOW",
+      "unmitigated_impact": "Pérdida de la naturaleza mecánica y determinista de Federales; imposibilidad de garantizar reproducibilidad del 100%.",
+      "mandatory_controls": [
+        "Aislar estrictamente las Capas A (Facts), B (Features) y C (Policy/Scoring versionada).",
+        "Prohibir que el motor invoque LLMs o dependa de respuestas probabilísticas.",
+        "Los agentes actúan exclusivamente como consumidores de evidencia estructurada en Parquet/JSON."
+      ],
+      "residual_risk": "LOW"
+    }
+  ]
+}

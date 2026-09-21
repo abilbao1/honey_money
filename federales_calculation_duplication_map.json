@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FederalesCalculationDuplicationMap",
+  "description": "Mapping of duplicated and semantically diverging calculations across Federales and Investment OS",
+  "duplications": [
+    {
+      "duplication_id": "DUP_01_CASH_CONVERSION",
+      "concept": "Cash Conversion Ratio (CFO to Operating Income)",
+      "implementations": [
+        {
+          "repository": "investment_os",
+          "file": "src/fast_metrics.py",
+          "function": "calculate_fast_metric_pack",
+          "formula_summary": "mean(cfo_annual / operating_income_annual)",
+          "guards": "Denominator != 0 check only"
+        },
+        {
+          "repository": "federales",
+          "file": "src/engine/scoring/fast_scoring_engine_v2.py",
+          "function": "FastScoringEngineV2.evaluate_company_score_v2",
+          "formula_summary": "median(cfo_annual / operating_income_annual) across valid periods",
+          "guards": "Mandatory OI > 0 and |OI| / Revenue >= 0.01 guards; otherwise marked UNRELIABLE"
+        }
+      ],
+      "semantic_divergence_risk": "CRITICAL",
+      "divergence_details": "Mean vs Median produces material numerical discrepancies, especially when single-year outlier or near-zero operating income distorts the ratio. Federales implementation is methodologically superior and frozen in FAST 2.0.0.",
+      "canonical_authority": "federales (Layer B Features)",
+      "remediation_action": "REMOVE_DUPLICATE_FROM_INVESTMENT_OS"
+    },
+    {
+      "duplication_id": "DUP_02_INCREMENTAL_CASH_CONVERSION",
+      "concept": "Incremental Cash Conversion of Growth",
+      "implementations": [
+        {
+          "repository": "investment_os",
+          "file": "src/fast_metrics.py",
+          "function": "calculate_fast_metric_pack",
+          "formula_summary": "(cfo_terminal - cfo_base) / (rev_terminal - rev_base)",
+          "guards": "Zero revenue delta guard"
+        },
+        {
+          "repository": "federales",
+          "file": "src/engine/scoring/fast_scoring_engine_v2.py",
+          "function": "FastScoringEngineV2.evaluate_company_score_v2",
+          "formula_summary": "Multi-year delta CFO / delta Revenue with distortion bounds",
+          "guards": "Mandatory distortion guards setting contribution=0, coverage=0, status=IMPLEMENTED_UNRELIABLE on negative base or extreme denominator compression"
+        }
+      ],
+      "semantic_divergence_risk": "HIGH",
+      "divergence_details": "Unbounded delta ratio in investment_os produces extreme outliers on low revenue growth companies, whereas Federales applies economic sanity bounds.",
+      "canonical_authority": "federales (Layer B Features)",
+      "remediation_action": "REMOVE_DUPLICATE_FROM_INVESTMENT_OS"
+    },
+    {
+      "duplication_id": "DUP_03_PIECEWISE_LINEAR_CURVE_EVALUATION",
+      "concept": "Piecewise Linear Node Interpolation",
+      "implementations": [
+        {
+          "repository": "investment_os",
+          "file": "src/fast_metrics.py",
+          "function": "_interpolate_piecewise_linear",
+          "formula_summary": "Linear interpolation between sorted (x, y) tuples"
+        },
+        {
+          "repository": "federales",
+          "file": "src/engine/scoring/fast_scoring_engine_v2.py",
+          "function": "FastScoringEngineV2._piecewise_linear",
+          "formula_summary": "Linear interpolation between nodes with clamp to boundary nodes"
+        }
+      ],
+      "semantic_divergence_risk": "LOW",
+      "divergence_details": "Aritmética equivalente, pero los nodos en investment_os no están sincronizados con la política congelada fast_scoring_v2.json.",
+      "canonical_authority": "federales (Layer C Policy & Scoring)",
+      "remediation_action": "CONSOLIDATE_IN_FEDERALES"
+    },
+    {
+      "duplication_id": "DUP_04_MARGIN_CALCULATIONS",
+      "concept": "Gross Margin, Operating Margin, FCF Margin",
+      "implementations": [
+        {
+          "repository": "investment_os",
+          "file": "src/metrics.py",
+          "function": "calculate_ttm",
+          "formula_summary": "TTM Gross Profit / TTM Revenue, TTM OI / TTM Revenue"
+        },
+        {
+          "repository": "investment_os",
+          "file": "src/historical_exporter.py",
+          "function": "HistoricalExporter._build_annual_periods",
+          "formula_summary": "Annual Gross Profit / Annual Revenue"
+        },
+        {
+          "repository": "federales",
+          "file": "src/engine/persistence.py",
+          "function": "ValuationPersistence.build_assumptions_document",
+          "formula_summary": "fcf_ttm / rev_ttm, ebitda_ttm / rev_ttm"
+        }
+      ],
+      "semantic_divergence_risk": "MEDIUM",
+      "divergence_details": "Cálculo realizado ad-hoc en tres lugares distintos; mezcla de bases anuales y TTM sin contrato unificado de periodos.",
+      "canonical_authority": "federales (Layer B Features)",
+      "remediation_action": "CENTRAL_CANONICAL_FEATURE_TABLE"
+    },
+    {
+      "duplication_id": "DUP_05_MAX_REVENUE_DRAWDOWN",
+      "concept": "Maximum Historical Revenue Drawdown",
+      "implementations": [
+        {
+          "repository": "investment_os",
+          "file": "src/fast_metrics.py",
+          "function": "calculate_fast_metric_pack",
+          "formula_summary": "min((rev[t] - max(rev[:t+1])) / max(rev[:t+1]))"
+        },
+        {
+          "repository": "federales",
+          "file": "src/engine/scoring/fast_scoring_engine_v2.py",
+          "function": "FastScoringEngineV2.evaluate_company_score_v2",
+          "formula_summary": "Peak-to-trough contraction computed over sorted annual periods"
+        }
+      ],
+      "semantic_divergence_risk": "MEDIUM",
+      "divergence_details": "Diferente ordenamiento temporal o ventanas históricas (5 años vs 10 años) altera el drawdown registrado.",
+      "canonical_authority": "federales (Layer B Features)",
+      "remediation_action": "FREEZE_IN_FEDERALES"
+    }
+  ]
+}
