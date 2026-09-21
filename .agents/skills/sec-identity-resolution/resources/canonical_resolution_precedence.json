@@ -1,0 +1,29 @@
+{
+  "precedence_version": "1.0.0",
+  "resolution_rules": [
+    {
+      "precedence_rank": 1,
+      "rule_id": "PRIMARY_COMMON_CLASS_A_PRECEDENCE",
+      "condition": "Multiple common equity share classes present; select primary voting or primary liquid listed class A.",
+      "tie_breaker": "Higher average daily trading volume over trailing 90 days at cutoff date."
+    },
+    {
+      "precedence_rank": 2,
+      "rule_id": "EXCLUDE_NON_COMMON_DERIVATIVES",
+      "condition": "Warrants, units, rights, or preferred shares exist alongside common equity; strictly exclude derivatives regardless of naming.",
+      "tie_breaker": "Security class priority filter."
+    },
+    {
+      "precedence_rank": 3,
+      "rule_id": "ACTIVE_EXCHANGE_LISTING_AT_CUTOFF",
+      "condition": "Security must be actively listed and trading on recognized exchange (NYSE, Nasdaq) at point-in-time cutoff.",
+      "tie_breaker": "Inactive or delisted issues marked HISTORICAL_INACTIVE_SECURITY."
+    },
+    {
+      "precedence_rank": 4,
+      "rule_id": "UNRESOLVED_AMBIGUITY_BLOCKING",
+      "condition": "Multiple active securities without clear canonical primary mapping; reject automatic selection.",
+      "tie_breaker": "Set eligibility_status to BLOCKED_AMBIGUOUS_CLASS."
+    }
+  ]
+}

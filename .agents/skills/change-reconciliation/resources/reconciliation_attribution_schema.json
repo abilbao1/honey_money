@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReconciliationAttributionSchema",
+  "description": "Schema for decomposing 100% of score, routing, or coverage variance between two runs",
+  "type": "object",
+  "required": [
+    "reconciliation_id",
+    "comparison",
+    "invariant_checks",
+    "variance_decomposition",
+    "classification",
+    "is_reconciled",
+    "incident_type",
+    "action_required"
+  ],
+  "properties": {
+    "reconciliation_id": {
+      "type": "string",
+      "description": "Unique identifier for this reconciliation event"
+    },
+    "comparison": {
+      "type": "object",
+      "required": ["run_a", "run_b"],
+      "properties": {
+        "run_a": { "type": "string" },
+        "run_b": { "type": "string" },
+        "sample_size": { "type": "integer" }
+      }
+    },
+    "invariant_checks": {
+      "type": "object",
+      "required": [
+        "same_policy_hash",
+        "same_input_bundle_hash",
+        "same_output_payload_hash"
+      ],
+      "properties": {
+        "same_policy_hash": { "type": "boolean" },
+        "same_input_bundle_hash": { "type": "boolean" },
+        "same_output_payload_hash": { "type": "boolean" }
+      }
+    },
+    "variance_decomposition": {
+      "type": "object",
+      "required": [
+        "policy_change",
+        "input_data_change",
+        "cutoff_change",
+        "coverage_change",
+        "floating_point_epsilon",
+        "residual"
+      ],
+      "properties": {
+        "policy_change": { "type": "number", "minimum": 0.0 },
+        "input_data_change": { "type": "number", "minimum": 0.0 },
+        "cutoff_change": { "type": "number", "minimum": 0.0 },
+        "coverage_change": { "type": "number", "minimum": 0.0 },
+        "floating_point_epsilon": { "type": "number", "minimum": 0.0 },
+        "residual": {
+          "type": "number",
+          "minimum": 0.0,
+          "description": "Unattributed variance. If > 0.0001, must trigger automatic BLOCKER."
+        }
+      }
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "TRUE_CODE_OR_DATA_DEFECT",
+        "PRESENTATION_SELECTION_MISALIGNMENT",
+        "REPORTING_TERMINOLOGY_ERROR",
+        "PROMPT_DRIFT_NON_DETERMINISM"
+      ]
+    },
+    "is_reconciled": { "type": "boolean" },
+    "incident_type": {
+      "type": "string",
+      "enum": [
+        "BLOCKER",
+        "MATERIAL_NON_BLOCKER",
+        "TECHNICAL_DEBT",
+        "REPORTING_ERROR"
+      ]
+    },
+    "action_required": { "type": "string" }
+  }
+}

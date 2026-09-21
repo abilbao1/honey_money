@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FASTCurrentState",
+  "description": "Schema for the canonical machine-readable governance state of the FAST Investment System.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "project": {
+      "type": "string"
+    },
+    "current_phase": {
+      "type": "string",
+      "enum": [
+        "FAST_COMPANY_SCORE_V2_CLOSED",
+        "DEEP_RESEARCH_PREPARATION",
+        "DEEP_RESEARCH_PILOT",
+        "INVESTMENT_SCORE_DESIGN"
+      ]
+    },
+    "next_phase": {
+      "type": "string"
+    },
+    "fast_company_score": {
+      "type": "object",
+      "properties": {
+        "policy_version": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "production_scope": {
+          "type": "string"
+        },
+        "investment_actionable": {
+          "type": "boolean"
+        },
+        "additional_cohorts_authorized": {
+          "type": "boolean"
+        },
+        "recalibration_authorized": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "policy_version",
+        "status",
+        "production_scope",
+        "investment_actionable",
+        "additional_cohorts_authorized",
+        "recalibration_authorized"
+      ],
+      "additionalProperties": false
+    },
+    "authorized_consumers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocked_consumers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "policy",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "current_authorization": {
+      "type": "object",
+      "properties": {
+        "rules_and_skills_implementation": {
+          "type": "boolean"
+        },
+        "deep_research_implementation": {
+          "type": "boolean"
+        },
+        "fast_retrospective_audit": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "rules_and_skills_implementation",
+        "deep_research_implementation",
+        "fast_retrospective_audit"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "project",
+    "current_phase",
+    "next_phase",
+    "fast_company_score",
+    "authorized_consumers",
+    "blocked_consumers",
+    "fallback",
+    "current_authorization"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "./current_state.schema.json",
+  "project": "FAST Investment System",
+  "current_phase": "FAST_COMPANY_SCORE_V2_CLOSED",
+  "next_phase": "DEEP_RESEARCH_PREPARATION",
+  "fast_company_score": {
+    "policy_version": "2.0.0",
+    "status": "CLOSED_AND_STABILIZED",
+    "production_scope": "DEEP_RESEARCH_ROUTING_ONLY",
+    "investment_actionable": false,
+    "additional_cohorts_authorized": false,
+    "recalibration_authorized": false
+  },
+  "authorized_consumers": [
+    "DEEP_RESEARCH_ROUTING"
+  ],
+  "blocked_consumers": [
+    "INVESTMENT_SCORE_ENGINE",
+    "FAST_DECISION_RANKING",
+    "PORTFOLIO_OPTIMIZER",
+    "PORTFOLIO_ACTIONS",
+    "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS"
+  ],
+  "fallback": {
+    "policy": "FAST_V1",
+    "status": "HOT_ACTIVE_STANDBY"
+  },
+  "current_authorization": {
+    "rules_and_skills_implementation": true,
+    "deep_research_implementation": false,
+    "fast_retrospective_audit": false
+  }
+}

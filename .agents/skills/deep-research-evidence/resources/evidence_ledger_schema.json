@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EvidenceLedgerSchema",
+  "description": "Schema for Deep Research claim verification and primary source traceability",
+  "type": "object",
+  "required": [
+    "entity",
+    "research_cutoff",
+    "evidence_ledger_summary",
+    "claims",
+    "sections_completed",
+    "falsifiable_thesis",
+    "research_actionable",
+    "consumer_authorization"
+  ],
+  "properties": {
+    "entity": {
+      "type": "object",
+      "required": ["cik", "ticker", "legal_name"],
+      "properties": {
+        "cik": { "type": "string", "pattern": "^[0-9]{10}$" },
+        "ticker": { "type": "string" },
+        "legal_name": { "type": "string" }
+      }
+    },
+    "research_cutoff": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "evidence_ledger_summary": {
+      "type": "object",
+      "required": [
+        "total_claims",
+        "level_1_claims",
+        "level_2_claims",
+        "level_3_to_6_claims",
+        "unverified_claims"
+      ],
+      "properties": {
+        "total_claims": { "type": "integer", "minimum": 0 },
+        "level_1_claims": { "type": "integer", "minimum": 0 },
+        "level_2_claims": { "type": "integer", "minimum": 0 },
+        "level_3_to_6_claims": { "type": "integer", "minimum": 0 },
+        "unverified_claims": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "claim",
+          "source_type",
+          "source_url",
+          "source_level",
+          "confidence",
+          "falsification_criteria"
+        ],
+        "properties": {
+          "id": { "type": "string", "description": "Unique claim identifier, e.g. CLM-001" },
+          "claim": { "type": "string", "description": "Specific factual assertion or inference" },
+          "source_type": { "type": "string", "description": "SEC_FILING_10K, EARNINGS_TRANSCRIPT, etc." },
+          "source_url": { "type": "string", "description": "Canonical URL or accession path" },
+          "source_level": { "type": "integer", "minimum": 1, "maximum": 6 },
+          "confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+          "falsification_criteria": { "type": "string", "description": "Observable event or metric that refutes this claim" }
+        }
+      }
+    },
+    "sections_completed": {
+      "type": "integer",
+      "minimum": 17,
+      "maximum": 17,
+      "description": "Must complete all 17 Deep Research standardized sections"
+    },
+    "falsifiable_thesis": {
+      "type": "object",
+      "required": ["core_thesis", "disconfirmation_triggers", "monitoring_cadence"],
+      "properties": {
+        "core_thesis": { "type": "string" },
+        "disconfirmation_triggers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "monitoring_cadence": { "type": "string" }
+      }
+    },
+    "research_actionable": {
+      "type": "boolean",
+      "const": false,
+      "description": "Strict prohibition: research outputs must NEVER be actionable for portfolio trading"
+    },
+    "consumer_authorization": {
+      "type": "string",
+      "const": "RESEARCH_ONLY"
+    }
+  }
+}
