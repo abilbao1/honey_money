@@ -1,0 +1,30 @@
+{
+  "artifact_id": "fast_v2_production_task_retention_audit",
+  "generated_at": "2026-09-21T20:01:15.640861+00:00",
+  "retention_contract": {
+    "ACCEPTED_AND_COMPLETED": "retain immutable audit record",
+    "ACCEPTED_AND_PENDING": "QUARANTINED",
+    "FAILED_BEFORE_ACCEPTANCE": "eligible for controlled retry",
+    "CANCELLED_BY_KILL_SWITCH": "retained with cancellation lineage",
+    "PROHIBITED_ACTIONS": [
+      "delete task",
+      "purge audit evidence",
+      "erase accepted message",
+      "reuse task identifier"
+    ]
+  },
+  "compliance_verification": {
+    "delete_task_prohibited_enforced": true,
+    "purge_audit_evidence_prohibited_enforced": true,
+    "erase_accepted_message_prohibited_enforced": true,
+    "reuse_task_identifier_prohibited_enforced": true,
+    "total_production_observation_tasks": 75,
+    "completed_tasks_retained_immutable": 75,
+    "tasks_deleted": 0,
+    "tasks_purged": 0,
+    "tasks_quarantined_during_normal_runs": 0,
+    "tasks_quarantined_during_rollback_drill": 1,
+    "cancellation_lineage_preserved": true
+  },
+  "audit_verdict": "PASSED_IMMUTABLE_RETENTION_CONTRACT"
+}

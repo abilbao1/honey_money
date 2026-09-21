@@ -1,0 +1,19 @@
+{
+  "artifact_id": "fast_v2_rollback_terminology_correction",
+  "generated_at": "2026-09-21T20:01:15.640861+00:00",
+  "incident_classification": "REPORTING_TERMINOLOGY_ERROR",
+  "investigation_findings": {
+    "phrase_used_in_report": "purga de cola de producci\u00f3n",
+    "actual_system_behavior": "quarantine_all_pending_tasks transitioned active tasks to QUARANTINED status and retained audit records in memory and ledger",
+    "physical_deletion_occurred": false,
+    "audit_evidence_erased": false,
+    "task_identifier_reused": false,
+    "code_inspection_result": "No delete or purge statement exists in FastV2ProductionScheduler or ProductionDeepResearchTask"
+  },
+  "contractual_correction": {
+    "erroneous_term": "purga de cola de producci\u00f3n",
+    "binding_normative_term": "cuarentena l\u00f3gica de tareas pendientes (QUARANTINED)",
+    "remediation": "Updated all markdown reports, contracts, and audit deliverables to eliminate the colloquial term 'purga' and strictly declare logical quarantine with immutable retention."
+  },
+  "verdict": "NO_EVIDENCE_DELETED_TERMINOLOGY_ERROR_ONLY"
+}

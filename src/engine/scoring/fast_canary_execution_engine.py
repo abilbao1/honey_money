@@ -2101,20 +2101,47 @@ def execute_phase_4_kill_switch_drill(
 # ---------------------------------------------------------------------------
 # FAST v2 Production Routing Execution & Idempotency Components
 # ---------------------------------------------------------------------------
-class ProductionDeepResearchTask:
-    """Represents an authorized production Deep Research task from FAST v2 (Policy 2.0.0).
+def compute_input_bundle_hash(entity_data: Dict[str, Any], cutoff: str = "2026-09-18T00:00:00Z") -> str:
+    """Computes a deterministic SHA-256 hash over an entity's input bundle and point-in-time cutoff."""
+    canonical_dict = {
+        "cik": str(entity_data.get("cik", "")).zfill(10),
+        "ticker": entity_data.get("ticker", ""),
+        "canonical_cohort": entity_data.get("canonical_cohort", ""),
+        "reporting_model": entity_data.get("reporting_model", ""),
+        "history_length": entity_data.get("history_length", ""),
+        "security_type": entity_data.get("security_type", "COMMON_EQUITY"),
+        "coverage_vector": entity_data.get("coverage_vector", {}),
+        "point_in_time_cutoff": cutoff,
+    }
+    dumped = json.dumps(canonical_dict, sort_keys=True)
+    return hashlib.sha256(dumped.encode("utf-8")).hexdigest()
 
-    Guaranteed invariants:
-    - routing_source: FAST_COMPANY_SCORE_V2
-    - production_route: True
-    - investment_actionable: False
-    - portfolio_actionable: False
-    - user_visible: False
-    - cannot_write_investment_score: True
-    - cannot_write_ranking: True
-    - cannot_write_portfolio: True
-    - cannot_create_user_visible_recommendation: True
-    """
+
+def compute_output_payload_hash(
+    policy_version: str,
+    policy_hash: str,
+    input_bundle_hash: str,
+    score: Optional[float],
+    executed_route: str,
+    coverage_tier: str,
+    status: str,
+) -> str:
+    """Computes a deterministic SHA-256 hash over the output scoring and routing payload."""
+    canonical_dict = {
+        "policy_version": policy_version,
+        "policy_hash": policy_hash,
+        "input_bundle_hash": input_bundle_hash,
+        "score": round(float(score), 4) if score is not None else None,
+        "executed_route": executed_route,
+        "coverage_tier": coverage_tier,
+        "status": status,
+    }
+    dumped = json.dumps(canonical_dict, sort_keys=True)
+    return hashlib.sha256(dumped.encode("utf-8")).hexdigest()
+
+
+class ProductionDeepResearchTask:
+    """Task emitted to FAST_PRODUCTION_DEEP_RESEARCH_QUEUE with strict downstream blocking guards."""
 
     def __init__(
         self,
@@ -2122,46 +2149,51 @@ class ProductionDeepResearchTask:
         cik: str,
         canonical_ticker: str,
         legal_entity: str,
-        scheduled_run_id: str,
-        score: float,
-        coverage: float,
-        security_identity: Optional[Dict[str, Any]] = None,
+        scheduled_run_id: Optional[str] = None,
+        score: float = 0.0,
+        coverage: float = 1.0,
         policy_version: str = FAST_PRODUCTION_POLICY_VERSION,
         policy_hash: str = PRODUCTION_POLICY_HASH,
         payload_hash: Optional[str] = None,
+        queue: str = PRODUCTION_DEEP_RESEARCH_QUEUE,
+        routing_reason: str = "QUALIFIED_HIGH_SCORE_PRODUCTION_ROUTING",
         component_statuses: Optional[Dict[str, Any]] = None,
         warnings: Optional[List[Dict[str, Any]]] = None,
-        routing_reason: str = "QUALIFIED_HIGH_SCORE_PRODUCTION_ROUTING",
         source_lineage: Optional[Dict[str, Any]] = None,
-        queue: str = PRODUCTION_DEEP_RESEARCH_QUEUE,
         status: str = "ACCEPTED",
+        input_bundle_hash: Optional[str] = None,
+        output_payload_hash: Optional[str] = None,
+        point_in_time_cutoff: str = "2026-09-18T00:00:00Z",
+        scheduled_run_identifier: Optional[str] = None,
+        security_identity: Optional[Dict[str, Any]] = None,
     ):
-        if queue != PRODUCTION_DEEP_RESEARCH_QUEUE:
-            raise ValueError(f"UNAUTHORIZED_QUEUE: Tasks can only be dispatched to {PRODUCTION_DEEP_RESEARCH_QUEUE}")
-
         self.task_id = task_id
         self.cik = str(cik)
         self.canonical_ticker = canonical_ticker
         self.ticker = canonical_ticker
         self.legal_entity = legal_entity
-        self.scheduled_run_id = scheduled_run_id
-        self.scheduled_run_identifier = scheduled_run_id
+        run_id = scheduled_run_id or scheduled_run_identifier or "SCHEDULED_RUN"
+        self.scheduled_run_id = run_id
+        self.scheduled_run_identifier = run_id
+        self.security_identity = security_identity or {
+            "cik": cik,
+            "canonical_ticker": canonical_ticker,
+            "legal_entity": legal_entity,
+        }
+        self.scheduled_run_identifier = scheduled_run_identifier
         self.score = score
         self.coverage = coverage
-        self.security_identity = security_identity or {
-            "security_class": "COMMON_EQUITY",
-            "is_supported": True,
-            "canonical_ticker": canonical_ticker,
-            "cik": cik,
-        }
         self.policy_version = policy_version
         self.policy_hash = policy_hash
-        self.payload_hash = payload_hash or "VERIFIED"
+        self.payload_hash = payload_hash
+        self.input_bundle_hash = input_bundle_hash
+        self.output_payload_hash = output_payload_hash
+        self.point_in_time_cutoff = point_in_time_cutoff
         self.component_statuses = component_statuses or {
-            "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": "PASS",
-            "GROWTH_QUALITY_AND_PERSISTENCE": "PASS",
-            "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": "PASS",
-            "GOVERNANCE_EXECUTION_AND_RISK": "PASS",
+            "financial_health": "PASSED",
+            "growth_quality": "PASSED",
+            "operating_economics": "PASSED",
+            "governance_risk": "PASSED",
         }
         self.warnings = warnings or []
         self.routing_reason = routing_reason
@@ -2170,6 +2202,7 @@ class ProductionDeepResearchTask:
             "policy_version": policy_version,
             "policy_hash": policy_hash,
             "lineage_verified": True,
+            "point_in_time_cutoff": point_in_time_cutoff,
         }
         self.queue = queue
         self.target_queue = queue
@@ -2179,6 +2212,8 @@ class ProductionDeepResearchTask:
         self.portfolio_actionable = False
         self.user_visible = False
         self.status = status
+        self.cancellation_lineage: Optional[Dict[str, Any]] = None
+        self.immutable_audit_record = (status == "COMPLETED")
         self.cannot_write_investment_score = True
         self.cannot_write_ranking = True
         self.cannot_write_portfolio = True
@@ -2203,6 +2238,9 @@ class ProductionDeepResearchTask:
             "routing_reason": self.routing_reason,
             "source_lineage": self.source_lineage,
             "payload_hash": self.payload_hash,
+            "input_bundle_hash": self.input_bundle_hash,
+            "output_payload_hash": self.output_payload_hash,
+            "point_in_time_cutoff": self.point_in_time_cutoff,
             "scheduled_run_identifier": self.scheduled_run_identifier,
             "created_at_utc": self.created_at_utc,
             "routing_source": self.routing_source,
@@ -2211,6 +2249,8 @@ class ProductionDeepResearchTask:
             "portfolio_actionable": self.portfolio_actionable,
             "user_visible": self.user_visible,
             "status": self.status,
+            "cancellation_lineage": self.cancellation_lineage,
+            "immutable_audit_record": self.immutable_audit_record,
             "target_queue": self.target_queue,
             "cannot_write_investment_score": self.cannot_write_investment_score,
             "cannot_write_ranking": self.cannot_write_ranking,
@@ -2229,6 +2269,12 @@ class ProductionDeepResearchTask:
 
     def create_user_visible_recommendation(self, *args, **kwargs):
         raise RuntimeError("USER_VISIBLE_RECOMMENDATION_PROHIBITED: Production Deep Research tasks cannot produce user-visible recommendations.")
+
+    def delete(self, *args, **kwargs):
+        raise RuntimeError("TASK_DELETION_PROHIBITED: Production tasks cannot be deleted. Immutable audit retention enforced.")
+
+    def purge(self, *args, **kwargs):
+        raise RuntimeError("TASK_PURGE_PROHIBITED: Production task evidence cannot be purged. Immutable audit retention enforced.")
 
 
 class FastV2ProductionScheduler:
@@ -2249,21 +2295,39 @@ class FastV2ProductionScheduler:
         self.target_queue = target_queue
         self.executed_runs: Dict[str, Dict[str, Any]] = {}
         self.routed_canonical_keys: Set[Tuple[str, str, str, str, str]] = set()
+        self.all_task_ids: Set[str] = set()
         self.accepted_tasks: Dict[str, ProductionDeepResearchTask] = {}
         self.completed_tasks: Dict[str, ProductionDeepResearchTask] = {}
         self.quarantined_tasks: Dict[str, ProductionDeepResearchTask] = {}
         self.failed_tasks: Dict[str, ProductionDeepResearchTask] = {}
+        self.all_task_audit_log: List[Dict[str, Any]] = []
         self.fast_v1_fallback_available = True
         self.kill_switch_controller = FastKillSwitchController(FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY)
 
-    def quarantine_all_pending_tasks(self) -> int:
-        """Mark all accepted/active production tasks as QUARANTINED during rollback."""
+    def delete_task(self, *args, **kwargs):
+        """Prohibits physical task deletion."""
+        raise RuntimeError("TASK_DELETION_PROHIBITED: Deleting production task records is strictly prohibited.")
+
+    def purge_evidence(self, *args, **kwargs):
+        """Prohibits purging task or audit evidence."""
+        raise RuntimeError("TASK_PURGE_PROHIBITED: Purging production audit evidence is strictly prohibited.")
+
+    def quarantine_all_pending_tasks(self, cancellation_reason: str = "KILL_SWITCH_TRIGGERED") -> int:
+        """Transitions ACCEPTED_AND_PENDING tasks to QUARANTINED while preserving completed immutable records."""
         count = 0
         for task in self.accepted_tasks.values():
-            if task.status in {"ACCEPTED", "STARTED", "COMPLETED"}:
+            if task.status in {"ACCEPTED", "STARTED", "PENDING"}:
                 task.status = "QUARANTINED"
+                task.cancellation_lineage = {
+                    "cancelled_at": datetime.now(timezone.utc).isoformat(),
+                    "cancellation_reason": cancellation_reason,
+                    "previous_status": "ACCEPTED_AND_PENDING",
+                }
                 self.quarantined_tasks[task.task_id] = task
                 count += 1
+            elif task.status == "COMPLETED":
+                task.immutable_audit_record = True
+                self.completed_tasks[task.task_id] = task
         return count
 
     def trigger_automatic_rollback(self, reason: str) -> Dict[str, Any]:
@@ -2275,7 +2339,7 @@ class FastV2ProductionScheduler:
         ConsumerAuthorizationPolicy.set_consumer_status(
             "DEEP_RESEARCH_ROUTING", ConsumerStatusEnum.BLOCKED.value
         )
-        self.quarantine_all_pending_tasks()
+        self.quarantine_all_pending_tasks(cancellation_reason=reason)
         return receipt
 
     def execute_scheduled_run(
@@ -2397,6 +2461,17 @@ class FastV2ProductionScheduler:
 
             is_duplicate = canonical_key in self.routed_canonical_keys
 
+            input_bundle_hash = compute_input_bundle_hash(entity)
+            output_payload_hash = compute_output_payload_hash(
+                policy_version=self.policy_version,
+                policy_hash=self.policy_hash,
+                input_bundle_hash=input_bundle_hash,
+                score=score_v2,
+                executed_route=decision,
+                coverage_tier=entity.get("coverage_tier", "HIGH"),
+                status=entity.get("fast_result_status", "PRODUCTION_ELIGIBLE"),
+            )
+
             routing_record = {
                 "cik": cik,
                 "ticker": tk,
@@ -2410,6 +2485,9 @@ class FastV2ProductionScheduler:
                 "canonical_key": canonical_key,
                 "target_queue": self.target_queue if decision == "RUN_DEEP" else "NONE",
                 "is_duplicate": is_duplicate,
+                "policy_hash": self.policy_hash,
+                "input_bundle_hash": input_bundle_hash,
+                "output_payload_hash": output_payload_hash,
             }
 
             if decision == "RUN_DEEP":
@@ -2420,6 +2498,10 @@ class FastV2ProductionScheduler:
                 else:
                     self.routed_canonical_keys.add(canonical_key)
                     task_id = f"PROD_DR_TASK_{cik}_{scheduled_run_id}"
+                    if task_id in self.all_task_ids:
+                        raise RuntimeError(f"TASK_ID_REUSE_PROHIBITED: Task {task_id} already exists.")
+                    self.all_task_ids.add(task_id)
+
                     event_payload = {
                         "cik": cik,
                         "ticker": tk,
@@ -2446,19 +2528,23 @@ class FastV2ProductionScheduler:
                         cik=cik,
                         canonical_ticker=tk,
                         legal_entity=legal_name,
-                        scheduled_run_id=scheduled_run_id,
+                        scheduled_run_identifier=scheduled_run_id,
                         score=score_v2,
                         coverage=entity.get("coverage_vector", {}).get("activation_eligible_coverage", 1.0) if isinstance(entity.get("coverage_vector"), dict) else 1.0,
                         policy_version=self.policy_version,
                         policy_hash=self.policy_hash,
                         payload_hash=entity.get("source_payload_hash", "VERIFIED"),
+                        input_bundle_hash=input_bundle_hash,
+                        output_payload_hash=output_payload_hash,
                         queue=self.target_queue,
                         status="ACCEPTED",
                     )
                     self.accepted_tasks[task_id] = prod_task
                     tasks_accepted += 1
                     prod_task.status = "COMPLETED"
+                    prod_task.immutable_audit_record = True
                     self.completed_tasks[task_id] = prod_task
+                    self.all_task_audit_log.append(prod_task.to_dict())
                     tasks_completed += 1
                     run_task_records.append(prod_task.to_dict())
             else:

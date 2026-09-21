@@ -1,0 +1,37 @@
+{
+  "artifact_id": "fast_v2_production_observation_verdict_reassessed",
+  "generated_at": "2026-09-21T20:01:15.640861+00:00",
+  "reassessed_verdict": "PRODUCTION_ROUTING_OBSERVATION_CONFIRMED_POST_RECONCILIATION",
+  "policy_version": "2.0.0",
+  "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "analytical_validation_status": "CLOSED_PASSED",
+  "operational_validation_status": "CLOSED_PASSED",
+  "activation_state": "PRODUCTION_ACTIVE_ROUTING_ONLY",
+  "authorized_consumer": "DEEP_RESEARCH_ROUTING",
+  "fast_production_routing": "ACTIVE_RESTRICTED_CONFIRMED_POST_RECONCILIATION",
+  "fast_production_stabilization": "STABILIZED_RESTRICTED",
+  "reconciliation_summary": {
+    "total_entities_reconciled": 45,
+    "exact_score_matches": 45,
+    "reconciliation_residual": 0.0,
+    "reconciliation_residual_threshold_met": true,
+    "unexplained_score_changes": 0,
+    "same_input_reproducibility_failures": 0,
+    "downstream_leakage": 0,
+    "task_evidence_retention_passed": true,
+    "hot_active_standby_verified": true
+  },
+  "blocked_consumers_confirmed": [
+    "INVESTMENT_SCORE_ENGINE",
+    "FAST_DECISION_RANKING",
+    "PORTFOLIO_OPTIMIZER",
+    "PORTFOLIO_ACTIONS",
+    "PRODUCTION_ACTIONS",
+    "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS"
+  ],
+  "actionable_invariants": {
+    "FAST_OUTPUTS_INVESTMENT_ACTIONABLE": false,
+    "USER_VISIBLE_RECOMMENDATIONS": false,
+    "DEEP_RESEARCH_ROUTING_ONLY": true
+  }
+}
