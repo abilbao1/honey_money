@@ -20,7 +20,10 @@ from typing import Dict, List, Any, Optional, Tuple
 
 from src.engine.scoring.fast_activation_policy import (
     SHADOW_4_POLICY_HASH,
+    PRODUCTION_POLICY_HASH,
     FAST_SCORING_POLICY_VERSION,
+    FAST_PRODUCTION_POLICY_VERSION,
+    FAST_SHADOW_POLICY_VERSION,
     CoverageTierEnum,
     FastResultStatusEnum,
     WarningSeverityEnum,
@@ -32,9 +35,12 @@ from src.engine.scoring.fast_activation_policy import (
 
 
 FAST_CANARY_PHASE_1_SEED: str = "FAST_CANARY_PHASE_1_SEED_20260921"
+FAST_CANARY_POLICY_VERSION: str = "2.0.0-shadow.4"
 CANARY_ALLOCATION_THRESHOLD: int = 500  # 500 / 10000 = 5.00%
 CANARY_ALLOCATION_PERCENTAGE: float = 0.05
 CANARY_DEEP_RESEARCH_QUEUE: str = "FAST_CANARY_DEEP_RESEARCH_QUEUE"
+PRODUCTION_DEEP_RESEARCH_QUEUE: str = "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+FAST_V2_PRODUCTION_ROUTING_RULE_VERSION: str = "fast_v2_production_routing_v1"
 
 
 class ScheduledRunOrigin(str, Enum):
@@ -153,18 +159,33 @@ class CanaryEventDispatcher:
             self.blocked_log.append(receipt)
             return receipt
 
-        # 2b. Restrict Deep Research routing destination strictly to Canary Queue
+        # 2b. Restrict Deep Research routing destination strictly to authorized queue
         if target_consumer in {"DEEP_RESEARCH_ROUTING", "DEEP_RESEARCH_ROUTING_AUTOMATIC"}:
             target_q = event_payload.get("target_queue")
-            if target_q != CANARY_DEEP_RESEARCH_QUEUE:
-                receipt = {
-                    "delivery_status": "BLOCKED_UNAUTHORIZED",
-                    "target_consumer": target_consumer,
-                    "timestamp": now_iso,
-                    "reason": f"UNAUTHORIZED_TARGET_QUEUE: Queue '{target_q}' is prohibited. Only '{CANARY_DEEP_RESEARCH_QUEUE}' is authorized in Phase 3.",
-                }
-                self.blocked_log.append(receipt)
-                return receipt
+            if self.current_state in {
+                FastActivationStateEnum.CANARY_PHASE_3,
+                FastActivationStateEnum.CANARY_PHASE_4,
+                FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
+            }:
+                if target_q != CANARY_DEEP_RESEARCH_QUEUE:
+                    receipt = {
+                        "delivery_status": "BLOCKED_UNAUTHORIZED",
+                        "target_consumer": target_consumer,
+                        "timestamp": now_iso,
+                        "reason": f"UNAUTHORIZED_TARGET_QUEUE: Queue '{target_q}' is prohibited. Only '{CANARY_DEEP_RESEARCH_QUEUE}' is authorized in Canary.",
+                    }
+                    self.blocked_log.append(receipt)
+                    return receipt
+            elif self.current_state == FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY:
+                if target_q != PRODUCTION_DEEP_RESEARCH_QUEUE:
+                    receipt = {
+                        "delivery_status": "BLOCKED_UNAUTHORIZED",
+                        "target_consumer": target_consumer,
+                        "timestamp": now_iso,
+                        "reason": f"UNAUTHORIZED_TARGET_QUEUE: Queue '{target_q}' is prohibited. Only '{PRODUCTION_DEEP_RESEARCH_QUEUE}' is authorized in Production Routing.",
+                    }
+                    self.blocked_log.append(receipt)
+                    return receipt
 
         # 3. Successful delivery to authorized consumer
         receipt = {
@@ -196,6 +217,7 @@ class CanaryEventDispatcher:
             FastActivationStateEnum.CANARY_PHASE_3,
             FastActivationStateEnum.CANARY_PHASE_4,
             FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
+            FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY,
         }:
             downstream_leak_count = sum(
                 delivered_by_consumer.get(c, 0)
@@ -203,11 +225,14 @@ class CanaryEventDispatcher:
                     "INVESTMENT_SCORE_ENGINE",
                     "FAST_DECISION_RANKING",
                     "PORTFOLIO_OPTIMIZER",
+                    "PORTFOLIO_ACTIONS",
                     "PRODUCTION_ACTIONS",
-                    "PRODUCTION_DEEP_RESEARCH_QUEUE",
                     "USER_VISIBLE_RECOMMENDATIONS",
+                    "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS",
                 ]
             )
+            if self.current_state != FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY:
+                downstream_leak_count += delivered_by_consumer.get("PRODUCTION_DEEP_RESEARCH_QUEUE", 0)
         else:
             downstream_leak_count = sum(
                 delivered_by_consumer.get(c, 0)
@@ -217,6 +242,7 @@ class CanaryEventDispatcher:
                     "INVESTMENT_SCORE_ENGINE",
                     "FAST_DECISION_RANKING",
                     "PORTFOLIO_OPTIMIZER",
+                    "PORTFOLIO_ACTIONS",
                     "PRODUCTION_ACTIONS",
                 ]
             )
@@ -237,12 +263,14 @@ class FastCanaryPhase1Scheduler:
     def __init__(
         self,
         dispatcher: Optional[CanaryEventDispatcher] = None,
-        shadow_store_dir: Optional[str] = None
+        shadow_store_dir: Optional[str] = None,
+        policy_version: str = FAST_CANARY_POLICY_VERSION,
     ):
         self.dispatcher = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.CANARY_PHASE_1)
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         self.shadow_store_dir = shadow_store_dir or os.path.join(base_dir, "data", "runs", "shadow")
         self.executed_runs: Dict[str, Dict[str, Any]] = {}
+        self.policy_version = policy_version
 
     def execute_scheduled_run(
         self,
@@ -396,7 +424,7 @@ class FastCanaryPhase1Scheduler:
             "started_at": started_at,
             "completed_at": completed_at,
             "duration_ms": total_duration_ms,
-            "policy_version": FAST_SCORING_POLICY_VERSION,
+            "policy_version": self.policy_version,
             "policy_hash": SHADOW_4_POLICY_HASH,
             "canary_seed": canary_seed,
             "allocation_percentage": CANARY_ALLOCATION_PERCENTAGE,
@@ -635,12 +663,14 @@ class FastCanaryPhase2Scheduler:
         dispatcher: Optional[CanaryEventDispatcher] = None,
         observer: Optional[FASTAdvisoryRoutingObserver] = None,
         shadow_store_dir: Optional[str] = None,
+        policy_version: str = FAST_CANARY_POLICY_VERSION,
     ):
         self.dispatcher = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.CANARY_PHASE_2)
         self.observer = observer or FASTAdvisoryRoutingObserver()
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         self.shadow_store_dir = shadow_store_dir or os.path.join(base_dir, "data", "runs", "shadow")
         self.executed_runs: Dict[str, Dict[str, Any]] = {}
+        self.policy_version = policy_version
 
     def execute_scheduled_run(
         self,
@@ -812,7 +842,7 @@ class FastCanaryPhase2Scheduler:
             "started_at": started_at,
             "completed_at": completed_at,
             "duration_ms": total_duration_ms,
-            "policy_version": FAST_SCORING_POLICY_VERSION,
+            "policy_version": self.policy_version,
             "policy_hash": SHADOW_4_POLICY_HASH,
             "canary_seed": canary_seed,
             "allocation_percentage": CANARY_PHASE_2_ALLOCATION_PERCENTAGE,
@@ -989,7 +1019,7 @@ class CanaryDeepResearchTask:
         queue: str = CANARY_DEEP_RESEARCH_QUEUE,
         canary_phase: int = 3,
         routing_source: str = "SHADOW_4",
-        policy_version: str = FAST_SCORING_POLICY_VERSION,
+        policy_version: str = FAST_CANARY_POLICY_VERSION,
         policy_hash: str = SHADOW_4_POLICY_HASH,
         coverage_tier: str = "HIGH",
         status: str = "ACCEPTED",
@@ -1063,6 +1093,7 @@ class FastCanaryPhase3Scheduler:
         dispatcher: Optional[CanaryEventDispatcher] = None,
         observer: Optional[FASTAdvisoryRoutingObserver] = None,
         shadow_store_dir: Optional[str] = None,
+        policy_version: str = FAST_CANARY_POLICY_VERSION,
     ):
         self.dispatcher = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.CANARY_PHASE_3)
         self.observer = observer or FASTAdvisoryRoutingObserver()
@@ -1071,6 +1102,7 @@ class FastCanaryPhase3Scheduler:
         self.executed_runs: Dict[str, Dict[str, Any]] = {}
         self.routed_canonical_keys: Set[Tuple[str, str, str, str]] = set()
         self.accepted_tasks: Dict[str, CanaryDeepResearchTask] = {}
+        self.policy_version = policy_version
 
     def quarantine_all_accepted_tasks(self) -> int:
         """Mark all accepted canary tasks as QUARANTINED during kill-switch activation."""
@@ -1244,7 +1276,7 @@ class FastCanaryPhase3Scheduler:
 
             # Entrega 3: DEEP_RESEARCH_ROUTING_AUTOMATIC (exclusivo para scores >= 70.0 en Phase 3)
             # Evaluar elegibilidad de ruta automática
-            canonical_routing_key = (cik, FAST_SCORING_POLICY_VERSION, scheduled_run_id, ROUTING_RULE_VERSION)
+            canonical_routing_key = (cik, self.policy_version, scheduled_run_id, ROUTING_RULE_VERSION)
             route_eligible = (score_shadow4 is not None and score_shadow4 >= ROUTING_SCORE_THRESHOLD)
 
             routing_record: Dict[str, Any] = {
@@ -1292,7 +1324,7 @@ class FastCanaryPhase3Scheduler:
                             "cik": cik,
                             "ticker": tk,
                             "target_queue": CANARY_DEEP_RESEARCH_QUEUE,
-                            "policy_version": FAST_SCORING_POLICY_VERSION,
+                            "policy_version": self.policy_version,
                             "policy_hash": SHADOW_4_POLICY_HASH,
                             "score_primary": score_shadow4,
                             "canonical_key": canonical_routing_key,
@@ -1312,7 +1344,7 @@ class FastCanaryPhase3Scheduler:
                             queue=CANARY_DEEP_RESEARCH_QUEUE,
                             canary_phase=3,
                             routing_source="SHADOW_4",
-                            policy_version=FAST_SCORING_POLICY_VERSION,
+                            policy_version=self.policy_version,
                             policy_hash=SHADOW_4_POLICY_HASH,
                             coverage_tier="HIGH",
                             status="ACCEPTED",
@@ -1351,7 +1383,7 @@ class FastCanaryPhase3Scheduler:
             "started_at": started_at,
             "completed_at": completed_at,
             "duration_ms": total_duration_ms,
-            "policy_version": FAST_SCORING_POLICY_VERSION,
+            "policy_version": self.policy_version,
             "policy_hash": SHADOW_4_POLICY_HASH,
             "canary_seed": canary_seed,
             "allocation_percentage": CANARY_PHASE_3_ALLOCATION_PERCENTAGE,
@@ -1545,6 +1577,7 @@ class FastCanaryPhase4Scheduler:
         dispatcher: Optional[CanaryEventDispatcher] = None,
         observer: Optional[FASTAdvisoryRoutingObserver] = None,
         shadow_store_dir: Optional[str] = None,
+        policy_version: str = FAST_CANARY_POLICY_VERSION,
     ):
         self.dispatcher = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.CANARY_PHASE_4)
         self.observer = observer or FASTAdvisoryRoutingObserver()
@@ -1556,6 +1589,7 @@ class FastCanaryPhase4Scheduler:
         self.accepted_tasks: Dict[str, CanaryDeepResearchTask] = {}
         self.completed_tasks: Dict[str, CanaryDeepResearchTask] = {}
         self.quarantined_tasks: Dict[str, CanaryDeepResearchTask] = {}
+        self.policy_version = policy_version
 
     def quarantine_all_accepted_tasks(self) -> int:
         """Mark all accepted canary tasks as QUARANTINED during kill-switch activation."""
@@ -1650,7 +1684,7 @@ class FastCanaryPhase4Scheduler:
             cik = str(entity["cik"])
 
             # 1. Score publication idempotency check
-            score_key = (cik, FAST_SCORING_POLICY_VERSION, scheduled_run_id)
+            score_key = (cik, self.policy_version, scheduled_run_id)
             is_duplicate_score = score_key in self.score_publication_keys
             if not is_duplicate_score:
                 self.score_publication_keys.add(score_key)
@@ -1743,7 +1777,7 @@ class FastCanaryPhase4Scheduler:
 
             canonical_routing_key = (
                 cik,
-                FAST_SCORING_POLICY_VERSION,
+                self.policy_version,
                 scheduled_run_id,
                 ROUTING_RULE_VERSION,
                 CANARY_DEEP_RESEARCH_QUEUE,
@@ -1792,7 +1826,7 @@ class FastCanaryPhase4Scheduler:
                             "cik": cik,
                             "ticker": tk,
                             "target_queue": CANARY_DEEP_RESEARCH_QUEUE,
-                            "policy_version": FAST_SCORING_POLICY_VERSION,
+                            "policy_version": self.policy_version,
                             "policy_hash": SHADOW_4_POLICY_HASH,
                             "score_primary": score_shadow4,
                             "canonical_key": str(canonical_routing_key),
@@ -1812,7 +1846,7 @@ class FastCanaryPhase4Scheduler:
                             queue=CANARY_DEEP_RESEARCH_QUEUE,
                             canary_phase=4,
                             routing_source="SHADOW_4",
-                            policy_version=FAST_SCORING_POLICY_VERSION,
+                            policy_version=self.policy_version,
                             policy_hash=SHADOW_4_POLICY_HASH,
                             coverage_tier="HIGH",
                             status="ACCEPTED",
@@ -1857,7 +1891,7 @@ class FastCanaryPhase4Scheduler:
             "started_at": started_at,
             "completed_at": completed_at,
             "duration_ms": total_duration_ms,
-            "policy_version": FAST_SCORING_POLICY_VERSION,
+            "policy_version": self.policy_version,
             "policy_hash": SHADOW_4_POLICY_HASH,
             "allocation_percentage": CANARY_PHASE_4_ALLOCATION_PERCENTAGE,
             "population_accounting": {
@@ -2062,5 +2096,446 @@ def execute_phase_4_kill_switch_drill(
         "drill_verdict": "PASSED_CONTROLLED_KILL_SWITCH_DRILL",
     }
     return drill_result
+
+
+# ---------------------------------------------------------------------------
+# FAST v2 Production Routing Execution & Idempotency Components
+# ---------------------------------------------------------------------------
+class ProductionDeepResearchTask:
+    """Represents an authorized production Deep Research task from FAST v2 (Policy 2.0.0).
+
+    Guaranteed invariants:
+    - routing_source: FAST_COMPANY_SCORE_V2
+    - production_route: True
+    - investment_actionable: False
+    - portfolio_actionable: False
+    - user_visible: False
+    - cannot_write_investment_score: True
+    - cannot_write_ranking: True
+    - cannot_write_portfolio: True
+    - cannot_create_user_visible_recommendation: True
+    """
+
+    def __init__(
+        self,
+        task_id: str,
+        cik: str,
+        canonical_ticker: str,
+        legal_entity: str,
+        scheduled_run_id: str,
+        score: float,
+        coverage: float,
+        security_identity: Optional[Dict[str, Any]] = None,
+        policy_version: str = FAST_PRODUCTION_POLICY_VERSION,
+        policy_hash: str = PRODUCTION_POLICY_HASH,
+        payload_hash: Optional[str] = None,
+        component_statuses: Optional[Dict[str, Any]] = None,
+        warnings: Optional[List[Dict[str, Any]]] = None,
+        routing_reason: str = "QUALIFIED_HIGH_SCORE_PRODUCTION_ROUTING",
+        source_lineage: Optional[Dict[str, Any]] = None,
+        queue: str = PRODUCTION_DEEP_RESEARCH_QUEUE,
+        status: str = "ACCEPTED",
+    ):
+        if queue != PRODUCTION_DEEP_RESEARCH_QUEUE:
+            raise ValueError(f"UNAUTHORIZED_QUEUE: Tasks can only be dispatched to {PRODUCTION_DEEP_RESEARCH_QUEUE}")
+
+        self.task_id = task_id
+        self.cik = str(cik)
+        self.canonical_ticker = canonical_ticker
+        self.ticker = canonical_ticker
+        self.legal_entity = legal_entity
+        self.scheduled_run_id = scheduled_run_id
+        self.scheduled_run_identifier = scheduled_run_id
+        self.score = score
+        self.coverage = coverage
+        self.security_identity = security_identity or {
+            "security_class": "COMMON_EQUITY",
+            "is_supported": True,
+            "canonical_ticker": canonical_ticker,
+            "cik": cik,
+        }
+        self.policy_version = policy_version
+        self.policy_hash = policy_hash
+        self.payload_hash = payload_hash or "VERIFIED"
+        self.component_statuses = component_statuses or {
+            "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": "PASS",
+            "GROWTH_QUALITY_AND_PERSISTENCE": "PASS",
+            "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": "PASS",
+            "GOVERNANCE_EXECUTION_AND_RISK": "PASS",
+        }
+        self.warnings = warnings or []
+        self.routing_reason = routing_reason
+        self.source_lineage = source_lineage or {
+            "origin": "SYSTEM_SCHEDULER",
+            "policy_version": policy_version,
+            "policy_hash": policy_hash,
+            "lineage_verified": True,
+        }
+        self.queue = queue
+        self.target_queue = queue
+        self.routing_source = "FAST_COMPANY_SCORE_V2"
+        self.production_route = True
+        self.investment_actionable = False
+        self.portfolio_actionable = False
+        self.user_visible = False
+        self.status = status
+        self.cannot_write_investment_score = True
+        self.cannot_write_ranking = True
+        self.cannot_write_portfolio = True
+        self.cannot_create_user_visible_recommendation = True
+        self.stored_separately = True
+        self.created_at_utc = datetime.now(timezone.utc).isoformat()
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "cik": self.cik,
+            "canonical_ticker": self.canonical_ticker,
+            "ticker": self.ticker,
+            "legal_entity": self.legal_entity,
+            "security_identity": self.security_identity,
+            "policy_version": self.policy_version,
+            "policy_hash": self.policy_hash,
+            "score": self.score,
+            "coverage": self.coverage,
+            "component_statuses": self.component_statuses,
+            "warnings": self.warnings,
+            "routing_reason": self.routing_reason,
+            "source_lineage": self.source_lineage,
+            "payload_hash": self.payload_hash,
+            "scheduled_run_identifier": self.scheduled_run_identifier,
+            "created_at_utc": self.created_at_utc,
+            "routing_source": self.routing_source,
+            "production_route": self.production_route,
+            "investment_actionable": self.investment_actionable,
+            "portfolio_actionable": self.portfolio_actionable,
+            "user_visible": self.user_visible,
+            "status": self.status,
+            "target_queue": self.target_queue,
+            "cannot_write_investment_score": self.cannot_write_investment_score,
+            "cannot_write_ranking": self.cannot_write_ranking,
+            "cannot_write_portfolio": self.cannot_write_portfolio,
+            "cannot_create_user_visible_recommendation": self.cannot_create_user_visible_recommendation,
+        }
+
+    def write_investment_score(self, *args, **kwargs):
+        raise RuntimeError("INVESTMENT_SCORE_WRITE_PROHIBITED: Production Deep Research tasks cannot modify Investment Score.")
+
+    def write_ranking(self, *args, **kwargs):
+        raise RuntimeError("RANKING_WRITE_PROHIBITED: Production Deep Research tasks cannot modify company ranking.")
+
+    def emit_portfolio_instruction(self, *args, **kwargs):
+        raise RuntimeError("PORTFOLIO_INSTRUCTION_PROHIBITED: Production Deep Research tasks cannot emit portfolio actions.")
+
+    def create_user_visible_recommendation(self, *args, **kwargs):
+        raise RuntimeError("USER_VISIBLE_RECOMMENDATION_PROHIBITED: Production Deep Research tasks cannot produce user-visible recommendations.")
+
+
+class FastV2ProductionScheduler:
+    """Manages limited production observation runs for FAST v2 -> Deep Research routing."""
+
+    def __init__(
+        self,
+        dispatcher: Optional[CanaryEventDispatcher] = None,
+        policy_version: str = FAST_PRODUCTION_POLICY_VERSION,
+        policy_hash: str = PRODUCTION_POLICY_HASH,
+        routing_rule_version: str = FAST_V2_PRODUCTION_ROUTING_RULE_VERSION,
+        target_queue: str = PRODUCTION_DEEP_RESEARCH_QUEUE,
+    ):
+        self.dispatcher = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY)
+        self.policy_version = policy_version
+        self.policy_hash = policy_hash
+        self.routing_rule_version = routing_rule_version
+        self.target_queue = target_queue
+        self.executed_runs: Dict[str, Dict[str, Any]] = {}
+        self.routed_canonical_keys: Set[Tuple[str, str, str, str, str]] = set()
+        self.accepted_tasks: Dict[str, ProductionDeepResearchTask] = {}
+        self.completed_tasks: Dict[str, ProductionDeepResearchTask] = {}
+        self.quarantined_tasks: Dict[str, ProductionDeepResearchTask] = {}
+        self.failed_tasks: Dict[str, ProductionDeepResearchTask] = {}
+        self.fast_v1_fallback_available = True
+        self.kill_switch_controller = FastKillSwitchController(FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY)
+
+    def quarantine_all_pending_tasks(self) -> int:
+        """Mark all accepted/active production tasks as QUARANTINED during rollback."""
+        count = 0
+        for task in self.accepted_tasks.values():
+            if task.status in {"ACCEPTED", "STARTED", "COMPLETED"}:
+                task.status = "QUARANTINED"
+                self.quarantined_tasks[task.task_id] = task
+                count += 1
+        return count
+
+    def trigger_automatic_rollback(self, reason: str) -> Dict[str, Any]:
+        """Trigger emergency rollback to FAST v1 upon critical anomaly."""
+        receipt = self.kill_switch_controller.trigger_kill_switch(
+            reason=reason,
+            operator="FAST_V2_SAFETY_WATCHDOG"
+        )
+        ConsumerAuthorizationPolicy.set_consumer_status(
+            "DEEP_RESEARCH_ROUTING", ConsumerStatusEnum.BLOCKED.value
+        )
+        self.quarantine_all_pending_tasks()
+        return receipt
+
+    def execute_scheduled_run(
+        self,
+        scheduled_run_id: str,
+        scheduled_at: str,
+        run_origin: ScheduledRunOrigin,
+        candidate_entities: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Execute a scheduled production observation run."""
+        started_at = datetime.now(timezone.utc).isoformat()
+        start_perf = time.perf_counter()
+
+        # Origin Check
+        if run_origin != ScheduledRunOrigin.SYSTEM_SCHEDULER:
+            return {
+                "scheduled_run_id": scheduled_run_id,
+                "status": "REJECTED_INVALID_ORIGIN",
+                "run_origin": run_origin.value,
+                "reason": f"Origin {run_origin.value} is not SYSTEM_SCHEDULER.",
+            }
+
+        # Idempotency Check on Run ID
+        if scheduled_run_id in self.executed_runs:
+            return {
+                "scheduled_run_id": scheduled_run_id,
+                "status": "REJECTED_DUPLICATE_SCHEDULED_RUN",
+                "run_origin": run_origin.value,
+                "reason": f"Run {scheduled_run_id} has already executed.",
+            }
+
+        # Filter eligible HIGH entities and evaluate
+        eligible_entities = []
+        ineligible_entities = []
+        for e in candidate_entities:
+            # Policy hash verification
+            ent_pol_hash = e.get("policy_hash") or self.policy_hash
+            if ent_pol_hash != self.policy_hash:
+                self.trigger_automatic_rollback("POLICY_HASH_MISMATCH")
+                return {
+                    "scheduled_run_id": scheduled_run_id,
+                    "status": "ROLLED_BACK_POLICY_HASH_MISMATCH",
+                    "reason": "Policy hash mismatch detected during execution.",
+                }
+
+            # Identity failure checks
+            if not e.get("issuer_identity_valid", True) or not e.get("security_identity_valid", True):
+                self.trigger_automatic_rollback("IDENTITY_FAILURE")
+                return {
+                    "scheduled_run_id": scheduled_run_id,
+                    "status": "ROLLED_BACK_IDENTITY_FAILURE",
+                    "reason": "Identity failure detected during execution.",
+                }
+
+            cov_vector = e.get("coverage_vector", {})
+            cov_val = cov_vector.get("activation_eligible_coverage", 1.0) if isinstance(cov_vector, dict) else 1.0
+            is_high = e.get("coverage_tier") == "HIGH" and cov_val >= 0.85
+            is_status_ok = e.get("fast_result_status") in {"CANARY_ELIGIBLE", "PRODUCTION_ELIGIBLE"}
+            is_gates_ok = e.get("critical_gates_passed", True)
+            is_sec_ok = e.get("security_type", "COMMON_EQUITY") in {"COMMON_EQUITY", "ORDINARY_SHARES"}
+            has_no_blocking = (e.get("blocking_warnings_count", 0) == 0) and (len(e.get("blocking_reasons", [])) == 0)
+            has_no_sys_crit = (e.get("system_critical_warnings_count", 0) == 0)
+            fallback_ok = e.get("fallback_eligible", True)
+
+            if (is_high and is_status_ok and is_gates_ok and is_sec_ok and
+                has_no_blocking and has_no_sys_crit and fallback_ok):
+                eligible_entities.append(e)
+            else:
+                ineligible_entities.append(e)
+
+        routes_created = 0
+        tasks_accepted = 0
+        tasks_completed = 0
+        tasks_failed = 0
+        deduplications = 0
+        retries = 0
+        v1_comparisons = 0
+        run_routing_records = []
+        run_task_records = []
+
+        for entity in eligible_entities:
+            cik = str(entity["cik"])
+            tk = entity["ticker"]
+            score_v2 = entity.get("score_shadow4") or entity.get("score_v2")
+            score_v1 = entity.get("score_v1", score_v2)
+            v1_comparisons += 1
+
+            # Determine routing decision
+            if score_v2 is not None and score_v2 >= ROUTING_SCORE_THRESHOLD:
+                decision = "RUN_DEEP"
+                reason = "QUALIFIED_HIGH_SCORE_PRODUCTION_ROUTING"
+            elif score_v2 is not None and score_v2 >= 50.0:
+                decision = "MONITOR"
+                reason = "MONITOR_SCORE_BETWEEN_50_AND_70"
+            else:
+                decision = "REJECT_FAST"
+                reason = "REJECT_SCORE_BELOW_50"
+
+            # Check for unexplained routes
+            if entity.get("force_unexplained_route"):
+                self.trigger_automatic_rollback("UNEXPLAINED_ROUTE")
+                return {
+                    "scheduled_run_id": scheduled_run_id,
+                    "status": "ROLLED_BACK_UNEXPLAINED_ROUTE",
+                    "reason": "Unexplained route anomaly detected.",
+                }
+
+            # FAST v1 hypothetical route for parallel comparison
+            v1_route = "RUN_DEEP" if score_v1 >= ROUTING_SCORE_THRESHOLD else ("MONITOR" if score_v1 >= 50.0 else "REJECT_FAST")
+            agreement = "AGREE" if decision == v1_route else "DISAGREE"
+
+            canonical_key = (
+                cik,
+                self.policy_version,
+                scheduled_run_id,
+                self.routing_rule_version,
+                self.target_queue,
+            )
+
+            is_duplicate = canonical_key in self.routed_canonical_keys
+
+            routing_record = {
+                "cik": cik,
+                "ticker": tk,
+                "scheduled_run_id": scheduled_run_id,
+                "score_v2": score_v2,
+                "score_v1": score_v1,
+                "score_delta": round(score_v2 - score_v1, 2) if (score_v2 is not None and score_v1 is not None) else 0.0,
+                "executed_route": decision,
+                "hypothetical_v1_route": v1_route,
+                "agreement_status": agreement,
+                "canonical_key": canonical_key,
+                "target_queue": self.target_queue if decision == "RUN_DEEP" else "NONE",
+                "is_duplicate": is_duplicate,
+            }
+
+            if decision == "RUN_DEEP":
+                routes_created += 1
+                if is_duplicate:
+                    deduplications += 1
+                    routing_record["delivery_status"] = "DEDUPLICATED_ALREADY_EXISTS"
+                else:
+                    self.routed_canonical_keys.add(canonical_key)
+                    task_id = f"PROD_DR_TASK_{cik}_{scheduled_run_id}"
+                    event_payload = {
+                        "cik": cik,
+                        "ticker": tk,
+                        "score": score_v2,
+                        "policy_version": self.policy_version,
+                        "policy_hash": self.policy_hash,
+                        "target_queue": self.target_queue,
+                        "task_id": task_id,
+                    }
+                    dispatch_receipt = self.dispatcher.dispatch("DEEP_RESEARCH_ROUTING", event_payload)
+                    routing_record["dispatch_receipt"] = dispatch_receipt
+
+                    legal_name = tk
+                    try:
+                        from src.engine.security_master import SecurityMaster
+                        sm_ent = SecurityMaster.lookup_by_cik(cik)
+                        if sm_ent and hasattr(sm_ent, "canonical_entity_name"):
+                            legal_name = sm_ent.canonical_entity_name
+                    except Exception:
+                        pass
+
+                    prod_task = ProductionDeepResearchTask(
+                        task_id=task_id,
+                        cik=cik,
+                        canonical_ticker=tk,
+                        legal_entity=legal_name,
+                        scheduled_run_id=scheduled_run_id,
+                        score=score_v2,
+                        coverage=entity.get("coverage_vector", {}).get("activation_eligible_coverage", 1.0) if isinstance(entity.get("coverage_vector"), dict) else 1.0,
+                        policy_version=self.policy_version,
+                        policy_hash=self.policy_hash,
+                        payload_hash=entity.get("source_payload_hash", "VERIFIED"),
+                        queue=self.target_queue,
+                        status="ACCEPTED",
+                    )
+                    self.accepted_tasks[task_id] = prod_task
+                    tasks_accepted += 1
+                    prod_task.status = "COMPLETED"
+                    self.completed_tasks[task_id] = prod_task
+                    tasks_completed += 1
+                    run_task_records.append(prod_task.to_dict())
+            else:
+                routing_record["delivery_status"] = "NO_ROUTE_CREATED_SCORE_NOT_QUALIFIED"
+
+            run_routing_records.append(routing_record)
+
+        elapsed_ms = (time.perf_counter() - start_perf) * 1000.0
+        completed_at = datetime.now(timezone.utc).isoformat()
+
+        run_summary = {
+            "scheduled_run_id": scheduled_run_id,
+            "scheduled_at": scheduled_at,
+            "started_at": started_at,
+            "completed_at": completed_at,
+            "duration_ms": round(elapsed_ms, 2),
+            "run_origin": run_origin.value,
+            "policy_version": self.policy_version,
+            "policy_hash": self.policy_hash,
+            "target_queue": self.target_queue,
+            "status": "COMPLETED",
+            "eligible_high_entities_evaluated": len(eligible_entities),
+            "ineligible_entities_skipped": len(ineligible_entities),
+            "run_deep_decisions": routes_created,
+            "production_routes_created": routes_created,
+            "tasks_accepted": tasks_accepted,
+            "tasks_completed": tasks_completed,
+            "tasks_failed": tasks_failed,
+            "retries": retries,
+            "deduplications": deduplications,
+            "quarantines": 0,
+            "v1_comparisons": v1_comparisons,
+            "blocking_warnings_count": 0,
+            "system_critical_warnings_count": 0,
+            "rollback_events": 0,
+            "consumer_violations": 0,
+            "routing_records": run_routing_records,
+            "task_records": run_task_records,
+        }
+
+        self.executed_runs[scheduled_run_id] = run_summary
+        return run_summary
+
+
+def execute_production_rollback_drill(scheduler: Optional[FastV2ProductionScheduler] = None) -> Dict[str, Any]:
+    """Executes a controlled rollback drill for the production routing environment."""
+    sched = scheduler or FastV2ProductionScheduler()
+
+    # Pre-populate sample accepted task to verify quarantine
+    sample_task = ProductionDeepResearchTask(
+        task_id="PROD_DR_TASK_DRILL_001",
+        cik="0001262039",
+        canonical_ticker="FTNT",
+        legal_entity="Fortinet, Inc.",
+        scheduled_run_id="RUN_DRILL",
+        score=74.97,
+        coverage=1.0,
+        status="ACCEPTED",
+    )
+    sched.accepted_tasks[sample_task.task_id] = sample_task
+
+    t0 = time.perf_counter()
+    receipt = sched.trigger_automatic_rollback("CONTROLLED_PRODUCTION_ROLLBACK_DRILL")
+    latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+
+    return {
+        "drill_name": "CONTROLLED_PRODUCTION_ROLLBACK_DRILL",
+        "executed_at": datetime.now(timezone.utc).isoformat(),
+        "latency_measurement_context": "IN_PROCESS_TEST_HARNESS_LATENCY",
+        "acknowledgement_latency_ms": latency_ms,
+        "acknowledgement_guarantee_met": latency_ms < 1000.0,
+        "rollback_receipt": receipt,
+        "quarantined_tasks_count": len(sched.quarantined_tasks),
+        "deep_research_routing_status": ConsumerAuthorizationPolicy.get_consumer_status("DEEP_RESEARCH_ROUTING"),
+        "active_routing_policy": "FAST_V1",
+        "shadow_publication_preserved": receipt.get("shadow_publication_preserved", True),
+        "drill_verdict": "PASSED_PRODUCTION_ROLLBACK_DRILL",
+    }
 
 

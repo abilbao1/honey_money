@@ -1,0 +1,2262 @@
+{
+  "artifact_id": "fast_v2_production_routing_ledger",
+  "generated_at": "2026-09-21T19:53:14.401442+00:00",
+  "policy_version": "2.0.0",
+  "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "total_scheduled_runs": 5,
+  "total_production_routes_created": 75,
+  "unique_routed_entities_count": 15,
+  "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+  "routes": [
+    {
+      "cik": "0001262039",
+      "ticker": "FTNT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 74.97,
+      "score_v1": 78.86,
+      "score_delta": -3.89,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001262039",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.402791+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001262039",
+        "ticker": "FTNT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 80.9,
+      "score_v1": 82.51,
+      "score_delta": -1.61,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000789019",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.462916+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000789019",
+        "ticker": "MSFT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 70.95,
+      "score_v1": 77.31,
+      "score_delta": -6.36,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000865752",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.462955+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000865752",
+        "ticker": "MNST",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 75.58,
+      "score_v1": 75.72,
+      "score_delta": -0.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000320193",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.462973+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000320193",
+        "ticker": "AAPL",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001035267",
+      "ticker": "ISRG",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 70.46,
+      "score_v1": 75.81,
+      "score_delta": -5.35,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001035267",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.462989+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001035267",
+        "ticker": "ISRG",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000769397",
+      "ticker": "ADSK",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 73.31,
+      "score_v1": 77.85,
+      "score_delta": -4.54,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000769397",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463007+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000769397",
+        "ticker": "ADSK",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 73.75,
+      "score_v1": 74.22,
+      "score_delta": -0.47,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001045810",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463022+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001045810",
+        "ticker": "NVDA",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001099590",
+      "ticker": "MELI",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 76.21,
+      "score_v1": 77.17,
+      "score_delta": -0.96,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001099590",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463038+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001099590",
+        "ticker": "MELI",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001092699",
+      "ticker": "SPSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 71.76,
+      "score_v1": 76.42,
+      "score_delta": -4.66,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001092699",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463052+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001092699",
+        "ticker": "SPSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001158895",
+      "ticker": "LMAT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 72.76,
+      "score_v1": 76.9,
+      "score_delta": -4.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001158895",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463072+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001158895",
+        "ticker": "LMAT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000876167",
+      "ticker": "PRGS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 73.78,
+      "score_v1": 79.45,
+      "score_delta": -5.67,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000876167",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463084+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000876167",
+        "ticker": "PRGS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000723254",
+      "ticker": "CTAS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 76.24,
+      "score_v1": 76.39,
+      "score_delta": -0.15,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000723254",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463097+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000723254",
+        "ticker": "CTAS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 76.46,
+      "score_v1": 79.46,
+      "score_delta": -3.0,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001334036",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463120+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001334036",
+        "ticker": "CROX",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000069633",
+      "ticker": "NSSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 74.51,
+      "score_v1": 75.2,
+      "score_delta": -0.69,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000069633",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463136+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000069633",
+        "ticker": "NSSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001534675",
+      "ticker": "TGLS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_001",
+      "score_v2": 73.64,
+      "score_v1": 75.28,
+      "score_delta": -1.64,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001534675",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_001",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463152+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001534675",
+        "ticker": "TGLS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001262039",
+      "ticker": "FTNT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 74.97,
+      "score_v1": 78.86,
+      "score_delta": -3.89,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001262039",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463248+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001262039",
+        "ticker": "FTNT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 80.9,
+      "score_v1": 82.51,
+      "score_delta": -1.61,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000789019",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463263+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000789019",
+        "ticker": "MSFT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 70.95,
+      "score_v1": 77.31,
+      "score_delta": -6.36,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000865752",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463275+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000865752",
+        "ticker": "MNST",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 75.58,
+      "score_v1": 75.72,
+      "score_delta": -0.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000320193",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463287+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000320193",
+        "ticker": "AAPL",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001035267",
+      "ticker": "ISRG",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 70.46,
+      "score_v1": 75.81,
+      "score_delta": -5.35,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001035267",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463299+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001035267",
+        "ticker": "ISRG",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000769397",
+      "ticker": "ADSK",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 73.31,
+      "score_v1": 77.85,
+      "score_delta": -4.54,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000769397",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463311+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000769397",
+        "ticker": "ADSK",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 73.75,
+      "score_v1": 74.22,
+      "score_delta": -0.47,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001045810",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463325+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001045810",
+        "ticker": "NVDA",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001099590",
+      "ticker": "MELI",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 76.21,
+      "score_v1": 77.17,
+      "score_delta": -0.96,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001099590",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463339+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001099590",
+        "ticker": "MELI",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001092699",
+      "ticker": "SPSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 71.76,
+      "score_v1": 76.42,
+      "score_delta": -4.66,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001092699",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463352+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001092699",
+        "ticker": "SPSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001158895",
+      "ticker": "LMAT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 72.76,
+      "score_v1": 76.9,
+      "score_delta": -4.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001158895",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463368+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001158895",
+        "ticker": "LMAT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000876167",
+      "ticker": "PRGS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 73.78,
+      "score_v1": 79.45,
+      "score_delta": -5.67,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000876167",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463379+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000876167",
+        "ticker": "PRGS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000723254",
+      "ticker": "CTAS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 76.24,
+      "score_v1": 76.39,
+      "score_delta": -0.15,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000723254",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463390+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000723254",
+        "ticker": "CTAS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 76.46,
+      "score_v1": 79.46,
+      "score_delta": -3.0,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001334036",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463410+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001334036",
+        "ticker": "CROX",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000069633",
+      "ticker": "NSSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 74.51,
+      "score_v1": 75.2,
+      "score_delta": -0.69,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000069633",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463422+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000069633",
+        "ticker": "NSSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001534675",
+      "ticker": "TGLS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_002",
+      "score_v2": 73.64,
+      "score_v1": 75.28,
+      "score_delta": -1.64,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001534675",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_002",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463435+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001534675",
+        "ticker": "TGLS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001262039",
+      "ticker": "FTNT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 74.97,
+      "score_v1": 78.86,
+      "score_delta": -3.89,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001262039",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463502+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001262039",
+        "ticker": "FTNT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 80.9,
+      "score_v1": 82.51,
+      "score_delta": -1.61,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000789019",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463515+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000789019",
+        "ticker": "MSFT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 70.95,
+      "score_v1": 77.31,
+      "score_delta": -6.36,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000865752",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463526+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000865752",
+        "ticker": "MNST",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 75.58,
+      "score_v1": 75.72,
+      "score_delta": -0.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000320193",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463537+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000320193",
+        "ticker": "AAPL",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001035267",
+      "ticker": "ISRG",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 70.46,
+      "score_v1": 75.81,
+      "score_delta": -5.35,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001035267",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463548+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001035267",
+        "ticker": "ISRG",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000769397",
+      "ticker": "ADSK",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 73.31,
+      "score_v1": 77.85,
+      "score_delta": -4.54,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000769397",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463560+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000769397",
+        "ticker": "ADSK",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 73.75,
+      "score_v1": 74.22,
+      "score_delta": -0.47,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001045810",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463572+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001045810",
+        "ticker": "NVDA",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001099590",
+      "ticker": "MELI",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 76.21,
+      "score_v1": 77.17,
+      "score_delta": -0.96,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001099590",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463585+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001099590",
+        "ticker": "MELI",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001092699",
+      "ticker": "SPSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 71.76,
+      "score_v1": 76.42,
+      "score_delta": -4.66,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001092699",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463599+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001092699",
+        "ticker": "SPSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001158895",
+      "ticker": "LMAT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 72.76,
+      "score_v1": 76.9,
+      "score_delta": -4.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001158895",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463615+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001158895",
+        "ticker": "LMAT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000876167",
+      "ticker": "PRGS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 73.78,
+      "score_v1": 79.45,
+      "score_delta": -5.67,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000876167",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463625+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000876167",
+        "ticker": "PRGS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000723254",
+      "ticker": "CTAS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 76.24,
+      "score_v1": 76.39,
+      "score_delta": -0.15,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000723254",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463635+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000723254",
+        "ticker": "CTAS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 76.46,
+      "score_v1": 79.46,
+      "score_delta": -3.0,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001334036",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463652+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001334036",
+        "ticker": "CROX",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000069633",
+      "ticker": "NSSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 74.51,
+      "score_v1": 75.2,
+      "score_delta": -0.69,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000069633",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463664+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000069633",
+        "ticker": "NSSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001534675",
+      "ticker": "TGLS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_003",
+      "score_v2": 73.64,
+      "score_v1": 75.28,
+      "score_delta": -1.64,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001534675",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_003",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463678+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001534675",
+        "ticker": "TGLS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001262039",
+      "ticker": "FTNT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 74.97,
+      "score_v1": 78.86,
+      "score_delta": -3.89,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001262039",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463740+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001262039",
+        "ticker": "FTNT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 80.9,
+      "score_v1": 82.51,
+      "score_delta": -1.61,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000789019",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463753+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000789019",
+        "ticker": "MSFT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 70.95,
+      "score_v1": 77.31,
+      "score_delta": -6.36,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000865752",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463765+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000865752",
+        "ticker": "MNST",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 75.58,
+      "score_v1": 75.72,
+      "score_delta": -0.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000320193",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463775+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000320193",
+        "ticker": "AAPL",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001035267",
+      "ticker": "ISRG",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 70.46,
+      "score_v1": 75.81,
+      "score_delta": -5.35,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001035267",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463785+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001035267",
+        "ticker": "ISRG",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000769397",
+      "ticker": "ADSK",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 73.31,
+      "score_v1": 77.85,
+      "score_delta": -4.54,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000769397",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463797+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000769397",
+        "ticker": "ADSK",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 73.75,
+      "score_v1": 74.22,
+      "score_delta": -0.47,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001045810",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463809+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001045810",
+        "ticker": "NVDA",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001099590",
+      "ticker": "MELI",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 76.21,
+      "score_v1": 77.17,
+      "score_delta": -0.96,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001099590",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463821+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001099590",
+        "ticker": "MELI",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001092699",
+      "ticker": "SPSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 71.76,
+      "score_v1": 76.42,
+      "score_delta": -4.66,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001092699",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463833+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001092699",
+        "ticker": "SPSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001158895",
+      "ticker": "LMAT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 72.76,
+      "score_v1": 76.9,
+      "score_delta": -4.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001158895",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463851+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001158895",
+        "ticker": "LMAT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000876167",
+      "ticker": "PRGS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 73.78,
+      "score_v1": 79.45,
+      "score_delta": -5.67,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000876167",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463862+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000876167",
+        "ticker": "PRGS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000723254",
+      "ticker": "CTAS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 76.24,
+      "score_v1": 76.39,
+      "score_delta": -0.15,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000723254",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463881+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000723254",
+        "ticker": "CTAS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 76.46,
+      "score_v1": 79.46,
+      "score_delta": -3.0,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001334036",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463901+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001334036",
+        "ticker": "CROX",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000069633",
+      "ticker": "NSSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 74.51,
+      "score_v1": 75.2,
+      "score_delta": -0.69,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000069633",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463915+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000069633",
+        "ticker": "NSSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001534675",
+      "ticker": "TGLS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_004",
+      "score_v2": 73.64,
+      "score_v1": 75.28,
+      "score_delta": -1.64,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001534675",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_004",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463928+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001534675",
+        "ticker": "TGLS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001262039",
+      "ticker": "FTNT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 74.97,
+      "score_v1": 78.86,
+      "score_delta": -3.89,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001262039",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.463991+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001262039",
+        "ticker": "FTNT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 80.9,
+      "score_v1": 82.51,
+      "score_delta": -1.61,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000789019",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464003+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000789019",
+        "ticker": "MSFT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 70.95,
+      "score_v1": 77.31,
+      "score_delta": -6.36,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000865752",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464014+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000865752",
+        "ticker": "MNST",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 75.58,
+      "score_v1": 75.72,
+      "score_delta": -0.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000320193",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464025+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000320193",
+        "ticker": "AAPL",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001035267",
+      "ticker": "ISRG",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 70.46,
+      "score_v1": 75.81,
+      "score_delta": -5.35,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001035267",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464035+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001035267",
+        "ticker": "ISRG",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000769397",
+      "ticker": "ADSK",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 73.31,
+      "score_v1": 77.85,
+      "score_delta": -4.54,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000769397",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464048+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000769397",
+        "ticker": "ADSK",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 73.75,
+      "score_v1": 74.22,
+      "score_delta": -0.47,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001045810",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464060+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001045810",
+        "ticker": "NVDA",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001099590",
+      "ticker": "MELI",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 76.21,
+      "score_v1": 77.17,
+      "score_delta": -0.96,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001099590",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464073+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001099590",
+        "ticker": "MELI",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001092699",
+      "ticker": "SPSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 71.76,
+      "score_v1": 76.42,
+      "score_delta": -4.66,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001092699",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464085+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001092699",
+        "ticker": "SPSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001158895",
+      "ticker": "LMAT",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 72.76,
+      "score_v1": 76.9,
+      "score_delta": -4.14,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001158895",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464101+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001158895",
+        "ticker": "LMAT",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000876167",
+      "ticker": "PRGS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 73.78,
+      "score_v1": 79.45,
+      "score_delta": -5.67,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000876167",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464112+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000876167",
+        "ticker": "PRGS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000723254",
+      "ticker": "CTAS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 76.24,
+      "score_v1": 76.39,
+      "score_delta": -0.15,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000723254",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464122+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000723254",
+        "ticker": "CTAS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 76.46,
+      "score_v1": 79.46,
+      "score_delta": -3.0,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001334036",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464139+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001334036",
+        "ticker": "CROX",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0000069633",
+      "ticker": "NSSC",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 74.51,
+      "score_v1": 75.2,
+      "score_delta": -0.69,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0000069633",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464150+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0000069633",
+        "ticker": "NSSC",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    },
+    {
+      "cik": "0001534675",
+      "ticker": "TGLS",
+      "scheduled_run_id": "PRODUCTION_OBSERVATION_RUN_005",
+      "score_v2": 73.64,
+      "score_v1": 75.28,
+      "score_delta": -1.64,
+      "executed_route": "RUN_DEEP",
+      "hypothetical_v1_route": "RUN_DEEP",
+      "agreement_status": "AGREE",
+      "canonical_key": [
+        "0001534675",
+        "2.0.0",
+        "PRODUCTION_OBSERVATION_RUN_005",
+        "fast_v2_production_routing_v1",
+        "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE"
+      ],
+      "target_queue": "FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+      "is_duplicate": false,
+      "dispatch_receipt": {
+        "delivery_status": "DELIVERED",
+        "target_consumer": "DEEP_RESEARCH_ROUTING",
+        "timestamp": "2026-09-21T19:53:14.464164+00:00",
+        "event_type": "DUPLICATE_TECHNICAL_COMPARISON_EVENT",
+        "cik": "0001534675",
+        "ticker": "TGLS",
+        "policy_version": "2.0.0",
+        "payload_hash": null
+      }
+    }
+  ]
+}

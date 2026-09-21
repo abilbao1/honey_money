@@ -27,7 +27,10 @@ T_HIGH: float = 0.85
 T_LOW: float = 0.70
 TOLERANCE_RESIDUAL: float = 0.0001
 SHADOW_4_POLICY_HASH: str = "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
-FAST_SCORING_POLICY_VERSION: str = "2.0.0-shadow.4"
+PRODUCTION_POLICY_HASH: str = "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+FAST_SCORING_POLICY_VERSION: str = "2.0.0"
+FAST_PRODUCTION_POLICY_VERSION: str = "2.0.0"
+FAST_SHADOW_POLICY_VERSION: str = "2.0.0-shadow.4"
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +44,7 @@ class CoverageTierEnum(str, Enum):
 
 class FastResultStatusEnum(str, Enum):
     CANARY_ELIGIBLE = "CANARY_ELIGIBLE"
+    PRODUCTION_ELIGIBLE = "PRODUCTION_ELIGIBLE"
     SHADOW_REVIEW_REQUIRED = "SHADOW_REVIEW_REQUIRED"
     NON_ACTIONABLE = "NON_ACTIONABLE"
     BLOCKED = "BLOCKED"
@@ -75,6 +79,7 @@ class FastActivationStateEnum(str, Enum):
     CANARY_PHASE_4 = "CANARY_PHASE_4"
     CANARY_ACTIVE_PHASE_4 = "CANARY_ACTIVE_PHASE_4"
     PRODUCTION_ELIGIBLE = "PRODUCTION_ELIGIBLE"
+    PRODUCTION_ACTIVE_ROUTING_ONLY = "PRODUCTION_ACTIVE_ROUTING_ONLY"
     PRODUCTION_ACTIVE = "PRODUCTION_ACTIVE"
     SUSPENDED = "SUSPENDED"
     ROLLED_BACK = "ROLLED_BACK"
@@ -83,6 +88,7 @@ class FastActivationStateEnum(str, Enum):
 class ConsumerStatusEnum(str, Enum):
     AUTHORIZED_FOR_SIMULATION_ONLY = "AUTHORIZED_FOR_SIMULATION_ONLY"
     AUTHORIZED = "AUTHORIZED"
+    AUTHORIZED_RESTRICTED = "AUTHORIZED_RESTRICTED"
     AUTHORIZED_CANARY_RESTRICTED = "AUTHORIZED_CANARY_RESTRICTED"
     BLOCKED = "BLOCKED"
     SUSPENDED = "SUSPENDED"
@@ -410,7 +416,7 @@ class ConsumerAuthorizationPolicy:
         "TECHNICAL_COMPARISON_CONSUMER": {
             "consumer_id": "TECHNICAL_COMPARISON_CONSUMER",
             "minimum_activation_state": FastActivationStateEnum.SHADOW_ONLY.value,
-            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
             "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value, CoverageTierEnum.LIMITED.value],
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value, WarningSeverityEnum.REVIEW.value],
             "fallback_allowed": True,
@@ -422,7 +428,7 @@ class ConsumerAuthorizationPolicy:
         "DEEP_RESEARCH_ROUTING": {
             "consumer_id": "DEEP_RESEARCH_ROUTING",
             "minimum_activation_state": FastActivationStateEnum.CANARY_PHASE_3.value,
-            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
             "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value],
             "fallback_allowed": False,
@@ -434,7 +440,7 @@ class ConsumerAuthorizationPolicy:
         "INVESTMENT_SCORE_ENGINE": {
             "consumer_id": "INVESTMENT_SCORE_ENGINE",
             "minimum_activation_state": FastActivationStateEnum.PRODUCTION_ACTIVE.value,
-            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
             "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value],
             "fallback_allowed": False,
@@ -446,7 +452,7 @@ class ConsumerAuthorizationPolicy:
         "FAST_DECISION_RANKING": {
             "consumer_id": "FAST_DECISION_RANKING",
             "minimum_activation_state": FastActivationStateEnum.PRODUCTION_ACTIVE.value,
-            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
             "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value],
             "fallback_allowed": False,
@@ -458,7 +464,7 @@ class ConsumerAuthorizationPolicy:
         "PORTFOLIO_OPTIMIZER": {
             "consumer_id": "PORTFOLIO_OPTIMIZER",
             "minimum_activation_state": FastActivationStateEnum.PRODUCTION_ACTIVE.value,
-            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
             "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value],
             "fallback_allowed": False,
@@ -467,10 +473,34 @@ class ConsumerAuthorizationPolicy:
             "audit_log_required": True,
             "kill_switch_subscription": True,
         },
+        "PORTFOLIO_ACTIONS": {
+            "consumer_id": "PORTFOLIO_ACTIONS",
+            "minimum_activation_state": FastActivationStateEnum.PRODUCTION_ACTIVE.value,
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
+            "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
+            "allowed_warning_severities": [WarningSeverityEnum.INFO.value],
+            "fallback_allowed": False,
+            "decision_authority": "PORTFOLIO_EXECUTION",
+            "status": ConsumerStatusEnum.BLOCKED.value,
+            "audit_log_required": True,
+            "kill_switch_subscription": True,
+        },
+        "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS": {
+            "consumer_id": "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS",
+            "minimum_activation_state": FastActivationStateEnum.PRODUCTION_ACTIVE.value,
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
+            "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
+            "allowed_warning_severities": [WarningSeverityEnum.INFO.value],
+            "fallback_allowed": False,
+            "decision_authority": "EXTERNAL_REPORTING",
+            "status": ConsumerStatusEnum.BLOCKED.value,
+            "audit_log_required": True,
+            "kill_switch_subscription": True,
+        },
         "FAST_ADVISORY_ROUTING_OBSERVER": {
             "consumer_id": "FAST_ADVISORY_ROUTING_OBSERVER",
             "minimum_activation_state": FastActivationStateEnum.CANARY_PHASE_2.value,
-            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_policy_versions": ["2.0.0-shadow.4", "2.0.0"],
             "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
             "allowed_warning_severities": [WarningSeverityEnum.INFO.value, WarningSeverityEnum.REVIEW.value],
             "fallback_allowed": False,
@@ -511,9 +541,36 @@ class ConsumerAuthorizationPolicy:
     def verify_consumption_allowed(
         cls, consumer_id: str, current_state: FastActivationStateEnum
     ) -> Tuple[bool, str]:
-        # Handle alias
+        # Handle aliases
         if consumer_id == "DEEP_RESEARCH_ROUTING_AUTOMATIC":
             consumer_id = "DEEP_RESEARCH_ROUTING"
+        if consumer_id in {"USER_VISIBLE_RECOMMENDATIONS", "USER_VISIBLE_INVESTMENT_RECOMMENDATION"}:
+            consumer_id = "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS"
+        if consumer_id == "PRODUCTION_ACTIONS":
+            consumer_id = "PORTFOLIO_ACTIONS"
+
+        # Explicitly block unauthorized downstream consumers in all pre-production and routing-only states
+        if consumer_id in {
+            "INVESTMENT_SCORE_ENGINE",
+            "FAST_DECISION_RANKING",
+            "PORTFOLIO_OPTIMIZER",
+            "PORTFOLIO_ACTIONS",
+            "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS",
+            "PRODUCTION_ACTIONS",
+        }:
+            if current_state in {
+                FastActivationStateEnum.SHADOW_ONLY,
+                FastActivationStateEnum.CANARY_PHASE_1,
+                FastActivationStateEnum.CANARY_PHASE_2,
+                FastActivationStateEnum.CANARY_PHASE_3,
+                FastActivationStateEnum.CANARY_PHASE_4,
+                FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
+                FastActivationStateEnum.PRODUCTION_ELIGIBLE,
+                FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY,
+                FastActivationStateEnum.ROLLED_BACK,
+                FastActivationStateEnum.SUSPENDED,
+            }:
+                return False, f"CONSUMER_BLOCKED: {consumer_id} consumption is explicitly BLOCKED in state {current_state}."
 
         registry = cls.get_registry()
         consumer = registry.get(consumer_id)
@@ -528,10 +585,24 @@ class ConsumerAuthorizationPolicy:
                 return True, "AUTHORIZED_FOR_SIMULATION_ONLY"
             return False, f"SIMULATION_ONLY_CONSUMER: Not permitted in state {current_state}."
 
+        # Production Active Routing Only state
+        if current_state == FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY:
+            if consumer_id in {"DEEP_RESEARCH_ROUTING", "DEEP_RESEARCH_ROUTING_AUTOMATIC"}:
+                if consumer["status"] in {
+                    ConsumerStatusEnum.AUTHORIZED.value,
+                    ConsumerStatusEnum.AUTHORIZED_RESTRICTED.value,
+                    ConsumerStatusEnum.AUTHORIZED_CANARY_RESTRICTED.value,
+                    "AUTHORIZED_RESTRICTED",
+                } and consumer["status"] != ConsumerStatusEnum.SUSPENDED.value:
+                    return True, "AUTHORIZED_RESTRICTED"
+                return False, f"ROUTING_CONSUMER_BLOCKED: Deep Research routing is {consumer['status']}."
+            return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."
+
         is_authorized = (
             consumer["status"] in {
                 ConsumerStatusEnum.AUTHORIZED.value,
                 ConsumerStatusEnum.AUTHORIZED_CANARY_RESTRICTED.value,
+                ConsumerStatusEnum.AUTHORIZED_RESTRICTED.value,
             }
             or (
                 current_state in {

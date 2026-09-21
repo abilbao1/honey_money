@@ -1,0 +1,14 @@
+{
+  "artifact_id": "fast_v2_production_kill_switch_policy",
+  "generated_at": "2026-09-21T19:53:14.401442+00:00",
+  "sla_acknowledgement_guarantee_ms": 1000.0,
+  "kill_switch_controller": "FastKillSwitchController",
+  "actions_on_trigger": [
+    "Transition FAST_ACTIVATION_STATE to ROLLED_BACK",
+    "Revoke DEEP_RESEARCH_ROUTING consumer authorization to BLOCKED",
+    "Immediately halt new task enqueueing to FAST_PRODUCTION_DEEP_RESEARCH_QUEUE",
+    "Quarantine all pending and active FAST v2 tasks in production queue",
+    "Switch ACTIVE_ROUTING_POLICY to FAST_V1 (hot active standby)",
+    "Preserve FAST v2 Shadow store publication for forensic and audit inspection"
+  ]
+}

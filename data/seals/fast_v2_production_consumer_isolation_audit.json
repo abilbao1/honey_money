@@ -1,0 +1,26 @@
+{
+  "artifact_id": "fast_v2_production_consumer_isolation_audit",
+  "generated_at": "2026-09-21T19:53:14.401442+00:00",
+  "activation_state": "PRODUCTION_ACTIVE_ROUTING_ONLY",
+  "policy_version": "2.0.0",
+  "dispatcher_summary": {
+    "total_delivered_events": 75,
+    "total_blocked_events": 0,
+    "delivered_by_consumer": {
+      "DEEP_RESEARCH_ROUTING": 75
+    },
+    "blocked_by_consumer": {},
+    "downstream_leak_count": 0,
+    "isolation_verified": true
+  },
+  "isolation_verified": true,
+  "downstream_leak_count": 0,
+  "blocked_consumers_confirmed": [
+    "INVESTMENT_SCORE_ENGINE",
+    "FAST_DECISION_RANKING",
+    "PORTFOLIO_OPTIMIZER",
+    "PORTFOLIO_ACTIONS",
+    "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS",
+    "PRODUCTION_ACTIONS"
+  ]
+}

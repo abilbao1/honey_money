@@ -1,0 +1,36 @@
+{
+  "artifact_id": "fast_v2_activation_resolution",
+  "generated_at": "2026-09-21T19:53:14.401442+00:00",
+  "resolution_title": "Resoluci\u00f3n Ejecutiva: Activaci\u00f3n de FAST v2 en Producci\u00f3n Limitada para Routing hacia Deep Research",
+  "executive_acceptance": {
+    "COMPANY_SCORE_V2_ANALYTICAL_VALIDATION": "VALIDATED_WITH_DISCLOSURE_LIMITATIONS",
+    "FAST_OPERATIONAL_VALIDATION": "CLOSED_PASSED",
+    "CANARY_PHASE_1": "PASSED",
+    "CANARY_PHASE_2": "PASSED",
+    "CANARY_PHASE_3": "PASSED",
+    "CANARY_PHASE_4": "PASSED",
+    "FAST_PRODUCTION_ELIGIBILITY": "VERIFIED",
+    "FAST_SCORING_POLICY": "2.0.0-shadow.4"
+  },
+  "version_promotion": {
+    "promoted_from": "2.0.0-shadow.4",
+    "promoted_to": "2.0.0",
+    "production_policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+    "shadow_4_policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+    "hashes_match": true,
+    "methodological_changes": false
+  },
+  "activation_scope": {
+    "FAST_ACTIVATION_STATE": "PRODUCTION_ACTIVE_ROUTING_ONLY",
+    "DEEP_RESEARCH_ROUTING": "AUTHORIZED_RESTRICTED",
+    "INVESTMENT_SCORE_ENGINE": "BLOCKED",
+    "FAST_DECISION_RANKING": "BLOCKED",
+    "PORTFOLIO_OPTIMIZER": "BLOCKED",
+    "PORTFOLIO_ACTIONS": "BLOCKED",
+    "USER_VISIBLE_INVESTMENT_RECOMMENDATIONS": "BLOCKED",
+    "FAST_OUTPUTS_INVESTMENT_ACTIONABLE": false,
+    "FAST_V1_FALLBACK": "HOT_ACTIVE_STANDBY"
+  },
+  "observation_verdict": "PRODUCTION_ROUTING_OBSERVATION_PASSED",
+  "next_governance_milestone": "DIRECTOR_ACTIVATION_REVIEW_FOR_FULL_DOWNSTREAM_INTEGRATION"
+}
