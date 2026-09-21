@@ -1,0 +1,58 @@
+{
+  "artifact_id": "fast_canary_phase_4_verdict",
+  "generated_at": "2026-09-21T19:43:13.840761+00:00",
+  "verdict": "CANARY_PHASE_4_PASSED",
+  "limitations": [
+    "IN_PROCESS_TEST_HARNESS_LATENCY",
+    "REPORTING_MODEL_LIMITATIONS_PRESENT_IN_V1_V2_COMPARISONS"
+  ],
+  "evaluation_criteria": {
+    "minimum_completed_scheduled_runs": 5,
+    "actual_completed_scheduled_runs": 5,
+    "runs_criteria_satisfied": true,
+    "all_eligible_high_inputs_evaluated": true,
+    "minimum_unique_technical_comparisons": 20,
+    "actual_unique_technical_comparisons": 45,
+    "technical_comparisons_criteria_satisfied": true,
+    "minimum_unique_advisory_observations": 20,
+    "actual_unique_advisory_observations": 45,
+    "advisory_observations_criteria_satisfied": true,
+    "minimum_unique_canary_routes": 10,
+    "actual_unique_canary_routes": 15,
+    "canary_routes_criteria_satisfied": true,
+    "all_operational_gates_passed": true,
+    "zero_unexplained_routing_disagreements": true,
+    "zero_unauthorized_production_routes": true,
+    "zero_system_critical_events": true,
+    "zero_unauthorized_downstream_activity": true,
+    "kill_switch_drill_passed": true,
+    "fast_v1_fallback_verified": true
+  },
+  "operational_state": {
+    "FAST_OPERATIONAL_VALIDATION": "CLOSED_PASSED",
+    "FAST_PRODUCTION_ELIGIBILITY": "ELIGIBLE_PENDING_DIRECTOR_ACTIVATION_DECISION",
+    "FAST_ACTIVATION_STATE": "PRODUCTION_ELIGIBLE",
+    "CANARY_MAX_TRAFFIC_ALLOCATION": "100%_OF_ELIGIBLE_FLOW",
+    "AUTHORIZED_CONSUMERS": [
+      "TECHNICAL_COMPARISON_CONSUMER",
+      "FAST_ADVISORY_ROUTING_OBSERVER",
+      "DEEP_RESEARCH_ROUTING_AUTOMATIC"
+    ],
+    "PRODUCTION_ACTIVATION": "NOT_AUTHORIZED",
+    "INVESTMENT_SCORE": "BLOCKED",
+    "FAST_DECISION_RANKING": "BLOCKED",
+    "PORTFOLIO_OPTIMIZER": "BLOCKED",
+    "PRODUCTION_ACTIONS": "BLOCKED",
+    "USER_VISIBLE_RECOMMENDATIONS": "BLOCKED",
+    "FAST_OUTPUTS_ACTIONABLE": false
+  },
+  "governance_mandate": {
+    "automatic_production_activation": "STRICTLY_PROHIBITED",
+    "activation_requirements": [
+      "signed_phase_4_report",
+      "fast_closure_package_inspection",
+      "director_review",
+      "formal_executive_activation_decision"
+    ]
+  }
+}

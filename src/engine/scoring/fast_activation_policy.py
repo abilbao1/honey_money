@@ -72,6 +72,9 @@ class FastActivationStateEnum(str, Enum):
     CANARY_PHASE_1 = "CANARY_PHASE_1"
     CANARY_PHASE_2 = "CANARY_PHASE_2"
     CANARY_PHASE_3 = "CANARY_PHASE_3"
+    CANARY_PHASE_4 = "CANARY_PHASE_4"
+    CANARY_ACTIVE_PHASE_4 = "CANARY_ACTIVE_PHASE_4"
+    PRODUCTION_ELIGIBLE = "PRODUCTION_ELIGIBLE"
     PRODUCTION_ACTIVE = "PRODUCTION_ACTIVE"
     SUSPENDED = "SUSPENDED"
     ROLLED_BACK = "ROLLED_BACK"
@@ -531,7 +534,11 @@ class ConsumerAuthorizationPolicy:
                 ConsumerStatusEnum.AUTHORIZED_CANARY_RESTRICTED.value,
             }
             or (
-                current_state == FastActivationStateEnum.CANARY_PHASE_3
+                current_state in {
+                    FastActivationStateEnum.CANARY_PHASE_3,
+                    FastActivationStateEnum.CANARY_PHASE_4,
+                    FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
+                }
                 and consumer_id in {"DEEP_RESEARCH_ROUTING", "DEEP_RESEARCH_ROUTING_AUTOMATIC"}
                 and consumer["status"] != ConsumerStatusEnum.SUSPENDED.value
             )
@@ -544,6 +551,8 @@ class ConsumerAuthorizationPolicy:
                     FastActivationStateEnum.CANARY_PHASE_1,
                     FastActivationStateEnum.CANARY_PHASE_2,
                     FastActivationStateEnum.CANARY_PHASE_3,
+                    FastActivationStateEnum.CANARY_PHASE_4,
+                    FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
                 }:
                     return True, "AUTHORIZED_TECHNICAL_COMPARISON"
                 return False, f"TECHNICAL_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
@@ -552,12 +561,18 @@ class ConsumerAuthorizationPolicy:
                 if current_state in {
                     FastActivationStateEnum.CANARY_PHASE_2,
                     FastActivationStateEnum.CANARY_PHASE_3,
+                    FastActivationStateEnum.CANARY_PHASE_4,
+                    FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
                 }:
                     return True, "AUTHORIZED_ADVISORY_ROUTING_OBSERVER"
                 return False, f"ADVISORY_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
 
             if consumer_id in {"DEEP_RESEARCH_ROUTING", "DEEP_RESEARCH_ROUTING_AUTOMATIC"}:
-                if current_state == FastActivationStateEnum.CANARY_PHASE_3:
+                if current_state in {
+                    FastActivationStateEnum.CANARY_PHASE_3,
+                    FastActivationStateEnum.CANARY_PHASE_4,
+                    FastActivationStateEnum.CANARY_ACTIVE_PHASE_4,
+                }:
                     return True, "AUTHORIZED_CANARY_RESTRICTED"
                 return False, f"ROUTING_CONSUMER_BLOCKED: Deep Research routing is BLOCKED in state {current_state}."
 

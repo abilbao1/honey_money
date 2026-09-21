@@ -1,0 +1,50 @@
+{
+  "artifact_id": "fast_production_activation_decision_draft",
+  "generated_at": "2026-09-21T19:43:13.840856+00:00",
+  "document_type": "EXECUTIVE_DECISION_DRAFT",
+  "subject": "PROPOSED_ACTIVATION_OF_FAST_COMPANY_SCORE_V2_IN_PRODUCTION",
+  "prerequisites_validation": {
+    "analytical_validation_closed": true,
+    "operational_canary_phases_completed": "PHASES_1_THROUGH_4_PASSED",
+    "total_canary_runs_completed": 15,
+    "downstream_leakage_events": 0,
+    "kill_switch_drills_passed": 4,
+    "fast_v1_fallback_reliability": "100%",
+    "known_limitations_acknowledged": true
+  },
+  "proposed_activation_protocol": {
+    "activation_state_transition": "PRODUCTION_ELIGIBLE -> PRODUCTION_ACTIVE",
+    "scoring_policy_version": "2.0.0-shadow.4",
+    "active_policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+    "initial_production_routing": "SUPERVISED_STAGED_ACTIVATION",
+    "downstream_consumers_enablement_sequence": [
+      {
+        "step": 1,
+        "consumer": "TECHNICAL_COMPARISON_CONSUMER",
+        "action": "MAINTAIN_ACTIVE"
+      },
+      {
+        "step": 2,
+        "consumer": "DEEP_RESEARCH_ROUTING",
+        "action": "ENABLE_FOR_SUPERVISED_PRODUCTION_QUEUE"
+      },
+      {
+        "step": 3,
+        "consumer": "INVESTMENT_SCORE_ENGINE",
+        "action": "REQUIRES_SEPARATE_AUTHORIZATION"
+      },
+      {
+        "step": 4,
+        "consumer": "FAST_DECISION_RANKING",
+        "action": "REQUIRES_SEPARATE_AUTHORIZATION"
+      },
+      {
+        "step": 5,
+        "consumer": "PORTFOLIO_OPTIMIZER",
+        "action": "REQUIRES_SEPARATE_AUTHORIZATION"
+      }
+    ]
+  },
+  "director_review_status": "PENDING_FORMAL_EXECUTIVE_AUTHORIZATION",
+  "recommendation": "APPROVE_FOR_STAGED_PRODUCTION_ACTIVATION_SUBJECT_TO_DOWNSTREAM_LOCKS"
+}

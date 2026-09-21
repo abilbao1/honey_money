@@ -1,0 +1,79 @@
+{
+  "artifact_id": "fast_known_limitations_register",
+  "generated_at": "2026-09-21T19:43:13.840849+00:00",
+  "registered_limitations": [
+    {
+      "id": "LIM-001",
+      "category": "XBRL_DISCLOSURE",
+      "title": "XBRL Disclosure Variations",
+      "description": "Differences in taxonomy extensions and item naming across filing issuers require robust fallback rules.",
+      "mitigation": "Option C temporal weighting and canonical XBRL ledger classification.",
+      "operational_impact": "LOW (handled via disclosure notes)."
+    },
+    {
+      "id": "LIM-002",
+      "category": "XBRL_DISCLOSURE",
+      "title": "Missing Gross-Margin Disclosure",
+      "description": "Pure service, software, and financial-adjacent entities frequently do not report cost of goods sold or gross margin.",
+      "mitigation": "Operating margin and EBITDA margin proxy substitution with explicit disclosure tag.",
+      "operational_impact": "LOW."
+    },
+    {
+      "id": "LIM-003",
+      "category": "CASH_CONVERSION",
+      "title": "Blocked Incremental Cash Conversion",
+      "description": "Entities omitting granular operating assets and liabilities details trigger blocked cash conversion sub-metrics.",
+      "mitigation": "Fallback to standard FCF-to-Net-Income conversion ratio.",
+      "operational_impact": "MEDIUM (reflected in Financial Health sub-score)."
+    },
+    {
+      "id": "LIM-004",
+      "category": "HISTORY_HORIZON",
+      "title": "Short-History Entity Support",
+      "description": "Entities with fewer than 3 years of reported SEC history have higher volatility in Growth Quality scoring.",
+      "mitigation": "Short history penalty factor and confidence rating downgrade.",
+      "operational_impact": "MEDIUM."
+    },
+    {
+      "id": "LIM-005",
+      "category": "COVERAGE_PARTITION",
+      "title": "Coverage Tier Consequences",
+      "description": "Entities with validated coverage below 0.85 are tiered as LIMITED (review required) or INSUFFICIENT (<0.70, non-actionable).",
+      "mitigation": "Strict enforcement of coverage gating preventing false precision.",
+      "operational_impact": "HIGH (safeguard against incomplete filings)."
+    },
+    {
+      "id": "LIM-006",
+      "category": "SECURITY_MASTER",
+      "title": "Supported Security Restrictions",
+      "description": "FAST Company Score v2 supports strictly common equity and ordinary shares. Preferred shares, warrants, and ADRs are excluded.",
+      "mitigation": "Security selector filter at ingestion point.",
+      "operational_impact": "HIGH (safeguard against non-equity structures)."
+    },
+    {
+      "id": "LIM-007",
+      "category": "OBSERVABILITY",
+      "title": "In-Process-Only Latency Measurements",
+      "description": "Reported execution and rollback latencies were measured in local in-process test harnesses and do not represent distributed production SLA.",
+      "mitigation": "Telemetry infrastructure required upon production deployment.",
+      "operational_impact": "INFORMATIONAL."
+    },
+    {
+      "id": "LIM-008",
+      "category": "OPERATIONAL_FALLBACK",
+      "title": "FAST v1 Fallback Still Required",
+      "description": "FAST v1 scoring engine must remain deployed and ready as immediate standby fallback upon any system critical anomaly.",
+      "mitigation": "Active kill-switch controller maintaining hot standby.",
+      "operational_impact": "CRITICAL_RESILIENCE."
+    },
+    {
+      "id": "LIM-009",
+      "category": "GOVERNANCE",
+      "title": "Investment Score Not Yet Authorized",
+      "description": "Company Score v2 is not authorized to drive Investment Score, ranking, portfolio allocation, or user-visible recommendations.",
+      "mitigation": "Complete consumer isolation with programmatic RuntimeError locks.",
+      "operational_impact": "GOVERNANCE_INVARIANT."
+    }
+  ],
+  "register_verdict": "ALL_KNOWN_LIMITATIONS_RECORDED_AND_MANAGED"
+}

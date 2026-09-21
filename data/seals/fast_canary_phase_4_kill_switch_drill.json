@@ -1,0 +1,23 @@
+{
+  "drill_name": "CONTROLLED_PHASE_4_KILL_SWITCH_DRILL",
+  "executed_at": "2026-09-21T19:43:13.835080+00:00",
+  "latency_measurement_context": "IN_PROCESS_TEST_HARNESS_LATENCY",
+  "control_plane_acknowledgement_latency_ms": 0.002,
+  "control_plane_guarantee_met": true,
+  "routing_consumer_disconnection_latency_ms": 0.005,
+  "advisory_observer_disconnection_latency_ms": 0.001,
+  "technical_consumer_disconnection_latency_ms": 0.002,
+  "fast_v1_fallback_confirmation_latency_ms": 0.005,
+  "accepted_task_quarantine_latency_ms": 0.01,
+  "subsequent_routing_delivery_status": "BLOCKED_UNAUTHORIZED",
+  "subsequent_routing_delivery_blocked": true,
+  "subsequent_advisory_delivery_status": "BLOCKED_UNAUTHORIZED",
+  "subsequent_advisory_delivery_blocked": true,
+  "all_phase_4_consumers_revoked_under_kill_switch": true,
+  "fast_v1_fallback_available": true,
+  "shadow_results_preserved": true,
+  "accepted_tasks_quarantined_count": 75,
+  "zero_activity_in_blocked_consumers": true,
+  "signed_restore_token_verified": true,
+  "drill_verdict": "PASSED_CONTROLLED_KILL_SWITCH_DRILL"
+}

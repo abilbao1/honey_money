@@ -1,0 +1,62 @@
+{
+  "artifact_id": "fast_activation_and_canary_history",
+  "generated_at": "2026-09-21T19:43:13.840842+00:00",
+  "timeline": [
+    {
+      "event": "SHADOW_SIMULATION",
+      "entities": 126,
+      "eligible_high": 45,
+      "status": "COMPLETED"
+    },
+    {
+      "event": "CANARY_PHASE_1_AUTHORIZATION",
+      "traffic": "5%",
+      "status": "AUTHORIZED"
+    },
+    {
+      "event": "CANARY_PHASE_1_EXECUTION",
+      "runs": 2,
+      "entities": 2,
+      "status": "PASSED"
+    },
+    {
+      "event": "CANARY_PHASE_2_AUTHORIZATION",
+      "traffic": "25%",
+      "status": "AUTHORIZED"
+    },
+    {
+      "event": "CANARY_PHASE_2_EXECUTION",
+      "runs": 3,
+      "entities": 11,
+      "status": "PASSED"
+    },
+    {
+      "event": "CANARY_PHASE_3_AUTHORIZATION",
+      "traffic": "50%",
+      "status": "AUTHORIZED"
+    },
+    {
+      "event": "CANARY_PHASE_3_EXECUTION",
+      "runs": 5,
+      "entities": 20,
+      "routes": 35,
+      "status": "PASSED"
+    },
+    {
+      "event": "CANARY_PHASE_4_AUTHORIZATION",
+      "traffic": "100%_ELIGIBLE_FLOW",
+      "status": "AUTHORIZED"
+    },
+    {
+      "event": "CANARY_PHASE_4_EXECUTION",
+      "runs": 5,
+      "entities": 45,
+      "routes": 75,
+      "status": "PASSED"
+    },
+    {
+      "event": "FAST_CLOSURE_PACKAGE_COMPILED",
+      "status": "READY_FOR_DIRECTOR_REVIEW"
+    }
+  ]
+}

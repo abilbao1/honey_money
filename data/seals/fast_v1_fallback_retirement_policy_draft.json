@@ -1,0 +1,19 @@
+{
+  "artifact_id": "fast_v1_fallback_retirement_policy_draft",
+  "generated_at": "2026-09-21T19:43:13.840859+00:00",
+  "document_type": "POLICY_DRAFT",
+  "subject": "CONDITIONS_PRECEDENT_FOR_FAST_V1_RETIREMENT",
+  "current_status": "FAST_V1_MANDATORY_ACTIVE_FALLBACK",
+  "retirement_prohibition": "DO_NOT_RETIRE_FAST_V1_UNTIL_ALL_CONDITIONS_PRECEDENT_ARE_FULFILLED",
+  "conditions_precedent": [
+    "Production operation of FAST v2 for a minimum of 90 consecutive trading days without rollback.",
+    "Zero unhandled system critical scoring exceptions across all covered SEC reporting entities.",
+    "Formal cross-sectional stability audit confirming parity or superiority of v2 risk signals.",
+    "Executive sign-off from Chief Investment Officer and Lead Systems Architect."
+  ],
+  "standby_sla_requirements": {
+    "maximum_fallback_cutover_latency_ms": 1000.0,
+    "shadow_payload_store_retention_days": 365,
+    "periodic_dry_run_frequency": "MONTHLY"
+  }
+}

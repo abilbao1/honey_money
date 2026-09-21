@@ -1,0 +1,46 @@
+{
+  "artifact_id": "fast_analytical_validation_closure",
+  "generated_at": "2026-09-21T19:43:13.840834+00:00",
+  "status": "CLOSED_PASSED_WITH_DISCLOSURE_LIMITATIONS",
+  "validation_sequence": [
+    {
+      "cohort": "COHORT_1",
+      "entities": 15,
+      "purpose": "FOUNDATIONAL_HISTORICAL_CALIBRATION",
+      "status": "CLOSED"
+    },
+    {
+      "cohort": "COHORT_2",
+      "entities": 25,
+      "purpose": "GROWTH_V2_AND_HISTORY_CLIFF",
+      "status": "CLOSED"
+    },
+    {
+      "cohort": "COHORT_3",
+      "entities": 30,
+      "purpose": "OPTION_C_AND_XBRL_ALIGNMENT",
+      "status": "CLOSED"
+    },
+    {
+      "cohort": "COHORT_4",
+      "entities": 30,
+      "purpose": "DIAGNOSTIC_SECURITY_SELECTOR_AUDIT",
+      "status": "FAILED_DIAGNOSTIC_ONLY"
+    },
+    {
+      "cohort": "COHORT_5",
+      "entities": 40,
+      "purpose": "FINAL_CONFIRMATORY_SECURITY_SELECTOR_REPAIRED",
+      "status": "CLOSED_PASSED"
+    }
+  ],
+  "analytical_integrity": {
+    "double_dimension_weighting": "CORRECTED",
+    "coverage_partition": "RECONCILED",
+    "silent_defaults": 0,
+    "coverage_schema_incomplete": 0,
+    "xbrl_value_match": "100%",
+    "xbrl_disclosure_limitations": "RECORDED_AND_ACCEPTED"
+  },
+  "verdict": "ANALYTICAL_VALIDATION_FORMALLY_CLOSED"
+}

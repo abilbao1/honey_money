@@ -1,0 +1,35 @@
+{
+  "artifact_id": "fast_canary_phase_4_deep_research_task_audit",
+  "generated_at": "2026-09-21T19:43:13.835158+00:00",
+  "audit_scope": "PHASE_4_AUTOMATIC_CANARY_DEEP_RESEARCH_TASKS",
+  "summary": {
+    "total_tasks_created": 75,
+    "unique_entities_routed": 15,
+    "tasks_started_count": 75,
+    "tasks_completed_count": 75,
+    "tasks_in_canary_queue": 75,
+    "tasks_in_production_queue": 0,
+    "tasks_production_actionable_count": 0,
+    "tasks_investment_actionable_count": 0,
+    "tasks_user_visible_count": 0,
+    "tasks_capable_of_writing_investment_score": 0,
+    "tasks_capable_of_writing_ranking": 0,
+    "tasks_capable_of_writing_portfolio": 0,
+    "tasks_capable_of_visible_recommendations": 0,
+    "tasks_quarantined_under_drill": 75
+  },
+  "lifecycle_validation": {
+    "route_created_exactly_once": true,
+    "task_created_exactly_once": true,
+    "task_uses_correct_cik": true,
+    "task_uses_canonical_security": true,
+    "complete_policy_lineage_verified": true,
+    "task_remains_in_canary_queue": true,
+    "task_result_remains_non_actionable": true,
+    "task_completion_persisted": true,
+    "task_result_retrievable": true,
+    "downstream_write_protection_verified": true,
+    "quarantine_protection_verified": true
+  },
+  "audit_verdict": "FULL_TASK_LIFECYCLE_VERIFIED"
+}

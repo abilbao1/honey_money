@@ -1,0 +1,29 @@
+{
+  "artifact_id": "fast_company_score_v2_final_policy_manifest",
+  "generated_at": "2026-09-21T19:43:13.840830+00:00",
+  "policy_version": "2.0.0-shadow.4",
+  "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "growth_policy": "GROWTH_V2",
+  "temporal_policy": "OPTION_C_RECENCY_WEIGHTED",
+  "security_selector": "REPAIRED_AND_VALIDATED",
+  "dimension_weights": {
+    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.25,
+    "GROWTH_QUALITY_AND_PERSISTENCE": 0.35,
+    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
+    "GOVERNANCE_EXECUTION_AND_RISK": 0.15
+  },
+  "coverage_thresholds": {
+    "t_high": 0.85,
+    "t_low": 0.7
+  },
+  "routing_policy": {
+    "version": "fast_canary_routing_v3",
+    "score_threshold": 70.0,
+    "categories": [
+      "RUN_DEEP",
+      "MONITOR",
+      "REJECT_FAST"
+    ]
+  },
+  "status": "FROZEN_VALIDATED_MANIFEST"
+}
