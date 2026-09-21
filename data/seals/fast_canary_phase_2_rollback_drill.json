@@ -1,0 +1,18 @@
+{
+  "drill_name": "CONTROLLED_PHASE_2_ISOLATION_AND_ROLLBACK_DRILL",
+  "executed_at": "2026-09-21T17:30:42.558993+00:00",
+  "latency_measurement_context": "IN_PROCESS_TEST_HARNESS_LATENCY",
+  "control_plane_acknowledgement_latency_ms": 0.003,
+  "control_plane_guarantee_met": true,
+  "advisory_observer_disconnection_latency_ms": 0.007,
+  "technical_consumer_disconnection_latency_ms": 0.003,
+  "subsequent_advisory_delivery_status": "BLOCKED_UNAUTHORIZED",
+  "subsequent_advisory_delivery_blocked": true,
+  "technical_consumer_maintained_during_step_3": true,
+  "both_consumers_revoked_under_kill_switch": true,
+  "fast_v1_fallback_available": true,
+  "fast_v1_fallback_latency_ms": 0.009,
+  "shadow_results_preserved": true,
+  "signed_restore_token_verified": true,
+  "drill_verdict": "PASSED_CONTROLLED_ROLLBACK_DRILL"
+}

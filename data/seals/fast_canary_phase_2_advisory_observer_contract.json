@@ -1,0 +1,42 @@
+{
+  "artifact_id": "fast_canary_phase_2_advisory_observer_contract",
+  "generated_at": "2026-09-21T17:30:42.522483+00:00",
+  "consumer_id": "FAST_ADVISORY_ROUTING_OBSERVER",
+  "activation_state": "CANARY_ACTIVE_PHASE_2",
+  "authority": "ADVISORY_OBSERVABILITY_ONLY",
+  "operational_constraints": {
+    "ADVISORY_ONLY": true,
+    "AUTO_EXECUTION": false,
+    "ROUTE_CREATION": false,
+    "TASK_CREATION": false,
+    "QUEUE_PRIORITY_MUTATION": false,
+    "USER_VISIBLE_RECOMMENDATION": false
+  },
+  "event_schema": [
+    "cik",
+    "ticker",
+    "fast_v1_result",
+    "shadow_4_result",
+    "fast_v1_hypothetical_route",
+    "shadow_4_hypothetical_route",
+    "route_agreement",
+    "route_disagreement_reason",
+    "coverage_tier",
+    "warnings",
+    "policy_lineage",
+    "payload_hashes"
+  ],
+  "canonical_reason_codes": [
+    "AGREEMENT",
+    "SCORE_THRESHOLD_DIFFERENCE",
+    "COVERAGE_LIMITATION",
+    "BLOCKING_WARNING",
+    "POLICY_VERSION_DIFFERENCE",
+    "UNSUPPORTED_ENTITY",
+    "UNEXPLAINED"
+  ],
+  "disagreement_tolerance": {
+    "max_unexplained_disagreements": 0
+  },
+  "contract_verdict": "ACTIVE_ADVISORY_CONTRACT"
+}

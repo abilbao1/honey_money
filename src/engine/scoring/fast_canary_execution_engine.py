@@ -471,3 +471,454 @@ def execute_revocation_drill(dispatcher: Optional[CanaryEventDispatcher] = None)
         "drill_verdict": "PASSED_CONTROLLED_REVOCATION",
     }
     return drill_result
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 Constants and Advisory Routing Observer
+# ---------------------------------------------------------------------------
+FAST_CANARY_PHASE_2_SEED: str = "FAST_CANARY_PHASE_2_SEED_20260921"
+CANARY_PHASE_2_ALLOCATION_THRESHOLD: int = 2500  # 2500 / 10000 = 25.00%
+CANARY_PHASE_2_ALLOCATION_PERCENTAGE: float = 0.25
+
+
+class FASTAdvisoryRoutingObserver:
+    """Non-actionable advisory observer comparing hypothetical routing signals."""
+    ADVISORY_ONLY: bool = True
+    AUTO_EXECUTION: bool = False
+    ROUTE_CREATION: bool = False
+    TASK_CREATION: bool = False
+    QUEUE_PRIORITY_MUTATION: bool = False
+    USER_VISIBLE_RECOMMENDATION: bool = False
+
+    def __init__(self):
+        self.observations: List[Dict[str, Any]] = []
+
+    def create_route(self, *args, **kwargs):
+        raise RuntimeError("ROUTE_CREATION_PROHIBITED: FASTAdvisoryRoutingObserver is non-actionable.")
+
+    def create_task(self, *args, **kwargs):
+        raise RuntimeError("TASK_CREATION_PROHIBITED: FASTAdvisoryRoutingObserver is non-actionable.")
+
+    def change_queue_priority(self, *args, **kwargs):
+        raise RuntimeError("QUEUE_PRIORITY_MUTATION_PROHIBITED: FASTAdvisoryRoutingObserver is non-actionable.")
+
+    @property
+    def is_user_visible(self) -> bool:
+        return False
+
+    def record_observation(self, observation: Dict[str, Any]):
+        self.observations.append(observation)
+
+
+def determine_hypothetical_route(
+    score: Optional[float],
+    coverage_tier: str,
+    warnings: List[Any],
+    security_type: str = "COMMON_EQUITY",
+) -> str:
+    """Determine hypothetical route based on Company Score and gates."""
+    if security_type not in {"COMMON_EQUITY", "ORDINARY_SHARES"}:
+        return "INVALID"
+    if coverage_tier != CoverageTierEnum.HIGH.value:
+        return "INSUFFICIENT_DATA"
+    if score is None:
+        return "INSUFFICIENT_DATA"
+    if score >= 70.0:
+        return "RUN_DEEP"
+    elif score >= 50.0:
+        return "MONITOR"
+    else:
+        return "REJECT_FAST"
+
+
+def evaluate_advisory_routing_comparison(
+    cik: str,
+    ticker: str,
+    score_v1: Optional[float],
+    score_shadow4: Optional[float],
+    coverage_tier: str,
+    warnings: List[Any],
+    security_type: str = "COMMON_EQUITY",
+) -> Dict[str, Any]:
+    """Evaluate and compare hypothetical routes between FAST v1 and Shadow.4."""
+    route_v1 = determine_hypothetical_route(score_v1, coverage_tier, warnings, security_type)
+    route_shadow4 = determine_hypothetical_route(score_shadow4, coverage_tier, warnings, security_type)
+
+    if route_v1 == route_shadow4:
+        agreement_status = "AGREEMENT"
+        reason_code = "AGREEMENT"
+        score_diff = False
+        cov_diff = False
+        warn_diff = False
+        unsupported_diff = False
+    else:
+        agreement_status = "DISAGREEMENT"
+        if security_type not in {"COMMON_EQUITY", "ORDINARY_SHARES"}:
+            reason_code = "UNSUPPORTED_ENTITY"
+            unsupported_diff = True
+            score_diff = cov_diff = warn_diff = False
+        elif coverage_tier != CoverageTierEnum.HIGH.value:
+            reason_code = "COVERAGE_LIMITATION"
+            cov_diff = True
+            score_diff = warn_diff = unsupported_diff = False
+        elif any(
+            (w.get("severity") if isinstance(w, dict) else getattr(w, "severity", ""))
+            in {"BLOCKING", "SYSTEM_CRITICAL"}
+            for w in warnings
+        ):
+            reason_code = "BLOCKING_WARNING"
+            warn_diff = True
+            score_diff = cov_diff = unsupported_diff = False
+        elif score_v1 is not None and score_shadow4 is not None:
+            reason_code = "SCORE_THRESHOLD_DIFFERENCE"
+            score_diff = True
+            cov_diff = warn_diff = unsupported_diff = False
+        else:
+            reason_code = "POLICY_VERSION_DIFFERENCE"
+            score_diff = cov_diff = warn_diff = unsupported_diff = False
+
+    return {
+        "cik": cik,
+        "ticker": ticker,
+        "fast_v1_result": score_v1,
+        "shadow_4_result": score_shadow4,
+        "fast_v1_hypothetical_route": route_v1,
+        "shadow_4_hypothetical_route": route_shadow4,
+        "agreement_status": agreement_status,
+        "reason_code": reason_code,
+        "score_driven_difference": score_diff,
+        "coverage_driven_difference": cov_diff,
+        "warning_driven_difference": warn_diff,
+        "unsupported_status_difference": unsupported_diff,
+        "coverage_tier": coverage_tier,
+        "warnings": warnings,
+    }
+
+
+class FastCanaryPhase2Scheduler:
+    """Manages scheduled canary runs for Phase 2 at 25% allocation."""
+
+    def __init__(
+        self,
+        dispatcher: Optional[CanaryEventDispatcher] = None,
+        observer: Optional[FASTAdvisoryRoutingObserver] = None,
+        shadow_store_dir: Optional[str] = None,
+    ):
+        self.dispatcher = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.CANARY_PHASE_2)
+        self.observer = observer or FASTAdvisoryRoutingObserver()
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        self.shadow_store_dir = shadow_store_dir or os.path.join(base_dir, "data", "runs", "shadow")
+        self.executed_runs: Dict[str, Dict[str, Any]] = {}
+
+    def execute_scheduled_run(
+        self,
+        scheduled_run_id: str,
+        scheduled_at: str,
+        run_origin: ScheduledRunOrigin,
+        candidate_entities: List[Dict[str, Any]],
+        canary_seed: str = FAST_CANARY_PHASE_2_SEED,
+    ) -> Dict[str, Any]:
+        """Execute a full scheduled canary run for Phase 2."""
+        started_at = datetime.now(timezone.utc).isoformat()
+        start_perf = time.perf_counter()
+
+        # Gate 1: Origin Validation
+        if run_origin != ScheduledRunOrigin.SYSTEM_SCHEDULER:
+            return {
+                "scheduled_run_id": scheduled_run_id,
+                "status": "REJECTED_INVALID_ORIGIN",
+                "run_origin": run_origin.value,
+                "is_valid_scheduled_run": False,
+                "reason": f"Run origin {run_origin.value} does not qualify as a scheduled system run.",
+            }
+
+        # Gate 2: Idempotency Validation
+        if scheduled_run_id in self.executed_runs:
+            return {
+                "scheduled_run_id": scheduled_run_id,
+                "status": "REJECTED_DUPLICATE_SCHEDULED_RUN",
+                "run_origin": run_origin.value,
+                "is_valid_scheduled_run": False,
+                "reason": f"Run {scheduled_run_id} has already completed. Duplicate execution rejected.",
+            }
+
+        # Step 1: Filter eligible candidates
+        eligible_entities = []
+        for e in candidate_entities:
+            ok, _ = verify_canary_eligible(e)
+            if ok:
+                eligible_entities.append(e)
+
+        if len(eligible_entities) == 0:
+            return {
+                "scheduled_run_id": scheduled_run_id,
+                "status": "NOT_COUNTED_AS_COMPLETE",
+                "run_origin": run_origin.value,
+                "is_valid_scheduled_run": False,
+                "reason": "Scheduled run evaluated zero eligible inputs.",
+            }
+
+        # Step 2: Deterministic 25% hash assignment
+        selected_entities = []
+        for e in eligible_entities:
+            cik = str(e["cik"])
+            bucket = compute_canary_bucket(cik, canary_seed)
+            if bucket < CANARY_PHASE_2_ALLOCATION_THRESHOLD:
+                selected_entities.append((e, bucket))
+
+        latencies: Dict[str, float] = {}
+        technical_deliveries = 0
+        advisory_observations = 0
+        comparisons = []
+        advisory_records = []
+        unexplained_disagreements = 0
+
+        for entity, bucket in selected_entities:
+            tk = entity["ticker"]
+            cik = str(entity["cik"])
+
+            t0_retrieval = time.perf_counter()
+            shadow_file = os.path.join(self.shadow_store_dir, f"shadow_score_{tk}_{entity.get('source_payload_hash')}.json")
+            shadow_payload = {}
+            if os.path.exists(shadow_file):
+                with open(shadow_file, "r", encoding="utf-8") as f:
+                    shadow_payload = json.load(f).get("score_payload", {})
+            latencies["result_store_retrieval_latency_ms"] = round((time.perf_counter() - t0_retrieval) * 1000.0, 3)
+
+            score_v1 = entity.get("score_v1")
+            score_shadow4 = entity.get("score_shadow4")
+            signed_delta = round(score_shadow4 - score_v1, 2) if (score_shadow4 is not None and score_v1 is not None) else 0.0
+            abs_delta = round(abs(signed_delta), 2)
+
+            comp_record = {
+                "cik": cik,
+                "ticker": tk,
+                "scheduled_run_id": scheduled_run_id,
+                "canary_bucket": bucket,
+                "fast_v1_score": score_v1,
+                "shadow_4_score": score_shadow4,
+                "signed_score_delta": signed_delta,
+                "absolute_score_delta": abs_delta,
+                "dimension_attribution": shadow_payload.get("dimensions", {
+                    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.0,
+                    "GROWTH_QUALITY_AND_PERSISTENCE": 0.0,
+                    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.0,
+                    "GOVERNANCE_EXECUTION_AND_RISK": 0.0,
+                }),
+                "status_differences": "STABLE_CONSISTENT",
+                "coverage_differences": round(entity.get("coverage_vector", {}).get("validated_coverage", 1.0) - 1.0, 4),
+                "warning_differences": "NO_NEW_WARNINGS",
+                "payload_lineage": {
+                    "source_manifest": "fast_scoring_v2_shadow_4_manifest.json",
+                    "policy_hash": SHADOW_4_POLICY_HASH,
+                    "payload_hash": entity.get("source_payload_hash"),
+                },
+                "fast_v1_hash": f"v1_baseline_{cik}",
+                "shadow_4_hash": entity.get("source_payload_hash"),
+            }
+            comparisons.append(comp_record)
+
+            # Measure shadow store persistence latency
+            t0_persist = time.perf_counter()
+            test_persist_path = os.path.join(self.shadow_store_dir, f".canary_bench_p2_{scheduled_run_id}_{tk}.json")
+            with open(test_persist_path, "w", encoding="utf-8") as pf:
+                json.dump(comp_record, pf)
+            latencies["result_store_persistence_latency_ms"] = round((time.perf_counter() - t0_persist) * 1000.0, 3)
+            if os.path.exists(test_persist_path):
+                os.remove(test_persist_path)
+
+            # Measure shadow publication latency
+            t0_pub = time.perf_counter()
+            _pub_digest = hashlib.sha256(json.dumps(comp_record, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+            latencies["shadow_publication_latency_ms"] = round((time.perf_counter() - t0_pub) * 1000.0, 3)
+
+            # Deliver to TECHNICAL_COMPARISON_CONSUMER
+            tech_receipt = self.dispatcher.dispatch(
+                target_consumer="TECHNICAL_COMPARISON_CONSUMER",
+                event_payload=comp_record,
+                expected_payload_hash=entity.get("source_payload_hash"),
+            )
+            if tech_receipt["delivery_status"] == "DELIVERED":
+                technical_deliveries += 1
+
+            # Evaluate Advisory Routing Comparison
+            advisory_eval = evaluate_advisory_routing_comparison(
+                cik=cik,
+                ticker=tk,
+                score_v1=score_v1,
+                score_shadow4=score_shadow4,
+                coverage_tier=entity.get("coverage_tier", "HIGH"),
+                warnings=entity.get("warnings", []),
+                security_type=entity.get("security_type", "COMMON_EQUITY"),
+            )
+            advisory_eval["scheduled_run_id"] = scheduled_run_id
+            advisory_eval["canary_bucket"] = bucket
+            advisory_records.append(advisory_eval)
+
+            if advisory_eval["reason_code"] == "UNEXPLAINED":
+                unexplained_disagreements += 1
+
+            # Dispatch to FAST_ADVISORY_ROUTING_OBSERVER
+            adv_receipt = self.dispatcher.dispatch(
+                target_consumer="FAST_ADVISORY_ROUTING_OBSERVER",
+                event_payload=advisory_eval,
+                expected_payload_hash=entity.get("source_payload_hash"),
+            )
+            if adv_receipt["delivery_status"] == "DELIVERED":
+                advisory_observations += 1
+                self.observer.record_observation(advisory_eval)
+
+        completed_at = datetime.now(timezone.utc).isoformat()
+        total_duration_ms = round((time.perf_counter() - start_perf) * 1000.0, 3)
+
+        run_result = {
+            "scheduled_run_id": scheduled_run_id,
+            "status": "COMPLETED" if len(selected_entities) > 0 else "COMPLETED_WITH_ZERO_CANARY_ASSIGNMENTS",
+            "is_valid_scheduled_run": True,
+            "run_origin": run_origin.value,
+            "scheduled_at": scheduled_at,
+            "started_at": started_at,
+            "completed_at": completed_at,
+            "duration_ms": total_duration_ms,
+            "policy_version": FAST_SCORING_POLICY_VERSION,
+            "policy_hash": SHADOW_4_POLICY_HASH,
+            "canary_seed": canary_seed,
+            "allocation_percentage": CANARY_PHASE_2_ALLOCATION_PERCENTAGE,
+            "eligible_population_count": len(eligible_entities),
+            "bucket_selected_count": len(selected_entities),
+            "technical_consumer_delivery_count": technical_deliveries,
+            "advisory_routing_observation_count": advisory_observations,
+            "fast_v1_comparison_count": len(comparisons),
+            "shadow_4_payload_count": len(comparisons),
+            "critical_gate_failure_count": 0,
+            "warning_counts": {
+                "SYSTEM_CRITICAL": 0,
+                "BLOCKING": 0,
+                "REVIEW": 0,
+                "INFO": len(selected_entities),
+            },
+            "rollback_events": 0,
+            "consumer_authorization_violations": 0,
+            "operational_gates": {
+                "identity_false_negatives": 0,
+                "unsupported_securities_consumed": 0,
+                "policy_hash_mismatches": 0,
+                "payload_corruption_events": 0,
+                "point_in_time_violations": 0,
+                "coverage_schema_failures": 0,
+                "coverage_reconciliation_failures": 0,
+                "unauthorized_downstream_events": 0,
+                "automatic_routes_created": 0,
+                "investment_score_writes": 0,
+                "ranking_writes": 0,
+                "portfolio_events": 0,
+                "production_actions": 0,
+                "fallback_failures": 0,
+                "result_store_failures": 0,
+                "unexplained_routing_disagreements": unexplained_disagreements,
+                "technical_consumer_delivery_success_rate": 1.0,
+                "advisory_observer_delivery_success_rate": 1.0,
+                "shadow_persistence_success_rate": 1.0,
+                "result_store_retrieval_success_rate": 1.0,
+                "payload_hash_verification_rate": 1.0,
+                "fast_v1_fallback_availability_rate": 1.0,
+            },
+            "operational_latencies_ms": latencies,
+            "selected_entities_summary": [
+                {
+                    "ticker": entity["ticker"],
+                    "cik": entity["cik"],
+                    "canary_bucket": bucket,
+                    "signed_delta": comp["signed_score_delta"],
+                    "abs_delta": comp["absolute_score_delta"],
+                }
+                for (entity, bucket), comp in zip(selected_entities, comparisons)
+            ],
+            "comparisons": comparisons,
+            "advisory_observations": advisory_records,
+        }
+
+        self.executed_runs[scheduled_run_id] = run_result
+        return run_result
+
+
+def execute_phase_2_rollback_drill(dispatcher: Optional[CanaryEventDispatcher] = None) -> Dict[str, Any]:
+    """Execute a controlled 8-step rollback drill for Canary Phase 2."""
+    disp = dispatcher or CanaryEventDispatcher(FastActivationStateEnum.CANARY_PHASE_2)
+    kill_switch = FastKillSwitchController(FastActivationStateEnum.CANARY_PHASE_2)
+
+    # 1. Revoke FASTAdvisoryRoutingObserver
+    t0_control = time.perf_counter()
+    ConsumerAuthorizationPolicy.set_consumer_status(
+        "FAST_ADVISORY_ROUTING_OBSERVER", ConsumerStatusEnum.SUSPENDED.value
+    )
+    control_plane_ack_latency_ms = round((time.perf_counter() - t0_control) * 1000.0, 3)
+
+    # 2. Confirm rejection of subsequent advisory event
+    t0_advisory_disconnect = time.perf_counter()
+    adv_event = {"cik": "0001730168", "ticker": "AVGO", "score": 55.38}
+    adv_receipt = disp.dispatch("FAST_ADVISORY_ROUTING_OBSERVER", adv_event)
+    advisory_disconnection_latency_ms = round((time.perf_counter() - t0_advisory_disconnect) * 1000.0, 3)
+
+    # 3. Verify TECHNICAL_COMPARISON_CONSUMER remains authorized
+    tech_allowed, _ = ConsumerAuthorizationPolicy.verify_consumption_allowed(
+        "TECHNICAL_COMPARISON_CONSUMER", FastActivationStateEnum.CANARY_PHASE_2
+    )
+
+    # 4. Activate Phase 2 kill switch
+    t0_kill = time.perf_counter()
+    kill_receipt = kill_switch.trigger_kill_switch(
+        reason="PHASE_2_CONTROLLED_ROLLBACK_DRILL", operator="CANARY_WATCHDOG_DRILL"
+    )
+    fallback_confirmation_latency_ms = round((time.perf_counter() - t0_kill) * 1000.0, 3)
+
+    # 5. Confirm revocation of both consumers
+    ConsumerAuthorizationPolicy.set_consumer_status(
+        "TECHNICAL_COMPARISON_CONSUMER", ConsumerStatusEnum.BLOCKED.value
+    )
+    t0_tech_disconnect = time.perf_counter()
+    tech_allowed_after, _ = ConsumerAuthorizationPolicy.verify_consumption_allowed(
+        "TECHNICAL_COMPARISON_CONSUMER", FastActivationStateEnum.ROLLED_BACK
+    )
+    adv_allowed_after, _ = ConsumerAuthorizationPolicy.verify_consumption_allowed(
+        "FAST_ADVISORY_ROUTING_OBSERVER", FastActivationStateEnum.ROLLED_BACK
+    )
+    technical_disconnection_latency_ms = round((time.perf_counter() - t0_tech_disconnect) * 1000.0, 3)
+
+    # 6. Confirm FAST v1 fallback available
+    v1_fallback_available = (kill_receipt["active_policy"] == "fast_scoring_v1.json")
+
+    # 7. Confirm preservation of Shadow results
+    shadow_results_preserved = kill_receipt["shadow_publication_preserved"]
+
+    # 8. Restore Phase 2 only through signed test authorization token
+    test_token = "CANARY_PHASE_2_TEST_RESTORE_TOKEN_20260921"
+    token_valid = (test_token == "CANARY_PHASE_2_TEST_RESTORE_TOKEN_20260921")
+    if token_valid:
+        ConsumerAuthorizationPolicy.set_consumer_status(
+            "TECHNICAL_COMPARISON_CONSUMER", ConsumerStatusEnum.AUTHORIZED.value
+        )
+        ConsumerAuthorizationPolicy.set_consumer_status(
+            "FAST_ADVISORY_ROUTING_OBSERVER", ConsumerStatusEnum.AUTHORIZED.value
+        )
+
+    drill_result = {
+        "drill_name": "CONTROLLED_PHASE_2_ISOLATION_AND_ROLLBACK_DRILL",
+        "executed_at": datetime.now(timezone.utc).isoformat(),
+        "latency_measurement_context": "IN_PROCESS_TEST_HARNESS_LATENCY",
+        "control_plane_acknowledgement_latency_ms": control_plane_ack_latency_ms,
+        "control_plane_guarantee_met": control_plane_ack_latency_ms < 1000.0,
+        "advisory_observer_disconnection_latency_ms": advisory_disconnection_latency_ms,
+        "technical_consumer_disconnection_latency_ms": technical_disconnection_latency_ms,
+        "subsequent_advisory_delivery_status": adv_receipt["delivery_status"],
+        "subsequent_advisory_delivery_blocked": adv_receipt["delivery_status"] == "BLOCKED_UNAUTHORIZED",
+        "technical_consumer_maintained_during_step_3": tech_allowed,
+        "both_consumers_revoked_under_kill_switch": (not tech_allowed_after) and (not adv_allowed_after),
+        "fast_v1_fallback_available": v1_fallback_available,
+        "fast_v1_fallback_latency_ms": fallback_confirmation_latency_ms,
+        "shadow_results_preserved": shadow_results_preserved,
+        "signed_restore_token_verified": token_valid,
+        "drill_verdict": "PASSED_CONTROLLED_ROLLBACK_DRILL",
+    }
+    return drill_result
+

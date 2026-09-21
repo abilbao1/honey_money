@@ -463,6 +463,18 @@ class ConsumerAuthorizationPolicy:
             "audit_log_required": True,
             "kill_switch_subscription": True,
         },
+        "FAST_ADVISORY_ROUTING_OBSERVER": {
+            "consumer_id": "FAST_ADVISORY_ROUTING_OBSERVER",
+            "minimum_activation_state": FastActivationStateEnum.CANARY_PHASE_2.value,
+            "accepted_policy_versions": ["2.0.0-shadow.4"],
+            "accepted_coverage_tiers": [CoverageTierEnum.HIGH.value],
+            "allowed_warning_severities": [WarningSeverityEnum.INFO.value, WarningSeverityEnum.REVIEW.value],
+            "fallback_allowed": False,
+            "decision_authority": "ADVISORY_OBSERVABILITY_ONLY",
+            "status": ConsumerStatusEnum.AUTHORIZED.value,
+            "audit_log_required": True,
+            "kill_switch_subscription": True,
+        },
     }
 
     _registry = None
@@ -495,6 +507,10 @@ class ConsumerAuthorizationPolicy:
     def verify_consumption_allowed(
         cls, consumer_id: str, current_state: FastActivationStateEnum
     ) -> Tuple[bool, str]:
+        # Handle alias
+        if consumer_id == "DEEP_RESEARCH_ROUTING_AUTOMATIC":
+            consumer_id = "DEEP_RESEARCH_ROUTING"
+
         registry = cls.get_registry()
         consumer = registry.get(consumer_id)
         if not consumer:
@@ -513,9 +529,22 @@ class ConsumerAuthorizationPolicy:
 
         if consumer["status"] == ConsumerStatusEnum.AUTHORIZED.value:
             if consumer_id == "TECHNICAL_COMPARISON_CONSUMER":
-                if current_state in {FastActivationStateEnum.SHADOW_ONLY, FastActivationStateEnum.CANARY_PHASE_1}:
+                if current_state in {
+                    FastActivationStateEnum.SHADOW_ONLY,
+                    FastActivationStateEnum.CANARY_PHASE_1,
+                    FastActivationStateEnum.CANARY_PHASE_2,
+                }:
                     return True, "AUTHORIZED_TECHNICAL_COMPARISON"
                 return False, f"TECHNICAL_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
+
+            if consumer_id == "FAST_ADVISORY_ROUTING_OBSERVER":
+                if current_state in {
+                    FastActivationStateEnum.CANARY_PHASE_2,
+                    FastActivationStateEnum.CANARY_PHASE_3,
+                }:
+                    return True, "AUTHORIZED_ADVISORY_ROUTING_OBSERVER"
+                return False, f"ADVISORY_CONSUMER_STATE_MISMATCH: Not authorized in state {current_state}."
+
             return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."
 
         return False, f"UNAUTHORIZED_CONSUMER: {consumer_id} is not authorized in current state {current_state}."

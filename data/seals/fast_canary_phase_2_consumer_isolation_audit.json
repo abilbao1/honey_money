@@ -1,0 +1,39 @@
+{
+  "artifact_id": "fast_canary_phase_2_consumer_isolation_audit",
+  "generated_at": "2026-09-21T17:30:42.559034+00:00",
+  "audit_scope": "CANARY_PHASE_2_SCHEDULED_RUNS_AND_BLOCKED_DISPATCHES",
+  "authorized_consumer_deliveries": {
+    "TECHNICAL_COMPARISON_CONSUMER": 45,
+    "FAST_ADVISORY_ROUTING_OBSERVER": 45
+  },
+  "blocked_consumers_leak_count": 0,
+  "isolation_verified": true,
+  "downstream_consumers_audit": {
+    "DEEP_RESEARCH_ROUTING_AUTOMATIC": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "INVESTMENT_SCORE_ENGINE": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "FAST_DECISION_RANKING": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "PORTFOLIO_OPTIMIZER": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    },
+    "PRODUCTION_ACTIONS": {
+      "authorized": false,
+      "events_received": 0,
+      "events_blocked": 1
+    }
+  },
+  "audit_verdict": "STRICT_ISOLATION_PASSED"
+}
