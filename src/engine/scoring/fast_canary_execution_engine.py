@@ -2303,6 +2303,12 @@ class FastV2ProductionScheduler:
         self.all_task_audit_log: List[Dict[str, Any]] = []
         self.fast_v1_fallback_available = True
         self.kill_switch_controller = FastKillSwitchController(FastActivationStateEnum.PRODUCTION_ACTIVE_ROUTING_ONLY)
+        from src.engine.scoring.fast_production_monitor import FastProductionMonitor
+        self.monitor = FastProductionMonitor(
+            expected_policy_hash=self.policy_hash,
+            expected_policy_version=self.policy_version,
+        )
+        self.health_ledger = self.monitor.ledger
 
     def delete_task(self, *args, **kwargs):
         """Prohibits physical task deletion."""
@@ -2585,6 +2591,16 @@ class FastV2ProductionScheduler:
             "task_records": run_task_records,
         }
 
+        snapshot, alerts = self.monitor.evaluate_run(
+            run_data=run_summary,
+            tasks_data=run_task_records,
+            dispatcher_audit=self.dispatcher.get_audit_summary(),
+            fast_v1_available=self.fast_v1_fallback_available,
+            is_rolled_back=(self.kill_switch_controller.current_state == FastActivationStateEnum.ROLLED_BACK),
+        )
+        run_summary["health_snapshot"] = snapshot.to_dict()
+        run_summary["monitor_alerts_count"] = len(alerts)
+
         self.executed_runs[scheduled_run_id] = run_summary
         return run_summary
 
@@ -2623,5 +2639,15 @@ def execute_production_rollback_drill(scheduler: Optional[FastV2ProductionSchedu
         "shadow_publication_preserved": receipt.get("shadow_publication_preserved", True),
         "drill_verdict": "PASSED_PRODUCTION_ROLLBACK_DRILL",
     }
+
+
+from src.engine.scoring.fast_production_monitor import (
+    FASTProductionHealthSnapshot,
+    FastProductionMonitor,
+    FastProductionHealthLedger,
+    ProductionAlert,
+    AlertSeverityEnum,
+)
+
 
 
