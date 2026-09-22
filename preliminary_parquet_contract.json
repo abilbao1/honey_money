@@ -1,0 +1,61 @@
+{
+  "contract_metadata": {
+    "contract_id": "CONTRACT-PRELIM-PARQUET-V1",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "governance_rule": "00_project_governance.md & 06_reporting_contract.md",
+    "status": "SEALED_PRODUCTION"
+  },
+  "tables": {
+    "primary_table": {
+      "table_name": "candidates_enriched_mid-large.parquet",
+      "file_path": "investment_os/outputs/candidates_enriched_mid-large.parquet",
+      "sha256": "1fca6ac41294afec23e1307ca1ec0e307cb0c3c2a868072b4d3b46ebabd3d752",
+      "compression": "SNAPPY",
+      "grain": "ONE_ROW_PER_SELECTED_CIK",
+      "total_columns": 54,
+      "null_typed_columns_count": 0,
+      "schema_enforcement": "EXPLICIT_PYARROW_SCHEMA",
+      "required_identifier_fields": ["cik", "ticker", "company_name", "strategy_id", "strategy_version", "data_cutoff"],
+      "key_typed_columns": {
+        "cik": "pa.string()",
+        "ticker": "pa.string()",
+        "company_name": "pa.string()",
+        "current_price": "pa.float64()",
+        "market_cap_internal": "pa.float64()",
+        "enterprise_value_internal": "pa.float64()",
+        "analyst_target_dispersion": "pa.float64()",
+        "analyst_target_dispersion_status": "pa.string()",
+        "analyst_target_median_return": "pa.float64()",
+        "analyst_target_median_return_status": "pa.string()",
+        "cash_runway_months_average_negative_quarters": "pa.float64()",
+        "roic": "pa.float64()",
+        "fcf_margin": "pa.float64()",
+        "revenue_cagr_3y": "pa.float64()"
+      }
+    },
+    "secondary_normalized_table": {
+      "table_name": "candidate_preliminary_metrics.parquet",
+      "file_path": "investment_os/outputs/candidate_preliminary_metrics.parquet",
+      "sha256": "fd90ac3aeee9c12cafac42633d335f35f0e841818f7b7a346f61da9a74640837",
+      "compression": "SNAPPY",
+      "grain": "(cik, strategy_version, data_cutoff, metric_id)",
+      "total_columns": 9,
+      "null_typed_columns_count": 0,
+      "schema_enforcement": "EXPLICIT_PYARROW_SCHEMA",
+      "schema_definition": {
+        "cik": "pa.string()",
+        "ticker": "pa.string()",
+        "strategy_id": "pa.string()",
+        "strategy_version": "pa.string()",
+        "data_cutoff": "pa.string()",
+        "metric_id": "pa.string()",
+        "metric_value": "pa.float64()",
+        "metric_status": "pa.string()",
+        "source": "pa.string()"
+      },
+      "supported_metric_statuses": ["CALCULATED", "REPORTED", "MISSING", "ESTIMATED"]
+    }
+  },
+  "compliance_verdict": "PARQUET_CONTRACT_FULLY_CONFORMANT_ZERO_NULL_COLUMNS"
+}

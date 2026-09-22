@@ -1,0 +1,71 @@
+{
+  "manifest_metadata": {
+    "manifest_id": "MANIFEST-PRELIM-REMEDIATION-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor_and_implementer": "Antigravity",
+    "status": "SEALED",
+    "pipeline_verdict": "PRELIMINARY_PIPELINE_REMEDIATION_ACCEPTED"
+  },
+  "remediation_blocks": {
+    "block_a_declarative_strategy": {
+      "status": "COMPLETED",
+      "strategy_config_path": "federales/config/strategies/mid_large.json",
+      "strategy_id": "MID_LARGE_COMPOUNDER",
+      "strategy_version": "1.2.0",
+      "strategy_sha256": "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae",
+      "loader_module": "federales/src/engine/strategy_loader.py",
+      "key_achievement": "Zero Python code changes required to modify rules, thresholds or logical operators."
+    },
+    "block_b_canonical_universe": {
+      "status": "COMPLETED",
+      "module": "investment_os/src/providers/edgar_provider.py",
+      "method": "build_canonical_universe",
+      "snapshot_path": "investment_os/data/universe/universe_snapshot_2026-09-08.json",
+      "snapshot_sha256": "eaf47eff4621b7edfec030e3f3f3666cd700472a5919cb779da15e83e75939a7",
+      "total_raw_securities": 7658,
+      "total_canonical_issuers": 5887,
+      "excluded_derivatives_count": 164,
+      "grain": "ONE_ROW_PER_CIK_ISSUER",
+      "key_achievement": "Deduplication at CIK issuer grain; elimination of duplicate securities (e.g. FG / FGN / FGSN)."
+    },
+    "block_c_point_in_time_and_null_semantics": {
+      "status": "COMPLETED",
+      "edgar_provider_pit_method": "_extract_quarterly_fact",
+      "metrics_engine": "investment_os/src/metrics.py",
+      "missing_data_policy": "EXCLUDE_AS_NOT_EVALUABLE",
+      "status_tag": "EXCLUDED_INSUFFICIENT_DATA",
+      "key_achievement": "Point-in-time filtering enforced (filed <= cutoff); strict null preservation without zero coercion."
+    },
+    "block_d_enrichment_and_canonical_sorting": {
+      "status": "COMPLETED",
+      "enrichment_module": "investment_os/src/enrichment.py",
+      "sorting_module": "investment_os/src/screener.py",
+      "sorting_method": "select_top_candidates",
+      "primary_sort": "MARKET_CAP_DESCENDING",
+      "tie_breaker": "CIK_ASCENDING",
+      "fixed_attribute": "analyst_target_dispersion",
+      "added_status_fields": ["analyst_target_dispersion_status", "analyst_target_median_return_status"],
+      "key_achievement": "Unified deterministic sorting and resolution of 100% missing analyst dispersion bug."
+    },
+    "block_e_parquet_contract": {
+      "status": "COMPLETED",
+      "writer_module": "investment_os/src/candidate_loader.py",
+      "primary_output_path": "investment_os/outputs/candidates_enriched_mid-large.parquet",
+      "primary_output_sha256": "1fca6ac41294afec23e1307ca1ec0e307cb0c3c2a868072b4d3b46ebabd3d752",
+      "secondary_output_path": "investment_os/outputs/candidate_preliminary_metrics.parquet",
+      "secondary_output_sha256": "fd90ac3aeee9c12cafac42633d335f35f0e841818f7b7a346f61da9a74640837",
+      "pyarrow_schema_null_columns": 0,
+      "key_achievement": "Strict explicit PyArrow schema, 0 null-typed columns, and normalized secondary metrics table."
+    }
+  },
+  "test_suite_status": {
+    "test_file": "federales/tests/governance/test_preliminary_pipeline_contracts.py",
+    "total_tests": 27,
+    "passed": 27,
+    "failed": 0,
+    "false_greens_eliminated": 27,
+    "all_tests_bound_to_production": true
+  }
+}

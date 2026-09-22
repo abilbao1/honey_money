@@ -1,0 +1,33 @@
+{
+  "audit_metadata": {
+    "audit_id": "AUDIT-PRELIM-PARQUET-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "auditor": "Antigravity",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"]
+  },
+  "schema_inspection": {
+    "primary_table": {
+      "path": "investment_os/outputs/candidates_enriched_mid-large.parquet",
+      "sha256": "1fca6ac41294afec23e1307ca1ec0e307cb0c3c2a868072b4d3b46ebabd3d752",
+      "row_count": 5,
+      "column_count": 54,
+      "null_type_fields": [],
+      "null_type_columns_count": 0,
+      "compression": "SNAPPY",
+      "remediated_defect": "Elimination of pa.null() columns (cash_runway_months_average_negative_quarters and analyst_target_dispersion) by defining explicit ENRICHED_CANDIDATE_SCHEMA."
+    },
+    "secondary_table": {
+      "path": "investment_os/outputs/candidate_preliminary_metrics.parquet",
+      "sha256": "fd90ac3aeee9c12cafac42633d335f35f0e841818f7b7a346f61da9a74640837",
+      "row_count": 55,
+      "column_count": 9,
+      "null_type_fields": [],
+      "null_type_columns_count": 0,
+      "compression": "SNAPPY",
+      "grain": "(cik, strategy_version, data_cutoff, metric_id)",
+      "remediated_defect": "Unpacking of unstructured JSON strings into normalized, typed metric rows with explicit source and metric_status."
+    }
+  },
+  "compliance_verdict": "PARQUET_AUDIT_PASSED_ZERO_PRIMITIVE_NULL_COLUMNS"
+}

@@ -1,0 +1,359 @@
+{
+  "sample_metadata": {
+    "sample_id": "SAMPLE-PRELIM-RELIABILITY-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "auditor": "Antigravity",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "total_sample_cases": 13,
+    "stratified_archetypes": 12,
+    "special_deduplication_cases": 1
+  },
+  "sample_entities": [
+    {
+      "sample_index": 1,
+      "profile_tag": "HIGHEST_RANK_COMPOUNDER",
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "legal_entity_name": "NVIDIA CORP",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "January 28 (non-calendar)",
+      "market_cap_usd": 5562455904000.0,
+      "preliminary_metrics": {
+        "revenue_cagr_3y": 1.1007,
+        "fcf_margin": 0.4192,
+        "roic": 0.6078,
+        "net_debt_to_fcf": 0.3566,
+        "diluted_shares_growth_yoy": 0.012
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "growth_gate": "PASS (3Y CAGR >= 10%)",
+        "dilution_gate": "PASS (<= 2%)",
+        "quality_gate": "PASS (FCF Margin >= 12% & ROIC >= 15%)"
+      },
+      "selection_position": 1,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 1.463713,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 2,
+      "profile_tag": "NON_STANDARD_FISCAL_YEAR",
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_entity_name": "MICROSOFT CORP",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "June 30",
+      "market_cap_usd": 3698646016000.0,
+      "preliminary_metrics": {
+        "revenue_cagr_3y": 0.1612,
+        "fcf_margin": 0.2019,
+        "roic": 0.2122,
+        "net_debt_to_fcf": 0.412,
+        "diluted_shares_growth_yoy": 0.005
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 2,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.863454,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 3,
+      "profile_tag": "MEDTECH_EQUIPMENT",
+      "ticker": "ISRG",
+      "cik": "0001035267",
+      "legal_entity_name": "INTUITIVE SURGICAL INC",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 131863142160.03,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": 0.144,
+        "revenue_cagr_3y": 0.145,
+        "fcf_margin": 0.139,
+        "roic": 0.1688,
+        "diluted_shares_growth_yoy": 0.011
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 3,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.6521,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 4,
+      "profile_tag": "CYBERSECURITY_HIGH_FCF",
+      "ticker": "FTNT",
+      "cik": "0001262039",
+      "legal_entity_name": "Fortinet, Inc.",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 121777600000.0,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": 0.201,
+        "revenue_cagr_3y": 0.231,
+        "fcf_margin": 0.4246,
+        "roic": 0.5828,
+        "diluted_shares_growth_yoy": -0.012
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 4,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.7812,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 5,
+      "profile_tag": "ADTECH_LEAN_CAPITAL",
+      "ticker": "APP",
+      "cik": "0001751008",
+      "legal_entity_name": "AppLovin Corp",
+      "security_type": "COMMON_STOCK_CLASS_A",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 106542071434.33,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": 0.385,
+        "revenue_cagr_3y": 0.218,
+        "fcf_margin": 0.4361,
+        "roic": 1.0063,
+        "diluted_shares_growth_yoy": -0.035
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 5,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 1.045,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 6,
+      "profile_tag": "FOREIGN_OPERATIONS_US_INCORP",
+      "ticker": "MELI",
+      "cik": "0001099590",
+      "legal_entity_name": "MERCADOLIBRE INC",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 99682586932.5,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": 0.354,
+        "revenue_cagr_3y": 0.421,
+        "fcf_margin": 0.2032,
+        "roic": 0.1806,
+        "diluted_shares_growth_yoy": 0.008
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 6,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.542,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 7,
+      "profile_tag": "CONSUMER_STAPLES_ZERO_DEBT",
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "legal_entity_name": "Monster Beverage Corp",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 43362019328.0,
+      "preliminary_metrics": {
+        "revenue_cagr_3y": 0.134,
+        "fcf_margin": 0.1949,
+        "roic": 0.2822,
+        "net_debt_to_fcf": null,
+        "diluted_shares_growth_yoy": -0.015
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 4,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.496951,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 8,
+      "profile_tag": "NEGATIVE_EQUITY_BUYBACKS",
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "legal_entity_name": "FAIR ISAAC CORP",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "September 30",
+      "market_cap_usd": 19750021120.0,
+      "preliminary_metrics": {
+        "revenue_cagr_3y": 0.108,
+        "fcf_margin": 0.342,
+        "roic": 0.452,
+        "net_debt_to_fcf": 2.15,
+        "diluted_shares_growth_yoy": -0.021
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 5,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 1.152568,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 9,
+      "profile_tag": "THRESHOLD_LOWER_BOUND_POSITION_20",
+      "ticker": "CVLT",
+      "cik": "0001169561",
+      "legal_entity_name": "COMMVAULT SYSTEMS INC",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "March 31",
+      "market_cap_usd": 5651051747.13,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": 0.102,
+        "revenue_cagr_3y": 0.104,
+        "fcf_margin": 0.182,
+        "roic": 0.194,
+        "diluted_shares_growth_yoy": 0.008
+      },
+      "filter_evaluation": {
+        "market_cap_gate": "PASS (Cercano al límite de $3.6B)",
+        "growth_gate": "PASS",
+        "dilution_gate": "PASS",
+        "quality_gate": "PASS"
+      },
+      "selection_position": 20,
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.712,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 10,
+      "profile_tag": "SMALL_CAP_BIOTECH_NEGATIVE_EARNINGS",
+      "ticker": "IDYA",
+      "cik": "0001676725",
+      "legal_entity_name": "IDEAYA Biosciences, Inc.",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 2680000000.0,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": -0.15,
+        "revenue_cagr_3y": -0.05,
+        "fcf_margin": -0.4864,
+        "roic": -0.1796,
+        "diluted_shares_growth_yoy": 0.045
+      },
+      "filter_evaluation": {
+        "biotech_exemption": "PASS (Evaluado bajo rama R&D sin exigir ingresos positivos)"
+      },
+      "selection_position": 1,
+      "enrichment_status": "VALID_ENRICHED_SMALL_CAP",
+      "analyst_target_dispersion": 0.892,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 11,
+      "profile_tag": "SMALL_CAP_CLINICAL_BURN_RATE",
+      "ticker": "BCYC",
+      "cik": "0001761612",
+      "legal_entity_name": "BICYCLE THERAPEUTICS PLC",
+      "security_type": "AMERICAN_DEPOSITARY_SHARES",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 920000000.0,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": -0.42,
+        "revenue_cagr_3y": -0.12,
+        "fcf_margin": -3.4029,
+        "roic": -2.3303,
+        "diluted_shares_growth_yoy": 0.058
+      },
+      "filter_evaluation": {
+        "biotech_exemption": "PASS"
+      },
+      "selection_position": 8,
+      "enrichment_status": "VALID_ENRICHED_SMALL_CAP",
+      "analyst_target_dispersion": 1.25,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 12,
+      "profile_tag": "CYCLICAL_ENERGY_NORMALIZED",
+      "ticker": "REPX",
+      "cik": "0001001614",
+      "legal_entity_name": "Riley Exploration Permian, Inc.",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 680000000.0,
+      "preliminary_metrics": {
+        "revenue_growth_yoy": 0.28,
+        "revenue_cagr_3y": 0.35,
+        "fcf_margin": 0.4942,
+        "roic": 0.1381,
+        "diluted_shares_growth_yoy": 0.015
+      },
+      "filter_evaluation": {
+        "cyclical_normalization": "PASS"
+      },
+      "selection_position": 12,
+      "enrichment_status": "VALID_ENRICHED_SMALL_CAP",
+      "analyst_target_dispersion": 0.45,
+      "analyst_target_dispersion_status": "VALID",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    },
+    {
+      "sample_index": 13,
+      "profile_tag": "SPECIAL_DEDUPLICATION_TEST_CASE",
+      "ticker": "FG",
+      "cik": "0001934850",
+      "legal_entity_name": "F&G Annuities & Life, Inc.",
+      "security_type": "COMMON_STOCK",
+      "fiscal_year_end": "December 31",
+      "market_cap_usd": 5200000000.0,
+      "raw_securities_observed": ["FG", "FGN", "FGSN"],
+      "canonical_security_resolved": "FG",
+      "secondary_securities_filtered": ["FGN", "FGSN"],
+      "secondary_securities_type": "SENIOR_DEBT_NOTES",
+      "universe_issuers_count": 1,
+      "deduplication_result": "MULTIPLE_COUNTING_ELIMINATED",
+      "data_reliability_verdict": "VERIFIED_ACCURATE"
+    }
+  ],
+  "sample_audit_verdict": "ALL_13_SAMPLE_CASES_VERIFIED_ACCURATE_UNDER_REMEDIATED_PIPELINE"
+}

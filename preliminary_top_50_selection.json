@@ -1,0 +1,104 @@
+{
+  "selection_metadata": {
+    "selection_id": "SELECTION-PRELIM-TOP50-20260908",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "strategy_id": "MID_LARGE_COMPOUNDER",
+    "strategy_version": "1.2.0",
+    "data_cutoff": "2026-09-08",
+    "primary_sort": "MARKET_CAP_DESCENDING",
+    "final_tie_breaker": "CIK_ASCENDING",
+    "maximum_allowed_candidates": 50,
+    "total_passing_candidates": 5,
+    "total_selected_candidates": 5,
+    "selection_formula": "min(len(passing_candidates), 50)"
+  },
+  "selected_candidates": [
+    {
+      "rank": 1,
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "company_name": "NVIDIA CORP",
+      "market_cap_usd": 5562455904000.0,
+      "selection_status": "PASSED_FILTER",
+      "fundamental_checks": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "dilution_gate": "PASS (<= 2%)",
+        "growth_gate": "PASS (3Y CAGR >= 10%)",
+        "quality_gate": "PASS (FCF Margin >= 12% & ROIC >= 15%)"
+      },
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 1.463713,
+      "analyst_target_dispersion_status": "VALID"
+    },
+    {
+      "rank": 2,
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "company_name": "MICROSOFT CORP",
+      "market_cap_usd": 3698646016000.0,
+      "selection_status": "PASSED_FILTER",
+      "fundamental_checks": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "dilution_gate": "PASS (<= 2%)",
+        "growth_gate": "PASS (3Y CAGR >= 10%)",
+        "quality_gate": "PASS (FCF Margin >= 12% & ROIC >= 15%)"
+      },
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.863454,
+      "analyst_target_dispersion_status": "VALID"
+    },
+    {
+      "rank": 3,
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "company_name": "Broadcom Inc.",
+      "market_cap_usd": 1734480896000.0,
+      "selection_status": "PASSED_FILTER",
+      "fundamental_checks": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "dilution_gate": "PASS (<= 2%)",
+        "growth_gate": "PASS (3Y CAGR >= 10%)",
+        "quality_gate": "PASS (FCF Margin >= 12% & ROIC >= 15%)"
+      },
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 1.369178,
+      "analyst_target_dispersion_status": "VALID"
+    },
+    {
+      "rank": 4,
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "company_name": "Monster Beverage Corp",
+      "market_cap_usd": 43362019328.0,
+      "selection_status": "PASSED_FILTER",
+      "fundamental_checks": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "dilution_gate": "PASS (<= 2%)",
+        "growth_gate": "PASS (3Y CAGR >= 10%)",
+        "quality_gate": "PASS (FCF Margin >= 12% & ROIC >= 15%)"
+      },
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 0.496951,
+      "analyst_target_dispersion_status": "VALID"
+    },
+    {
+      "rank": 5,
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "company_name": "FAIR ISAAC CORP",
+      "market_cap_usd": 19750021120.0,
+      "selection_status": "PASSED_FILTER",
+      "fundamental_checks": {
+        "market_cap_gate": "PASS (>= $3.6B)",
+        "dilution_gate": "PASS (<= 2%)",
+        "growth_gate": "PASS (3Y CAGR >= 10%)",
+        "quality_gate": "PASS (FCF Margin >= 12% & ROIC >= 15%)"
+      },
+      "enrichment_status": "VALID_ENRICHED",
+      "analyst_target_dispersion": 1.152568,
+      "analyst_target_dispersion_status": "VALID"
+    }
+  ],
+  "compliance_verdict": "SELECTION_DETERMINISTIC_AND_REPRODUCIBLE"
+}

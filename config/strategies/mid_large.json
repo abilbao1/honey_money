@@ -3,15 +3,14 @@
   "strategy_version": "1.2.0",
   "philosophical_mandate": "Proof > Promise. Exigimos evidencia de que ya es un ganador comprobado.",
   "universe": {
-    "min_market_cap_millions": 4000
+    "min_market_cap_millions": 3600
   },
   "objective": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
-
   "phase1_screener_gates": {
     "_comment": "Umbrales aplicados por el screener Python (Phase 1 / investment_os). Son la fuente de verdad para el filtrado cuantitativo inicial. El mechanical_gate de Phase 2 (LLM) puede ser distinto en período o umbral; cualquier divergencia debe estar documentada aquí.",
     "market_cap_minimum_usd": {
       "value": 3600000000,
-      "note": "3.6B. Discrepancia pendiente de resolución: universe.min_market_cap_millions dice 4000M. Phase 1 aplica 3.6B. Recomendación: alinear a 4.0B en settings.py."
+      "note": "3.6B. Umbral canonico ratificado por el Directorio (DEC-20260922-016). FINDING-PRELIM-011 corregido como REPORTING_ERROR."
     },
     "revenue_growth_ttm_yoy_minimum": {
       "value": 0.15,
@@ -19,7 +18,7 @@
       "note": "Gate principal de crecimiento en Phase 1. Phase 2 mechanical_gate usa CAGR_3Y 12% — métrica y umbral distintos."
     },
     "revenue_cagr_3y_minimum": {
-      "value": 0.10,
+      "value": 0.1,
       "period": "CAGR_3Y",
       "note": "Gate secundario de crecimiento CAGR en Phase 1."
     },
@@ -46,7 +45,6 @@
       "CYCLICAL": "Usa normalized_ebitda_margin > 20%, normalized_fcf_margin > 5% (promedio 5 años)"
     }
   },
-
   "mechanical_gate": {
     "_comment": "Umbrales aplicados por el Synthesizer LLM (Phase 2) como fatal_flaws cuantitativos. No son los mismos que phase1_screener_gates.",
     "revenue_growth_minimum": {
@@ -64,7 +62,7 @@
       }
     },
     "roic_minimum": {
-      "value": 0.10,
+      "value": 0.1,
       "period": "TTM",
       "fail_state": "FAIL"
     },
@@ -87,44 +85,53 @@
       }
     },
     "sector_exceptions": {
-      "banks": ["roe > 0.12", "cet1 > 0.11", "tangible_book_growth > 0.08"],
-      "reits": ["affo_margin > 0.15", "occupancy > 0.90"],
-      "insurance": ["combined_ratio < 0.95"],
-      "mining_energy": ["aisc_bottom_quartile", "reserves_life > 8"]
+      "banks": [
+        "roe > 0.12",
+        "cet1 > 0.11",
+        "tangible_book_growth > 0.08"
+      ],
+      "reits": [
+        "affo_margin > 0.15",
+        "occupancy > 0.90"
+      ],
+      "insurance": [
+        "combined_ratio < 0.95"
+      ],
+      "mining_energy": [
+        "aisc_bottom_quartile",
+        "reserves_life > 8"
+      ]
     }
   },
-
   "scoring_model": {
     "strict_constraints": [
       "COMPANY_SCORE_MUST_EXCLUDE_VALUATION_AND_PRICE"
     ],
     "company_score_weights": {
-      "growth_quality": 0.20,
+      "growth_quality": 0.2,
       "growth_duration": 0.15,
       "financial_health_and_shareholder_economics": 0.25,
-      "competitive_strength": 0.30,
-      "execution_and_risk": 0.10
+      "competitive_strength": 0.3,
+      "execution_and_risk": 0.1
     },
     "investment_score_weights": {
       "dcf_intrinsic_value": 0.35,
       "implied_expectations": 0.25,
-      "expectation_gap": 0.20,
-      "relative_valuation": 0.10,
-      "multiples": 0.10
+      "expectation_gap": 0.2,
+      "relative_valuation": 0.1,
+      "multiples": 0.1
     },
     "red_flag_override": {
       "condition": "existential_risk_or_fraud",
       "action": "cap_company_score_at_60"
     }
   },
-
   "confidence_metadata": {
     "required_tags": [
       "data_confidence",
       "valuation_confidence"
     ]
   },
-
   "company_quality_framework": {
     "priorities": [
       "organic_growth",
@@ -136,8 +143,16 @@
       "balance_capaz_de_soportar_periodos_adversos_sin_destruir_valor"
     ],
     "longitudinal_tracking": {
-      "competitive_trajectory": ["strengthening", "stable", "weakening"],
-      "growth_trajectory": ["accelerating", "stable", "decelerating"]
+      "competitive_trajectory": [
+        "strengthening",
+        "stable",
+        "weakening"
+      ],
+      "growth_trajectory": [
+        "accelerating",
+        "stable",
+        "decelerating"
+      ]
     },
     "required_checks": {
       "accounting_and_earnings_quality": [
@@ -169,7 +184,6 @@
       "accounting_or_cash_conversion_deterioration"
     ]
   },
-
   "investment_attractiveness_framework": {
     "required_outputs": [
       "fair_value_range",
@@ -190,7 +204,6 @@
       "return_driven_mostly_by_multiple_expansion"
     ]
   },
-
   "thesis_monitoring": {
     "key_investment_driver": {
       "metric": "define_primary_kpi",
@@ -203,7 +216,6 @@
       "negative_invalidators": []
     }
   },
-
   "condition_of_excellence": [
     "demonstrated_superior_economics",
     "per_share_growth",
@@ -211,5 +223,56 @@
     "extended_reinvestment_runway",
     "price_does_not_require_perfection",
     "business_driven_returns"
+  ],
+  "schema_version": "2.0.0",
+  "maximum_candidates": 50,
+  "missing_data_policy": {
+    "policy_id": "EXCLUDE_AS_NOT_EVALUABLE",
+    "on_missing_metric": "NOT_EVALUABLE",
+    "on_unreliable_metric": "NOT_EVALUABLE",
+    "candidate_selection_status": "EXCLUDED_INSUFFICIENT_DATA"
+  },
+  "sorting_rules": {
+    "primary_field": "market_cap",
+    "direction": "DESCENDING",
+    "tie_breaker_field": "cik",
+    "tie_breaker_direction": "ASCENDING"
+  },
+  "required_preliminary_fields": [
+    "market_cap",
+    "revenue_growth_ttm_yoy",
+    "revenue_cagr_3y",
+    "revenue_per_share_cagr_3y",
+    "gross_profit_cagr_3y",
+    "diluted_shares_growth_yoy",
+    "fcf_margin",
+    "roic_wacc_spread",
+    "roic_historical_stability"
+  ],
+  "required_enrichment_fields": [
+    "revenue_cagr_3y",
+    "revenue_per_share_cagr_3y",
+    "fcf_per_share_cagr_3y",
+    "diluted_shares_cagr_3y",
+    "gross_margin",
+    "operating_margin",
+    "fcf_margin",
+    "roic",
+    "net_debt_to_fcf",
+    "cash_runway_months_average_negative_quarters",
+    "sbc_as_pct_revenue",
+    "current_price",
+    "market_cap_internal",
+    "enterprise_value_internal",
+    "trailing_pe_sec",
+    "yf_forward_pe",
+    "price_to_fcf_sec",
+    "fcf_yield_sec",
+    "ev_to_sales_sec",
+    "ev_to_ebitda_sec",
+    "consensus_revenue_growth_next_year",
+    "consensus_eps_growth_next_year",
+    "analyst_target_median_return",
+    "analyst_target_dispersion"
   ]
 }

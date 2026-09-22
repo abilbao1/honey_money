@@ -1,0 +1,102 @@
+{
+  "contract_metadata": {
+    "contract_id": "CONTRACT-PRELIM-STRATEGY-DECLARATIVE-V1",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "strategy_id": "MID_LARGE_COMPOUNDER",
+    "strategy_version": "1.2.0",
+    "source_file": "federales/config/strategies/mid_large.json",
+    "file_sha256": "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae"
+  },
+  "declarative_architecture": {
+    "interpreter_module": "federales/src/engine/strategy_loader.py",
+    "interface_function": "load_declarative_strategy(json_path: str) -> StrategyConfig",
+    "validation_module": "StrategyValidationError",
+    "supports_dynamic_extension": true,
+    "python_modification_required": false
+  },
+  "strategy_specification": {
+    "target_universe": "MID_LARGE_CAP",
+    "minimum_market_cap_usd": 3600000000.0,
+    "maximum_candidates_forwarded": 50,
+    "missing_data_policy": {
+      "on_missing_metric": "NOT_EVALUABLE",
+      "treat_missing_as_zero": false,
+      "candidate_selection_status": "EXCLUDED_INSUFFICIENT_DATA"
+    },
+    "sorting_rules": {
+      "primary_sort_metric": "market_cap",
+      "direction": "DESCENDING",
+      "final_tie_breaker": "cik",
+      "tie_breaker_direction": "ASCENDING"
+    },
+    "logical_groups": [
+      {
+        "group_id": "root_mid_large_filter",
+        "group_type": "ALL",
+        "description": "Root logical group: all sub-conditions must pass",
+        "rules": [
+          {
+            "rule_id": "min_mcap_rule",
+            "field": "market_cap",
+            "operator": "GTE",
+            "threshold": 3600000000.0,
+            "failure_reason_template": "Market cap {market_cap:,.0f} below minimum $3.6B"
+          },
+          {
+            "rule_id": "max_dilution_rule",
+            "field": "diluted_shares_growth_yoy",
+            "operator": "LTE",
+            "threshold": 0.02,
+            "failure_reason_template": "Share dilution YoY {diluted_shares_growth_yoy:.2%} exceeds 2.0%"
+          }
+        ],
+        "subgroups": [
+          {
+            "group_id": "growth_hurdle_group",
+            "group_type": "ANY",
+            "description": "At least one growth path must pass",
+            "rules": [
+              {
+                "rule_id": "revenue_cagr_3y_rule",
+                "field": "revenue_cagr_3y",
+                "operator": "GTE",
+                "threshold": 0.10,
+                "failure_reason_template": "3Y Revenue CAGR {revenue_cagr_3y:.2%} below 10.0%"
+              },
+              {
+                "rule_id": "revenue_growth_yoy_rule",
+                "field": "revenue_growth_yoy",
+                "operator": "GTE",
+                "threshold": 0.12,
+                "failure_reason_template": "YoY Revenue Growth {revenue_growth_yoy:.2%} below 12.0%"
+              }
+            ]
+          },
+          {
+            "group_id": "quality_hurdle_group",
+            "group_type": "ANY",
+            "description": "At least one profitability/quality branch must pass",
+            "rules": [
+              {
+                "rule_id": "fcf_margin_rule",
+                "field": "fcf_margin",
+                "operator": "GTE",
+                "threshold": 0.12,
+                "failure_reason_template": "FCF Margin {fcf_margin:.2%} below 12.0%"
+              },
+              {
+                "rule_id": "roic_hurdle_rule",
+                "field": "roic",
+                "operator": "GTE",
+                "threshold": 0.15,
+                "failure_reason_template": "ROIC {roic:.2%} below 15.0%"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "compliance_verdict": "DECLARATIVE_STRATEGY_CONTRACT_FULLY_CONFORMANT"
+}

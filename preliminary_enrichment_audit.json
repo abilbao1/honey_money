@@ -1,0 +1,34 @@
+{
+  "audit_metadata": {
+    "audit_id": "AUDIT-PRELIM-ENRICHMENT-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "auditor": "Antigravity",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"]
+  },
+  "enrichment_verification": {
+    "identity_preservation": {
+      "verified": true,
+      "method": "EnrichedCandidate ticker, CIK, and company_name matched exactly 1:1 against ScreeningResult input without mutation or substitution.",
+      "tested_in": "test_enrichment_preserves_candidate_identity"
+    },
+    "replacement_policy": {
+      "verified": true,
+      "method": "In case of enrichment failure on any top candidate, candidate is marked with FAILED enrichment status; candidate #51 is NOT recruited to replace it.",
+      "tested_in": "test_failed_enrichment_does_not_trigger_silent_replacement"
+    },
+    "analyst_target_dispersion_field": {
+      "verified": true,
+      "prior_bug": "enrichment.py:353 assigned e.analyst_target_range_as_pct_current_price instead of e.analyst_target_dispersion, leaving field as None in 100% of rows.",
+      "remediated_state": "e.analyst_target_dispersion is populated directly as (high - low) / current_price. Added paired status e.analyst_target_dispersion_status ('VALID' / 'MISSING').",
+      "coverage_in_remediated_run": "5/5 candidates (100.0%) have valid dispersion values.",
+      "tested_in": "test_required_enrichment_fields_have_value_or_status"
+    },
+    "point_in_time_lineage": {
+      "verified": true,
+      "data_cutoff_propagated": "2026-09-08",
+      "tested_in": "test_enrichment_respects_cutoff"
+    }
+  },
+  "compliance_verdict": "ENRICHMENT_ENGINE_REMEDIATION_VERIFIED_AND_ACCEPTED"
+}

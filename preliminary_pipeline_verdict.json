@@ -1,0 +1,35 @@
+{
+  "verdict_metadata": {
+    "verdict_id": "VERDICT-PRELIM-REMEDIATION-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "authority": "Antigravity",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"]
+  },
+  "pipeline_verdict": "PRELIMINARY_PIPELINE_REMEDIATION_ACCEPTED",
+  "verdict_rationale": "All 11 findings identified in the preliminary pipeline audit have been remediated across code, configurations, and data persistence layers. The test suite has been completely re-bound to production functions with 27/27 tests passing green and zero false-greens. A real controlled pipeline run at data_cutoff 2026-09-08 verified end-to-end functionality: declarative strategy loading, canonical universe deduplication (5,887 issuers), point-in-time adherence, null semantics preservation, deterministic selection (Market Cap DESC, CIK ASC), bug-free candidate enrichment, and full Parquet contract compliance with zero pa.null() columns and normalized secondary metrics tables.",
+  "deliverables_inventory": {
+    "manifest": "federales/preliminary_remediation_manifest.json",
+    "strategy_contract": "federales/preliminary_strategy_declarative_contract.json",
+    "universe_manifest": "federales/preliminary_universe_snapshot_manifest.json",
+    "missing_data_policy": "federales/preliminary_missing_data_policy.json",
+    "parquet_contract": "federales/preliminary_parquet_contract.json",
+    "top_50_selection": "federales/preliminary_top_50_selection.json",
+    "enrichment_audit": "federales/preliminary_enrichment_audit.json",
+    "parquet_audit": "federales/preliminary_parquet_audit.json",
+    "red_green_evidence": "federales/preliminary_red_green_test_evidence.json",
+    "test_binding_audit": "federales/preliminary_test_binding_audit.json",
+    "data_reliability_sample": "federales/preliminary_data_reliability_sample.json",
+    "legacy_comparison": "federales/preliminary_legacy_vs_remediated_comparison.json",
+    "findings_closure": "federales/preliminary_findings_closure.json",
+    "verdict": "federales/preliminary_pipeline_verdict.json",
+    "remediation_report": "federales/preliminary_pipeline_remediation_report.md"
+  },
+  "governance_status": {
+    "blockers_remaining": 0,
+    "material_non_blockers_remaining": 0,
+    "technical_debt_remaining": 0,
+    "reporting_errors_remaining": 0,
+    "downstream_consumers_status": "STRICTLY_BLOCKED_PENDING_EXPLICIT_AUTHORIZATION"
+  }
+}

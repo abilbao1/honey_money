@@ -1,0 +1,125 @@
+{
+  "closure_metadata": {
+    "closure_id": "CLOSURE-PRELIM-FINDINGS-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "auditor": "Antigravity",
+    "governance_rule": "00_project_governance.md & 06_reporting_contract.md",
+    "total_findings": 11,
+    "total_closed": 11,
+    "total_open": 0
+  },
+  "findings_closure_ledger": [
+    {
+      "finding_id": "FINDING-PRELIM-001",
+      "component": "STRATEGY_CONTRACT",
+      "severity": "BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Implemented declarative AST interpreter in federales/src/engine/strategy_loader.py. StrategyConfig is built dynamically from federales/config/strategies/mid_large.json without modifying Python code.",
+      "evidence_artifacts": ["federales/src/engine/strategy_loader.py", "federales/config/strategies/mid_large.json"],
+      "verification_tests": ["test_strategy_is_loaded_without_python_changes", "test_strategy_hash_is_persisted", "test_invalid_strategy_is_blocked"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-002",
+      "component": "UNIVERSE_BUILDER",
+      "severity": "BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Implemented build_canonical_universe in edgar_provider.py. Resolves canonical common equity, strips warrants/units/notes, deduplicates at CIK level, and freezes universe snapshot with SHA-256 hash.",
+      "evidence_artifacts": ["investment_os/src/providers/edgar_provider.py", "investment_os/data/universe/universe_snapshot_2026-09-08.json"],
+      "verification_tests": ["test_universe_has_unique_ciks", "test_canonical_security_is_supported", "test_ticker_cik_entity_identity_reconciles", "test_multiple_securities_do_not_duplicate_issuer"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-003",
+      "component": "POINT_IN_TIME_METRICS",
+      "severity": "BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Enforced filed[:10] <= data_cutoff filtering inside _extract_quarterly_fact and propagated data_cutoff throughout process_company_facts_bulk and main.py.",
+      "evidence_artifacts": ["investment_os/src/providers/edgar_provider.py", "investment_os/main.py"],
+      "verification_tests": ["test_filter_uses_only_point_in_time_eligible_data", "test_enrichment_respects_cutoff"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-004",
+      "component": "NULL_SEMANTICS",
+      "severity": "BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Replaced silent 0.0 conversions in calculate_ttm_flow, get_latest_balance_sheet_val, and get_latest_average_shares with None. FilterEngine marks candidate_selection_status = 'EXCLUDED_INSUFFICIENT_DATA'.",
+      "evidence_artifacts": ["investment_os/src/metrics.py", "investment_os/src/filter_engine.py"],
+      "verification_tests": ["test_missing_is_not_zero", "test_unknown_metric_is_not_silently_ignored"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-005",
+      "component": "SORTING_TIE_BREAKER",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Added secondary tie-breaker CIK ascending to candidate ranking in screener.py:select_top_candidates, guaranteeing deterministic ordering on ties.",
+      "evidence_artifacts": ["investment_os/src/screener.py"],
+      "verification_tests": ["test_ties_have_deterministic_order", "test_selection_is_reproducible"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-006",
+      "component": "PARQUET_WRITER",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Defined explicit ENRICHED_CANDIDATE_SCHEMA in candidate_loader.py with explicit float64/string types for all 54 columns, eliminating all pa.null() columns.",
+      "evidence_artifacts": ["investment_os/src/candidate_loader.py", "investment_os/outputs/candidates_enriched_mid-large.parquet"],
+      "verification_tests": ["test_output_schema_is_stable", "test_output_preserves_null"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-007",
+      "component": "ENRICHMENT_ENGINE",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Corrected attribute name in enrichment.py line 353 to e.analyst_target_dispersion and added paired status field analyst_target_dispersion_status.",
+      "evidence_artifacts": ["investment_os/src/enrichment.py"],
+      "verification_tests": ["test_required_enrichment_fields_have_value_or_status"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-008",
+      "component": "SORTING_AUTHORITY",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Direction mandated MID_LARGE_PRIMARY_SORT = MARKET_CAP_DESCENDING under DEC-20260922-016. Standardized in select_top_candidates across all screening workflows.",
+      "evidence_artifacts": ["federales/governance/director_decisions.jsonl", "investment_os/src/screener.py"],
+      "verification_tests": ["test_ties_have_deterministic_order", "test_more_than_50_returns_exactly_50"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-009",
+      "component": "COMPLEX_STRUCTS_TECHNICAL_DEBT",
+      "severity": "TECHNICAL_DEBT",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Implemented normalized secondary table candidate_preliminary_metrics.parquet at grain (cik, strategy_version, data_cutoff, metric_id) with explicit PyArrow typing.",
+      "evidence_artifacts": ["investment_os/src/candidate_loader.py", "investment_os/outputs/candidate_preliminary_metrics.parquet"],
+      "verification_tests": ["test_output_grain_is_unique", "test_output_contains_only_selected_candidates"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-010",
+      "component": "CRYPTOGRAPHIC_LINEAGE",
+      "severity": "TECHNICAL_DEBT",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Embedded lineage metadata (strategy_id, strategy_version, data_cutoff, created_at_utc) in Parquet schema metadata and frozen universe snapshot manifest.",
+      "evidence_artifacts": ["investment_os/src/candidate_loader.py", "federales/preliminary_universe_snapshot_manifest.json"],
+      "verification_tests": ["test_strategy_hash_is_persisted", "test_enrichment_respects_cutoff"]
+    },
+    {
+      "finding_id": "FINDING-PRELIM-011",
+      "component": "STRATEGY_DOCUMENTATION",
+      "severity": "REPORTING_ERROR",
+      "original_status": "OPEN",
+      "closure_status": "CLOSED",
+      "resolution_summary": "Resolved documentation discrepancy under DEC-20260922-016: aligned federales/config/strategies/mid_large.json metadata and threshold notes to canonical $3.6B ($3,600,000,000).",
+      "evidence_artifacts": ["federales/config/strategies/mid_large.json", "federales/governance/director_decisions.jsonl"],
+      "verification_tests": ["test_strategy_is_loaded_without_python_changes"]
+    }
+  ],
+  "closure_verdict": "ALL_11_FINDINGS_FORMALLY_RESOLVED_AND_CLOSED"
+}

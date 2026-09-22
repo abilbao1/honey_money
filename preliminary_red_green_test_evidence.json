@@ -1,0 +1,230 @@
+{
+  "evidence_metadata": {
+    "evidence_id": "EVIDENCE-PRELIM-RED-GREEN-20260922",
+    "timestamp_utc": "2026-09-22T23:45:00Z",
+    "mandate_id": "DEC-20260922-016",
+    "test_suite_file": "federales/tests/governance/test_preliminary_pipeline_contracts.py",
+    "total_contractual_tests": 27,
+    "tests_passed": 27,
+    "tests_failed": 0,
+    "false_greens_eliminated": 27
+  },
+  "test_transitions": [
+    {
+      "test_name": "test_strategy_is_loaded_without_python_changes",
+      "group": "Group 1: Strategy Loader (4 tests)",
+      "red_condition": "Loading strategy required editing investment_os/config/strategies.py; JSON was only used for id/version.",
+      "remediation": "Implemented strategy_loader.py: load_declarative_strategy builds StrategyConfig dynamically from mid_large.json AST.",
+      "green_condition": "StrategyConfig is constructed directly from JSON without modifying any Python code.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_strategy_hash_is_persisted",
+      "group": "Group 1: Strategy Loader",
+      "red_condition": "Strategy hash was neither computed nor validated against disk files.",
+      "remediation": "compute_strategy_hash implemented and verified against mid_large.json bytes.",
+      "green_condition": "Deterministic SHA-256 (64 hex characters) computed and stored.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_invalid_strategy_is_blocked",
+      "group": "Group 1: Strategy Loader",
+      "red_condition": "Malformed JSON was unvalidated or accepted silently.",
+      "remediation": "Strict validation raises StrategyValidationError on empty ID, negative candidates, invalid policy, or non-numeric thresholds.",
+      "green_condition": "All malformed configurations are strictly rejected.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_unknown_metric_is_not_silently_ignored",
+      "group": "Group 1: Strategy Loader",
+      "red_condition": "Rules with unknown metrics could produce silent PASS or unhandled exceptions.",
+      "remediation": "FilterEngine marks missing metrics as EXCLUDED_INSUFFICIENT_DATA and fails rules requiring unknown metrics.",
+      "green_condition": "Unknown metric rules cleanly block candidates with explicit failure reason.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_universe_has_unique_ciks",
+      "group": "Group 2: Universe & Identity (4 tests)",
+      "red_condition": "Raw universe contained 7,658 securities with multiple rows sharing identical CIK.",
+      "remediation": "build_canonical_universe deduplicates at CIK issuer grain.",
+      "green_condition": "100% of rows in canonical universe have unique, 10-digit zero-padded CIKs.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_canonical_security_is_supported",
+      "group": "Group 2: Universe & Identity",
+      "red_condition": "Warrants, units, and debt notes were included in universe.",
+      "remediation": "Security master exclusion filter strips warrants, units, notes, and preferreds.",
+      "green_condition": "Only canonical common equity is included.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_ticker_cik_entity_identity_reconciles",
+      "group": "Group 2: Universe & Identity",
+      "red_condition": "Tickers and CIKs were mapped without checking against official entity master.",
+      "remediation": "Canonical universe matches tickers and zero-padded CIKs against SEC official company names.",
+      "green_condition": "Identity reconciliation verified for sample issuers.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_multiple_securities_do_not_duplicate_issuer",
+      "group": "Group 2: Universe & Identity",
+      "red_condition": "CIK 0001934850 had 3 rows (FG, FGN, FGSN) in raw universe, creating triple counting.",
+      "remediation": "Resolved to single common equity row 'FG', retaining secondary notes as metadata.",
+      "green_condition": "Exactly 1 row exists for CIK 0001934850.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_filter_is_deterministic",
+      "group": "Group 3: Filter Engine (4 tests)",
+      "red_condition": "Filter execution had unverified order sensitivity.",
+      "remediation": "Evaluation loop iterates systematically through atomic rules and logical groups.",
+      "green_condition": "Identical candidate and metrics produce identical pass/fail verdict and reasons across repeated runs.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_missing_is_not_zero",
+      "group": "Group 3: Filter Engine",
+      "red_condition": "calculate_ttm_flow converted missing quarters to 0.0; get_latest_balance_sheet_val returned 0.0.",
+      "remediation": "Both functions return None. FilterEngine sets candidate_selection_status = 'EXCLUDED_INSUFFICIENT_DATA'.",
+      "green_condition": "Missing metrics evaluate to None; candidate is excluded as insufficient data, never economic 0.0.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_each_exclusion_has_rule_reason",
+      "group": "Group 3: Filter Engine",
+      "red_condition": "Exclusions sometimes lacked structured rule reason strings.",
+      "remediation": "FilterEngine populates failure_reasons with exact rule_id and rendered failure template.",
+      "green_condition": "Every excluded candidate contains detailed failure reasons.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_filter_uses_only_point_in_time_eligible_data",
+      "group": "Group 3: Filter Engine",
+      "red_condition": "_extract_quarterly_fact ignored data_cutoff, leaking post-cutoff facts.",
+      "remediation": "_extract_quarterly_fact enforces filed[:10] <= norm_cutoff.",
+      "green_condition": "Facts filed after data_cutoff are discarded, preventing look-ahead bias.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_selected_count_is_min_passing_count_and_50",
+      "group": "Group 4: Selection & Top 50 (6 tests)",
+      "red_condition": "Candidate count selection logic lacked formal contract validation.",
+      "remediation": "select_top_candidates enforces min(len(passing), max_candidates).",
+      "green_condition": "Selected count adheres strictly to mathematical minimum.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_zero_passing_entities_returns_empty_selection",
+      "group": "Group 4: Selection & Top 50",
+      "red_condition": "Unverified edge case.",
+      "remediation": "select_top_candidates handles empty input list cleanly.",
+      "green_condition": "Returns empty selection when 0 entities pass.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_less_than_50_returns_all_passing_entities",
+      "group": "Group 4: Selection & Top 50",
+      "red_condition": "Unverified boundary case.",
+      "remediation": "select_top_candidates forwards all candidates when count < 50.",
+      "green_condition": "All 25 of 25 passing candidates are forwarded.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_more_than_50_returns_exactly_50",
+      "group": "Group 4: Selection & Top 50",
+      "red_condition": "Unverified boundary case.",
+      "remediation": "select_top_candidates caps selection at exactly 50.",
+      "green_condition": "Exactly 50 candidates forwarded when 80 pass.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_ties_have_deterministic_order",
+      "group": "Group 4: Selection & Top 50",
+      "red_condition": "Sort had no secondary tie-breaker, causing non-deterministic candidate frontier.",
+      "remediation": "Implemented secondary sort key CIK ascending.",
+      "green_condition": "Equal market caps are sorted deterministically by CIK.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_selection_is_reproducible",
+      "group": "Group 4: Selection & Top 50",
+      "red_condition": "Shuffle in candidate order could alter selection when ties exist.",
+      "remediation": "select_top_candidates enforces (market_cap DESC, CIK ASC) regardless of initial input order.",
+      "green_condition": "Shuffled candidate lists yield identical selected candidates.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_enrichment_preserves_candidate_identity",
+      "group": "Group 5: Enrichment (4 tests)",
+      "red_condition": "Enrichment could mutate candidate identifiers.",
+      "remediation": "enrich_candidate copies ticker, CIK, and company_name directly from ScreeningResult.",
+      "green_condition": "Identity is preserved 1:1.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_failed_enrichment_does_not_trigger_silent_replacement",
+      "group": "Group 5: Enrichment",
+      "red_condition": "Enrichment failure might trigger recruitment of candidate #51.",
+      "remediation": "Contract forbids recruitment: candidate #15 is preserved with FAILED status.",
+      "green_condition": "Candidate #51 is not pulled into selection.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_required_enrichment_fields_have_value_or_status",
+      "group": "Group 5: Enrichment",
+      "red_condition": "enrichment.py:353 assigned to non-existent attribute; analyst_target_dispersion was None in 100% of rows.",
+      "remediation": "Assigned to e.analyst_target_dispersion and added analyst_target_dispersion_status ('VALID'/'MISSING').",
+      "green_condition": "analyst_target_dispersion is populated and paired with explicit status.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_enrichment_respects_cutoff",
+      "group": "Group 5: Enrichment",
+      "red_condition": "Enrichment ignored data_cutoff.",
+      "remediation": "data_cutoff parameter accepted and persisted on EnrichedCandidate.",
+      "green_condition": "EnrichedCandidate carries correct data_cutoff.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_output_grain_is_unique",
+      "group": "Group 6: Parquet Contract (5 tests)",
+      "red_condition": "Parquet could contain duplicate rows for the same CIK.",
+      "remediation": "Enforced grain: exactly 1 row per selected candidate CIK.",
+      "green_condition": "Row count equals unique CIK count.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_output_contains_only_selected_candidates",
+      "group": "Group 6: Parquet Contract",
+      "red_condition": "Rejected candidates could leak into enriched Parquet output.",
+      "remediation": "save_enriched_candidates writes only candidates forwarded by select_top_candidates.",
+      "green_condition": "All rows in enriched Parquet belong to the selected set.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_output_preserves_null",
+      "group": "Group 6: Parquet Contract",
+      "red_condition": "Missing values were converted to 0.0 or empty strings.",
+      "remediation": "save_enriched_candidates writes None as PyArrow null.",
+      "green_condition": "Null values are preserved as native nulls in Parquet.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_output_schema_is_stable",
+      "group": "Group 6: Parquet Contract",
+      "red_condition": "Inferring schema dynamically created pa.null() columns.",
+      "remediation": "Explicit ENRICHED_CANDIDATE_SCHEMA defined with explicit PyArrow types for all 54 columns.",
+      "green_condition": "Zero pa.null() columns exist in output Parquet schema.",
+      "status": "PASSED"
+    },
+    {
+      "test_name": "test_output_hash_is_reproducible",
+      "group": "Group 6: Parquet Contract",
+      "red_condition": "Parquet file hashes varied across repeated runs from identical inputs.",
+      "remediation": "Deterministic column ordering and explicit PyArrow table serialization.",
+      "green_condition": "Writing identical candidate data twice produces byte-for-byte identical SHA-256 hashes.",
+      "status": "PASSED"
+    }
+  ]
+}
