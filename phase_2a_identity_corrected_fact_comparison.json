@@ -1,9 +1,9 @@
 {
   "artifact_id": "phase_2a_identity_corrected_fact_comparison",
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
-  "version": "2.0.0",
-  "evaluated_at": "2026-09-22T19:00:54.904619+00:00",
-  "governance_ref": "DEC-20260921-012",
+  "version": "2.1.0",
+  "evaluated_at": "2026-09-22T19:31:38.745420+00:00",
+  "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
   "data_cutoff": "2026-09-18T00:00:00Z",
   "total_facts_compared": 2280,
   "exact_matches_count": 1333,
@@ -13,6 +13,15 @@
   "core_metrics_evaluated": 1320,
   "core_metrics_numeric_match_rate_pct": 85.38,
   "core_metrics_exact_match_rate_pct": 78.33,
+  "classification_breakdown": {
+    "MATCH": 1333,
+    "CONTRACTUALLY_DIFFERENT_BEHAVIOR": 446,
+    "ACCESSION_SELECTION_DIFFERENCE": 268,
+    "SOURCE_SELECTION_DIFFERENCE": 216,
+    "METADATA_VARIATION": 17,
+    "UNEXPLAINED": 0
+  },
+  "sum_of_classifications": 2280,
   "comparisons": [
     {
       "cik": "0000008063",

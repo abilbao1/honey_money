@@ -1077,9 +1077,88 @@ def test_phase_2a_corrected_run_contains_20_verified_identities():
     assert manifest["entities_count"] == 20
     assert manifest["preexecution_identity_gate"] == "PASSED"
 
-    assert verdict["verdict"] == "PHASE_2A_PASSED_INDEPENDENT_DUAL_CALCULATION"
+    assert verdict["verdict"] == "PHASE_2A_PASSED_WITH_DOCUMENTED_LEGACY_DEFECTS"
     assert verdict["status_summary"]["IDENTITY_VERIFICATION"] == "VERIFIED"
     assert verdict["status_summary"]["UNEXPLAINED_MISMATCHES"] == 0
     assert verdict["status_summary"]["REAL_SEC_FACTS"] == "VERIFIED"
     assert verdict["phase_2b_readiness"]["authorized_by_mandate"] is False
+
+
+def test_phase_2a_zero_is_not_null():
+    """44. Verify exact null semantics: 0.0 is strictly not null and cannot be classified as MATCH."""
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    asml = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "ASML")
+    assert asml["legacy_value"] == 0.0
+    assert asml["parquet_v2_value"] is None
+    assert asml["legacy_value"] != asml["parquet_v2_value"]
+
+    # Strict contract: 0.0 vs null cannot be MATCH or MATCH_STATUS_CONFIRMED
+    assert asml["comparison_status"] == "NULL_SEMANTICS_MISMATCH"
+    assert asml["comparison_status"] != "MATCH"
+    assert asml["comparison_status"] != "MATCH_STATUS_CONFIRMED"
+
+
+def test_phase_2a_asml_is_null_semantics_mismatch():
+    """45. Verify ASML TTM period is classified as NULL_SEMANTICS_MISMATCH with LEGACY_DEFECT_CONFIRMED."""
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    asml = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "ASML")
+    assert asml["comparison_status"] == "NULL_SEMANTICS_MISMATCH"
+    assert asml["classification"] == "LEGACY_DEFECT_CONFIRMED"
+    assert "metrics.py:208-210" in asml["evidence"]
+
+    # Also verify mismatch ledger
+    ledger_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_mismatch_ledger_corrected.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+
+    asml_ledger = next((m for m in ledger["mismatches"] if m["canonical_ticker"] == "ASML" and m["fiscal_period"] == "TTM"), None)
+    assert asml_ledger is not None
+    assert asml_ledger["comparison_status"] == "NULL_SEMANTICS_MISMATCH"
+    assert asml_ledger["classification"] == "LEGACY_DEFECT_CONFIRMED"
+    assert ledger["breakdown"]["null_semantics_mismatch"] == 1
+    assert ledger["breakdown"]["documented_legacy_defects"] == 1
+
+
+def test_phase_2a_classification_counts_reconcile_to_2280():
+    """46. Verify sum of all fact comparison classifications reconciles exactly to 2280 with UNEXPLAINED = 0."""
+    ledger_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_mismatch_ledger_corrected.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+
+    recon = ledger["facts_reconciliation"]
+    total_classifications = recon["sum_of_classifications"]
+    assert total_classifications == 2280
+    assert recon["unexplained_count"] == 0
+    assert ledger["unexplained_mismatches"] == 0
+
+    # Also verify from verdict artifact
+    verdict_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_verdict_corrected.json")
+    with open(verdict_path, "r", encoding="utf-8") as f:
+        verdict = json.load(f)
+
+    assert verdict["verdict"] == "PHASE_2A_PASSED_WITH_DOCUMENTED_LEGACY_DEFECTS"
+    assert verdict["status_summary"]["TOTAL_COMPARISON_CLASSIFICATIONS_FACTS"] == 2280
+    assert verdict["status_summary"]["UNEXPLAINED_MISMATCHES"] == 0
+
+
+def test_phase_2a_run_001_remains_failed_not_annulled():
+    """47. Verify Run 001 is preserved as FAILED_POPULATION_OR_IDENTITY and does not use ANNULLED."""
+    reclass_path = os.path.join(REPO_ROOT, "phase_2a_invalid_run_reclassification.json")
+    with open(reclass_path, "r", encoding="utf-8") as f:
+        reclass = json.load(f)
+
+    assert reclass["prior_run_id"] == "PHASE_2A_REAL_RUN_001"
+    assert reclass["new_run_status"] == "FAILED_POPULATION_OR_IDENTITY"
+    assert "ANNULLED" not in reclass["new_run_status"]
+    assert reclass["retention_policy"] == "PRESERVED_AS_HISTORICAL_AUDIT_TRAIL_NOT_MIGRATION_EVIDENCE"
+
+    # Historical artifacts of Run 001 must still physically exist on disk
+    facts_run_001 = os.path.join(REPO_ROOT, "data", "experimental", "parquet_v2", "phase_2a_real_facts.parquet")
+    assert os.path.exists(facts_run_001), "Run 001 Parquet facts must be preserved as historical failed evidence"
 

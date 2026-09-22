@@ -1,9 +1,9 @@
 {
   "artifact_id": "phase_2a_identity_corrected_independence_audit",
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
-  "version": "2.0.0",
-  "audited_at": "2026-09-22T19:00:54.904619+00:00",
-  "governance_ref": "DEC-20260921-012",
+  "version": "2.1.0",
+  "audited_at": "2026-09-22T19:31:38.745420+00:00",
+  "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
   "audit_verdict": "STRICT_ARCHITECTURAL_INDEPENDENCE_VERIFIED",
   "prohibition_verifications": {
     "prohibit_new_value_equals_legacy_value": {
@@ -61,7 +61,7 @@
     },
     "comparator": {
       "entrypoint": "scripts/phase_2a_compare_independent_outputs.py",
-      "code_hash": "dd1c2f2c9c141bd4c3a6d29314490fedcc5cb5cb0374dc741eea7d0ec8b5a674",
+      "code_hash": "6332a13b37afa69f58a5b5c4e5df613ce0ff4fb9ba5e216ae96d583a0a131c38",
       "reads_persisted_outputs_only": true
     }
   }

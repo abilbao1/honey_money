@@ -1,17 +1,29 @@
 {
-  "artifact_id": "phase_2a_identity_corrected_mismatch_ledger",
+  "artifact_id": "phase_2a_identity_corrected_mismatch_ledger_corrected",
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
-  "version": "2.0.0",
-  "evaluated_at": "2026-09-22T19:00:54.904619+00:00",
-  "governance_ref": "DEC-20260921-012",
-  "total_mismatches": 947,
+  "version": "2.1.0",
+  "evaluated_at": "2026-09-22T19:31:38.745420+00:00",
+  "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
+  "total_mismatches": 948,
   "unexplained_mismatches": 0,
   "breakdown": {
     "contractually_different_behavior": 446,
     "accession_selection_difference": 268,
     "metadata_variation": 17,
     "source_selection_difference": 216,
+    "null_semantics_mismatch": 1,
+    "documented_legacy_defects": 1,
     "unexplained": 0
+  },
+  "facts_reconciliation": {
+    "exact_matches_count": 1333,
+    "numeric_matches_count": 1618,
+    "contractual_diffs_count": 446,
+    "accession_diffs_count": 268,
+    "source_selection_diffs_count": 216,
+    "metadata_variation_count": 17,
+    "unexplained_count": 0,
+    "sum_of_classifications": 2280
   },
   "mismatches": [
     {
@@ -16112,6 +16124,24 @@
       "residual": null,
       "classification": "CONTRACTUALLY_DIFFERENT_BEHAVIOR",
       "evidence": "Legacy TAG_PRECEDENCE does not include 'other_operating_current_assets', returning NOT_REPORTED. Parquet v2 TypedFactSelector extracts canonical US-GAAP concept 'OtherAssetsCurrent' (val=361000000.0)."
+    },
+    {
+      "cik": "0000937966",
+      "canonical_ticker": "ASML",
+      "legal_entity": "ASML HOLDING NV",
+      "fact_id": "revenue",
+      "fiscal_year": 2024,
+      "fiscal_period": "TTM",
+      "legacy_accession": "NOT_REPORTED",
+      "parquet_v2_accession": "NOT_REPORTED",
+      "legacy_tag": "calculate_ttm_flow",
+      "parquet_v2_tag": "TTM_FOUR_QUARTER_SUM",
+      "legacy_value": 0.0,
+      "parquet_v2_value": null,
+      "residual": null,
+      "comparison_status": "NULL_SEMANTICS_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "evidence": "Real code investment_os/src/metrics.py:208-210 confirms legacy calculate_ttm_flow converts insufficient history (len(qs) < 4) to 0.0 instead of preserving NULL. Parquet v2 correctly preserves null with status UNRELIABLE_PERIOD_RECONSTRUCTION. Coincidence of status does not compensate for 0.0 vs null."
     }
   ]
 }

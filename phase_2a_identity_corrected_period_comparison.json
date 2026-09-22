@@ -1,13 +1,18 @@
 {
-  "artifact_id": "phase_2a_identity_corrected_period_comparison",
+  "artifact_id": "phase_2a_identity_corrected_period_comparison_corrected",
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
-  "version": "2.0.0",
-  "evaluated_at": "2026-09-22T19:00:54.904619+00:00",
-  "governance_ref": "DEC-20260921-012",
+  "version": "2.1.0",
+  "evaluated_at": "2026-09-22T19:31:38.745420+00:00",
+  "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
   "data_cutoff": "2026-09-18T00:00:00Z",
   "total_ttm_evaluated": 20,
-  "ttm_matches_count": 20,
-  "ttm_match_rate_pct": 100.0,
+  "ttm_matches_count": 19,
+  "exact_matches_count": 19,
+  "numeric_matches_count": 19,
+  "null_semantics_mismatches_count": 1,
+  "documented_legacy_defects_count": 1,
+  "unexplained_mismatches": 0,
+  "ttm_match_rate_pct": 95.0,
   "period_comparisons": [
     {
       "cik": "0000320193",
@@ -20,7 +25,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (466823000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001018724",
@@ -33,7 +40,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (775680000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000937966",
@@ -46,7 +55,9 @@
       "legacy_status": "UNRELIABLE_PERIOD_RECONSTRUCTION",
       "parquet_v2_status": "UNRELIABLE_PERIOD_RECONSTRUCTION",
       "residual": null,
-      "comparison_status": "MATCH_PERIOD_UNRELIABLE_STATUS_CONFIRMED"
+      "comparison_status": "NULL_SEMANTICS_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "evidence": "Real code investment_os/src/metrics.py:208-210 confirms legacy calculate_ttm_flow converts insufficient history (len(qs) < 4) to 0.0 instead of preserving NULL. Parquet v2 correctly preserves null with status UNRELIABLE_PERIOD_RECONSTRUCTION. Coincidence of status does not compensate for 0.0 vs null."
     },
     {
       "cik": "0000008063",
@@ -59,7 +70,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (942090000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001730168",
@@ -72,7 +85,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (89104000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000018230",
@@ -85,7 +100,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (74729000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001334036",
@@ -98,7 +115,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (4054866000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000814547",
@@ -111,7 +130,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (2393575000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000040545",
@@ -124,7 +145,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (50639000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001467858",
@@ -137,7 +160,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (168352000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001652044",
@@ -150,7 +175,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (445867000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000021344",
@@ -163,7 +190,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (49284000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000063908",
@@ -176,7 +205,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (27703000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000865752",
@@ -189,7 +220,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (9218956000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0000789019",
@@ -202,7 +235,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (331839000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001065280",
@@ -215,7 +250,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (48370764000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001045810",
@@ -228,7 +265,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (302969000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001874178",
@@ -241,7 +280,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (5883000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001594805",
@@ -254,7 +295,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (13269000000) derived by both engines (residual = 0.0)."
     },
     {
       "cik": "0001580864",
@@ -267,7 +310,9 @@
       "legacy_status": "VALID",
       "parquet_v2_status": "VALID",
       "residual": 0.0,
-      "comparison_status": "MATCH"
+      "comparison_status": "MATCH",
+      "classification": "MATCH",
+      "evidence": "Exact identical TTM Revenue (893203000) derived by both engines (residual = 0.0)."
     }
   ],
   "deep_case_evaluations": {
@@ -298,8 +343,10 @@
       "parquet_v2_ttm_revenue": null,
       "legacy_status": "UNRELIABLE_PERIOD_RECONSTRUCTION",
       "parquet_v2_status": "UNRELIABLE_PERIOD_RECONSTRUCTION",
-      "real_data_verdict": "MATCH_STATUS_CONFIRMED",
-      "findings": "ASML files Form 20-F and 6-K as a Dutch foreign private issuer in EUR. No Form 10-Q discrete quarters exist in SEC EDGAR (0 discrete quarters extracted). Both engines evaluate status as UNRELIABLE_PERIOD_RECONSTRUCTION. Legacy converts missing quarters to 0.0 (metrics.py:208-210), while Parquet v2 preserves NULL. Invalid Run 001 claim that ASML has 100% USD and 348.9M revenue (MasterCraft) is formally withdrawn."
+      "real_data_verdict": "NULL_SEMANTICS_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "code_location": "investment_os/src/metrics.py:208-210",
+      "findings": "ASML files Form 20-F and 6-K as a Dutch foreign private issuer in EUR. No Form 10-Q discrete quarters exist in SEC EDGAR (0 discrete quarters extracted). Both engines evaluate status as UNRELIABLE_PERIOD_RECONSTRUCTION. Legacy converts missing quarters to 0.0 (metrics.py:208-210), while Parquet v2 preserves NULL. The coincidence of status does not compensate for the 0.0 vs null value difference. Reclassified strictly as NULL_SEMANTICS_MISMATCH / LEGACY_DEFECT_CONFIRMED."
     },
     "SHOP": {
       "cik": "0001594805",

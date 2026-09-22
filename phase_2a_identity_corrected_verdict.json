@@ -1,20 +1,37 @@
 {
-  "verdict_id": "phase_2a_identity_corrected_verdict",
+  "verdict_id": "phase_2a_identity_corrected_verdict_corrected",
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
-  "version": "2.0.0",
-  "verdict": "PHASE_2A_PASSED_INDEPENDENT_DUAL_CALCULATION",
-  "evaluated_at": "2026-09-22T19:00:54.904619+00:00",
-  "governance_ref": "DEC-20260921-012",
+  "version": "2.1.0",
+  "verdict": "PHASE_2A_PASSED_WITH_DOCUMENTED_LEGACY_DEFECTS",
+  "evaluated_at": "2026-09-22T19:31:38.745420+00:00",
+  "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
   "status_summary": {
     "IDENTITY_VERIFICATION": "VERIFIED",
     "DUAL_CALCULATION_INDEPENDENCE": "VERIFIED",
     "REAL_SEC_FACTS": "VERIFIED",
     "BASELINE_POPULATION": "VERIFIED",
     "POINT_IN_TIME": "VERIFIED",
+    "EXACT_NUMERIC_MATCHES_FACTS": 1618,
+    "STRICT_MATCHES_FACTS": 1333,
+    "NULL_SEMANTICS_MISMATCHES": 1,
+    "DOCUMENTED_LEGACY_DEFECTS": 1,
+    "TOTAL_COMPARISON_CLASSIFICATIONS_FACTS": 2280,
     "UNEXPLAINED_MISMATCHES": 0,
-    "TTM_MATCH_RATE_PCT": 100.0,
+    "TTM_MATCH_RATE_PCT": 95.0,
     "CORE_METRICS_NUMERIC_MATCH_RATE_PCT": 85.38
   },
+  "documented_legacy_defects": [
+    {
+      "entity": "ASML (CIK 0000937966)",
+      "metric": "revenue (DERIVED_TTM)",
+      "legacy_value": 0.0,
+      "parquet_v2_value": null,
+      "status": "UNRELIABLE_PERIOD_RECONSTRUCTION",
+      "code_location": "investment_os/src/metrics.py:208-210",
+      "defect_mechanism": "calculate_ttm_flow returns 0.0 when len(qs) < 4 instead of preserving NULL",
+      "impact": "Null semantics mismatch in period comparison. Parquet v2 correctly preserves NULL."
+    }
+  ],
   "phase_2b_readiness": {
     "authorized_by_mandate": false,
     "evidence_sufficient_for_review": true,
