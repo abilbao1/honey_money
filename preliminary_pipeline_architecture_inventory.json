@@ -1,0 +1,210 @@
+{
+  "inventory_metadata": {
+    "audit_phase": "PRELIMINARY_PIPELINE_READ_ONLY_AUDIT",
+    "timestamp_utc": "2026-09-22T23:05:00Z",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor": "Antigravity",
+    "pipeline_stage": "STRATEGIC_FILTERING_AND_CANDIDATE_ENRICHMENT"
+  },
+  "architecture_components": {
+    "strategy_schema": {
+      "file": "federales/config/strategies/mid_large.json",
+      "class_or_function": "declarative JSON / investment_os.config.strategies.StrategyConfig",
+      "inputs": ["strategy definition specification", "declarative rules"],
+      "outputs": ["strategy configuration object / JSON schema"],
+      "deterministic": true,
+      "strategy_dependent": true,
+      "cutoff_dependent": false,
+      "current_authority": "SPLIT_AND_AMBIGUOUS",
+      "tests_currently_covering_it": ["investment_os/tests/test_screener_refactor.py"],
+      "known_duplicate_implementation": "Dual implementation: declarative JSON in federales/config/strategies/ vs embedded Python dataclasses/AST in investment_os/config/strategies.py."
+    },
+    "strategy_loader": {
+      "file": "investment_os/main.py",
+      "class_or_function": "_load_strategy_meta / investment_os.config.strategies.get_strategy",
+      "inputs": ["strategy: str"],
+      "outputs": ["strategy_id: str", "strategy_version: str", "StrategyConfig"],
+      "deterministic": true,
+      "strategy_dependent": true,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/config/strategies.py",
+      "tests_currently_covering_it": ["investment_os/tests/test_screener_refactor.py"],
+      "known_duplicate_implementation": "_load_strategy_meta reads only two metadata fields from federales JSON, whereas get_strategy instantiates hardcoded Python rules."
+    },
+    "universe_builder": {
+      "file": "investment_os/src/providers/edgar_provider.py",
+      "class_or_function": "EdgarProvider.get_us_universe",
+      "inputs": ["settings.SEC_TICKERS_URL (https://www.sec.gov/files/company_tickers_exchange.json)"],
+      "outputs": ["List[dict] containing CIK, symbol, name, exchange, sic"],
+      "deterministic": false,
+      "strategy_dependent": false,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/src/providers/edgar_provider.py",
+      "tests_currently_covering_it": [],
+      "known_duplicate_implementation": "Direct CSV reading in investment_os/scripts/run_canonical_mid_large_screening.py vs live HTTP download in main.py."
+    },
+    "preliminary_metric_calculator": {
+      "file": "investment_os/src/metrics.py",
+      "class_or_function": "calculate_edgar_metrics",
+      "inputs": ["ticker: str", "sec_data: dict", "market_data: dict", "wacc_override: Optional[float]"],
+      "outputs": ["src.models.MetricsTTM"],
+      "deterministic": true,
+      "strategy_dependent": false,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/src/metrics.py",
+      "tests_currently_covering_it": [
+        "investment_os/tests/test_screener_refactor.py",
+        "investment_os/tests/test_screener_regression_baseline.py"
+      ],
+      "known_duplicate_implementation": "Legacy calculate_ttm_flow (converts missing history to 0.0) coexists with calculate_strict_ttm (returns GateStatus)."
+    },
+    "filter_evaluator": {
+      "file": "investment_os/src/filter_engine.py",
+      "class_or_function": "FilterEngine.evaluate / _eval_node / _eval_group",
+      "inputs": ["candidate: Candidate", "metrics: MetricsTTM", "run_id: str"],
+      "outputs": ["src.models.ScreeningResult", "StrategyEvaluationResult"],
+      "deterministic": true,
+      "strategy_dependent": true,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/src/filter_engine.py",
+      "tests_currently_covering_it": ["investment_os/tests/test_screener_refactor.py"],
+      "known_duplicate_implementation": "FilterEngine v2.0.0 (AST-based) coexists with legacy QualityScreener in screener_legacy.py."
+    },
+    "sorting_and_ranking_logic": {
+      "file": "investment_os/src/screener.py",
+      "class_or_function": "ValuationScreener.score_candidates / run_canonical_mid_large_screening.py:run_screening",
+      "inputs": ["results: List[ScreeningResult]", "market_data_dict: dict"],
+      "outputs": ["List[ScreeningResult] ordered descending with valuation_rank assigned"],
+      "deterministic": false,
+      "strategy_dependent": true,
+      "cutoff_dependent": false,
+      "current_authority": "CONFLICTED_DIVERGENT",
+      "tests_currently_covering_it": ["investment_os/tests/test_canonical_screening.py"],
+      "known_duplicate_implementation": "screener.py sorts by HVS score descending without secondary tie-breaker; run_canonical_mid_large_screening.py sorts by market_cap descending without secondary tie-breaker."
+    },
+    "top_n_selector": {
+      "file": "investment_os/src/screener.py",
+      "class_or_function": "ValuationScreener.score_candidates (lines 171-173: r.selected_top_50 = True)",
+      "inputs": ["ranked results list", "target_count = 50"],
+      "outputs": ["Flag selected_top_50 = True on top min(passing_count, 50)"],
+      "deterministic": true,
+      "strategy_dependent": false,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/src/screener.py",
+      "tests_currently_covering_it": [],
+      "known_duplicate_implementation": "List slicing [:50] in main.py:197 vs flag checking in candidate_loader.py."
+    },
+    "identity_resolver": {
+      "file": "investment_os/src/security_master.py",
+      "class_or_function": "UpstreamSecurityMaster.lookup_by_ticker / validate_identity",
+      "inputs": ["ticker: str", "cik: str"],
+      "outputs": ["SecurityMasterEntity (canonical ticker, CIK, legal entity name)"],
+      "deterministic": true,
+      "strategy_dependent": false,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/src/security_master.py",
+      "tests_currently_covering_it": ["investment_os/tests/test_canonical_screening.py"],
+      "known_duplicate_implementation": "UpstreamSecurityMaster exists and is invoked in run_canonical_mid_large_screening.py, but is completely bypassed in investment_os/main.py."
+    },
+    "enrichment_engine": {
+      "file": "investment_os/src/enrichment.py",
+      "class_or_function": "enrich_candidate",
+      "inputs": ["result: ScreeningResult", "sec_data: dict", "yf_data: dict", "macro_data: dict", "sub_data: dict", "strategy_id: str", "strategy_version: str", "data_cutoff: str"],
+      "outputs": ["EnrichedCandidate dataclass"],
+      "deterministic": true,
+      "strategy_dependent": true,
+      "cutoff_dependent": true,
+      "current_authority": "investment_os/src/enrichment.py",
+      "tests_currently_covering_it": ["investment_os/tests/test_screener_refactor.py"],
+      "known_duplicate_implementation": "None."
+    },
+    "parquet_writer": {
+      "file": "investment_os/src/candidate_loader.py",
+      "class_or_function": "CandidateLoader.save_candidates / save_enriched_candidates",
+      "inputs": ["candidates / enriched candidates list", "strategy: str"],
+      "outputs": ["outputs/candidates_{strategy}.parquet", "outputs/candidates_enriched_{strategy}.parquet"],
+      "deterministic": false,
+      "strategy_dependent": true,
+      "cutoff_dependent": false,
+      "current_authority": "investment_os/src/candidate_loader.py",
+      "tests_currently_covering_it": ["investment_os/tests/test_canonical_screening.py"],
+      "known_duplicate_implementation": "Simultaneous CSV output writers in CandidateLoader."
+    },
+    "consumer_contract": {
+      "file": "federales/governance/current_state.json",
+      "class_or_function": "FAST Pipeline Orchestrator / Company Score v2 Input Reader",
+      "inputs": ["outputs/candidates_enriched_{strategy}.parquet"],
+      "outputs": ["Downstream FAST feature dataset"],
+      "deterministic": true,
+      "strategy_dependent": true,
+      "cutoff_dependent": true,
+      "current_authority": "federales/governance/current_state.json",
+      "tests_currently_covering_it": ["tests/governance/test_parquet_v2_contracts.py"],
+      "known_duplicate_implementation": "None."
+    }
+  },
+  "execution_boundary_analysis": {
+    "calculated_in_federales": [
+      "Company Score v2 feature calculation (Phase 2B/2C)",
+      "ROIC curve evaluation (Curva C)",
+      "Growth Moat longitudinal scoring",
+      "Dual calculation verification Parquet v2"
+    ],
+    "calculated_in_scripts": [
+      "Canonical mid/large screening with market cap ranking (investment_os/scripts/run_canonical_mid_large_screening.py)",
+      "Benchmark comparisons and migration dry-runs"
+    ],
+    "calculated_in_investment_os": [
+      "Universe extraction and live SEC HTTP downloads",
+      "Preliminary TTM metric calculation (revenue, FCF, ROIC, spread, dilution)",
+      "FilterEngine AST rule evaluation",
+      "ValuationScreener Harmonized Valuation Score (HVS) percentile ranking",
+      "Post-top-50 candidate enrichment (EnrichedCandidate)",
+      "Parquet output generation"
+    ],
+    "directly_read_data": [
+      "Raw SEC facts from companyfacts.zip (us-gaap tags)",
+      "Live SEC universe from https://www.sec.gov/files/company_tickers_exchange.json",
+      "Live Yahoo Finance quotes, multiples and analyst estimates",
+      "Macro interest rates and equity risk premium from settings"
+    ],
+    "reconstructed_data": [
+      "Discrete quarterly financial series via build_discrete_quarters (YTD subtraction)",
+      "Trailing Twelve Months (TTM) flows via calculate_ttm_flow / calculate_strict_ttm",
+      "Invested capital via balance sheet component aggregation",
+      "Effective tax rate and NOPAT",
+      "WACC via capital structure weighting and CAPM cost of equity",
+      "Harmonized Valuation Score (HVS) multi-factor percentiles",
+      "Historical ROIC stability via annual fact sequence"
+    ],
+    "enriched_fields_post_top50": [
+      "revenue_cagr_3y",
+      "revenue_per_share_cagr_3y",
+      "fcf_per_share_cagr_3y",
+      "diluted_shares_cagr_3y",
+      "gross_margin",
+      "operating_margin",
+      "net_debt_to_fcf",
+      "cash_runway_months_average_negative_quarters",
+      "sbc_as_pct_revenue",
+      "market_cap_internal",
+      "enterprise_value_internal",
+      "trailing_pe_sec",
+      "yf_forward_pe",
+      "price_to_fcf_sec",
+      "fcf_yield_sec",
+      "ev_to_sales_sec",
+      "ev_to_ebitda_sec",
+      "consensus_revenue_growth_next_year",
+      "consensus_eps_growth_next_year",
+      "analyst_target_median_return",
+      "analyst_target_dispersion",
+      "quantitative_baseline (nested JSON audit payload)",
+      "validation_issues (nested JSON audit payload)",
+      "financial_flag_count",
+      "accounting_flag_count",
+      "valuation_data_coverage",
+      "is_valid_for_analysis"
+    ]
+  }
+}

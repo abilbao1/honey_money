@@ -1,0 +1,84 @@
+{
+  "audit_metadata": {
+    "audit_phase": "PRELIMINARY_PIPELINE_READ_ONLY_AUDIT",
+    "timestamp_utc": "2026-09-22T23:16:00Z",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor": "Antigravity",
+    "component": "TOP_50_SELECTION_AND_ORDERING_CONTRACT"
+  },
+  "top_50_selection_contract": {
+    "contract_definition": "selected_count = min(passing_count, 50)",
+    "boundary_conditions_audit": {
+      "passing_0": {
+        "expected_selected": 0,
+        "implementation_code": "main.py:176 'if candidates_passed_quality:' bloque se omite; candidate_loader recibe lista vacía.",
+        "status": "PASS"
+      },
+      "passing_1_to_49": {
+        "expected_selected": "passing_count",
+        "implementation_code": "screener.py:169-173 'for i, r in enumerate(results): if i < 50: r.selected_top_50 = True'. Si results tiene N < 50, se seleccionan los N.",
+        "status": "PASS"
+      },
+      "passing_50": {
+        "expected_selected": 50,
+        "implementation_code": "Exactamente los 50 son marcados con selected_top_50 = True.",
+        "status": "PASS"
+      },
+      "passing_over_50": {
+        "expected_selected": 50,
+        "implementation_code": "Solo los primeros 50 en la iteración reciben selected_top_50 = True.",
+        "status": "PASS"
+      }
+    }
+  },
+  "sorting_and_ranking_audit": {
+    "current_criteria_main_pipeline": {
+      "sort_key": "x.hvs_score (Harmonized Valuation Score)",
+      "direction": "DESCENDING",
+      "tie_breaker": "NONE",
+      "status": "NON_DETERMINISTIC_ON_TIES",
+      "finding": "FINDING-PRELIM-005",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "risk": "Si dos entidades comparten idéntico hvs_score, el orden depende del orden de entrada de la memoria/diccionario/red, violando la regla de reproducibilidad total."
+    },
+    "current_criteria_canonical_script": {
+      "sort_key": "x['market_cap']",
+      "direction": "DESCENDING",
+      "tie_breaker": "NONE",
+      "status": "NON_DETERMINISTIC_ON_TIES"
+    },
+    "divergence_between_pipelines": {
+      "finding": "FINDING-PRELIM-008",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "description": "Existe divergencia metodológica entre el script canónico de screening (investment_os/scripts/run_canonical_mid_large_screening.py), que ordena por Market Cap DESC, y el pipeline general (investment_os/main.py), que ordena por HVS (Harmonized Valuation Score) DESC."
+    },
+    "required_remediation": "Establecer una tupla de ordenación canónica determinista: key = (-score, cik_asc), de modo que el desempate técnico sea total y reproducible."
+  },
+  "sample_selected_top_candidates": [
+    {
+      "rank": 1,
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "market_cap": 5287335274169.92,
+      "selection_status": "SELECTED",
+      "selection_reason": "PASSED_ALL_FILTERS_TOP_CAP"
+    },
+    {
+      "rank": 2,
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "market_cap": 3813987527587.89,
+      "selection_status": "SELECTED",
+      "selection_reason": "PASSED_ALL_FILTERS_TOP_CAP"
+    },
+    {
+      "rank": 20,
+      "ticker": "CVLT",
+      "cik": "0001169561",
+      "market_cap": 5651051747.13,
+      "selection_status": "SELECTED",
+      "selection_reason": "PASSED_ALL_FILTERS_TOP_CAP"
+    }
+  ],
+  "audit_verdict": "TOP_50_BOUNDS_VERIFIED_BUT_LACKS_TOTAL_TIE_BREAKER"
+}

@@ -1,0 +1,128 @@
+{
+  "audit_metadata": {
+    "audit_phase": "PRELIMINARY_PIPELINE_READ_ONLY_AUDIT",
+    "timestamp_utc": "2026-09-22T23:12:00Z",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor": "Antigravity",
+    "component": "PRELIMINARY_METRIC_LINEAGE_AND_CALCULATION"
+  },
+  "metric_inventory": [
+    {
+      "metric_id": "market_cap",
+      "economic_meaning": "Capitalización bursátil al corte de datos",
+      "source_facts": ["commonstocksharesoutstanding / entitycommonstocksharesoutstanding", "market_price"],
+      "formula": "price * shares_outstanding_point_in_time",
+      "formula_version": "1.0.0",
+      "period_selection": "POINT_IN_TIME",
+      "cutoff": "data_cutoff",
+      "unit": "USD",
+      "validity_guards": "if shares_outstanding is None: market_cap = 0.0",
+      "missing_semantics": "MISSING_CONVERTED_TO_ZERO (metrics.py:156, Candidate default)",
+      "output_type": "float"
+    },
+    {
+      "metric_id": "revenue_growth_ttm_yoy",
+      "economic_meaning": "Crecimiento interanual de ingresos TTM respecto al mismo periodo del año anterior",
+      "source_facts": ["Revenues / RevenueFromContractWithCustomerExcludingAssessedTax"],
+      "formula": "(revenue_ttm - revenue_ttm_prior) / revenue_ttm_prior",
+      "formula_version": "1.1.0",
+      "period_selection": "TTM_CURRENT_VS_TTM_PRIOR",
+      "cutoff": "data_cutoff",
+      "unit": "PERCENTAGE_RATIO",
+      "validity_guards": "requires revenue_ttm_prior > 0; guarded by GateStatus",
+      "missing_semantics": "NULL_PRESERVED_IN_STRICT_TTM (calculate_strict_ttm returns GateStatus.FAIL_MISSING_DATA / FAIL_INSUFFICIENT_HISTORY)",
+      "output_type": "float | None"
+    },
+    {
+      "metric_id": "revenue_cagr_3y",
+      "economic_meaning": "Tasa compuesta de crecimiento anual de ingresos a 3 años",
+      "source_facts": ["Revenues / SalesRevenueNet"],
+      "formula": "(revenue_ttm / ttm_revenue_3y_ago) ** (1/3) - 1.0",
+      "formula_version": "1.0.0",
+      "period_selection": "TTM_CURRENT_VS_TTM_OFFSET_3Y",
+      "cutoff": "data_cutoff",
+      "unit": "PERCENTAGE_RATIO",
+      "validity_guards": "if ttm_revenue_3y_ago > 0 and revenue_ttm > 0",
+      "missing_semantics": "NULL_RETURNED_IF_MISSING_BUT_SOURCE_FLOW_CONVERTS_TO_ZERO",
+      "output_type": "float | None"
+    },
+    {
+      "metric_id": "roic",
+      "economic_meaning": "Retorno sobre el capital invertido (NOPAT / Invested Capital)",
+      "source_facts": [
+        "OperatingIncomeLoss",
+        "IncomeTaxExpenseBenefit",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+        "Assets",
+        "CashAndCashEquivalentsAtCarryingValue",
+        "LiabilitiesCurrent",
+        "DebtCurrent"
+      ],
+      "formula": "NOPAT / (Total_Assets - Cash - (Current_Liabilities - Short_Term_Debt))",
+      "formula_version": "1.0.0",
+      "period_selection": "TTM_FLOW_AND_POINT_IN_TIME_BALANCE_SHEET",
+      "cutoff": "data_cutoff",
+      "unit": "PERCENTAGE_RATIO",
+      "validity_guards": "if invested_capital > 0",
+      "missing_semantics": "ZERO_CONTAMINATION_IN_BALANCE_SHEET_HELPER (get_latest_balance_sheet_val returns 0.0 when facts missing)",
+      "output_type": "float | None"
+    },
+    {
+      "metric_id": "fcf_margin",
+      "economic_meaning": "Margen de flujo de caja libre sobre ingresos TTM",
+      "source_facts": ["NetCashProvidedByUsedInOperatingActivities", "PaymentsToAcquirePropertyPlantAndEquipment", "Revenues"],
+      "formula": "ttm_fcf / revenue_ttm",
+      "formula_version": "1.0.0",
+      "period_selection": "TTM",
+      "cutoff": "data_cutoff",
+      "unit": "PERCENTAGE_RATIO",
+      "validity_guards": "if revenue_ttm and revenue_ttm > 0",
+      "missing_semantics": "NULL_IF_REVENUE_ZERO_OR_MISSING",
+      "output_type": "float | None"
+    },
+    {
+      "metric_id": "diluted_shares_growth_yoy",
+      "economic_meaning": "Dilución anual de acciones diluidas promedio ponderado",
+      "source_facts": ["WeightedAverageNumberOfDilutedSharesOutstanding"],
+      "formula": "(diluted_shares_ttm - diluted_shares_ttm_prior) / diluted_shares_ttm_prior",
+      "formula_version": "1.0.0",
+      "period_selection": "TTM_CURRENT_VS_TTM_PRIOR",
+      "cutoff": "data_cutoff",
+      "unit": "PERCENTAGE_RATIO",
+      "validity_guards": "guarded by dilution_gate_status",
+      "missing_semantics": "NULL_PRESERVED_VIA_GATE_STATUS",
+      "output_type": "float | None"
+    }
+  ],
+  "contract_compliance_audit": {
+    "determinism_check": {
+      "status": "PASS",
+      "observed": "A igualdad de inputs en sec_data y market_data, calculate_edgar_metrics produce idénticos resultados numéricos sin componentes estocásticos."
+    },
+    "null_vs_zero_preservation": {
+      "status": "FAIL",
+      "finding": "FINDING-PRELIM-004",
+      "severity": "BLOCKER",
+      "evidence": [
+        "investment_os/src/metrics.py:208-210: calculate_ttm_flow devuelve 0.0 si no hay suficientes quarters (len(qs) < 4), en lugar de devolver None.",
+        "investment_os/src/metrics.py:23, 38: get_latest_balance_sheet_val devuelve 0.0 si no existen hechos (if not facts: return 0.0). Esto convierte missing balance sheet items (e.g. short_term_debt o cash) en 0.0 de forma silenciosa.",
+        "Confusión de semántica: una empresa sin ingresos reportados o con historia insuficiente recibe revenue_ttm = 0.0 en lugar de NULL con status INSUFFICIENT_DATA."
+      ]
+    },
+    "point_in_time_accession_audit": {
+      "status": "FAIL",
+      "finding": "FINDING-PRELIM-003",
+      "severity": "BLOCKER",
+      "evidence": [
+        "investment_os/src/providers/edgar_provider.py:580-608: _extract_quarterly_fact extrae todos los periodos trimestrales sin filtrar por fecha de presentación ('filed') ni por data_cutoff.",
+        "investment_os/src/providers/edgar_provider.py:654-670: process_company_facts_bulk pasa data_cutoff a _extract_annual_fact, pero NO a _extract_quarterly_fact.",
+        "investment_os/main.py:113: process_company_facts_bulk es invocado sin el parámetro data_cutoff, provocando que tanto hechos anuales como trimestrales se extraigan hasta el presente de companyfacts.zip, permitiendo look-ahead en backtests y ejecuciones con cutoff histórico."
+      ]
+    },
+    "division_by_zero_and_materiality_guards": {
+      "status": "PASS_PROVISIONAL",
+      "observed": "safe_div implementado en enrichment.py y guards explícitos en metrics.py ('if revenue_ttm and revenue_ttm > 0'). Denominadores inmateriales no cuentan con un umbral mínimo formalizado en moneda."
+    }
+  },
+  "audit_verdict": "PRELIMINARY_METRICS_FAIL_NULL_SEMANTICS_AND_PIT_FILTRATION"
+}

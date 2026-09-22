@@ -1,0 +1,110 @@
+{
+  "audit_metadata": {
+    "audit_phase": "PRELIMINARY_PIPELINE_READ_ONLY_AUDIT",
+    "timestamp_utc": "2026-09-22T23:08:00Z",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor": "Antigravity",
+    "component": "DECOUPLED_STRATEGY_CONTRACT"
+  },
+  "strategy_lineage_registration": {
+    "strategy_id": "MID_LARGE_COMPOUNDER",
+    "strategy_version": "1.2.0 (JSON) / 2.0.0 (Python AST)",
+    "strategy_file_json": "federales/config/strategies/mid_large.json",
+    "strategy_hash_json": "a4ebb02a2b1d6140cfda7a795d237bbe16e386ea7403d8d9cd827f0eada037c1",
+    "strategy_file_python": "investment_os/config/strategies.py",
+    "strategy_hash_python": "4fb5a496b148fe9f42e7e50b1c1db1b1dddb471ea1359a198ee714e42b45c276",
+    "strategy_schema_version": "1.0.0",
+    "data_cutoff": "2026-09-08T00:00:00Z",
+    "universe_id": "SEC_US_COMMON_EQUITY_UNIVERSE",
+    "universe_hash": "UNTRACKED_LIVE_HTTP",
+    "maximum_candidates": 50,
+    "required_preliminary_fields": [
+      "market_cap",
+      "revenue_growth_ttm_yoy",
+      "revenue_cagr_3y",
+      "revenue_per_share_cagr_3y",
+      "gross_profit_cagr_3y",
+      "diluted_shares_growth_yoy",
+      "fcf_margin",
+      "roic_wacc_spread",
+      "roic_historical_stability"
+    ],
+    "required_enrichment_fields": [
+      "revenue_cagr_3y",
+      "revenue_per_share_cagr_3y",
+      "fcf_per_share_cagr_3y",
+      "diluted_shares_cagr_3y",
+      "gross_margin",
+      "operating_margin",
+      "fcf_margin",
+      "roic",
+      "net_debt_to_fcf",
+      "cash_runway_months_average_negative_quarters",
+      "sbc_as_pct_revenue",
+      "current_price",
+      "market_cap_internal",
+      "enterprise_value_internal",
+      "trailing_pe_sec",
+      "yf_forward_pe",
+      "price_to_fcf_sec",
+      "fcf_yield_sec",
+      "ev_to_sales_sec",
+      "ev_to_ebitda_sec"
+    ]
+  },
+  "decoupling_assessment": {
+    "is_truly_decoupled": false,
+    "finding": "FINDING-PRELIM-001",
+    "severity": "BLOCKER",
+    "detailed_diagnosis": "El archivo JSON 'federales/config/strategies/mid_large.json' no es interpretado por el motor de ejecución. El loader en 'investment_os/main.py:32-48' únicamente extrae los campos 'strategy_id' y 'strategy_version' desde el JSON. Toda la lógica de reglas atómicas, grupos lógicos, umbrales y funciones custom (eval_cyclical_margins, eval_biotech_dilution, etc.) reside directamente como código ejecutable en 'investment_os/config/strategies.py'. Cualquier modificación a un umbral o regla requiere editar código Python.",
+    "python_editing_required_for_changes": true,
+    "engine_modification_required_for_changes": true
+  },
+  "strategy_validation_checks": {
+    "unknown_field_rejection": {
+      "status": "NOT_ENFORCED",
+      "observed": "FilterEngine busca getattr(metrics, rule.field, None). Si el campo no existe en MetricsTTM, devuelve None silenciosamente sin rechazar la estrategia."
+    },
+    "unsupported_operator_rejection": {
+      "status": "PASS",
+      "observed": "FilterEngine._eval_atomic_rule lanza ValueError('Unsupported operator: ...') ante operadores fuera del enum."
+    },
+    "incompatible_type_rejection": {
+      "status": "PARTIAL",
+      "observed": "Comprobaciones de tipo Python dinámicas; operadores de comparación fallan en runtime con TypeError si los tipos no son comparables."
+    },
+    "non_numeric_threshold_rejection": {
+      "status": "NOT_ENFORCED",
+      "observed": "No existe un validador de schema previo al inicio de la ejecución."
+    },
+    "rule_without_field_rejection": {
+      "status": "NOT_ENFORCED",
+      "observed": "Dataclass AtomicRule permite instanciación si se provee string vacío."
+    },
+    "sorting_without_direction_rejection": {
+      "status": "NOT_ENFORCED",
+      "observed": "La ordenación está hardcodeada en screener.py y no se parametriza en el contrato de estrategia."
+    },
+    "maximum_candidates_validation": {
+      "status": "NOT_ENFORCED",
+      "observed": "Límite 50 hardcodeado en screener.py:171 ('if i < 50: r.selected_top_50 = True')."
+    },
+    "unavailable_metric_reference_rejection": {
+      "status": "FAIL",
+      "observed": "Campos no disponibles devuelven val=None y caen en la lógica de datos ausentes en lugar de bloquear la estrategia."
+    },
+    "contradictory_rules_rejection": {
+      "status": "NOT_ENFORCED",
+      "observed": "No hay análisis estático de reglas contradictorias."
+    },
+    "unsupported_version_rejection": {
+      "status": "PARTIAL",
+      "observed": "main.py valida que la estrategia exista en STRATEGIES dict, pero no valida versiones soportadas."
+    }
+  },
+  "silent_default_policy": {
+    "status": "VIOLATED",
+    "details": "Si faltan campos de metadatos en el JSON, _load_strategy_meta asume silenciosamente strategy_id = strategy.upper() y version = 'UNKNOWN' en lugar de marcar STRATEGY_STATUS = INVALID y EXECUTION_STATUS = BLOCKED."
+  },
+  "audit_verdict": "DECOUPLED_STRATEGY_CONTRACT_FAILS_DECOUPLING_INVARIANT"
+}

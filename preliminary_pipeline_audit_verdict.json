@@ -1,0 +1,75 @@
+{
+  "verdict_metadata": {
+    "audit_phase": "PRELIMINARY_PIPELINE_READ_ONLY_AUDIT",
+    "timestamp_utc": "2026-09-22T23:28:00Z",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor": "Antigravity",
+    "canonical_verdict": "PRELIMINARY_PIPELINE_REQUIRES_TARGETED_REMEDIATION"
+  },
+  "verdict_summary": {
+    "status": "REQUIRES_TARGETED_REMEDIATION",
+    "blocker_count": 4,
+    "material_non_blocker_count": 4,
+    "technical_debt_count": 2,
+    "reporting_error_count": 1,
+    "authorization_state": {
+      "preliminary_pipeline_read_only_audit": "COMPLETED",
+      "preliminary_pipeline_remediation_proposal": "SUBMITTED",
+      "preliminary_pipeline_execution": "BLOCKED_PENDING_REMEDIATION",
+      "downstream_phases": "BLOCKED"
+    }
+  },
+  "mandatory_evaluative_responses": {
+    "q1_is_strategy_truly_decoupled": {
+      "question": "¿La estrategia está realmente desacoplada?",
+      "answer": "NO",
+      "rationale": "Las reglas atómicas, grupos lógicos y umbrales están embebidos en código ejecutable Python ('investment_os/config/strategies.py'). El loader de main.py solo extrae 'strategy_id' y 'strategy_version' desde el JSON. Cambiar una regla o umbral exige modificar código Python."
+    },
+    "q2_is_universe_reproducible": {
+      "question": "¿El universo es reproducible?",
+      "answer": "NO",
+      "rationale": "Se descarga en vivo vía HTTP desde SEC EDGAR sin snapshot versionado, sin hash SHA-256 congelado y sin reconciliación canónica. El universo fluctúa entre ejecuciones en fechas distintas y duplica emisores con múltiples clases de acciones."
+    },
+    "q3_is_identity_reliable": {
+      "question": "¿La identidad es fiable?",
+      "answer": "PARCIAL / DEFICIENTE EN PIPELINE PRINCIPAL",
+      "rationale": "Aunque UpstreamSecurityMaster existe en el repositorio y resuelve identidades correctamente, investment_os/main.py lo omite por completo y utiliza directamente los strings no reconciliados de company_tickers_exchange.json."
+    },
+    "q4_are_preliminary_metrics_correct": {
+      "question": "¿Las métricas preliminares son correctas?",
+      "answer": "PARCIAL / CON DEFECTOS MATERIALES",
+      "rationale": "Fórmulas matemáticas son deterministas, pero calculate_ttm_flow convierte historia insuficiente (< 4 trimestres) a 0.0 numérico y get_latest_balance_sheet_val devuelve 0.0 ante hechos ausentes, violando la preservación de semántica null."
+    },
+    "q5_does_filter_apply_exact_rules": {
+      "question": "¿El filtro aplica exactamente las reglas?",
+      "answer": "SÍ (A NIVEL DE MOTOR AST)",
+      "rationale": "FilterEngine v2.0.0 evalúa con precisión el árbol lógico AST (ALL, ANY, NOT, AtomicRule), pero procesa datos donde valores ausentes fueron convertidos previamente a cero, distorsionando el motivo de rechazo (económico en vez de calidad de datos)."
+    },
+    "q6_is_top50_deterministic": {
+      "question": "¿El top-50 es determinista?",
+      "answer": "PARCIAL",
+      "rationale": "Cumple estrictamente los límites de frontera min(passing_count, 50), pero carece de un criterio de desempate total secundario (e.g. CIK ASC) en caso de empates en puntuación o capitalización."
+    },
+    "q7_does_enrichment_preserve_identity_and_cutoff": {
+      "question": "¿El enriquecimiento preserva identidad y cutoff?",
+      "answer": "PARCIAL",
+      "rationale": "Preserva fielmente la identidad del candidato sin sustitución silenciosa, pero no respeta el cutoff temporal al descargar métricas de mercado en tiempo real y contiene un fallo de código en analyst_target_dispersion que deja la columna en null absoluto."
+    },
+    "q8_does_parquet_contain_reliable_data_for_next_phase": {
+      "question": "¿El Parquet contiene datos fiables para la siguiente fase?",
+      "answer": "NO CON CARÁCTER CANÓNICO",
+      "rationale": "No utiliza schema explícito de PyArrow, genera columnas de tipo primitivo pa.null() que rompen herramientas downstream, almacena JSON en texto y carece de hashes de linaje embebidos."
+    },
+    "q9_which_defects_must_be_corrected_before_proceeding": {
+      "question": "¿Qué defectos deben corregirse antes de seguir?",
+      "answer": "PLAN DE REMEDIACIÓN FOCALIZADO DE 5 PUNTOS",
+      "remediation_points": [
+        "1. Creador e intérprete declarativo de StrategyConfig desde JSON (Desacoplamiento real).",
+        "2. Anclaje de universo inicial mediante Security Master canónico versionado con hash y deduplicación por CIK.",
+        "3. Imposición estricta de data_cutoff en extracción de hechos trimestrales (_extract_quarterly_fact).",
+        "4. Erradicación de conversión silenciosa de null a cero en calculate_ttm_flow y get_latest_balance_sheet_val.",
+        "5. Esquema explícito PyArrow sin pa.null(), corrección de analyst_target_dispersion y desempate total secundario en ordenación."
+      ]
+    }
+  }
+}

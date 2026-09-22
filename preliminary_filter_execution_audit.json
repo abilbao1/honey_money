@@ -1,0 +1,83 @@
+{
+  "audit_metadata": {
+    "audit_phase": "PRELIMINARY_PIPELINE_READ_ONLY_AUDIT",
+    "timestamp_utc": "2026-09-22T23:14:00Z",
+    "governance_rules": ["00_project_governance.md", "06_reporting_contract.md"],
+    "auditor": "Antigravity",
+    "component": "FILTER_EXECUTION_AND_MISSING_DATA_POLICY"
+  },
+  "filter_engine_contract_audit": {
+    "engine_version": "2.0.0",
+    "evaluation_model": "Abstract Syntax Tree (LogicalGroup & AtomicRule)",
+    "rule_evaluation_record_schema": [
+      "rule_id",
+      "metric",
+      "observed_value",
+      "threshold",
+      "period",
+      "status",
+      "failure_reason",
+      "missing_data"
+    ],
+    "supported_rule_statuses": [
+      "PASS",
+      "FAIL",
+      "WARNING",
+      "INSUFFICIENT_DATA",
+      "NOT_APPLICABLE"
+    ],
+    "group_logic_operators": ["ALL", "ANY", "NOT"],
+    "determinism_assessment": "PASS - La evaluación de AST es determinista ante idéntico conjunto de métricas."
+  },
+  "missing_data_policy_extraction": {
+    "declared_policy_in_strategy_json": "NONE (No existe sección que defina formalmente la política ante datos ausentes)",
+    "implemented_policy_in_code": "missing -> EXCLUDE (clasificado como DATA_QUALITY)",
+    "code_trace": [
+      "1. investment_os/src/filter_engine.py:96-133 (_eval_atomic_rule): Si val is None y warning_only=False, status = EvaluationStatus.INSUFFICIENT_DATA.",
+      "2. investment_os/src/filter_engine.py:228-258 (_eval_group ALL): Si ningún hijo es FAIL pero al menos uno es INSUFFICIENT_DATA, el grupo retorna status = EvaluationStatus.INSUFFICIENT_DATA.",
+      "3. investment_os/src/filter_engine.py:38-46 (_evaluate_v2): passed_fundamental_filter = (gate_res.status == EvaluationStatus.PASS). Si status == INSUFFICIENT_DATA, failure_type = 'DATA_QUALITY'.",
+      "4. investment_os/main.py:169-170: Solo los candidatos con passed_fundamental_filter == True avanzan a candidates_passed_quality. Los candidatos con datos ausentes son excluidos."
+    ],
+    "flaw_and_ambiguity_analysis": {
+      "finding": "FINDING-PRELIM-004_AMBIGUOUS_POLICY_VIA_ZERO_CONVERSION",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "description": "Aunque el motor FilterEngine implementa coherentemente missing -> EXCLUDE (DATA_QUALITY), la capa previa de métricas (calculate_ttm_flow en metrics.py) convierte historia insuficiente a 0.0 numérico. Por tanto, métricas ausentes entran al filtro como valor 0.0 en lugar de None, siendo evaluadas como FAIL económico ('Rev Growth < 10%') en lugar de INSUFFICIENT_DATA de calidad de datos."
+    }
+  },
+  "sample_rule_evaluation_traces": [
+    {
+      "ticker": "NVDA",
+      "rule_id": "ml_market_cap_gte",
+      "metric": "market_cap",
+      "operator": "GTE",
+      "threshold": 3600000000.0,
+      "observed_value": 5287335274169.92,
+      "metric_status": "VALID",
+      "rule_result": "PASS",
+      "failure_reason": null
+    },
+    {
+      "ticker": "NVDA",
+      "rule_id": "ml_fcf_margin_gte_12",
+      "metric": "fcf_margin",
+      "operator": "GTE",
+      "threshold": 0.12,
+      "observed_value": 0.3282,
+      "metric_status": "VALID",
+      "rule_result": "PASS",
+      "failure_reason": null
+    },
+    {
+      "ticker": "INSUFFICIENT_DATA_HYPOTHETICAL",
+      "rule_id": "ml_rev_cagr_3y",
+      "metric": "revenue_cagr_3y",
+      "operator": "GTE",
+      "threshold": 0.10,
+      "observed_value": null,
+      "metric_status": "INSUFFICIENT_DATA",
+      "rule_result": "INSUFFICIENT_DATA",
+      "failure_reason": "revenue_cagr_3y is missing / insufficient data"
+    }
+  ],
+  "audit_verdict": "FILTER_ENGINE_EXECUTES_CORRECTLY_BUT_RECEIVES_CONTAMINATED_ZEROS"
+}
