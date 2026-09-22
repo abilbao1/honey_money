@@ -30,6 +30,16 @@
     "deep_research_implementation": false,
     "fast_retrospective_audit": false
   },
+  "preliminary_pipeline": {
+    "status": "REMEDIATION_ACCEPTED",
+    "verdict": "PRELIMINARY_PIPELINE_REMEDIATION_ACCEPTED",
+    "mandate": "DEC-20260922-016",
+    "tests_status": "27_OF_27_PASSED",
+    "findings_closed": 11,
+    "strategy_contract": "DECLARATIVE_JSON_DECOUPLED",
+    "universe_grain": "ONE_ROW_PER_CIK_ISSUER",
+    "parquet_contract": "ZERO_NULL_COLUMNS_COMPLIANT"
+  },
   "federales_centralization": "DUAL_CALCULATION_ACTIVE",
   "federales_phase_2a": "CLOSURE_SUSPENDED_REPORT_SOURCE_CONTAMINATION",
   "federales_phase_2a_recovery": "CLOSED",
