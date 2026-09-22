@@ -12,6 +12,7 @@ data/runs/
 data/validated/
 data/valued/
 data/security_master/
+data/experimental/legacy_temp/
 outputs/
 
 # Virtual environments

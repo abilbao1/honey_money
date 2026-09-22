@@ -942,3 +942,144 @@ def test_phase_2a_real_unexplained_count_is_zero_for_pass():
     assert ledger["unexplained_mismatches"] == 0
     assert ledger["breakdown"]["unexplained"] == 0
 
+
+# -----------------------------------------------------------------------------
+# Phase 2A Run 002 Identity Correction & Gate Tests (DEC-20260921-012)
+# -----------------------------------------------------------------------------
+
+def test_phase_2a_requested_ticker_matches_requested_cik():
+    """36. Verify deterministic 1:1 match between requested ticker and requested CIK across all 20 entities."""
+    rec_path = os.path.join(REPO_ROOT, "phase_2a_real_selection_identity_reconciliation.json")
+    with open(rec_path, "r", encoding="utf-8") as f:
+        rec = json.load(f)
+
+    assert rec["total_cases"] == 20
+    assert rec["unique_ciks_count"] == 20
+    assert rec["ticker_cik_matches_count"] == 20
+    assert rec["aliases_unresolved_count"] == 0
+    assert rec["substituted_entities_count"] == 0
+
+    for r in rec["reconciled_cases"]:
+        assert r["verification_checks"]["ticker_cik_match"] is True
+        assert r["identity_status"] == "VERIFIED_MATCH"
+        assert len(r["CIK"]) == 10
+
+
+def test_phase_2a_security_master_matches_companyfacts_identity():
+    """37. Verify Security Master entity identity matches official SEC EDGAR companyfacts JSON metadata."""
+    rec_path = os.path.join(REPO_ROOT, "phase_2a_real_selection_identity_reconciliation.json")
+    with open(rec_path, "r", encoding="utf-8") as f:
+        rec = json.load(f)
+
+    for r in rec["reconciled_cases"]:
+        assert r["verification_checks"]["companyfacts_cik_match"] is True
+        assert r["legal_entity_name"] is not None
+        assert r["companyfacts_entity_name"] is not None
+        sm_norm = r["legal_entity_name"].upper().replace(",", "").replace(".", "").strip()
+        sec_norm = r["companyfacts_entity_name"].upper().replace(",", "").replace(".", "").strip()
+        assert sm_norm[:4] == sec_norm[:4], f"Entity name divergence between SM ({sm_norm}) and SEC ({sec_norm})"
+
+
+def test_phase_2a_asml_uses_canonical_cik():
+    """38. Verify ASML is mapped strictly to canonical CIK 0000937966 (ASML Holding N.V.) and not MasterCraft."""
+    rec_path = os.path.join(REPO_ROOT, "phase_2a_real_selection_identity_reconciliation.json")
+    with open(rec_path, "r", encoding="utf-8") as f:
+        rec = json.load(f)
+
+    asml = next(r for r in rec["reconciled_cases"] if r["ticker"] == "ASML")
+    assert asml["CIK"] == "0000937966"
+    assert asml["CIK"] != "0001638290"
+    assert "ASML" in asml["companyfacts_entity_name"].upper()
+    assert "MASTERCRAFT" not in asml["companyfacts_entity_name"].upper()
+
+
+def test_phase_2a_rivn_uses_canonical_cik():
+    """39. Verify RIVN is mapped strictly to canonical CIK 0001874178 (Rivian Automotive, Inc.) and not Coupang."""
+    rec_path = os.path.join(REPO_ROOT, "phase_2a_real_selection_identity_reconciliation.json")
+    with open(rec_path, "r", encoding="utf-8") as f:
+        rec = json.load(f)
+
+    rivn = next(r for r in rec["reconciled_cases"] if r["ticker"] == "RIVN")
+    assert rivn["CIK"] == "0001874178"
+    assert rivn["CIK"] != "0001834584"
+    assert "RIVIAN" in rivn["companyfacts_entity_name"].upper()
+    assert "COUPANG" not in rivn["companyfacts_entity_name"].upper()
+
+
+def test_phase_2a_shop_uses_canonical_cik():
+    """40. Verify SHOP is mapped strictly to canonical CIK 0001594805 (Shopify Inc.) and not News Corp."""
+    rec_path = os.path.join(REPO_ROOT, "phase_2a_real_selection_identity_reconciliation.json")
+    with open(rec_path, "r", encoding="utf-8") as f:
+        rec = json.load(f)
+
+    shop = next(r for r in rec["reconciled_cases"] if r["ticker"] == "SHOP")
+    assert shop["CIK"] == "0001594805"
+    assert shop["CIK"] != "0001564708"
+    assert "SHOPIFY" in shop["companyfacts_entity_name"].upper()
+    assert "NEWS" not in shop["companyfacts_entity_name"].upper()
+
+
+def test_phase_2a_preexecution_identity_gate_blocks_mismatch():
+    """41. Verify pre-execution identity gate strictly blocks invalid mappings before processing any metrics."""
+    from src.engine.identity_gate import validate_preexecution_identity_gate, PreexecutionIdentityGateError
+
+    facts_dir = os.path.join(REPO_ROOT, "..", "investment_os", "data", "sec_edgar", "companyfacts")
+
+    # Mismatched entity (the Run 001 error: ASML mapped to MasterCraft CIK)
+    poisoned_cohort = [
+        {"ticker": "ASML", "cik": "0001638290", "legal_name": "ASML Holding N.V."}
+    ]
+
+    with pytest.raises(PreexecutionIdentityGateError) as exc_info:
+        validate_preexecution_identity_gate(poisoned_cohort, facts_dir)
+
+    assert "ASML" in str(exc_info.value)
+
+    # Valid cohort must pass cleanly
+    valid_sample = [
+        {"ticker": "ASML", "cik": "0000937966", "legal_name": "ASML HOLDING NV"},
+        {"ticker": "RIVN", "cik": "0001874178", "legal_name": "Rivian Automotive, Inc. / DE"}
+    ]
+    res = validate_preexecution_identity_gate(valid_sample, facts_dir)
+    assert res["gate_status"] == "PASSED"
+    assert res["verified_count"] == 2
+
+
+def test_phase_2a_invalid_run_is_not_migration_evidence():
+    """42. Verify Run 001 is formally annulled and cannot be cited as migration evidence."""
+    reclass_path = os.path.join(REPO_ROOT, "phase_2a_invalid_run_reclassification.json")
+    with open(reclass_path, "r", encoding="utf-8") as f:
+        reclass = json.load(f)
+
+    assert reclass["prior_run_id"] == "PHASE_2A_REAL_RUN_001"
+    assert reclass["new_run_status"] == "FAILED_POPULATION_OR_IDENTITY"
+    assert reclass["reclassification"] == "INVALID_POPULATION_IDENTITY"
+    assert reclass["retention_policy"] == "PRESERVED_AS_HISTORICAL_AUDIT_TRAIL_NOT_MIGRATION_EVIDENCE"
+    assert reclass["prior_verdict_revoked"] == "PHASE_2A_PASSED_INDEPENDENT_DUAL_CALCULATION"
+
+    withdrawn = [c["withdrawn_claim"] for c in reclass["invalidated_claims"]]
+    assert any("35,462,000,000" in w for w in withdrawn)
+    assert any("ASML" in w and "USD" in w for w in withdrawn)
+    assert any("9,028,000,000" in w for w in withdrawn)
+
+
+def test_phase_2a_corrected_run_contains_20_verified_identities():
+    """43. Verify Run 002 manifest and verdict contain exactly 20 verified identities with zero unexplained variances."""
+    manifest_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_execution_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    verdict_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_verdict.json")
+    with open(verdict_path, "r", encoding="utf-8") as f:
+        verdict = json.load(f)
+
+    assert manifest["run_id"] == "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002"
+    assert manifest["entities_count"] == 20
+    assert manifest["preexecution_identity_gate"] == "PASSED"
+
+    assert verdict["verdict"] == "PHASE_2A_PASSED_INDEPENDENT_DUAL_CALCULATION"
+    assert verdict["status_summary"]["IDENTITY_VERIFICATION"] == "VERIFIED"
+    assert verdict["status_summary"]["UNEXPLAINED_MISMATCHES"] == 0
+    assert verdict["status_summary"]["REAL_SEC_FACTS"] == "VERIFIED"
+    assert verdict["phase_2b_readiness"]["authorized_by_mandate"] is False
+

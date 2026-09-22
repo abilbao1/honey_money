@@ -81,6 +81,12 @@ def run_legacy_extraction():
     entities = selection_manifest["entities"]
     print(f"Loaded {len(entities)} target entities from {MANIFEST_PATH}")
 
+    # Mandatory Pre-Execution Identity Gate
+    from src.engine.identity_gate import validate_preexecution_identity_gate
+    print("Running Pre-Execution Identity Gate on cohort...")
+    gate_res = validate_preexecution_identity_gate(entities, FACTS_CACHE_DIR)
+    print(f"Pre-Execution Identity Gate PASSED ({gate_res['verified_count']} verified entities).")
+
     ep = EdgarProvider()
     exporter = HistoricalExporter()
 
@@ -297,8 +303,8 @@ def run_legacy_extraction():
         print(f"Extracted {ticker} ({cik}): {len(discrete_quarters)} discrete quarters, TTM={legacy_ttm_revenue}")
 
     # Write deliverables
-    facts_out_path = os.path.join(FEDERALES_ROOT, "phase_2a_legacy_real_fact_extract.json")
-    periods_out_path = os.path.join(FEDERALES_ROOT, "phase_2a_legacy_real_period_extract.json")
+    facts_out_path = os.path.join(FEDERALES_ROOT, "phase_2a_identity_corrected_legacy_fact_extract.json")
+    periods_out_path = os.path.join(FEDERALES_ROOT, "phase_2a_identity_corrected_legacy_period_extract.json")
 
     completed_at = datetime.now(timezone.utc).isoformat()
 
@@ -309,8 +315,9 @@ def run_legacy_extraction():
     legacy_code_hash = code_hash_builder.hexdigest()
 
     fact_extract_payload = {
-        "artifact_id": "phase_2a_legacy_real_fact_extract",
-        "version": "1.0.0",
+        "artifact_id": "phase_2a_identity_corrected_legacy_fact_extract",
+        "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
+        "version": "2.0.0",
         "classification": "REAL_SEC_FACTS_LEGACY_CALCULATION",
         "generated_at": completed_at,
         "governance_ref": "DEC-20260921-012",
@@ -338,8 +345,9 @@ def run_legacy_extraction():
     }
 
     period_extract_payload = {
-        "artifact_id": "phase_2a_legacy_real_period_extract",
-        "version": "1.0.0",
+        "artifact_id": "phase_2a_identity_corrected_legacy_period_extract",
+        "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
+        "version": "2.0.0",
         "classification": "REAL_SEC_PERIODS_LEGACY_CALCULATION",
         "generated_at": completed_at,
         "governance_ref": "DEC-20260921-012",

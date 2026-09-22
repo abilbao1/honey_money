@@ -1,33 +1,28 @@
-"""Entity Identity Gate.
-
-Eliminates the structural root cause of corporate identity errors:
-Identity must always resolve strictly via:
-ticker -> canonical SEC ticker registry -> CIK -> SEC legal entity -> companyfacts -> filings.
+# -*- coding: utf-8 -*-
+"""Pre-Execution Identity Gate for Federales Pipelines.
 
 Enforces:
-- configured_ticker == SEC_resolved_ticker
-- configured_CIK == SEC_resolved_CIK
-- metric_pack_CIK == SEC_resolved_CIK
-- filing_CIK == SEC_resolved_CIK
+1. requested_CIK == SecurityMaster CIK == companyfacts CIK
+2. requested_ticker == SecurityMaster canonical supported security ticker
+3. companyfacts file exists, is valid JSON, and companyfacts CIK matches
+4. SecuritySelector verifies eligibility as canonical supported common equity
 
 If any check fails:
-- execution_status = BLOCKED_IDENTITY_MISMATCH
-- company_score = None
-- routing_consumption = disabled
-- blocks metric generation and downstream scoring
+- Sets PREEXECUTION_IDENTITY_GATE = FAILED
+- Blocks execution immediately (raises PreexecutionIdentityGateError / IdentityMismatchError)
 
-Prohibits:
-- Manual ticker-to-CIK mapping overrides
-- Manual corporate legal name overrides
-- Falling back to unverified identifiers
+Also maintains EntityIdentityGate, IdentityGateStatus, IdentityGateResult for
+structural gating across the codebase.
 """
 
 import os
+import json
 from enum import Enum
-from typing import Optional, Dict, Any, List
+from typing import Dict, List, Any, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.engine.security_master import SecurityMaster, CanonicalSecurityIdentity
+from src.engine.security_selector import SecuritySelector
 
 
 class IdentityGateStatus(str, Enum):
@@ -56,6 +51,11 @@ class IdentityGateResult(BaseModel):
 
 class IdentityMismatchError(ValueError):
     """Raised when an entity fails canonical SEC identity verification."""
+    pass
+
+
+class PreexecutionIdentityGateError(Exception):
+    """Raised when pre-execution identity verification fails."""
     pass
 
 
@@ -197,3 +197,116 @@ class EntityIdentityGate:
                 f"BLOCKED_IDENTITY_MISMATCH: {result.blocking_reason}"
             )
         return result
+
+
+def validate_single_entity_identity(
+    requested_ticker: str,
+    requested_cik: str,
+    companyfacts_dir: str
+) -> Dict[str, Any]:
+    """
+    Validates a single entity's identity across SecurityMaster, SecuritySelector, and companyfacts.
+    """
+    SecurityMaster.load_and_validate_snapshot(require_production=True)
+    norm_cik = str(requested_cik).strip().zfill(10)
+    norm_ticker = str(requested_ticker).strip().upper()
+
+    # 1. Security Master lookup by ticker
+    sm_by_ticker = SecurityMaster.lookup_by_ticker(norm_ticker)
+    if not sm_by_ticker:
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: Ticker '{norm_ticker}' not found in Security Master snapshot."
+        )
+
+    # 2. Check requested_cik matches Security Master CIK for this ticker
+    if sm_by_ticker.canonical_cik != norm_cik:
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: Ticker-CIK mismatch for '{norm_ticker}'! "
+            f"Requested CIK '{norm_cik}' != Security Master CIK '{sm_by_ticker.canonical_cik}' "
+            f"(Legal entity: '{sm_by_ticker.canonical_entity_name}')."
+        )
+
+    # 3. SecuritySelector Level 1 / Level 2 verification
+    selector_res = SecuritySelector.resolve_cik(norm_cik)
+    if not selector_res.is_eligible:
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: CIK '{norm_cik}' ({selector_res.legal_name}) "
+            f"is not eligible: {selector_res.rejection_reason}"
+        )
+
+    # Verify primary security ticker matches or is supported class
+    all_eligible_tickers = set(
+        s.ticker for s in selector_res.all_securities if s.is_eligible_common_equity
+    )
+    if norm_ticker not in all_eligible_tickers and selector_res.primary_security_ticker != norm_ticker:
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: Requested ticker '{norm_ticker}' is not an eligible "
+            f"common equity ticker for CIK '{norm_cik}'. Eligible tickers: {all_eligible_tickers}."
+        )
+
+    # 4. SEC companyfacts verification on disk
+    cf_path = os.path.join(companyfacts_dir, f"CIK{norm_cik}.json")
+    if not os.path.exists(cf_path):
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: Local companyfacts file does not exist: {cf_path}"
+        )
+
+    try:
+        with open(cf_path, "r", encoding="utf-8") as f:
+            cf_data = json.load(f)
+    except Exception as e:
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: Corrupted companyfacts JSON at {cf_path}: {e}"
+        )
+
+    cf_cik = str(cf_data.get("cik", "")).strip().zfill(10)
+    if cf_cik != norm_cik:
+        raise PreexecutionIdentityGateError(
+            f"PREEXECUTION_IDENTITY_GATE = FAILED: Companyfacts internal CIK '{cf_cik}' "
+            f"does not match requested CIK '{norm_cik}'!"
+        )
+
+    cf_entity_name = cf_data.get("entityName", "")
+
+    return {
+        "ticker": norm_ticker,
+        "cik": norm_cik,
+        "security_master_ticker": sm_by_ticker.canonical_ticker,
+        "security_master_cik": sm_by_ticker.canonical_cik,
+        "security_master_legal_name": sm_by_ticker.canonical_entity_name,
+        "selector_primary_ticker": selector_res.primary_security_ticker,
+        "selector_legal_name": selector_res.legal_name,
+        "companyfacts_cik": cf_cik,
+        "companyfacts_entity_name": cf_entity_name,
+        "is_eligible": selector_res.is_eligible,
+        "status": "VERIFIED_MATCH"
+    }
+
+
+def validate_preexecution_identity_gate(
+    entities: List[Dict[str, Any]],
+    companyfacts_dir: str
+) -> Dict[str, Any]:
+    """
+    Validates all entities in the cohort. If any fails, raises PreexecutionIdentityGateError.
+    """
+    results = []
+    ciks_seen = set()
+
+    for ent in entities:
+        t = ent.get("ticker", "")
+        c = ent.get("cik", "")
+        if c in ciks_seen:
+            raise PreexecutionIdentityGateError(
+                f"PREEXECUTION_IDENTITY_GATE = FAILED: Duplicate CIK '{c}' detected in cohort!"
+            )
+        ciks_seen.add(c)
+
+        res = validate_single_entity_identity(t, c, companyfacts_dir)
+        results.append(res)
+
+    return {
+        "gate_status": "PASSED",
+        "verified_count": len(results),
+        "entities": results
+    }

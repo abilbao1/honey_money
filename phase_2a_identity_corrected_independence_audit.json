@@ -1,0 +1,68 @@
+{
+  "artifact_id": "phase_2a_identity_corrected_independence_audit",
+  "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
+  "version": "2.0.0",
+  "audited_at": "2026-09-22T19:00:54.904619+00:00",
+  "governance_ref": "DEC-20260921-012",
+  "audit_verdict": "STRICT_ARCHITECTURAL_INDEPENDENCE_VERIFIED",
+  "prohibition_verifications": {
+    "prohibit_new_value_equals_legacy_value": {
+      "status": "PASSED",
+      "details": "No shared calculation loop, assignment, or shared memory objects."
+    },
+    "prohibit_shared_in_memory_calculation": {
+      "status": "PASSED",
+      "details": "Legacy executed in separate python process; Parquet v2 executed in separate python process."
+    },
+    "prohibit_synthetic_facts": {
+      "status": "PASSED",
+      "details": "100% of facts extracted from authentic SEC EDGAR XBRL companyfacts JSON files for registered CIKs."
+    },
+    "prohibit_contaminated_population": {
+      "status": "PASSED",
+      "details": "Pre-Execution Identity Gate verified 20/20 identities against Security Master and companyfacts before metric reading."
+    }
+  },
+  "paths": {
+    "legacy": {
+      "entrypoint": "scripts/phase_2a_extract_legacy_real.py",
+      "source_files": [
+        "investment_os/src/providers/edgar_provider.py",
+        "investment_os/src/historical_exporter.py",
+        "investment_os/src/metrics.py"
+      ],
+      "output_files": [
+        "phase_2a_identity_corrected_legacy_fact_extract.json",
+        "phase_2a_identity_corrected_legacy_period_extract.json"
+      ],
+      "output_hashes": {
+        "phase_2a_identity_corrected_legacy_fact_extract.json": "1539ffa93d18af0f5839d0864653b8cc5666ee0ed0ab2cb996f5ff808c18e11a",
+        "phase_2a_identity_corrected_legacy_period_extract.json": "274bf3b56182e9aca5d1780660cd0e6ea9f60449f2010561991c84f6e6e48ab4"
+      }
+    },
+    "parquet_v2": {
+      "entrypoint": "scripts/phase_2a_extract_parquet_v2_real.py",
+      "source_files": [
+        "src/engine/storage/parquet_v2/schemas.py",
+        "src/engine/storage/parquet_v2/writer.py",
+        "src/engine/storage/parquet_v2/reader.py",
+        "src/engine/storage/parquet_v2/validator.py"
+      ],
+      "output_files": [
+        "data/experimental/parquet_v2/phase_2a_identity_corrected_facts.parquet",
+        "data/experimental/parquet_v2/phase_2a_identity_corrected_periods.parquet",
+        "phase_2a_identity_corrected_parquet_fact_extract.json",
+        "phase_2a_identity_corrected_parquet_period_extract.json"
+      ],
+      "output_hashes": {
+        "phase_2a_identity_corrected_parquet_fact_extract.json": "85731429ba3f9d4d4306077826f8ca13513a1c45665ac9af52ab9061b1347b15",
+        "phase_2a_identity_corrected_parquet_period_extract.json": "256814d8646f577102ea0aeeda8452c08c0385bc14bba18b5dd2e4f10e97026d"
+      }
+    },
+    "comparator": {
+      "entrypoint": "scripts/phase_2a_compare_independent_outputs.py",
+      "code_hash": "dd1c2f2c9c141bd4c3a6d29314490fedcc5cb5cb0374dc741eea7d0ec8b5a674",
+      "reads_persisted_outputs_only": true
+    }
+  }
+}

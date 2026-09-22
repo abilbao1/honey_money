@@ -142,14 +142,14 @@
       "accession": "0000063908-24-000035"
     },
     {
-      "cik": "0001638290",
+      "cik": "0000937966",
       "ticker": "ASML",
       "legal_name": "ASML HOLDING NV",
       "archetype": "UNIT_VARIATION_FOREIGN_CURRENCY",
       "category": "EDGE_CASE",
       "primary_form": "20-F",
       "expected_periods": 5,
-      "accession": "0001638290-24-000011"
+      "accession": "0001628280-26-011378"
     },
     {
       "cik": "0001467858",
@@ -182,24 +182,24 @@
       "accession": "0000040545-24-000017"
     },
     {
-      "cik": "0001564708",
+      "cik": "0001594805",
       "ticker": "SHOP",
       "legal_name": "Shopify Inc.",
       "archetype": "FOREIGN_ISSUER_US_FILING",
       "category": "EDGE_CASE",
       "primary_form": "40-F",
       "expected_periods": 5,
-      "accession": "0001564708-24-000021"
+      "accession": "0001594805-24-000007"
     },
     {
-      "cik": "0001834584",
+      "cik": "0001874178",
       "ticker": "RIVN",
-      "legal_name": "Rivian Automotive, Inc.",
+      "legal_name": "Rivian Automotive, Inc. / DE",
       "archetype": "SHORT_HISTORY_INSUFFICIENT_PERIODS",
       "category": "EDGE_CASE",
       "primary_form": "10-K",
       "expected_periods": 2,
-      "accession": "0001834584-24-000015"
+      "accession": "0001874178-26-000008"
     },
     {
       "cik": "0000021344",

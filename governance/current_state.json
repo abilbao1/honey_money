@@ -31,7 +31,7 @@
     "fast_retrospective_audit": false
   },
   "federales_centralization": "DUAL_CALCULATION_ACTIVE",
-  "federales_phase_2a": "AUTHORIZED_FOR_INDEPENDENT_REAL_DATA_EXECUTION",
+  "federales_phase_2a": "PASSED_INDEPENDENT_DUAL_CALCULATION_RUN_002",
   "federales_phase_2a_recovery": "CLOSED",
   "federales_phase_2b": "NOT_AUTHORIZED",
   "parquet_v2_consumers": "NONE",
