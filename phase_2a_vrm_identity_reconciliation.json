@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "phase_2a_vrm_identity_reconciliation",
+  "canonical_ticker": "VRM",
+  "reported_narrative_cik": "0001807677",
+  "security_master_cik": "0001580864",
+  "sec_legal_name": "Vroom, Inc.",
+  "canonical_security": "VRM",
+  "security_type": "COMMON_EQUITY",
+  "security_selector_resolution": {
+    "cik": "0001580864",
+    "legal_name": "Vroom, Inc.",
+    "all_securities": [
+      {
+        "ticker": "VRM",
+        "cik": "0001580864",
+        "security_class": "COMMON_EQUITY",
+        "is_eligible": true
+      },
+      {
+        "ticker": "VRMWW",
+        "cik": "0001580864",
+        "security_class": "EQUITY_WARRANT",
+        "is_eligible": false,
+        "exclusion_reason": "Explicitly registered equity warrant"
+      }
+    ]
+  },
+  "cik_0001807677_audit": {
+    "legal_name": "UNKNOWN_ISSUER",
+    "security_master_presence": false,
+    "selection_rule": "EXCLUDED_CIK_NOT_IN_SECURITY_MASTER"
+  },
+  "persisted_artifacts_vrm_cik": {
+    "federales_parquet_v2_baseline_manifest_corrected.json": "0001580864",
+    "federales_phase_2a_selection_manifest.json": "0001580864",
+    "federales_phase_2a_legacy_fact_extract.json": "0001580864",
+    "federales_phase_2a_parquet_v2_fact_extract.parquet": "0001580864",
+    "federales_phase_2a_period_reconstruction_comparison.json": "0001580864"
+  },
+  "classification": "REPORTING_ERROR_ONLY",
+  "reconciliation_verdict": "VRM_CIK_IS_0001580864_PRESERVED_IN_ALL_PERSISTED_ARTIFACTS"
+}

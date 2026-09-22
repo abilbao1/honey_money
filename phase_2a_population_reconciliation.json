@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "phase_2a_population_reconciliation",
+  "frozen_baseline_7_ciks": [
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT"
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA"
+    },
+    {
+      "cik": "0000814547",
+      "ticker": "FICO"
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST"
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX"
+    },
+    {
+      "cik": "0001580864",
+      "ticker": "VRM"
+    },
+    {
+      "cik": "0000008063",
+      "ticker": "ATRO"
+    }
+  ],
+  "persisted_manifest_baseline_entities": [
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "category": "BASELINE"
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "category": "BASELINE"
+    },
+    {
+      "cik": "0000814547",
+      "ticker": "FICO",
+      "category": "BASELINE"
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "category": "BASELINE"
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "category": "BASELINE"
+    },
+    {
+      "cik": "0001580864",
+      "ticker": "VRM",
+      "category": "BASELINE"
+    },
+    {
+      "cik": "0000008063",
+      "ticker": "ATRO",
+      "category": "BASELINE"
+    }
+  ],
+  "persisted_additional_13_edge_cases": [
+    {
+      "cik": "0001652044",
+      "ticker": "GOOGL"
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL"
+    },
+    {
+      "cik": "0001018724",
+      "ticker": "AMZN"
+    },
+    {
+      "cik": "0001065280",
+      "ticker": "NFLX"
+    },
+    {
+      "cik": "0001730168",
+      "ticker": "AVGO"
+    },
+    {
+      "cik": "0000063908",
+      "ticker": "MCD"
+    },
+    {
+      "cik": "0001638290",
+      "ticker": "ASML"
+    },
+    {
+      "cik": "0001467858",
+      "ticker": "GM"
+    },
+    {
+      "cik": "0000018230",
+      "ticker": "CAT"
+    },
+    {
+      "cik": "0000040545",
+      "ticker": "GE"
+    },
+    {
+      "cik": "0001564708",
+      "ticker": "SHOP"
+    },
+    {
+      "cik": "0001834584",
+      "ticker": "RIVN"
+    },
+    {
+      "cik": "0000021344",
+      "ticker": "KO"
+    }
+  ],
+  "narrative_discrepancy": {
+    "narrative_text_claimed": "MSFT, NVDA, AAPL, FICO, VRM, ATRO, COOP",
+    "actual_persisted_in_manifest": "MSFT, NVDA, FICO, MNST, CROX, VRM, ATRO",
+    "classification": "REPORTING_ERROR_ONLY",
+    "cause": "Conversational response generated an ungrounded string listing AAPL and COOP as baseline, while persisted manifests (federales_parquet_v2_baseline_manifest_corrected.json and federales_phase_2a_selection_manifest.json) always preserved the exact 7 frozen baseline CIKs."
+  },
+  "reconciliation_verdict": "BASELINE_POPULATION_PRESERVED_100%"
+}

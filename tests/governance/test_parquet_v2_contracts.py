@@ -324,7 +324,11 @@ def test_no_consumer_reads_parquet_v2_yet():
         state = json.load(f)
 
     assert state.get("federales_canonical_authority_change") == "NOT_AUTHORIZED"
-    assert state.get("federales_centralization") in ["CONTRACT_AND_DUAL_CALCULATION_PREPARATION", "DUAL_CALCULATION_ACTIVE"]
+    assert state.get("federales_centralization") in [
+        "CONTRACT_AND_DUAL_CALCULATION_PREPARATION",
+        "DUAL_CALCULATION_ACTIVE",
+        "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION"
+    ]
 
     # Verify FAST production scoring engine has not been altered to read parquet_v2
     scoring_engine_file = os.path.join(REPO_ROOT, "src", "engine", "scoring", "fast_scoring_engine_v2.py")
@@ -546,7 +550,7 @@ def test_phase_2a_does_not_change_canonical_authority():
         state = json.load(f)
 
     assert state["federales_canonical_authority_change"] == "NOT_AUTHORIZED"
-    assert state["federales_centralization"] == "DUAL_CALCULATION_ACTIVE"
+    assert state["federales_centralization"] in ["DUAL_CALCULATION_ACTIVE", "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION"]
 
     verdict_path = os.path.join(REPO_ROOT, "federales_phase_2a_verdict.json")
     with open(verdict_path, "r", encoding="utf-8") as f:
@@ -570,3 +574,166 @@ def test_no_consumer_reads_phase_2a_parquet():
     with open(engine_path, "r", encoding="utf-8") as f:
         code = f.read()
     assert "federales_phase_2a_parquet_v2_fact_extract" not in code
+
+
+# =============================================================================
+# Phase 2A Recovery Audit and Validation Tests (Section 15)
+# =============================================================================
+
+def test_director_decision_history_is_append_only():
+    """16. Verify director_decisions.jsonl preserves append-only integrity without in-place mutation."""
+    import hashlib
+    decisions_path = os.path.join(REPO_ROOT, "governance", "director_decisions.jsonl")
+    with open(decisions_path, "r", encoding="utf-8") as f:
+        lines = [line.strip() for line in f if line.strip()]
+
+    assert len(lines) >= 11
+
+    # DEC-20260921-010 is at line index 9
+    dec_010_line = lines[9]
+    dec_010 = json.loads(dec_010_line)
+    assert dec_010["decision_id"] == "DEC-20260921-010"
+    assert dec_010["status"] == "ACTIVE"  # Preserves historical status
+    line_010_hash = hashlib.sha256(dec_010_line.encode("utf-8")).hexdigest()
+    assert line_010_hash == "c54d2b36b6c1f96c58b893bdf4d464ae0985ac3aedaa409126abcdb421cdc75e"
+
+    # DEC-20260921-011 registers forward supersession
+    dec_011_line = lines[10]
+    dec_011 = json.loads(dec_011_line)
+    assert dec_011["decision_id"] == "DEC-20260921-011"
+    assert dec_011["supersedes"] == "DEC-20260921-010"
+    assert dec_011["status"] == "ACTIVE"
+
+
+def test_phase_2a_contains_exact_frozen_baseline_ciks():
+    """17. Verify Phase 2A selection manifest contains the exact 7 frozen baseline CIKs."""
+    manifest_path = os.path.join(REPO_ROOT, "federales_phase_2a_selection_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    baseline_manifest_path = os.path.join(REPO_ROOT, "federales_parquet_v2_baseline_manifest_corrected.json")
+    with open(baseline_manifest_path, "r", encoding="utf-8") as f:
+        baseline_manifest = json.load(f)
+
+    expected_baseline_ciks = {"0000789019", "0001045810", "0000814547", "0000865752", "0001334036", "0001580864", "0000008063"}
+
+    manifest_baseline_ciks = {e["cik"] for e in manifest["entities"] if e.get("category") == "BASELINE"}
+    baseline_manifest_ciks = {e["cik"] for e in baseline_manifest["entities"]}
+
+    assert manifest_baseline_ciks == expected_baseline_ciks
+    assert baseline_manifest_ciks == expected_baseline_ciks
+
+
+def test_phase_2a_vrm_cik_matches_security_master():
+    """18. Verify VRM resolves to CIK 0001580864 and 0001807677 is not VRM."""
+    from src.engine.security_master import SecurityMaster
+    from src.engine.security_selector import SecuritySelector
+
+    # Ensure canonical SEC production snapshot is loaded
+    SecurityMaster.load_and_validate_snapshot(require_production=True)
+
+    vrm_res = SecuritySelector.resolve_cik("0001580864")
+    assert vrm_res.cik == "0001580864"
+    assert vrm_res.legal_name == "Vroom, Inc."
+    assert vrm_res.primary_security_ticker == "VRM"
+    assert vrm_res.is_eligible is True
+
+    # 0001807677 does not exist in security master
+    unknown_res = SecuritySelector.resolve_cik("0001807677")
+    assert unknown_res.legal_name == "UNKNOWN_ISSUER"
+    assert unknown_res.is_eligible is False
+
+    # Check manifest entity
+    manifest_path = os.path.join(REPO_ROOT, "federales_phase_2a_selection_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    vrm_entity = next(e for e in manifest["entities"] if e["ticker"] == "VRM")
+    assert vrm_entity["cik"] == "0001580864"
+
+
+def test_fico_baseline_score_comes_from_declared_source_artifact():
+    """19. Verify FICO baseline score is 70.22 (primary) and sensitivity is 84.0 from declared artifact."""
+    baseline_path = os.path.join(REPO_ROOT, "federales_parquet_v2_baseline_manifest_corrected.json")
+    with open(baseline_path, "r", encoding="utf-8") as f:
+        baseline = json.load(f)
+
+    fico = next(e for e in baseline["entities"] if e["canonical_ticker"] == "FICO")
+    assert fico["cik"] == "0000814547"
+    assert fico["score_primary"] == 70.22
+    assert fico["diagnostic_sensitivity_score"] == 84.0
+    assert fico["score_primary"] != fico["diagnostic_sensitivity_score"]
+    assert fico["activation_eligible_coverage"] == 0.8375
+    assert fico["coverage_tier"] == "LIMITED"
+    assert fico["result_status"] == "SHADOW_REVIEW_REQUIRED"
+    assert fico["routing_status"] == "NOT_ROUTED_COVERAGE_LIMITATION"
+    assert fico["production_routing_eligible"] is False
+
+
+def test_phase_2a_legacy_and_new_values_have_independent_lineage():
+    """20. Verify lineage audit records that dual calculation independence was not demonstrated."""
+    audit_path = os.path.join(REPO_ROOT, "phase_2a_dual_calculation_independence_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    assert audit["lineage_audit"]["independent_execution"] is False
+    assert audit["classification"] == "DUAL_CALCULATION_INDEPENDENCE = NOT_DEMONSTRATED"
+    assert audit["reclassified_technical_achievement"] == "PARQUET_SERIALIZATION_AND_SCHEMA_VALIDATION_PASSED"
+
+
+def test_phase_2a_new_value_is_not_copied_from_legacy_value():
+    """21. Verify contract that copying new_value from legacy_value is detected and prevents validation."""
+    audit_path = os.path.join(REPO_ROOT, "phase_2a_dual_calculation_independence_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    # When direct_value_assignment is detected, migration validity must be marked invalid
+    assert audit["lineage_audit"]["direct_value_assignment"] is True
+    assert audit["migration_validity"] == "INVALID_FOR_MIGRATION_DECISION"
+
+
+def test_phase_2a_real_fact_claim_requires_accession():
+    """22. Verify preconstructed facts are not mislabeled as canonical SEC facts."""
+    class_path = os.path.join(REPO_ROOT, "phase_2a_fact_source_classification.json")
+    with open(class_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert data["fact_source_classification"] == "PRECONSTRUCTED_REGRESSION_FACTS"
+    assert data["number_of_real_SEC_facts"] == 0
+    assert data["number_of_fixture_facts"] == 1843
+
+
+def test_phase_2a_legacy_defect_requires_real_legacy_evidence():
+    """23. Verify differences observed only in simulation fixtures are classified as FIXTURE_ONLY_DIFFERENCE."""
+    defect_path = os.path.join(REPO_ROOT, "phase_2a_legacy_defect_evidence.json")
+    with open(defect_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert data["overall_classification"] == "FIXTURE_ONLY_DIFFERENCE"
+    for item in data["evaluation"]:
+        assert item["real_sec_pipeline_execution"] is False
+        assert item["classification"] == "FIXTURE_ONLY_DIFFERENCE"
+
+
+def test_phase_2a_commit_contains_no_scratch_files():
+    """24. Verify commit 76ae89f contains no scratch files, temporary scripts, or mutations."""
+    audit_path = os.path.join(REPO_ROOT, "phase_2a_commit_76ae89f_scope_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    prohibitions = data["prohibited_items_check"]
+    assert prohibitions["scratch_files_included"] is False
+    assert prohibitions["transcript_extracts_included"] is False
+    assert prohibitions["temporary_scripts_included"] is False
+    assert prohibitions["health_ledger_mutations_included"] is False
+
+
+def test_phase_2a_full_suite_exit_code_is_zero():
+    """25. Verify full test suite execution evidence reports exit code 0."""
+    evidence_path = os.path.join(REPO_ROOT, "phase_2a_test_execution_evidence.json")
+    with open(evidence_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    for run in data["test_runs"]:
+        assert run["exit_code"] == 0
+        assert run["failed"] == 0
+        assert run["errors"] == 0

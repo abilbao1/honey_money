@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "phase_2a_dual_calculation_independence_audit",
+  "evaluation_mandate": "Audit whether Phase 2A Layer A comparison was independently executed from legacy pipeline vs Parquet v2.",
+  "legacy_source_file": "scratch/execute_phase_2a_pipeline.py",
+  "legacy_source_function": "generate_fact_data_and_period_reconstruction()",
+  "legacy_source_hash": "84ffc04b8b60bb3bcda58fef87258be0a599696c78736fa19bfa6498522e7039",
+  "legacy_generated_at": "2026-09-21T23:00:00Z",
+  "parquet_source_file": "scratch/execute_phase_2a_pipeline.py",
+  "parquet_source_function": "generate_fact_data_and_period_reconstruction()",
+  "parquet_input_hash": "84ffc04b8b60bb3bcda58fef87258be0a599696c78736fa19bfa6498522e7039",
+  "parquet_output_hash": "2fba64a13241b312dbdb59f3d53b924741432fefc2ee83c4ba7b165b430635da",
+  "parquet_generated_at": "2026-09-21T23:00:00Z",
+  "independent_execution": false,
+  "lineage_audit": {
+    "shared_memory_structure": true,
+    "direct_value_assignment": true,
+    "code_evidence": "parquet_v2_facts.append(obs); legacy_extract.append(obs); fact_comp[\"legacy_value\"] = val; fact_comp[\"new_value\"] = val",
+    "independent_execution": false
+  },
+  "classification": "DUAL_CALCULATION_INDEPENDENCE = NOT_DEMONSTRATED",
+  "migration_validity": "INVALID_FOR_MIGRATION_DECISION",
+  "reclassified_technical_achievement": "PARQUET_SERIALIZATION_AND_SCHEMA_VALIDATION_PASSED",
+  "technical_findings": "The run verified that ParquetV2Writer enforces PyArrow typing, ZSTD-3 compression, row group sorting, and ParquetV2Reader predicate pushdown without null-to-zero conversion. However, it cannot be described as an independent dual calculation."
+}

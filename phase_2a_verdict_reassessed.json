@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "phase_2a_verdict_reassessed",
+  "phase": "PHASE_2A_NORMALIZED_FACTS_AND_DISCRETE_PERIOD_RECONSTRUCTION",
+  "verdict": "PHASE_2A_SCHEMA_AND_SERIALIZATION_PASSED_BUT_DUAL_CALCULATION_NOT_INDEPENDENT",
+  "verdict_justification": "Parquet v2 schema typing, ZSTD-3 compression, row group sorting, and reader predicate pushdown were verified successfully. However, facts and period outputs were serialized from shared in-memory fixtures rather than independently executed production pipelines.",
+  "governance_state": "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION",
+  "scope_adherence": {
+    "federales_phase_2b": "NOT_AUTHORIZED",
+    "federales_phase_2c": "NOT_AUTHORIZED",
+    "federales_canonical_authority_change": "NOT_AUTHORIZED",
+    "legacy_removal": "NOT_AUTHORIZED",
+    "fast_2_0_0_change": "NOT_AUTHORIZED",
+    "investment_os_change": "NOT_AUTHORIZED",
+    "parquet_v2_consumers": "NONE"
+  }
+}

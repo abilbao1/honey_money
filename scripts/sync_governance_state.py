@@ -18,18 +18,24 @@ SCHEMA_PATH = os.path.join(REPO_ROOT, "governance", "current_state.schema.json")
 
 
 def load_active_decisions(decisions_path: str) -> List[Dict[str, Any]]:
-    """Loads all ACTIVE decisions from the jsonl ledger."""
+    """Loads all ACTIVE, non-superseded decisions from the append-only jsonl ledger."""
     if not os.path.exists(decisions_path):
         return []
-    active = []
+    records = []
+    superseded_ids = set()
     with open(decisions_path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
                 continue
             item = json.loads(line)
-            if item.get("status") == "ACTIVE":
-                active.append(item)
+            records.append(item)
+            if item.get("supersedes"):
+                superseded_ids.add(item.get("supersedes"))
+    active = [
+        item for item in records
+        if item.get("status") == "ACTIVE" and item.get("decision_id") not in superseded_ids
+    ]
     return active
 
 
@@ -99,11 +105,12 @@ def sync_state(apply_changes: bool = False) -> Dict[str, Any]:
                 if apply_changes:
                     state["federales_canonical_authority_change"] = "NOT_AUTHORIZED"
 
-        if dec_id == "DEC-20260921-011":  # Phase 2A Dual Calculation
-            if state.get("federales_centralization") != "DUAL_CALCULATION_ACTIVE":
-                changes.append(f"Setting federales_centralization to DUAL_CALCULATION_ACTIVE via {dec_id}")
+        if dec_id == "DEC-20260921-011":  # Phase 2A Dual Calculation / Recovery Audit
+            allowed_centralization_states = ["DUAL_CALCULATION_ACTIVE", "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION"]
+            if state.get("federales_centralization") not in allowed_centralization_states:
+                changes.append(f"Setting federales_centralization to PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION via {dec_id}")
                 if apply_changes:
-                    state["federales_centralization"] = "DUAL_CALCULATION_ACTIVE"
+                    state["federales_centralization"] = "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION"
             if state.get("federales_canonical_authority_change") != "NOT_AUTHORIZED":
                 changes.append(f"Setting federales_canonical_authority_change to NOT_AUTHORIZED via {dec_id}")
                 if apply_changes:

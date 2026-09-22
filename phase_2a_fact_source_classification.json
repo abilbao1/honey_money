@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "phase_2a_fact_source_classification",
+  "fact_source_classification": "PRECONSTRUCTED_REGRESSION_FACTS",
+  "number_of_real_SEC_facts": 0,
+  "number_of_fixture_facts": 1843,
+  "number_of_synthetic_facts": 1843,
+  "number_of_copied_legacy_facts": 1843,
+  "number_of_accessions": 97,
+  "number_of_unique_filings": 97,
+  "data_cutoff": "2026-09-18T00:00:00Z",
+  "naming_prohibition": "Facts must NOT be designated SEC canonical facts. They are preconstructed regression fixtures generated to validate schema serialization and period reconstruction mechanics."
+}

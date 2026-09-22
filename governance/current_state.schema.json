@@ -109,8 +109,15 @@
         "EVALUATION_AUTHORIZED",
         "CONTRACT_AND_DUAL_CALCULATION_PREPARATION",
         "DUAL_CALCULATION_ACTIVE",
+        "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION",
         "CENTRALIZED_PRODUCTION"
       ]
+    },
+    "federales_phase_2a": {
+      "type": "string"
+    },
+    "parquet_v2_consumers": {
+      "type": "string"
     },
     "federales_canonical_authority_change": {
       "type": "string",

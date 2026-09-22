@@ -30,6 +30,8 @@
     "deep_research_implementation": false,
     "fast_retrospective_audit": false
   },
-  "federales_centralization": "DUAL_CALCULATION_ACTIVE",
+  "federales_centralization": "PHASE_2A_RECOVERY_AND_EVIDENCE_RECONCILIATION",
+  "federales_phase_2a": "EXECUTED_PENDING_INDEPENDENCE_VERIFICATION",
+  "parquet_v2_consumers": "NONE",
   "federales_canonical_authority_change": "NOT_AUTHORIZED"
 }

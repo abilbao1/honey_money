@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "artifact_id": "phase_2a_commit_76ae89f_scope_audit",
+  "commit_hash": "76ae89f8d35e5b96dbf851a7e5142b315ac6b776",
+  "parent_commit": "07b8d82361d7fe3b3dbbca7b37ba4efbf83ae704",
+  "remote_commit_match": true,
+  "working_tree_status": "CLEAN",
+  "committed_files_count": 17,
+  "committed_files": [
+    "data/experimental/parquet_v2/federales_phase_2a_parquet_v2_fact_extract.parquet",
+    "federales_benchmark_scope_classification.json",
+    "federales_formula_contract_reconciliation_corrected.json",
+    "federales_parquet_v2_baseline_manifest_corrected.json",
+    "federales_phase_1_correction_report.md",
+    "federales_phase_2a_fact_comparison.json",
+    "federales_phase_2a_legacy_fact_extract.json",
+    "federales_phase_2a_mismatch_ledger.json",
+    "federales_phase_2a_period_reconstruction_comparison.json",
+    "federales_phase_2a_report.md",
+    "federales_phase_2a_selection_manifest.json",
+    "federales_phase_2a_verdict.json",
+    "governance/current_state.json",
+    "governance/director_decisions.jsonl",
+    "scripts/sync_governance_state.py",
+    "src/engine/storage/parquet_v2/reader.py",
+    "tests/governance/test_parquet_v2_contracts.py"
+  ],
+  "modified_source_files": [
+    "governance/current_state.json",
+    "governance/director_decisions.jsonl",
+    "scripts/sync_governance_state.py",
+    "src/engine/storage/parquet_v2/reader.py"
+  ],
+  "modified_test_files": [
+    "tests/governance/test_parquet_v2_contracts.py"
+  ],
+  "new_artifacts": [
+    "data/experimental/parquet_v2/federales_phase_2a_parquet_v2_fact_extract.parquet",
+    "federales_benchmark_scope_classification.json",
+    "federales_formula_contract_reconciliation_corrected.json",
+    "federales_parquet_v2_baseline_manifest_corrected.json",
+    "federales_phase_1_correction_report.md",
+    "federales_phase_2a_fact_comparison.json",
+    "federales_phase_2a_legacy_fact_extract.json",
+    "federales_phase_2a_mismatch_ledger.json",
+    "federales_phase_2a_period_reconstruction_comparison.json",
+    "federales_phase_2a_report.md",
+    "federales_phase_2a_selection_manifest.json",
+    "federales_phase_2a_verdict.json"
+  ],
+  "deleted_files": [],
+  "unexpected_files": [],
+  "prohibited_items_check": {
+    "scratch_files_included": false,
+    "transcript_extracts_included": false,
+    "temporary_scripts_included": false,
+    "health_ledger_mutations_included": false,
+    "test_generated_parquet_included": false,
+    "partial_artifacts_included": false,
+    "placeholder_data_included": false,
+    "brain_local_paths_included": false,
+    "unrelated_production_files_included": false
+  },
+  "reader_py_change_audit": {
+    "file": "src/engine/storage/parquet_v2/reader.py",
+    "scope": "EXPERIMENTAL_PARQUET_V2",
+    "changes": "Added close(), __enter__, and __exit__ context manager support",
+    "necessity": "Prevent OS file handle leaks on Windows [WinError 32] during test execution",
+    "public_interface_compatible": true,
+    "production_code_impact": "None; module is isolated under src/engine/storage/parquet_v2/ with 0 production consumers."
+  }
+}
