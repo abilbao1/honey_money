@@ -2,7 +2,7 @@
   "artifact_id": "phase_2a_identity_corrected_fact_comparison",
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
   "version": "2.1.0",
-  "evaluated_at": "2026-09-22T19:31:38.745420+00:00",
+  "evaluated_at": "2026-09-22T20:15:44.543750+00:00",
   "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
   "data_cutoff": "2026-09-18T00:00:00Z",
   "total_facts_compared": 2280,

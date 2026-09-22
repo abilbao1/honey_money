@@ -3,8 +3,9 @@
   "run_id": "PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002",
   "version": "2.1.0",
   "verdict": "PHASE_2A_PASSED_WITH_DOCUMENTED_LEGACY_DEFECTS",
-  "evaluated_at": "2026-09-22T19:31:38.745420+00:00",
-  "governance_ref": "DEC-20260921-012 / DEC-20260922-014",
+  "evaluated_at": "2026-09-22T20:15:44.543750+00:00",
+  "governance_ref": "DEC-20260921-012 / DEC-20260922-014 / DEC-20260922-015",
+  "data_cutoff": "2026-09-18T00:00:00Z",
   "status_summary": {
     "IDENTITY_VERIFICATION": "VERIFIED",
     "DUAL_CALCULATION_INDEPENDENCE": "VERIFIED",

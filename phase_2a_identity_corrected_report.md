@@ -1,8 +1,9 @@
 # Dictamen de Cierre de Phase 2A con Defectos Legacy Documentados
 
-**Fecha de Evaluación:** 2026-09-22T19:31:38.745420+00:00  
-**Referencia Normativa:** DEC-20260921-012 / DEC-20260922-014  
+**Fecha de Evaluación:** 2026-09-22T20:15:44.543750+00:00  
+**Referencia Normativa:** DEC-20260921-012 / DEC-20260922-014 / DEC-20260922-015  
 **ID de Ejecución:** `PHASE_2A_REAL_IDENTITY_CORRECTED_RUN_002`  
+**Data Cutoff:** `2026-09-18T00:00:00Z`  
 **Clasificación Obligatoria:** `REAL_SEC_FACTS_INDEPENDENT_DUAL_CALCULATION`  
 **Veredicto Formal:** `PHASE_2A_PASSED_WITH_DOCUMENTED_LEGACY_DEFECTS`  
 
@@ -70,26 +71,26 @@ $$\sum \text{Period Classifications} = 19 \, (\text{MATCH}) + 1 \, (\text{NULL\_
 
 | CIK | Ticker | Entidad Legal Registrada SEC | Legacy TTM (USD) | Parquet v2 TTM (USD) | Residuo | Estado de Comparación | Clasificación |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `0000789019` | **MSFT** | MICROSOFT CORP | 331,839,000,000 | 331,839,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0001045810` | **NVDA** | NVIDIA CORP | 302,969,000,000 | 302,969,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000814547` | **FICO** | FAIR ISAAC CORP | 2,393,575,000 | 2,393,575,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000865752` | **MNST** | Monster Beverage Corp | 9,218,956,000 | 9,218,956,000 | 0.0 | `MATCH` | `MATCH` |
+| `0001334036` | **CROX** | Crocs, Inc. | 4,054,866,000 | 4,054,866,000 | 0.0 | `MATCH` | `MATCH` |
+| `0001580864` | **VRM** | Vroom, Inc. | 893,203,000 | 893,203,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000008063` | **ATRO** | ASTRONICS CORP | 942,090,000 | 942,090,000 | 0.0 | `MATCH` | `MATCH` |
+| `0001652044` | **GOOGL** | Alphabet Inc. | 445,867,000,000 | 445,867,000,000 | 0.0 | `MATCH` | `MATCH` |
 | `0000320193` | **AAPL** | Apple Inc. | 466,823,000,000 | 466,823,000,000 | 0.0 | `MATCH` | `MATCH` |
 | `0001018724` | **AMZN** | AMAZON COM INC | 775,680,000,000 | 775,680,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000937966` | **ASML** | ASML HOLDING NV | 0 | NULL | - | `NULL_SEMANTICS_MISMATCH` | `LEGACY_DEFECT_CONFIRMED` |
-| `0000008063` | **ATRO** | ASTRONICS CORP | 942,090,000 | 942,090,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001730168` | **AVGO** | Broadcom Inc. | 89,104,000,000 | 89,104,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000018230` | **CAT** | CATERPILLAR INC | 74,729,000,000 | 74,729,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001334036` | **CROX** | Crocs, Inc. | 4,054,866,000 | 4,054,866,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000814547` | **FICO** | FAIR ISAAC CORP | 2,393,575,000 | 2,393,575,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000040545` | **GE** | GENERAL ELECTRIC CO | 50,639,000,000 | 50,639,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001467858` | **GM** | General Motors Co | 168,352,000,000 | 168,352,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001652044` | **GOOGL** | Alphabet Inc. | 445,867,000,000 | 445,867,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000021344` | **KO** | COCA COLA CO | 49,284,000,000 | 49,284,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000063908` | **MCD** | MCDONALDS CORP | 27,703,000,000 | 27,703,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000865752` | **MNST** | Monster Beverage Corp | 9,218,956,000 | 9,218,956,000 | 0.0 | `MATCH` | `MATCH` |
-| `0000789019` | **MSFT** | MICROSOFT CORP | 331,839,000,000 | 331,839,000,000 | 0.0 | `MATCH` | `MATCH` |
 | `0001065280` | **NFLX** | NETFLIX INC | 48,370,764,000 | 48,370,764,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001045810` | **NVDA** | NVIDIA CORP | 302,969,000,000 | 302,969,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001874178` | **RIVN** | Rivian Automotive, Inc. / DE | 5,883,000,000 | 5,883,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0001730168` | **AVGO** | Broadcom Inc. | 89,104,000,000 | 89,104,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000063908` | **MCD** | MCDONALDS CORP | 27,703,000,000 | 27,703,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000937966` | **ASML** | ASML HOLDING NV | 0 | NULL | - | `NULL_SEMANTICS_MISMATCH` | `LEGACY_DEFECT_CONFIRMED` |
+| `0001467858` | **GM** | General Motors Co | 168,352,000,000 | 168,352,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000018230` | **CAT** | CATERPILLAR INC | 74,729,000,000 | 74,729,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000040545` | **GE** | GENERAL ELECTRIC CO | 50,639,000,000 | 50,639,000,000 | 0.0 | `MATCH` | `MATCH` |
 | `0001594805` | **SHOP** | Shopify Inc. | 13,269,000,000 | 13,269,000,000 | 0.0 | `MATCH` | `MATCH` |
-| `0001580864` | **VRM** | Vroom, Inc. | 893,203,000 | 893,203,000 | 0.0 | `MATCH` | `MATCH` |
+| `0001874178` | **RIVN** | Rivian Automotive, Inc. / DE | 5,883,000,000 | 5,883,000,000 | 0.0 | `MATCH` | `MATCH` |
+| `0000021344` | **KO** | COCA COLA CO | 49,284,000,000 | 49,284,000,000 | 0.0 | `MATCH` | `MATCH` |
 
 ---
 

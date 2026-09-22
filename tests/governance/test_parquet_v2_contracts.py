@@ -1162,3 +1162,148 @@ def test_phase_2a_run_001_remains_failed_not_annulled():
     facts_run_001 = os.path.join(REPO_ROOT, "data", "experimental", "parquet_v2", "phase_2a_real_facts.parquet")
     assert os.path.exists(facts_run_001), "Run 001 Parquet facts must be preserved as historical failed evidence"
 
+
+# =============================================================================
+# Phase 2A Run 002 Document Contamination and Lineage Audit Tests
+# =============================================================================
+
+def test_phase_2a_corrected_report_uses_run_002_population():
+    """48. Verify corrected period comparison and report use strictly the 20 Run 002 entities in manifest order."""
+    manifest_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_execution_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    manifest_tickers = [e["ticker"] for e in manifest["entities"]]
+    assert len(manifest_tickers) == 20
+
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+    comp_tickers = [p["canonical_ticker"] for p in comp["period_comparisons"]]
+    assert comp_tickers == manifest_tickers
+
+    report_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_report_corrected.md")
+    with open(report_path, "r", encoding="utf-8") as f:
+        report = f.read()
+    for t in manifest_tickers:
+        assert f"**{t}**" in report
+
+
+def test_phase_2a_corrected_report_uses_run_002_cutoff():
+    """49. Verify corrected report and comparison deliverables strictly declare Run 002 data cutoff."""
+    manifest_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_execution_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    cutoff = manifest["data_cutoff"]
+    assert cutoff == "2026-09-18T00:00:00Z"
+
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+    assert comp["data_cutoff"] == cutoff
+
+    ledger_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_mismatch_ledger_corrected.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+    assert ledger["data_cutoff"] == cutoff
+
+    verdict_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_verdict_corrected.json")
+    with open(verdict_path, "r", encoding="utf-8") as f:
+        verdict = json.load(f)
+    assert verdict["data_cutoff"] == cutoff
+
+    audit_path = os.path.join(REPO_ROOT, "phase_2a_corrective_report_population_contamination_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    assert audit["data_cutoff"] == cutoff
+
+    report_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_report_corrected.md")
+    with open(report_path, "r", encoding="utf-8") as f:
+        report = f.read()
+    assert cutoff in report
+
+
+def test_phase_2a_corrected_values_match_run_002_persisted_extracts():
+    """50. Verify period values match authentic persisted Run 002 legacy and Parquet v2 extracts."""
+    leg_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_legacy_period_extract.json")
+    with open(leg_path, "r", encoding="utf-8") as f:
+        leg_doc = json.load(f)
+    leg_ttms = {o["canonical_ticker"]: o["value"] for o in leg_doc["period_observations"] if o["period_type"] == "DERIVED_TTM"}
+
+    v2_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_parquet_period_extract.json")
+    with open(v2_path, "r", encoding="utf-8") as f:
+        v2_doc = json.load(f)
+    v2_ttms = {o["canonical_ticker"]: o["value"] for o in v2_doc["period_observations"] if o["period_type"] == "DERIVED_TTM"}
+
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    for p in comp["period_comparisons"]:
+        t = p["canonical_ticker"]
+        assert p["legacy_value"] == leg_ttms[t], f"Mismatch in legacy value for {t}"
+        assert p["parquet_v2_value"] == v2_ttms[t], f"Mismatch in v2 value for {t}"
+
+    # Spot check prominent Run 002 values
+    msft = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "MSFT")
+    assert msft["legacy_value"] == 331839000000
+    nvda = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "NVDA")
+    assert nvda["legacy_value"] == 302969000000
+    aapl = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "AAPL")
+    assert aapl["legacy_value"] == 466823000000
+    googl = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "GOOGL")
+    assert googl["legacy_value"] == 445867000000
+    amzn = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "AMZN")
+    assert amzn["legacy_value"] == 775680000000
+    avgo = next(p for p in comp["period_comparisons"] if p["canonical_ticker"] == "AVGO")
+    assert avgo["legacy_value"] == 89104000000
+
+
+def test_phase_2a_corrected_report_contains_no_foreign_run_entities():
+    """51. Verify corrected report and comparison deliverables contain no foreign entities."""
+    foreign_entities = [
+        "ABNB", "ADBE", "AMAT", "AMD", "BKNG", "CDNS", "COST", "CSCO",
+        "INTC", "ISRG", "META", "PEP", "QCOM"
+    ]
+
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+    comp_tickers = set(p["canonical_ticker"] for p in comp["period_comparisons"])
+    for fe in foreign_entities:
+        assert fe not in comp_tickers, f"Foreign entity {fe} found in period comparison!"
+
+    report_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_report_corrected.md")
+    with open(report_path, "r", encoding="utf-8") as f:
+        report = f.read()
+    for fe in foreign_entities:
+        assert f"**{fe}**" not in report, f"Foreign entity {fe} found in report table!"
+
+    ledger_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_mismatch_ledger_corrected.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+    ledger_tickers = set(m.get("canonical_ticker") for m in ledger["mismatches"])
+    for fe in foreign_entities:
+        assert fe not in ledger_tickers, f"Foreign entity {fe} found in mismatch ledger!"
+
+
+def test_phase_2a_asml_reclassification_is_the_only_authorized_period_change():
+    """52. Verify ASML reclassification is the only non-match in the 20 evaluated periods."""
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_identity_corrected_period_comparison_corrected.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    assert comp["total_ttm_evaluated"] == 20
+    assert comp["exact_matches_count"] == 19
+    assert comp["null_semantics_mismatches_count"] == 1
+    assert comp["documented_legacy_defects_count"] == 1
+    assert comp["unexplained_mismatches"] == 0
+
+    non_matches = [p for p in comp["period_comparisons"] if p["comparison_status"] != "MATCH"]
+    assert len(non_matches) == 1
+    asml = non_matches[0]
+    assert asml["canonical_ticker"] == "ASML"
+    assert asml["comparison_status"] == "NULL_SEMANTICS_MISMATCH"
+    assert asml["classification"] == "LEGACY_DEFECT_CONFIRMED"
+    assert asml["legacy_value"] == 0.0
+    assert asml["parquet_v2_value"] is None
+

@@ -31,7 +31,7 @@
     "fast_retrospective_audit": false
   },
   "federales_centralization": "DUAL_CALCULATION_ACTIVE",
-  "federales_phase_2a": "PASSED_WITH_DOCUMENTED_LEGACY_DEFECTS",
+  "federales_phase_2a": "CLOSURE_SUSPENDED_REPORT_SOURCE_CONTAMINATION",
   "federales_phase_2a_recovery": "CLOSED",
   "federales_phase_2b": "NOT_AUTHORIZED",
   "parquet_v2_consumers": "NONE",
