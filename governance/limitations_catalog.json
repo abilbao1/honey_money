@@ -1,0 +1,19 @@
+{
+  "catalog_id": "PRELIMINARY_PIPELINE_LIMITATIONS_CATALOG",
+  "generated_at": "2026-09-23T00:25:00Z",
+  "mandate": "DEC-20260923-018",
+  "limitations": [
+    {
+      "limitation_id": "PRELIM-ENRICHMENT-CURRENT-ONLY-001",
+      "scope": "analyst targets, forward PE and PEG",
+      "impact_on_filter": "NONE",
+      "impact_on_sort": "NONE",
+      "impact_on_selection": "NONE",
+      "impact_on_enrichment": "CURRENT_SNAPSHOT_ONLY",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "description": "Los campos analyst_target_low, analyst_target_high, analyst_target_mean, analyst_target_median, analyst_target_dispersion, analyst_target_return, forward_pe y peg_ratio se mantienen como datos cualitativos actuales y no como información histórica reconstruida al cutoff del 2026-09-08.",
+      "point_in_time_verified": false,
+      "status": "CURRENT_ENRICHMENT_ONLY"
+    }
+  ]
+}

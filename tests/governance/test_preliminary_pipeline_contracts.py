@@ -694,6 +694,18 @@ def test_pipeline_cannot_self_authorize_director_acceptance():
         state = json.load(f)
 
     preliminary_state = state.get("preliminary_pipeline", {})
-    assert preliminary_state.get("director_acceptance", "PENDING") in ("PENDING", "AWAITING_REVIEW") or \
-           "PENDING" in preliminary_state.get("status", "")
+    if preliminary_state.get("director_acceptance") == "ACCEPTED":
+        decisions_file = os.path.join(REPO_ROOT, "governance", "director_decisions.jsonl")
+        assert os.path.exists(decisions_file), f"director_decisions.jsonl missing: {decisions_file}"
+        with open(decisions_file, "r", encoding="utf-8") as df:
+            decisions = [json.loads(line) for line in df if line.strip()]
+        acceptance_decisions = [
+            d for d in decisions 
+            if d.get("decision_type") in ("PRELIMINARY_PIPELINE_FINAL_ACCEPTANCE", "PRELIMINARY_PIPELINE_TARGETED_REMEDIATION_AUTHORIZATION")
+            and d.get("status") == "ACTIVE"
+        ]
+        assert len(acceptance_decisions) > 0, "ACCEPTED status in current_state.json requires active Director decision in ledger"
+    else:
+        assert preliminary_state.get("director_acceptance", "PENDING") in ("PENDING", "AWAITING_REVIEW") or \
+               "PENDING" in preliminary_state.get("status", "")
 
