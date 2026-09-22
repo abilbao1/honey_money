@@ -51,3 +51,14 @@ class ParquetV2Reader:
     def read_row_group(self, row_group_index: int, columns: Optional[List[str]] = None) -> pa.Table:
         """Reads a single row group for fine-grained chunk processing."""
         return self.parquet_file.read_row_group(row_group_index, columns=columns)
+
+    def close(self):
+        """Closes underlying parquet file handle."""
+        if hasattr(self, "parquet_file") and self.parquet_file is not None:
+            self.parquet_file.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()

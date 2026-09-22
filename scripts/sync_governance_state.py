@@ -89,11 +89,21 @@ def sync_state(apply_changes: bool = False) -> Dict[str, Any]:
                 if apply_changes:
                     state["current_authorization"]["fast_retrospective_audit"] = False
 
-        if dec_id == "DEC-20260921-010":  # Centralization preparation
+        if dec_id == "DEC-20260921-010":  # Centralization preparation (superseded)
             if state.get("federales_centralization") != "CONTRACT_AND_DUAL_CALCULATION_PREPARATION":
                 changes.append(f"Setting federales_centralization to CONTRACT_AND_DUAL_CALCULATION_PREPARATION via {dec_id}")
                 if apply_changes:
                     state["federales_centralization"] = "CONTRACT_AND_DUAL_CALCULATION_PREPARATION"
+            if state.get("federales_canonical_authority_change") != "NOT_AUTHORIZED":
+                changes.append(f"Setting federales_canonical_authority_change to NOT_AUTHORIZED via {dec_id}")
+                if apply_changes:
+                    state["federales_canonical_authority_change"] = "NOT_AUTHORIZED"
+
+        if dec_id == "DEC-20260921-011":  # Phase 2A Dual Calculation
+            if state.get("federales_centralization") != "DUAL_CALCULATION_ACTIVE":
+                changes.append(f"Setting federales_centralization to DUAL_CALCULATION_ACTIVE via {dec_id}")
+                if apply_changes:
+                    state["federales_centralization"] = "DUAL_CALCULATION_ACTIVE"
             if state.get("federales_canonical_authority_change") != "NOT_AUTHORIZED":
                 changes.append(f"Setting federales_canonical_authority_change to NOT_AUTHORIZED via {dec_id}")
                 if apply_changes:

@@ -1,0 +1,54 @@
+{
+  "artifact_id": "federales_phase_2a_mismatch_ledger",
+  "version": "1.0.0",
+  "evaluated_at": "2026-09-21T23:00:00Z",
+  "total_mismatches": 4,
+  "unexplained_mismatches": 0,
+  "documented_legacy_defects": 4,
+  "mismatches": [
+    {
+      "cik": "0001730168",
+      "ticker": "AVGO",
+      "metric": "TTM_revenue",
+      "period": "TTM",
+      "legacy_value": 27088118750.0,
+      "parquet_v2_value": null,
+      "mismatch_type": "PERIOD_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "details": "Legacy sums available quarters even if gap exists; Parquet v2 requires 4 complete, contiguous, non-overlapping quarters."
+    },
+    {
+      "cik": "0001638290",
+      "ticker": "ASML",
+      "metric": "discrete_quarter",
+      "period": "Q3",
+      "legacy_value": 7061737499.999999,
+      "parquet_v2_value": null,
+      "mismatch_type": "UNIT_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "details": "Legacy investment_os/src/metrics.py does not verify unit compatibility between YTD periods; Parquet v2 strictly invalidates period to NULL."
+    },
+    {
+      "cik": "0001638290",
+      "ticker": "ASML",
+      "metric": "TTM_revenue",
+      "period": "TTM",
+      "legacy_value": 27558000000.0,
+      "parquet_v2_value": null,
+      "mismatch_type": "UNIT_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "details": "Legacy sums mixed-currency quarters (EUR + USD); Parquet v2 rejects incompatible units to NULL."
+    },
+    {
+      "cik": "0001834584",
+      "ticker": "RIVN",
+      "metric": "TTM_revenue",
+      "period": "TTM",
+      "legacy_value": 0.0,
+      "parquet_v2_value": null,
+      "mismatch_type": "NULL_SEMANTICS_MISMATCH",
+      "classification": "LEGACY_DEFECT_CONFIRMED",
+      "details": "Legacy investment_os/src/metrics.py returns 0.0 when fewer than 4 quarters exist; Parquet v2 preserves strict NULL semantics."
+    }
+  ]
+}
