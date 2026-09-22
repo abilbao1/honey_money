@@ -1,0 +1,21 @@
+{
+  "verdict_id": "phase_2a_real_verdict",
+  "version": "1.0.0",
+  "verdict": "PHASE_2A_PASSED_INDEPENDENT_DUAL_CALCULATION",
+  "evaluated_at": "2026-09-22T16:31:50.032989+00:00",
+  "governance_ref": "DEC-20260921-012",
+  "status_summary": {
+    "DUAL_CALCULATION_INDEPENDENCE": "VERIFIED",
+    "REAL_SEC_FACTS": "VERIFIED",
+    "BASELINE_POPULATION": "VERIFIED",
+    "POINT_IN_TIME": "VERIFIED",
+    "UNEXPLAINED_MISMATCHES": 0,
+    "TTM_MATCH_RATE_PCT": 100.0,
+    "CORE_METRICS_NUMERIC_MATCH_RATE_PCT": 91.82
+  },
+  "phase_2b_readiness": {
+    "authorized_by_mandate": false,
+    "evidence_sufficient_for_review": true,
+    "status": "PHASE_2B_REQUIRES_DIRECTOR_AUTHORIZATION"
+  }
+}

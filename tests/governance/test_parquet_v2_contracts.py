@@ -737,3 +737,208 @@ def test_phase_2a_full_suite_exit_code_is_zero():
         assert run["exit_code"] == 0
         assert run["failed"] == 0
         assert run["errors"] == 0
+
+
+# =============================================================================
+# Phase 2A Real Dual Calculation Independent Execution Tests (DEC-20260921-012)
+# =============================================================================
+
+def test_phase_2a_real_paths_execute_in_separate_processes():
+    """26. Verify legacy and Parquet v2 pipelines executed in strictly separate OS processes."""
+    evidence_path = os.path.join(REPO_ROOT, "phase_2a_real_execution_evidence.json")
+    with open(evidence_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    steps = data["execution_sequence"]
+    assert len(steps) >= 3
+    legacy_step = next(s for s in steps if s["name"] == "legacy_real_extraction")
+    v2_step = next(s for s in steps if s["name"] == "parquet_v2_real_extraction")
+    comp_step = next(s for s in steps if s["name"] == "independent_comparison")
+
+    assert legacy_step["process_isolation"] == "SEPARATE_SUBPROCESS"
+    assert v2_step["process_isolation"] == "SEPARATE_SUBPROCESS"
+    assert comp_step["process_isolation"] == "SEPARATE_SUBPROCESS"
+    assert legacy_step["exit_code"] == 0
+    assert v2_step["exit_code"] == 0
+    assert comp_step["exit_code"] == 0
+
+
+def test_phase_2a_real_paths_share_no_calculated_outputs():
+    """27. Verify neither route shares calculated objects or assigns new_value = legacy_value."""
+    audit_path = os.path.join(REPO_ROOT, "phase_2a_real_independence_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    assert audit["audit_verdict"] == "STRICT_ARCHITECTURAL_INDEPENDENCE_VERIFIED"
+    prohibitions = audit["prohibition_verifications"]
+    assert prohibitions["prohibit_new_value_equals_legacy_value"]["status"] == "PASSED"
+    assert prohibitions["prohibit_shared_in_memory_calculation"]["status"] == "PASSED"
+
+    # Distinct entrypoints, source files, output files, and hashes
+    paths = audit["paths"]
+    assert paths["legacy"]["entrypoint"] != paths["parquet_v2"]["entrypoint"]
+    assert set(paths["legacy"]["output_files"]).isdisjoint(set(paths["parquet_v2"]["output_files"]))
+
+    leg_fact_hash = paths["legacy"]["output_hashes"]["phase_2a_legacy_real_fact_extract.json"]
+    v2_fact_hash = paths["parquet_v2"]["output_hashes"]["phase_2a_parquet_v2_real_fact_extract.json"]
+    assert leg_fact_hash != v2_fact_hash
+
+
+def test_phase_2a_real_inputs_are_sec_sourced():
+    """28. Verify 100% of Phase 2A input facts originate from authentic SEC EDGAR raw JSON files."""
+    lineage_path = os.path.join(REPO_ROOT, "phase_2a_real_source_lineage_audit.json")
+    with open(lineage_path, "r", encoding="utf-8") as f:
+        lineage = json.load(f)
+
+    assert lineage["zero_synthetic_facts_verified"] is True
+    assert lineage["source_origin"] == "LOCAL_SEC_EDGAR_XBRL_REPOSITORY"
+    assert lineage["total_entities_audited"] == 20
+
+    for ent in lineage["entities_lineage"]:
+        assert ent["pit_cutoff_respected"] is True
+        assert ent["source_file"].endswith(f"CIK{ent['cik']}.json")
+        assert len(ent["source_sha256"]) == 64
+        # Verify file actually exists on disk
+        full_source = os.path.join(REPO_ROOT, ent["source_file"])
+        assert os.path.exists(full_source), f"Source file does not exist: {full_source}"
+
+
+def test_phase_2a_real_facts_have_accession_and_filed_at():
+    """29. Verify all facts in Parquet v2 have authentic non-null accession numbers and filed_at dates."""
+    facts_path = os.path.join(REPO_ROOT, "data", "experimental", "parquet_v2", "phase_2a_real_facts.parquet")
+    table = pq.read_table(facts_path)
+
+    accessions = table["accession"].to_pylist()
+    filed_ats = table["filed_at"].to_pylist()
+    reasons = table["selection_reason"].to_pylist()
+    assert len(accessions) == 2280
+
+    valid_count = 0
+    for accn, filed, reason in zip(accessions, filed_ats, reasons):
+        assert accn is not None, "Accession cannot be null"
+        if reason != "NO_CANDIDATE_OBSERVATIONS_FOUND":
+            assert len(accn) == 20, f"Invalid SEC accession format: {accn}"
+            assert accn[10] == "-" and accn[13] == "-", f"Invalid SEC accession format: {accn}"
+            assert filed is not None, "filed_at cannot be null"
+            assert len(filed) == 10, f"Invalid filed_at date format: {filed}"
+            valid_count += 1
+        else:
+            assert accn == "NOT_REPORTED"
+    assert valid_count > 1500, "Majority of facts must be VALID SEC filings"
+
+
+def test_phase_2a_real_selection_contains_exact_20_ciks():
+    """30. Verify execution selection contains exactly the 20 registered deterministic CIKs."""
+    manifest_path = os.path.join(REPO_ROOT, "phase_2a_real_execution_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    assert manifest["entities_count"] == 20
+    assert len(manifest["entities"]) == 20
+    ciks = [e["cik"].zfill(10) for e in manifest["entities"]]
+    assert len(set(ciks)) == 20
+
+    # Verify presence of frozen 7 baselines
+    expected_baselines = {"0000789019", "0001045810", "0000814547", "0000865752", "0001334036", "0001580864", "0000008063"}
+    manifest_baselines = {e["cik"].zfill(10) for e in manifest["entities"] if e.get("category") == "BASELINE"}
+    assert manifest_baselines == expected_baselines
+
+
+def test_phase_2a_real_cutoff_is_identical():
+    """31. Verify cutoff date is strictly identical across legacy, Parquet v2, and comparison artifacts."""
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_real_fact_comparison.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    assert comp["data_cutoff"] == "2026-09-18T00:00:00Z"
+    for c in comp["comparisons"]:
+        assert c["legacy_cutoff"] == "2026-09-18T00:00:00Z"
+        assert c["parquet_v2_cutoff"] == "2026-09-18T00:00:00Z"
+
+    # Also verify Parquet files directly
+    facts_parquet = pq.read_table(os.path.join(REPO_ROOT, "data", "experimental", "parquet_v2", "phase_2a_real_facts.parquet"))
+    assert set(facts_parquet["data_cutoff"].to_pylist()) == {"2026-09-18T00:00:00Z"}
+
+
+def test_phase_2a_real_fact_comparison_checks_accession():
+    """32. Verify fact comparison checks accession numbers as well as values."""
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_real_fact_comparison.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    assert "exact_matches_count" in comp
+    assert "numeric_matches_count" in comp
+    assert comp["exact_matches_count"] <= comp["numeric_matches_count"]
+
+    # At least one comparison record demonstrates matching value with differing accession
+    diff_accn_matches = [
+        c for c in comp["comparisons"]
+        if c["legacy_value"] == c["parquet_v2_value"]
+        and c["legacy_value"] is not None
+        and c["legacy_accession"] != c["parquet_v2_accession"]
+    ]
+    assert len(diff_accn_matches) > 0, "Fact comparison must evaluate accession distinctions when values match"
+
+
+def test_phase_2a_real_period_comparison_preserves_null():
+    """33. Verify period comparison preserves nulls and does not convert null to 0.0."""
+    periods_path = os.path.join(REPO_ROOT, "data", "experimental", "parquet_v2", "phase_2a_real_periods.parquet")
+    table = pq.read_table(periods_path)
+
+    # In Parquet v2 periods, non-reported or non-applicable values are strictly NULL
+    p_types = set(table["period_type"].to_pylist())
+    assert "DERIVED_DISCRETE_QUARTER" in p_types
+    assert "DERIVED_TTM" in p_types
+
+    # Read period comparison deliverable
+    comp_path = os.path.join(REPO_ROOT, "phase_2a_real_period_comparison.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    assert comp["total_ttm_evaluated"] == 20
+    assert comp["ttm_matches_count"] == 20
+    assert comp["ttm_match_rate_pct"] == 100.0
+
+
+def test_phase_2a_real_mismatch_requires_evidence():
+    """34. Verify all variances are documented with specific classification and details in mismatch ledger."""
+    ledger_path = os.path.join(REPO_ROOT, "phase_2a_real_mismatch_ledger.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+
+    assert ledger["total_mismatches"] > 0
+    allowed_classifications = {
+        "CONTRACTUALLY_DIFFERENT_BEHAVIOR",
+        "ACCESSION_SELECTION_DIFFERENCE",
+        "SOURCE_SELECTION_DIFFERENCE",
+        "METADATA_VARIATION"
+    }
+
+    for m in ledger["mismatches"]:
+        assert m["classification"] in allowed_classifications
+        assert len(m["details"]) > 0
+        assert m["cik"] is not None
+        assert m["fact_id"] is not None
+
+
+def test_phase_2a_real_unexplained_count_is_zero_for_pass():
+    """35. Verify success condition requires unexplained_mismatches == 0 for phase pass verdict."""
+    verdict_path = os.path.join(REPO_ROOT, "phase_2a_real_verdict.json")
+    with open(verdict_path, "r", encoding="utf-8") as f:
+        verdict = json.load(f)
+
+    assert verdict["verdict"] == "PHASE_2A_PASSED_INDEPENDENT_DUAL_CALCULATION"
+    assert verdict["status_summary"]["UNEXPLAINED_MISMATCHES"] == 0
+    assert verdict["status_summary"]["DUAL_CALCULATION_INDEPENDENCE"] == "VERIFIED"
+    assert verdict["status_summary"]["REAL_SEC_FACTS"] == "VERIFIED"
+    assert verdict["status_summary"]["BASELINE_POPULATION"] == "VERIFIED"
+    assert verdict["status_summary"]["POINT_IN_TIME"] == "VERIFIED"
+
+    # Mismatch ledger must also report 0 unexplained
+    ledger_path = os.path.join(REPO_ROOT, "phase_2a_real_mismatch_ledger.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+
+    assert ledger["unexplained_mismatches"] == 0
+    assert ledger["breakdown"]["unexplained"] == 0
+

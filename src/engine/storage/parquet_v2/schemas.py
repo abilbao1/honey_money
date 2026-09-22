@@ -90,3 +90,23 @@ LINEAGE_SCHEMA = pa.schema([
     pa.field("created_at", pa.string(), nullable=False),
     pa.field("data_cutoff", dict_cat, nullable=False),
 ])
+
+# 5. Layer A.2: Reconstructed Periods Schema
+PERIODS_SCHEMA = pa.schema([
+    pa.field("cik", dict_id, nullable=False),
+    pa.field("canonical_ticker", dict_id, nullable=False),
+    pa.field("period_type", dict_cat, nullable=False),
+    pa.field("fact_id", dict_id, nullable=False),
+    pa.field("fiscal_year", pa.int32(), nullable=False),
+    pa.field("fiscal_period", dict_cat, nullable=False),
+    pa.field("period_start", pa.string(), nullable=True),
+    pa.field("period_end", pa.string(), nullable=False),
+    pa.field("value", pa.float64(), nullable=True),
+    pa.field("unit", dict_cat, nullable=False),
+    pa.field("status", dict_cat, nullable=False),
+    pa.field("reconstruction_method", dict_cat, nullable=False),
+    pa.field("source_accessions", pa.list_(pa.string()), nullable=False),
+    pa.field("point_in_time_eligible", pa.bool_(), nullable=False),
+    pa.field("data_cutoff", dict_cat, nullable=False),
+])
+

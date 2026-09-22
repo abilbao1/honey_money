@@ -20,6 +20,7 @@ from .schemas import (
     FEATURES_SCHEMA,
     SCORES_SCHEMA,
     LINEAGE_SCHEMA,
+    PERIODS_SCHEMA,
 )
 from .validator import ParquetV2Validator, ContractViolationError
 
@@ -65,7 +66,7 @@ class ParquetV2Writer:
         ParquetV2Validator.validate_table(
             table,
             FACTS_SCHEMA,
-            primary_key=["cik", "fact_id", "fiscal_period", "data_cutoff", "accession"],
+            primary_key=["cik", "fact_id", "fiscal_year", "fiscal_period", "data_cutoff", "accession"],
             table_name="company_facts"
         )
         sorted_table = self._sort_table(
@@ -172,6 +173,41 @@ class ParquetV2Writer:
                 ("cik", "ascending"),
                 ("data_cutoff", "ascending"),
                 ("calculation_id", "ascending")
+            ]
+        )
+        return self._write_parquet(
+            sorted_table,
+            filename,
+            compression=compression,
+            compression_level=compression_level,
+            row_group_size=row_group_size
+        )
+
+    def write_periods(
+        self,
+        table_or_records: Any,
+        filename: str = "company_periods.parquet",
+        compression: str = "zstd",
+        compression_level: int = 3,
+        row_group_size: int = 50000,
+    ) -> str:
+        """Writes reconstructed periods table."""
+        table = self._ensure_table(table_or_records, PERIODS_SCHEMA)
+        ParquetV2Validator.validate_table(
+            table,
+            PERIODS_SCHEMA,
+            primary_key=["cik", "period_type", "fact_id", "fiscal_year", "fiscal_period", "period_end", "data_cutoff"],
+            table_name="company_periods"
+        )
+        sorted_table = self._sort_table(
+            table,
+            sort_keys=[
+                ("cik", "ascending"),
+                ("data_cutoff", "ascending"),
+                ("period_type", "ascending"),
+                ("fact_id", "ascending"),
+                ("fiscal_year", "ascending"),
+                ("fiscal_period", "ascending")
             ]
         )
         return self._write_parquet(

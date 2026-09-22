@@ -116,6 +116,12 @@
     "federales_phase_2a": {
       "type": "string"
     },
+    "federales_phase_2a_recovery": {
+      "type": "string"
+    },
+    "federales_phase_2b": {
+      "type": "string"
+    },
     "parquet_v2_consumers": {
       "type": "string"
     },

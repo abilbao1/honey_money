@@ -10,6 +10,7 @@ from .schemas import (
     FEATURES_SCHEMA,
     SCORES_SCHEMA,
     LINEAGE_SCHEMA,
+    PERIODS_SCHEMA,
 )
 from .writer import ParquetV2Writer
 from .reader import ParquetV2Reader
@@ -21,6 +22,7 @@ __all__ = [
     "FEATURES_SCHEMA",
     "SCORES_SCHEMA",
     "LINEAGE_SCHEMA",
+    "PERIODS_SCHEMA",
     "ParquetV2Writer",
     "ParquetV2Reader",
     "ParquetV2Validator",

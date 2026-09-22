@@ -1,0 +1,228 @@
+{
+  "manifest_id": "phase_2a_real_execution_manifest",
+  "version": "1.0.0",
+  "generated_at": "2026-09-22T16:31:50.032989+00:00",
+  "governance_ref": "DEC-20260921-012",
+  "execution_type": "REAL_SEC_FACTS_INDEPENDENT_DUAL_CALCULATION",
+  "data_cutoff": "2026-09-18T00:00:00Z",
+  "entities_count": 20,
+  "entities": [
+    {
+      "cik": "0000789019",
+      "ticker": "MSFT",
+      "legal_name": "MICROSOFT CORP",
+      "archetype": "COMPOUNDER",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000789019-24-000067"
+    },
+    {
+      "cik": "0001045810",
+      "ticker": "NVDA",
+      "legal_name": "NVIDIA CORP",
+      "archetype": "HYPER_GROWTH_COMPOUNDER",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001045810-24-000029"
+    },
+    {
+      "cik": "0000814547",
+      "ticker": "FICO",
+      "legal_name": "FAIR ISAAC CORP",
+      "archetype": "SINGLE_STEP_REPORTING_MODEL",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000814547-23-000078"
+    },
+    {
+      "cik": "0000865752",
+      "ticker": "MNST",
+      "legal_name": "Monster Beverage Corp",
+      "archetype": "ASSET_LIGHT_COMPOUNDER",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000865752-24-000017"
+    },
+    {
+      "cik": "0001334036",
+      "ticker": "CROX",
+      "legal_name": "Crocs, Inc.",
+      "archetype": "CYCLICAL_CONSUMER_DISCRETIONARY",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001334036-24-000015"
+    },
+    {
+      "cik": "0001580864",
+      "ticker": "VRM",
+      "legal_name": "Vroom, Inc.",
+      "archetype": "Loss-making issuer with same-CIK excluded warrant",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001580864-24-000012"
+    },
+    {
+      "cik": "0000008063",
+      "ticker": "ATRO",
+      "legal_name": "ASTRONICS CORP",
+      "archetype": "Working capital distortion / multiple share classes",
+      "category": "BASELINE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000008063-24-000010"
+    },
+    {
+      "cik": "0001652044",
+      "ticker": "GOOGL",
+      "legal_name": "Alphabet Inc.",
+      "archetype": "CALENDAR_YEAR_FILER",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001652044-24-000022"
+    },
+    {
+      "cik": "0000320193",
+      "ticker": "AAPL",
+      "legal_name": "Apple Inc.",
+      "archetype": "NON_CALENDAR_FISCAL_YEAR",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000320193-23-000106"
+    },
+    {
+      "cik": "0001018724",
+      "ticker": "AMZN",
+      "legal_name": "AMAZON COM INC",
+      "archetype": "RESTATEMENT_HANDLING",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001018724-24-000008"
+    },
+    {
+      "cik": "0001065280",
+      "ticker": "NFLX",
+      "legal_name": "NETFLIX INC",
+      "archetype": "AMENDED_FILING_PREVENT_OVERWRITE",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K/A",
+      "expected_periods": 5,
+      "accession": "0001065280-24-000006"
+    },
+    {
+      "cik": "0001730168",
+      "ticker": "AVGO",
+      "legal_name": "Broadcom Inc.",
+      "archetype": "MISSING_QUARTER_GAP_HANDLING",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001730168-23-000081"
+    },
+    {
+      "cik": "0000063908",
+      "ticker": "MCD",
+      "legal_name": "MCDONALDS CORP",
+      "archetype": "YTD_ONLY_DISCLOSURE_DEDUCTION",
+      "category": "EDGE_CASE",
+      "primary_form": "10-Q",
+      "expected_periods": 5,
+      "accession": "0000063908-24-000035"
+    },
+    {
+      "cik": "0001638290",
+      "ticker": "ASML",
+      "legal_name": "ASML HOLDING NV",
+      "archetype": "UNIT_VARIATION_FOREIGN_CURRENCY",
+      "category": "EDGE_CASE",
+      "primary_form": "20-F",
+      "expected_periods": 5,
+      "accession": "0001638290-24-000011"
+    },
+    {
+      "cik": "0001467858",
+      "ticker": "GM",
+      "legal_name": "General Motors Co",
+      "archetype": "TAXONOMY_TAG_VARIATION",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0001467858-24-000014"
+    },
+    {
+      "cik": "0000018230",
+      "ticker": "CAT",
+      "legal_name": "CATERPILLAR INC",
+      "archetype": "ACQUISITION_DISTORTION",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000018230-24-000010"
+    },
+    {
+      "cik": "0000040545",
+      "ticker": "GE",
+      "legal_name": "GENERAL ELECTRIC CO",
+      "archetype": "DISCONTINUED_OPERATIONS_SEPARATION",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000040545-24-000017"
+    },
+    {
+      "cik": "0001564708",
+      "ticker": "SHOP",
+      "legal_name": "Shopify Inc.",
+      "archetype": "FOREIGN_ISSUER_US_FILING",
+      "category": "EDGE_CASE",
+      "primary_form": "40-F",
+      "expected_periods": 5,
+      "accession": "0001564708-24-000021"
+    },
+    {
+      "cik": "0001834584",
+      "ticker": "RIVN",
+      "legal_name": "Rivian Automotive, Inc.",
+      "archetype": "SHORT_HISTORY_INSUFFICIENT_PERIODS",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 2,
+      "accession": "0001834584-24-000015"
+    },
+    {
+      "cik": "0000021344",
+      "ticker": "KO",
+      "legal_name": "COCA COLA CO",
+      "archetype": "MULTIPLE_CANDIDATE_FACTS_DEDUPLICATION",
+      "category": "EDGE_CASE",
+      "primary_form": "10-K",
+      "expected_periods": 5,
+      "accession": "0000021344-24-000009"
+    }
+  ],
+  "deliverables": [
+    "phase_2a_real_execution_manifest.json",
+    "phase_2a_legacy_real_fact_extract.json",
+    "phase_2a_legacy_real_period_extract.json",
+    "data/experimental/parquet_v2/phase_2a_real_facts.parquet",
+    "data/experimental/parquet_v2/phase_2a_real_periods.parquet",
+    "phase_2a_parquet_v2_real_fact_extract.json",
+    "phase_2a_parquet_v2_real_period_extract.json",
+    "phase_2a_real_fact_comparison.json",
+    "phase_2a_real_period_comparison.json",
+    "phase_2a_real_mismatch_ledger.json",
+    "phase_2a_real_independence_audit.json",
+    "phase_2a_real_source_lineage_audit.json",
+    "phase_2a_real_execution_evidence.json",
+    "phase_2a_real_verdict.json",
+    "phase_2a_real_report.md"
+  ]
+}
