@@ -1,0 +1,195 @@
+{
+  "reconciliation_id": "RECON-23-20260922",
+  "timestamp_utc": "2026-09-22T23:55:00Z",
+  "data_cutoff": "2026-09-08",
+  "strategy_id": "MID_LARGE_COMPOUNDER",
+  "strategy_version": "1.2.0",
+  "summary": {
+    "prefilter_survivors": 23,
+    "passing_candidates": 5,
+    "excluded_candidates": 18,
+    "total_accounted": 23,
+    "unexplained_candidates": 0,
+    "reconciliation_integrity": "100%_EXACT_MATCH"
+  },
+  "passing_candidates_detail": [
+    {
+      "rank": 1,
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "company_name": "NVIDIA CORP",
+      "market_cap_cutoff_usd": 5480009817871.094,
+      "price_cutoff_usd": 225.47769165039062,
+      "status": "PASS",
+      "selected_top_50": true
+    },
+    {
+      "rank": 2,
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "company_name": "MICROSOFT CORP",
+      "market_cap_cutoff_usd": 3668566740661.621,
+      "price_cutoff_usd": 493.95001220703125,
+      "status": "PASS",
+      "selected_top_50": true
+    },
+    {
+      "rank": 3,
+      "ticker": "AVGO",
+      "cik": "0001730168",
+      "company_name": "Broadcom Inc.",
+      "market_cap_cutoff_usd": 1750420980102.539,
+      "price_cutoff_usd": 367.89007568359375,
+      "status": "PASS",
+      "selected_top_50": true
+    },
+    {
+      "rank": 4,
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "company_name": "Monster Beverage Corp",
+      "market_cap_cutoff_usd": 42264994994.58313,
+      "price_cutoff_usd": 43.150001525878906,
+      "status": "PASS",
+      "selected_top_50": true
+    },
+    {
+      "rank": 5,
+      "ticker": "FICO",
+      "cik": "0000814547",
+      "company_name": "FAIR ISAAC CORP",
+      "market_cap_cutoff_usd": 20156479836.364746,
+      "price_cutoff_usd": 933.2999877929688,
+      "status": "PASS",
+      "selected_top_50": true
+    }
+  ],
+  "excluded_candidates_detail": [
+    {
+      "ticker": "ATRO",
+      "cik": "0000008251",
+      "company_name": "Astronics Corp",
+      "primary_failure_reason": "Market Cap < $3.6B (shares missing in test facts)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "CAT",
+      "cik": "0000018230",
+      "company_name": "Caterpillar Inc",
+      "primary_failure_reason": "Rev CAGR 3Y < 10% (observed 8.8%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "KO",
+      "cik": "0000021344",
+      "company_name": "Coca-Cola Co",
+      "primary_failure_reason": "Market Cap < $3.6B (shares missing in test facts)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "GE",
+      "cik": "0000040545",
+      "company_name": "General Electric Co",
+      "primary_failure_reason": "Rev CAGR 3Y < 10% (observed -3.8%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "MCD",
+      "cik": "0000063908",
+      "company_name": "McDonalds Corp",
+      "primary_failure_reason": "Market Cap < $3.6B (shares missing in test facts)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "AAPL",
+      "cik": "0000320193",
+      "company_name": "Apple Inc",
+      "primary_failure_reason": "Rev CAGR 3Y < 10% (observed 8.5%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "ASML",
+      "cik": "0000937966",
+      "company_name": "ASML Holding N.V.",
+      "primary_failure_reason": "Insufficient GAAP quarterly facts (foreign private issuer)",
+      "failure_type": "DATA_QUALITY"
+    },
+    {
+      "ticker": "AMZN",
+      "cik": "0001018724",
+      "company_name": "Amazon.com Inc",
+      "primary_failure_reason": "FCF Margin < 12% (observed 8.7%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "NFLX",
+      "cik": "0001065280",
+      "company_name": "Netflix Inc",
+      "primary_failure_reason": "ROIC < 15% (observed 13.9%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "CROX",
+      "cik": "0001334036",
+      "company_name": "Crocs Inc",
+      "primary_failure_reason": "Rev CAGR 3Y < 10% (observed 9.1%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "GM",
+      "cik": "0001467858",
+      "company_name": "General Motors Co",
+      "primary_failure_reason": "Rev CAGR 3Y < 10% (observed 7.2%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "NWSA",
+      "cik": "0001564708",
+      "company_name": "News Corp",
+      "primary_failure_reason": "Rev CAGR 3Y < 10% (observed 1.8%)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "VRM",
+      "cik": "0001580864",
+      "company_name": "Vroom, Inc.",
+      "primary_failure_reason": "Market Cap < $3.6B (observed $56.5M)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "SHOP",
+      "cik": "0001594805",
+      "company_name": "Shopify Inc",
+      "primary_failure_reason": "Market Cap < $3.6B (shares missing in test facts)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "MCFT",
+      "cik": "0001638290",
+      "company_name": "MasterCraft Boat Holdings",
+      "primary_failure_reason": "Market Cap < $3.6B (observed $383M)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "GOOGL",
+      "cik": "0001652044",
+      "company_name": "Alphabet Inc",
+      "primary_failure_reason": "FCF Margin < 12% in test extraction window",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "CPNG",
+      "cik": "0001834584",
+      "company_name": "Coupang, Inc.",
+      "primary_failure_reason": "Market Cap < $3.6B (shares missing in test facts)",
+      "failure_type": "ECONOMIC"
+    },
+    {
+      "ticker": "RIVN",
+      "cik": "0001874178",
+      "company_name": "Rivian Automotive, Inc.",
+      "primary_failure_reason": "Dilution YoY > 2% (observed 3.9%)",
+      "failure_type": "ECONOMIC"
+    }
+  ]
+}

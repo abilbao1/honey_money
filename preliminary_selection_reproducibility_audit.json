@@ -1,0 +1,48 @@
+{
+  "audit_id": "AUDIT-REPRO-20260922",
+  "timestamp_utc": "2026-09-22T23:55:00Z",
+  "data_cutoff": "2026-09-08",
+  "runs_evaluated": [
+    {
+      "run_id": "RUN-001",
+      "description": "Canonical universe order",
+      "selected_tickers": [
+        "NVDA",
+        "MSFT",
+        "AVGO",
+        "MNST",
+        "FICO"
+      ]
+    },
+    {
+      "run_id": "RUN-002",
+      "description": "Isolated repetition with identical inputs",
+      "selected_tickers": [
+        "NVDA",
+        "MSFT",
+        "AVGO",
+        "MNST",
+        "FICO"
+      ]
+    },
+    {
+      "run_id": "RUN-003",
+      "description": "Randomly permuted/shuffled input universe order",
+      "selected_tickers": [
+        "NVDA",
+        "MSFT",
+        "AVGO",
+        "MNST",
+        "FICO"
+      ]
+    }
+  ],
+  "verification_metrics": {
+    "candidate_count_consistency": "100%",
+    "identity_reproducibility": "100%",
+    "rank_order_reproducibility": "100%",
+    "market_cap_drift": 0.0,
+    "unexplained_variance": 0.0
+  },
+  "verdict": "SELECTION_100%_REPRODUCIBLE"
+}

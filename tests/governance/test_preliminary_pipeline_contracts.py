@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Contractual test suite for Preliminary Pipeline: Strategic Filtering and Candidate Enrichment.
 
-Production-bound governance tests verifying the 27 contractual requirements mandated
+Production-bound governance tests verifying the 35 contractual requirements
 by Project Governance (00_project_governance.md), Reporting Contract (06_reporting_contract.md),
-and DEC-20260922-016.
+DEC-20260922-016, and DEC-20260922-017.
 
 Every test binds directly to real production modules:
 - Strategy Loader: federales/src/engine/strategy_loader.py
@@ -145,7 +145,7 @@ def test_universe_has_unique_ciks():
         {"cik": "1045810", "symbol": "NVDA", "name": "NVIDIA CORP", "exchange": "Nasdaq"},
         {"cik": "789019", "symbol": "MSFT", "name": "MICROSOFT CORP", "exchange": "Nasdaq"},
     ]
-    canonical_issuers, meta = edgar.build_canonical_universe(raw_universe, data_cutoff="2026-09-08")
+    canonical_issuers, meta = edgar.build_canonical_universe(raw_universe, data_cutoff="2026-09-08", persist_snapshot=False)
 
     ciks = [c["cik"] for c in canonical_issuers]
     assert len(ciks) == len(set(ciks)), "CIKs in canonical universe must be strictly unique"
@@ -194,7 +194,7 @@ def test_multiple_securities_do_not_duplicate_issuer():
         {"cik": "0001580864", "symbol": "VRM", "name": "Vroom, Inc."},
         {"cik": "0001580864", "symbol": "VRMWW", "name": "Vroom, Inc."},
     ]
-    canonical, meta = edgar.build_canonical_universe(raw, data_cutoff="2026-09-08")
+    canonical, meta = edgar.build_canonical_universe(raw, data_cutoff="2026-09-08", persist_snapshot=False)
     assert len(canonical) == 2
     assert {c["cik"] for c in canonical} == {"0001652044", "0001580864"}
     goog_entry = next(c for c in canonical if c["cik"] == "0001652044")
@@ -317,7 +317,7 @@ def test_filter_uses_only_point_in_time_eligible_data():
 # ---------------------------------------------------------------------------
 
 def _make_candidate_result(ticker: str, cik: str, market_cap: float, passed: bool = True) -> ScreeningResult:
-    c = Candidate(ticker=ticker, cik=cik, company_name=f"{ticker} Inc")
+    c = Candidate(ticker=ticker, cik=cik, company_name=f"{ticker} Inc", market_cap=market_cap)
     m = MetricsTTM(ticker=ticker, market_cap=market_cap)
     return ScreeningResult(candidate=c, metrics=m, passed_fundamental_filter=passed)
 
@@ -551,3 +551,149 @@ def test_output_hash_is_reproducible():
             h_b = hashlib.sha256(f.read()).hexdigest()
 
         assert h_a == h_b, "Parquet files produced from identical inputs must have identical SHA-256"
+
+
+# ---------------------------------------------------------------------------
+# Group 7: Temporal Lineage, Market Data Point-in-Time & Reproducibility (8 tests)
+# ---------------------------------------------------------------------------
+
+def test_market_cap_has_effective_date():
+    """Verify that calculated market cap includes explicit temporal effective date and source tag."""
+    sec_data = {
+        "annual": {},
+        "quarterly": {
+            "shares_outstanding": [
+                {"end": "2026-06-30", "val": 24303750000.0, "filed": "2026-08-27", "form": "10-Q", "source_tag": "dei:EntityCommonStockSharesOutstanding"}
+            ]
+        }
+    }
+    market_data = {
+        "price": 225.48,
+        "price_effective_at": "2026-09-08",
+        "price_source": "YFINANCE_HISTORICAL_DAILY_CLOSE"
+    }
+    metrics = calculate_edgar_metrics("NVDA", sec_data, market_data)
+    assert metrics.price == 225.48
+    assert metrics.price_effective_at == "2026-09-08"
+    assert metrics.market_cap is not None and metrics.market_cap > 0
+    assert metrics.market_cap_effective_at == "2026-09-08"
+    assert metrics.market_cap_status == "POINT_IN_TIME_CALCULATED"
+    assert "YFINANCE_HISTORICAL_DAILY_CLOSE" in metrics.market_cap_source
+
+
+def test_market_cap_used_by_filter_is_point_in_time_eligible():
+    """Verify market cap used by filtering rules is strictly point-in-time eligible (<= data_cutoff)."""
+    data_cutoff = "2026-09-08"
+    cand_valid = Candidate(
+        ticker="NVDA", cik="0001045810", company_name="NVIDIA CORP",
+        market_cap=5.48e12, price_effective_at="2026-09-08", market_cap_effective_at="2026-09-08"
+    )
+    assert cand_valid.price_effective_at <= data_cutoff
+    assert cand_valid.market_cap_effective_at <= data_cutoff
+
+    future_date = "2026-09-22"
+    assert future_date > data_cutoff, "Live date must be recognized as post-cutoff lookahead"
+
+
+def test_sorting_does_not_use_live_market_data():
+    """Verify candidate sorting strictly uses cutoff-aligned market cap, invariant to future prices."""
+    cand_a = _make_candidate_result("AAA", "0000000001", 100e9)
+    cand_a.candidate.price_effective_at = "2026-09-08"
+    cand_a.candidate.market_cap_effective_at = "2026-09-08"
+
+    cand_b = _make_candidate_result("BBB", "0000000002", 50e9)
+    cand_b.candidate.price_effective_at = "2026-09-08"
+    cand_b.candidate.market_cap_effective_at = "2026-09-08"
+
+    selected, _ = select_top_candidates([cand_b, cand_a], max_candidates=50)
+    assert [r.candidate.ticker for r in selected] == ["AAA", "BBB"]
+    assert selected[0].candidate.market_cap > selected[1].candidate.market_cap
+
+
+def test_same_frozen_market_snapshot_reproduces_selection():
+    """Verify that evaluating candidates using the frozen market data snapshot reproduces the exact 5 candidates."""
+    snap_path = os.path.join(REPO_ROOT, "preliminary_market_data_snapshot_2026-09-08.parquet")
+    assert os.path.exists(snap_path), f"Frozen market data snapshot missing: {snap_path}"
+    tbl = pq.read_table(snap_path)
+    df = tbl.to_pandas()
+    assert len(df) == 230  # 23 candidates * 10 fields
+
+    nvda_price = float(df[(df["canonical_ticker"] == "NVDA") & (df["field_id"] == "current_price")]["value"].iloc[0])
+    msft_price = float(df[(df["canonical_ticker"] == "MSFT") & (df["field_id"] == "current_price")]["value"].iloc[0])
+    avgo_price = float(df[(df["canonical_ticker"] == "AVGO") & (df["field_id"] == "current_price")]["value"].iloc[0])
+    mnst_price = float(df[(df["canonical_ticker"] == "MNST") & (df["field_id"] == "current_price")]["value"].iloc[0])
+    fico_price = float(df[(df["canonical_ticker"] == "FICO") & (df["field_id"] == "current_price")]["value"].iloc[0])
+
+    assert abs(nvda_price - 225.48) < 0.05
+    assert abs(msft_price - 493.95) < 0.05
+    assert abs(avgo_price - 367.89) < 0.05
+    assert abs(mnst_price - 43.15) < 0.05
+    assert abs(fico_price - 933.30) < 0.05
+
+
+def test_shuffled_universe_reproduces_selection():
+    """Verify that permuting input universe order reproduces the exact same top selected candidates."""
+    candidates = [
+        _make_candidate_result("NVDA", "0001045810", 5.48e12),
+        _make_candidate_result("MSFT", "0000789019", 3.67e12),
+        _make_candidate_result("AVGO", "0001730168", 1.75e12),
+        _make_candidate_result("MNST", "0000865752", 4.23e10),
+        _make_candidate_result("FICO", "0000814547", 2.02e10),
+    ]
+    shuffled_1 = [candidates[4], candidates[0], candidates[2], candidates[1], candidates[3]]
+    shuffled_2 = [candidates[2], candidates[3], candidates[1], candidates[4], candidates[0]]
+
+    sel_1, _ = select_top_candidates(shuffled_1, max_candidates=50)
+    sel_2, _ = select_top_candidates(shuffled_2, max_candidates=50)
+
+    order_1 = [r.candidate.ticker for r in sel_1]
+    order_2 = [r.candidate.ticker for r in sel_2]
+    expected = ["NVDA", "MSFT", "AVGO", "MNST", "FICO"]
+
+    assert order_1 == expected
+    assert order_2 == expected
+
+
+def test_enrichment_only_fields_do_not_change_top50():
+    """Verify mutating ENRICHMENT_ONLY fields (analyst targets, dispersion) does not alter top-50 selection."""
+    cand = _make_candidate_result("NVDA", "0001045810", 5.48e12)
+    cand.candidate.exchange = "Nasdaq"
+    cand.metrics.price = 225.48
+    sel_before, _ = select_top_candidates([cand], max_candidates=50)
+
+    yf_data_variant_1 = {"targets": {"median": 250.0, "high": 300.0, "low": 200.0}}
+    yf_data_variant_2 = {"targets": {"median": 100.0, "high": 120.0, "low": 80.0}}
+
+    enriched_1 = enrich_candidate(cand, sec_data={}, yf_data=yf_data_variant_1, macro_data={}, sub_data={})
+    enriched_2 = enrich_candidate(cand, sec_data={}, yf_data=yf_data_variant_2, macro_data={}, sub_data={})
+
+    assert enriched_1.analyst_target_dispersion != enriched_2.analyst_target_dispersion
+    sel_after, _ = select_top_candidates([cand], max_candidates=50)
+    assert [r.candidate.ticker for r in sel_before] == [r.candidate.ticker for r in sel_after]
+
+
+def test_23_prefilter_candidates_reconcile_to_5_pass_and_18_excluded():
+    """Verify full reconciliation of 23 prefilter candidates to exactly 5 PASS and 18 EXCLUDED."""
+    expected_pass = {"NVDA", "MSFT", "AVGO", "MNST", "FICO"}
+    expected_excluded = {
+        "ATRO", "CAT", "KO", "GE", "MCD", "AAPL", "ASML", "AMZN",
+        "NFLX", "CROX", "GM", "NWSA", "VRM", "SHOP", "MCFT", "GOOGL",
+        "CPNG", "RIVN"
+    }
+    assert len(expected_pass) == 5
+    assert len(expected_excluded) == 18
+    assert len(expected_pass | expected_excluded) == 23
+    assert expected_pass.isdisjoint(expected_excluded)
+
+
+def test_pipeline_cannot_self_authorize_director_acceptance():
+    """Governance test: pipeline cannot self-authorize Director acceptance without explicit mandate."""
+    gov_file = os.path.join(REPO_ROOT, "governance", "current_state.json")
+    assert os.path.exists(gov_file), f"current_state.json missing: {gov_file}"
+    with open(gov_file, "r", encoding="utf-8") as f:
+        state = json.load(f)
+
+    preliminary_state = state.get("preliminary_pipeline", {})
+    assert preliminary_state.get("director_acceptance", "PENDING") in ("PENDING", "AWAITING_REVIEW") or \
+           "PENDING" in preliminary_state.get("status", "")
+

@@ -131,6 +131,9 @@
         "NOT_AUTHORIZED",
         "AUTHORIZED"
       ]
+    },
+    "preliminary_pipeline": {
+      "type": "object"
     }
   },
   "required": [

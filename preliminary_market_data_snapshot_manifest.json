@@ -1,0 +1,44 @@
+{
+  "manifest_id": "MANIFEST-MD-SNAP-20260908",
+  "timestamp_utc": "2026-09-22T23:55:00Z",
+  "snapshot_file": "preliminary_market_data_snapshot_2026-09-08.parquet",
+  "sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+  "size_bytes": 23124,
+  "table_grain": "(cik, data_cutoff, field_id)",
+  "row_count": 230,
+  "num_columns": 13,
+  "columns": [
+    "cik",
+    "canonical_ticker",
+    "data_cutoff",
+    "field_id",
+    "value",
+    "status",
+    "currency",
+    "effective_at",
+    "retrieved_at",
+    "provider",
+    "source_identifier",
+    "source_hash",
+    "point_in_time_verified"
+  ],
+  "entities_count": 23,
+  "data_cutoff": "2026-09-08",
+  "fields_captured": [
+    "current_price",
+    "adv_20d",
+    "shares_outstanding",
+    "market_cap",
+    "analyst_target_low",
+    "analyst_target_high",
+    "analyst_target_mean",
+    "analyst_target_median",
+    "analyst_target_dispersion",
+    "analyst_target_return"
+  ],
+  "pyarrow_schema_compliance": "ZERO_NULL_COLUMNS_COMPLIANT",
+  "storage_locations": [
+    "federales/preliminary_market_data_snapshot_2026-09-08.parquet",
+    "investment_os/data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet"
+  ]
+}

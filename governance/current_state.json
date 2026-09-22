@@ -31,14 +31,18 @@
     "fast_retrospective_audit": false
   },
   "preliminary_pipeline": {
-    "status": "REMEDIATION_ACCEPTED",
-    "verdict": "PRELIMINARY_PIPELINE_REMEDIATION_ACCEPTED",
-    "mandate": "DEC-20260922-016",
-    "tests_status": "27_OF_27_PASSED",
-    "findings_closed": 11,
+    "status": "REMEDIATION_COMPLETED_PENDING_MARKET_DATA_AUDIT",
+    "technical_remediation": "COMPLETED",
+    "director_acceptance": "PENDING",
+    "verdict": "PRELIMINARY_PIPELINE_REMEDIATION_PASSED_WITH_CURRENT_ENRICHMENT_LIMITATIONS",
+    "mandate": "DEC-20260922-017",
+    "tests_status": "35_OF_35_PASSED",
+    "findings_closed": 12,
     "strategy_contract": "DECLARATIVE_JSON_DECOUPLED",
     "universe_grain": "ONE_ROW_PER_CIK_ISSUER",
-    "parquet_contract": "ZERO_NULL_COLUMNS_COMPLIANT"
+    "parquet_contract": "ZERO_NULL_COLUMNS_COMPLIANT",
+    "market_data_point_in_time": "ENFORCED",
+    "market_data_snapshot_frozen": true
   },
   "federales_centralization": "DUAL_CALCULATION_ACTIVE",
   "federales_phase_2a": "CLOSURE_SUSPENDED_REPORT_SOURCE_CONTAMINATION",
