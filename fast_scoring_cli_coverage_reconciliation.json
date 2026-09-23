@@ -1,0 +1,1044 @@
+{
+  "artifact_id": "fast_scoring_cli_coverage_reconciliation",
+  "contract_version": "1.0.0",
+  "governance_mandate": "DEC-20260923-020",
+  "generated_at_utc": "2026-09-23T20:15:00Z",
+  "taxonomy_definition": {
+    "coverage_tier": "Canonical FAST values: HIGH (>= 0.85) | LIMITED (0.70 - 0.85) | INSUFFICIENT (< 0.70) | BLOCKED",
+    "internal_coverage_band": "Internal bands: T_HIGH (>= 0.85) | T_MEDIUM (0.70 - 0.85) | T_LOW (< 0.70)",
+    "activation_eligible_coverage": "Strictly validated coverage + authorized provisional coverage (authorized provisional == 0.0)"
+  },
+  "entities": {
+    "NVDA": {
+      "cik": "0001045810",
+      "canonical_ticker": "NVDA",
+      "legal_entity_name": "NVIDIA CORP",
+      "validated_coverage": 0.7775,
+      "provisional_coverage": 0.185,
+      "total_coverage": 0.9625,
+      "missing_coverage": 0.0375,
+      "activation_eligible_coverage": 0.7775,
+      "coverage_tier": "LIMITED",
+      "internal_coverage_band": "T_MEDIUM",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "coverage_reconciliation_sum": 1.0,
+      "reconciliation_residual": 0.0,
+      "is_reconciled": true,
+      "components": {
+        "operating_roic_curve_c": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "raw_score_0_10_c2": 8.8,
+            "median_roic": 8.35
+          },
+          "input_status": "AVAILABLE_SHADOW_CURVE_C2",
+          "score_0_100": 88.0,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "working_capital_adjusted_cash_conversion": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 0.8287334708237293,
+          "input_status": "AVAILABLE",
+          "score_0_100": 62.87,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "leverage_and_interest_capacity": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "interest_coverage": 503.42471042471044,
+            "net_debt_to_operating_income": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "liquidity_and_balance_resilience": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 3.905263812455306,
+          "input_status": "AVAILABLE",
+          "score_0_100": 80.95,
+          "overall_weight": 0.045,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "net_dilution_and_sbc": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "diluted_share_cagr": 0.766851264606832,
+            "sbc_to_revenue": 0.029573303448211987,
+            "split_adjusted": false,
+            "raw_reported_shares": null,
+            "split_adjustment_factor": null,
+            "adjusted_shares": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 0.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "revenue_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.6860072908947472,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_profit_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.7246534793790376,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "cash_conversion_of_growth": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": {
+            "incremental_cash_conversion": 0.49522811918063314,
+            "incremental_fcf_conversion": 0.46842728965633995,
+            "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 84.52,
+          "overall_weight": 0.05,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "positive_revenue_growth_ratio": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": null,
+          "input_status": "MISSING",
+          "score_0_100": null,
+          "overall_weight": 0.0375,
+          "coverage_status": "ComponentStatusEnum.INSUFFICIENT_DATA",
+          "is_provisional": false
+        },
+        "operating_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.6038168363141272,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.1,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.7106808435754708,
+          "input_status": "AVAILABLE",
+          "score_0_100": 91.07,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin_stability": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 1.031067588681363,
+          "input_status": "AVAILABLE",
+          "score_0_100": 0.0,
+          "overall_weight": 0.0625,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "accounting_and_disclosure_integrity": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "audit_opinion": "UNQUALIFIED_CLEAN",
+            "icfr_status": "EFFECTIVE_CLEAN",
+            "auditor": "Independent Registered Public Accounting Firm",
+            "restatement": false,
+            "going_concern": false,
+            "material_weakness": false,
+            "late_filing": false
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "observed_revenue_drawdown_resilience": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": 0.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_loss_frequency": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "operating_loss_periods": 0,
+            "total_periods": 5,
+            "loss_frequency": 0.0
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "balance_sheet_stress": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "stress_event_count": 0,
+            "stress_details": []
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "customer_or_channel_concentration": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "concentration_status": "RULE_BASED_UNVALIDATED",
+            "disclosure_summary": "Standard commercial disclosures."
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 75.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        }
+      }
+    },
+    "MSFT": {
+      "cik": "0000789019",
+      "canonical_ticker": "MSFT",
+      "legal_entity_name": "MICROSOFT CORP",
+      "validated_coverage": 0.815,
+      "provisional_coverage": 0.185,
+      "total_coverage": 1.0,
+      "missing_coverage": 0.0,
+      "activation_eligible_coverage": 0.815,
+      "coverage_tier": "LIMITED",
+      "internal_coverage_band": "T_MEDIUM",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "coverage_reconciliation_sum": 1.0,
+      "reconciliation_residual": 0.0,
+      "is_reconciled": true,
+      "components": {
+        "operating_roic_curve_c": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "raw_score_0_10_c2": 8.43,
+            "median_roic": 8.07
+          },
+          "input_status": "AVAILABLE_SHADOW_CURVE_C2",
+          "score_0_100": 84.3,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "working_capital_adjusted_cash_conversion": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 1.0208424018116269,
+          "input_status": "AVAILABLE",
+          "score_0_100": 81.56,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "leverage_and_interest_capacity": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "interest_coverage": 50.880694854146185,
+            "net_debt_to_operating_income": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "liquidity_and_balance_resilience": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 1.2303272619576484,
+          "input_status": "AVAILABLE",
+          "score_0_100": 73.43,
+          "overall_weight": 0.045,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "net_dilution_and_sbc": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "diluted_share_cagr": -0.004108752834855678,
+            "sbc_to_revenue": 0.0373825861336371,
+            "split_adjusted": false,
+            "raw_reported_shares": null,
+            "split_adjustment_factor": null,
+            "adjusted_shares": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 87.05,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "revenue_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.1457372115117812,
+          "input_status": "AVAILABLE",
+          "score_0_100": 93.72,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_profit_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.14245433766525206,
+          "input_status": "AVAILABLE",
+          "score_0_100": 92.74,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "cash_conversion_of_growth": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": {
+            "incremental_cash_conversion": 0.6485151235717644,
+            "incremental_fcf_conversion": 0.06637516717455161,
+            "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 92.43,
+          "overall_weight": 0.05,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "positive_revenue_growth_ratio": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 1.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0375,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.4678081840892722,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.1,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.6794409337058032,
+          "input_status": "AVAILABLE",
+          "score_0_100": 87.94,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin_stability": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.3006485524616209,
+          "input_status": "AVAILABLE",
+          "score_0_100": 64.94,
+          "overall_weight": 0.0625,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "accounting_and_disclosure_integrity": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "audit_opinion": "UNQUALIFIED_CLEAN",
+            "icfr_status": "EFFECTIVE_CLEAN",
+            "auditor": "Deloitte & Touche LLP",
+            "restatement": false,
+            "going_concern": false,
+            "material_weakness": false,
+            "late_filing": false
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "observed_revenue_drawdown_resilience": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": 0.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_loss_frequency": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "operating_loss_periods": 0,
+            "total_periods": 6,
+            "loss_frequency": 0.0
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "balance_sheet_stress": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "stress_event_count": 0,
+            "stress_details": []
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "customer_or_channel_concentration": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "concentration_status": "NO_MAJOR_CUSTOMER_REPORTED",
+            "disclosure_summary": "Item 1 discloses no customer accounts for 10% or more of revenue."
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        }
+      }
+    },
+    "AVGO": {
+      "cik": "0001730168",
+      "canonical_ticker": "AVGO",
+      "legal_entity_name": "Broadcom Inc.",
+      "validated_coverage": 0.815,
+      "provisional_coverage": 0.185,
+      "total_coverage": 1.0,
+      "missing_coverage": 0.0,
+      "activation_eligible_coverage": 0.815,
+      "coverage_tier": "LIMITED",
+      "internal_coverage_band": "T_MEDIUM",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "coverage_reconciliation_sum": 1.0,
+      "reconciliation_residual": 0.0,
+      "is_reconciled": true,
+      "components": {
+        "operating_roic_curve_c": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "raw_score_0_10_c2": 6.03,
+            "median_roic": 5.28
+          },
+          "input_status": "AVAILABLE_SHADOW_CURVE_C2",
+          "score_0_100": 60.3,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "working_capital_adjusted_cash_conversion": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 1.1578369605964487,
+          "input_status": "AVAILABLE",
+          "score_0_100": 91.84,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "leverage_and_interest_capacity": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "interest_coverage": 7.938940809968847,
+            "net_debt_to_operating_income": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 65.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "liquidity_and_balance_resilience": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 1.7053581073782003,
+          "input_status": "AVAILABLE",
+          "score_0_100": 94.11,
+          "overall_weight": 0.045,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "net_dilution_and_sbc": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "diluted_share_cagr": 0.6302496318423183,
+            "sbc_to_revenue": 0.11845915444456619,
+            "split_adjusted": false,
+            "raw_reported_shares": null,
+            "split_adjustment_factor": null,
+            "adjusted_shares": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 0.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "revenue_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.21733388380490926,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_profit_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.2620376796916042,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "cash_conversion_of_growth": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": {
+            "incremental_cash_conversion": 0.38690967274181853,
+            "incremental_fcf_conversion": 0.38290957273931847,
+            "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 73.69,
+          "overall_weight": 0.05,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "positive_revenue_growth_ratio": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 1.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0375,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.3988917933225852,
+          "input_status": "AVAILABLE",
+          "score_0_100": 97.44,
+          "overall_weight": 0.1,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.6776652527118193,
+          "input_status": "AVAILABLE",
+          "score_0_100": 87.77,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin_stability": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.5343960181177372,
+          "input_status": "AVAILABLE",
+          "score_0_100": 41.56,
+          "overall_weight": 0.0625,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "accounting_and_disclosure_integrity": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "audit_opinion": "UNQUALIFIED_CLEAN",
+            "icfr_status": "EFFECTIVE_CLEAN",
+            "auditor": "Independent Registered Public Accounting Firm",
+            "restatement": false,
+            "going_concern": false,
+            "material_weakness": false,
+            "late_filing": false
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "observed_revenue_drawdown_resilience": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": 0.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_loss_frequency": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "operating_loss_periods": 0,
+            "total_periods": 6,
+            "loss_frequency": 0.0
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "balance_sheet_stress": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "stress_event_count": 3,
+            "stress_details": [
+              "FY2020: Elevated leverage (Net Debt / OI = 10.23x > 4.0x)",
+              "FY2021: Elevated leverage (Net Debt / OI = 4.66x > 4.0x)",
+              "FY2024: Elevated leverage (Net Debt / OI = 5.02x > 4.0x)"
+            ]
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 25.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "customer_or_channel_concentration": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "concentration_status": "RULE_BASED_UNVALIDATED",
+            "disclosure_summary": "Standard commercial disclosures."
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 75.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        }
+      }
+    },
+    "MNST": {
+      "cik": "0000865752",
+      "canonical_ticker": "MNST",
+      "legal_entity_name": "Monster Beverage Corp",
+      "validated_coverage": 0.755,
+      "provisional_coverage": 0.185,
+      "total_coverage": 0.94,
+      "missing_coverage": 0.06,
+      "activation_eligible_coverage": 0.755,
+      "coverage_tier": "LIMITED",
+      "internal_coverage_band": "T_MEDIUM",
+      "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+      "coverage_reconciliation_sum": 1.0,
+      "reconciliation_residual": 0.0,
+      "is_reconciled": true,
+      "components": {
+        "operating_roic_curve_c": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "raw_score_0_10_c2": 8.49,
+            "median_roic": 8.26
+          },
+          "input_status": "AVAILABLE_SHADOW_CURVE_C2",
+          "score_0_100": 84.9,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "working_capital_adjusted_cash_conversion": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 0.8553010483955498,
+          "input_status": "AVAILABLE",
+          "score_0_100": 65.53,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "leverage_and_interest_capacity": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": null,
+          "input_status": "MISSING",
+          "score_0_100": null,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.INSUFFICIENT_DATA",
+          "is_provisional": false
+        },
+        "liquidity_and_balance_resilience": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 3.7029686830872093,
+          "input_status": "AVAILABLE",
+          "score_0_100": 82.97,
+          "overall_weight": 0.045,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "net_dilution_and_sbc": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "diluted_share_cagr": -0.0164,
+            "sbc_to_revenue": 0.015153340053576275,
+            "split_adjusted": true,
+            "raw_reported_shares": 534818000.0,
+            "split_adjustment_factor": 2.0,
+            "adjusted_shares": 1069636000.0
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 93.2,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "revenue_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.12521759705275182,
+          "input_status": "AVAILABLE",
+          "score_0_100": 87.57,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_profit_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.11205211311240904,
+          "input_status": "AVAILABLE",
+          "score_0_100": 83.62,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "cash_conversion_of_growth": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": {
+            "incremental_cash_conversion": 0.1986127139476771,
+            "incremental_fcf_conversion": 0.1760045782874986,
+            "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 39.72,
+          "overall_weight": 0.05,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "positive_revenue_growth_ratio": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 1.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0375,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.29168723791625206,
+          "input_status": "AVAILABLE",
+          "score_0_100": 89.17,
+          "overall_weight": 0.1,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.5584764218214752,
+          "input_status": "AVAILABLE",
+          "score_0_100": 75.85,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin_stability": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.15965165411499613,
+          "input_status": "AVAILABLE",
+          "score_0_100": 82.05,
+          "overall_weight": 0.0625,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "accounting_and_disclosure_integrity": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "audit_opinion": "UNQUALIFIED_CLEAN",
+            "icfr_status": "EFFECTIVE_CLEAN",
+            "auditor": "Ernst & Young LLP",
+            "restatement": false,
+            "going_concern": false,
+            "material_weakness": false,
+            "late_filing": false
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "observed_revenue_drawdown_resilience": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": 0.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_loss_frequency": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "operating_loss_periods": 0,
+            "total_periods": 6,
+            "loss_frequency": 0.0
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "balance_sheet_stress": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "stress_event_count": 0,
+            "stress_details": []
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "customer_or_channel_concentration": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "concentration_status": "MATERIAL_DISCLOSED_CONCENTRATION",
+            "disclosure_summary": "Distribution partnership with The Coca-Cola Company; no single retailer > 10%."
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 70.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        }
+      }
+    },
+    "FICO": {
+      "cik": "0000814547",
+      "canonical_ticker": "FICO",
+      "legal_entity_name": "FAIR ISAAC CORP",
+      "validated_coverage": 0.6525,
+      "provisional_coverage": 0.185,
+      "total_coverage": 0.8375,
+      "missing_coverage": 0.1625,
+      "activation_eligible_coverage": 0.6525,
+      "coverage_tier": "INSUFFICIENT",
+      "internal_coverage_band": "T_LOW",
+      "fast_result_status": "NON_ACTIONABLE",
+      "coverage_reconciliation_sum": 1.0,
+      "reconciliation_residual": 0.0,
+      "is_reconciled": true,
+      "components": {
+        "operating_roic_curve_c": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "raw_score_0_10_c2": 9.13,
+            "median_roic": 8.84
+          },
+          "input_status": "AVAILABLE_SHADOW_CURVE_C2",
+          "score_0_100": 91.3,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "working_capital_adjusted_cash_conversion": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 0.8501983512431908,
+          "input_status": "AVAILABLE",
+          "score_0_100": 65.02,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "leverage_and_interest_capacity": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "interest_coverage": 6.9200954753941355,
+            "net_debt_to_operating_income": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 65.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "liquidity_and_balance_resilience": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": 0.8303727560158499,
+          "input_status": "AVAILABLE",
+          "score_0_100": 34.64,
+          "overall_weight": 0.045,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "net_dilution_and_sbc": {
+          "dimension": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+          "raw_value": {
+            "diluted_share_cagr": -0.03878605534059176,
+            "sbc_to_revenue": 0.07869277184988063,
+            "split_adjusted": false,
+            "raw_reported_shares": null,
+            "split_adjustment_factor": null,
+            "adjusted_shares": null
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 93.13,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "revenue_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 0.08990417557877395,
+          "input_status": "AVAILABLE",
+          "score_0_100": 75.96,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_profit_cagr": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": null,
+          "input_status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "score_0_100": null,
+          "overall_weight": 0.075,
+          "coverage_status": "ComponentStatusEnum.ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "is_provisional": false
+        },
+        "cash_conversion_of_growth": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": {
+            "incremental_cash_conversion": 0.5944087880776726,
+            "incremental_fcf_conversion": 0.6131749357682746,
+            "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 89.72,
+          "overall_weight": 0.05,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        },
+        "positive_revenue_growth_ratio": {
+          "dimension": "GROWTH_QUALITY_AND_PERSISTENCE",
+          "raw_value": 1.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0375,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.46454588423447246,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.1,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "gross_margin": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": null,
+          "input_status": "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "score_0_100": null,
+          "overall_weight": 0.0875,
+          "coverage_status": "ComponentStatusEnum.ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
+          "is_provisional": false
+        },
+        "operating_margin_stability": {
+          "dimension": "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
+          "raw_value": 0.3526930566852737,
+          "input_status": "AVAILABLE",
+          "score_0_100": 59.73,
+          "overall_weight": 0.0625,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "accounting_and_disclosure_integrity": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "audit_opinion": "UNQUALIFIED_CLEAN",
+            "icfr_status": "EFFECTIVE_CLEAN",
+            "auditor": "Deloitte & Touche LLP",
+            "restatement": false,
+            "going_concern": false,
+            "material_weakness": false,
+            "late_filing": false
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "observed_revenue_drawdown_resilience": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": 0.0,
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.06999999999999999,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_VALID",
+          "is_provisional": false
+        },
+        "operating_loss_frequency": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "operating_loss_periods": 0,
+            "total_periods": 6,
+            "loss_frequency": 0.0
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "balance_sheet_stress": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "stress_event_count": 0,
+            "stress_details": []
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 100.0,
+          "overall_weight": 0.0,
+          "coverage_status": "ComponentStatusEnum.DIAGNOSTIC_ONLY",
+          "is_provisional": false
+        },
+        "customer_or_channel_concentration": {
+          "dimension": "GOVERNANCE_EXECUTION_AND_RISK",
+          "raw_value": {
+            "concentration_status": "NO_MAJOR_CUSTOMER_REPORTED",
+            "disclosure_summary": "Item 1 discloses no single customer accounts for 10% or more of revenue."
+          },
+          "input_status": "AVAILABLE",
+          "score_0_100": 90.0,
+          "overall_weight": 0.06,
+          "coverage_status": "ComponentStatusEnum.IMPLEMENTED_PROVISIONAL",
+          "is_provisional": true
+        }
+      }
+    }
+  }
+}

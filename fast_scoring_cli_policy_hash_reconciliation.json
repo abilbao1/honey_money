@@ -1,0 +1,48 @@
+{
+  "artifact_id": "fast_scoring_cli_policy_hash_reconciliation",
+  "generated_at_utc": "2026-09-23T19:50:00Z",
+  "governance_mandate": "DEC-20260923-020",
+  "reconciliation_verdict": "RECONCILED",
+  "summary": "Full cryptographic attribution separating manifest file hash, canonical policy payload hash, and legacy shadow configuration file hash. Fixes expected_policy_hash strictly to canonical runtime policy hash 0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7.",
+  "hash_decomposition": {
+    "canonical_runtime_policy_hash": {
+      "hash_value": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+      "object_type": "POLICY_PAYLOAD_HASH",
+      "description": "Canonical FAST 2.0.0 policy payload hash codified across production activation, Canary stages 1-4, Parquet v2 schemas, and health ledgers.",
+      "authority_sources": [
+        "federales/src/engine/scoring/fast_activation_policy.py (PRODUCTION_POLICY_HASH)",
+        "federales/data/seals/fast_v2_production_policy_manifest.json (policy_hash)",
+        "federales/data/seals/fast_company_score_v2_final_closure_manifest.json (policy_hash)",
+        "federales/parquet_v2_scores_schema.json (description: policy_hash)",
+        "federales/governance/director_decisions.jsonl (DEC-20260921-002, DEC-20260921-003)"
+      ],
+      "status": "CANONICAL_AUTHORITY"
+    },
+    "canonical_policy_manifest_file_hash": {
+      "hash_value": "7015a5c9e5be64da0cd1ecf3a1e72446beb0e7ea1d3ede18cddd059c603e10a8",
+      "object_type": "MANIFEST_FILE_HASH",
+      "description": "SHA-256 hash of the canonical manifest file data/seals/fast_v2_production_policy_manifest.json.",
+      "authority_sources": [
+        "federales/data/seals/fast_company_score_v2_final_closure_manifest.json (referenced_artifacts.final_production_policy.sha256)"
+      ],
+      "status": "SEALED_MANIFEST_FILE"
+    },
+    "shadow_config_file_hash": {
+      "hash_value": "9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed",
+      "object_type": "SHADOW_CONFIG_FILE_HASH",
+      "description": "Raw filesystem SHA-256 hash of the local file config/policies/fast_scoring_v2.json. Used in earlier test harnesses (Cohort 2 blind validation) but not equivalent to the canonical production policy hash.",
+      "authority_sources": [
+        "federales/config/policies/fast_scoring_v2.json (raw bytes SHA-256)",
+        "federales/scripts/run_cohort_2_blind_validation.py (test harness assertion)"
+      ],
+      "status": "LOCAL_CONFIG_BYTE_HASH"
+    }
+  },
+  "runtime_contract": {
+    "policy_version": "2.0.0",
+    "expected_policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+    "canonical_manifest_path": "federales/data/seals/fast_v2_production_policy_manifest.json",
+    "manifest_file_sha256": "7015a5c9e5be64da0cd1ecf3a1e72446beb0e7ea1d3ede18cddd059c603e10a8",
+    "mismatch_behavior": "STRICT_HALT_NONZERO_EXIT"
+  }
+}

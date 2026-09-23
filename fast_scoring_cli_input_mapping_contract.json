@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FastScoringCliInputMappingContract",
+  "description": "Explicit contractual taxonomy defining the exact origin, classification, and validation rules for every field entering FastScoringEntityInput.",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "governance_mandate",
+    "mapping_classifications",
+    "prohibited_practices"
+  ],
+  "properties": {
+    "contract_version": { "type": "string", "const": "1.0.0" },
+    "governance_mandate": { "type": "string", "const": "DEC-20260923-020" },
+    "mapping_classifications": {
+      "type": "object",
+      "required": [
+        "CATEGORY_A_PRELIMINARY_PARQUET",
+        "CATEGORY_B_PRELIMINARY_METRICS_PARQUET",
+        "CATEGORY_C_DETERMINISTIC_FEDERALES_BUILDERS",
+        "CATEGORY_D_CANONICAL_SEC_FACTS_AND_HISTORICAL_SERIES",
+        "CATEGORY_E_UNAVAILABLE_EXPLICIT_STATUS"
+      ],
+      "properties": {
+        "CATEGORY_A_PRELIMINARY_PARQUET": {
+          "type": "object",
+          "description": "Fields sourced directly and exclusively from candidates_enriched_mid-large.parquet for candidate identity and lineage.",
+          "fields": [
+            "cik",
+            "ticker",
+            "company_name (legal_entity_name)",
+            "strategy_id",
+            "strategy_version",
+            "data_cutoff",
+            "primary_exchange",
+            "sic"
+          ]
+        },
+        "CATEGORY_B_PRELIMINARY_METRICS_PARQUET": {
+          "type": "object",
+          "description": "Preliminary metrics available for audit or correlation, not substituted into FAST metrics.",
+          "fields": [
+            "revenue_growth_yoy",
+            "revenue_cagr_3y",
+            "gross_margin",
+            "operating_margin",
+            "fcf_margin",
+            "roic",
+            "net_debt_to_fcf",
+            "sbc_as_pct_revenue"
+          ]
+        },
+        "CATEGORY_C_DETERMINISTIC_FEDERALES_BUILDERS": {
+          "type": "object",
+          "description": "Calculations and evaluations performed deterministically by certified Federales engines.",
+          "components": [
+            "FastScoringEngineV2._piecewise_linear (interpolation curves)",
+            "FastScoringEngineV2.evaluate_company_score_v2 (dimension & score aggregation)",
+            "fast_activation_policy.evaluate_coverage_tier (T_HIGH=0.85, T_LOW=0.70)",
+            "fast_activation_policy.evaluate_entity_activation (critical gates & statuses)"
+          ]
+        },
+        "CATEGORY_D_CANONICAL_SEC_FACTS_AND_HISTORICAL_SERIES": {
+          "type": "object",
+          "description": "Raw SEC facts from companyfacts.zip processed into 5-year chronological series and FastMetricPack.",
+          "components": [
+            "HistoricalExporter.export_series (HistoricalFinancialSeriesContract)",
+            "fast_metrics.calculate_fast_metrics (FastMetricPackV1)"
+          ]
+        },
+        "CATEGORY_E_UNAVAILABLE_EXPLICIT_STATUS": {
+          "type": "object",
+          "description": "Fields or metrics not reported in SEC facts; marked with explicit status, never imputed with zero.",
+          "rules": [
+            "Missing gross margin -> UNALLOCATED_WEIGHT_NO_REDISTRIBUTION",
+            "Distorted cash conversion -> IMPLEMENTED_UNRELIABLE with 0 coverage contribution",
+            "Missing annual history (< 3 years) -> BLOCKED_INSUFFICIENT_INPUTS"
+          ]
+        }
+      }
+    },
+    "prohibited_practices": {
+      "type": "array",
+      "items": { "type": "string" },
+      "contains_all": [
+        "filling missing fields with zero",
+        "copying preliminary metrics to different FAST fields",
+        "approximating inputs",
+        "using analyst price targets",
+        "using forward PE or PEG",
+        "creating synthetic inputs",
+        "reusing historical payloads from other runs"
+      ]
+    }
+  }
+}

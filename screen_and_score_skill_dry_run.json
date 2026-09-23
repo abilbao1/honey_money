@@ -1,0 +1,71 @@
+{
+  "dry_run_id": "DRYRUN-20260923-SCREEN-AND-SCORE",
+  "timestamp_utc": "2026-09-23T19:40:00Z",
+  "skill_name": "screen-and-score",
+  "execution_mode": "SIMULATION_ONLY",
+  "preconditions_check": {
+    "current_state_file": "governance/current_state.json",
+    "preliminary_pipeline_status": "REMEDIATION_PASSED_WITH_CURRENT_ENRICHMENT_LIMITATIONS",
+    "preliminary_output_authorized": true,
+    "fast_policy_version": "2.0.0",
+    "fast_policy_hash": "9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed",
+    "preconditions_verdict": "PASS"
+  },
+  "stage_1_simulation": {
+    "stage_name": "PRELIMINARY_FILTER_AND_ENRICHMENT",
+    "planned_command": "python main.py --run-screener --strategy mid-large --data-cutoff 2026-09-08",
+    "working_directory": "investment_os",
+    "required_inputs": [
+      "investment_os/data/sec/companyfacts.zip",
+      "federales/config/strategies/mid_large.json",
+      "investment_os/data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet"
+    ],
+    "expected_outputs": [
+      "investment_os/outputs/candidates_mid-large.parquet",
+      "investment_os/outputs/candidates_enriched_mid-large.parquet",
+      "investment_os/outputs/candidate_preliminary_metrics.parquet",
+      "investment_os/data/universe/universe_snapshot_2026-09-08.json",
+      "investment_os/data/universe/universe_deduplicated_by_cik.json"
+    ],
+    "applicable_validators": [
+      "verify_universe_one_row_per_cik",
+      "verify_strategy_declarative_hash",
+      "verify_sort_market_cap_desc_cik_asc",
+      "verify_pa_null_columns_zero",
+      "verify_selected_candidates_max_50",
+      "verify_enrichment_does_not_replace_candidate"
+    ],
+    "simulated_stage_1_verdict": "READY_FOR_EXECUTION"
+  },
+  "stage_2_simulation": {
+    "stage_name": "FAST_COMPANY_SCORE_V2",
+    "planned_action": "Execute FAST Company Score v2 on selected candidate population from Stage 1",
+    "blocker_checkpoint_hit": true,
+    "blocker_status": "BLOCKED_MISSING_CANONICAL_SCORING_ENTRYPOINT",
+    "blocker_reason": "No single canonical production CLI wrapper exists linking candidates_enriched_mid-large.parquet directly to FastScoringEngineV2 without hardcoding or LLM contamination.",
+    "required_inputs_for_unblock": [
+      "investment_os/outputs/candidates_enriched_mid-large.parquet",
+      "federales/config/policies/fast_scoring_v2.json",
+      "Authorized canonical CLI wrapper script"
+    ],
+    "expected_outputs_when_unblocked": [
+      "federales/data/runs/{run_id}/company_scores.json",
+      "federales/data/runs/{run_id}/screen_and_score_execution_summary.json"
+    ],
+    "applicable_validators_when_unblocked": [
+      "verify_population_reconciliation (selected_count == scored_count + blocked_count)",
+      "verify_scoring_policy_hash (9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed)",
+      "verify_coverage_tiers_enums (HIGH, LIMITED, INSUFFICIENT, BLOCKED)",
+      "verify_zero_downstream_consumer_activation"
+    ]
+  },
+  "overall_dry_run_verdict": "BLOCKED_MISSING_CANONICAL_SCORING_ENTRYPOINT",
+  "invariants_verified": {
+    "sec_download_performed": false,
+    "new_selection_generated": false,
+    "scores_calculated": false,
+    "parquet_overwritten": false,
+    "snapshots_modified": false,
+    "git_commands_run": false
+  }
+}

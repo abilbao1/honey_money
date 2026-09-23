@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScreenAndScoreOutputContract",
+  "description": "Formal contract defining preliminary filtering, enrichment, FAST Company Score v2 results, population reconciliation, output paths, and permitted execution statuses.",
+  "type": "object",
+  "required": [
+    "run_status",
+    "data_cutoff",
+    "strategy",
+    "preliminary_pipeline",
+    "company_score",
+    "population_reconciliation",
+    "output_artifacts"
+  ],
+  "properties": {
+    "run_status": {
+      "type": "string",
+      "enum": [
+        "READY_FOR_CONTROLLED_EXECUTION",
+        "COMPLETED",
+        "COMPLETED_ZERO_CANDIDATES",
+        "COMPLETED_WITH_ENRICHMENT_LIMITATIONS",
+        "BLOCKED_PRECONDITION",
+        "FAILED_SEC_DOWNLOAD",
+        "FAILED_PRELIMINARY_PIPELINE",
+        "FAILED_PRELIMINARY_VALIDATION",
+        "BLOCKED_MISSING_CANONICAL_SCORING_ENTRYPOINT",
+        "FAILED_SCORING",
+        "FAILED_POPULATION_RECONCILIATION",
+        "FAILED_OUTPUT_VALIDATION"
+      ],
+      "description": "Permitted execution status of the screen-and-score skill run."
+    },
+    "data_cutoff": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "ISO-8601 data cutoff date (YYYY-MM-DD)."
+    },
+    "strategy": {
+      "type": "string",
+      "enum": ["mid-large", "small"],
+      "description": "Strategy identifier used for screening."
+    },
+    "strategy_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of the declarative strategy configuration."
+    },
+    "universe_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of the SEC universe snapshot."
+    },
+    "preliminary_pipeline": {
+      "type": "object",
+      "required": [
+        "status",
+        "universe_entity_count",
+        "passing_entity_count",
+        "selected_entity_count",
+        "enrichment_status",
+        "candidates"
+      ],
+      "properties": {
+        "status": { "type": "string" },
+        "universe_entity_count": { "type": "integer", "minimum": 0 },
+        "passing_entity_count": { "type": "integer", "minimum": 0 },
+        "selected_entity_count": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "enrichment_status": { "type": "string" },
+        "candidates": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["cik", "ticker", "legal_entity_name", "market_cap"],
+            "properties": {
+              "cik": { "type": "string", "pattern": "^\\d{10}$" },
+              "ticker": { "type": "string" },
+              "legal_entity_name": { "type": "string" },
+              "market_cap": { "type": "number", "minimum": 0.0 },
+              "primary_exchange": { "type": "string" },
+              "sector": { "type": "string" },
+              "industry": { "type": "string" },
+              "is_valid_for_analysis": { "type": "boolean" },
+              "enrichment_status": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "company_score": {
+      "type": "object",
+      "required": [
+        "policy_version",
+        "policy_hash",
+        "scored_count",
+        "blocked_count",
+        "results"
+      ],
+      "properties": {
+        "policy_version": { "type": "string", "const": "2.0.0" },
+        "policy_hash": {
+          "type": "string",
+          "enum": [
+            "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+            "9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed"
+          ]
+        },
+        "scored_count": { "type": "integer", "minimum": 0 },
+        "blocked_count": { "type": "integer", "minimum": 0 },
+        "high_count": { "type": "integer", "minimum": 0 },
+        "limited_count": { "type": "integer", "minimum": 0 },
+        "insufficient_count": { "type": "integer", "minimum": 0 },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "cik",
+              "canonical_ticker",
+              "legal_entity_name",
+              "coverage_tier",
+              "result_status",
+              "policy_version",
+              "policy_hash",
+              "data_cutoff"
+            ],
+            "properties": {
+              "cik": { "type": "string", "pattern": "^\\d{10}$" },
+              "canonical_ticker": { "type": "string" },
+              "legal_entity_name": { "type": "string" },
+              "score_primary": { "type": ["number", "null"] },
+              "score_sensitivity": { "type": ["number", "null"] },
+              "validated_coverage": { "type": ["number", "null"] },
+              "activation_eligible_coverage": { "type": ["number", "null"] },
+              "coverage_tier": {
+                "type": "string",
+                "enum": ["HIGH", "LIMITED", "INSUFFICIENT", "BLOCKED"]
+              },
+              "internal_coverage_band": {
+                "type": "string",
+                "enum": ["T_HIGH", "T_MEDIUM", "T_LOW"]
+              },
+              "fast_result_status": { "type": "string" },
+              "result_status": {
+                "type": "string",
+                "enum": ["SCORED", "BLOCKED", "PROVISIONAL", "FAILED"]
+              },
+              "score_route": {
+                "type": "string",
+                "enum": ["RUN_DEEP", "MONITOR", "REJECT_FAST", "BLOCKED"]
+              },
+              "production_route": {
+                "type": "string",
+                "enum": ["ROUTED_TO_DEEP_RESEARCH", "NOT_ROUTED", "BLOCKED"]
+              },
+              "production_routing_eligible": { "type": "boolean" },
+              "routing_eligibility_reason": { "type": "string" },
+              "routing_status": { "type": "string" },
+              "blocking_reason": { "type": ["string", "null"] },
+              "warnings": { "type": "array", "items": { "type": "string" } },
+              "policy_version": { "type": "string", "const": "2.0.0" },
+              "policy_hash": { "type": "string" },
+              "data_cutoff": { "type": "string" },
+              "input_bundle_hash": { "type": "string" },
+              "output_payload_hash": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "population_reconciliation": {
+      "type": "object",
+      "required": [
+        "selected_count",
+        "scored_count",
+        "blocked_count",
+        "reconciled",
+        "reconciliation_formula"
+      ],
+      "properties": {
+        "selected_count": { "type": "integer", "minimum": 0 },
+        "scored_count": { "type": "integer", "minimum": 0 },
+        "blocked_count": { "type": "integer", "minimum": 0 },
+        "reconciled": { "type": "boolean" },
+        "reconciliation_formula": {
+          "type": "string",
+          "const": "selected_count == scored_count + blocked_count"
+        },
+        "missing_ciks": { "type": "array", "items": { "type": "string" } },
+        "extra_ciks": { "type": "array", "items": { "type": "string" } },
+        "duplicate_ciks": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "output_artifacts": {
+      "type": "object",
+      "required": [
+        "candidates_parquet",
+        "candidates_enriched_parquet",
+        "preliminary_metrics_parquet"
+      ],
+      "properties": {
+        "candidates_parquet": { "type": "string" },
+        "candidates_enriched_parquet": { "type": "string" },
+        "preliminary_metrics_parquet": { "type": "string" },
+        "company_scores_path": { "type": ["string", "null"] },
+        "execution_summary_path": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

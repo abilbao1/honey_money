@@ -1,0 +1,120 @@
+{
+  "audit_id": "AUDIT-20260923-SCREEN-AND-SCORE-ENTRYPOINTS",
+  "skill_implementation_status": "READY_FOR_CONTROLLED_EXECUTION",
+  "original_audit_status": "BLOCKED_MISSING_CANONICAL_SCORING_ENTRYPOINT",
+  "resolution_mandate": "DEC-20260923-020",
+  "canonical_scoring_cli": "federales/scripts/run_company_score_from_parquet.py",
+  "canonical_scoring_adapter": "federales/src/engine/scoring/preliminary_parquet_adapter.py",
+  "reconciled_runtime_policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "preliminary_pipeline_stage_1": {
+    "status": "CANONICAL_AND_VERIFIED",
+    "entrypoint_script": "investment_os/main.py",
+    "canonical_command": "python main.py --run-screener --strategy mid-large --data-cutoff <YYYY-MM-DD>",
+    "mandatory_arguments": [
+      "--run-screener",
+      "--strategy"
+    ],
+    "optional_arguments": [
+      "--data-cutoff",
+      "--limit"
+    ],
+    "strategy_id": "mid-large",
+    "strategy_source": "federales/config/strategies/mid_large.json",
+    "data_cutoff_handling": "CLI argument --data-cutoff. Defaults to date.today().isoformat() if omitted.",
+    "exit_codes": {
+      "0": "Successful execution",
+      "1": "Execution error or failure"
+    },
+    "output_artifacts": [
+      "outputs/candidates_mid-large.parquet",
+      "outputs/candidates_enriched_mid-large.parquet",
+      "outputs/candidate_preliminary_metrics.parquet",
+      "data/universe/universe_snapshot_<cutoff>.json",
+      "data/universe/universe_deduplicated_by_cik.json"
+    ],
+    "verified_invariants": {
+      "strategy_declarative": true,
+      "universe_deduplicated_by_cik": true,
+      "sec_facts_point_in_time": true,
+      "market_data_point_in_time": true,
+      "null_semantics_preserved": true,
+      "top_50_order": "market_cap DESC, CIK ASC",
+      "parquet_schema_explicit": true,
+      "pa_null_columns": 0
+    }
+  },
+  "scoring_pipeline_stage_2": {
+    "status": "CANONICAL_CLI_IMPLEMENTED_AND_CERTIFIED",
+    "policy_version": "2.0.0",
+    "frozen_policy_hash": "9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed",
+    "scoring_engine_kernel": "federales.src.engine.scoring.fast_scoring_engine_v2.FastScoringEngineV2",
+    "candidate_entrypoints_found": [
+      {
+        "id": "ENTRYPOINT_A_RUN_COMPANY_SCORE_V2",
+        "file_path": "federales/scripts/run_company_score_v2.py",
+        "engine_invoked": "FastScoringEngineV2",
+        "cli_command": "python scripts/run_company_score_v2.py",
+        "expected_inputs": "Pre-existing JSON artifacts in data/runs/run_20260913_fast_architecture_v2/{ticker}/ (fast_valuation_assessment.json, capital_structure_input.json, historical_fcff_series.json, fast_projection_assessment.json) and outputs/fast_metrics/run_20260913_fast_architecture_v2/{ticker}/fast_metric_pack.json.",
+        "outputs_produced": "In-memory evaluation of FastCompanyScoreV2 objects and console reporting. Does not output Parquet or structured JSON batch scores.",
+        "limitations": "Hardcoded to exactly 5 shadow entities (MSFT, FTNT, FICO, MNST, MCFT). Does not accept dynamic command-line arguments, Parquet file paths, or N-candidate batches."
+      },
+      {
+        "id": "ENTRYPOINT_B_FAST_ORCHESTRATOR",
+        "file_path": "federales/src/orchestration/fast_orchestrator.py",
+        "engine_invoked": "None (LLM Agents: context_fast and synthesizer_fast)",
+        "cli_command": "python -m src.orchestration.fast_orchestrator --parquet <path> --strategy MID_LARGE",
+        "expected_inputs": "Enriched candidates Parquet file (candidates_enriched_*.parquet) via --parquet flag.",
+        "outputs_produced": "Qualitative artifacts in data/runs/{run_id}/{ticker}/ (context_fast.json, synthesizer_fast.json, fast_signal_profile).",
+        "limitations": "Does NOT compute FastScoringEngineV2. Invokes qualitative LLMs to produce qualitative signal profiles and routing decisions, not the formal quantitative FAST 2.0.0 Company Score."
+      },
+      {
+        "id": "ENTRYPOINT_C_COHORT_2_BLIND_VALIDATION",
+        "file_path": "federales/scripts/run_cohort_2_blind_validation.py",
+        "engine_invoked": "FastScoringEngineV2",
+        "cli_command": "python scripts/run_cohort_2_blind_validation.py",
+        "expected_inputs": "Historical SEC companyfacts.zip. Hardcoded list of N=30 pre-registered non-financial operating companies under Cohort 2 blind validation protocol.",
+        "outputs_produced": "14 sealed validation artifacts under data/runs/run_20260915_cohort_2_blind_validation/ and artifact directories.",
+        "limitations": "Designed strictly as a double-blind validation test harness for N=30 pre-registered CIKs. Not a general CLI adapter for preliminary pipeline candidates."
+      },
+      {
+        "id": "ENTRYPOINT_D_DIRECT_KERNEL_WITHOUT_CLI",
+        "file_path": "federales/src/engine/scoring/fast_scoring_engine_v2.py",
+        "engine_invoked": "FastScoringEngineV2",
+        "cli_command": "N/A (in-memory class FastScoringEngineV2)",
+        "expected_inputs": "FastScoringEntityInput Pydantic models containing typed financial_series, fast_metric_pack, and capital structure inputs.",
+        "outputs_produced": "FastCompanyScoreV2 instance per evaluated entity.",
+        "limitations": "No CLI entrypoint exists. Requires programmatic ingestion of Parquet rows, mapping into FastScoringEntityInput, and invocation of evaluate_company_score_v2."
+      }
+    ],
+    "differences_matrix": {
+      "ENTRYPOINT_A_RUN_COMPANY_SCORE_V2": {
+        "runs_fast_v2_engine": true,
+        "accepts_parquet_input": false,
+        "supports_n_candidates": false,
+        "is_production_ready_cli": false
+      },
+      "ENTRYPOINT_B_FAST_ORCHESTRATOR": {
+        "runs_fast_v2_engine": false,
+        "accepts_parquet_input": true,
+        "supports_n_candidates": true,
+        "is_production_ready_cli": true
+      },
+      "ENTRYPOINT_C_COHORT_2_BLIND_VALIDATION": {
+        "runs_fast_v2_engine": true,
+        "accepts_parquet_input": false,
+        "supports_n_candidates": false,
+        "is_production_ready_cli": false
+      },
+      "ENTRYPOINT_D_DIRECT_KERNEL_WITHOUT_CLI": {
+        "runs_fast_v2_engine": true,
+        "accepts_parquet_input": false,
+        "supports_n_candidates": true,
+        "is_production_ready_cli": false
+      }
+    },
+    "missing_authority_decision": {
+      "rationale": "In accordance with Rule 00 (Project Governance), Antigravity implements, tests, and documents, but does not decide by its own initiative canonical entrypoints, production CLI wrappers, or scoring interfaces without explicit Director mandate.",
+      "required_decision": "The Director must explicitly decide which canonical scoring entrypoint to authorize for Stage 2 of the screen-and-score skill. Specifically: authorize either (Option 1) the creation of a canonical CLI wrapper script (e.g., federales/scripts/run_company_score_from_parquet.py) that accepts --parquet <path> and evaluates FastScoringEngineV2, or (Option 2) formal refactoring of run_company_score_v2.py to accept dynamic CLI arguments and Parquet input."
+    }
+  }
+}

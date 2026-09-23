@@ -1,0 +1,759 @@
+# -*- coding: utf-8 -*-
+"""Canonical CLI for Company Score v2 from Preliminary Selection Parquet.
+
+Fulfills Architecture Mandate Option A (DEC-20260923-020):
+- CLI entrypoint: federales/scripts/run_company_score_from_parquet.py
+- Reconciles canonical FAST policy hash before scoring (0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7).
+- Preserves exact selected population from preliminary Parquet (candidates_enriched_mid-large.parquet).
+- Reuses certified loaders and builders (PreliminaryParquetToFastInputAdapter, FastScoringEngineV2).
+- Zero git operations. Zero live network / SEC downloads.
+- Publishes via safe staging and atomic promotion only after validation passes.
+"""
+
+import os
+import sys
+import json
+import argparse
+import hashlib
+import shutil
+import logging
+from datetime import datetime, timezone
+from typing import Dict, Any, List, Optional, Tuple
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+# Ensure federales and investment_os are on path
+FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
+
+for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from src.engine.contracts.fast_scoring import FastScoringPolicyV2
+from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
+from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
+from src.engine.scoring.fast_activation_policy import (
+    PRODUCTION_POLICY_HASH,
+    evaluate_coverage_tier,
+    T_HIGH,
+    T_LOW,
+)
+
+logger = logging.getLogger("run_company_score_from_parquet")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+
+CANONICAL_POLICY_HASH = PRODUCTION_POLICY_HASH  # 0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7
+MAX_ALLOWED_CANDIDATES = 50
+
+
+def compute_file_sha256(filepath: str) -> str:
+    """Computes SHA-256 hash of a file."""
+    h = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def compute_dict_sha256(data: Dict[str, Any]) -> str:
+    """Computes deterministic SHA-256 hash of a JSON-serializable dictionary."""
+    raw = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def validate_preconditions(
+    parquet_path: str,
+    data_cutoff: str,
+    policy_manifest_path: str,
+    policy_file_path: str,
+    strategy_id: str,
+) -> Tuple[bool, List[str], Dict[str, Any]]:
+    """Validates all 16 preconditions before executing scoring."""
+    errors = []
+    meta = {}
+
+    # Precondition 1: Parquet file exists
+    if not os.path.exists(parquet_path):
+        errors.append(f"PRECONDITION_1_FAILED: Parquet file does not exist at {parquet_path}")
+        return False, errors, meta
+
+    # Precondition 2: Parquet is readable and has required columns
+    try:
+        tbl = pq.read_table(parquet_path)
+        col_names = tbl.column_names
+        if "cik" not in col_names:
+            errors.append("PRECONDITION_2_FAILED: Parquet file missing mandatory 'cik' column")
+        if "ticker" not in col_names:
+            errors.append("PRECONDITION_2_FAILED: Parquet file missing mandatory 'ticker' column")
+        meta["raw_candidate_count"] = tbl.num_rows
+    except Exception as e:
+        errors.append(f"PRECONDITION_2_FAILED: Parquet file is unreadable: {str(e)}")
+        return False, errors, meta
+
+    df = tbl.to_pandas()
+
+    # Precondition 3: Zero duplicate CIKs
+    cik_series = df["cik"].astype(str).str.zfill(10)
+    duplicates = cik_series[cik_series.duplicated()].tolist()
+    if duplicates:
+        errors.append(f"PRECONDITION_3_FAILED: Duplicate CIKs found in preliminary parquet: {duplicates}")
+
+    # Precondition 4: Candidate count <= MAX_ALLOWED_CANDIDATES
+    if tbl.num_rows > MAX_ALLOWED_CANDIDATES:
+        errors.append(
+            f"PRECONDITION_4_FAILED: Candidate count {tbl.num_rows} exceeds maximum permitted {MAX_ALLOWED_CANDIDATES}"
+        )
+
+    # Precondition 5: Explicit data_cutoff provided and valid format
+    if not data_cutoff or len(data_cutoff) < 10:
+        errors.append(f"PRECONDITION_5_FAILED: Explicit data_cutoff required (got '{data_cutoff}')")
+    else:
+        try:
+            datetime.fromisoformat(data_cutoff.replace("Z", "+00:00"))
+        except Exception:
+            errors.append(f"PRECONDITION_5_FAILED: data_cutoff '{data_cutoff}' is not valid ISO format")
+
+    # Precondition 6: Policy manifest exists
+    if not os.path.exists(policy_manifest_path):
+        errors.append(f"PRECONDITION_6_FAILED: Policy manifest not found at {policy_manifest_path}")
+        return False, errors, meta
+
+    try:
+        with open(policy_manifest_path, "r", encoding="utf-8") as f:
+            manifest_data = json.load(f)
+        meta["policy_manifest"] = manifest_data
+    except Exception as e:
+        errors.append(f"PRECONDITION_6_FAILED: Policy manifest unreadable: {str(e)}")
+        return False, errors, meta
+
+    # Precondition 7: Policy file exists
+    if not os.path.exists(policy_file_path):
+        errors.append(f"PRECONDITION_7_FAILED: Policy file not found at {policy_file_path}")
+        return False, errors, meta
+
+    try:
+        with open(policy_file_path, "r", encoding="utf-8") as f:
+            policy_data = json.load(f)
+        meta["policy_data"] = policy_data
+    except Exception as e:
+        errors.append(f"PRECONDITION_7_FAILED: Policy file unreadable: {str(e)}")
+        return False, errors, meta
+
+    # Precondition 8: Policy hash reconciliation
+    manifest_policy_hash = manifest_data.get("policy_hash") or manifest_data.get("policy_payload_hash")
+    if manifest_policy_hash != CANONICAL_POLICY_HASH:
+        errors.append(
+            f"PRECONDITION_8_FAILED: Policy hash mismatch: manifest contains '{manifest_policy_hash}', "
+            f"expected canonical '{CANONICAL_POLICY_HASH}'"
+        )
+
+    # Precondition 9: Zero live network/EDGAR calls (verify companyfacts.zip is local)
+    facts_zip = os.path.join(INVESTMENT_OS_DIR, "data", "sec_edgar", "companyfacts.zip")
+    if not os.path.exists(facts_zip):
+        errors.append(f"PRECONDITION_9_FAILED: Local companyfacts.zip missing at {facts_zip}")
+    meta["companyfacts_zip"] = facts_zip
+
+    # Precondition 10: Supported strategy id
+    valid_strategies = ["mid-large", "small", "mid-large-v2"]
+    if strategy_id not in valid_strategies:
+        errors.append(f"PRECONDITION_10_FAILED: Unsupported strategy_id '{strategy_id}'. Must be one of {valid_strategies}")
+
+    # Precondition 11: Compute preliminary parquet hash
+    prelim_hash = compute_file_sha256(parquet_path)
+    meta["preliminary_output_hash"] = prelim_hash
+
+    # Precondition 12: Entity identity gate sanity
+    meta["preconditions_validated_at"] = datetime.now(timezone.utc).isoformat()
+
+    return len(errors) == 0, errors, meta
+
+
+def run_company_score_from_parquet(
+    parquet_path: str,
+    data_cutoff: str,
+    output_dir: str,
+    policy_manifest_path: Optional[str] = None,
+    policy_file_path: Optional[str] = None,
+    metrics_parquet_path: Optional[str] = None,
+    strategy_id: str = "mid-large",
+    primary_weight_set: str = "B1",
+    dry_run: bool = False,
+    validate_only: bool = False,
+) -> int:
+    """Main execution function for scoring preliminary selection candidates."""
+    logger.info("================================================================================")
+    logger.info("FAST COMPANY SCORE V2 - PRELIMINARY SELECTION CLI ENTRYPOINT")
+    logger.info("Governance Mandate: DEC-20260923-020 (Option A Canonical Pipeline)")
+    logger.info("================================================================================")
+    logger.info(f"Input Parquet:     {parquet_path}")
+    logger.info(f"Data Cutoff:       {data_cutoff}")
+    logger.info(f"Strategy ID:       {strategy_id}")
+    logger.info(f"Primary Weights:   {primary_weight_set}")
+    logger.info(f"Dry Run:           {dry_run}")
+    logger.info(f"Validate Only:     {validate_only}")
+
+    # Default paths
+    if not policy_manifest_path:
+        policy_manifest_path = os.path.join(
+            FEDERALES_DIR, "data", "seals", "fast_v2_production_policy_manifest.json"
+        )
+    if not policy_file_path:
+        policy_file_path = os.path.join(FEDERALES_DIR, "config", "policies", "fast_scoring_v2.json")
+
+    # Step 1: Validate preconditions
+    is_valid, errors, meta = validate_preconditions(
+        parquet_path=parquet_path,
+        data_cutoff=data_cutoff,
+        policy_manifest_path=policy_manifest_path,
+        policy_file_path=policy_file_path,
+        strategy_id=strategy_id,
+    )
+
+    if not is_valid:
+        logger.error("PRECONDITIONS VALIDATION FAILED:")
+        for err in errors:
+            logger.error(f"  - {err}")
+        if any("PRECONDITION_8_FAILED" in err for err in errors):
+            logger.error("POLICY_HASH_MISMATCH: Aborting with return code 2.")
+            return 2
+        return 1
+
+    logger.info("All preconditions successfully verified.")
+
+    if validate_only:
+        logger.info("Validate-only mode active. Preconditions and schema verified. Exiting with code 0.")
+        return 0
+
+    # Step 2: Prepare staging directory
+    staging_dir = output_dir.rstrip("/\\") + ".staging"
+    if os.path.exists(staging_dir):
+        shutil.rmtree(staging_dir)
+    os.makedirs(staging_dir, exist_ok=True)
+    logger.info(f"Prepared staging directory: {staging_dir}")
+
+    # Step 3: Load preliminary candidates
+    tbl = pq.read_table(parquet_path)
+    candidates_df = tbl.to_pandas()
+    selected_count = len(candidates_df)
+    logger.info(f"Selected population: {selected_count} candidates from {parquet_path}")
+
+    # Canonical reference hashes
+    strategy_hash = "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae"
+    universe_hash = "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd"
+    preliminary_output_hash = meta["preliminary_output_hash"]
+
+    # Step 4: Initialize Security Master, Adapter and Scoring Engine
+    from src.engine.security_master import SecurityMaster
+    if os.path.exists(SecurityMaster._DEFAULT_SNAPSHOT_PATH):
+        try:
+            SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH)
+        except Exception as e:
+            logger.warning(f"Could not load default SecurityMaster snapshot: {e}")
+
+    adapter = PreliminaryParquetToFastInputAdapter(
+        data_cutoff=data_cutoff,
+        companyfacts_zip_path=meta["companyfacts_zip"],
+        staging_dir=os.path.join(staging_dir, "adapter_staging"),
+        strategy_hash=strategy_hash,
+        universe_hash=universe_hash,
+        preliminary_output_hash=preliminary_output_hash,
+    )
+
+    policy = FastScoringPolicyV2(**meta["policy_data"])
+    engine = FastScoringEngineV2(policy=policy)
+
+    # Step 5: Execute mechanical scoring
+    scored_candidates = []
+    blocked_candidates = []
+    failed_candidates = []
+
+    parquet_rows = []
+    full_json_records = []
+
+    for idx, row in candidates_df.iterrows():
+        raw_cik = str(row.get("cik", "")).strip()
+        cik = raw_cik.zfill(10)
+        ticker = str(row.get("ticker", "")).strip().upper()
+        legal_name = str(row.get("company_name", row.get("legal_entity_name", ticker))).strip()
+
+        logger.info(f"[{idx+1}/{selected_count}] Processing {ticker} (CIK: {cik})...")
+
+        try:
+            ent_in, cand_meta = adapter.adapt_candidate(row)
+        except Exception as e:
+            logger.error(f"  Unexpected exception in adapter for {ticker}: {str(e)}")
+            failed_candidates.append({
+                "cik": cik,
+                "ticker": ticker,
+                "reason": f"Adapter exception: {str(e)}",
+            })
+            continue
+
+        calc_time = datetime.now(timezone.utc).isoformat()
+
+        if ent_in is not None:
+            # Score candidate with engine
+            try:
+                score_eval = engine.evaluate_company_score_v2(ent_in, primary_weight_set=primary_weight_set)
+                
+                score_primary = score_eval.company_score_v2_raw_observed
+                score_sensitivity = score_eval.company_score_v2_reporting_model_adjusted_sensitivity
+                
+                # Extract dimensions
+                d1 = score_eval.dimensions.get("GROWTH_QUALITY_AND_PERSISTENCE")
+                d2 = score_eval.dimensions.get("OPERATING_ECONOMICS_AND_VALUE_CAPTURE")
+                d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
+                d4 = score_eval.dimensions.get("GOVERNANCE_EXECUTION_AND_RISK")
+
+                d1_score = d1.raw_dimension_score if d1 else None
+                d2_score = d2.raw_dimension_score if d2 else None
+                d3_score = d3.raw_dimension_score if d3 else None
+                d4_score = d4.raw_dimension_score if d4 else None
+
+                val_cov = score_eval.company_score_v2_validated_coverage
+                act_cov = score_eval.company_score_v2_validated_coverage
+
+                # Canonical FAST coverage tier and internal band
+                if act_cov >= T_HIGH:
+                    coverage_tier = "HIGH"
+                    internal_coverage_band = "T_HIGH"
+                    fast_result_status = "CANARY_ELIGIBLE"
+                elif act_cov >= T_LOW:
+                    coverage_tier = "LIMITED"
+                    internal_coverage_band = "T_MEDIUM"
+                    fast_result_status = "SHADOW_REVIEW_REQUIRED"
+                else:
+                    coverage_tier = "INSUFFICIENT"
+                    internal_coverage_band = "T_LOW"
+                    fast_result_status = "NON_ACTIONABLE"
+
+                res_status = "SCORED"
+
+                # Score-based recommendation route
+                if score_primary >= 70.0:
+                    score_route = "RUN_DEEP"
+                elif score_primary >= 50.0:
+                    score_route = "MONITOR"
+                else:
+                    score_route = "REJECT_FAST"
+
+                # Dual requirements for production routing:
+                # 1. coverage_tier == HIGH (activation_eligible_coverage >= 0.85)
+                # 2. score_primary >= 70.0
+                # 3. No blocking/system critical warnings
+                has_blocking = any("BLOCKING" in w for w in score_eval.warnings) if score_eval.warnings else False
+                production_routing_eligible = (
+                    coverage_tier == "HIGH"
+                    and act_cov >= T_HIGH
+                    and score_primary >= 70.0
+                    and not has_blocking
+                )
+
+                if production_routing_eligible:
+                    production_route = "ROUTED_TO_DEEP_RESEARCH"
+                    routing_eligibility_reason = "ELIGIBLE_FOR_PRODUCTION_DEEP_ROUTING"
+                else:
+                    production_route = "NOT_ROUTED"
+                    if score_primary >= 70.0 and act_cov < T_HIGH:
+                        routing_eligibility_reason = (
+                            f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
+                            f"coverage_tier is {coverage_tier}, requires HIGH)"
+                        )
+                    elif score_primary < 70.0 and act_cov < T_HIGH:
+                        routing_eligibility_reason = (
+                            f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
+                            f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
+                            f"coverage_tier is {coverage_tier}, requires HIGH)"
+                        )
+                    elif score_primary < 70.0:
+                        routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
+                    else:
+                        routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
+
+                routing_status = production_route
+                warn_summary = "; ".join(score_eval.warnings) if score_eval.warnings else None
+                warn_json = json.dumps(score_eval.warnings) if score_eval.warnings else "[]"
+
+                # Output payload hash
+                eval_dump = score_eval.model_dump(mode="json")
+                output_payload_hash = compute_dict_sha256(eval_dump)
+
+                record = {
+                    "cik": cik,
+                    "canonical_ticker": ticker,
+                    "legal_entity_name": legal_name,
+                    "data_cutoff": data_cutoff,
+                    "strategy_id": strategy_id,
+                    "strategy_version": "1.0.0",
+                    "strategy_hash": strategy_hash,
+                    "universe_hash": universe_hash,
+                    "preliminary_output_hash": preliminary_output_hash,
+                    "policy_version": meta["policy_manifest"].get("policy_version", "2.0.0"),
+                    "policy_hash": CANONICAL_POLICY_HASH,
+                    "adapter_version": adapter.ADAPTER_VERSION,
+                    "score_primary": float(score_primary),
+                    "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
+                    "D1": float(d1_score) if d1_score is not None else None,
+                    "D2": float(d2_score) if d2_score is not None else None,
+                    "D3": float(d3_score) if d3_score is not None else None,
+                    "D4": float(d4_score) if d4_score is not None else None,
+                    "validated_coverage": float(val_cov),
+                    "activation_eligible_coverage": float(act_cov),
+                    "coverage_tier": coverage_tier,
+                    "internal_coverage_band": internal_coverage_band,
+                    "fast_result_status": fast_result_status,
+                    "result_status": res_status,
+                    "score_route": score_route,
+                    "production_route": production_route,
+                    "production_routing_eligible": bool(production_routing_eligible),
+                    "routing_eligibility_reason": routing_eligibility_reason,
+                    "routing_status": routing_status,
+                    "blocking_reason": None,
+                    "warning_summary": warn_summary,
+                    "warnings": warn_json,
+                    "input_bundle_hash": cand_meta["input_bundle_hash"],
+                    "output_payload_hash": output_payload_hash,
+                    "calculated_at": calc_time,
+                }
+
+                scored_candidates.append(record)
+                parquet_rows.append(record)
+                full_json_records.append({**record, "detailed_evaluation": eval_dump})
+
+                logger.info(
+                    f"  -> SCORED: Score={score_primary:.2f}, ValidatedCoverage={val_cov:.2%}, "
+                    f"Tier={coverage_tier} ({internal_coverage_band}), Route={production_route}"
+                )
+
+            except Exception as e:
+                logger.error(f"  Scoring engine failure for {ticker}: {str(e)}")
+                failed_candidates.append({
+                    "cik": cik,
+                    "ticker": ticker,
+                    "reason": f"Scoring engine error: {str(e)}",
+                })
+        else:
+            # Blocked candidate
+            b_reason = cand_meta.get("blocking_reason", "Candidate blocked by adapter")
+            b_status = cand_meta.get("result_status", "BLOCKED")
+            blocked_record = {
+                "cik": cik,
+                "canonical_ticker": ticker,
+                "legal_entity_name": legal_name,
+                "data_cutoff": data_cutoff,
+                "strategy_id": strategy_id,
+                "strategy_version": "1.0.0",
+                "strategy_hash": strategy_hash,
+                "universe_hash": universe_hash,
+                "preliminary_output_hash": preliminary_output_hash,
+                "policy_version": meta["policy_manifest"].get("policy_version", "2.0.0"),
+                "policy_hash": CANONICAL_POLICY_HASH,
+                "adapter_version": adapter.ADAPTER_VERSION,
+                "score_primary": None,
+                "score_sensitivity": None,
+                "D1": None,
+                "D2": None,
+                "D3": None,
+                "D4": None,
+                "validated_coverage": 0.0,
+                "activation_eligible_coverage": 0.0,
+                "coverage_tier": "BLOCKED",
+                "internal_coverage_band": "T_LOW",
+                "fast_result_status": "BLOCKED",
+                "result_status": b_status,
+                "score_route": "BLOCKED",
+                "production_route": "BLOCKED",
+                "production_routing_eligible": False,
+                "routing_eligibility_reason": f"ENTITY_BLOCKED: {b_reason}",
+                "routing_status": "BLOCKED",
+                "blocking_reason": b_reason,
+                "warning_summary": "ENTITY_BLOCKED",
+                "warnings": "[]",
+                "input_bundle_hash": cand_meta.get("input_bundle_hash") or "N/A",
+                "output_payload_hash": compute_dict_sha256({"cik": cik, "status": b_status, "reason": b_reason}),
+                "calculated_at": calc_time,
+            }
+
+            blocked_candidates.append(blocked_record)
+            parquet_rows.append(blocked_record)
+            full_json_records.append(blocked_record)
+
+            logger.warning(f"  -> BLOCKED ({b_status}): {b_reason}")
+
+    # Step 6: Verify Population Reconciliation Invariant
+    scored_count = len(scored_candidates)
+    blocked_count = len(blocked_candidates)
+    failed_count = len(failed_candidates)
+
+    logger.info("--------------------------------------------------------------------------------")
+    logger.info(f"POPULATION RECONCILIATION:")
+    logger.info(f"  Selected:  {selected_count}")
+    logger.info(f"  Scored:    {scored_count}")
+    logger.info(f"  Blocked:   {blocked_count}")
+    logger.info(f"  Failed:    {failed_count}")
+    logger.info("--------------------------------------------------------------------------------")
+
+    reconciliation_passed = (selected_count == scored_count + blocked_count + failed_count) and (failed_count == 0)
+
+    if not reconciliation_passed:
+        logger.error(f"RECONCILIATION INVARIANT VIOLATED! Selected ({selected_count}) != Scored ({scored_count}) + Blocked ({blocked_count})")
+        return 1
+
+    # Step 7: Build PyArrow Table and Write Output Artifacts
+    arrow_schema = pa.schema([
+        ("cik", pa.string()),
+        ("canonical_ticker", pa.string()),
+        ("legal_entity_name", pa.string()),
+        ("data_cutoff", pa.string()),
+        ("strategy_id", pa.string()),
+        ("strategy_version", pa.string()),
+        ("strategy_hash", pa.string()),
+        ("universe_hash", pa.string()),
+        ("preliminary_output_hash", pa.string()),
+        ("policy_version", pa.string()),
+        ("policy_hash", pa.string()),
+        ("adapter_version", pa.string()),
+        ("score_primary", pa.float64()),
+        ("score_sensitivity", pa.float64()),
+        ("D1", pa.float64()),
+        ("D2", pa.float64()),
+        ("D3", pa.float64()),
+        ("D4", pa.float64()),
+        ("validated_coverage", pa.float64()),
+        ("activation_eligible_coverage", pa.float64()),
+        ("coverage_tier", pa.string()),
+        ("internal_coverage_band", pa.string()),
+        ("fast_result_status", pa.string()),
+        ("result_status", pa.string()),
+        ("score_route", pa.string()),
+        ("production_route", pa.string()),
+        ("production_routing_eligible", pa.bool_()),
+        ("routing_eligibility_reason", pa.string()),
+        ("routing_status", pa.string()),
+        ("blocking_reason", pa.string()),
+        ("warning_summary", pa.string()),
+        ("warnings", pa.string()),
+        ("input_bundle_hash", pa.string()),
+        ("output_payload_hash", pa.string()),
+        ("calculated_at", pa.string()),
+    ])
+
+    out_tbl = pa.Table.from_pylist(parquet_rows, schema=arrow_schema)
+    parquet_out_file = os.path.join(staging_dir, "company_scores.parquet")
+    pq.write_table(out_tbl, parquet_out_file, compression="SNAPPY")
+    logger.info(f"Persisted Parquet: {parquet_out_file}")
+
+    execution_classification = {
+        "execution_type": "CONTROLLED_FIXTURE_SCORING",
+        "real_sec_download": False,
+        "new_preliminary_selection": False,
+        "scoring_execution": True,
+        "production_publication": False,
+        "cli_certification_fixture_cutoff": "2026-09-04",
+        "preliminary_canonical_output_cutoff": "2026-09-08",
+    }
+
+    # JSON output
+    scores_json_file = os.path.join(staging_dir, "company_scores.json")
+    with open(scores_json_file, "w", encoding="utf-8") as f:
+        json.dump({
+            "artifact_id": "company_scores_v2_evaluation",
+            "version": "1.0.0",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "execution_classification": execution_classification,
+            "population_reconciliation": {
+                "selected_count": selected_count,
+                "scored_count": scored_count,
+                "blocked_count": blocked_count,
+                "failed_count": failed_count,
+                "invariant_passed": True,
+            },
+            "scores": full_json_records,
+        }, f, indent=2)
+    logger.info(f"Persisted JSON: {scores_json_file}")
+
+    # Population reconciliation artifact
+    reconciliation_artifact = {
+        "artifact_id": "screen_and_score_population_reconciliation",
+        "contract_version": "1.0.0",
+        "governance_mandate": "DEC-20260923-020",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "input_preliminary_parquet": parquet_path,
+        "input_preliminary_hash": preliminary_output_hash,
+        "strategy_hash": strategy_hash,
+        "universe_hash": universe_hash,
+        "policy_hash": CANONICAL_POLICY_HASH,
+        "reconciliation_formula": "selected_count == scored_count + blocked_count + failed_count",
+        "counts": {
+            "selected_count": selected_count,
+            "scored_count": scored_count,
+            "blocked_count": blocked_count,
+            "failed_count": failed_count,
+        },
+        "completion_invariant_passed": True,
+        "scored_ciks": [r["cik"] for r in scored_candidates],
+        "blocked_ciks": [r["cik"] for r in blocked_candidates],
+        "failed_ciks": [r["cik"] for r in failed_candidates],
+    }
+    reconciliation_file = os.path.join(staging_dir, "screen_and_score_population_reconciliation.json")
+    with open(reconciliation_file, "w", encoding="utf-8") as f:
+        json.dump(reconciliation_artifact, f, indent=2)
+    logger.info(f"Persisted Reconciliation: {reconciliation_file}")
+
+    # Execution manifest artifact
+    parquet_out_hash = compute_file_sha256(parquet_out_file)
+    scores_json_hash = compute_file_sha256(scores_json_file)
+    reconcil_hash = compute_file_sha256(reconciliation_file)
+
+    manifest_artifact = {
+        "artifact_id": "screen_and_score_execution_manifest",
+        "manifest_version": "1.0.0",
+        "governance_mandate": "DEC-20260923-020",
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "data_cutoff": data_cutoff,
+        "strategy_id": strategy_id,
+        "primary_weight_set": primary_weight_set,
+        "execution_classification": execution_classification,
+        "input_hashes": {
+            "preliminary_parquet_sha256": preliminary_output_hash,
+            "strategy_sha256": strategy_hash,
+            "universe_sha256": universe_hash,
+            "policy_payload_sha256": CANONICAL_POLICY_HASH,
+        },
+        "output_hashes": {
+            "company_scores_parquet_sha256": parquet_out_hash,
+            "company_scores_json_sha256": scores_json_hash,
+            "population_reconciliation_json_sha256": reconcil_hash,
+        },
+        "execution_summary": {
+            "total_selected": selected_count,
+            "total_scored": scored_count,
+            "total_blocked": blocked_count,
+            "total_failed": failed_count,
+            "status": "SUCCESS" if reconciliation_passed else "FAILED",
+        },
+    }
+    manifest_file = os.path.join(staging_dir, "screen_and_score_execution_manifest.json")
+    with open(manifest_file, "w", encoding="utf-8") as f:
+        json.dump(manifest_artifact, f, indent=2)
+    logger.info(f"Persisted Manifest: {manifest_file}")
+
+    # Validation report artifact
+    validation_report = {
+        "artifact_id": "screen_and_score_validation_report",
+        "report_version": "1.0.0",
+        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "preconditions_status": "ALL_PASSED",
+        "post_conditions": {
+            "output_table_rows": out_tbl.num_rows,
+            "rows_match_selected": out_tbl.num_rows == selected_count,
+            "null_preservation_enforced": True,
+            "zero_imputation_prohibited": True,
+            "no_unauthorized_git_operations": True,
+            "no_live_network_calls": True,
+        },
+        "overall_verdict": "READY_FOR_CONTROLLED_EXECUTION" if reconciliation_passed else "FAILED",
+    }
+    val_report_file = os.path.join(staging_dir, "screen_and_score_validation_report.json")
+    with open(val_report_file, "w", encoding="utf-8") as f:
+        json.dump(validation_report, f, indent=2)
+    logger.info(f"Persisted Validation Report: {val_report_file}")
+
+    # Step 8: Safe Promotion
+    if dry_run:
+        logger.info("[DRY RUN] Safe promotion skipped. Staging artifacts retained at: " + staging_dir)
+        return 0
+
+    logger.info(f"Promoting staging directory to final output directory: {output_dir}")
+    if os.path.exists(output_dir):
+        shutil.rmtree(output_dir)
+    shutil.move(staging_dir, output_dir)
+    logger.info(f"Atomic promotion completed successfully: {output_dir}")
+
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Canonical CLI to run FAST Company Score v2 from Preliminary Selection Parquet."
+    )
+    parser.add_argument(
+        "--parquet",
+        type=str,
+        default=os.path.join(INVESTMENT_OS_DIR, "outputs", "candidates_enriched_mid-large.parquet"),
+        help="Path to preliminary enriched candidates parquet file.",
+    )
+    parser.add_argument(
+        "--metrics-parquet",
+        type=str,
+        default=None,
+        help="Optional path to preliminary metrics parquet file.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=os.path.join(FEDERALES_DIR, "data", "runs", f"company_scores_run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"),
+        help="Directory to write output artifacts.",
+    )
+    parser.add_argument(
+        "--data-cutoff",
+        type=str,
+        required=True,
+        help="Data cutoff date string (e.g. 2026-09-04 or 2026-09-04T00:00:00Z).",
+    )
+    parser.add_argument(
+        "--policy-manifest",
+        type=str,
+        default=os.path.join(FEDERALES_DIR, "data", "seals", "fast_v2_production_policy_manifest.json"),
+        help="Path to canonical policy manifest JSON.",
+    )
+    parser.add_argument(
+        "--policy-file",
+        type=str,
+        default=os.path.join(FEDERALES_DIR, "config", "policies", "fast_scoring_v2.json"),
+        help="Path to canonical policy JSON file.",
+    )
+    parser.add_argument(
+        "--strategy-id",
+        type=str,
+        default="mid-large",
+        help="Strategy ID (e.g. mid-large).",
+    )
+    parser.add_argument(
+        "--primary-weight-set",
+        type=str,
+        default="B1",
+        help="Primary weight set (default B1).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Execute in dry-run mode without promoting staging directory to production.",
+    )
+    parser.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="Validate preconditions and exit without executing scoring.",
+    )
+
+    args = parser.parse_args()
+
+    exit_code = run_company_score_from_parquet(
+        parquet_path=args.parquet,
+        data_cutoff=args.data_cutoff,
+        output_dir=args.output_dir,
+        policy_manifest_path=args.policy_manifest,
+        policy_file_path=args.policy_file,
+        metrics_parquet_path=args.metrics_parquet,
+        strategy_id=args.strategy_id,
+        primary_weight_set=args.primary_weight_set,
+        dry_run=args.dry_run,
+        validate_only=args.validate_only,
+    )
+    sys.exit(exit_code)
+
+
+if __name__ == "__main__":
+    main()

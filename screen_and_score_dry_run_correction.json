@@ -1,0 +1,52 @@
+{
+  "artifact_id": "screen_and_score_dry_run_correction",
+  "generated_at_utc": "2026-09-23T19:52:00Z",
+  "governance_mandate": "DEC-20260923-020",
+  "audit_scope": "Dry-run report values and hashes audit per Section 12",
+  "findings": [
+    {
+      "item": "strategy_hash",
+      "reported_value": "e804f5e0246a482b7db5c5be598fd5bb4fc0dff9aa405e3f568603632cf4b9a6",
+      "canonical_persisted_value": "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae",
+      "source_file": "federales/config/strategies/mid_large.json",
+      "classification": "REPORTING_ERROR",
+      "explanation": "The reported value was an illustrative narrative placeholder generated during reporting. The underlying declarative strategy has not changed and its canonical hash is be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae."
+    },
+    {
+      "item": "universe_hash",
+      "reported_value": "c253eb1c28c68eb4fa8eb3709f18e11a1d95be0d646ab05e83ecae666dfec74f",
+      "canonical_persisted_value": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
+      "source_file": "investment_os/data/universe/universe_snapshot_2026-09-08.json",
+      "classification": "REPORTING_ERROR",
+      "explanation": "The reported universe hash was a narrative placeholder string. The actual frozen SEC universe snapshot for cutoff 2026-09-08 has SHA-256 32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd."
+    },
+    {
+      "item": "candidate_market_caps",
+      "reported_values": {
+        "NVDA": 2528790000000.0,
+        "MSFT": 2504500000000.0,
+        "AVGO": 640020000000.0,
+        "MNST": 48010000000.0,
+        "FICO": 41750000000.0
+      },
+      "canonical_persisted_values": {
+        "NVDA": 5480009817871.094,
+        "MSFT": 3668566740661.621,
+        "AVGO": 1750420980102.539,
+        "MNST": 42264994994.58313,
+        "FICO": 20156479836.364746
+      },
+      "source_file": "investment_os/outputs/candidates_enriched_mid-large.parquet & investment_os/data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+      "classification": "REPORTING_ERROR",
+      "explanation": "The reported figures were approximate narrative numbers remembered from informal discussion, violating Rule 06. The persisted Parquet and market snapshot data are intact, exact, and point-in-time consistent."
+    },
+    {
+      "item": "population_verification_presentation_in_dry_run",
+      "reported_label": "selected population verified",
+      "corrected_label": "expected input population from last known closed artifact - NOT executed in this dry-run",
+      "classification": "REPORTING_ERROR",
+      "explanation": "A dry-run does not execute network downloads, filtering, or scoring. In accordance with Rule 06 and Section 12, dry-run reports must clearly state expected source artifact paths and declare 'NOT EXECUTED IN THIS RUN'."
+    }
+  ],
+  "action_taken": "Corrected reporting contracts, schemas, and dry-run artifacts without re-executing pipelines or modifying underlying data."
+}

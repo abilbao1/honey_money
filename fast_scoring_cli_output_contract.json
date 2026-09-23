@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FastScoringCliOutputContract",
+  "description": "Output specifications, arrow schemas, manifest schemas, and reconciliation requirements for run_company_score_from_parquet.py.",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "governance_mandate",
+    "output_artifacts",
+    "population_reconciliation_contract"
+  ],
+  "properties": {
+    "contract_version": { "type": "string", "const": "1.0.0" },
+    "governance_mandate": { "type": "string", "const": "DEC-20260923-020" },
+    "output_artifacts": {
+      "type": "object",
+      "required": [
+        "company_scores_parquet",
+        "company_scores_json",
+        "screen_and_score_population_reconciliation_json",
+        "screen_and_score_execution_manifest_json",
+        "screen_and_score_validation_report_json"
+      ],
+      "properties": {
+        "company_scores_parquet": {
+          "type": "object",
+          "description": "One row per selected CIK with exact arrow schema matching Layer C.",
+          "required_columns": [
+            "cik",
+            "canonical_ticker",
+            "legal_entity_name",
+            "data_cutoff",
+            "strategy_id",
+            "strategy_version",
+            "strategy_hash",
+            "universe_hash",
+            "preliminary_output_hash",
+            "policy_version",
+            "policy_hash",
+            "adapter_version",
+            "score_primary",
+            "score_sensitivity",
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "validated_coverage",
+            "activation_eligible_coverage",
+            "coverage_tier",
+            "internal_coverage_band",
+            "fast_result_status",
+            "result_status",
+            "score_route",
+            "production_route",
+            "production_routing_eligible",
+            "routing_eligibility_reason",
+            "routing_status",
+            "blocking_reason",
+            "warnings",
+            "input_bundle_hash",
+            "output_payload_hash",
+            "calculated_at"
+          ]
+        },
+        "company_scores_json": { "type": "string" },
+        "screen_and_score_population_reconciliation_json": { "type": "string" },
+        "screen_and_score_execution_manifest_json": { "type": "string" },
+        "screen_and_score_validation_report_json": { "type": "string" }
+      }
+    },
+    "population_reconciliation_contract": {
+      "type": "object",
+      "required": [
+        "reconciliation_formula",
+        "completion_invariant",
+        "permitted_statuses"
+      ],
+      "properties": {
+        "reconciliation_formula": {
+          "type": "string",
+          "const": "selected_count == scored_count + blocked_count + failed_count"
+        },
+        "completion_invariant": {
+          "type": "string",
+          "const": "failed_count == 0"
+        },
+        "permitted_statuses": {
+          "type": "array",
+          "items": { "type": "string" },
+          "enum": [
+            "SCORED",
+            "BLOCKED_INSUFFICIENT_INPUTS",
+            "BLOCKED_IDENTITY",
+            "BLOCKED_UNSUPPORTED_SECURITY",
+            "BLOCKED_POINT_IN_TIME",
+            "BLOCKED_POLICY_MISMATCH",
+            "FAILED_CALCULATION"
+          ]
+        }
+      }
+    }
+  }
+}
