@@ -96,12 +96,13 @@
         "results"
       ],
       "properties": {
-        "policy_version": { "type": "string", "const": "2.0.0" },
+        "policy_version": { "type": "string", "enum": ["2.0.0", "2.1.0"] },
         "policy_hash": {
           "type": "string",
           "enum": [
             "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
-            "9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed"
+            "9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed",
+            "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6"
           ]
         },
         "scored_count": { "type": "integer", "minimum": 0 },
@@ -157,7 +158,7 @@
               "routing_status": { "type": "string" },
               "blocking_reason": { "type": ["string", "null"] },
               "warnings": { "type": "array", "items": { "type": "string" } },
-              "policy_version": { "type": "string", "const": "2.0.0" },
+              "policy_version": { "type": "string", "enum": ["2.0.0", "2.1.0"] },
               "policy_hash": { "type": "string" },
               "data_cutoff": { "type": "string" },
               "input_bundle_hash": { "type": "string" },

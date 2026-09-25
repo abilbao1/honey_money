@@ -1,0 +1,178 @@
+{
+  "contract_id": "fast_211_rc1_policy_contract_20260925",
+  "policy_version": "2.1.1-rc1",
+  "status": "PREPRODUCTION_CANDIDATE",
+  "mandate": "DEC-20260925-031",
+  "created_at_utc": "2026-09-25T22:15:00Z",
+  "is_production_scoring_authorized": false,
+  "production_routing_authorized": false,
+  "frozen": false,
+  "supersedes_policy_version": "2.1.0",
+  "superseded_fast_21_policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
+  "policy_contract_specifications": {
+    "customer_or_channel_concentration": {
+      "policy_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+      "score_primary_contribution": 0.0,
+      "activation_denominator_contribution": 0.0,
+      "score_sensitivity_neutral_value": 50.0,
+      "description": "Customer concentration excluded from primary score and activation denominator; retained in sensitivity score at neutral 50."
+    },
+    "operating_roic_curve_c": {
+      "implementation": "Curve C2",
+      "status": "IMPLEMENTED_VALID",
+      "curve_weights": {
+        "level_score": 0.45,
+        "spread_score": 0.35,
+        "persistence_score": 0.2
+      },
+      "penalties": {
+        "loss_year_penalty": "max 3.0 points proportional to loss years / total years",
+        "volatility_penalty": 0.0
+      },
+      "guards": [
+        "NEGATIVE_EQUITY_INVESTED_CAPITAL_ADJUSTMENT",
+        "NEAR_ZERO_CAPITAL_EMPLOYED_GUARD",
+        "MINIMUM_3_PERIODS_GUARD"
+      ]
+    },
+    "cash_conversion_of_growth": {
+      "guards": "certified guard set",
+      "status": "IMPLEMENTED_VALID",
+      "guard_set": [
+        "GUARD_1_IMMATERIAL_DENOMINATOR (|delta_opinc| < $5M or |delta_rev| < $10M)",
+        "GUARD_2_GROWTH_CONTRACTION (delta_rev <= 0 or delta_opinc <= 0)",
+        "GUARD_3_EXTREME_OUTLIER (ratio < -5.0 or > +10.0)",
+        "GUARD_4_WORKING_CAPITAL_REVERSAL (WC inflow > 100% of delta_OCF)",
+        "GUARD_5_PERIMETER_RESTATEMENT (material M&A or restructuring shift)"
+      ]
+    },
+    "leverage_and_interest_capacity": {
+      "status": "IMPLEMENTED_VALID_WITH_SPECIAL_SEMANTICS",
+      "metric_id": "interest_coverage",
+      "standard_curve": [
+        [1.0, 0.0],
+        [1.5, 20.0],
+        [2.0, 40.0],
+        [3.0, 60.0],
+        [5.0, 75.0],
+        [10.0, 90.0],
+        [20.0, 100.0]
+      ],
+      "net_cash_bonus": {
+        "condition": "net_debt_to_operating_income <= 0.0 and interest_coverage > 0",
+        "bonus_points": 10.0,
+        "max_score": 100.0
+      },
+      "zero_substitute_scoring_policy": {
+        "CERTIFIED_DEBT_FREE": {
+          "component_score": null,
+          "weighted_contribution": 0.0,
+          "coverage_contribution": 0.0,
+          "component_status": "NOT_APPLICABLE",
+          "component_status_reason": "CERTIFIED_DEBT_FREE",
+          "activation_denominator_treatment": "EXCLUDED_IF_CERTIFIED",
+          "data_coverage_treatment": "RETAINS_DENOMINATOR_UNEARNED"
+        },
+        "NET_FINANCIAL_INCOME": {
+          "component_score": null,
+          "weighted_contribution": 0.0,
+          "coverage_contribution": 0.0,
+          "component_status": "NOT_APPLICABLE",
+          "component_status_reason": "NET_FINANCIAL_INCOME",
+          "activation_denominator_treatment": "RETAINS_DENOMINATOR_UNEARNED",
+          "data_coverage_treatment": "RETAINS_DENOMINATOR_UNEARNED"
+        },
+        "UNRELIABLE_ZERO_DENOMINATOR": {
+          "component_score": null,
+          "weighted_contribution": 0.0,
+          "coverage_contribution": 0.0,
+          "component_status": "IMPLEMENTED_UNRELIABLE",
+          "activation_denominator_treatment": "RETAINS_DENOMINATOR_UNEARNED",
+          "data_coverage_treatment": "RETAINS_DENOMINATOR_UNEARNED"
+        },
+        "MISSING_INPUT": {
+          "component_score": null,
+          "weighted_contribution": 0.0,
+          "coverage_contribution": 0.0,
+          "component_status": "INSUFFICIENT_DATA",
+          "activation_denominator_treatment": "RETAINS_DENOMINATOR_UNEARNED",
+          "data_coverage_treatment": "RETAINS_DENOMINATOR_UNEARNED"
+        }
+      }
+    }
+  },
+  "coverage_architecture": {
+    "architecture_type": "ELIGIBLE_DENOMINATOR_HYBRID",
+    "coverage_metrics": {
+      "data_coverage": {
+        "formula": "earned_weight_implemented / sum_of_implemented_weights",
+        "denominator": 0.94,
+        "description": "Measures data completeness across implemented metrics."
+      },
+      "policy_maturity_coverage": {
+        "formula": "sum_of_implemented_weights / 1.0000",
+        "fixed_value": 0.94,
+        "description": "Measures policy implementation completeness."
+      },
+      "activation_eligible_coverage": {
+        "formula": "earned_weight_valid / activation_eligible_denominator",
+        "denominator_base": 0.94,
+        "description": "True activation gate coverage."
+      }
+    },
+    "activation_thresholds": {
+      "T_HIGH": 0.85,
+      "T_LOW": 0.70,
+      "T_HIGH_STATUS": "MATHEMATICALLY_REACHABLE_UNDER_FAST_2_1_1"
+    }
+  },
+  "score_weight_distribution": {
+    "D1_ROIC_AND_CAPITAL_EFFICIENCY": {
+      "weight": 0.25,
+      "metrics": {
+        "operating_roic_curve_c": 0.075,
+        "operating_roic_average_capital": 0.05,
+        "operating_roic_ending_capital": 0.05,
+        "cash_conversion_of_growth": 0.05,
+        "retained_earnings_yield": 0.025
+      }
+    },
+    "D2_MARGINS_AND_UNIT_ECONOMICS": {
+      "weight": 0.25,
+      "metrics": {
+        "gross_margin_level": 0.0625,
+        "gross_margin_trend": 0.0625,
+        "operating_margin_level": 0.0625,
+        "operating_margin_stability": 0.0625
+      }
+    },
+    "D3_TOP_LINE_GROWTH": {
+      "weight": 0.2,
+      "metrics": {
+        "revenue_growth_3y_cagr": 0.08,
+        "revenue_growth_stability": 0.06,
+        "reinvestment_rate": 0.06
+      }
+    },
+    "D4_BALANCE_SHEET_AND_RESILIENCE": {
+      "weight": 0.15,
+      "metrics_primary": {
+        "accounting_integrity_score": 0.075,
+        "max_drawdown_5y": 0.075,
+        "customer_or_channel_concentration": 0.0
+      },
+      "metrics_sensitivity": {
+        "accounting_integrity_score": 0.045,
+        "max_drawdown_5y": 0.045,
+        "customer_or_channel_concentration": 0.06
+      }
+    },
+    "D5_CASH_GENERATION_AND_QUALITY": {
+      "weight": 0.15,
+      "metrics": {
+        "fcf_conversion_ratio": 0.075,
+        "operating_cash_flow_margin": 0.075
+      }
+    }
+  }
+}

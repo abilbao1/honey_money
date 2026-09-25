@@ -1,0 +1,28 @@
+{
+  "audit_id": "fast_special_semantics_policy_runtime_conformance",
+  "created_at_utc": "2026-09-25T22:20:00Z",
+  "mandate": "DEC-20260925-031",
+  "evaluated_component": "leverage_and_interest_capacity",
+  "policy_contract_path": "federales/config/policies/fast_scoring_v2_1.json",
+  "policy_contract_field": "policy_contract_specifications.leverage_and_interest_capacity",
+  "policy_contract_value": "UNDEFINED_IN_FAST_2_1_0",
+  "old_runtime_file": "federales/src/engine/scoring/fast_scoring_engine_v2.py",
+  "old_runtime_code_hash": "fc3424ba7b165f1e16d4187e1f4095b95cbba849a629b35b6a715fec38ee6857",
+  "old_runtime_behavior": "When interest_coverage was absent/None, runtime executed ungoverned fallback: c3_score = 70.0 (plus 10.0 bonus if net_debt_to_operating_income <= 0.0, totaling 80.0 points), awarding 4.80 unearned points and 0.0600 coverage contribution.",
+  "new_runtime_file": "federales/src/engine/scoring/fast_scoring_engine_v2.py",
+  "new_runtime_code_hash": "581d4522bed138e6303aa73b930fce6039d30943eacd5a424f611ac673b825eb",
+  "new_runtime_behavior": "When interest_coverage is absent/None, runtime sets component_score = null, weighted_contribution = 0.0, coverage_contribution = 0.0, status = NOT_APPLICABLE, with granular component_status_reason = CERTIFIED_DEBT_FREE | NET_FINANCIAL_INCOME and full audit lineage.",
+  "contract_expected_behavior": "Contract FAST 2.1.0 did not contain an explicit governing rule for missing interest coverage. Director Directive DEC-20260925-031 established that zero interest/debt-free structures must receive zero substitute points and null score.",
+  "old_runtime_compliance": "NON_COMPLIANT_WITH_METHODOLOGICAL_GOVERNANCE",
+  "new_runtime_compliance": "COMPLIANT_WITH_DIRECTOR_DIRECTIVE_DEC_20260925_031",
+  "classification": "POLICY_SEMANTICS_CHANGE",
+  "verdict": "POLICY_SEMANTICS_CHANGED_NEW_VERSION_REQUIRED",
+  "versioning_consequence": {
+    "current_economic_policy_version": "2.1.0",
+    "required_candidate_version": "2.1.1-rc1",
+    "rationale": "Because FAST 2.1.0 payload was silent on zero-debt fallback treatment, eliminating the 70/80 fallback changes actual company scores (-4.80 pts) and validated coverage (-0.0600). This constitutes a material economic change that cannot be masked as a pure bugfix under an identical policy version.",
+    "new_policy_contract_file": "federales/config/policies/fast_scoring_v2_1_1.json",
+    "new_policy_specification_hash": "82c542eae3a019a0899795a13c06932573c5373db678b14c03bf9e4daa93519c",
+    "certification_status": "BLOCKED_PENDING_DIRECTOR_RATIFICATION_OF_FAST_2_1_1"
+  }
+}

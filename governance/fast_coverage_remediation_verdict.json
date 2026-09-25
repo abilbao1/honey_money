@@ -1,0 +1,111 @@
+{
+  "artifact_id": "fast_coverage_remediation_verdict",
+  "version": "1.1.0",
+  "governance_mandates": [
+    "DEC-20260924-023",
+    "DEC-20260924-024"
+  ],
+  "created_at_utc": "2026-09-24T18:45:00Z",
+  "verdict": "FAST_COVERAGE_PHASE_A_ACCEPTED_AND_CLOSED",
+  "canonical_declaration": "FAST_COVERAGE_SAFE_DATA_RECOVERY = CANONICAL",
+  "fast_policy_version": "2.0.0_UNCHANGED",
+  "fast_policy_payload_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "findings_closure_register": {
+    "TAG_MAPPING_EXPANSION": "CLOSED_IMPLEMENTED",
+    "SIX_PERIOD_SERIES_REPAIR": "CLOSED_IMPLEMENTED",
+    "FISCAL_YEAR_ALIGNMENT": "CLOSED_IMPLEMENTED",
+    "WORKING_CAPITAL_COMPONENT_EXTRACTION": "CLOSED_IMPLEMENTED",
+    "WORKING_CAPITAL_CANONICAL_DEFINITION": "CLOSED_IMPLEMENTED",
+    "NVDA_SERIES_RECOVERY": "CLOSED_VERIFIED",
+    "MSFT_COVERAGE_GAP": "OPEN_COMPONENT_INCOMPLETE",
+    "AVGO_COVERAGE_GAP": "OPEN_COMPONENT_INCOMPLETE",
+    "MNST_COVERAGE_GAP": "OPEN_PENDING_SPECIAL_SEMANTICS",
+    "FICO_COVERAGE_GAP": "OPEN_PENDING_POLICY_DECISION"
+  },
+  "recovered_component_effectiveness_classification": {
+    "NVDA": {
+      "six_period_annual_revenue_series": "RECOVERED_AND_CONSUMED",
+      "working_capital_components": "RECOVERED_BUT_COMPONENT_INCOMPLETE",
+      "retained_earnings": "RECOVERED_BUT_NOT_REQUIRED",
+      "verified_zero_debt": "NOT_APPLICABLE_HAS_DEBT",
+      "inventory_status": "RECOVERED_AND_CONSUMED",
+      "outcome": "Score improved 75.66 -> 80.49 (+4.83); Coverage improved 77.75% -> 81.50% (+3.75%). 100% variance attributed to positive_revenue_growth_ratio."
+    },
+    "MSFT": {
+      "six_period_annual_revenue_series": "RECOVERED_AND_CONSUMED",
+      "working_capital_components": "RECOVERED_BUT_COMPONENT_INCOMPLETE",
+      "retained_earnings": "RECOVERED_BUT_NOT_REQUIRED",
+      "verified_zero_debt": "NOT_APPLICABLE_HAS_DEBT",
+      "inventory_status": "RECOVERED_AND_CONSUMED",
+      "outcome": "Zero score or coverage drift (89.12 / 81.50%). Positive revenue growth already valid in baseline; working capital components incomplete for provisional cash conversion metric."
+    },
+    "AVGO": {
+      "six_period_annual_revenue_series": "RECOVERED_AND_CONSUMED",
+      "working_capital_components": "RECOVERED_BUT_COMPONENT_INCOMPLETE",
+      "retained_earnings": "RECOVERED_BUT_NOT_REQUIRED",
+      "verified_zero_debt": "NOT_APPLICABLE_HAS_DEBT",
+      "inventory_status": "RECOVERED_AND_CONSUMED",
+      "corporate_continuity": "RECOVERED_BUT_POLICY_BLOCKED",
+      "outcome": "Zero score or coverage drift (79.67 / 81.50%). Has 6 own periods in CIK 0001730168; automatic predecessor merge prohibited."
+    },
+    "MNST": {
+      "six_period_annual_revenue_series": "RECOVERED_AND_CONSUMED",
+      "working_capital_components": "RECOVERED_BUT_COMPONENT_INCOMPLETE",
+      "retained_earnings": "RECOVERED_BUT_NOT_REQUIRED",
+      "verified_zero_debt": "RECOVERED_BUT_POLICY_BLOCKED",
+      "zero_interest_expense": "RECOVERED_BUT_POLICY_BLOCKED",
+      "inventory_status": "RECOVERED_AND_CONSUMED",
+      "outcome": "Zero score or coverage drift (77.47 / 75.50%). Zero debt input contract authorized but scoring change prohibited; leverage remains INSUFFICIENT_DATA under FAST 2.0.0."
+    },
+    "FICO": {
+      "six_period_annual_revenue_series": "RECOVERED_AND_CONSUMED",
+      "working_capital_components": "RECOVERED_BUT_COMPONENT_INCOMPLETE",
+      "retained_earnings": "RECOVERED_BUT_NOT_REQUIRED",
+      "inventory_status": "RECOVERED_BUT_POLICY_BLOCKED",
+      "gross_margin_components": "NOT_FOUND",
+      "negative_equity_invested_capital": "RECOVERED_BUT_POLICY_BLOCKED",
+      "outcome": "Zero score or coverage drift (69.11 / 65.25%). Software business without inventory or separate cost of revenues; alternative ROIC prohibited without policy version change."
+    }
+  },
+  "phase_b_decisions": {
+    "VERIFIED_ZERO_DEBT_INPUT_SEMANTICS": "AUTHORIZED",
+    "VERIFIED_ZERO_DEBT_SCORING_CHANGE": "NOT_AUTHORIZED",
+    "ZERO_INTEREST_EXPENSE_MAXIMUM_SCORE": "REJECTED_INFERENCE",
+    "INVENTORY_NOT_APPLICABLE_SEMANTICS": "AUTHORIZED_FOR_INPUT_CONTRACT",
+    "DIO_EQUALS_ZERO_INFERENCE": "NOT_AUTHORIZED",
+    "CASH_CONVERSION_CYCLE_POLICY_CHANGE": "NOT_AUTHORIZED",
+    "NEGATIVE_EQUITY_ALTERNATIVE_ROIC": "NOT_AUTHORIZED",
+    "POLICY_VERSION_REQUIRED": true,
+    "AVGO_CORPORATE_CONTINUITY": "COMPARABLE_WITH_DISCLOSED_BREAK",
+    "AVGO_PREDECESSOR_CIK_AUTOMATIC_MERGE": "NOT_AUTHORIZED_AND_NOT_REQUIRED"
+  },
+  "validation_metrics": {
+    "contract_tests_passed": 10,
+    "investment_os_tests_passed": 196,
+    "federales_test_count": "1227 passed + 1 skipped = 1228 collected",
+    "skipped_test_audit": {
+      "test": "tests/engine/test_adapter_and_plausibility.py:413::test_12_real_execution_uses_real_hashes_and_no_mocks",
+      "reason": "MU no forma parte de la selección canónica en candidates_enriched_mid-large.parquet",
+      "protected_scope_check": "Confirmed does NOT protect tag mapping, historical series, working capital, coverage, routing, or policy hash"
+    },
+    "population_reconciliation": {
+      "selected": 5,
+      "scored": 5,
+      "blocked": 0,
+      "failed": 0
+    },
+    "unexplained_variance": 0.0,
+    "variance_attribution_percentage": 100.0
+  },
+  "governance_constraints": {
+    "FAST_AUTOMATIC_ROUTING": "BLOCKED",
+    "DEEP_RESEARCH_AUTOMATIC_INVOCATION": "BLOCKED",
+    "INVESTMENT_SCORE": "BLOCKED",
+    "DECISION_RANKING": "BLOCKED",
+    "PORTFOLIO_OPTIMIZER": "BLOCKED",
+    "USER_VISIBLE_RECOMMENDATIONS": "BLOCKED",
+    "AUTOMATIC_GIT_OPERATIONS": "DISABLED",
+    "SCREEN_AND_SCORE_SKILL": "READY_FOR_CONTROLLED_EXECUTION",
+    "PROJECTIONS_CLASSIFICATION": "NON_BINDING_DIAGNOSTIC_ESTIMATE"
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "contract_id": "fast_special_semantics_denominator_treatment_contract",
+  "version": "1.0.0",
+  "created_at_utc": "2026-09-25T22:25:00Z",
+  "mandate": "DEC-20260925-031",
+  "component_id": "leverage_and_interest_capacity",
+  "dimension_id": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+  "overall_component_weight": 0.0600,
+  "fundamental_principle": "Absence of data (MISSING_INPUT) must always reduce coverage. Economically inapplicable ratios (CERTIFIED_DEBT_FREE) require positive evidence and must be differentiated from missing data.",
+  "state_specifications": {
+    "CERTIFIED_DEBT_FREE": {
+      "definition": "Affirmative verification that total balance-sheet debt is zero and net cash is positive. Traditional leverage ratio is economically void.",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "NOT_APPLICABLE",
+        "component_status_reason": "CERTIFIED_DEBT_FREE"
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage (acts as unearned coverage in raw data completeness ratio)."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "EXCLUDED_FROM_ELIGIBLE_DENOMINATOR_UNDER_CERTIFICATION",
+        "activation_denominator_weight": 0.0,
+        "rationale": "Under affirmative certified debt-free evidence, the company is not penalized for an inapplicable debt coverage ratio; eligible activation denominator base adjusts to 0.8800 so 100% activation coverage remains reachable."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    },
+    "NET_FINANCIAL_INCOME": {
+      "definition": "Entity maintains a levered debt structure, but reported interest income exceeds interest expense. Traditional ratio is not meaningful due to net financial income.",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "NOT_APPLICABLE",
+        "component_status_reason": "NET_FINANCIAL_INCOME"
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "RETAINS_DENOMINATOR_UNEARNED",
+        "activation_denominator_weight": 0.0600,
+        "rationale": "Capital structure includes gross debt; standard ratio is uninformative due to treasury income. Weight remains in eligible denominator, penalizing activation coverage unless alternative interest coverage curve is ratified."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    },
+    "UNRELIABLE_ZERO_DENOMINATOR": {
+      "definition": "Zero interest expense reported, but without positive certified evidence of zero debt (filing anomaly, missing footnote detail).",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "IMPLEMENTED_UNRELIABLE",
+        "component_status_reason": null
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "RETAINS_DENOMINATOR_UNEARNED",
+        "activation_denominator_weight": 0.0600,
+        "rationale": "Unreliable reporting anomaly directly reduces activation coverage."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    },
+    "MISSING_INPUT": {
+      "definition": "Neither interest expense nor debt structure inputs are observed in the primary filing extraction.",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "INSUFFICIENT_DATA",
+        "component_status_reason": null
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "RETAINS_DENOMINATOR_UNEARNED",
+        "activation_denominator_weight": 0.0600,
+        "rationale": "Unobserved financial fundamental fact directly penalizes activation coverage."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    }
+  }
+}

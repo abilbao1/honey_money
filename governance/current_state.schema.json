@@ -134,6 +134,9 @@
     },
     "preliminary_pipeline": {
       "type": "object"
+    },
+    "fast_coverage_recovery": {
+      "type": "object"
     }
   },
   "required": [

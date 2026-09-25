@@ -129,13 +129,22 @@ class EntityIdentityGate:
                     f"ERR_FILING_CIK_MISMATCH: Filing CIK '{norm_filing_cik}' does not match official SEC CIK '{canonical_by_ticker.canonical_cik}' for ticker '{norm_ticker}'."
                 )
 
-        # If configured_cik was provided, verify reverse lookup matches ticker
+        # If configured_cik was provided, verify reverse lookup matches ticker or authorized share class
         if norm_conf_cik:
-            canonical_by_cik = cls.resolve_by_cik(norm_conf_cik)
-            if canonical_by_cik and canonical_by_cik.canonical_ticker != norm_ticker:
-                blocking_issues.append(
-                    f"ERR_REVERSE_CIK_MISMATCH: CIK '{norm_conf_cik}' officially belongs to ticker '{canonical_by_cik.canonical_ticker}' ({canonical_by_cik.canonical_entity_name}), not '{norm_ticker}'."
-                )
+            all_for_cik = SecurityMaster.lookup_securities_by_cik(norm_conf_cik)
+            valid_tickers = {s.canonical_ticker for s in all_for_cik}
+            if canonical_by_ticker and canonical_by_ticker.canonical_cik == norm_conf_cik:
+                # Direct match: ticker officially belongs to this CIK in SEC registry
+                pass
+            elif valid_tickers and norm_ticker in valid_tickers:
+                # Share class match for multi-class structure (e.g. GOOGL / GOOG for Alphabet)
+                pass
+            else:
+                canonical_by_cik = cls.resolve_by_cik(norm_conf_cik)
+                if canonical_by_cik and canonical_by_cik.canonical_ticker != norm_ticker:
+                    blocking_issues.append(
+                        f"ERR_REVERSE_CIK_MISMATCH: CIK '{norm_conf_cik}' officially belongs to ticker '{canonical_by_cik.canonical_ticker}' ({canonical_by_cik.canonical_entity_name}), not '{norm_ticker}'."
+                    )
 
         if blocking_issues:
             return IdentityGateResult(

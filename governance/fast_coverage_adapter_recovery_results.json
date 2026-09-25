@@ -1,0 +1,2035 @@
+{
+  "artifact_id": "fast_coverage_adapter_recovery_results",
+  "version": "1.0.0",
+  "governance_mandate": "DEC-20260924-023",
+  "taxonomy_version": "1.0.0",
+  "data_cutoff": "2026-09-23",
+  "run_id": "FAST_COVERAGE_RECOVERY_20260924_001",
+  "entities": {
+    "NVDA": {
+      "cik": "0001045810",
+      "legal_entity_name": "NVIDIA CORP",
+      "result_status": "SCORED",
+      "series_continuity_status": "VALID_SIX_PERIOD_SERIES",
+      "series_verification": {
+        "status": "VALID_SIX_PERIOD_SERIES",
+        "observations_count": 6,
+        "fiscal_years": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025,
+          2026
+        ],
+        "transitions_count": 5,
+        "invariants_passed": true,
+        "violations": []
+      },
+      "working_capital_analysis": [
+        {
+          "fiscal_year": 2022,
+          "period_end_date": "2022-01-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -1706000000.0,
+          "components": {
+            "delta_contract_liabilities": 12000000.0,
+            "delta_accounts_payable": 634000000.0,
+            "delta_accrued_operating_liabilities": 775000000.0,
+            "delta_receivables": 2221000000.0,
+            "delta_inventory": 779000000.0,
+            "delta_other_operating_current_assets": 127000000.0
+          }
+        },
+        {
+          "fiscal_year": 2023,
+          "period_end_date": "2023-01-29",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -1124000000.0,
+          "components": {
+            "delta_contract_liabilities": 54000000.0,
+            "delta_accounts_payable": -590000000.0,
+            "delta_accrued_operating_liabilities": 1568000000.0,
+            "delta_receivables": -823000000.0,
+            "delta_inventory": 2554000000.0,
+            "delta_other_operating_current_assets": 425000000.0
+          }
+        },
+        {
+          "fiscal_year": 2024,
+          "period_end_date": "2024-01-28",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -4106000000.0,
+          "components": {
+            "delta_contract_liabilities": 410000000.0,
+            "delta_accounts_payable": 1506000000.0,
+            "delta_accrued_operating_liabilities": 2562000000.0,
+            "delta_receivables": 6172000000.0,
+            "delta_inventory": 123000000.0,
+            "delta_other_operating_current_assets": 2289000000.0
+          }
+        },
+        {
+          "fiscal_year": 2025,
+          "period_end_date": "2025-01-26",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -9816000000.0,
+          "components": {
+            "delta_contract_liabilities": 73000000.0,
+            "delta_accounts_payable": 3611000000.0,
+            "delta_accrued_operating_liabilities": 5055000000.0,
+            "delta_receivables": 13066000000.0,
+            "delta_inventory": 4798000000.0,
+            "delta_other_operating_current_assets": 691000000.0
+          }
+        },
+        {
+          "fiscal_year": 2026,
+          "period_end_date": "2026-01-25",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -12474000000.0,
+          "components": {
+            "delta_contract_liabilities": 542000000.0,
+            "delta_accounts_payable": 3502000000.0,
+            "delta_accrued_operating_liabilities": 9615000000.0,
+            "delta_receivables": 15401000000.0,
+            "delta_inventory": 11323000000.0,
+            "delta_other_operating_current_assets": -591000000.0
+          }
+        }
+      ],
+      "input_bundle_hash": "dda5b22aa8e5ce78b6753b0682eccfbdb27b32b91beb78f122196e3cb3a0be90",
+      "source_accessions_count": 0,
+      "balance_sheet_concepts_extracted": {
+        "retained_earnings": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 146973000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 68038000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 29817000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 10171000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 16235000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 18908000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_receivable": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 38466000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 23065000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 9999000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 3827000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 4650000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 2429000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "inventory": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 21403000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 10080000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 5282000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 5159000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 2605000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 1826000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_payable": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 9812000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 6310000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 2699000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 1193000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 1783000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 1149000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "contract_liabilities": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 1379000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 837000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 764000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 354000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 300000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 288000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "accrued_operating_liabilities": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 21352000000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 11737000000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 6682000000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 4120000000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 2552000000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 1777000000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "other_operating_current_assets": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-01-25",
+            "value": 3180000000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-01-26",
+            "value": 3771000000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-01-28",
+            "value": 3080000000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-01-29",
+            "value": 791000000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-01-30",
+            "value": 366000000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-01-31",
+            "value": 239000000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          }
+        ]
+      }
+    },
+    "MSFT": {
+      "cik": "0000789019",
+      "legal_entity_name": "MICROSOFT CORP",
+      "result_status": "SCORED",
+      "series_continuity_status": "VALID_SIX_PERIOD_SERIES",
+      "series_verification": {
+        "status": "VALID_SIX_PERIOD_SERIES",
+        "observations_count": 6,
+        "fiscal_years": [
+          2021,
+          2022,
+          2023,
+          2024,
+          2025,
+          2026
+        ],
+        "transitions_count": 5,
+        "invariants_passed": true,
+        "violations": []
+      },
+      "working_capital_analysis": [
+        {
+          "fiscal_year": 2022,
+          "period_end_date": "2022-06-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -1604000000.0,
+          "components": {
+            "delta_contract_liabilities": 4013000000.0,
+            "delta_accounts_payable": 3837000000.0,
+            "delta_accrued_operating_liabilities": 1401000000.0,
+            "delta_receivables": 6218000000.0,
+            "delta_inventory": 1106000000.0,
+            "delta_other_operating_current_assets": 3531000000.0
+          }
+        },
+        {
+          "fiscal_year": 2023,
+          "period_end_date": "2023-06-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -1932000000.0,
+          "components": {
+            "delta_contract_liabilities": 5363000000.0,
+            "delta_accounts_payable": -905000000.0,
+            "delta_accrued_operating_liabilities": 1678000000.0,
+            "delta_receivables": 4427000000.0,
+            "delta_inventory": -1242000000.0,
+            "delta_other_operating_current_assets": 4883000000.0
+          }
+        },
+        {
+          "fiscal_year": 2024,
+          "period_end_date": "2024-06-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": 3826000000.0,
+          "components": {
+            "delta_contract_liabilities": 6681000000.0,
+            "delta_accounts_payable": 3901000000.0,
+            "delta_accrued_operating_liabilities": 4440000000.0,
+            "delta_receivables": 8236000000.0,
+            "delta_inventory": -1254000000.0,
+            "delta_other_operating_current_assets": 4214000000.0
+          }
+        },
+        {
+          "fiscal_year": 2025,
+          "period_end_date": "2025-06-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": 6161000000.0,
+          "components": {
+            "delta_contract_liabilities": 6973000000.0,
+            "delta_accounts_payable": 5728000000.0,
+            "delta_accrued_operating_liabilities": 5835000000.0,
+            "delta_receivables": 12981000000.0,
+            "delta_inventory": -308000000.0,
+            "delta_other_operating_current_assets": -298000000.0
+          }
+        },
+        {
+          "fiscal_year": 2026,
+          "period_end_date": "2026-06-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -9481000000.0,
+          "components": {
+            "delta_contract_liabilities": 8410000000.0,
+            "delta_accounts_payable": 14692000000.0,
+            "delta_accrued_operating_liabilities": 1718000000.0,
+            "delta_receivables": 10971000000.0,
+            "delta_inventory": 459000000.0,
+            "delta_other_operating_current_assets": 22871000000.0
+          }
+        }
+      ],
+      "input_bundle_hash": "db447863c637980ba67e11d371524cae9548cade036a868dd8d298d6183b9f4d",
+      "source_accessions_count": 0,
+      "balance_sheet_concepts_extracted": {
+        "retained_earnings": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 328265000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 237731000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 173144000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 118848000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 84281000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 57055000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_receivable": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 80876000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 69905000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 56924000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 48688000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 44261000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 38043000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "inventory": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 1397000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 938000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 1246000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 2500000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 3742000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 2636000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_payable": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 42416000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 27724000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 21996000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 18095000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 19000000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 15163000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "contract_liabilities": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 72965000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 64555000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 57582000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 50901000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 45538000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 41525000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "accrued_operating_liabilities": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 26738000000.0,
+            "source_tag": "otherliabilitiescurrent",
+            "confidence": "MEDIUM"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 25020000000.0,
+            "source_tag": "otherliabilitiescurrent",
+            "confidence": "MEDIUM"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 19185000000.0,
+            "source_tag": "otherliabilitiescurrent",
+            "confidence": "MEDIUM"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 14745000000.0,
+            "source_tag": "otherliabilitiescurrent",
+            "confidence": "MEDIUM"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 13067000000.0,
+            "source_tag": "otherliabilitiescurrent",
+            "confidence": "MEDIUM"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 11666000000.0,
+            "source_tag": "otherliabilitiescurrent",
+            "confidence": "MEDIUM"
+          }
+        ],
+        "other_operating_current_assets": [
+          {
+            "fiscal_year": 2026,
+            "period_end_date": "2026-06-30",
+            "value": 48594000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-06-30",
+            "value": 25723000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-06-30",
+            "value": 26021000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-06-30",
+            "value": 21807000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-06-30",
+            "value": 16924000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-06-30",
+            "value": 13393000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          }
+        ]
+      }
+    },
+    "AVGO": {
+      "cik": "0001730168",
+      "legal_entity_name": "Broadcom Inc.",
+      "result_status": "SCORED",
+      "series_continuity_status": "VALID_SIX_PERIOD_SERIES",
+      "series_verification": {
+        "status": "VALID_SIX_PERIOD_SERIES",
+        "observations_count": 6,
+        "fiscal_years": [
+          2020,
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ],
+        "transitions_count": 5,
+        "invariants_passed": true,
+        "violations": []
+      },
+      "working_capital_analysis": [
+        {
+          "fiscal_year": 2021,
+          "period_end_date": "2021-10-31",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -271000000.0,
+          "components": {
+            "delta_contract_liabilities": -1000000.0,
+            "delta_accounts_payable": 250000000.0,
+            "delta_accrued_operating_liabilities": -374000000.0,
+            "delta_receivables": -226000000.0,
+            "delta_inventory": 294000000.0,
+            "delta_other_operating_current_assets": 78000000.0
+          }
+        },
+        {
+          "fiscal_year": 2022,
+          "period_end_date": "2022-10-30",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -1430000000.0,
+          "components": {
+            "delta_contract_liabilities": 312000000.0,
+            "delta_accounts_payable": -88000000.0,
+            "delta_accrued_operating_liabilities": 11000000.0,
+            "delta_receivables": 887000000.0,
+            "delta_inventory": 628000000.0,
+            "delta_other_operating_current_assets": 150000000.0
+          }
+        },
+        {
+          "fiscal_year": 2023,
+          "period_end_date": "2023-10-29",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -898000000.0,
+          "components": {
+            "delta_contract_liabilities": -444000000.0,
+            "delta_accounts_payable": 212000000.0,
+            "delta_accrued_operating_liabilities": -96000000.0,
+            "delta_receivables": 196000000.0,
+            "delta_inventory": -27000000.0,
+            "delta_other_operating_current_assets": 401000000.0
+          }
+        },
+        {
+          "fiscal_year": 2024,
+          "period_end_date": "2024-11-03",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": 4602000000.0,
+          "components": {
+            "delta_contract_liabilities": 6908000000.0,
+            "delta_accounts_payable": 452000000.0,
+            "delta_accrued_operating_liabilities": 831000000.0,
+            "delta_receivables": 1262000000.0,
+            "delta_inventory": -138000000.0,
+            "delta_other_operating_current_assets": 2465000000.0
+          }
+        },
+        {
+          "fiscal_year": 2025,
+          "period_end_date": "2025-11-02",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -5656000000.0,
+          "components": {
+            "delta_contract_liabilities": 74000000.0,
+            "delta_accounts_payable": -102000000.0,
+            "delta_accrued_operating_liabilities": -480000000.0,
+            "delta_receivables": 2729000000.0,
+            "delta_inventory": 510000000.0,
+            "delta_other_operating_current_assets": 1909000000.0
+          }
+        }
+      ],
+      "input_bundle_hash": "e34899a0bf3ad64c466128fc852956cebb115dfb1b2a3c22911e0e4821515235",
+      "source_accessions_count": 0,
+      "balance_sheet_concepts_extracted": {
+        "retained_earnings": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 9761000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 0.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 2682000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 1604000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 748000000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 0.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_receivable": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 7145000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 4416000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 3154000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 2958000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 2071000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 2297000000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "inventory": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 2270000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 1760000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 1898000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 1925000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 1297000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 1003000000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_payable": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 1560000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 1662000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 1210000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 998000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 1086000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 836000000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "contract_liabilities": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 9469000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 9395000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 2487000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 2931000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 2619000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 2620000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "accrued_operating_liabilities": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 663000000.0,
+            "source_tag": "otheraccruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 1143000000.0,
+            "source_tag": "otheraccruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 312000000.0,
+            "source_tag": "otheraccruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 408000000.0,
+            "source_tag": "otheraccruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 397000000.0,
+            "source_tag": "otheraccruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 771000000.0,
+            "source_tag": "otheraccruedliabilitiescurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "other_operating_current_assets": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-11-02",
+            "value": 5980000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-11-03",
+            "value": 4071000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-10-29",
+            "value": 1606000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-10-30",
+            "value": 1205000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-10-31",
+            "value": 1055000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-11-01",
+            "value": 977000000.0,
+            "source_tag": "otherassetscurrent",
+            "confidence": "HIGH"
+          }
+        ]
+      }
+    },
+    "MNST": {
+      "cik": "0000865752",
+      "legal_entity_name": "Monster Beverage Corp",
+      "result_status": "SCORED",
+      "series_continuity_status": "VALID_SIX_PERIOD_SERIES",
+      "series_verification": {
+        "status": "VALID_SIX_PERIOD_SERIES",
+        "observations_count": 6,
+        "fiscal_years": [
+          2020,
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ],
+        "transitions_count": 5,
+        "invariants_passed": true,
+        "violations": []
+      },
+      "working_capital_analysis": [
+        {
+          "fiscal_year": 2021,
+          "period_end_date": "2021-12-31",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -345353000.0,
+          "components": {
+            "delta_contract_liabilities": -2899000.0,
+            "delta_accounts_payable": 107463000.0,
+            "delta_accrued_operating_liabilities": 68311000.0,
+            "delta_receivables": 230646000.0,
+            "delta_inventory": 260272000.0,
+            "delta_other_operating_current_assets": 27310000.0
+          }
+        },
+        {
+          "fiscal_year": 2022,
+          "period_end_date": "2022-12-31",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -486164000.0,
+          "components": {
+            "delta_contract_liabilities": 781000.0,
+            "delta_accounts_payable": 40002000.0,
+            "delta_accrued_operating_liabilities": -37973000.0,
+            "delta_receivables": 119545000.0,
+            "delta_inventory": 342274000.0,
+            "delta_other_operating_current_assets": 27155000.0
+          }
+        },
+        {
+          "fiscal_year": 2023,
+          "period_end_date": "2023-12-31",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -90194000.0,
+          "components": {
+            "delta_contract_liabilities": -1397000.0,
+            "delta_accounts_payable": 120114000.0,
+            "delta_accrued_operating_liabilities": 10997000.0,
+            "delta_receivables": 177761000.0,
+            "delta_inventory": 35775000.0,
+            "delta_other_operating_current_assets": 6372000.0
+          }
+        },
+        {
+          "fiscal_year": 2024,
+          "period_end_date": "2024-12-31",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": 158617000.0,
+          "components": {
+            "delta_contract_liabilities": 3895000.0,
+            "delta_accounts_payable": -97604000.0,
+            "delta_accrued_operating_liabilities": 36776000.0,
+            "delta_receivables": 27682000.0,
+            "delta_inventory": -234299000.0,
+            "delta_other_operating_current_assets": -8933000.0
+          }
+        },
+        {
+          "fiscal_year": 2025,
+          "period_end_date": "2025-12-31",
+          "status": "COMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": -271197000.0,
+          "components": {
+            "delta_contract_liabilities": -486000.0,
+            "delta_accounts_payable": 99199000.0,
+            "delta_accrued_operating_liabilities": 85321000.0,
+            "delta_receivables": 396426000.0,
+            "delta_inventory": 62516000.0,
+            "delta_other_operating_current_assets": -3711000.0
+          }
+        }
+      ],
+      "input_bundle_hash": "de50cf4cddaf98c270cd29e9bfb4a59bf0b05c1b1046ea4f5b891d144b386dd5",
+      "source_accessions_count": 0,
+      "balance_sheet_concepts_extracted": {
+        "retained_earnings": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 9354216000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 7448784000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 5939736000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 9001173000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 7809549000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 6432074000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_receivable": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 1618072000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 1221646000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 1193964000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 1016203000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 896658000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 666012000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "inventory": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 799623000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 737107000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 971406000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 935631000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 593357000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 333085000.0,
+            "source_tag": "inventorynet",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_payable": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 565974000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 466775000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 564379000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 444265000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 404263000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 296800000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "contract_liabilities": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 45323000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 45809000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 41914000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 43311000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 42530000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 45429000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "accrued_operating_liabilities": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 306085000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 220764000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 183988000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 172991000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 210964000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 142653000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "other_operating_current_assets": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-12-31",
+            "value": 103551000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-12-31",
+            "value": 107262000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-12-31",
+            "value": 116195000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-12-31",
+            "value": 109823000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-12-31",
+            "value": 82668000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-12-31",
+            "value": 55358000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          }
+        ]
+      }
+    },
+    "FICO": {
+      "cik": "0000814547",
+      "legal_entity_name": "FAIR ISAAC CORP",
+      "result_status": "SCORED",
+      "series_continuity_status": "VALID_SIX_PERIOD_SERIES",
+      "series_verification": {
+        "status": "VALID_SIX_PERIOD_SERIES",
+        "observations_count": 6,
+        "fiscal_years": [
+          2020,
+          2021,
+          2022,
+          2023,
+          2024,
+          2025
+        ],
+        "transitions_count": 5,
+        "invariants_passed": true,
+        "violations": []
+      },
+      "working_capital_analysis": [
+        {
+          "fiscal_year": 2021,
+          "period_end_date": "2021-09-30",
+          "status": "INCOMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": null,
+          "components": {
+            "delta_contract_liabilities": -9700000.0,
+            "delta_accounts_payable": -2284000.0,
+            "delta_accrued_operating_liabilities": 16168000.0,
+            "delta_receivables": -22073000.0,
+            "delta_inventory": null,
+            "delta_other_operating_current_assets": 1009000.0
+          }
+        },
+        {
+          "fiscal_year": 2022,
+          "period_end_date": "2022-09-30",
+          "status": "INCOMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": null,
+          "components": {
+            "delta_contract_liabilities": 14600000.0,
+            "delta_accounts_payable": -3476000.0,
+            "delta_accrued_operating_liabilities": -13287000.0,
+            "delta_receivables": 10303000.0,
+            "delta_inventory": null,
+            "delta_other_operating_current_assets": -14410000.0
+          }
+        },
+        {
+          "fiscal_year": 2023,
+          "period_end_date": "2023-09-30",
+          "status": "INCOMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": null,
+          "components": {
+            "delta_contract_liabilities": 16700000.0,
+            "delta_accounts_payable": 1736000.0,
+            "delta_accrued_operating_liabilities": -6770000.0,
+            "delta_receivables": 65537000.0,
+            "delta_inventory": null,
+            "delta_other_operating_current_assets": 2620000.0
+          }
+        },
+        {
+          "fiscal_year": 2024,
+          "period_end_date": "2024-09-30",
+          "status": "INCOMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": null,
+          "components": {
+            "delta_contract_liabilities": 20200000.0,
+            "delta_accounts_payable": 3464000.0,
+            "delta_accrued_operating_liabilities": 20334000.0,
+            "delta_receivables": 38695000.0,
+            "delta_inventory": null,
+            "delta_other_operating_current_assets": 8381000.0
+          }
+        },
+        {
+          "fiscal_year": 2025,
+          "period_end_date": "2025-09-30",
+          "status": "INCOMPLETE_WORKING_CAPITAL_COMPONENTS",
+          "working_capital_cash_inflow": null,
+          "components": {
+            "delta_contract_liabilities": 30500000.0,
+            "delta_accounts_payable": 9842000.0,
+            "delta_accrued_operating_liabilities": 34806000.0,
+            "delta_receivables": 102506000.0,
+            "delta_inventory": null,
+            "delta_other_operating_current_assets": 1777000.0
+          }
+        }
+      ],
+      "input_bundle_hash": "b3226d166a9745c64da035682feb6a760ff06315606c8e8ea8f606d6161de4b9",
+      "source_accessions_count": 0,
+      "balance_sheet_concepts_extracted": {
+        "retained_earnings": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": 4552816000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": 3900870000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": 3388059000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": 2958684000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": 2585143000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": 2193059000.0,
+            "source_tag": "retainedearningsaccumulateddeficit",
+            "confidence": "HIGH"
+          }
+        ],
+        "accounts_receivable": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": 529148000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": 426642000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": 387947000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": 322410000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": 312107000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": 334180000.0,
+            "source_tag": "accountsreceivablenetcurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "inventory": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": null,
+            "source_tag": null,
+            "confidence": "INSUFFICIENT"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": null,
+            "source_tag": null,
+            "confidence": "INSUFFICIENT"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": null,
+            "source_tag": null,
+            "confidence": "INSUFFICIENT"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": null,
+            "source_tag": null,
+            "confidence": "INSUFFICIENT"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": null,
+            "source_tag": null,
+            "confidence": "INSUFFICIENT"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": null,
+            "source_tag": null,
+            "confidence": "INSUFFICIENT"
+          }
+        ],
+        "accounts_payable": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": 32315000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": 22473000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": 19009000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": 17273000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": 20749000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": 23033000.0,
+            "source_tag": "accountspayablecurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "contract_liabilities": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": 187400000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": 156900000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": 136700000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": 120000000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": 105400000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": 115100000.0,
+            "source_tag": "contractwithcustomerliabilitycurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "accrued_operating_liabilities": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": 114618000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": 79812000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": 59478000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": 66248000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": 79535000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": 63367000.0,
+            "source_tag": "accruedliabilitiescurrent",
+            "confidence": "HIGH"
+          }
+        ],
+        "other_operating_current_assets": [
+          {
+            "fiscal_year": 2025,
+            "period_end_date": "2025-09-30",
+            "value": 41881000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2024,
+            "period_end_date": "2024-09-30",
+            "value": 40104000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2023,
+            "period_end_date": "2023-09-30",
+            "value": 31723000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2022,
+            "period_end_date": "2022-09-30",
+            "value": 29103000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2021,
+            "period_end_date": "2021-09-30",
+            "value": 43513000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          },
+          {
+            "fiscal_year": 2020,
+            "period_end_date": "2020-09-30",
+            "value": 42504000.0,
+            "source_tag": "prepaidexpenseandotherassetscurrent",
+            "confidence": "HIGH"
+          }
+        ]
+      }
+    }
+  }
+}

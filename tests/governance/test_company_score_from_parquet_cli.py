@@ -227,7 +227,7 @@ def test_scoring_cli_does_not_replace_blocked_candidate():
     }
     ent_in, meta = adapter.adapt_candidate(reit_row)
     assert ent_in is None
-    assert meta["result_status"] == "BLOCKED_UNSUPPORTED_SECURITY"
+    assert meta["result_status"] in ("BLOCKED_UNSUPPORTED_SECURITY", "OUT_OF_SCOPE_REIT")
     assert "REITs" in meta["blocking_reason"]
 
 

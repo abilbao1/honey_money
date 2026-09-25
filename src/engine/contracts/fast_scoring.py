@@ -362,6 +362,8 @@ class ComponentStatusEnum(str, Enum):
     IMPLEMENTED_PROVISIONAL = "IMPLEMENTED_PROVISIONAL"
     IMPLEMENTED_UNRELIABLE = "IMPLEMENTED_UNRELIABLE"
     NOT_IMPLEMENTED = "NOT_IMPLEMENTED"
+    NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY = "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+    NOT_EVALUATED_PRIMARY = "NOT_EVALUATED_PRIMARY"
     INSUFFICIENT_DATA = "INSUFFICIENT_DATA"
     NOT_APPLICABLE = "NOT_APPLICABLE"
     AVAILABLE_VALID = "AVAILABLE_VALID"
@@ -396,6 +398,11 @@ class FastScoringMetricV2(BaseModel):
     is_provisional: bool = False
     scoring_eligibility: bool = True
     applicability_status: Optional[str] = None
+    component_status_reason: Optional[str] = None
+    evidence_status: Optional[str] = None
+    evidence_ledger_hash: Optional[str] = None
+    debt_reconciliation_status: Optional[str] = None
+    interest_semantics_status: Optional[str] = None
     redistributed_weight: Optional[float] = None
     redistribution_reason: Optional[str] = None
     input_provenance: str = "DIRECTLY_REPORTED"

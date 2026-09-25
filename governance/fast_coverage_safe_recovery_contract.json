@@ -1,0 +1,108 @@
+{
+  "artifact_id": "fast_coverage_safe_recovery_contract",
+  "version": "1.0.0",
+  "governance_mandate": "DEC-20260924-023",
+  "created_at_utc": "2026-09-24T18:30:00Z",
+  "taxonomy_version": "1.0.0",
+  "concepts": {
+    "RETAINED_EARNINGS": {
+      "description": "Accumulated earnings retained in the business",
+      "tag_precedence": [
+        "RetainedEarningsAccumulatedDeficit",
+        "RetainedEarningsUnappropriated"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    },
+    "ACCOUNTS_RECEIVABLE": {
+      "description": "Operating trade receivables due from customers, net of allowance",
+      "tag_precedence": [
+        "AccountsReceivableNetCurrent",
+        "ReceivablesNetCurrent"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    },
+    "INVENTORY": {
+      "description": "Merchandise, finished goods, work in process, and raw materials, net",
+      "tag_precedence": [
+        "InventoryNet",
+        "InventoryGross"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    },
+    "ACCOUNTS_PAYABLE": {
+      "description": "Trade obligations due to vendors/suppliers",
+      "tag_precedence": [
+        "AccountsPayableCurrent",
+        "AccountsPayableAndAccruedLiabilitiesCurrent"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    },
+    "CONTRACT_LIABILITIES": {
+      "description": "Deferred revenue / performance obligations received in advance",
+      "tag_precedence": [
+        "ContractWithCustomerLiabilityCurrent",
+        "DeferredRevenueCurrent"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    },
+    "ACCRUED_OPERATING_LIABILITIES": {
+      "description": "Accrued operating expenses and current obligations",
+      "tag_precedence": [
+        "AccruedLiabilitiesCurrent",
+        "OtherAccruedLiabilitiesCurrent",
+        "OtherLiabilitiesCurrent",
+        "EmployeeRelatedLiabilitiesCurrent"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    },
+    "OTHER_OPERATING_CURRENT_ASSETS": {
+      "description": "Prepaids and other non-cash operating current assets",
+      "tag_precedence": [
+        "OtherAssetsCurrent",
+        "PrepaidExpenseAndOtherAssetsCurrent"
+      ],
+      "instant_metric": true,
+      "unit": "USD"
+    }
+  },
+  "extraction_rules": {
+    "strict_precedence_order": true,
+    "prohibit_first_available_blind_fallback": true,
+    "prohibit_period_mixing": true,
+    "prohibit_unit_mixing": true,
+    "prohibit_post_cutoff_filings": true,
+    "prohibit_absence_to_zero_conversion": true,
+    "prohibit_unreconciled_custom_extensions": true
+  },
+  "six_period_series_contract": {
+    "required_observations": 6,
+    "required_transitions": 5,
+    "allowed_statuses": [
+      "VALID_SIX_PERIOD_SERIES",
+      "INSUFFICIENT_HISTORY",
+      "NONCONTIGUOUS_HISTORY",
+      "SEMANTIC_BREAK",
+      "UNIT_MISMATCH",
+      "CORPORATE_CONTINUITY_UNRESOLVED"
+    ],
+    "invariants": [
+      "fiscal_years_consecutive_no_gaps",
+      "period_length_330_to_400_days",
+      "identical_units_usd",
+      "no_overlapping_periods",
+      "filed_at_le_data_cutoff"
+    ]
+  },
+  "canonical_working_capital_formula": {
+    "name": "canonical_working_capital_cash_inflow",
+    "formula": "delta_contract_liabilities_t + delta_accounts_payable_t + delta_accrued_operating_liabilities_t - delta_receivables_t - delta_inventory_t - delta_other_operating_current_assets_t",
+    "simplified_formula_rejected": "AR + Inventory - AP",
+    "incomplete_status": "INCOMPLETE_WORKING_CAPITAL_COMPONENTS"
+  }
+}

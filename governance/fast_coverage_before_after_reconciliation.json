@@ -1,0 +1,249 @@
+{
+  "artifact_id": "fast_coverage_before_after_reconciliation",
+  "version": "1.0.0",
+  "governance_mandate": "DEC-20260924-023",
+  "baseline_run_id": "SCREEN_AND_SCORE_MANUAL_20260923_001",
+  "recovered_run_id": "FAST_COVERAGE_RECOVERY_20260924_001",
+  "data_cutoff": "2026-09-23",
+  "strategy_id": "mid-large",
+  "primary_weight_set": "B1",
+  "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+  "reconciliation_summary": {
+    "total_entities": 5,
+    "entities_with_score_delta": 1,
+    "entities_identical_score": 4,
+    "unexplained_variance_ratio": 0.0,
+    "mathematical_reproducibility": "VERIFIED_100_PERCENT"
+  },
+  "entities": {
+    "AVGO": {
+      "cik": "0001730168",
+      "canonical_ticker": "AVGO",
+      "legal_entity_name": "Broadcom Inc.",
+      "before": {
+        "score_primary": 79.67,
+        "validated_coverage": 0.815,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "73c22cb00e49c54cfc1cf2c623aaeeffdb432b0aee2e5315b527eb17ea6c994e",
+        "output_payload_hash": "925c86282d021d1dea32ab8b54620bdfecd02a74e454ad7c9b7a93d234c22bfc"
+      },
+      "after": {
+        "score_primary": 79.67,
+        "validated_coverage": 0.815,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "8fd4626fff896746b4a764da5cb7d8b73c927c542b04cd4415fba344c299a6c9",
+        "output_payload_hash": "ac1b5aa0e07a21321176b6a7cd5117e71caef6bae1f26b90f8b54c5d63a2d01a"
+      },
+      "variance": {
+        "delta_score_primary": 0.0,
+        "delta_validated_coverage": 0.0,
+        "tier_changed": false,
+        "route_changed": false,
+        "variance_attributed_percent": 100.0,
+        "unexplained_variance": 0.0,
+        "component_variances": []
+      }
+    },
+    "FICO": {
+      "cik": "0000814547",
+      "canonical_ticker": "FICO",
+      "legal_entity_name": "FAIR ISAAC CORP",
+      "before": {
+        "score_primary": 69.11,
+        "validated_coverage": 0.6525,
+        "coverage_tier": "INSUFFICIENT",
+        "internal_coverage_band": "T_LOW",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "beb8eaa151f235a5948889eb145352a658d91708cd13fca5f3992d2785e266e5",
+        "output_payload_hash": "c7ec09e6a821d3bbfadfe317ee1121546231373979b8cb44490d051d257083b8"
+      },
+      "after": {
+        "score_primary": 69.11,
+        "validated_coverage": 0.6525,
+        "coverage_tier": "INSUFFICIENT",
+        "internal_coverage_band": "T_LOW",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "b9445d207f8c9f32c53e4a439ba5ea69dc18d00333b5e71326e8cdef405b95f5",
+        "output_payload_hash": "41f1665920f7b40ef6a864f9c59c6459f95153f9bc81bda6cd9ff567072dfa11"
+      },
+      "variance": {
+        "delta_score_primary": 0.0,
+        "delta_validated_coverage": 0.0,
+        "tier_changed": false,
+        "route_changed": false,
+        "variance_attributed_percent": 100.0,
+        "unexplained_variance": 0.0,
+        "component_variances": []
+      }
+    },
+    "MNST": {
+      "cik": "0000865752",
+      "canonical_ticker": "MNST",
+      "legal_entity_name": "Monster Beverage Corp",
+      "before": {
+        "score_primary": 77.47,
+        "validated_coverage": 0.755,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "ee8c074b56185306d9217937a2dc47c4e4f53666a7ac16fdf10a9827d8ed6b21",
+        "output_payload_hash": "179e4f95fc7ac312ea856a65dbf78d4ca7443f752f2b75c8ec4e4d74d00cd1ee"
+      },
+      "after": {
+        "score_primary": 77.47,
+        "validated_coverage": 0.755,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "5b0344f6c61f8d19161d0ac89904597ffd71f7d25027294c85fa6538df90fd77",
+        "output_payload_hash": "f2fb38ca5b314810b8ca7167a8acf59dd5124ca4d28703af5c87305629ec5c13"
+      },
+      "variance": {
+        "delta_score_primary": 0.0,
+        "delta_validated_coverage": 0.0,
+        "tier_changed": false,
+        "route_changed": false,
+        "variance_attributed_percent": 100.0,
+        "unexplained_variance": 0.0,
+        "component_variances": []
+      }
+    },
+    "MSFT": {
+      "cik": "0000789019",
+      "canonical_ticker": "MSFT",
+      "legal_entity_name": "MICROSOFT CORP",
+      "before": {
+        "score_primary": 89.12,
+        "validated_coverage": 0.815,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "c35b1db8b6e45f5491bb8aa9a67edd2acc1c1524008bcbc8fbcdf20c7f371e57",
+        "output_payload_hash": "0fa426829c6a5c3994de0e04c0fb4302af0d8ba5a786b26e1be12d00545e24b8"
+      },
+      "after": {
+        "score_primary": 89.12,
+        "validated_coverage": 0.815,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "b9cdad96af8f8bdf51615e63c93798ef237002013d5df22bd244b71bdafc27e4",
+        "output_payload_hash": "076bbe5a1be055519ef8f8f59b6ec48e293bd9899c89a56f421c03a22849213a"
+      },
+      "variance": {
+        "delta_score_primary": 0.0,
+        "delta_validated_coverage": 0.0,
+        "tier_changed": false,
+        "route_changed": false,
+        "variance_attributed_percent": 100.0,
+        "unexplained_variance": 0.0,
+        "component_variances": []
+      }
+    },
+    "NVDA": {
+      "cik": "0001045810",
+      "canonical_ticker": "NVDA",
+      "legal_entity_name": "NVIDIA CORP",
+      "before": {
+        "score_primary": 75.66,
+        "validated_coverage": 0.7775,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "5563792bc2febce0b10c103da926a44a6cda49bd4897b6f08a0d9e12f5d89139",
+        "output_payload_hash": "ff922d0b618378bbfe86549c22ed6ac8188f45e2654e2a2ccbe938c4a78e519e"
+      },
+      "after": {
+        "score_primary": 80.49,
+        "validated_coverage": 0.815,
+        "coverage_tier": "LIMITED",
+        "internal_coverage_band": "T_MEDIUM",
+        "routing_status": "NOT_ROUTED",
+        "input_bundle_hash": "36ca8645ddb5569be7b758cc3d2b4c6bede58f0e784be0de9d4022aaa209218a",
+        "output_payload_hash": "9d447bbebacf68e73016926f651beb50f720cfe76febddd2a32b34273b381acc"
+      },
+      "variance": {
+        "delta_score_primary": 4.83,
+        "delta_validated_coverage": 0.0375,
+        "tier_changed": false,
+        "route_changed": false,
+        "variance_attributed_percent": 100.0,
+        "unexplained_variance": 0.0,
+        "component_variances": [
+          {
+            "dimension_id": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+            "component_id": "operating_roic_curve_c",
+            "before": {
+              "score": 88.0,
+              "coverage": 0.075,
+              "status": "IMPLEMENTED_PROVISIONAL"
+            },
+            "after": {
+              "score": 100.0,
+              "coverage": 0.075,
+              "status": "IMPLEMENTED_PROVISIONAL"
+            },
+            "delta_score": 12.0,
+            "delta_coverage": 0.0,
+            "attribution_rationale": "Component variance"
+          },
+          {
+            "dimension_id": "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY",
+            "component_id": "working_capital_adjusted_cash_conversion",
+            "before": {
+              "score": 62.87,
+              "coverage": 0.06,
+              "status": "IMPLEMENTED_VALID"
+            },
+            "after": {
+              "score": 66.54,
+              "coverage": 0.06,
+              "status": "IMPLEMENTED_VALID"
+            },
+            "delta_score": 3.67,
+            "delta_coverage": 0.0,
+            "attribution_rationale": "Component variance"
+          },
+          {
+            "dimension_id": "GROWTH_QUALITY_AND_PERSISTENCE",
+            "component_id": "cash_conversion_of_growth",
+            "before": {
+              "score": 84.52,
+              "coverage": 0.05,
+              "status": "IMPLEMENTED_PROVISIONAL"
+            },
+            "after": {
+              "score": 83.63,
+              "coverage": 0.05,
+              "status": "IMPLEMENTED_PROVISIONAL"
+            },
+            "delta_score": -0.89,
+            "delta_coverage": 0.0,
+            "attribution_rationale": "Component variance"
+          },
+          {
+            "dimension_id": "GROWTH_QUALITY_AND_PERSISTENCE",
+            "component_id": "positive_revenue_growth_ratio",
+            "before": {
+              "score": null,
+              "coverage": 0.0,
+              "status": "INSUFFICIENT_DATA"
+            },
+            "after": {
+              "score": 100.0,
+              "coverage": 0.0375,
+              "status": "IMPLEMENTED_VALID"
+            },
+            "delta_score": null,
+            "delta_coverage": 0.0375,
+            "attribution_rationale": "Historical continuity recovery: 6 contiguous annual periods resolved, enabling positive_revenue_growth_ratio."
+          }
+        ]
+      }
+    }
+  }
+}

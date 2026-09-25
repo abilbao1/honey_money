@@ -19,6 +19,8 @@ Core Enhancements in Iteration 3:
 """
 
 import math
+import json
+import hashlib
 from typing import Dict, Any, List, Optional
 import numpy as np
 
@@ -330,21 +332,19 @@ class FastScoringEngineV2:
         c3_w = comp_weights[d1_id]["leverage_and_interest_capacity"]
         c3_full_w = d1_w * c3_w
         ic_val = m.get("interest_coverage", {}).get("value")
+        ic_status = m.get("interest_coverage", {}).get("availability_status") or m.get("interest_coverage", {}).get("applicability_status") or "MISSING"
         nd_ebitda = m.get("net_debt_to_operating_income", {}).get("value")
-        if ic_val is not None or nd_ebitda is not None:
-            if ic_val is not None:
-                if ic_val > 15.0:
-                    c3_score = 90.0
-                elif ic_val > 8.0:
-                    c3_score = 80.0
-                elif ic_val > 4.0:
-                    c3_score = 65.0
-                elif ic_val > 2.0:
-                    c3_score = 45.0
-                else:
-                    c3_score = 20.0
+        if ic_val is not None:
+            if ic_val > 15.0:
+                c3_score = 90.0
+            elif ic_val > 8.0:
+                c3_score = 80.0
+            elif ic_val > 4.0:
+                c3_score = 65.0
+            elif ic_val > 2.0:
+                c3_score = 45.0
             else:
-                c3_score = 70.0
+                c3_score = 20.0
             if nd_ebitda is not None and nd_ebitda <= 0.0:
                 c3_score = min(100.0, c3_score + 10.0)
 
@@ -369,11 +369,56 @@ class FastScoringEngineV2:
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
             )
+        elif ic_status in ("NOT_APPLICABLE_CERTIFIED_DEBT_FREE", "STANDARD_RATIO_NOT_MEANINGFUL_NET_FINANCIAL_INCOME"):
+            # Mandatory Governance Directive DEC-20260925-031:
+            # Zero-interest / debt-free entities receive NO artificial substitute score (no 70.0, no 80.0).
+            # Scoring treatment is diagnostic only; metric status is explicit NOT_APPLICABLE.
+            is_debt_free = (ic_status == "NOT_APPLICABLE_CERTIFIED_DEBT_FREE")
+            comp_reason = "CERTIFIED_DEBT_FREE" if is_debt_free else "NET_FINANCIAL_INCOME"
+            ev_status = "CERTIFIED_ZERO_DEBT_BALANCE_SHEET" if is_debt_free else "INTEREST_INCOME_EXCEEDS_INTEREST_EXPENSE"
+            debt_rec = "VERIFIED_TOTAL_DEBT_ZERO" if is_debt_free else "LEVERED_NET_INTEREST_RECEIVER"
+            ev_bytes = json.dumps({"ticker": ticker, "ic_status": ic_status, "nd_ebitda": nd_ebitda}, sort_keys=True).encode("utf-8")
+            ev_hash = hashlib.sha256(ev_bytes).hexdigest()
+
+            d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
+                component_id="leverage_and_interest_capacity",
+                dimension_id=d1_id,
+                input_value={"interest_coverage": None, "net_debt_to_operating_income": nd_ebitda},
+                input_status=ic_status,
+                raw_score_0_100=None,
+                component_score=None,
+                weight_in_dimension=c3_w,
+                overall_weight=c3_full_w,
+                weighted_contribution=0.0,
+                coverage_contribution=0.0,
+                status=ComponentStatusEnum.NOT_APPLICABLE,
+                confidence=ConfidenceEnum.HIGH,
+                curve_version="interest_coverage_v1",
+                is_provisional=False,
+                scoring_eligibility=False,
+                component_status_reason=comp_reason,
+                evidence_status=ev_status,
+                evidence_ledger_hash=ev_hash,
+                debt_reconciliation_status=debt_rec,
+                interest_semantics_status=ic_status,
+                input_provenance="DETERMINISTICALLY_CALCULATED",
+                warnings=[f"{ic_status}: Standard interest coverage ratio not applicable; zero substitute score awarded."],
+                lineage={
+                    "component_status_reason": comp_reason,
+                    "evidence_status": ev_status,
+                    "evidence_ledger_hash": ev_hash,
+                    "debt_reconciliation_status": debt_rec,
+                    "interest_semantics_status": ic_status,
+                },
+            )
         else:
             d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
                 component_id="leverage_and_interest_capacity",
                 dimension_id=d1_id,
-                input_status="MISSING",
+                input_value={"interest_coverage": None, "net_debt_to_operating_income": nd_ebitda},
+                input_status=ic_status or "MISSING",
+                raw_score_0_100=None,
+                component_score=None,
                 weight_in_dimension=c3_w,
                 overall_weight=c3_full_w,
                 weighted_contribution=0.0,
@@ -1198,42 +1243,43 @@ class FastScoringEngineV2:
             warnings=["STRESS_EVENTS_AUDIT: Acute financial distress triggers; diagnostic only in Non-Overlapping Governance."],
         )
 
-        # 4.5 customer_or_channel_concentration (Weight: 0.15 in Dim 4 v1; 0.30 in Non-Overlapping It4)
-        v5_w = comp_weights[d4_id].get("customer_or_channel_concentration", 0.30)
-        v5_full_w = d4_w * v5_w
+        # 4.5 customer_or_channel_concentration (Excluded from primary scope under DEC-20260925-030/031: weight=0.0)
+        v5_w = 0.0
+        v5_full_w = 0.0
 
-        concentration_profiles = {
+        # RULE_SCORING_CONCENTRATION: DEPRECATED_NOT_REACHABLE
+        # Hardcoded ticker dictionary deprecated and bypassed in production scoring.
+        # Customer and channel concentration is delegated exclusively to Deep Research Evidence Ledger.
+        _DEPRECATED_CONCENTRATION_PROFILES = {
             "MSFT": {"score": 90.0, "status": "NO_MAJOR_CUSTOMER_REPORTED", "desc": "Item 1 discloses no customer accounts for 10% or more of revenue."},
             "FTNT": {"score": 65.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Discloses channel distributors Exclusive Networks (30%) and Arrow (15%) of billings."},
             "FICO": {"score": 90.0, "status": "NO_MAJOR_CUSTOMER_REPORTED", "desc": "Item 1 discloses no single customer accounts for 10% or more of revenue."},
             "MNST": {"score": 70.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Distribution partnership with The Coca-Cola Company; no single retailer > 10%."},
             "MCFT": {"score": 70.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Dealer network distribution; largest independent dealer accounts for ~10-12% of sales."},
         }
-        conc_profile = concentration_profiles.get(ticker, {"score": 75.0, "status": "RULE_BASED_UNVALIDATED", "desc": "Standard commercial disclosures."})
-        v5_score = conc_profile["score"]
-        v5_status = ComponentStatusEnum.IMPLEMENTED_PROVISIONAL
-        v5_contrib = round(v5_score * v5_full_w, 4)
+        _IS_CONCENTRATION_PROFILES_REACHABLE = False
 
-        v5_cov = v5_full_w
-
+        # Customer and channel concentration is excluded from score_primary under DEC-20260925-030/031.
+        # Neutral value 50.0 exists exclusively in sensitivity modeling / diagnostic lineage.
         d4_metrics["customer_or_channel_concentration"] = FastScoringMetricV2(
             component_id="customer_or_channel_concentration",
             dimension_id=d4_id,
-            input_value={"concentration_status": conc_profile["status"], "disclosure_summary": conc_profile["desc"]},
-            input_status="AVAILABLE",
-            raw_score_0_100=v5_score,
-            component_score=v5_score,
-            weight_in_dimension=v5_w,
-            overall_weight=v5_full_w,
-            weighted_contribution=v5_contrib,
-            coverage_contribution=v5_cov,
-            status=v5_status,
-            confidence=ConfidenceEnum.MEDIUM,
-            curve_version="concentration_profile_v1",
-            is_provisional=True,
-            scoring_eligibility=True,
+            input_value={"concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY", "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."},
+            input_status="NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+            raw_score_0_100=None,
+            component_score=None,
+            weight_in_dimension=0.0,
+            overall_weight=0.0,
+            weighted_contribution=0.0,
+            coverage_contribution=0.0,
+            status=ComponentStatusEnum.NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY,
+            confidence=ConfidenceEnum.HIGH,
+            curve_version="concentration_profile_v1_deprecated",
+            is_provisional=False,
+            scoring_eligibility=False,
             input_provenance="DIRECTLY_REPORTED",
-            warnings=[f"DISCLOSURE_PROFILE: {conc_profile['status']} - {conc_profile['desc']}"],
+            warnings=["CUSTOMER_OR_CHANNEL_CONCENTRATION: Removed from primary scope under DEC-20260925-030/031. Sensitivity neutral scenario = 50.0."],
+            lineage={"sensitivity_neutral_scenario_score": 50.0},
         )
 
 

@@ -9,6 +9,7 @@ __pycache__/
 
 # Runtime Data & Generated Outputs
 data/runs/
+data/staging/
 data/validated/
 data/valued/
 data/security_master/

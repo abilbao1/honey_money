@@ -1,0 +1,26 @@
+{
+  "manifest_id": "fast_special_semantics_release_manifest",
+  "created_at_utc": "2026-09-25T23:50:00Z",
+  "mandate": "DEC-20260925-031",
+  "ratified_baseline_policy": "2.1.0",
+  "frozen_fast_21_policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
+  "policy_conformance_classification": "POLICY_SEMANTICS_CHANGE",
+  "candidate_policy_version": "2.1.1-rc1",
+  "candidate_policy_contract_file": "config/policies/fast_scoring_v2_1_1.json",
+  "candidate_policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+  "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+  "reconciliation_status": "100_PERCENT_RECONCILED",
+  "population_substitutions": 0,
+  "production_routing": "DISABLED",
+  "governance_tests_count": 33,
+  "governance_tests_status": "33_OF_33_PASSED",
+  "implementation_status": "VERSIONED_AND_TESTED",
+  "artifacts": {
+    "policy_runtime_conformance": "governance/fast_special_semantics_policy_runtime_conformance.json",
+    "denominator_treatment_contract": "governance/fast_special_semantics_denominator_treatment_contract.json",
+    "scoring_delta_reconciliation": "governance/fast_special_semantics_scoring_delta_reconciliation.json",
+    "gate_precedence_contract": "fast_gate_precedence_contract.json",
+    "population_reconciliation": "fast_special_semantics_population_reconciliation.json",
+    "runtime_hash_manifest": "fast_special_semantics_runtime_hash_manifest.json"
+  }
+}

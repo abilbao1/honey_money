@@ -20,6 +20,7 @@ import json
 import hashlib
 import zipfile
 import logging
+from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple, Union
 
 logger = logging.getLogger(__name__)
@@ -39,12 +40,227 @@ from src.engine.identity_gate import EntityIdentityGate
 from src.historical_exporter import HistoricalExporter
 from src.fast_metrics import calculate_fast_metrics
 from src.providers.edgar_provider import EdgarProvider
+from src.engine.scoring.fast_distress_gate import FastDistressGate
+from src.engine.scoring.fast_applicability_gate import FastApplicabilityGate
+from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
 
 
 class PreliminaryParquetToFastInputAdapter:
     """Certified mechanical adapter from preliminary parquet to FastScoringEntityInput."""
 
     ADAPTER_VERSION = "1.0.0"
+    BALANCE_SHEET_TAXONOMY_VERSION = "1.0.0"
+
+    BALANCE_SHEET_CONCEPT_PRECEDENCE = {
+        "retained_earnings": ["RetainedEarningsAccumulatedDeficit", "RetainedEarningsUnappropriated"],
+        "accounts_receivable": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
+        "inventory": ["InventoryNet", "InventoryGross"],
+        "accounts_payable": ["AccountsPayableCurrent", "AccountsPayableAndAccruedLiabilitiesCurrent"],
+        "contract_liabilities": ["ContractWithCustomerLiabilityCurrent", "DeferredRevenueCurrent"],
+        "accrued_operating_liabilities": [
+            "AccruedLiabilitiesCurrent",
+            "OtherAccruedLiabilitiesCurrent",
+            "OtherLiabilitiesCurrent",
+            "EmployeeRelatedLiabilitiesCurrent",
+        ],
+        "other_operating_current_assets": [
+            "OtherAssetsCurrent",
+            "PrepaidExpenseAndOtherAssetsCurrent",
+        ],
+    }
+
+    BALANCE_SHEET_TAG_TO_CONCEPT = {
+        tag.lower(): concept
+        for concept, tags in BALANCE_SHEET_CONCEPT_PRECEDENCE.items()
+        for tag in tags
+    }
+
+    @staticmethod
+    def verify_six_period_series(annual_periods: List[Any], data_cutoff: str) -> Dict[str, Any]:
+        """Validates 6-period historical series against canonical contract invariants."""
+        if not annual_periods or len(annual_periods) < 6:
+            return {
+                "status": "INSUFFICIENT_HISTORY",
+                "observations_count": len(annual_periods) if annual_periods else 0,
+                "required_observations": 6,
+                "transitions_count": max(0, len(annual_periods) - 1) if annual_periods else 0,
+                "required_transitions": 5,
+                "invariants_passed": False,
+                "violations": ["Observations count < 6"],
+            }
+
+        def _get_field(obj: Any, key: str, default: Any = None) -> Any:
+            if isinstance(obj, dict):
+                return obj.get(key, default)
+            return getattr(obj, key, default)
+
+        sorted_periods = sorted(
+            annual_periods,
+            key=lambda p: int(_get_field(p, "fiscal_year", 0) or 0),
+        )
+        fys = [int(_get_field(p, "fiscal_year", 0) or 0) for p in sorted_periods]
+
+        violations = []
+
+        # Invariant 1: Fiscal years consecutive no gaps
+        for i in range(1, len(fys)):
+            if fys[i] - fys[i - 1] != 1:
+                return {
+                    "status": "NONCONTIGUOUS_HISTORY",
+                    "observations_count": len(sorted_periods),
+                    "fiscal_years": fys,
+                    "invariants_passed": False,
+                    "violations": [f"Gap detected between FY{fys[i-1]} and FY{fys[i]}"],
+                }
+
+        # Invariant 2: Period length 330 to 400 days
+        # Invariant 3: Identical units USD
+        # Invariant 4: No overlapping periods
+        # Invariant 5: Filed at <= data_cutoff
+        norm_cutoff = data_cutoff[:10]
+        prev_end = None
+        for p in sorted_periods:
+            metrics = _get_field(p, "metrics", {}) or {}
+            filed_dates = []
+            if isinstance(metrics, dict):
+                for m_val in metrics.values():
+                    fd = _get_field(m_val, "filed_date", "")
+                    if fd:
+                        filed_dates.append(str(fd))
+            filed = max(filed_dates) if filed_dates else ""
+            if filed and filed[:10] > norm_cutoff:
+                violations.append(f"Filed date {filed} > data_cutoff {norm_cutoff}")
+
+            start_str = str(_get_field(p, "period_start_date", "") or "")
+            end_str = str(_get_field(p, "period_end_date", "") or "")
+            if start_str and end_str and len(start_str) >= 10 and len(end_str) >= 10:
+                try:
+                    d_days = (datetime.strptime(end_str[:10], "%Y-%m-%d") - datetime.strptime(start_str[:10], "%Y-%m-%d")).days
+                    if d_days < 330 or d_days > 400:
+                        violations.append(f"Period length {d_days} outside [330, 400] for {end_str}")
+                except Exception:
+                    pass
+
+            if prev_end and start_str:
+                if start_str < prev_end:
+                    violations.append(f"Overlapping period: start {start_str} < prev_end {prev_end}")
+            if end_str:
+                prev_end = end_str
+
+            # Check units: allow USD and major reporting currencies (EUR, CAD, etc.) with strict homogeneity
+            primary_currency = None
+            if isinstance(metrics, dict):
+                for m_key, m_val in metrics.items():
+                    val = _get_field(m_val, "value", None)
+                    unit = _get_field(m_val, "unit", None)
+                    if val is not None and unit:
+                        if unit in ["shares", "PURE", "ratio", "pure"]:
+                            continue
+                        if unit not in ["USD", "EUR", "CAD", "GBP", "CHF", "JPY", "CNY", "SEK", "AUD"]:
+                            return {
+                                "status": "UNIT_MISMATCH",
+                                "observations_count": len(sorted_periods),
+                                "fiscal_years": fys,
+                                "invariants_passed": False,
+                                "violations": [f"Non-homogenous unit '{unit}' for metric {m_key}"],
+                            }
+                        if primary_currency is None:
+                            primary_currency = unit
+                        elif unit != primary_currency:
+                            return {
+                                "status": "UNIT_MISMATCH",
+                                "observations_count": len(sorted_periods),
+                                "fiscal_years": fys,
+                                "invariants_passed": False,
+                                "violations": [f"Inconsistent currency in series: found '{primary_currency}' and '{unit}'"],
+                            }
+
+        if violations:
+            return {
+                "status": "SEMANTIC_BREAK",
+                "observations_count": len(sorted_periods),
+                "fiscal_years": fys,
+                "invariants_passed": False,
+                "violations": violations,
+            }
+
+        return {
+            "status": "VALID_SIX_PERIOD_SERIES",
+            "observations_count": len(sorted_periods),
+            "fiscal_years": fys,
+            "transitions_count": len(fys) - 1,
+            "invariants_passed": True,
+            "violations": [],
+        }
+
+    @staticmethod
+    def calculate_working_capital_cash_inflow(annual_periods: List[Any]) -> List[Dict[str, Any]]:
+        """Calculates canonical 6-component working capital cash inflow across annual transitions."""
+        if not annual_periods or len(annual_periods) < 2:
+            return []
+
+        sorted_periods = sorted(
+            annual_periods,
+            key=lambda p: getattr(p, "fiscal_year", 0) if hasattr(p, "fiscal_year") else p.get("fiscal_year", 0),
+        )
+
+        def _get_val(period: Any, key: str) -> Optional[float]:
+            metrics = getattr(period, "metrics", {}) if hasattr(period, "metrics") else period.get("metrics", {})
+            obs = metrics.get(key)
+            if obs is None:
+                return None
+            if hasattr(obs, "value"):
+                return obs.value
+            if isinstance(obs, dict):
+                return obs.get("value")
+            if isinstance(obs, (int, float)):
+                return float(obs)
+            return None
+
+        deltas = []
+        for i in range(1, len(sorted_periods)):
+            p_prev = sorted_periods[i - 1]
+            p_curr = sorted_periods[i]
+            fy = getattr(p_curr, "fiscal_year", 0) if hasattr(p_curr, "fiscal_year") else p_curr.get("fiscal_year", 0)
+
+            cl_curr, cl_prev = _get_val(p_curr, "contract_liabilities"), _get_val(p_prev, "contract_liabilities")
+            ap_curr, ap_prev = _get_val(p_curr, "accounts_payable"), _get_val(p_prev, "accounts_payable")
+            acc_curr, acc_prev = _get_val(p_curr, "accrued_operating_liabilities"), _get_val(p_prev, "accrued_operating_liabilities")
+            ar_curr, ar_prev = _get_val(p_curr, "accounts_receivable"), _get_val(p_prev, "accounts_receivable")
+            inv_curr, inv_prev = _get_val(p_curr, "inventory"), _get_val(p_prev, "inventory")
+            oa_curr, oa_prev = _get_val(p_curr, "other_operating_current_assets"), _get_val(p_prev, "other_operating_current_assets")
+
+            d_cl = round(cl_curr - cl_prev, 2) if (cl_curr is not None and cl_prev is not None) else None
+            d_ap = round(ap_curr - ap_prev, 2) if (ap_curr is not None and ap_prev is not None) else None
+            d_acc = round(acc_curr - acc_prev, 2) if (acc_curr is not None and acc_prev is not None) else None
+            d_ar = round(ar_curr - ar_prev, 2) if (ar_curr is not None and ar_prev is not None) else None
+            d_inv = round(inv_curr - inv_prev, 2) if (inv_curr is not None and inv_prev is not None) else None
+            d_oa = round(oa_curr - oa_prev, 2) if (oa_curr is not None and oa_prev is not None) else None
+
+            # All 6 components must be present for full canonical calculation
+            if all(d is not None for d in [d_cl, d_ap, d_acc, d_ar, d_inv, d_oa]):
+                wc_inflow = round(d_cl + d_ap + d_acc - d_ar - d_inv - d_oa, 2)
+                status = "COMPLETE_WORKING_CAPITAL_COMPONENTS"
+            else:
+                wc_inflow = None
+                status = "INCOMPLETE_WORKING_CAPITAL_COMPONENTS"
+
+            deltas.append({
+                "fiscal_year": fy,
+                "period_end_date": getattr(p_curr, "period_end_date", "") if hasattr(p_curr, "period_end_date") else p_curr.get("period_end_date", ""),
+                "status": status,
+                "working_capital_cash_inflow": wc_inflow,
+                "components": {
+                    "delta_contract_liabilities": d_cl,
+                    "delta_accounts_payable": d_ap,
+                    "delta_accrued_operating_liabilities": d_acc,
+                    "delta_receivables": d_ar,
+                    "delta_inventory": d_inv,
+                    "delta_other_operating_current_assets": d_oa,
+                },
+            })
+
+        return deltas
 
     def __init__(
         self,
@@ -122,13 +338,27 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Invalid CIK format '{raw_cik}': must be exactly 10 digits"
             return None, meta
 
-        # 2. Check for unsupported entity / security class
-        if sic == "6798":
-            meta["result_status"] = "BLOCKED_UNSUPPORTED_SECURITY"
-            meta["blocking_reason"] = "SIC 6798 (REITs) is unsupported by operating company policy"
+        candidate_dict = candidate_row.to_dict() if hasattr(candidate_row, "to_dict") else dict(candidate_row)
+
+        # 2. Combined Gate Resolution with Deterministic Precedence (DEC-20260925-031)
+        gate_res = FastGatePrecedenceResolver.resolve(candidate_dict, data_cutoff=self.data_cutoff)
+        meta["profile_applicability_status"] = gate_res.profile_applicability_status
+        meta["distress_status"] = gate_res.distress_status
+        meta["final_gate_status"] = gate_res.final_gate_status
+        meta["final_status_authority"] = gate_res.final_status_authority
+        meta["secondary_statuses"] = gate_res.secondary_statuses
+        meta["resolved_profile"] = gate_res.resolved_profile
+        meta["business_stage"] = gate_res.business_stage
+        meta["evidence_trail"] = gate_res.evidence_trail
+        if gate_res.warnings:
+            meta["warnings"].extend(gate_res.warnings)
+
+        if not gate_res.is_eligible_for_fast_standard:
+            meta["result_status"] = gate_res.final_gate_status
+            meta["blocking_reason"] = gate_res.blocking_reason
             return None, meta
 
-        # 3. Validate entity identity gate
+        # 4. Validate entity identity gate
         try:
             gate_res = EntityIdentityGate.validate_entity(configured_ticker=ticker, configured_cik=cik)
             if not gate_res.is_valid:
@@ -149,16 +379,26 @@ class PreliminaryParquetToFastInputAdapter:
         sec_facts_prepared = None
         target_fname = f"CIK{cik}.json"
         try:
-            with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
-                if target_fname in z.namelist():
-                    with z.open(target_fname) as f:
+            raw_data = None
+            if os.path.exists(self.companyfacts_zip_path):
+                with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
+                    if target_fname in z.namelist():
+                        with z.open(target_fname) as f:
+                            raw_data = json.load(f)
+            if raw_data is None:
+                facts_dir = os.path.join(INVESTMENT_OS_DIR, "data", "sec_edgar", "companyfacts")
+                json_path = os.path.join(facts_dir, target_fname)
+                if os.path.exists(json_path):
+                    with open(json_path, "r", encoding="utf-8") as f:
                         raw_data = json.load(f)
+            
+            if raw_data:
                     
                     mapped = {"annual": {}, "quarterly": {}}
                     us_gaap = raw_data.get("facts", {}).get("us-gaap", {})
                     cutoff_date_str = self.data_cutoff[:10]
                     for tag, node in us_gaap.items():
-                        concept = self.provider.tag_to_concept.get(tag.lower())
+                        concept = self.provider.tag_to_concept.get(tag.lower()) or self.BALANCE_SHEET_TAG_TO_CONCEPT.get(tag.lower())
                         if concept:
                             ann = self.provider._extract_annual_fact(
                                 node,
@@ -213,6 +453,13 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Insufficient annual history: {len(annual_periods)} periods (minimum 3 required)"
             return None, meta
 
+        # Validate 6-period historical series and calculate working capital deltas
+        series_verification = self.verify_six_period_series(annual_periods, self.data_cutoff)
+        wc_analysis = self.calculate_working_capital_cash_inflow(annual_periods)
+        meta["series_continuity_status"] = series_verification["status"]
+        meta["series_verification"] = series_verification
+        meta["working_capital_analysis"] = wc_analysis
+
         # Collect source accessions
         accessions = set()
         for p in annual_periods:
@@ -249,6 +496,7 @@ class PreliminaryParquetToFastInputAdapter:
             "data_cutoff": self.data_cutoff,
             "strategy_hash": self.strategy_hash,
             "annual_periods_count": len(annual_periods),
+            "series_continuity_status": series_verification["status"],
             "fast_metrics": {k: v.get("value") for k, v in fmp_dump.get("metrics", {}).items()},
         }
         bundle_json = json.dumps(hash_payload, sort_keys=True, separators=(",", ":"))

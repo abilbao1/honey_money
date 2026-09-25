@@ -18,12 +18,12 @@ Antigravity debe descubrir y activar automáticamente esta skill ante solicitude
 ## 1. Principio de Funcionamiento y Responsabilidad
 La skill **screen-and-score** orquesta de forma estrictamente mecánica y reproducible la ejecución secuencial de dos fases operativas:
 1. **Filtrado Preliminar, Selección y Enriquecimiento**: Invocación del pipeline de investment_os para construir el universo SEC deduplicado, filtrar empresas aptas según la estrategia declarativa (hasta 50 candidatas ordenadas por market_cap DESC, CIK ASC), enriquecerlas y materializar los datasets Parquet.
-2. **FAST Company Score v2**: Invocación del CLI canónico autorizado (`federales/scripts/run_company_score_from_parquet.py`) bajo la política congelada FAST 2.0.0 sobre exactamente la población seleccionada en la primera etapa.
+2. **FAST Company Score (Stage 2)**: Invocación del CLI canónico de scoring bajo la política canónica ratificada FAST 2.1.0 (`policy_hash` canónico `28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6`) sobre exactamente la población seleccionada en la primera etapa. Las ejecuciones históricas bajo FAST 2.0.0 (`SCREEN_AND_SCORE_MANUAL_20260923_001`) permanecen intactas y preservadas con fines diagnósticos.
 
 ### Prohibiciones Estrictas (Rule 00 & Rule 06)
 - **Queda prohibido recalcular métricas financieras dentro de la skill**: La skill actúa como orquestador y verificador de contratos; no implementa matemáticas financieras ni curvas de scoring en su propio código o prompts.
 - **Queda prohibido el uso de razonamiento sintético**: No se deben rellenar datos faltantes mediante inferencias narrativas o aproximaciones.
-- **Queda prohibido modificar contratos, políticas o estrategias**: No alterar `mid_large.json`, ni `fast_scoring_v2.json`, ni umbrales, ni fórmulas, ni ponderaciones.
+- **Queda prohibido modificar contratos, políticas o estrategias**: No alterar `mid_large.json`, ni `fast_scoring_v2.json`, ni `fast_scoring_v2_1.json`, ni umbrales, ni fórmulas, ni ponderaciones.
 - **Queda prohibido el código o git automático**: No realizar modificaciones en el código fuente de los pipelines, ni ejecutar comandos `git commit`, `git push` o cambios de branch.
 - **Queda prohibida la activación de consumidores downstream**: La existencia o cálculo de Company Score no autoriza su consumo por Investment Score, Ranking, Portfolio Optimizer o Recomendaciones.
 
@@ -35,13 +35,14 @@ Antes de iniciar cualquier ejecución, la skill debe verificar:
    - `preliminary_pipeline.status` debe ser `REMEDIATION_PASSED_WITH_CURRENT_ENRICHMENT_LIMITATIONS` o equivalente cerrado.
    - `preliminary_pipeline.canonical_output_status` debe ser `AUTHORIZED_FOR_NEXT_PHASE_INPUT`.
    - Si las precondiciones no se satisfacen, abortar de inmediato con estado `BLOCKED_PRECONDITION`.
-2. **Congelación y Reconciliación de Política FAST 2.0.0**:
-   - Manifiesto canónico: `federales/data/seals/fast_v2_production_policy_manifest.json`.
-   - Archivo de política: `federales/config/policies/fast_scoring_v2.json`.
-   - `policy_version` = 2.0.0.
-   - `policy_hash` canónico de runtime = `0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7` (reconciliado en `fast_scoring_cli_policy_hash_reconciliation.json`).
-   - Hash del archivo local de configuración = `9928640f0efd62575d0d611915ffea5dc28698184d5ed400743a8b2127c379ed`.
-   - Si el hash no coincide con la versión sellada, detener de inmediato con `BLOCKED_PRECONDITION`.
+2. **Política Canónica FAST 2.1.0 (DEC-20260925-030)**:
+   - Política canónica de scoring: `FAST 2.1.0` (ratificada desde preproducción 2.1.0-rc1).
+   - Manifiesto canónico de hash: `fast_21_production_policy_hash_manifest.json` y `fast_21_production_policy_contract.json`.
+   - `policy_version` = 2.1.0.
+   - `canonical_policy_hash` de runtime = `28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6`.
+   - Archivo de configuración local: `federales/config/policies/fast_scoring_v2_1.json`.
+   - La skill debe verificar el hash canónico antes de puntuar. Si el hash no coincide con la versión sellada, detener de inmediato con `BLOCKED_PRECONDITION`.
+   - Política histórica FAST 2.0.0 permanece congelada como `FROZEN_DIAGNOSTIC_ONLY` con hash `0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7`.
 
 ---
 
@@ -97,14 +98,15 @@ La primera etapa ejecuta el pipeline productivo real alojado en `investment_os`.
 
 ## 5. Etapa 2: FAST Company Score v2
 
-### Estado de Implementación: DESBLOQUEADO (Opción A Autorizada DEC-20260923-020)
+### Estado de Implementación: RATIFICADO Y LISTO (FAST 2.1.0 DEC-20260925-030)
 > [!NOTE]
 > **SKILL_IMPLEMENTATION_STATUS = READY_FOR_CONTROLLED_EXECUTION**
 > 
-> La Dirección ha formalizado la Opción A mediante `DEC-20260923-020`. Se ha implementado y certificado el CLI canónico dedicado:
+> La Dirección ha formalizado la promoción a producción de FAST 2.1.0 mediante `DEC-20260925-030`. Se utiliza el CLI canónico dedicado con la política canónica ratificada FAST 2.1.0:
 > - `federales/scripts/run_company_score_from_parquet.py`
 > - `federales/src/engine/scoring/preliminary_parquet_adapter.py`
-> - `federales/fast_scoring_cli_policy_hash_reconciliation.json` (reconciliando el hash a `0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7`)
+> - `federales/config/policies/fast_scoring_v2_1.json` (política canónica FAST 2.1.0 ratificada, hash canónico `28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6`)
+> - La política FAST 2.0.0 (`0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7`) se preserva intacta con fines de auditoría histórica.
 
 ### Entrypoint Canónico de Scoring
 - **Script**: `federales/scripts/run_company_score_from_parquet.py`
@@ -118,7 +120,7 @@ La primera etapa ejecuta el pipeline productivo real alojado en `investment_os`.
   - `--output-dir`: Directorio destino para los artefactos de salida (e.g. `data/runs/run_<timestamp>`).
   - `--dry-run`: Flag para validación y simulación sin persistencia productiva.
   - `--validate-only`: Valida preconditions y esquemas sin ejecutar scoring.
-  - `--policy-manifest`: Manifiesto canónico de política (default: `data/seals/fast_v2_production_policy_manifest.json`).
+  - `--policy-manifest`: Manifiesto canónico de política (default: `fast_21_production_policy_contract.json` / `federales/config/policies/fast_scoring_v2_1.json`).
 
 ### Invariantes de Población
 - **Coincidencia Exacta**:
@@ -138,7 +140,7 @@ La primera etapa ejecuta el pipeline productivo real alojado en `investment_os`.
 La skill screen-and-score sigue estrictamente esta secuencia operativa:
 1. **Paso 1**: Leer `governance/current_state.json` y verificar que el estado del pipeline preliminar es válido.
 2. **Paso 2**: Verificar que el pipeline preliminar está formalmente `CLOSED`.
-3. **Paso 3**: Verificar que la política FAST 2.0.0 permanece congelada (`policy_hash` canónico `0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7`).
+3. **Paso 3**: Verificar que la política canónica FAST 2.1.0 permanece congelada (`policy_hash` canónico `28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6`).
 4. **Paso 4**: Verificar el entorno Python, paquetes requeridos y rutas de datos locales (sin descargas de red no autorizadas).
 5. **Paso 5**: Determinar y registrar el `data_cutoff` (suministrado o resuelto por regla canónica).
 6. **Paso 6**: Ejecutar la Etapa 1 invocando `investment_os/main.py --run-screener --strategy mid-large --data-cutoff <cutoff>`.
@@ -189,9 +191,9 @@ Toda ejecución de la skill debe presentar su resumen estructurado conforme a la
   - CIK | Ticker | Legal Entity Name | Market Cap USD
 - **Enrichment Status**: <status>
 
-### COMPANY SCORE (FAST 2.0.0)
-- **Policy Version**: 2.0.0
-- **Policy Hash**: 0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7
+### COMPANY SCORE (FAST 2.1.0)
+- **Policy Version**: 2.1.0
+- **Policy Hash**: 28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6
 - **Scored Count**: <count>
 - **Blocked Count**: <count>
 - **Coverage Tiers**: HIGH: <n> | LIMITED: <n> | INSUFFICIENT: <n> | BLOCKED: <n>
