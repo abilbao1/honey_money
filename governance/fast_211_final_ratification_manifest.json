@@ -1,17 +1,50 @@
 {
   "manifest_id": "fast_211_final_ratification_manifest",
-  "version": "1.0.0",
-  "created_at_utc": "2026-09-26T21:30:00Z",
-  "mandate": "DEC-20260925-031_AND_DEC-20260926-033",
+  "version": "1.1.0",
+  "created_at_utc": "2026-09-27T00:50:00Z",
+  "mandate": "DEC-20260925-031_AND_DEC-20260926-033_AND_DEC-20260926-034",
   "ratification_summary": {
     "policy_name": "FAST Company Score v2 Policy 2.1.1",
     "policy_version": "2.1.1",
     "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "canonical_policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
     "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
-    "ratification_verdict": "RATIFIED_PRODUCTION_POLICY",
+    "canonical_runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+    "ratification_verdict": "FAST_2_1_1_RATIFICATION_CLOSED_FINAL",
     "git_anchor": {
-      "federales": "aff279b",
-      "investment_os": "8477919"
+      "federales": "e6c932c02eb545e8254bf9bcbb11107b8c9b976d",
+      "investment_os": "8477919b1bc4cde6bb776d7a322887e2e0fd75d9"
+    }
+  },
+  "cryptographic_hash_registry": {
+    "FAST_2_0_0_CANONICAL_POLICY_PAYLOAD_HASH": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+    "FAST_2_1_0_CANONICAL_POLICY_PAYLOAD_HASH": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
+    "FAST_2_1_0_HISTORICAL_RUNTIME_HASH": "ff6a2937cd4895692fa44e0c2eac196b4ded0d4c8c19860b72cafc305752ed5b",
+    "FAST_2_1_1_CANONICAL_POLICY_PAYLOAD_HASH": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "FAST_2_1_1_CANONICAL_RUNTIME_BUNDLE_HASH": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+    "status": "FAST_POLICY_HASH_REGISTRY_RECONCILED"
+  },
+  "runtime_execution_distinction": {
+    "FAST_2_0_0": {
+      "new_production_execution": "PROHIBITED",
+      "historical_replay": "AUTHORIZED",
+      "routing": "PERMANENTLY_BLOCKED"
+    },
+    "FAST_2_1_0": {
+      "new_production_execution": "PROHIBITED",
+      "historical_replay": "AUTHORIZED_ONLY_WITH_COMPATIBLE_HISTORICAL_RUNTIME",
+      "compatible_runtime_hashes": [
+        "ff6a2937cd4895692fa44e0c2eac196b4ded0d4c8c19860b72cafc305752ed5b",
+        "legacy_pre_fix_runtime_bundle_containing_70_80_fallback"
+      ],
+      "active_runtime_reproducible": false,
+      "routing": "PERMANENTLY_BLOCKED",
+      "note": "Active runtime bundle a0319dda... eliminated the 70/80 fallback and cannot reproduce FAST 2.1.0."
+    },
+    "FAST_2_1_1": {
+      "new_controlled_scoring": "AUTHORIZED",
+      "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+      "routing": "DISABLED"
     }
   },
   "reconciled_real_entities": {
@@ -28,16 +61,16 @@
       "score_primary": 70.79,
       "coverage_tier": "LIMITED",
       "activation_eligible_coverage": 0.8032,
-      "status": "INSUFFICIENT_DATA",
-      "status_reason": "MISSING_INPUT"
+      "status": "POLICY_TREATMENT_UNDEFINED",
+      "status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
     },
     "GOOGL": {
       "cik": "0001652044",
       "score_primary": 64.77,
       "coverage_tier": "INSUFFICIENT",
       "activation_eligible_coverage": 0.6303,
-      "status": "IMPLEMENTED_VALID",
-      "status_reason": null
+      "status": "POLICY_TREATMENT_UNDEFINED",
+      "status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
     },
     "MSFT": {
       "cik": "0000789019",
@@ -64,5 +97,5 @@
     "SCREEN_AND_SCORE_REAL_EXECUTION": "NOT_AUTHORIZED",
     "DOWNSTREAM_CONSUMERS": "BLOCKED"
   },
-  "sealing_declaration": "All contractual, arithmetic, and governance preconditions have been fully verified. FAST 2.1.1 is sealed as the ratified production scoring policy. Production routing remains permanently blocked until explicit authorization."
+  "sealing_declaration": "All contractual, cryptographic, and governance reconciliations are sealed. FAST 2.1.1 is closed and finalized as the ratified production scoring policy. Production routing remains permanently blocked until explicit authorization."
 }

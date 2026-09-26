@@ -1097,5 +1097,100 @@ def test_fast_211_routing_remains_disabled():
     assert rat_verdict["operational_authorizations"]["FAST_2_1_1_PRODUCTION_ROUTING"] == "NOT_AUTHORIZED"
 
 
+def test_each_policy_version_has_one_canonical_payload_hash():
+    """52. Test that each policy version (2.0.0, 2.1.0, 2.1.1) has exactly one canonical payload hash."""
+    reconciliation_path = os.path.join(FEDERALES_DIR, "governance", "fast_policy_hash_object_reconciliation.json")
+    assert os.path.exists(reconciliation_path), "fast_policy_hash_object_reconciliation.json must exist"
+    with open(reconciliation_path, "r", encoding="utf-8") as f:
+        recon = json.load(f)
+
+    canonical_hashes = recon["canonical_payload_hashes_by_version"]
+    assert canonical_hashes["2.0.0"]["hash"] == "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+    assert canonical_hashes["2.1.0"]["hash"] == "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6"
+    assert canonical_hashes["2.1.1"]["hash"] == "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+
+    # Verify that obsolete non-canonical hash 47385a... is explicitly not a canonical payload hash
+    obsolete_hash = "47385a4993a469bbdfb39d10731fdf7efcfdfb51c1beae61937ff7ee389eb3ff"
+    for v, info in canonical_hashes.items():
+        assert info["hash"] != obsolete_hash, f"Version {v} must not use obsolete hash {obsolete_hash}"
 
 
+def test_fast_210_hash_objects_are_unambiguously_typed():
+    """53. Test that FAST 2.1.0 hash objects are unambiguously typed across payload, file, runtime, and reporting errors."""
+    reconciliation_path = os.path.join(FEDERALES_DIR, "governance", "fast_policy_hash_object_reconciliation.json")
+    with open(reconciliation_path, "r", encoding="utf-8") as f:
+        recon = json.load(f)
+
+    disambiguation = recon["fast_210_hash_object_disambiguation"]
+
+    # 1. Canonical Policy Payload Hash
+    canonical_payload = disambiguation["28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6"]
+    assert canonical_payload["object_type"] == "POLICY_PAYLOAD_CANONICAL_JSON"
+    assert canonical_payload["canonical_identifier"] == "FAST_2_1_0_CANONICAL_POLICY_PAYLOAD_HASH"
+    assert canonical_payload["canonical"] is True
+    assert canonical_payload["payload_or_file"] == "PAYLOAD"
+
+    # 2. Policy File Hash
+    policy_file = disambiguation["9b96380330a0bf8c00909ce771aa36905e49981b02777c54a9461266bb7122a7"]
+    assert policy_file["object_type"] == "POLICY_FILE_RAW"
+    assert policy_file["canonical_identifier"] == "FAST_2_1_0_POLICY_FILE_HASH"
+    assert policy_file["canonical"] is False
+    assert policy_file["payload_or_file"] == "FILE"
+
+    # 3. Historical Runtime Bundle Hash
+    runtime_bundle = disambiguation["ff6a2937cd4895692fa44e0c2eac196b4ded0d4c8c19860b72cafc305752ed5b"]
+    assert runtime_bundle["object_type"] == "HISTORICAL_RUNTIME_BUNDLE"
+    assert runtime_bundle["canonical_identifier"] == "FAST_2_1_0_HISTORICAL_RUNTIME_HASH"
+    assert runtime_bundle["canonical"] is False
+    assert runtime_bundle["payload_or_file"] == "RUNTIME_BUNDLE"
+
+    # 4. Narrative Reporting Error
+    obsolete_error = disambiguation["47385a4993a469bbdfb39d10731fdf7efcfdfb51c1beae61937ff7ee389eb3ff"]
+    assert obsolete_error["object_type"] == "NON_CANONICAL_NARRATIVE_ERROR"
+    assert obsolete_error["canonical_identifier"] == "OBSOLETE_NONCANONICAL_HASH"
+    assert obsolete_error["classification"] == "REPORTING_ERROR"
+    assert obsolete_error["canonical"] is False
+
+
+def test_fast_210_replay_requires_historical_compatible_runtime():
+    """54. Test that FAST 2.1.0 replay requires compatible historical runtime and rejects active production bundle."""
+    from scripts.run_company_score_from_parquet import verify_triple_compatibility, ACTIVE_RUNTIME_BUNDLE_HASH
+    compat_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_policy_runtime_compatibility_manifest.json")
+    with open(compat_path, "r", encoding="utf-8") as f:
+        compat = json.load(f)
+
+    entry_210 = compat["policy_matrix"]["2.1.0"]
+    assert entry_210["new_production_execution"] == "PROHIBITED"
+    assert entry_210["historical_replay"] == "AUTHORIZED_ONLY_WITH_COMPATIBLE_HISTORICAL_RUNTIME"
+    assert entry_210["active_runtime_compatible"] is False
+    assert entry_210["routing"] == "PERMANENTLY_BLOCKED"
+
+    # Verify that verify_triple_compatibility strictly rejects active runtime bundle for policy 2.1.0
+    is_ok, err = verify_triple_compatibility(
+        requested_policy_version="2.1.0",
+        policy_payload_hash="28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
+        runtime_bundle_hash=ACTIVE_RUNTIME_BUNDLE_HASH,
+    )
+    assert is_ok is False
+    assert "POLICY_RUNTIME_VERSION_MISMATCH" in err
+    assert "Incompatible with current active runtime bundle" in err
+
+
+def test_fast_211_runtime_is_not_declared_equivalent_to_fast_210_runtime():
+    """55. Test that active runtime bundle a0319dda... is associated with FAST 2.1.1 and not declared equivalent to FAST 2.1.0."""
+    compat_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_policy_runtime_compatibility_manifest.json")
+    with open(compat_path, "r", encoding="utf-8") as f:
+        compat = json.load(f)
+
+    matrix = compat["policy_matrix"]
+    active_runtime = compat["active_runtime_bundle_hash"]
+    assert active_runtime == "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
+
+    # active_runtime must be compatible with FAST 2.1.1
+    assert active_runtime in matrix["2.1.1"]["compatible_runtime_bundle_hashes"]
+    assert matrix["2.1.1"]["active_runtime_compatible"] is True
+
+    # active_runtime must NOT be compatible with FAST 2.1.0
+    assert active_runtime not in matrix["2.1.0"]["compatible_runtime_bundle_hashes"]
+    assert matrix["2.1.0"]["active_runtime_compatible"] is False
+    assert "cannot reproduce FAST 2.1.0" in matrix["2.1.0"]["rejection_reason"]
