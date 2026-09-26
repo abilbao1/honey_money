@@ -1,7 +1,7 @@
 {
   "manifest_id": "fast_special_semantics_release_manifest",
-  "created_at_utc": "2026-09-25T23:50:00Z",
-  "mandate": "DEC-20260925-031",
+  "created_at_utc": "2026-09-26T18:55:00Z",
+  "mandate": "DEC-20260925-031_AND_DEC-20260926-033",
   "ratified_baseline_policy": "2.1.0",
   "frozen_fast_21_policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
   "policy_conformance_classification": "POLICY_SEMANTICS_CHANGE",
@@ -12,8 +12,8 @@
   "reconciliation_status": "100_PERCENT_RECONCILED",
   "population_substitutions": 0,
   "production_routing": "DISABLED",
-  "governance_tests_count": 33,
-  "governance_tests_status": "33_OF_33_PASSED",
+  "governance_tests_count": 43,
+  "governance_tests_status": "43_OF_43_PASSED",
   "implementation_status": "VERSIONED_AND_TESTED",
   "artifacts": {
     "policy_runtime_conformance": "governance/fast_special_semantics_policy_runtime_conformance.json",
@@ -21,6 +21,11 @@
     "scoring_delta_reconciliation": "governance/fast_special_semantics_scoring_delta_reconciliation.json",
     "gate_precedence_contract": "fast_gate_precedence_contract.json",
     "population_reconciliation": "fast_special_semantics_population_reconciliation.json",
-    "runtime_hash_manifest": "fast_special_semantics_runtime_hash_manifest.json"
+    "runtime_hash_manifest": "fast_special_semantics_runtime_hash_manifest.json",
+    "real_entity_score_reconciliation": "governance/fast_211_real_entity_score_reconciliation.json",
+    "debt_free_evidence_ledger": "governance/fast_211_debt_free_evidence_ledger.json",
+    "zero_interest_semantic_validation": "governance/fast_211_zero_interest_semantic_validation.json",
+    "policy_runtime_compatibility_manifest": "governance/fast_211_policy_runtime_compatibility_manifest.json",
+    "ratification_verdict": "governance/fast_211_ratification_verdict.json"
   }
 }

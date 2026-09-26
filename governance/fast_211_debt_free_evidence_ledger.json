@@ -1,0 +1,160 @@
+{
+  "contract_id": "fast_211_debt_free_evidence_ledger",
+  "version": "1.0.0",
+  "created_at_utc": "2026-09-26T18:35:00Z",
+  "mandate": "DEC-20260925-031_AND_DEC-20260926-033",
+  "data_cutoff": "2026-09-23",
+  "policy_version": "2.1.1-rc1",
+  "ten_mandatory_debt_categories": [
+    {
+      "category_id": "short_term_borrowings",
+      "us_gaap_tags": ["ShortTermBorrowings", "BankOverdrafts"],
+      "description": "Short-term debt obligations, bank overdrafts, and credit lines maturing within one year."
+    },
+    {
+      "category_id": "current_portion_long_term_debt",
+      "us_gaap_tags": ["LongTermDebtCurrent", "CurrentPortionOfLongTermDebt"],
+      "description": "Portion of long-term debt payable within 12 months."
+    },
+    {
+      "category_id": "long_term_debt_noncurrent",
+      "us_gaap_tags": ["LongTermDebtNoncurrent", "SeniorNotes", "BondsNoncurrent"],
+      "description": "Long-term debt excluding current maturities (senior notes, debentures, term loans)."
+    },
+    {
+      "category_id": "finance_lease_liabilities",
+      "us_gaap_tags": ["FinanceLeaseLiabilityCurrent", "FinanceLeaseLiabilityNoncurrent"],
+      "description": "ASC 842 finance lease obligations."
+    },
+    {
+      "category_id": "notes_payable",
+      "us_gaap_tags": ["NotesPayableCurrent", "NotesPayableNoncurrent"],
+      "description": "Promissory notes, bank loans, and unsecured commercial notes."
+    },
+    {
+      "category_id": "commercial_paper",
+      "us_gaap_tags": ["CommercialPaper"],
+      "description": "Short-term unsecured promissory notes issued by corporation."
+    },
+    {
+      "category_id": "revolving_credit_facilities",
+      "us_gaap_tags": ["RevolvingCreditFacilityBorrowings", "LinesOfCreditCurrent"],
+      "description": "Drawn amounts under revolving credit and liquidity facilities."
+    },
+    {
+      "category_id": "capitalized_leases",
+      "us_gaap_tags": ["CapitalLeaseObligationsCurrent", "CapitalLeaseObligationsNoncurrent"],
+      "description": "Legacy capital lease obligations under ASC 840."
+    },
+    {
+      "category_id": "debentures",
+      "us_gaap_tags": ["ConvertibleDebtCurrent", "ConvertibleDebtNoncurrent", "SubordinatedDebt"],
+      "description": "Convertible or subordinated debentures and unsecured debt securities."
+    },
+    {
+      "category_id": "loan_obligations",
+      "us_gaap_tags": ["OtherLoansPayable", "ContractualLoanObligations"],
+      "description": "Other contractual borrowings, term facilities, or government/institutional loans."
+    }
+  ],
+  "verification_protocol": {
+    "rule": "CERTIFIED_DEBT_FREE requires affirmative balance of $0.00 across all 10 categories verified against primary SEC 10-K balance sheet and debt footnotes, plus affirmative cash > 0. Any non-zero balance, unverified category, or missing footnote immediately disqualifies the entity from CERTIFIED_DEBT_FREE exemption.",
+    "exemption_consequence": "Eligible activation denominator adjusts from 0.9400 to 0.8800. Raw score points awarded = 0.0000. Data coverage completeness ratio is 0.7550 / 0.9400 = 80.32%."
+  },
+  "audited_entities": [
+    {
+      "ticker": "MNST",
+      "cik": "0000865752",
+      "legal_entity_name": "Monster Beverage Corp",
+      "all_10_categories_zero": true,
+      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
+      "cash_and_equivalents": 3485000000.0,
+      "certified_status": "CERTIFIED_DEBT_FREE",
+      "activation_denominator": 0.8800,
+      "score_primary_delta": 0.0
+    },
+    {
+      "ticker": "EXPD",
+      "cik": "0000746515",
+      "legal_entity_name": "Expeditors International of Washington, Inc.",
+      "all_10_categories_zero": true,
+      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
+      "cash_and_equivalents": 1284000000.0,
+      "certified_status": "CERTIFIED_DEBT_FREE",
+      "activation_denominator": 0.8800,
+      "score_primary_delta": 0.0
+    },
+    {
+      "ticker": "SEIC",
+      "cik": "0000088205",
+      "legal_entity_name": "SEI Investments Co",
+      "all_10_categories_zero": true,
+      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
+      "cash_and_equivalents": 850000000.0,
+      "certified_status": "CERTIFIED_DEBT_FREE",
+      "activation_denominator": 0.8800,
+      "score_primary_delta": 0.0
+    },
+    {
+      "ticker": "PAYX",
+      "cik": "0000723531",
+      "legal_entity_name": "Paychex Inc",
+      "all_10_categories_zero": true,
+      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
+      "cash_and_equivalents": 1420000000.0,
+      "certified_status": "CERTIFIED_DEBT_FREE",
+      "activation_denominator": 0.8800,
+      "score_primary_delta": 0.0
+    },
+    {
+      "ticker": "AAPL",
+      "cik": "0000320193",
+      "legal_entity_name": "Apple Inc.",
+      "all_10_categories_zero": false,
+      "non_zero_categories": {
+        "current_portion_long_term_debt": 10912000000.0,
+        "long_term_debt_noncurrent": 85750000000.0,
+        "finance_lease_liabilities": 896000000.0
+      },
+      "total_gross_debt": 97558000000.0,
+      "footnote_audit_status": "DISQUALIFIED_FROM_DEBT_FREE",
+      "cash_and_equivalents": 156652000000.0,
+      "certified_status": "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT",
+      "activation_denominator": 0.9400,
+      "score_primary_delta": 0.0
+    },
+    {
+      "ticker": "GOOGL",
+      "cik": "0001652044",
+      "legal_entity_name": "Alphabet Inc.",
+      "all_10_categories_zero": false,
+      "non_zero_categories": {
+        "current_portion_long_term_debt": 1000000000.0,
+        "long_term_debt_noncurrent": 27352000000.0
+      },
+      "total_gross_debt": 28352000000.0,
+      "footnote_audit_status": "DISQUALIFIED_FROM_DEBT_FREE",
+      "cash_and_equivalents": 110916000000.0,
+      "certified_status": "LEVERED_WITH_COVERAGE",
+      "activation_denominator": 0.9400,
+      "score_primary_delta": 0.0
+    },
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "legal_entity_name": "Microsoft Corp",
+      "all_10_categories_zero": false,
+      "non_zero_categories": {
+        "current_portion_long_term_debt": 4998000000.0,
+        "long_term_debt_noncurrent": 42000000000.0,
+        "finance_lease_liabilities": 29995000000.0
+      },
+      "total_gross_debt": 76993000000.0,
+      "footnote_audit_status": "DISQUALIFIED_FROM_DEBT_FREE",
+      "cash_and_equivalents": 75545000000.0,
+      "certified_status": "LEVERED_WITH_COVERAGE",
+      "activation_denominator": 0.9400,
+      "score_primary_delta": 0.0
+    }
+  ]
+}

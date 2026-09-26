@@ -98,15 +98,16 @@ La primera etapa ejecuta el pipeline productivo real alojado en `investment_os`.
 
 ## 5. Etapa 2: FAST Company Score v2
 
-### Estado de Implementación: RATIFICADO Y LISTO (FAST 2.1.0 DEC-20260925-030)
-> [!NOTE]
-> **SKILL_IMPLEMENTATION_STATUS = READY_FOR_CONTROLLED_EXECUTION**
+### Estado de Implementación de Etapa 2
+> [!IMPORTANT]
+> **SCREEN_AND_SCORE_STAGE_1 = READY**
+> **SCREEN_AND_SCORE_STAGE_2 = BLOCKED_PENDING_FAST_2_1_1_RATIFICATION**
+> **SCREEN_AND_SCORE_REAL_EXECUTION = NOT_AUTHORIZED**
 > 
-> La Dirección ha formalizado la promoción a producción de FAST 2.1.0 mediante `DEC-20260925-030`. Se utiliza el CLI canónico dedicado con la política canónica ratificada FAST 2.1.0:
-> - `federales/scripts/run_company_score_from_parquet.py`
-> - `federales/src/engine/scoring/preliminary_parquet_adapter.py`
-> - `federales/config/policies/fast_scoring_v2_1.json` (política canónica FAST 2.1.0 ratificada, hash canónico `28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6`)
-> - La política FAST 2.0.0 (`0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7`) se preserva intacta con fines de auditoría histórica.
+> La Etapa 1 (Filtrado preliminar) está lista y validada. Sin embargo, la Etapa 2 (FAST Company Score v2) permanece estrictamente bloqueada para ejecuciones reales en producción hasta la ratificación formal de FAST 2.1.1 por parte de la Dirección.
+> - La versión candidata autorizada para validación es FAST 2.1.1-rc1 (`policy_payload_hash` canónico `1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5`).
+> - La política FAST 2.1.0 permanece congelada como política previa con hash `28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6`.
+> - Queda expresamente prohibida cualquier ejecución real o enrutamiento a producción sin mandato explícito de la Dirección.
 
 ### Entrypoint Canónico de Scoring
 - **Script**: `federales/scripts/run_company_score_from_parquet.py`

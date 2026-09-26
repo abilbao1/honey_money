@@ -4,8 +4,9 @@
   "mandate": "DEC-20260925-031",
   "policy_version_context": {
     "ratified_baseline_policy": "2.1.0",
+    "baseline_policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
     "reconciled_candidate_policy": "2.1.1-rc1",
-    "policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6"
+    "candidate_policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
   },
   "root_cause_diagnosis": {
     "source_file": "federales/src/engine/scoring/fast_scoring_engine_v2.py",
@@ -61,7 +62,7 @@
       "ticker": "AAPL",
       "cik": "0000320193",
       "legal_entity_name": "Apple Inc.",
-      "economic_profile": "STANDARD_OPERATING_CONTROL",
+      "economic_profile": "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT",
       "execution_classification": "REAL_PERSISTED_ENTITY_INPUT",
       "data_source_type": "REAL_PERSISTED_ENTITY_INPUT",
       "input_bundle_hash": "d354312aa800b0d6397e700a651f5287fe90383b98e21f81f17d70687895ad3c",
@@ -77,8 +78,8 @@
       },
       "post_fix": {
         "component_score": null,
-        "component_status": "NOT_APPLICABLE",
-        "component_status_reason": null,
+        "component_status": "INSUFFICIENT_DATA",
+        "component_status_reason": "MISSING_INPUT",
         "weighted_contribution": 0.0,
         "coverage_contribution": 0.0,
         "company_score_v2_raw": 70.79
@@ -89,7 +90,7 @@
         "coverage_delta": -0.06,
         "company_score_raw_delta": -4.80
       },
-      "delta_attribution": "100% of score decrease on real persisted bundle explained by elimination of fallback 80."
+      "delta_attribution": "100% of score decrease on real persisted bundle explained by elimination of fallback 80 on uncalculated interest capacity under Cutoff 2026-09-23. Gross debt ($97.5B) retains 0.0600 in activation denominator."
     },
     {
       "ticker": "GOOGL",

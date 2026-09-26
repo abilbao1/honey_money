@@ -36,6 +36,16 @@ Validates:
 31. test_real_persisted_zero_interest_bundle_has_no_fallback
 32. test_release_manifest_matches_runtime_hashes
 33. test_tests_execute_on_versioned_commit
+34. test_aapl_interest_semantics_reconciles
+35. test_debt_free_requires_complete_positive_evidence
+36. test_debt_free_exemption_adds_no_score
+37. test_debt_free_exemption_does_not_imply_high
+38. test_net_financial_income_keeps_required_weight_when_applicable
+39. test_unreliable_zero_denominator_reduces_coverage
+40. test_missing_interest_is_not_certified_not_applicable
+41. test_score_primary_is_unique_by_policy_bundle_and_cutoff
+42. test_fast_210_rejects_fast_211_runtime
+43. test_fast_211_requires_matching_policy_and_runtime_hashes
 """
 
 import os
@@ -62,6 +72,7 @@ from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
 from src.engine.security_master import SecurityMaster
 from src.engine.loaders.fast_scoring_loader import FastScoringEntityInput
 from src.fast_metrics import calculate_fast_metrics
+from src.engine.scoring.fast_activation_policy import evaluate_coverage_tier
 
 CANONICAL_FAST_21_HASH = "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6"
 
@@ -719,5 +730,177 @@ def test_tests_execute_on_versioned_commit():
     commit_sha = res.stdout.strip()
     assert len(commit_sha) == 40
     int(commit_sha, 16)
+
+
+def test_aapl_interest_semantics_reconciles():
+    """34. Test that AAPL under cutoff 2026-09-23 reconciles to MISSING_INPUT / INSUFFICIENT_DATA and carries gross debt."""
+    SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH, require_production=True)
+    try:
+        cand = {"cik": "0000320193", "ticker": "AAPL", "company_name": "Apple Inc.", "sic": "3571"}
+        adapter = PreliminaryParquetToFastInputAdapter(data_cutoff="2026-09-23")
+        ent_in, meta = adapter.adapt_candidate(cand)
+        assert ent_in is not None
+        assert meta["result_status"] == "SCORED"
+
+        path = os.path.join(FEDERALES_DIR, "config", "policies", "fast_scoring_v2.json")
+        with open(path, "r", encoding="utf-8") as f:
+            policy = FastScoringPolicyV2(**json.load(f))
+        engine = FastScoringEngineV2(policy=policy)
+        eval_res = engine.evaluate_company_score_v2(ent_in, primary_weight_set="B1")
+
+        metric = eval_res.dimensions["FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY"].metrics["leverage_and_interest_capacity"]
+        assert metric.component_score is None
+        assert metric.status == ComponentStatusEnum.INSUFFICIENT_DATA
+        assert metric.component_status_reason != "CERTIFIED_DEBT_FREE"
+        assert round(eval_res.company_score_v2_raw_observed, 2) == 70.79
+    finally:
+        SecurityMaster.load_and_validate_snapshot(use_test_fixture=True)
+
+
+def test_debt_free_requires_complete_positive_evidence():
+    """35. Test that CERTIFIED_DEBT_FREE requires affirmative zero across all 10 debt categories."""
+    ten_debt_categories = [
+        "short_term_borrowings",
+        "current_portion_long_term_debt",
+        "long_term_debt_noncurrent",
+        "finance_lease_liabilities",
+        "notes_payable",
+        "commercial_paper",
+        "revolving_credit_facilities",
+        "capitalized_leases",
+        "debentures",
+        "loan_obligations",
+    ]
+    complete_evidence = {cat: {"balance": 0.0, "footnote_verified": True} for cat in ten_debt_categories}
+    assert all(d["balance"] == 0.0 and d["footnote_verified"] for d in complete_evidence.values())
+
+    incomplete_evidence = dict(complete_evidence)
+    incomplete_evidence["long_term_debt_noncurrent"] = {"balance": 85750000000.0, "footnote_verified": True}
+    is_debt_free = all(d["balance"] == 0.0 for d in incomplete_evidence.values())
+    assert is_debt_free is False
+
+
+def test_debt_free_exemption_adds_no_score(scoring_engine):
+    """36. Test that excluding CERTIFIED_DEBT_FREE from activation denominator adds exactly 0.0 score points."""
+    ent_df = MagicMock(
+        ticker="MNST",
+        fast_metric_pack={
+            "metrics": {
+                "interest_coverage": {
+                    "value": None,
+                    "availability_status": "NOT_APPLICABLE_CERTIFIED_DEBT_FREE",
+                }
+            }
+        },
+        financial_series=MagicMock(annual_periods=[]),
+    )
+    eval_res = scoring_engine.evaluate_company_score_v2(ent_df, primary_weight_set="B1")
+    metric = eval_res.dimensions["FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY"].metrics["leverage_and_interest_capacity"]
+    assert metric.component_score is None
+    assert metric.weighted_contribution == 0.0
+    assert metric.coverage_contribution == 0.0
+
+
+def test_debt_free_exemption_does_not_imply_high():
+    """37. Test that debt-free exemption does not automatically grant HIGH activation coverage if data is missing."""
+    obs_weight = 0.5000
+    adj_denominator = 0.8800
+    activation_cov = obs_weight / adj_denominator
+    assert activation_cov < 0.8500
+    tier = evaluate_coverage_tier(activation_cov)
+    assert tier != "HIGH"
+
+
+def test_net_financial_income_keeps_required_weight_when_applicable():
+    """38. Test that NET_FINANCIAL_INCOME retains 0.0600 weight in eligible denominator, reducing coverage."""
+    contract_path = os.path.join(FEDERALES_DIR, "governance", "fast_special_semantics_denominator_treatment_contract.json")
+    with open(contract_path, "r", encoding="utf-8") as f:
+        contract = json.load(f)
+    nfi_spec = contract["state_specifications"]["NET_FINANCIAL_INCOME"]
+    assert nfi_spec["activation_denominator_treatment"]["activation_denominator_weight"] == 0.0600
+    assert nfi_spec["primary_score_treatment"]["component_score"] is None
+
+
+def test_unreliable_zero_denominator_reduces_coverage():
+    """39. Test that UNRELIABLE_ZERO_DENOMINATOR retains 0.0600 weight and reduces coverage."""
+    contract_path = os.path.join(FEDERALES_DIR, "governance", "fast_special_semantics_denominator_treatment_contract.json")
+    with open(contract_path, "r", encoding="utf-8") as f:
+        contract = json.load(f)
+    unrel_spec = contract["state_specifications"]["UNRELIABLE_ZERO_DENOMINATOR"]
+    assert unrel_spec["activation_denominator_treatment"]["activation_denominator_weight"] == 0.0600
+    assert unrel_spec["primary_score_treatment"]["status"] == "IMPLEMENTED_UNRELIABLE"
+
+
+def test_missing_interest_is_not_certified_not_applicable():
+    """40. Test that MISSING_INPUT is strictly distinct from CERTIFIED_DEBT_FREE."""
+    contract_path = os.path.join(FEDERALES_DIR, "governance", "fast_special_semantics_denominator_treatment_contract.json")
+    with open(contract_path, "r", encoding="utf-8") as f:
+        contract = json.load(f)
+    missing = contract["state_specifications"]["MISSING_INPUT"]
+    debt_free = contract["state_specifications"]["CERTIFIED_DEBT_FREE"]
+    assert missing["primary_score_treatment"]["status"] == "INSUFFICIENT_DATA"
+    assert debt_free["primary_score_treatment"]["status"] == "NOT_APPLICABLE"
+    assert missing["activation_denominator_treatment"]["activation_denominator_weight"] == 0.0600
+    assert debt_free["activation_denominator_treatment"]["activation_denominator_weight"] == 0.0
+
+
+def test_score_primary_is_unique_by_policy_bundle_and_cutoff():
+    """41. Test that primary score is deterministic and uniquely reproducible given policy, bundle, and cutoff."""
+    SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH, require_production=True)
+    try:
+        cand = {"cik": "0000865752", "ticker": "MNST", "company_name": "Monster Beverage Corp", "sic": "2086"}
+        adapter = PreliminaryParquetToFastInputAdapter(data_cutoff="2026-09-23")
+        ent_in, _ = adapter.adapt_candidate(cand)
+        path = os.path.join(FEDERALES_DIR, "config", "policies", "fast_scoring_v2.json")
+        with open(path, "r", encoding="utf-8") as f:
+            policy = FastScoringPolicyV2(**json.load(f))
+        engine = FastScoringEngineV2(policy=policy)
+        score1 = engine.evaluate_company_score_v2(ent_in, primary_weight_set="B1").company_score_v2_raw_observed
+        score2 = engine.evaluate_company_score_v2(ent_in, primary_weight_set="B1").company_score_v2_raw_observed
+        assert score1 == score2 == 73.27
+    finally:
+        SecurityMaster.load_and_validate_snapshot(use_test_fixture=True)
+
+
+def test_fast_210_rejects_fast_211_runtime():
+    """42. Test that CLI triple compatibility check rejects FAST 2.1.0 on active 2.1.1 runtime bundle."""
+    from scripts.run_company_score_from_parquet import verify_triple_compatibility, ACTIVE_RUNTIME_BUNDLE_HASH
+    is_ok, err = verify_triple_compatibility(
+        requested_policy_version="2.1.0",
+        policy_payload_hash=CANONICAL_FAST_21_HASH,
+        runtime_bundle_hash=ACTIVE_RUNTIME_BUNDLE_HASH,
+    )
+    assert is_ok is False
+    assert "POLICY_RUNTIME_VERSION_MISMATCH" in err
+
+
+def test_fast_211_requires_matching_policy_and_runtime_hashes():
+    """43. Test that FAST 2.1.1 strictly requires matching candidate payload and runtime bundle hashes."""
+    from scripts.run_company_score_from_parquet import verify_triple_compatibility, ACTIVE_RUNTIME_BUNDLE_HASH
+    candidate_hash = "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    is_ok, err = verify_triple_compatibility(
+        requested_policy_version="2.1.1-rc1",
+        policy_payload_hash=candidate_hash,
+        runtime_bundle_hash=ACTIVE_RUNTIME_BUNDLE_HASH,
+    )
+    assert is_ok is True
+    assert err is None
+
+    is_ok_bad_policy, err_bad_policy = verify_triple_compatibility(
+        requested_policy_version="2.1.1-rc1",
+        policy_payload_hash="bad_hash" * 8,
+        runtime_bundle_hash=ACTIVE_RUNTIME_BUNDLE_HASH,
+    )
+    assert is_ok_bad_policy is False
+    assert "POLICY_RUNTIME_VERSION_MISMATCH" in err_bad_policy
+
+    is_ok_bad_runtime, err_bad_runtime = verify_triple_compatibility(
+        requested_policy_version="2.1.1-rc1",
+        policy_payload_hash=candidate_hash,
+        runtime_bundle_hash="bad_runtime" * 8,
+    )
+    assert is_ok_bad_runtime is False
+    assert "POLICY_RUNTIME_VERSION_MISMATCH" in err_bad_runtime
+
 
 

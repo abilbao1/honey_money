@@ -47,6 +47,69 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 CANONICAL_POLICY_HASH = PRODUCTION_POLICY_HASH  # 0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7
 MAX_ALLOWED_CANDIDATES = 50
 
+ACTIVE_RUNTIME_BUNDLE_HASH = "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
+
+POLICY_COMPATIBILITY_REGISTRY: Dict[str, Dict[str, Any]] = {
+    "2.0.0": {
+        "policy_payload_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+        "compatible_runtime_bundle_hashes": [
+            "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+            "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+            "legacy",
+        ],
+        "status": "LEGACY_PRODUCTION_BASELINE",
+    },
+    "2.1.0": {
+        "policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
+        "compatible_runtime_bundle_hashes": [
+            "legacy_pre_fix_runtime_bundle_containing_70_80_fallback"
+        ],
+        "status": "FROZEN_PREVIOUS_POLICY",
+        "rejection_reason": "FAST 2.1.0 requires un-remediated runtime containing 70/80 residual fallback. Incompatible with current active runtime bundle a0319dda... (fallback eliminated).",
+    },
+    "2.1.1-rc1": {
+        "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+        "compatible_runtime_bundle_hashes": [
+            "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
+        ],
+        "status": "AUTHORIZED_CANDIDATE",
+    },
+    "2.1.1": {
+        "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+        "compatible_runtime_bundle_hashes": [
+            "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
+        ],
+        "status": "AUTHORIZED_CANDIDATE",
+    },
+}
+
+
+def verify_triple_compatibility(
+    requested_policy_version: str,
+    policy_payload_hash: str,
+    runtime_bundle_hash: str = ACTIVE_RUNTIME_BUNDLE_HASH,
+) -> Tuple[bool, Optional[str]]:
+    """Strictly validates triple-compatibility: (requested_policy_version, policy_payload_hash, compatible_runtime_bundle_hash)."""
+    if requested_policy_version not in POLICY_COMPATIBILITY_REGISTRY:
+        return False, f"POLICY_RUNTIME_VERSION_MISMATCH: Unsupported policy version '{requested_policy_version}'"
+
+    entry = POLICY_COMPATIBILITY_REGISTRY[requested_policy_version]
+    expected_hash = entry["policy_payload_hash"]
+    if policy_payload_hash != expected_hash:
+        return False, (
+            f"POLICY_RUNTIME_VERSION_MISMATCH: Policy payload hash '{policy_payload_hash}' does not match "
+            f"expected '{expected_hash}' for version '{requested_policy_version}'"
+        )
+
+    if runtime_bundle_hash not in entry["compatible_runtime_bundle_hashes"]:
+        reason = entry.get(
+            "rejection_reason",
+            f"Runtime bundle '{runtime_bundle_hash}' is not compatible with policy version '{requested_policy_version}'",
+        )
+        return False, f"POLICY_RUNTIME_VERSION_MISMATCH: {reason}"
+
+    return True, None
+
 
 def compute_file_sha256(filepath: str) -> str:
     """Computes SHA-256 hash of a file."""
@@ -69,6 +132,8 @@ def validate_preconditions(
     policy_manifest_path: str,
     policy_file_path: str,
     strategy_id: str,
+    policy_version: Optional[str] = None,
+    runtime_bundle_hash: str = ACTIVE_RUNTIME_BUNDLE_HASH,
 ) -> Tuple[bool, List[str], Dict[str, Any]]:
     """Validates all 16 preconditions before executing scoring."""
     errors = []
@@ -141,13 +206,29 @@ def validate_preconditions(
         errors.append(f"PRECONDITION_7_FAILED: Policy file unreadable: {str(e)}")
         return False, errors, meta
 
-    # Precondition 8: Policy hash reconciliation
-    manifest_policy_hash = manifest_data.get("policy_hash") or manifest_data.get("policy_payload_hash")
-    if manifest_policy_hash != CANONICAL_POLICY_HASH:
-        errors.append(
-            f"PRECONDITION_8_FAILED: Policy hash mismatch: manifest contains '{manifest_policy_hash}', "
-            f"expected canonical '{CANONICAL_POLICY_HASH}'"
-        )
+    # Precondition 8: Policy hash reconciliation & triple-compatibility check
+    manifest_policy_hash = (
+        manifest_data.get("candidate_policy_payload_hash")
+        or manifest_data.get("policy_hash")
+        or manifest_data.get("policy_payload_hash")
+    )
+    req_version = (
+        policy_version
+        or manifest_data.get("candidate_policy_version")
+        or manifest_data.get("policy_version")
+        or "2.0.0"
+    )
+
+    compat_ok, compat_err = verify_triple_compatibility(
+        requested_policy_version=req_version,
+        policy_payload_hash=manifest_policy_hash,
+        runtime_bundle_hash=runtime_bundle_hash,
+    )
+    if not compat_ok:
+        errors.append(f"PRECONDITION_8_FAILED: {compat_err}")
+    meta["requested_policy_version"] = req_version
+    meta["policy_payload_hash"] = manifest_policy_hash
+    meta["runtime_bundle_hash"] = runtime_bundle_hash
 
     # Precondition 9: Zero live network/EDGAR calls (verify companyfacts.zip is local)
     facts_zip = os.path.join(INVESTMENT_OS_DIR, "data", "sec_edgar", "companyfacts.zip")
@@ -181,6 +262,8 @@ def run_company_score_from_parquet(
     primary_weight_set: str = "B1",
     dry_run: bool = False,
     validate_only: bool = False,
+    policy_version: Optional[str] = None,
+    runtime_bundle_hash: str = ACTIVE_RUNTIME_BUNDLE_HASH,
 ) -> int:
     """Main execution function for scoring preliminary selection candidates."""
     logger.info("================================================================================")
@@ -191,6 +274,8 @@ def run_company_score_from_parquet(
     logger.info(f"Data Cutoff:       {data_cutoff}")
     logger.info(f"Strategy ID:       {strategy_id}")
     logger.info(f"Primary Weights:   {primary_weight_set}")
+    logger.info(f"Policy Version:    {policy_version}")
+    logger.info(f"Runtime Bundle:    {runtime_bundle_hash}")
     logger.info(f"Dry Run:           {dry_run}")
     logger.info(f"Validate Only:     {validate_only}")
 
@@ -209,6 +294,8 @@ def run_company_score_from_parquet(
         policy_manifest_path=policy_manifest_path,
         policy_file_path=policy_file_path,
         strategy_id=strategy_id,
+        policy_version=policy_version,
+        runtime_bundle_hash=runtime_bundle_hash,
     )
 
     if not is_valid:
@@ -216,7 +303,7 @@ def run_company_score_from_parquet(
         for err in errors:
             logger.error(f"  - {err}")
         if any("PRECONDITION_8_FAILED" in err for err in errors):
-            logger.error("POLICY_HASH_MISMATCH: Aborting with return code 2.")
+            logger.error("POLICY_RUNTIME_VERSION_MISMATCH: Aborting with return code 2.")
             return 2
         return 1
 
@@ -737,6 +824,12 @@ def main():
         action="store_true",
         help="Validate preconditions and exit without executing scoring.",
     )
+    parser.add_argument(
+        "--policy-version",
+        type=str,
+        default=None,
+        help="Optional policy version to enforce (e.g. 2.0.0, 2.1.0, 2.1.1-rc1).",
+    )
 
     args = parser.parse_args()
 
@@ -751,6 +844,7 @@ def main():
         primary_weight_set=args.primary_weight_set,
         dry_run=args.dry_run,
         validate_only=args.validate_only,
+        policy_version=args.policy_version,
     )
     sys.exit(exit_code)
 
