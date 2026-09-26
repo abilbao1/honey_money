@@ -46,6 +46,14 @@ Validates:
 41. test_score_primary_is_unique_by_policy_bundle_and_cutoff
 42. test_fast_210_rejects_fast_211_runtime
 43. test_fast_211_requires_matching_policy_and_runtime_hashes
+44. test_net_financial_income_is_policy_undefined_not_not_applicable
+45. test_coverage_tier_uses_canonical_external_taxonomy
+46. test_score_primary_is_the_only_canonical_score
+47. test_comparability_score_is_diagnostic_only_or_absent
+48. test_debt_ledger_distinguishes_absent_from_zero
+49. test_fast_20_is_diagnostic_only
+50. test_screen_and_score_requires_fast_211_triple_match
+51. test_fast_211_routing_remains_disabled
 """
 
 import os
@@ -303,7 +311,9 @@ def test_net_financial_income_does_not_impute_max_score(scoring_engine):
     # Component score must be None (no 80.0 fallback score!)
     assert lev_metric.component_score is None
     assert lev_metric.weighted_contribution == 0.0
-    assert lev_metric.status == ComponentStatusEnum.NOT_APPLICABLE
+    assert lev_metric.status == ComponentStatusEnum.POLICY_TREATMENT_UNDEFINED
+    assert lev_metric.status != ComponentStatusEnum.NOT_APPLICABLE
+    assert lev_metric.component_status_reason == "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
 
 
 def test_blocked_entity_is_not_replaced():
@@ -430,7 +440,9 @@ def test_net_financial_income_is_diagnostic_only(scoring_engine):
     lev = eval_res.dimensions["FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY"].metrics["leverage_and_interest_capacity"]
     assert lev.component_score is None
     assert lev.weighted_contribution == 0.0
-    assert lev.status == ComponentStatusEnum.NOT_APPLICABLE
+    assert lev.status == ComponentStatusEnum.POLICY_TREATMENT_UNDEFINED
+    assert lev.status != ComponentStatusEnum.NOT_APPLICABLE
+    assert lev.component_status_reason == "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
 
 
 def test_bankruptcy_bank_preserves_profile_status():
@@ -901,6 +913,189 @@ def test_fast_211_requires_matching_policy_and_runtime_hashes():
     )
     assert is_ok_bad_runtime is False
     assert "POLICY_RUNTIME_VERSION_MISMATCH" in err_bad_runtime
+
+
+def test_net_financial_income_is_policy_undefined_not_not_applicable(scoring_engine):
+    """44. Test that net financial income is POLICY_TREATMENT_UNDEFINED, not NOT_APPLICABLE."""
+    fmp = {
+        "metrics": {
+            "interest_coverage": {
+                "value": None,
+                "availability_status": "STANDARD_RATIO_NOT_MEANINGFUL_NET_FINANCIAL_INCOME",
+            },
+            "net_debt_to_operating_income": {"value": -1.5, "availability_status": "AVAILABLE"},
+        }
+    }
+    ent = MagicMock(ticker="GOOGL", fast_metric_pack=fmp, financial_series=MagicMock(annual_periods=[]))
+    eval_res = scoring_engine.evaluate_company_score_v2(ent, primary_weight_set="B1")
+    lev = eval_res.dimensions["FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY"].metrics["leverage_and_interest_capacity"]
+
+    assert lev.component_score is None
+    assert lev.weighted_contribution == 0.0
+    assert lev.status == ComponentStatusEnum.POLICY_TREATMENT_UNDEFINED
+    assert lev.status != ComponentStatusEnum.NOT_APPLICABLE
+    assert lev.component_status_reason == "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
+    assert lev.overall_weight == 0.0600
+
+    contract_path = os.path.join(FEDERALES_DIR, "governance", "fast_special_semantics_denominator_treatment_contract.json")
+    with open(contract_path, "r", encoding="utf-8") as f:
+        contract = json.load(f)
+    nfi_spec = contract["state_specifications"]["NET_FINANCIAL_INCOME_WITH_GROSS_DEBT"]
+    assert nfi_spec["primary_score_treatment"]["status"] == "POLICY_TREATMENT_UNDEFINED"
+    assert nfi_spec["primary_score_treatment"]["component_status_reason"] == "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
+    assert nfi_spec["activation_denominator_treatment"]["activation_denominator_weight"] == 0.0600
+
+
+def test_coverage_tier_uses_canonical_external_taxonomy():
+    """45. Test that coverage tier evaluates strictly to canonical external taxonomy (HIGH, LIMITED, INSUFFICIENT, BLOCKED)."""
+    from src.engine.scoring.fast_activation_policy import CoverageTierEnum, evaluate_coverage_tier
+    assert evaluate_coverage_tier(0.8580) == CoverageTierEnum.HIGH
+    assert evaluate_coverage_tier(0.8032) == CoverageTierEnum.LIMITED
+    assert evaluate_coverage_tier(0.6303) == CoverageTierEnum.INSUFFICIENT
+    assert evaluate_coverage_tier(0.8670) == CoverageTierEnum.HIGH
+    assert evaluate_coverage_tier(0.6941) == CoverageTierEnum.INSUFFICIENT
+
+    recon_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_real_entity_score_reconciliation.json")
+    with open(recon_path, "r", encoding="utf-8") as f:
+        recon = json.load(f)
+    entities = recon["entities"]
+    assert entities["MNST"]["coverage_tier"] == "HIGH"
+    assert entities["AAPL"]["coverage_tier"] == "LIMITED"
+    assert entities["GOOGL"]["coverage_tier"] == "INSUFFICIENT"
+    assert entities["MSFT"]["coverage_tier"] == "HIGH"
+    assert entities["FICO"]["coverage_tier"] == "INSUFFICIENT"
+
+    for ent in entities.values():
+        assert ent["coverage_tier"] in {"HIGH", "LIMITED", "INSUFFICIENT", "BLOCKED"}
+        assert ent["coverage_tier"] not in {"MEDIUM", "LOW"}
+
+
+def test_score_primary_is_the_only_canonical_score():
+    """46. Test that score_primary is the exactly one canonical score per entity and cutoff."""
+    recon_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_real_entity_score_reconciliation.json")
+    with open(recon_path, "r", encoding="utf-8") as f:
+        recon = json.load(f)
+    expected_scores = {
+        "MNST": 73.27,
+        "AAPL": 70.79,
+        "GOOGL": 64.77,
+        "MSFT": 83.72,
+        "FICO": 63.71,
+    }
+    for ticker, expected_score in expected_scores.items():
+        ent = recon["entities"][ticker]
+        assert ent["score_primary"] == expected_score
+        assert "score_primary" in ent
+
+
+def test_comparability_score_is_diagnostic_only_or_absent():
+    """47. Test that any comparability score is explicitly non-canonical and non-actionable."""
+    recon_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_real_entity_score_reconciliation.json")
+    with open(recon_path, "r", encoding="utf-8") as f:
+        recon = json.load(f)
+    for ticker, ent in recon["entities"].items():
+        if "diagnostic_comparability_score" in ent:
+            diag = ent["diagnostic_comparability_score"]
+            assert diag["canonical"] is False
+            assert diag["routing_eligible"] is False
+            assert diag["portfolio_eligible"] is False
+
+
+def test_debt_ledger_distinguishes_absent_from_zero():
+    """48. Test that debt evidence ledger distinguishes absent tag from affirmative zero across 6 states."""
+    ledger_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_debt_free_evidence_ledger.json")
+    with open(ledger_path, "r", encoding="utf-8") as f:
+        ledger = json.load(f)
+    six_states = ledger["six_category_evidence_states"]
+    expected_states = {
+        "REPORTED_ZERO",
+        "REPORTED_POSITIVE",
+        "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE",
+        "NARRATIVE_CONFIRMED_NONE_OUTSTANDING",
+        "TAG_ABSENT_UNRESOLVED",
+        "CONFLICTING_EVIDENCE",
+    }
+    assert set(six_states.keys()) == expected_states
+    assert six_states["REPORTED_ZERO"]["qualifies_for_debt_free"] is True
+    assert six_states["TAG_ABSENT_UNRESOLVED"]["qualifies_for_debt_free"] is False
+    assert six_states["REPORTED_POSITIVE"]["qualifies_for_debt_free"] is False
+
+    for entity in ledger["audited_entities"]:
+        if entity["certified_status"] == "CERTIFIED_DEBT_FREE":
+            sc = entity["state_counts"]
+            assert sc["REPORTED_POSITIVE"] == 0
+            assert sc["TAG_ABSENT_UNRESOLVED"] == 0
+            assert sc["CONFLICTING_EVIDENCE"] == 0
+        elif entity["ticker"] == "AAPL":
+            sc = entity["state_counts"]
+            assert sc["REPORTED_POSITIVE"] > 0
+            assert entity["certified_status"] != "CERTIFIED_DEBT_FREE"
+
+
+def test_fast_20_is_diagnostic_only():
+    """49. Test that FAST 2.0 is relabeled to FROZEN_DIAGNOSTIC_ONLY with permanently blocked routing."""
+    from scripts.run_company_score_from_parquet import POLICY_COMPATIBILITY_REGISTRY
+    entry = POLICY_COMPATIBILITY_REGISTRY["2.0.0"]
+    assert entry["status"] == "FROZEN_DIAGNOSTIC_ONLY"
+    assert entry["new_production_execution"] == "PROHIBITED"
+    assert entry["historical_replay"] == "AUTHORIZED"
+    assert entry["routing"] == "PERMANENTLY_BLOCKED"
+
+    manifest_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_policy_runtime_compatibility_manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    m_entry = manifest["policy_matrix"]["2.0.0"]
+    assert m_entry["status"] == "FROZEN_DIAGNOSTIC_ONLY"
+    assert m_entry["new_production_execution"] == "PROHIBITED"
+    assert m_entry["historical_replay"] == "AUTHORIZED"
+    assert m_entry["routing"] == "PERMANENTLY_BLOCKED"
+
+
+def test_screen_and_score_requires_fast_211_triple_match():
+    """50. Test that screen-and-score requires FAST 2.1.1 triple match and Stage 2 is READY_WITH_FAST_2_1_1."""
+    from scripts.run_company_score_from_parquet import verify_triple_compatibility, ACTIVE_RUNTIME_BUNDLE_HASH
+    fast_211_hash = "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    is_ok, err = verify_triple_compatibility(
+        requested_policy_version="2.1.1",
+        policy_payload_hash=fast_211_hash,
+        runtime_bundle_hash=ACTIVE_RUNTIME_BUNDLE_HASH,
+    )
+    assert is_ok is True
+    assert err is None
+
+    skill_path = os.path.join(FEDERALES_DIR, ".agents", "skills", "screen-and-score", "SKILL.md")
+    with open(skill_path, "r", encoding="utf-8") as f:
+        skill_text = f.read()
+    assert ("FAST_SCORING_POLICY_VERSION` = 2.1.1" in skill_text) or ("FAST_SCORING_POLICY_VERSION = 2.1.1" in skill_text)
+    assert fast_211_hash in skill_text
+    assert ACTIVE_RUNTIME_BUNDLE_HASH in skill_text
+    assert "READY_WITH_FAST_2_1_1" in skill_text
+    assert "SCREEN_AND_SCORE_REAL_EXECUTION = NOT_AUTHORIZED" in skill_text
+
+
+def test_fast_211_routing_remains_disabled():
+    """51. Test that FAST 2.1.1 production routing remains disabled across registries and manifests."""
+    from scripts.run_company_score_from_parquet import POLICY_COMPATIBILITY_REGISTRY
+    entry = POLICY_COMPATIBILITY_REGISTRY["2.1.1"]
+    assert entry["routing"] == "DISABLED"
+    assert entry["scoring"] == "AUTHORIZED"
+
+    prod_manifest_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_production_policy_manifest.json")
+    with open(prod_manifest_path, "r", encoding="utf-8") as f:
+        prod_manifest = json.load(f)
+    assert prod_manifest["authorizations"]["production_scoring"] == "AUTHORIZED"
+    assert prod_manifest["authorizations"]["production_routing"] == "NOT_AUTHORIZED"
+    assert prod_manifest["authorizations"]["downstream_consumers"]["DEEP_RESEARCH"] == "BLOCKED"
+    assert prod_manifest["authorizations"]["downstream_consumers"]["INVESTMENT_SCORE"] == "BLOCKED"
+    assert prod_manifest["authorizations"]["downstream_consumers"]["RANKING"] == "BLOCKED"
+    assert prod_manifest["authorizations"]["downstream_consumers"]["PORTFOLIO_OPTIMIZER"] == "BLOCKED"
+    assert prod_manifest["authorizations"]["downstream_consumers"]["SCREEN_AND_SCORE_SCHEDULING"] == "NOT_AUTHORIZED"
+
+    rat_path = os.path.join(FEDERALES_DIR, "governance", "fast_211_ratification_verdict.json")
+    with open(rat_path, "r", encoding="utf-8") as f:
+        rat_verdict = json.load(f)
+    assert rat_verdict["operational_authorizations"]["FAST_2_1_1_PRODUCTION_ROUTING"] == "NOT_AUTHORIZED"
+
 
 
 

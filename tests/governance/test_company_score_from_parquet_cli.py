@@ -259,11 +259,11 @@ def test_scoring_cli_preserves_null_and_status(
 ):
     """Test 10: Preserves strict null for unobservable/blocked values without zero-imputation."""
     adapter = PreliminaryParquetToFastInputAdapter(data_cutoff="2026-09-04")
-    # Entity in SecurityMaster (A, CIK 0001090872) but not in companyfacts.zip
+    # Entity in SecurityMaster (ABVEF, CIK 0001979484) but not in companyfacts.zip
     missing_facts_row = {
-        "cik": "0001090872",
-        "ticker": "A",
-        "company_name": "AGILENT TECHNOLOGIES, INC.",
+        "cik": "0001979484",
+        "ticker": "ABVEF",
+        "company_name": "Above Food Ingredients Inc.",
         "market_cap": 5000000000.0,
     }
     ent_in, meta = adapter.adapt_candidate(missing_facts_row)
@@ -274,9 +274,9 @@ def test_scoring_cli_preserves_null_and_status(
     # Test that in CLI Parquet output, blocked candidate preserves strict nulls (not 0.0)
     blocked_parquet = tmp_path / "blocked_cand.parquet"
     data = {
-        "cik": ["0001090872"],
-        "ticker": ["A"],
-        "company_name": ["AGILENT TECHNOLOGIES, INC."],
+        "cik": ["0001979484"],
+        "ticker": ["ABVEF"],
+        "company_name": ["Above Food Ingredients Inc."],
         "market_cap": [5000000000.0],
     }
     table = pa.Table.from_pydict(data)

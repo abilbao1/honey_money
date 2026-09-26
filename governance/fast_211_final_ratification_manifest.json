@@ -1,0 +1,68 @@
+{
+  "manifest_id": "fast_211_final_ratification_manifest",
+  "version": "1.0.0",
+  "created_at_utc": "2026-09-26T21:30:00Z",
+  "mandate": "DEC-20260925-031_AND_DEC-20260926-033",
+  "ratification_summary": {
+    "policy_name": "FAST Company Score v2 Policy 2.1.1",
+    "policy_version": "2.1.1",
+    "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+    "ratification_verdict": "RATIFIED_PRODUCTION_POLICY",
+    "git_anchor": {
+      "federales": "aff279b",
+      "investment_os": "8477919"
+    }
+  },
+  "reconciled_real_entities": {
+    "MNST": {
+      "cik": "0000865752",
+      "score_primary": 73.27,
+      "coverage_tier": "HIGH",
+      "activation_eligible_coverage": 0.8580,
+      "status": "NOT_APPLICABLE",
+      "status_reason": "CERTIFIED_DEBT_FREE"
+    },
+    "AAPL": {
+      "cik": "0000320193",
+      "score_primary": 70.79,
+      "coverage_tier": "LIMITED",
+      "activation_eligible_coverage": 0.8032,
+      "status": "INSUFFICIENT_DATA",
+      "status_reason": "MISSING_INPUT"
+    },
+    "GOOGL": {
+      "cik": "0001652044",
+      "score_primary": 64.77,
+      "coverage_tier": "INSUFFICIENT",
+      "activation_eligible_coverage": 0.6303,
+      "status": "IMPLEMENTED_VALID",
+      "status_reason": null
+    },
+    "MSFT": {
+      "cik": "0000789019",
+      "score_primary": 83.72,
+      "coverage_tier": "HIGH",
+      "activation_eligible_coverage": 0.8670,
+      "status": "IMPLEMENTED_VALID",
+      "status_reason": null
+    },
+    "FICO": {
+      "cik": "0000814547",
+      "score_primary": 63.71,
+      "coverage_tier": "INSUFFICIENT",
+      "activation_eligible_coverage": 0.6941,
+      "status": "IMPLEMENTED_VALID",
+      "status_reason": null
+    }
+  },
+  "ratified_authorizations": {
+    "FAST_2_1_1_PRODUCTION_SCORING": "AUTHORIZED",
+    "FAST_2_1_1_PRODUCTION_ROUTING": "NOT_AUTHORIZED",
+    "SCREEN_AND_SCORE_STAGE_1": "READY",
+    "SCREEN_AND_SCORE_STAGE_2": "READY_WITH_FAST_2_1_1",
+    "SCREEN_AND_SCORE_REAL_EXECUTION": "NOT_AUTHORIZED",
+    "DOWNSTREAM_CONSUMERS": "BLOCKED"
+  },
+  "sealing_declaration": "All contractual, arithmetic, and governance preconditions have been fully verified. FAST 2.1.1 is sealed as the ratified production scoring policy. Production routing remains permanently blocked until explicit authorization."
+}

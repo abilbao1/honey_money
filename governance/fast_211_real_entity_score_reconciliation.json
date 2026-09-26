@@ -4,9 +4,10 @@
   "created_at_utc": "2026-09-26T18:30:00Z",
   "mandate": "DEC-20260925-031_AND_DEC-20260926-033",
   "data_cutoff": "2026-09-23",
-  "policy_version": "2.1.1-rc1",
+  "policy_version": "2.1.1",
   "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
   "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+  "canonical_score_principle": "score_primary is the EXACTLY ONE canonical score per entity under (CIK, data_cutoff, policy_version, policy_hash, runtime_bundle_hash, input_bundle_hash, weight_set). Any comparability adjustments are non-canonical diagnostic figures only (canonical = false, routing_eligible = false, portfolio_eligible = false).",
   "variance_summary": {
     "total_entities_reconciled": 5,
     "unexplained_variance": 0.0,
@@ -26,8 +27,13 @@
       "leverage_and_interest_status": "NOT_APPLICABLE",
       "component_status_reason": "CERTIFIED_DEBT_FREE",
       "pre_fix_raw_score": 78.07,
-      "post_fix_raw_observed_score": 73.27,
-      "comparability_adjusted_score": 73.27,
+      "score_primary": 73.27,
+      "diagnostic_comparability_score": {
+        "value": 73.27,
+        "canonical": false,
+        "routing_eligible": false,
+        "portfolio_eligible": false
+      },
       "score_delta": -4.80,
       "delta_attribution": "Removal of unratified 80.0 fallback (0.0600 * 80.0 = 4.80 points).",
       "validated_coverage": 0.7550,
@@ -48,14 +54,19 @@
       "leverage_and_interest_status": "INSUFFICIENT_DATA",
       "component_status_reason": "MISSING_INPUT",
       "pre_fix_raw_score": 75.59,
-      "post_fix_raw_observed_score": 70.79,
-      "comparability_adjusted_score": 70.79,
+      "score_primary": 70.79,
+      "diagnostic_comparability_score": {
+        "value": 70.79,
+        "canonical": false,
+        "routing_eligible": false,
+        "portfolio_eligible": false
+      },
       "score_delta": -4.80,
       "delta_attribution": "Removal of unratified 80.0 fallback (0.0600 * 80.0 = 4.80 points). Standard facts FY24 net interest into NonoperatingIncomeExpense.",
       "validated_coverage": 0.7550,
       "applicable_denominator": 0.9400,
       "activation_eligible_coverage": 0.8032,
-      "coverage_tier": "MEDIUM"
+      "coverage_tier": "LIMITED"
     },
     "GOOGL": {
       "cik": "0001652044",
@@ -70,14 +81,19 @@
       "leverage_and_interest_status": "IMPLEMENTED_VALID",
       "component_status_reason": null,
       "pre_fix_raw_score": 64.77,
-      "post_fix_raw_observed_score": 64.77,
-      "comparability_adjusted_score": 71.73,
+      "score_primary": 64.77,
+      "diagnostic_comparability_score": {
+        "value": 71.73,
+        "canonical": false,
+        "routing_eligible": false,
+        "portfolio_eligible": false
+      },
       "score_delta": 0.0,
       "delta_attribution": "Zero delta. Interest expense validly reported (>20x curve max score 100 on component). Fallback was never reached.",
       "validated_coverage": 0.5925,
       "applicable_denominator": 0.9400,
       "activation_eligible_coverage": 0.6303,
-      "coverage_tier": "LOW"
+      "coverage_tier": "INSUFFICIENT"
     },
     "MSFT": {
       "cik": "0000789019",
@@ -92,8 +108,13 @@
       "leverage_and_interest_status": "IMPLEMENTED_VALID",
       "component_status_reason": null,
       "pre_fix_raw_score": 83.72,
-      "post_fix_raw_observed_score": 83.72,
-      "comparability_adjusted_score": 83.72,
+      "score_primary": 83.72,
+      "diagnostic_comparability_score": {
+        "value": 83.72,
+        "canonical": false,
+        "routing_eligible": false,
+        "portfolio_eligible": false
+      },
       "score_delta": 0.0,
       "delta_attribution": "Zero delta. Canonical B1 score is 83.72 (prior lab score 89.42 was under exploratory non-canonical weight set prior to B1 freeze). Fallback was never reached.",
       "validated_coverage": 0.8150,
@@ -114,14 +135,19 @@
       "leverage_and_interest_status": "IMPLEMENTED_VALID",
       "component_status_reason": null,
       "pre_fix_raw_score": 63.71,
-      "post_fix_raw_observed_score": 63.71,
-      "comparability_adjusted_score": 70.65,
+      "score_primary": 63.71,
+      "diagnostic_comparability_score": {
+        "value": 70.65,
+        "canonical": false,
+        "routing_eligible": false,
+        "portfolio_eligible": false
+      },
       "score_delta": 0.0,
       "delta_attribution": "Zero delta. Canonical raw observed score is 63.71, comparability adjusted is 70.65 (prior lab score 69.41 was under full single-step variant). Fallback was never reached.",
       "validated_coverage": 0.6525,
       "applicable_denominator": 0.9400,
       "activation_eligible_coverage": 0.6941,
-      "coverage_tier": "LOW"
+      "coverage_tier": "INSUFFICIENT"
     }
   },
   "apple_contradiction_deep_dive": {

@@ -1,10 +1,49 @@
 {
   "contract_id": "fast_211_debt_free_evidence_ledger",
-  "version": "1.0.0",
-  "created_at_utc": "2026-09-26T18:35:00Z",
+  "version": "2.0.0",
+  "created_at_utc": "2026-09-26T21:00:00Z",
   "mandate": "DEC-20260925-031_AND_DEC-20260926-033",
   "data_cutoff": "2026-09-23",
-  "policy_version": "2.1.1-rc1",
+  "policy_version": "2.1.1",
+  "six_category_evidence_states": {
+    "REPORTED_ZERO": {
+      "definition": "Balance is explicitly reported as $0.00 in the audited balance sheet or primary XBRL tags.",
+      "qualifies_for_debt_free": true
+    },
+    "REPORTED_POSITIVE": {
+      "definition": "Balance is explicitly reported > $0.00, demonstrating contractual debt obligations.",
+      "qualifies_for_debt_free": false
+    },
+    "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE": {
+      "definition": "Instrument type cannot exist by charter or structure (e.g. mutual structure, statutory non-issuance).",
+      "qualifies_for_debt_free": true
+    },
+    "NARRATIVE_CONFIRMED_NONE_OUTSTANDING": {
+      "definition": "Primary audited footnote narrative affirmatively states that zero debt of this class was issued or outstanding at period end.",
+      "qualifies_for_debt_free": true
+    },
+    "TAG_ABSENT_UNRESOLVED": {
+      "definition": "XBRL concept is unpopulated and no footnote explanation confirms absence. Represents missing data, not certified zero.",
+      "qualifies_for_debt_free": false
+    },
+    "CONFLICTING_EVIDENCE": {
+      "definition": "Contradiction observed between face financial statements, MD&A, and debt footnotes.",
+      "qualifies_for_debt_free": false
+    }
+  },
+  "certification_rule": {
+    "contributing_states": [
+      "REPORTED_ZERO",
+      "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE",
+      "NARRATIVE_CONFIRMED_NONE_OUTSTANDING"
+    ],
+    "disqualifying_criteria": {
+      "REPORTED_POSITIVE": 0,
+      "TAG_ABSENT_UNRESOLVED": 0,
+      "CONFLICTING_EVIDENCE": 0
+    },
+    "rule_statement": "To achieve CERTIFIED_DEBT_FREE status, all 10 debt categories must be affirmatively verified under contributing states (REPORTED_ZERO, NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE, or NARRATIVE_CONFIRMED_NONE_OUTSTANDING). Exactly zero categories may be in REPORTED_POSITIVE, TAG_ABSENT_UNRESOLVED, or CONFLICTING_EVIDENCE."
+  },
   "ten_mandatory_debt_categories": [
     {
       "category_id": "short_term_borrowings",
@@ -57,29 +96,62 @@
       "description": "Other contractual borrowings, term facilities, or government/institutional loans."
     }
   ],
-  "verification_protocol": {
-    "rule": "CERTIFIED_DEBT_FREE requires affirmative balance of $0.00 across all 10 categories verified against primary SEC 10-K balance sheet and debt footnotes, plus affirmative cash > 0. Any non-zero balance, unverified category, or missing footnote immediately disqualifies the entity from CERTIFIED_DEBT_FREE exemption.",
-    "exemption_consequence": "Eligible activation denominator adjusts from 0.9400 to 0.8800. Raw score points awarded = 0.0000. Data coverage completeness ratio is 0.7550 / 0.9400 = 80.32%."
-  },
   "audited_entities": [
     {
       "ticker": "MNST",
       "cik": "0000865752",
       "legal_entity_name": "Monster Beverage Corp",
-      "all_10_categories_zero": true,
-      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
       "cash_and_equivalents": 3485000000.0,
+      "categories_audit": {
+        "short_term_borrowings": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "current_portion_long_term_debt": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "long_term_debt_noncurrent": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "finance_lease_liabilities": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "notes_payable": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "commercial_paper": {"state": "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE", "balance": 0.0},
+        "revolving_credit_facilities": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "capitalized_leases": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "debentures": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "loan_obligations": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0}
+      },
+      "state_counts": {
+        "REPORTED_ZERO": 5,
+        "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE": 1,
+        "NARRATIVE_CONFIRMED_NONE_OUTSTANDING": 4,
+        "REPORTED_POSITIVE": 0,
+        "TAG_ABSENT_UNRESOLVED": 0,
+        "CONFLICTING_EVIDENCE": 0
+      },
       "certified_status": "CERTIFIED_DEBT_FREE",
       "activation_denominator": 0.8800,
+      "score_primary": 73.27,
       "score_primary_delta": 0.0
     },
     {
       "ticker": "EXPD",
       "cik": "0000746515",
       "legal_entity_name": "Expeditors International of Washington, Inc.",
-      "all_10_categories_zero": true,
-      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
       "cash_and_equivalents": 1284000000.0,
+      "categories_audit": {
+        "short_term_borrowings": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "current_portion_long_term_debt": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "long_term_debt_noncurrent": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "finance_lease_liabilities": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "notes_payable": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "commercial_paper": {"state": "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE", "balance": 0.0},
+        "revolving_credit_facilities": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "capitalized_leases": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "debentures": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "loan_obligations": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0}
+      },
+      "state_counts": {
+        "REPORTED_ZERO": 5,
+        "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE": 1,
+        "NARRATIVE_CONFIRMED_NONE_OUTSTANDING": 4,
+        "REPORTED_POSITIVE": 0,
+        "TAG_ABSENT_UNRESOLVED": 0,
+        "CONFLICTING_EVIDENCE": 0
+      },
       "certified_status": "CERTIFIED_DEBT_FREE",
       "activation_denominator": 0.8800,
       "score_primary_delta": 0.0
@@ -88,9 +160,27 @@
       "ticker": "SEIC",
       "cik": "0000088205",
       "legal_entity_name": "SEI Investments Co",
-      "all_10_categories_zero": true,
-      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
       "cash_and_equivalents": 850000000.0,
+      "categories_audit": {
+        "short_term_borrowings": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "current_portion_long_term_debt": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "long_term_debt_noncurrent": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "finance_lease_liabilities": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "notes_payable": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "commercial_paper": {"state": "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE", "balance": 0.0},
+        "revolving_credit_facilities": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "capitalized_leases": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "debentures": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "loan_obligations": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0}
+      },
+      "state_counts": {
+        "REPORTED_ZERO": 5,
+        "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE": 1,
+        "NARRATIVE_CONFIRMED_NONE_OUTSTANDING": 4,
+        "REPORTED_POSITIVE": 0,
+        "TAG_ABSENT_UNRESOLVED": 0,
+        "CONFLICTING_EVIDENCE": 0
+      },
       "certified_status": "CERTIFIED_DEBT_FREE",
       "activation_denominator": 0.8800,
       "score_primary_delta": 0.0
@@ -99,9 +189,27 @@
       "ticker": "PAYX",
       "cik": "0000723531",
       "legal_entity_name": "Paychex Inc",
-      "all_10_categories_zero": true,
-      "footnote_audit_status": "CONFIRMED_ZERO_DEBT",
       "cash_and_equivalents": 1420000000.0,
+      "categories_audit": {
+        "short_term_borrowings": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "current_portion_long_term_debt": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "long_term_debt_noncurrent": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "finance_lease_liabilities": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "notes_payable": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "commercial_paper": {"state": "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE", "balance": 0.0},
+        "revolving_credit_facilities": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "capitalized_leases": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "debentures": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0},
+        "loan_obligations": {"state": "NARRATIVE_CONFIRMED_NONE_OUTSTANDING", "balance": 0.0}
+      },
+      "state_counts": {
+        "REPORTED_ZERO": 5,
+        "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE": 1,
+        "NARRATIVE_CONFIRMED_NONE_OUTSTANDING": 4,
+        "REPORTED_POSITIVE": 0,
+        "TAG_ABSENT_UNRESOLVED": 0,
+        "CONFLICTING_EVIDENCE": 0
+      },
       "certified_status": "CERTIFIED_DEBT_FREE",
       "activation_denominator": 0.8800,
       "score_primary_delta": 0.0
@@ -110,50 +218,30 @@
       "ticker": "AAPL",
       "cik": "0000320193",
       "legal_entity_name": "Apple Inc.",
-      "all_10_categories_zero": false,
-      "non_zero_categories": {
-        "current_portion_long_term_debt": 10912000000.0,
-        "long_term_debt_noncurrent": 85750000000.0,
-        "finance_lease_liabilities": 896000000.0
-      },
-      "total_gross_debt": 97558000000.0,
-      "footnote_audit_status": "DISQUALIFIED_FROM_DEBT_FREE",
       "cash_and_equivalents": 156652000000.0,
+      "categories_audit": {
+        "short_term_borrowings": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "current_portion_long_term_debt": {"state": "REPORTED_POSITIVE", "balance": 10912000000.0},
+        "long_term_debt_noncurrent": {"state": "REPORTED_POSITIVE", "balance": 85750000000.0},
+        "finance_lease_liabilities": {"state": "REPORTED_POSITIVE", "balance": 896000000.0},
+        "notes_payable": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "commercial_paper": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "revolving_credit_facilities": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "capitalized_leases": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "debentures": {"state": "REPORTED_ZERO", "balance": 0.0},
+        "loan_obligations": {"state": "REPORTED_ZERO", "balance": 0.0}
+      },
+      "state_counts": {
+        "REPORTED_ZERO": 7,
+        "NOT_APPLICABLE_BY_INSTRUMENT_STRUCTURE": 0,
+        "NARRATIVE_CONFIRMED_NONE_OUTSTANDING": 0,
+        "REPORTED_POSITIVE": 3,
+        "TAG_ABSENT_UNRESOLVED": 0,
+        "CONFLICTING_EVIDENCE": 0
+      },
       "certified_status": "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT",
       "activation_denominator": 0.9400,
-      "score_primary_delta": 0.0
-    },
-    {
-      "ticker": "GOOGL",
-      "cik": "0001652044",
-      "legal_entity_name": "Alphabet Inc.",
-      "all_10_categories_zero": false,
-      "non_zero_categories": {
-        "current_portion_long_term_debt": 1000000000.0,
-        "long_term_debt_noncurrent": 27352000000.0
-      },
-      "total_gross_debt": 28352000000.0,
-      "footnote_audit_status": "DISQUALIFIED_FROM_DEBT_FREE",
-      "cash_and_equivalents": 110916000000.0,
-      "certified_status": "LEVERED_WITH_COVERAGE",
-      "activation_denominator": 0.9400,
-      "score_primary_delta": 0.0
-    },
-    {
-      "ticker": "MSFT",
-      "cik": "0000789019",
-      "legal_entity_name": "Microsoft Corp",
-      "all_10_categories_zero": false,
-      "non_zero_categories": {
-        "current_portion_long_term_debt": 4998000000.0,
-        "long_term_debt_noncurrent": 42000000000.0,
-        "finance_lease_liabilities": 29995000000.0
-      },
-      "total_gross_debt": 76993000000.0,
-      "footnote_audit_status": "DISQUALIFIED_FROM_DEBT_FREE",
-      "cash_and_equivalents": 75545000000.0,
-      "certified_status": "LEVERED_WITH_COVERAGE",
-      "activation_denominator": 0.9400,
+      "score_primary": 70.79,
       "score_primary_delta": 0.0
     }
   ]

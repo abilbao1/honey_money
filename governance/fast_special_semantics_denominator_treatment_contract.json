@@ -51,8 +51,8 @@
       "primary_score_treatment": {
         "component_score": null,
         "weighted_contribution": 0.0,
-        "status": "NOT_APPLICABLE",
-        "component_status_reason": "NET_FINANCIAL_INCOME"
+        "status": "POLICY_TREATMENT_UNDEFINED",
+        "component_status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
       },
       "data_coverage_denominator_treatment": {
         "weight_in_denominator": 0.0600,
@@ -69,13 +69,82 @@
         "status": "IMPLEMENTED_MATURE"
       }
     },
+    "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT": {
+      "definition": "Entity carries gross debt > 0, and reported interest income exceeds interest expense (net interest receiver), but net debt > 0 (gross debt exceeds cash).",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "POLICY_TREATMENT_UNDEFINED",
+        "component_status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "RETAINS_DENOMINATOR_UNEARNED",
+        "activation_denominator_weight": 0.0600,
+        "rationale": "Gross debt obligations exist; standard ratio not meaningful. Retains 0.0600 denominator weight and provides zero coverage."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    },
+    "NET_FINANCIAL_INCOME_WITH_NET_CASH": {
+      "definition": "Entity carries gross debt > 0, reported interest income exceeds interest expense, and total cash/investments exceed gross debt (net debt <= 0).",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "POLICY_TREATMENT_UNDEFINED",
+        "component_status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "RETAINS_DENOMINATOR_UNEARNED",
+        "activation_denominator_weight": 0.0600,
+        "rationale": "Gross debt obligations exist; standard ratio not meaningful. Retains 0.0600 denominator weight and provides zero coverage."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    },
+    "ZERO_INTEREST_WITH_GROSS_DEBT": {
+      "definition": "Zero interest expense reported in primary filing, but balance-sheet verification confirms gross debt > 0 (e.g. 0% coupon debt, capitalized interest ASC 835-20).",
+      "primary_score_treatment": {
+        "component_score": null,
+        "weighted_contribution": 0.0,
+        "status": "IMPLEMENTED_UNRELIABLE",
+        "component_status_reason": "ZERO_DENOMINATOR_WITH_DEBT"
+      },
+      "data_coverage_denominator_treatment": {
+        "weight_in_denominator": 0.0600,
+        "earned_weight": 0.0,
+        "coverage_effect": "Reduces data coverage."
+      },
+      "activation_denominator_treatment": {
+        "treatment": "RETAINS_DENOMINATOR_UNEARNED",
+        "activation_denominator_weight": 0.0600,
+        "rationale": "Gross debt exists with zero denominator. Retains 0.0600 denominator weight and provides zero coverage."
+      },
+      "policy_maturity_treatment": {
+        "policy_maturity_weight": 0.0600,
+        "status": "IMPLEMENTED_MATURE"
+      }
+    },
     "UNRELIABLE_ZERO_DENOMINATOR": {
       "definition": "Zero interest expense reported, but without positive certified evidence of zero debt (filing anomaly, missing footnote detail).",
       "primary_score_treatment": {
         "component_score": null,
         "weighted_contribution": 0.0,
         "status": "IMPLEMENTED_UNRELIABLE",
-        "component_status_reason": null
+        "component_status_reason": "UNRELIABLE_ZERO_DENOMINATOR"
       },
       "data_coverage_denominator_treatment": {
         "weight_in_denominator": 0.0600,
@@ -98,7 +167,7 @@
         "component_score": null,
         "weighted_contribution": 0.0,
         "status": "INSUFFICIENT_DATA",
-        "component_status_reason": null
+        "component_status_reason": "MISSING_INPUT"
       },
       "data_coverage_denominator_treatment": {
         "weight_in_denominator": 0.0600,
@@ -116,6 +185,7 @@
       }
     }
   },
+  "canonical_principle": "NOT_APPLICABLE exits applicable denominator; POLICY_TREATMENT_UNDEFINED, IMPLEMENTED_UNRELIABLE, and INSUFFICIENT_DATA remain in denominator (0.0600) and provide zero coverage.",
   "six_discrete_states": {
     "CERTIFIED_DEBT_FREE": {
       "definition": "Affirmative verification across all 10 debt categories that gross balance-sheet debt is zero and net cash is positive.",
@@ -138,8 +208,8 @@
       "policy_maturity_weight": 0.0600,
       "coverage_earned_weight": 0.0000,
       "component_score": null,
-      "component_status": "NOT_APPLICABLE",
-      "component_status_reason": "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT",
+      "component_status": "POLICY_TREATMENT_UNDEFINED",
+      "component_status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL",
       "activation_denominator_effect": "RETAINED (0.0600 weight remains in denominator, penalizing activation coverage).",
       "score_contribution": 0.0000
     },
@@ -151,8 +221,8 @@
       "policy_maturity_weight": 0.0600,
       "coverage_earned_weight": 0.0000,
       "component_score": null,
-      "component_status": "NOT_APPLICABLE",
-      "component_status_reason": "NET_FINANCIAL_INCOME_WITH_NET_CASH",
+      "component_status": "POLICY_TREATMENT_UNDEFINED",
+      "component_status_reason": "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL",
       "activation_denominator_effect": "RETAINED (0.0600 weight remains in denominator, penalizing activation coverage).",
       "score_contribution": 0.0000
     },
@@ -164,8 +234,8 @@
       "policy_maturity_weight": 0.0600,
       "coverage_earned_weight": 0.0000,
       "component_score": null,
-      "component_status": "NOT_APPLICABLE",
-      "component_status_reason": "ZERO_INTEREST_WITH_GROSS_DEBT",
+      "component_status": "IMPLEMENTED_UNRELIABLE",
+      "component_status_reason": "ZERO_DENOMINATOR_WITH_DEBT",
       "activation_denominator_effect": "RETAINED (0.0600 weight remains in denominator).",
       "score_contribution": 0.0000
     },

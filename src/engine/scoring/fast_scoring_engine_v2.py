@@ -369,12 +369,14 @@ class FastScoringEngineV2:
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
             )
-        elif ic_status in ("NOT_APPLICABLE_CERTIFIED_DEBT_FREE", "STANDARD_RATIO_NOT_MEANINGFUL_NET_FINANCIAL_INCOME"):
-            # Mandatory Governance Directive DEC-20260925-031:
+        elif ic_status in ("NOT_APPLICABLE_CERTIFIED_DEBT_FREE", "STANDARD_RATIO_NOT_MEANINGFUL_NET_FINANCIAL_INCOME", "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT", "NET_FINANCIAL_INCOME_WITH_NET_CASH"):
+            # Mandatory Governance Directive DEC-20260925-031 & DEC-20260926-033:
             # Zero-interest / debt-free entities receive NO artificial substitute score (no 70.0, no 80.0).
-            # Scoring treatment is diagnostic only; metric status is explicit NOT_APPLICABLE.
+            # Certified debt-free is NOT_APPLICABLE.
+            # Net financial income with debt is POLICY_TREATMENT_UNDEFINED (debt capacity remains applicable).
             is_debt_free = (ic_status == "NOT_APPLICABLE_CERTIFIED_DEBT_FREE")
-            comp_reason = "CERTIFIED_DEBT_FREE" if is_debt_free else "NET_FINANCIAL_INCOME"
+            comp_status = ComponentStatusEnum.NOT_APPLICABLE if is_debt_free else ComponentStatusEnum.POLICY_TREATMENT_UNDEFINED
+            comp_reason = "CERTIFIED_DEBT_FREE" if is_debt_free else "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
             ev_status = "CERTIFIED_ZERO_DEBT_BALANCE_SHEET" if is_debt_free else "INTEREST_INCOME_EXCEEDS_INTEREST_EXPENSE"
             debt_rec = "VERIFIED_TOTAL_DEBT_ZERO" if is_debt_free else "LEVERED_NET_INTEREST_RECEIVER"
             ev_bytes = json.dumps({"ticker": ticker, "ic_status": ic_status, "nd_ebitda": nd_ebitda}, sort_keys=True).encode("utf-8")
@@ -391,8 +393,8 @@ class FastScoringEngineV2:
                 overall_weight=c3_full_w,
                 weighted_contribution=0.0,
                 coverage_contribution=0.0,
-                status=ComponentStatusEnum.NOT_APPLICABLE,
-                confidence=ConfidenceEnum.HIGH,
+                status=comp_status,
+                confidence=ConfidenceEnum.HIGH if is_debt_free else ConfidenceEnum.INSUFFICIENT,
                 curve_version="interest_coverage_v1",
                 is_provisional=False,
                 scoring_eligibility=False,
@@ -402,7 +404,7 @@ class FastScoringEngineV2:
                 debt_reconciliation_status=debt_rec,
                 interest_semantics_status=ic_status,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
-                warnings=[f"{ic_status}: Standard interest coverage ratio not applicable; zero substitute score awarded."],
+                warnings=[f"{ic_status}: Standard interest coverage ratio not meaningful; zero substitute score awarded."],
                 lineage={
                     "component_status_reason": comp_reason,
                     "evidence_status": ev_status,
@@ -410,6 +412,27 @@ class FastScoringEngineV2:
                     "debt_reconciliation_status": debt_rec,
                     "interest_semantics_status": ic_status,
                 },
+            )
+        elif ic_status in ("ZERO_INTEREST_WITH_GROSS_DEBT", "UNRELIABLE_ZERO_DENOMINATOR"):
+            d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
+                component_id="leverage_and_interest_capacity",
+                dimension_id=d1_id,
+                input_value={"interest_coverage": None, "net_debt_to_operating_income": nd_ebitda},
+                input_status=ic_status,
+                raw_score_0_100=None,
+                component_score=None,
+                weight_in_dimension=c3_w,
+                overall_weight=c3_full_w,
+                weighted_contribution=0.0,
+                coverage_contribution=0.0,
+                status=ComponentStatusEnum.IMPLEMENTED_UNRELIABLE,
+                confidence=ConfidenceEnum.INSUFFICIENT,
+                curve_version="interest_coverage_v1",
+                is_provisional=False,
+                scoring_eligibility=False,
+                component_status_reason="ZERO_DENOMINATOR_WITH_DEBT" if ic_status == "ZERO_INTEREST_WITH_GROSS_DEBT" else "UNRELIABLE_ZERO_DENOMINATOR",
+                input_provenance="DETERMINISTICALLY_CALCULATED",
+                warnings=[f"{ic_status}: Zero denominator with debt obligations."],
             )
         else:
             d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
@@ -425,6 +448,7 @@ class FastScoringEngineV2:
                 coverage_contribution=0.0,
                 status=ComponentStatusEnum.INSUFFICIENT_DATA,
                 confidence=ConfidenceEnum.INSUFFICIENT,
+                component_status_reason="MISSING_INPUT",
                 scoring_eligibility=False,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
             )

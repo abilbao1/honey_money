@@ -57,7 +57,10 @@ POLICY_COMPATIBILITY_REGISTRY: Dict[str, Dict[str, Any]] = {
             "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
             "legacy",
         ],
-        "status": "LEGACY_PRODUCTION_BASELINE",
+        "status": "FROZEN_DIAGNOSTIC_ONLY",
+        "new_production_execution": "PROHIBITED",
+        "historical_replay": "AUTHORIZED",
+        "routing": "PERMANENTLY_BLOCKED",
     },
     "2.1.0": {
         "policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
@@ -79,7 +82,9 @@ POLICY_COMPATIBILITY_REGISTRY: Dict[str, Dict[str, Any]] = {
         "compatible_runtime_bundle_hashes": [
             "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
         ],
-        "status": "AUTHORIZED_CANDIDATE",
+        "status": "RATIFIED_PRODUCTION_POLICY",
+        "scoring": "AUTHORIZED",
+        "routing": "DISABLED",
     },
 }
 

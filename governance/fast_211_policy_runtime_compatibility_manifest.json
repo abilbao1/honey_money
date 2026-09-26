@@ -27,7 +27,10 @@
         "legacy"
       ],
       "active_runtime_compatible": true,
-      "status": "LEGACY_PRODUCTION_BASELINE"
+      "status": "FROZEN_DIAGNOSTIC_ONLY",
+      "new_production_execution": "PROHIBITED",
+      "historical_replay": "AUTHORIZED",
+      "routing": "PERMANENTLY_BLOCKED"
     },
     "2.1.0": {
       "policy_payload_hash": "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6",
@@ -44,7 +47,7 @@
         "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
       ],
       "active_runtime_compatible": true,
-      "status": "AUTHORIZED_CANDIDATE"
+      "status": "SUPERSEDED_CANDIDATE"
     },
     "2.1.1": {
       "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
@@ -52,7 +55,9 @@
         "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
       ],
       "active_runtime_compatible": true,
-      "status": "AUTHORIZED_CANDIDATE"
+      "status": "RATIFIED_PRODUCTION_POLICY",
+      "scoring": "AUTHORIZED",
+      "routing": "DISABLED"
     }
   },
   "cli_enforcement": {
