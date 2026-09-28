@@ -122,12 +122,14 @@ class FastResultsMarkdownRenderer:
             "strategy_hash": record.get("strategy_hash", "UNKNOWN_STRATEGY_HASH"),
             "universe_hash": record.get("universe_hash", "UNKNOWN_UNIVERSE_HASH"),
             "preliminary_output_hash": record.get("preliminary_output_hash", "UNKNOWN_PRELIM_HASH"),
-            "policy_version": record.get("policy_version") or validation_result.policy_version,
-            "policy_payload_hash": record.get("policy_payload_hash") or record.get("policy_hash") or validation_result.policy_hash,
+            "policy_version": validation_result.policy_version,
+            "policy_payload_hash": validation_result.policy_hash,
             "runtime_bundle_hash": record.get("runtime_bundle_hash") or validation_result.runtime_bundle_hash or "Campo no incluido en el artefacto histórico de la corrida",
             "weight_set": record.get("weight_set", "B1"),
             "adapter_version": record.get("adapter_version", "1.0.0"),
             "calculated_at": record.get("calculated_at", "Fecha no registrada en el artefacto"),
+            "policy_verdict": validation_result.policy_verdict,
+            "source_policy_version": validation_result.source_policy_version,
             "result_status": res_status,
             "fast_result_status": record.get("fast_result_status", "UNKNOWN"),
             "coverage_tier": record.get("coverage_tier", "UNKNOWN"),
@@ -185,7 +187,7 @@ class FastResultsMarkdownRenderer:
                 # Components
                 metrics = dim_val.get("metrics", {})
                 for m_key, m_val in metrics.items():
-                    m_stat = m_val.get("status", "VALID")
+                    m_stat = m_val.get("component_status") or m_val.get("status") or "VALID"
                     m_reason = m_val.get("component_status_reason")
                     obs_val = m_val.get("observed_value")
                     if obs_val is None:
@@ -225,8 +227,20 @@ class FastResultsMarkdownRenderer:
                     else:
                         obs_val_fmt = str(obs_val)
 
-                    # Detail shown ONLY if it adds real information (omit if 'Normal' or repeats status)
-                    if not m_reason or m_reason in ["-", "Normal", "NORMAL", m_stat, self.status_display["statuses"].get(m_stat)]:
+                    # Determine score formatting according to profile (Req 7)
+                    if m_stat == "NOT_APPLICABLE":
+                        if validation_result.report_profile == "FAST_2_1_1_REPORT_PROFILE" or c_score is None:
+                            score_fmt = "No calculado"
+                        else:
+                            score_fmt = f"{c_score:.2f}"
+                    elif c_score is None:
+                        score_fmt = "No calculado"
+                    else:
+                        score_fmt = f"{c_score:.2f}"
+
+                    # Detail shown separately from status (Req 6: distinct JSON paths, zero collapsing)
+                    status_lbl = self.status_display["statuses"].get(m_stat, str(m_stat) if m_stat else self.status_display["labels"]["null_value"])
+                    if not m_reason or m_reason in ["-", "Normal", "NORMAL", m_stat, status_lbl]:
                         detail_label = "-"
                     else:
                         detail_label = str(m_reason).replace("\n", " ").replace("\r", " ").strip()
@@ -235,10 +249,10 @@ class FastResultsMarkdownRenderer:
                         "dimension_name": dim_key,
                         "metric_id": m_key,
                         "observed_value_fmt": obs_val_fmt,
-                        "score_fmt": f"{c_score:.2f}" if c_score is not None else "No calculado",
+                        "score_fmt": score_fmt,
                         "weight_fmt": f"{c_weight:.2%}" if c_weight is not None else "0.00%",
                         "contribution_fmt": f"{c_contrib:.4f}" if c_contrib is not None else "0.0000",
-                        "status_label": self._format_status_label(m_stat, m_reason),
+                        "status_label": status_lbl,
                         "detail_label": detail_label,
                     })
 

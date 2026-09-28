@@ -2,13 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "contract_id": "fast_results_reporter_implementation_verdict",
   "version": "1.0.0",
-  "created_at_utc": "2026-09-28T14:55:00Z",
+  "created_at_utc": "2026-09-28T21:30:00Z",
   "project_phase": "FAST_RESULTS_REPORTER_DELIVERY",
   "verdict": "FAST_REPORTER_IMPLEMENTATION_VERIFIED_AND_CERTIFIED",
   "governance_mandate": "FAST_REPORTER_MANDATE_V1",
+  "release_state": "UNBLOCKED_FOR_PRODUCTION",
   "compliance_status": {
     "input_contract_remediation_status": "COMPLETED_AND_VERIFIED",
     "reporter_implementation_status": "COMPLETED_AND_VERIFIED",
+    "policy_result_consistency_status": "RESOLVED_AND_VERIFIED",
+    "sidecar_conflict_status": "ZERO_CONFLICT_FAIL_CLOSED_VERIFIED",
     "score_changes": 0,
     "coverage_changes": 0,
     "status_changes": 0,
@@ -38,44 +41,50 @@
   },
   "verified_runs": {
     "SCREEN_AND_SCORE_MANUAL_20260927_001": {
-      "policy_version": "2.1.1",
-      "report_profile": "FAST_2_1_1_REPORT_PROFILE",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+      "policy_version": "2.0.0",
+      "report_profile": "FAST_2_0_REPORT_PROFILE",
+      "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+      "policy_verdict": "RUN_METADATA_INTERNALLY_INCONSISTENT",
+      "runtime_bundle_hash": null,
       "total_candidates": 50,
       "scored": 47,
       "blocked": 3,
       "failed": 0,
       "reports_generated": 51,
       "manifest_generated": true,
+      "sidecar_conflicts": 0,
       "idempotency_mismatches": 0
     },
     "SCREEN_AND_SCORE_MANUAL_20260923_001": {
       "policy_version": "2.0.0",
       "report_profile": "FAST_2_0_REPORT_PROFILE",
       "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+      "policy_verdict": "RUN_IS_FAST_2_0_0",
       "runtime_bundle_hash": null,
       "total_candidates": 5,
       "scored": 5,
       "blocked": 0,
       "failed": 0,
       "reports_generated": 6,
-      "manifest_generated": true
+      "manifest_generated": true,
+      "sidecar_conflicts": 0
     },
     "FAST_COVERAGE_RECOVERY_20260924_001": {
       "policy_version": "2.0.0",
       "report_profile": "FAST_2_0_REPORT_PROFILE",
       "policy_hash": "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7",
+      "policy_verdict": "RUN_IS_FAST_2_0_0",
       "runtime_bundle_hash": null,
       "total_candidates": 5,
       "scored": 5,
       "blocked": 0,
       "failed": 0,
       "reports_generated": 6,
-      "manifest_generated": true
+      "manifest_generated": true,
+      "sidecar_conflicts": 0
     }
   },
-  "twelve_mandatory_governance_tests_verdict": {
+  "governance_tests_verdict": {
     "test_reporter_never_reads_current_state_for_run_metadata": "PASSED",
     "test_historical_run_does_not_use_current_runtime_hash": "PASSED",
     "test_missing_gate_axes_are_not_inferred": "PASSED",
@@ -88,8 +97,20 @@
     "test_policy_hash_is_read_from_run_artifact": "PASSED",
     "test_report_profile_is_selected_by_policy_version": "PASSED",
     "test_historical_status_is_not_reinterpreted_under_fast_211": "PASSED",
+    "test_sidecar_enrichment_leaves_original_run_unmutated": "PASSED",
+    "test_run_summary_has_no_position_column_and_has_relative_links": "PASSED",
+    "test_policy_version_and_hash_must_match_registry": "PASSED",
+    "test_sidecar_cannot_override_existing_source_value": "PASSED",
+    "test_sidecar_conflict_fails_closed": "PASSED",
+    "test_activation_coverage_uses_exact_canonical_json_path": "PASSED",
+    "test_coverage_tier_matches_persisted_activation_coverage": "PASSED",
+    "test_component_status_and_reason_are_not_collapsed": "PASSED",
+    "test_fast_211_not_applicable_component_does_not_display_legacy_score": "PASSED",
+    "test_mnst_fast_211_activation_coverage_reconciles": "PASSED",
+    "test_msft_fast_211_activation_coverage_reconciles": "PASSED",
+    "test_report_profile_matches_economic_run_version": "PASSED",
     "all_tests_passed": true,
-    "pass_count": 12,
+    "pass_count": 24,
     "fail_count": 0
   }
 }

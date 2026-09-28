@@ -65,6 +65,11 @@ class ContractValidationResult:
     scored_candidates: int
     blocked_candidates: int
     failed_candidates: int
+    policy_verdict: str = "RUN_POLICY_VERSION_UNKNOWN"
+    source_policy_version: str = "UNKNOWN"
+    source_policy_hash: str = "UNKNOWN"
+    sidecar_conflicts: int = 0
+    sidecar_audit_entries: List[Dict[str, Any]] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     manifest_data: Dict[str, Any] = field(default_factory=dict)
@@ -147,24 +152,6 @@ class FastResultContractValidator:
         if not scores_records:
             errors.append("company_scores.json contains zero score records")
 
-        # 1.1 Support frozen sidecar enrichments (Governance Req 13: source_run_mutated = false)
-        sidecar_data: Dict[str, Any] = {}
-        if os.path.isfile(self.sidecar_path):
-            try:
-                with open(self.sidecar_path, "r", encoding="utf-8") as f:
-                    sidecar_data = json.load(f)
-                enrichment_map = sidecar_data.get("enrichments", {})
-                merged_records = []
-                for rec in scores_records:
-                    cik = rec.get("cik")
-                    if cik in enrichment_map:
-                        merged_records.append({**rec, **enrichment_map[cik]})
-                    else:
-                        merged_records.append(rec)
-                scores_records = merged_records
-            except Exception as e:
-                warnings.append(f"Sidecar enrichment artifact unreadable: {str(e)}")
-
         # 2. Inspect manifest if present
         manifest_data: Dict[str, Any] = {}
         if os.path.isfile(self.manifest_path):
@@ -174,57 +161,151 @@ class FastResultContractValidator:
             except Exception as e:
                 warnings.append(f"Execution manifest unreadable: {str(e)}")
 
-        # 3. Resolve run metadata strictly from run artifacts
-        first_rec = scores_records[0] if scores_records else {}
+        # 3. Resolve source run metadata strictly from source artifacts (Pre-sidecar)
+        first_raw = scores_records[0] if scores_records else {}
         run_id = (
-            sidecar_data.get("run_id")
-            or manifest_data.get("run_id")
-            or first_rec.get("run_id")
+            manifest_data.get("run_id")
+            or first_raw.get("run_id")
             or os.path.basename(self.run_dir)
         )
         data_cutoff = (
             manifest_data.get("data_cutoff")
-            or first_rec.get("data_cutoff")
+            or first_raw.get("data_cutoff")
             or "UNKNOWN_CUTOFF"
         )
-        policy_ver = (
-            first_rec.get("policy_version")
+        source_policy_ver = (
+            first_raw.get("policy_version")
             or manifest_data.get("policy_version")
-            or "2.0.0"
+            or "UNKNOWN"
         )
-        policy_hash = (
-            first_rec.get("policy_payload_hash")
+        source_policy_hash = (
+            manifest_data.get("input_hashes", {}).get("policy_payload_sha256")
             or manifest_data.get("policy_payload_hash")
             or manifest_data.get("policy_hash")
-            or manifest_data.get("input_hashes", {}).get("policy_payload_sha256")
-            or first_rec.get("policy_hash")
+            or first_raw.get("policy_payload_hash")
+            or first_raw.get("policy_hash")
             or "UNKNOWN_HASH"
         )
-        runtime_bundle_hash = (
-            first_rec.get("runtime_bundle_hash")
+        source_runtime_bundle_hash = (
+            first_raw.get("runtime_bundle_hash")
             or manifest_data.get("runtime_bundle_hash")
+            or manifest_data.get("execution_classification", {}).get("runtime_bundle_hash")
         )
 
-        # 4. Resolve report profile
-        profile_entry = POLICY_COMPATIBILITY_REGISTRY.get(policy_ver)
-        if profile_entry:
-            report_profile = profile_entry["profile"]
-            expected_hash = profile_entry["policy_payload_hash"]
-            if policy_hash != expected_hash:
-                errors.append(
-                    f"POLICY_HASH_MISMATCH: Policy payload hash '{policy_hash}' does not match "
-                    f"registered '{expected_hash}' for policy version '{policy_ver}'"
+        # 4. Reconcile Policy Hash & Version strictly against Compatibility Registry
+        hash_match = None
+        if (
+            source_policy_ver in POLICY_COMPATIBILITY_REGISTRY
+            and POLICY_COMPATIBILITY_REGISTRY[source_policy_ver].get("policy_payload_hash") == source_policy_hash
+        ):
+            hash_match = (source_policy_ver, POLICY_COMPATIBILITY_REGISTRY[source_policy_ver])
+        else:
+            # Match strictly by hash with priority to canonical production releases
+            priority_order = ["2.1.1", "2.1.0", "2.0.0", "2.1.1-rc1"]
+            for ver_key in priority_order:
+                if ver_key in POLICY_COMPATIBILITY_REGISTRY:
+                    entry = POLICY_COMPATIBILITY_REGISTRY[ver_key]
+                    if entry.get("policy_payload_hash") == source_policy_hash:
+                        hash_match = (ver_key, entry)
+                        break
+
+        if hash_match:
+            canon_ver, entry = hash_match
+            report_profile = entry["profile"]
+            policy_ver = canon_ver
+            policy_hash = source_policy_hash
+            if source_policy_ver == canon_ver:
+                policy_verdict = f"RUN_IS_FAST_{canon_ver.replace('.', '_').replace('-', '_')}"
+            else:
+                policy_verdict = "RUN_METADATA_INTERNALLY_INCONSISTENT"
+                warnings.append(
+                    f"RUN_METADATA_INTERNALLY_INCONSISTENT: Declared policy_version '{source_policy_ver}' "
+                    f"does not match registered version '{canon_ver}' for payload hash '{source_policy_hash}'. "
+                    f"Resolved profile strictly by payload hash to '{report_profile}'."
                 )
-            if runtime_bundle_hash:
-                compat_runtimes = profile_entry["compatible_runtime_bundle_hashes"]
-                if runtime_bundle_hash not in compat_runtimes:
+            if source_runtime_bundle_hash:
+                compat_runtimes = entry["compatible_runtime_bundle_hashes"]
+                if source_runtime_bundle_hash not in compat_runtimes:
                     errors.append(
-                        f"RUNTIME_BUNDLE_MISMATCH: Runtime bundle hash '{runtime_bundle_hash}' "
-                        f"is not compatible with policy version '{policy_ver}'"
+                        f"RUNTIME_BUNDLE_MISMATCH: Runtime bundle hash '{source_runtime_bundle_hash}' "
+                        f"is not compatible with policy version '{canon_ver}'"
                     )
         else:
-            report_profile = "FAST_UNKNOWN_REPORT_PROFILE"
-            warnings.append(f"Unregistered policy version '{policy_ver}': using generic profile")
+            profile_entry = POLICY_COMPATIBILITY_REGISTRY.get(source_policy_ver)
+            if profile_entry:
+                expected_hash = profile_entry["policy_payload_hash"]
+                errors.append(
+                    f"POLICY_HASH_MISMATCH: Policy payload hash '{source_policy_hash}' does not match "
+                    f"registered '{expected_hash}' for declared policy version '{source_policy_ver}'"
+                )
+                report_profile = profile_entry["profile"]
+                policy_ver = source_policy_ver
+                policy_hash = source_policy_hash
+                policy_verdict = "RUN_METADATA_INTERNALLY_INCONSISTENT"
+            else:
+                report_profile = "FAST_UNKNOWN_REPORT_PROFILE"
+                policy_ver = source_policy_ver
+                policy_hash = source_policy_hash
+                policy_verdict = "RUN_POLICY_VERSION_UNKNOWN"
+                errors.append(
+                    f"UNKNOWN_POLICY_HASH: Policy payload hash '{source_policy_hash}' is not in compatibility registry."
+                )
+
+        runtime_bundle_hash = source_runtime_bundle_hash
+
+        # 5. Sidecar Enrichment & Conflict Detection (source artifact field present + sidecar field different -> SIDECAR_CONFLICT)
+        sidecar_conflicts = 0
+        sidecar_audit_entries: List[Dict[str, Any]] = []
+        sidecar_data: Dict[str, Any] = {}
+        if os.path.isfile(self.sidecar_path):
+            try:
+                with open(self.sidecar_path, "r", encoding="utf-8") as f:
+                    sidecar_data = json.load(f)
+                enrichment_map = sidecar_data.get("enrichments", {})
+                auth_art = sidecar_data.get("artifact_id", "company_scores_enrichment_sidecar")
+                auth_hash = hashlib.sha256(json.dumps(sidecar_data, sort_keys=True).encode("utf-8")).hexdigest()
+
+                merged_records = []
+                for rec in scores_records:
+                    cik = rec.get("cik")
+                    rec_copy = dict(rec)
+                    if cik in enrichment_map:
+                        cik_enrichments = enrichment_map[cik]
+                        for f_name, sidecar_val in cik_enrichments.items():
+                            source_present = (f_name in rec and rec[f_name] is not None)
+                            source_val = rec.get(f_name) if source_present else None
+
+                            if source_present and source_val != sidecar_val:
+                                conflict_status = "SIDECAR_CONFLICT"
+                                sidecar_conflicts += 1
+                                errors.append(
+                                    f"SIDECAR_CONFLICT: Field '{f_name}' for CIK '{cik}' already present in source "
+                                    f"with value '{source_val}', cannot be overridden by sidecar value '{sidecar_val}'"
+                                )
+                            else:
+                                conflict_status = "NO_CONFLICT"
+                                if not source_present:
+                                    rec_copy[f_name] = sidecar_val
+
+                            sidecar_audit_entries.append({
+                                "cik": cik,
+                                "field_name": f_name,
+                                "source_field_present": source_present,
+                                "source_value": source_val,
+                                "sidecar_value": sidecar_val,
+                                "authority_artifact": auth_art,
+                                "authority_artifact_hash": auth_hash,
+                                "conflict_status": conflict_status,
+                            })
+                        merged_records.append(rec_copy)
+                    else:
+                        merged_records.append(rec_copy)
+                scores_records = merged_records
+            except Exception as e:
+                warnings.append(f"Sidecar enrichment artifact unreadable: {str(e)}")
+
+        if sidecar_conflicts > 0:
+            errors.append(f"SIDECAR_CONFLICT_FAIL_CLOSED: {sidecar_conflicts} sidecar conflict(s) detected. Generation aborted.")
 
         # 5. Population validation
         total_cand = len(scores_records)
@@ -321,6 +402,11 @@ class FastResultContractValidator:
             scored_candidates=scored_cand,
             blocked_candidates=blocked_cand,
             failed_candidates=failed_cand,
+            policy_verdict=policy_verdict,
+            source_policy_version=source_policy_ver,
+            source_policy_hash=source_policy_hash,
+            sidecar_conflicts=sidecar_conflicts,
+            sidecar_audit_entries=sidecar_audit_entries,
             errors=errors,
             warnings=warnings,
             manifest_data=manifest_data,

@@ -12,9 +12,6 @@
   "enrichments": {
     "0001045810": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -29,9 +26,6 @@
     },
     "0000789019": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -46,9 +40,6 @@
     },
     "0001730168": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -63,9 +54,6 @@
     },
     "0000723125": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -80,9 +68,6 @@
     },
     "0000002488": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -97,9 +82,6 @@
     },
     "0001321655": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -114,9 +96,6 @@
     },
     "0000707549": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -131,9 +110,6 @@
     },
     "0001596532": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -148,9 +124,6 @@
     },
     "0000318154": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "PROFILE_UNRESOLVED",
@@ -165,9 +138,6 @@
     },
     "0000006281": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -182,9 +152,6 @@
     },
     "0001035267": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -199,9 +166,6 @@
     },
     "0001164727": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -216,9 +180,6 @@
     },
     "0001262039": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -233,9 +194,6 @@
     },
     "0000820313": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -250,9 +208,6 @@
     },
     "0000796343": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -267,9 +222,6 @@
     },
     "0001099590": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -284,9 +236,6 @@
     },
     "0001280452": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -301,9 +250,6 @@
     },
     "0000097210": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -318,9 +264,6 @@
     },
     "0000885725": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -335,9 +278,6 @@
     },
     "0001260221": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -352,9 +292,6 @@
     },
     "0001121788": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -369,9 +306,6 @@
     },
     "0001120193": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -386,9 +320,6 @@
     },
     "0000936395": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -403,9 +334,6 @@
     },
     "0001099800": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -420,9 +348,6 @@
     },
     "0000943452": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -437,9 +362,6 @@
     },
     "0001393052": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -454,9 +376,6 @@
     },
     "0000769397": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -471,9 +390,6 @@
     },
     "0000865752": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -488,9 +404,6 @@
     },
     "0001447669": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -505,9 +418,6 @@
     },
     "0000882835": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -522,9 +432,6 @@
     },
     "0001511737": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -539,9 +446,6 @@
     },
     "0001093557": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -556,9 +460,6 @@
     },
     "0000943819": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -573,9 +474,6 @@
     },
     "0001411207": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -590,9 +488,6 @@
     },
     "0000026324": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -607,9 +502,6 @@
     },
     "0001274494": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -624,9 +516,6 @@
     },
     "0000814547": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -641,9 +530,6 @@
     },
     "0001773383": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -658,9 +544,6 @@
     },
     "0000874238": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -675,9 +558,6 @@
     },
     "0000857005": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -692,9 +572,6 @@
     },
     "0000939767": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "PROFILE_UNRESOLVED",
@@ -709,9 +586,6 @@
     },
     "0000084839": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -726,9 +600,6 @@
     },
     "0000849399": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -743,9 +614,6 @@
     },
     "0000046619": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -760,9 +628,6 @@
     },
     "0001321732": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -777,9 +642,6 @@
     },
     "0001088856": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "PROFILE_UNRESOLVED",
@@ -794,9 +656,6 @@
     },
     "0000917273": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -811,9 +670,6 @@
     },
     "0000910521": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -828,9 +684,6 @@
     },
     "0001404655": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -845,9 +698,6 @@
     },
     "0001039399": {
       "run_id": "SCREEN_AND_SCORE_MANUAL_20260927_001",
-      "policy_version": "2.1.1",
-      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
-      "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
       "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
       "weight_set": "B1",
       "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",

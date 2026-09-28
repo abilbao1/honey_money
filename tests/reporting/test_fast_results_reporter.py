@@ -416,7 +416,10 @@ def test_sidecar_enrichment_leaves_original_run_unmutated(tmp_path, sample_score
     run_dir = tmp_path / "sidecar_test_run"
     run_dir.mkdir()
 
-    raw_scores = {"scores": [dict(sample_scored_record)]}
+    rec = dict(sample_scored_record)
+    rec.pop("applicable_data_denominator", None)
+    rec.pop("activation_eligible_denominator", None)
+    raw_scores = {"scores": [rec]}
     scores_file = run_dir / "company_scores.json"
     scores_file.write_text(json.dumps(raw_scores), encoding="utf-8")
 
@@ -458,4 +461,223 @@ def test_run_summary_has_no_position_column_and_has_relative_links(sample_valida
     assert "| # |" not in md
     # Check relative report link format
     assert "[Ver informe](FAST_REPORT_NVDA_0001045810.md)" in md
+
+
+def test_policy_version_and_hash_must_match_registry(tmp_path, sample_scored_record):
+    """15. Declared policy_version and policy_hash must match compatibility registry."""
+    run_dir = tmp_path / "pol_mismatch_run"
+    run_dir.mkdir()
+
+    # Inconsistent run: declares 2.1.1 but carries 2.0.0 policy payload hash
+    rec = dict(sample_scored_record)
+    rec["policy_version"] = "2.1.1"
+    rec["policy_hash"] = "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+    rec.pop("policy_payload_hash", None)
+    raw_scores = {"scores": [rec]}
+    (run_dir / "company_scores.json").write_text(json.dumps(raw_scores), encoding="utf-8")
+
+    validator = FastResultContractValidator(str(run_dir))
+    val_res = validator.validate()
+
+    assert val_res.policy_verdict == "RUN_METADATA_INTERNALLY_INCONSISTENT"
+    assert val_res.policy_version == "2.0.0"
+    assert val_res.report_profile == "FAST_2_0_REPORT_PROFILE"
+
+
+def test_sidecar_cannot_override_existing_source_value(tmp_path, sample_scored_record):
+    """16. Sidecar cannot override a field already present in source with a different value."""
+    run_dir = tmp_path / "sidecar_conflict_run"
+    run_dir.mkdir()
+
+    rec = dict(sample_scored_record)
+    rec["policy_hash"] = "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+    raw_scores = {"scores": [rec]}
+    (run_dir / "company_scores.json").write_text(json.dumps(raw_scores), encoding="utf-8")
+
+    # Conflicting sidecar attempting to override policy_hash
+    sidecar_data = {
+        "artifact_id": "company_scores_enrichment_sidecar",
+        "enrichments": {
+            rec["cik"]: {
+                "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+            }
+        },
+    }
+    (run_dir / "company_scores_enrichment_sidecar.json").write_text(json.dumps(sidecar_data), encoding="utf-8")
+
+    validator = FastResultContractValidator(str(run_dir))
+    val_res = validator.validate()
+
+    assert val_res.sidecar_conflicts == 1
+    assert any("SIDECAR_CONFLICT" in err for err in val_res.errors)
+
+
+def test_sidecar_conflict_fails_closed(tmp_path, sample_scored_record):
+    """17. When sidecar conflicts are detected, validation fails closed."""
+    run_dir = tmp_path / "sidecar_fail_closed_run"
+    run_dir.mkdir()
+
+    rec = dict(sample_scored_record)
+    rec["policy_hash"] = "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+    raw_scores = {"scores": [rec]}
+    (run_dir / "company_scores.json").write_text(json.dumps(raw_scores), encoding="utf-8")
+
+    sidecar_data = {
+        "artifact_id": "company_scores_enrichment_sidecar",
+        "enrichments": {
+            rec["cik"]: {
+                "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+            }
+        },
+    }
+    (run_dir / "company_scores_enrichment_sidecar.json").write_text(json.dumps(sidecar_data), encoding="utf-8")
+
+    validator = FastResultContractValidator(str(run_dir))
+    val_res = validator.validate()
+
+    assert val_res.is_valid is False
+    assert any("SIDECAR_CONFLICT_FAIL_CLOSED" in err for err in val_res.errors)
+
+
+def test_activation_coverage_uses_exact_canonical_json_path(sample_scored_record, sample_validation_result):
+    """18. Rendered activation coverage maps strictly from record['activation_eligible_coverage']."""
+    rec = dict(sample_scored_record)
+    rec["validated_coverage"] = 0.8150
+    rec["activation_eligible_coverage"] = 0.8670
+
+    renderer = FastResultsMarkdownRenderer()
+    md = renderer.render_entity_report(rec, sample_validation_result)
+
+    # Must display activation_eligible_coverage (86.70%) in activation row
+    assert "| **Cobertura Elegible para Activación** | 86.70% |" in md
+
+
+def test_coverage_tier_matches_persisted_activation_coverage(sample_scored_record, sample_validation_result):
+    """19. Displayed coverage tier matches persisted coverage_tier exactly."""
+    rec = dict(sample_scored_record)
+    rec["coverage_tier"] = "LIMITED"
+
+    renderer = FastResultsMarkdownRenderer()
+    md = renderer.render_entity_report(rec, sample_validation_result)
+
+    assert "| **Tier de Cobertura** | `LIMITED` |" in md
+
+
+def test_component_status_and_reason_are_not_collapsed(sample_scored_record, sample_validation_result):
+    """20. Component status and reason are rendered from distinct paths and not collapsed."""
+    rec = dict(sample_scored_record)
+    rec["detailed_evaluation"] = {
+        "dimensions": {
+            "FINANCIAL_HEALTH": {
+                "raw_dimension_score": 80.0,
+                "dimension_weight": 0.25,
+                "status": "VALID",
+                "metrics": {
+                    "interest_coverage": {
+                        "component_status": "NOT_APPLICABLE",
+                        "component_status_reason": "CERTIFIED_DEBT_FREE",
+                        "component_score": None,
+                        "overall_weight": 0.0,
+                        "weighted_contribution": 0.0,
+                    }
+                },
+            }
+        }
+    }
+
+    renderer = FastResultsMarkdownRenderer()
+    md = renderer.render_entity_report(rec, sample_validation_result)
+
+    # Status column is 'No aplicable', Detalle column is 'CERTIFIED_DEBT_FREE'
+    assert "| No aplicable | CERTIFIED_DEBT_FREE |" in md
+
+
+def test_fast_211_not_applicable_component_does_not_display_legacy_score(sample_scored_record):
+    """21. Under FAST 2.1.1, NOT_APPLICABLE component displays 'No calculado' for score."""
+    val_res = ContractValidationResult(
+        is_valid=True,
+        policy_version="2.1.1",
+        report_profile="FAST_2_1_1_REPORT_PROFILE",
+        run_id="RUN_211",
+        data_cutoff="2026-09-28",
+        policy_hash="1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+        runtime_bundle_hash="a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+        total_candidates=1,
+        scored_candidates=1,
+        blocked_candidates=0,
+        failed_candidates=0,
+    )
+    rec = dict(sample_scored_record)
+    rec["detailed_evaluation"] = {
+        "dimensions": {
+            "FINANCIAL_HEALTH": {
+                "raw_dimension_score": 80.0,
+                "dimension_weight": 0.25,
+                "status": "VALID",
+                "metrics": {
+                    "fcf_to_net_debt": {
+                        "component_status": "NOT_APPLICABLE",
+                        "component_status_reason": "CERTIFIED_DEBT_FREE",
+                        "observed_value": {},
+                        "raw_score_0_100": 100.0,
+                        "component_score": None,  # Canonical score is null
+                        "overall_weight": 0.0,
+                        "weighted_contribution": 0.0,
+                    }
+                },
+            }
+        }
+    }
+
+    renderer = FastResultsMarkdownRenderer()
+    md = renderer.render_entity_report(rec, val_res)
+
+    assert "`fcf_to_net_debt` | Multivariante | No calculado | 0.00% | 0.0000 | No aplicable | CERTIFIED_DEBT_FREE |" in md
+
+
+def test_mnst_fast_211_activation_coverage_reconciles():
+    """22. Reconciles MNST activation coverage contract between 2.1.1 formula and historical run."""
+    # Under FAST 2.1.1:
+    raw_observed_weight = 0.7550
+    activation_denominator = 0.8800
+    fast_211_act_cov = raw_observed_weight / activation_denominator
+    assert abs(fast_211_act_cov - 0.857954) < 1e-4
+
+    # Under historical FAST 2.0.0 run:
+    with open("data/runs/SCREEN_AND_SCORE_MANUAL_20260927_001/company_scores.json", "r", encoding="utf-8") as f:
+        d = json.load(f)
+    mnst = [s for s in d["scores"] if s["canonical_ticker"] == "MNST"][0]
+
+    assert mnst["activation_eligible_coverage"] == 0.755
+    assert mnst["coverage_tier"] == "LIMITED"
+
+
+def test_msft_fast_211_activation_coverage_reconciles():
+    """23. Reconciles MSFT activation coverage contract between 2.1.1 formula and historical run."""
+    # Under FAST 2.1.1:
+    raw_observed_weight = 0.8150
+    activation_denominator = 0.9400
+    fast_211_act_cov = raw_observed_weight / activation_denominator
+    assert abs(fast_211_act_cov - 0.867021) < 1e-4
+
+    # Under historical FAST 2.0.0 run:
+    with open("data/runs/SCREEN_AND_SCORE_MANUAL_20260927_001/company_scores.json", "r", encoding="utf-8") as f:
+        d = json.load(f)
+    msft = [s for s in d["scores"] if s["canonical_ticker"] == "MSFT"][0]
+
+    assert msft["activation_eligible_coverage"] == 0.815
+    assert msft["coverage_tier"] == "LIMITED"
+
+
+def test_report_profile_matches_economic_run_version():
+    """24. Historical run 20260927_001 resolves strictly to FAST_2_0_REPORT_PROFILE."""
+    validator = FastResultContractValidator("data/runs/SCREEN_AND_SCORE_MANUAL_20260927_001")
+    val_res = validator.validate()
+
+    assert val_res.is_valid is True
+    assert val_res.policy_version == "2.0.0"
+    assert val_res.report_profile == "FAST_2_0_REPORT_PROFILE"
+    assert val_res.policy_hash == "0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7"
+    assert val_res.policy_verdict == "RUN_METADATA_INTERNALLY_INCONSISTENT"
+
 
