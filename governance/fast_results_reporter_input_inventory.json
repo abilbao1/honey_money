@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract_id": "fast_results_reporter_input_inventory",
+  "version": "1.1.0",
+  "created_at_utc": "2026-09-28T14:30:00Z",
+  "project_phase": "FAST_REPORTER_PLANNING",
+  "status": "CANONICAL_PLANNING_SPECIFICATION",
+  "planning_status": "APPROVED_WITH_MANDATORY_INPUT_CONTRACT_REMEDIATION",
+  "governance_mandate": "PLANNING_FAST_RESULTS_MARKDOWN_RENDERER_REVISED",
+  "authority": "DIRECTOR_CORRECTION_MANDATE_20260928",
+  "run_metadata_isolation_contract": {
+    "rule": "MANDATORY_RUN_DIRECTORY_ISOLATION",
+    "description": "All metadata for rendering reports must originate strictly and exclusively from frozen immutable artifacts inside the specific <RUN_DIR>. Reading current_state.json, global configuration, active manifests, or active runtime environment is PROHIBITED.",
+    "authorized_input_sources": [
+      "<RUN_DIR>/company_scores.json",
+      "<RUN_DIR>/screen_and_score_execution_manifest.json",
+      "<RUN_DIR>/screen_and_score_population_reconciliation.json"
+    ],
+    "prohibited_external_sources": [
+      "federales/governance/current_state.json",
+      "active_runtime_environment",
+      "latest_registered_policy",
+      "global_mutable_configuration"
+    ],
+    "historical_field_absence_treatment": "Campo no incluido en el artefacto histórico de la corrida"
+  },
+  "canonical_inputs": {
+    "primary_run_artifact": {
+      "file_pattern": "federales/data/runs/<RUN_ID>/company_scores.json",
+      "format": "JSON",
+      "encoding": "UTF-8",
+      "top_level_type": "object",
+      "cardinality": "ONE_PER_RUN",
+      "top_level_keys": [
+        "artifact_id",
+        "version",
+        "run_id",
+        "data_cutoff",
+        "generated_at",
+        "execution_classification",
+        "population_reconciliation",
+        "scores"
+      ]
+    },
+    "companion_run_artifacts": [
+      {
+        "file_name": "screen_and_score_execution_manifest.json",
+        "role": "RUN_METADATA_AND_INPUT_HASHES",
+        "optional_for_entity_rendering": false,
+        "required_for_run_summary": true,
+        "required_fields": [
+          "policy_version",
+          "policy_payload_hash",
+          "runtime_bundle_hash",
+          "weight_set",
+          "data_cutoff",
+          "run_id",
+          "strategy_id",
+          "input_hashes",
+          "output_hashes"
+        ]
+      },
+      {
+        "file_name": "screen_and_score_population_reconciliation.json",
+        "role": "POPULATION_CONSERVATION_AUDIT",
+        "optional_for_entity_rendering": false,
+        "required_for_run_summary": true
+      }
+    ]
+  },
+  "triple_compatibility_contract": {
+    "rule": "STRICT_RUN_METADATA_EQUALITY",
+    "invariants": [
+      "company_scores.execution_classification.policy_version == execution_manifest.policy_version",
+      "company_scores.execution_classification.policy_hash == execution_manifest.policy_hash",
+      "company_scores.execution_classification.runtime_bundle_hash == execution_manifest.runtime_bundle_hash"
+    ],
+    "violation_behavior": "REPORT_RUN_GENERATION_FAILED"
+  },
+  "remediated_entity_record_structure": {
+    "total_fields": 46,
+    "top_level_fields": [
+      "cik",
+      "canonical_ticker",
+      "legal_entity_name",
+      "data_cutoff",
+      "strategy_id",
+      "strategy_version",
+      "strategy_hash",
+      "universe_hash",
+      "preliminary_output_hash",
+      "policy_version",
+      "policy_hash",
+      "runtime_bundle_hash",
+      "adapter_version",
+      "score_primary",
+      "score_sensitivity",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "validated_coverage",
+      "activation_eligible_coverage",
+      "coverage_tier",
+      "internal_coverage_band",
+      "fast_result_status",
+      "result_status",
+      "profile_applicability_status",
+      "distress_status",
+      "final_gate_status",
+      "final_status_authority",
+      "secondary_statuses",
+      "is_eligible_for_fast_standard",
+      "applicable_data_denominator",
+      "activation_eligible_denominator",
+      "activation_eligible_numerator",
+      "policy_maturity_denominator",
+      "raw_observed_data_weight",
+      "total_scoring_weight",
+      "score_route",
+      "production_route",
+      "production_routing_eligible",
+      "routing_eligibility_reason",
+      "routing_status",
+      "blocking_reason",
+      "warning_summary",
+      "warnings",
+      "input_bundle_hash",
+      "output_payload_hash",
+      "calculated_at",
+      "detailed_evaluation"
+    ]
+  },
+  "historical_report_profiles": {
+    "FAST_2_0_REPORT_PROFILE": {
+      "policy_version": "2.0.0",
+      "required_fields": ["cik", "canonical_ticker", "score_primary", "validated_coverage", "coverage_tier", "result_status"],
+      "optional_fields": ["score_sensitivity", "warning_summary"],
+      "unsupported_fields": [
+        "runtime_bundle_hash",
+        "profile_applicability_status",
+        "distress_status",
+        "secondary_statuses",
+        "applicable_data_denominator",
+        "activation_eligible_denominator"
+      ],
+      "status_dictionary_version": "STATUS_DISPLAY_DICTIONARY_V1_HISTORICAL",
+      "gate_field_omission_label": "Estado detallado del gate no incluido en esta corrida",
+      "denominator_omission_label": "Campo no incluido en el resultado FAST"
+    },
+    "FAST_2_1_0_REPORT_PROFILE": {
+      "policy_version": "2.1.0",
+      "required_fields": ["cik", "canonical_ticker", "score_primary", "validated_coverage", "coverage_tier", "result_status"],
+      "optional_fields": ["score_sensitivity", "warning_summary"],
+      "unsupported_fields": [
+        "runtime_bundle_hash",
+        "applicable_data_denominator",
+        "activation_eligible_denominator"
+      ],
+      "status_dictionary_version": "STATUS_DISPLAY_DICTIONARY_V1_HISTORICAL",
+      "gate_field_omission_label": "Estado detallado del gate no incluido en esta corrida",
+      "denominator_omission_label": "Campo no incluido en el resultado FAST"
+    },
+    "FAST_2_1_1_REPORT_PROFILE": {
+      "policy_version": "2.1.1",
+      "required_fields": [
+        "cik",
+        "canonical_ticker",
+        "score_primary",
+        "validated_coverage",
+        "activation_eligible_coverage",
+        "coverage_tier",
+        "result_status",
+        "profile_applicability_status",
+        "final_gate_status",
+        "applicable_data_denominator",
+        "activation_eligible_denominator"
+      ],
+      "optional_fields": ["score_sensitivity", "distress_status", "secondary_statuses", "warning_summary"],
+      "unsupported_fields": [],
+      "status_dictionary_version": "STATUS_DISPLAY_DICTIONARY_V1",
+      "gate_field_omission_label": "Estado detallado del gate no incluido en esta corrida",
+      "denominator_omission_label": "Campo no incluido en el resultado FAST"
+    }
+  }
+}

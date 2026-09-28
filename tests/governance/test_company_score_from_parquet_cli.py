@@ -43,6 +43,9 @@ from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToF
 
 @pytest.fixture
 def canonical_parquet_path():
+    p_fixture = os.path.join(FEDERALES_DIR, "tests", "fixtures", "candidates_enriched_5.parquet")
+    if os.path.exists(p_fixture):
+        return p_fixture
     p = os.path.join(INVESTMENT_OS_DIR, "outputs", "candidates_enriched_mid-large.parquet")
     assert os.path.exists(p), f"Candidate parquet not found at {p}"
     return p

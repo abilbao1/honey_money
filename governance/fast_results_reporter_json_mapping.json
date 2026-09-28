@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract_id": "fast_results_reporter_json_mapping",
+  "version": "1.1.0",
+  "created_at_utc": "2026-09-28T14:30:00Z",
+  "project_phase": "FAST_REPORTER_PLANNING",
+  "status": "CANONICAL_PLANNING_SPECIFICATION",
+  "planning_status": "APPROVED_WITH_MANDATORY_INPUT_CONTRACT_REMEDIATION",
+  "governance_mandate": "PLANNING_FAST_RESULTS_MARKDOWN_RENDERER_REVISED",
+  "static_field_mappings": {
+    "individual_report": [
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Legal Entity Name",
+        "source_json_path_pattern": "scores[i].legal_entity_name",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Ticker",
+        "source_json_path_pattern": "scores[i].canonical_ticker",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "CIK",
+        "source_json_path_pattern": "scores[i].cik",
+        "formatting_rule": "str(cik).zfill(10)",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Data Cutoff",
+        "source_json_path_pattern": "scores[i].data_cutoff",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Run ID",
+        "source_json_path_pattern": "execution_manifest.run_id (or company_scores.run_id)",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Policy Version",
+        "source_json_path_pattern": "scores[i].policy_version",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Policy Hash",
+        "source_json_path_pattern": "scores[i].policy_hash",
+        "formatting_rule": "str(val).lower()",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Identificación y versión",
+        "markdown_label": "Runtime Bundle Hash",
+        "source_json_path_pattern": "execution_manifest.runtime_bundle_hash (or scores[i].runtime_bundle_hash)",
+        "formatting_rule": "str(val).lower()",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el artefacto histórico de la corrida",
+        "required_or_optional": "OPTIONAL_HISTORICAL"
+      },
+      {
+        "markdown_section": "Resumen del resultado",
+        "markdown_label": "FAST Score Primary",
+        "source_json_path_pattern": "scores[i].score_primary",
+        "formatting_rule": "f'{val:.2f} / 100.00'",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED_FOR_SCORED"
+      },
+      {
+        "markdown_section": "Resumen del resultado",
+        "markdown_label": "Validated Coverage",
+        "source_json_path_pattern": "scores[i].validated_coverage",
+        "formatting_rule": "f'{val * 100:.2f}%'",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Resumen del resultado",
+        "markdown_label": "Activation Eligible Coverage",
+        "source_json_path_pattern": "scores[i].activation_eligible_coverage",
+        "formatting_rule": "f'{val * 100:.2f}%'",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Resumen del resultado",
+        "markdown_label": "Applicable Data Denominator",
+        "source_json_path_pattern": "scores[i].applicable_data_denominator",
+        "formatting_rule": "f'{val * 100:.2f}%'",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "OPTIONAL_REMEDIATED"
+      },
+      {
+        "markdown_section": "Resumen del resultado",
+        "markdown_label": "Activation Eligible Denominator",
+        "source_json_path_pattern": "scores[i].activation_eligible_denominator",
+        "formatting_rule": "f'{val * 100:.2f}%'",
+        "null_label": "No calculado",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "OPTIONAL_REMEDIATED"
+      },
+      {
+        "markdown_section": "Aplicabilidad y gates",
+        "markdown_label": "Profile Applicability Status",
+        "source_json_path_pattern": "scores[i].profile_applicability_status",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Estado detallado del gate no incluido en esta corrida",
+        "required_or_optional": "OPTIONAL_REMEDIATED"
+      },
+      {
+        "markdown_section": "Aplicabilidad y gates",
+        "markdown_label": "Distress Status",
+        "source_json_path_pattern": "scores[i].distress_status",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Estado detallado del gate no incluido en esta corrida",
+        "required_or_optional": "OPTIONAL_REMEDIATED"
+      },
+      {
+        "markdown_section": "Aplicabilidad y gates",
+        "markdown_label": "Final Gate Status",
+        "source_json_path_pattern": "scores[i].final_gate_status (or fallback to result_status)",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "No calculado",
+        "absent_label": "Estado detallado del gate no incluido en esta corrida",
+        "required_or_optional": "REQUIRED"
+      },
+      {
+        "markdown_section": "Aplicabilidad y gates",
+        "markdown_label": "Secondary Statuses",
+        "source_json_path_pattern": "scores[i].secondary_statuses",
+        "formatting_rule": "', '.join(val) if val else 'Ninguno'",
+        "null_label": "Ninguno",
+        "absent_label": "Estado detallado del gate no incluido en esta corrida",
+        "required_or_optional": "OPTIONAL_REMEDIATED"
+      },
+      {
+        "markdown_section": "Aplicabilidad y gates",
+        "markdown_label": "Blocking Reason",
+        "source_json_path_pattern": "scores[i].blocking_reason",
+        "formatting_rule": "textual_verbatim",
+        "null_label": "Ninguno (Entidad no bloqueada)",
+        "absent_label": "Campo no incluido en el resultado FAST",
+        "required_or_optional": "OPTIONAL"
+      }
+    ],
+    "not_applicable_presentation_rules": {
+      "canonical_status": "NOT_APPLICABLE",
+      "default_label": "No aplicable",
+      "certified_debt_free_label": "No aplicable: deuda cero certificada",
+      "trigger_condition": "component_status_reason == 'CERTIFIED_DEBT_FREE'",
+      "display_format": "f'{default_label}: {component_status_reason}' if component_status_reason != 'CERTIFIED_DEBT_FREE' else certified_debt_free_label"
+    },
+    "summary_sorting_contract": {
+      "primary_sort_key": "canonical_ticker",
+      "primary_sort_direction": "ASCENDING",
+      "secondary_sort_key": "cik",
+      "secondary_sort_direction": "ASCENDING",
+      "missing_ticker_treatment": "SORT_AFTER_NON_EMPTY_TICKERS",
+      "cli_score_sorting_prohibited": true
+    }
+  }
+}
