@@ -1,3 +1,8 @@
+DEPRECATED_LEGACY_EXPORTER = True
+CANONICAL_EXPORTER_MODULE = "src.stage1.historical_exporter"
+CANONICAL_EXPORTER_CLASS = "HistoricalExporter"
+CANONICAL_EXPORTER = "src.stage1.historical_exporter.HistoricalExporter"
+
 from src.stage1.historical.models import (
     HistoricalFinancialSeriesContract,
     HistoricalSeriesAudit,
@@ -38,6 +43,10 @@ from src.stage1.historical.exporter import (
 )
 
 __all__ = [
+    "DEPRECATED_LEGACY_EXPORTER",
+    "CANONICAL_EXPORTER_MODULE",
+    "CANONICAL_EXPORTER_CLASS",
+    "CANONICAL_EXPORTER",
     "HistoricalFinancialSeriesContract",
     "HistoricalSeriesAudit",
     "HistoricalObservation",

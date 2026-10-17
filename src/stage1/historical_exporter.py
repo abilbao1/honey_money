@@ -18,6 +18,10 @@ from src.stage1.historical_contracts import (
     HistoricalCoverageReport,
 )
 
+# Canonical Historical Exporter Authority (DEC-20261017-036 / WP-H2A)
+IS_CANONICAL_EXPORTER = True
+CANONICAL_CONTRACT_VERSION = "1.5.0"
+
 # Explicit tax policy constants (Tax Rate Anomaly Policy v1.0.0)
 TAX_RATE_ANOMALY_POLICY_VERSION = "1.0.0"
 LOW_RATE_REVIEW_THRESHOLD = 0.10
@@ -282,6 +286,9 @@ METRIC_TO_CONCEPT = {
 }
 
 class HistoricalExporter:
+    IS_CANONICAL_EXPORTER = True
+    CANONICAL_CONTRACT_VERSION = "1.5.0"
+
     def __init__(self, source_dataset_path: str = "data/sec_edgar/companyfacts.zip"):
         self.source_dataset_path = source_dataset_path
         self._source_hash: Optional[str] = None

@@ -1,0 +1,112 @@
+{
+  "audit_id": "H1_TRANSITIONAL_HARDLINKS_AUDIT_20261017",
+  "generated_at_utc": "2026-10-17T20:06:16.013814+00:00",
+  "mandate": "DEC-20261017-036",
+  "project_phase": "H2_STAGE1_DATA_CORRECTNESS",
+  "work_package": "WP-H2A",
+  "code_runtime_isolation": "VERIFIED",
+  "data_storage_physical_independence": "NOT_YET_VERIFIED",
+  "current_hardlinks": "TRANSITIONAL_ONLY",
+  "classification": "TRANSITIONAL_LOCAL_DATA_LINK",
+  "h3_replacement_plan": "PHYSICAL_HASH_VERIFIED_SNAPSHOT_COPIES_OR_CONTENT_ADDRESSED_STORE",
+  "directory_summary": {
+    "data_directory": {
+      "total_files": 3472,
+      "hardlinked_files_nlink_gt_1": 2404,
+      "samefile_identity_with_investment_os": 102
+    },
+    "outputs_directory": {
+      "total_files": 1195,
+      "hardlinked_files_nlink_gt_1": 208,
+      "samefile_identity_with_investment_os": 208
+    },
+    "combined_totals": {
+      "total_files_audited": 4667,
+      "total_hardlinked_files": 2612,
+      "total_samefile_links": 310
+    }
+  },
+  "audited_representative_files": [
+    {
+      "source_path": "data/sec_edgar/companyfacts.zip",
+      "destination_path": "data/sec_edgar/companyfacts.zip",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 1410683603,
+      "content_hash": "12bad36af7417185db1bc318b1a16c13170d4fc45f337c89192705dff5d36702",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+      "destination_path": "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+      "same_file_identity": true,
+      "hardlink_count": 4,
+      "size_bytes": 23124,
+      "content_hash": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
+      "destination_path": "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
+      "same_file_identity": true,
+      "hardlink_count": 4,
+      "size_bytes": 23124,
+      "content_hash": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "data/universe/canonical_us_equity_universe_2026-09-26.parquet",
+      "destination_path": "data/universe/canonical_us_equity_universe_2026-09-26.parquet",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 205666,
+      "content_hash": "3de94e14c8b4d770c6bd0cd253d515e618fde2ff650a7e85fde16f9f3d6ef4f9",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "data/universe/universe_snapshot_2026-09-08.json",
+      "destination_path": "data/universe/universe_snapshot_2026-09-08.json",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 1298052,
+      "content_hash": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "data/universe/universe_snapshot_2026-09-27.json",
+      "destination_path": "data/universe/universe_snapshot_2026-09-27.json",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 1298438,
+      "content_hash": "a9068c6e06047c25f935dd149c312869d4ce416529a990d6c7ba3f70810bd05f",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "outputs/candidates_enriched_mid-large.parquet",
+      "destination_path": "outputs/candidates_enriched_mid-large.parquet",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 82185,
+      "content_hash": "76bcdcfc37254e875fe5f58aad6ef7faebe80f0f05ea974e774e0332ca40a23c",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "outputs/candidates_enriched_small.parquet",
+      "destination_path": "outputs/candidates_enriched_small.parquet",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 93545,
+      "content_hash": "5f59a81cb0bf16c3cc651c1362fcf8d70c14d889e232a6d82418a916afe383bd",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    },
+    {
+      "source_path": "outputs/candidate_preliminary_metrics.parquet",
+      "destination_path": "outputs/candidate_preliminary_metrics.parquet",
+      "same_file_identity": true,
+      "hardlink_count": 2,
+      "size_bytes": 8105,
+      "content_hash": "ac4ca3c0ba3bb51dc2168926ccc27e6f7e61a187fdf4fbff7b050ce8b5ba8827",
+      "classification": "TRANSITIONAL_LOCAL_DATA_LINK"
+    }
+  ]
+}

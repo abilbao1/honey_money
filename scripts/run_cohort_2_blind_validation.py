@@ -27,8 +27,8 @@ inv_dir = os.path.join(base_dir, "investment_os")
 sys.path.insert(0, fed_dir)
 sys.path.insert(0, inv_dir)
 
-from src.providers.edgar_provider import EdgarProvider
-from src.historical_exporter import HistoricalExporter
+from src.stage1.providers.edgar_provider import EdgarProvider
+from src.stage1.historical_exporter import HistoricalExporter
 from src.fast_metrics import calculate_fast_metrics
 from src.engine.contracts.fast_scoring import FastScoringPolicyV2
 from src.engine.contracts.historical_consumption import HistoricalFinancialSeriesInput

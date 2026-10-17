@@ -24,8 +24,8 @@ INVESTMENT_OS_ROOT = os.path.abspath(os.path.join(FEDERALES_ROOT, "..", "investm
 sys.path.insert(0, INVESTMENT_OS_ROOT)
 sys.path.insert(0, FEDERALES_ROOT)
 
-from src.providers.edgar_provider import EdgarProvider
-from src.historical_exporter import HistoricalExporter, TAG_PRECEDENCE, METRIC_TO_CONCEPT
+from src.stage1.providers.edgar_provider import EdgarProvider
+from src.stage1.historical_exporter import HistoricalExporter, TAG_PRECEDENCE, METRIC_TO_CONCEPT
 from src.metrics import build_discrete_quarters, calculate_ttm_flow
 
 DATA_CUTOFF = "2026-09-18T00:00:00Z"

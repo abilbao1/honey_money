@@ -1,9 +1,14 @@
 import os
 import json
 import hashlib
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
+
+DEPRECATED_LEGACY_EXPORTER = True
+IS_PRODUCTIVE_RUNTIME_EXPORTER = False
+CANONICAL_EXPORTER = "src.stage1.historical_exporter.HistoricalExporter"
 
 from src.stage1.historical.models import (
     HistoricalFinancialSeriesContract, HistoricalSeriesAudit,
@@ -38,8 +43,22 @@ class HistoricalSeriesExporter:
     CONTRACT_VERSION = "1.0.0"
     EXTRACTOR_VERSION = "1.0.0"
     METRICS_ENGINE_VERSION = "1.0.0"
+    DEPRECATED_LEGACY_EXPORTER = True
+    IS_PRODUCTIVE_RUNTIME_EXPORTER = False
+    CANONICAL_EXPORTER = "src.stage1.historical_exporter.HistoricalExporter"
 
-    def __init__(self, output_dir: str = "outputs/historical"):
+    def __init__(self, output_dir: str = "outputs/historical", allow_deprecated_legacy: bool = True):
+        warnings.warn(
+            "HistoricalSeriesExporter is deprecated and out of productive runtime. "
+            "Use src.stage1.historical_exporter.HistoricalExporter instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        if not allow_deprecated_legacy:
+            raise RuntimeError(
+                "HistoricalSeriesExporter is deprecated and out of productive runtime. "
+                "Use src.stage1.historical_exporter.HistoricalExporter (Canonical v1.5.0) instead."
+            )
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
