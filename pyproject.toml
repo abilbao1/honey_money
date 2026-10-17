@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "federales"
+version = "2.1.1"
+description = "Unified US Equities Data, Stage 1 Screening, and FAST Company Score Engine"
+requires-python = ">=3.11"
+dependencies = [
+    "edgartools>=5.53.0",
+    "google-genai>=1.0.0",
+    "groq>=1.7.0",
+    "httpx>=0.28.0",
+    "jinja2>=3.1.0",
+    "numpy>=2.0.0",
+    "pandas>=2.0.0",
+    "pyarrow>=14.0.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "pyyaml>=6.0.0",
+    "requests>=2.31.0",
+    "tenacity>=8.0.0",
+    "yfinance>=1.0.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=9.0.0",
+]
+
+[project.scripts]
+federales-stage1 = "scripts.run_stage1_pipeline:main"
+federales-fast-score = "scripts.run_company_score_from_parquet:main"
+fast-results-reporter = "src.reporting.fast_results_reporter_cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "scripts*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
