@@ -78,8 +78,12 @@ class FastProductionHealthLedger:
 
     def __init__(self, ledger_path: Optional[str] = None):
         if ledger_path is None:
-            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-            self.ledger_path = os.path.join(base_dir, "data", "seals", "fast_production_health_ledger.jsonl")
+            env_path = os.environ.get("FAST_PRODUCTION_HEALTH_LEDGER_PATH")
+            if env_path:
+                self.ledger_path = env_path
+            else:
+                base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+                self.ledger_path = os.path.join(base_dir, "data", "seals", "fast_production_health_ledger.jsonl")
         else:
             self.ledger_path = ledger_path
         self.snapshots: List[FASTProductionHealthSnapshot] = []

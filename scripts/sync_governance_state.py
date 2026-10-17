@@ -58,8 +58,28 @@ def sync_state(apply_changes: bool = False) -> Dict[str, Any]:
         actions = set(dec.get("authorized_actions", []))
         prohibitions = set(dec.get("prohibited_actions", []))
 
-        # Check phase updates
-        if dec.get("project_phase") and dec.get("project_phase") != state.get("current_phase"):
+        # Check phase updates against schema-allowed top-level phases
+        allowed_phases = {
+            "FAST_COMPANY_SCORE_V2_CLOSED",
+            "DEEP_RESEARCH_PREPARATION",
+            "DEEP_RESEARCH_PILOT",
+            "INVESTMENT_SCORE_DESIGN",
+        }
+        if os.path.exists(SCHEMA_PATH):
+            try:
+                with open(SCHEMA_PATH, "r", encoding="utf-8") as sf:
+                    schema_doc = json.load(sf)
+                enum_vals = schema_doc.get("properties", {}).get("current_phase", {}).get("enum")
+                if enum_vals:
+                    allowed_phases = set(enum_vals)
+            except Exception:
+                pass
+
+        if (
+            dec.get("project_phase")
+            and dec.get("project_phase") in allowed_phases
+            and dec.get("project_phase") != state.get("current_phase")
+        ):
             changes.append(f"Phase change from {state.get('current_phase')} to {dec.get('project_phase')} via {dec_id}")
             if apply_changes:
                 state["current_phase"] = dec.get("project_phase")
