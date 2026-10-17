@@ -31,7 +31,7 @@ for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from src.engine.contracts.fast_scoring import FastScoringPolicyV2
+from src.engine.contracts.fast_scoring import FastScoringPolicyV2, ComponentStatusEnum
 from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
 from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
 from src.engine.scoring.fast_activation_policy import (
@@ -335,6 +335,10 @@ def run_company_score_from_parquet(
     strategy_hash = "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae"
     universe_hash = "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd"
     preliminary_output_hash = meta["preliminary_output_hash"]
+    req_version = meta.get("requested_policy_version", "2.0.0")
+    policy_hash = meta.get("policy_payload_hash", CANONICAL_POLICY_HASH)
+    runtime_hash = meta.get("runtime_bundle_hash", ACTIVE_RUNTIME_BUNDLE_HASH)
+    run_id_val = os.path.basename(output_dir)
 
     # Step 4: Initialize Security Master, Adapter and Scoring Engine
     from src.engine.security_master import SecurityMaster
@@ -353,7 +357,14 @@ def run_company_score_from_parquet(
         preliminary_output_hash=preliminary_output_hash,
     )
 
-    policy = FastScoringPolicyV2(**meta["policy_data"])
+    base_policy_file = os.path.join(FEDERALES_DIR, "config", "policies", "fast_scoring_v2.json")
+    if "company_score_dimensions" in meta.get("policy_data", {}):
+        policy = FastScoringPolicyV2(**meta["policy_data"])
+    else:
+        with open(base_policy_file, "r", encoding="utf-8") as f:
+            base_policy_dict = json.load(f)
+        policy = FastScoringPolicyV2(**base_policy_dict)
+
     engine = FastScoringEngineV2(policy=policy)
 
     # Step 5: Execute mechanical scoring
@@ -405,7 +416,22 @@ def run_company_score_from_parquet(
                 d4_score = d4.raw_dimension_score if d4 else None
 
                 val_cov = score_eval.company_score_v2_validated_coverage
-                act_cov = score_eval.company_score_v2_validated_coverage
+
+                m_lev = d3.metrics.get("leverage_and_interest_capacity") if (d3 and d3.metrics) else None
+                is_debt_free = (
+                    m_lev is not None
+                    and m_lev.status == ComponentStatusEnum.NOT_APPLICABLE
+                    and m_lev.component_status_reason == "CERTIFIED_DEBT_FREE"
+                )
+
+                if req_version == "2.1.1":
+                    applicable_data_denominator = 0.9400
+                    activation_eligible_denominator = 0.8800 if is_debt_free else 0.9400
+                    act_cov = round(val_cov / activation_eligible_denominator, 4)
+                else:
+                    applicable_data_denominator = 0.9400
+                    activation_eligible_denominator = 0.9400
+                    act_cov = val_cov
 
                 # Canonical FAST coverage tier and internal band
                 if act_cov >= T_HIGH:
@@ -443,26 +469,26 @@ def run_company_score_from_parquet(
                     and not has_blocking
                 )
 
+                # Strict Mandate: PRODUCTION_ROUTING = NOT_AUTHORIZED
+                # For ALL entities: production_route = "NOT_ROUTED"
+                production_route = "NOT_ROUTED"
                 if production_routing_eligible:
-                    production_route = "ROUTED_TO_DEEP_RESEARCH"
-                    routing_eligibility_reason = "ELIGIBLE_FOR_PRODUCTION_DEEP_ROUTING"
+                    routing_eligibility_reason = "NOT_ROUTED_MANDATE_PROHIBITED: Production routing disabled by mandate"
+                elif score_primary >= 70.0 and act_cov < T_HIGH:
+                    routing_eligibility_reason = (
+                        f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
+                        f"coverage_tier is {coverage_tier}, requires HIGH)"
+                    )
+                elif score_primary < 70.0 and act_cov < T_HIGH:
+                    routing_eligibility_reason = (
+                        f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
+                        f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
+                        f"coverage_tier is {coverage_tier}, requires HIGH)"
+                    )
+                elif score_primary < 70.0:
+                    routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
                 else:
-                    production_route = "NOT_ROUTED"
-                    if score_primary >= 70.0 and act_cov < T_HIGH:
-                        routing_eligibility_reason = (
-                            f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-                            f"coverage_tier is {coverage_tier}, requires HIGH)"
-                        )
-                    elif score_primary < 70.0 and act_cov < T_HIGH:
-                        routing_eligibility_reason = (
-                            f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
-                            f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-                            f"coverage_tier is {coverage_tier}, requires HIGH)"
-                        )
-                    elif score_primary < 70.0:
-                        routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
-                    else:
-                        routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
+                    routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
 
                 routing_status = production_route
                 warn_summary = "; ".join(score_eval.warnings) if score_eval.warnings else None
@@ -476,15 +502,24 @@ def run_company_score_from_parquet(
                     "cik": cik,
                     "canonical_ticker": ticker,
                     "legal_entity_name": legal_name,
+                    "run_id": run_id_val,
                     "data_cutoff": data_cutoff,
                     "strategy_id": strategy_id,
                     "strategy_version": "1.0.0",
                     "strategy_hash": strategy_hash,
                     "universe_hash": universe_hash,
                     "preliminary_output_hash": preliminary_output_hash,
-                    "policy_version": meta["policy_manifest"].get("policy_version", "2.0.0"),
-                    "policy_hash": CANONICAL_POLICY_HASH,
+                    "policy_version": req_version,
+                    "policy_hash": policy_hash,
+                    "policy_payload_hash": policy_hash,
+                    "runtime_bundle_hash": runtime_hash,
+                    "weight_set": primary_weight_set,
                     "adapter_version": adapter.ADAPTER_VERSION,
+                    "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+                    "distress_status": None,
+                    "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+                    "final_status_authority": "FastApplicabilityGate",
+                    "secondary_statuses": [],
                     "score_primary": float(score_primary),
                     "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
                     "D1": float(d1_score) if d1_score is not None else None,
@@ -493,13 +528,16 @@ def run_company_score_from_parquet(
                     "D4": float(d4_score) if d4_score is not None else None,
                     "validated_coverage": float(val_cov),
                     "activation_eligible_coverage": float(act_cov),
+                    "applicable_data_denominator": float(applicable_data_denominator),
+                    "activation_eligible_denominator": float(activation_eligible_denominator),
+                    "policy_maturity_denominator": 1.0,
                     "coverage_tier": coverage_tier,
                     "internal_coverage_band": internal_coverage_band,
                     "fast_result_status": fast_result_status,
                     "result_status": res_status,
                     "score_route": score_route,
                     "production_route": production_route,
-                    "production_routing_eligible": bool(production_routing_eligible),
+                    "production_routing_eligible": False,
                     "routing_eligibility_reason": routing_eligibility_reason,
                     "routing_status": routing_status,
                     "blocking_reason": None,
@@ -534,15 +572,24 @@ def run_company_score_from_parquet(
                 "cik": cik,
                 "canonical_ticker": ticker,
                 "legal_entity_name": legal_name,
+                "run_id": run_id_val,
                 "data_cutoff": data_cutoff,
                 "strategy_id": strategy_id,
                 "strategy_version": "1.0.0",
                 "strategy_hash": strategy_hash,
                 "universe_hash": universe_hash,
                 "preliminary_output_hash": preliminary_output_hash,
-                "policy_version": meta["policy_manifest"].get("policy_version", "2.0.0"),
-                "policy_hash": CANONICAL_POLICY_HASH,
+                "policy_version": req_version,
+                "policy_hash": policy_hash,
+                "policy_payload_hash": policy_hash,
+                "runtime_bundle_hash": runtime_hash,
+                "weight_set": primary_weight_set,
                 "adapter_version": adapter.ADAPTER_VERSION,
+                "profile_applicability_status": b_status,
+                "distress_status": None,
+                "final_gate_status": b_status,
+                "final_status_authority": "FastApplicabilityGate",
+                "secondary_statuses": [],
                 "score_primary": None,
                 "score_sensitivity": None,
                 "D1": None,
@@ -551,6 +598,9 @@ def run_company_score_from_parquet(
                 "D4": None,
                 "validated_coverage": 0.0,
                 "activation_eligible_coverage": 0.0,
+                "applicable_data_denominator": 0.0,
+                "activation_eligible_denominator": 0.0,
+                "policy_maturity_denominator": 1.0,
                 "coverage_tier": "BLOCKED",
                 "internal_coverage_band": "T_LOW",
                 "fast_result_status": "BLOCKED",
@@ -676,7 +726,8 @@ def run_company_score_from_parquet(
         "input_preliminary_hash": preliminary_output_hash,
         "strategy_hash": strategy_hash,
         "universe_hash": universe_hash,
-        "policy_hash": CANONICAL_POLICY_HASH,
+        "policy_version": req_version,
+        "policy_hash": policy_hash,
         "reconciliation_formula": "selected_count == scored_count + blocked_count + failed_count",
         "counts": {
             "selected_count": selected_count,
@@ -705,6 +756,7 @@ def run_company_score_from_parquet(
         "governance_mandate": "DEC-20260923-020",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "data_cutoff": data_cutoff,
+        "policy_version": req_version,
         "strategy_id": strategy_id,
         "primary_weight_set": primary_weight_set,
         "execution_classification": execution_classification,
@@ -712,7 +764,8 @@ def run_company_score_from_parquet(
             "preliminary_parquet_sha256": preliminary_output_hash,
             "strategy_sha256": strategy_hash,
             "universe_sha256": universe_hash,
-            "policy_payload_sha256": CANONICAL_POLICY_HASH,
+            "policy_payload_sha256": policy_hash,
+            "runtime_bundle_sha256": runtime_hash,
         },
         "output_hashes": {
             "company_scores_parquet_sha256": parquet_out_hash,

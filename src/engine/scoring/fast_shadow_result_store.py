@@ -27,7 +27,11 @@ class FASTShadowResultStore:
 
     def __init__(self, shadow_dir: Optional[str] = None):
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-        self.shadow_dir = shadow_dir or os.path.join(base_dir, "data", "runs", "shadow")
+        default_dir = os.path.join(base_dir, "data", "runs", "_archive", "shadow")
+        if not os.path.exists(default_dir):
+            legacy_dir = os.path.join(base_dir, "data", "runs", "shadow")
+            default_dir = legacy_dir if os.path.exists(legacy_dir) else default_dir
+        self.shadow_dir = shadow_dir or default_dir
         os.makedirs(self.shadow_dir, exist_ok=True)
         self._index: Dict[str, Dict[str, str]] = {}  # CIK -> {policy_version -> filepath}
         self.rebuild_index()
