@@ -27,11 +27,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
-
-for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
 from scripts.run_company_score_from_parquet import (
     run_company_score_from_parquet,
@@ -46,7 +43,7 @@ def canonical_parquet_path():
     p_fixture = os.path.join(FEDERALES_DIR, "tests", "fixtures", "candidates_enriched_5.parquet")
     if os.path.exists(p_fixture):
         return p_fixture
-    p = os.path.join(INVESTMENT_OS_DIR, "outputs", "candidates_enriched_mid-large.parquet")
+    p = os.path.join(FEDERALES_DIR, "outputs", "candidates_enriched_mid-large.parquet")
     assert os.path.exists(p), f"Candidate parquet not found at {p}"
     return p
 

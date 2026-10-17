@@ -64,11 +64,8 @@ import pytest
 from unittest.mock import MagicMock
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
-
-for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
 from src.engine.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
 from src.engine.scoring.fast_applicability_gate import FastApplicabilityGate, ApplicabilityGateResult
@@ -79,7 +76,7 @@ from src.engine.contracts.fast_scoring import FastScoringPolicyV2, ComponentStat
 from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
 from src.engine.security_master import SecurityMaster
 from src.engine.loaders.fast_scoring_loader import FastScoringEntityInput
-from src.fast_metrics import calculate_fast_metrics
+from src.stage1.fast_metrics import calculate_fast_metrics
 from src.engine.scoring.fast_activation_policy import evaluate_coverage_tier
 
 CANONICAL_FAST_21_HASH = "28a59f77d7d61e9398f8d81b316072e87be610d0000a347ffefd942d107c00e6"

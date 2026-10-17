@@ -40,14 +40,14 @@ from src.engine.contracts.lineage import FilterLineage, EngineLineage
 from src.engine.profiles.general_operating import GeneralOperatingProfileExecutor
 from src.engine.persistence import ValuationPersistence
 
-UPSTREAM_BASE_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "..", "investment_os")
+FEDERALES_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..")
 )
 SAMPLE_MSFT_PATH = os.path.join(
-    UPSTREAM_BASE_DIR, "outputs", "historical", "upstream_run_20260904_fase2a", "MSFT", "historical_financial_series.json"
+    FEDERALES_DIR, "outputs", "historical", "upstream_run_20260904_fase2a", "MSFT", "historical_financial_series.json"
 )
 SAMPLE_MU_PATH = os.path.join(
-    UPSTREAM_BASE_DIR, "outputs", "historical", "upstream_run_20260904_fase2a", "MU", "historical_financial_series.json"
+    FEDERALES_DIR, "outputs", "historical", "upstream_run_20260904_fase2a", "MU", "historical_financial_series.json"
 )
 
 @pytest.fixture
@@ -125,9 +125,7 @@ def test_schema_conformance_with_upstream():
     strictly covers all properties and models defined in investment_os's
     HistoricalFinancialSeriesContract JSON Schema.
     """
-    import sys
-    sys.path.insert(0, UPSTREAM_BASE_DIR)
-    from src.historical_contracts import HistoricalFinancialSeriesContract as UpstreamContract
+    from src.stage1.historical_contracts import HistoricalFinancialSeriesContract as UpstreamContract
 
     up_schema = UpstreamContract.model_json_schema()
     in_schema = HistoricalFinancialSeriesInput.model_json_schema()

@@ -20,12 +20,10 @@ import hashlib
 import pytest
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
 ARTIFACT_DIR = r"C:\Users\angel\.gemini\antigravity\brain\d76f6046-6c1d-4235-aaa2-91ca4a678f75"
 
-for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
 from src.engine.scoring.fast_activation_policy import PRODUCTION_POLICY_HASH
 

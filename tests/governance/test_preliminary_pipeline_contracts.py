@@ -26,24 +26,21 @@ import pyarrow.parquet as pq
 
 # Setup repository paths
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(REPO_ROOT, "..", "investment_os"))
-
-for p in [REPO_ROOT, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
 from src.engine.strategy_loader import load_declarative_strategy, compute_strategy_hash, StrategyValidationError
-from src.models import (
+from src.stage1.models import (
     Candidate, MetricsTTM, ScreeningResult, StrategyType,
     EvaluationStatus, GroupType, RuleOperator, AtomicRule, LogicalGroup
 )
-from src.filter_engine import FilterEngine
-from src.providers.edgar_provider import EdgarProvider
-from src.metrics import calculate_ttm_flow, get_latest_balance_sheet_val, calculate_edgar_metrics
-from src.screener import ValuationScreener, select_top_candidates
-from src.enrichment import enrich_candidate, EnrichedCandidate
-from src.candidate_loader import CandidateLoader, ENRICHED_CANDIDATE_SCHEMA, PRELIMINARY_METRICS_SCHEMA
-from src.security_master import UpstreamSecurityMaster
+from src.stage1.filter_engine import FilterEngine
+from src.stage1.providers.edgar_provider import EdgarProvider
+from src.stage1.metrics import calculate_ttm_flow, get_latest_balance_sheet_val, calculate_edgar_metrics
+from src.stage1.screener import ValuationScreener, select_top_candidates
+from src.stage1.enrichment import enrich_candidate, EnrichedCandidate
+from src.stage1.candidate_loader import CandidateLoader, ENRICHED_CANDIDATE_SCHEMA, PRELIMINARY_METRICS_SCHEMA
+from src.stage1.security_master import UpstreamSecurityMaster
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +115,7 @@ def test_unknown_metric_is_not_silently_ignored():
         group_type=GroupType.ALL,
         rules=[unknown_rule]
     )
-    from config.strategies import StrategyConfig
+    from src.stage1.config.strategies import StrategyConfig
     cfg = StrategyConfig(name="test_unknown", root_group=group)
     engine = FilterEngine(cfg)
 
@@ -256,7 +253,7 @@ def test_missing_is_not_zero():
         threshold=0.12,
         failure_reason_template="FCF Margin < 12%"
     )
-    from config.strategies import StrategyConfig
+    from src.stage1.config.strategies import StrategyConfig
     cfg = StrategyConfig(name="test_missing", root_group=LogicalGroup(group_id="r", group_type=GroupType.ALL, rules=[rule]))
     engine = FilterEngine(cfg)
 

@@ -21,11 +21,9 @@ import json
 import pytest
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
 
-for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
 from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
 from src.engine.contracts.fast_scoring import FastScoringPolicyV2
