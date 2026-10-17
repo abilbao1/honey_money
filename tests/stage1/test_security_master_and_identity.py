@@ -158,7 +158,7 @@ def test_11_other_seven_contracts_remain_unchanged():
         pre_stats = json.load(f)
 
     for ticker, expected_info in pre_stats.items():
-        file_path = expected_info["path"]
+        file_path = os.path.join(BASE_DIR, "outputs", "historical", "upstream_run_20260904_fase2a", ticker, "historical_financial_series.json")
         assert os.path.exists(file_path), f"File missing: {file_path}"
         current_size = os.path.getsize(file_path)
         assert current_size == expected_info["size"], f"File size changed for {ticker}: {current_size} != {expected_info['size']}"
