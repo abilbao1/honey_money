@@ -32,6 +32,14 @@ ENRICHED_CANDIDATE_SCHEMA = pa.schema([
     ("market_cap", pa.float64()),
     ("market_cap_internal", pa.float64()),
     ("enterprise_value_internal", pa.float64()),
+    ("revenue_ttm", pa.float64()),
+    ("revenue_ttm_status", pa.string()),
+    ("revenue_latest_annual", pa.float64()),
+    ("revenue_latest_annual_status", pa.string()),
+    ("operating_income_ttm", pa.float64()),
+    ("operating_income_ttm_status", pa.string()),
+    ("operating_income_latest_annual", pa.float64()),
+    ("operating_income_latest_annual_status", pa.string()),
     ("revenue_growth_yoy", pa.float64()),
     ("revenue_cagr_3y", pa.float64()),
     ("revenue_per_share_cagr_3y", pa.float64()),
@@ -327,6 +335,10 @@ class CandidateLoader:
         
         metric_fields = [
             ("market_cap", "SEC_EDGAR_MARKET_CAP"),
+            ("revenue_ttm", "SEC_EDGAR_TTM_CALCULATED"),
+            ("revenue_latest_annual", "SEC_EDGAR_ANNUAL_REPORTED"),
+            ("operating_income_ttm", "SEC_EDGAR_TTM_CALCULATED"),
+            ("operating_income_latest_annual", "SEC_EDGAR_ANNUAL_REPORTED"),
             ("revenue_cagr_3y", "SEC_EDGAR_TTM_CALCULATED"),
             ("fcf_margin", "SEC_EDGAR_TTM_CALCULATED"),
             ("roic", "SEC_EDGAR_TTM_CALCULATED"),
@@ -349,7 +361,10 @@ class CandidateLoader:
             
             for m_id, m_src in metric_fields:
                 val = getattr(r, m_id, None)
-                if val is None:
+                explicit_status = getattr(r, f"{m_id}_status", None)
+                if explicit_status and isinstance(explicit_status, str) and explicit_status.strip():
+                    m_status = explicit_status.strip()
+                elif val is None:
                     m_status = "MISSING"
                 else:
                     m_status = "CALCULATED" if "CALCULATED" in m_src else "REPORTED"

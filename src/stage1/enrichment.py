@@ -6,7 +6,9 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 import pandas as pd
 from src.stage1.models import ScreeningResult, GateStatus, ConfidenceLevel
-from src.stage1.metrics import calculate_strict_ttm, build_discrete_quarters, parse_date, get_latest_balance_sheet_val
+from src.stage1.metrics import calculate_strict_ttm, build_discrete_quarters, parse_date, get_latest_balance_sheet_val, resolve_ttm_and_annual_flow
+from src.stage1.historical_exporter import HistoricalExporter
+from src.stage1.fast_metrics import calculate_fast_metrics
 
 @dataclass
 class EnrichedCandidate:
@@ -34,6 +36,16 @@ class EnrichedCandidate:
     sic_description: Optional[str] = None
     primary_exchange: Optional[str] = None
     entity_type: Optional[str] = None
+
+    # --- Mandatory Flow Financial Fields (WP-H2B) ---
+    revenue_ttm: Optional[float] = None
+    revenue_ttm_status: str = "INSUFFICIENT_DATA"
+    revenue_latest_annual: Optional[float] = None
+    revenue_latest_annual_status: str = "INSUFFICIENT_DATA"
+    operating_income_ttm: Optional[float] = None
+    operating_income_ttm_status: str = "INSUFFICIENT_DATA"
+    operating_income_latest_annual: Optional[float] = None
+    operating_income_latest_annual_status: str = "INSUFFICIENT_DATA"
     
     # --- Quantitative Ranking Columns (Flat) ---
     current_price: Optional[float] = None
@@ -255,12 +267,78 @@ def enrich_candidate(
     else:
         _sector_type = "STANDARD"
 
+    # Resolve flow metrics (TTM and latest annual)
+    rev_flow = resolve_ttm_and_annual_flow(get_q('revenue'), get_a('revenue'), data_cutoff=data_cutoff)
+    op_flow = resolve_ttm_and_annual_flow(get_q('operating_income'), get_a('operating_income'), data_cutoff=data_cutoff)
 
+    ttm_flow_inputs = {
+        "revenue_ttm": rev_flow["ttm_value"],
+        "revenue_ttm_status": rev_flow["ttm_status"],
+        "revenue_latest_annual": rev_flow["latest_annual_value"],
+        "revenue_latest_annual_status": rev_flow["latest_annual_status"],
+        "operating_income_ttm": op_flow["ttm_value"],
+        "operating_income_ttm_status": op_flow["ttm_status"],
+        "operating_income_latest_annual": op_flow["latest_annual_value"],
+        "operating_income_latest_annual_status": op_flow["latest_annual_status"],
+    }
 
+    # If sec_data is empty (not annual and not quarterly) but m has values (e.g. synthetic MetricsTTM passed in a unit test)
+    if not annual and not quarterly:
+        if getattr(m, "revenue_ttm", None) is not None:
+            ttm_flow_inputs["revenue_ttm"] = m.revenue_ttm
+            ttm_flow_inputs["revenue_ttm_status"] = getattr(m, "revenue_ttm_status", "VALID_REPORTED")
+        if getattr(m, "revenue_latest_annual", None) is not None:
+            ttm_flow_inputs["revenue_latest_annual"] = m.revenue_latest_annual
+            ttm_flow_inputs["revenue_latest_annual_status"] = getattr(m, "revenue_latest_annual_status", "VALID_REPORTED")
+        if getattr(m, "operating_income_ttm", None) is not None:
+            ttm_flow_inputs["operating_income_ttm"] = m.operating_income_ttm
+            ttm_flow_inputs["operating_income_ttm_status"] = getattr(m, "operating_income_ttm_status", "VALID_REPORTED")
+        if getattr(m, "operating_income_latest_annual", None) is not None:
+            ttm_flow_inputs["operating_income_latest_annual"] = m.operating_income_latest_annual
+            ttm_flow_inputs["operating_income_latest_annual_status"] = getattr(m, "operating_income_latest_annual_status", "VALID_REPORTED")
 
-    
+    # Canonical flow: HistoricalFinancialSeriesContract -> FastMetricPack -> EnrichedCandidate
+    if annual:
+        exporter = HistoricalExporter()
+        contract, _, _ = exporter.export_series(
+            ticker=res.candidate.ticker,
+            cik=res.candidate.cik,
+            sec_raw_facts=sec_data,
+            upstream_run_id=getattr(res.candidate, "run_id", "stage1") or "stage1",
+            data_cutoff=data_cutoff or "2026-09-04T00:00:00Z",
+            persist_to_disk=False,
+        )
+        metric_pack = calculate_fast_metrics(
+            ticker=res.candidate.ticker,
+            cik=res.candidate.cik,
+            legal_name=res.candidate.company_name,
+            financial_series=contract,
+            data_cutoff=data_cutoff or "2026-09-04T00:00:00Z",
+            strategy=strategy_id or "MID_LARGE_CAP_V1",
+            ttm_flow_inputs=ttm_flow_inputs,
+        )
+    else:
+        metric_pack = calculate_fast_metrics(
+            ticker=res.candidate.ticker,
+            cik=res.candidate.cik,
+            legal_name=res.candidate.company_name,
+            financial_series={"annual_periods": []},
+            data_cutoff=data_cutoff or "2026-09-04T00:00:00Z",
+            strategy=strategy_id or "MID_LARGE_CAP_V1",
+            ttm_flow_inputs=ttm_flow_inputs,
+        )
+
+    e.revenue_ttm = metric_pack.metrics["revenue_ttm"].value
+    e.revenue_ttm_status = metric_pack.metrics["revenue_ttm"].availability_status
+    e.revenue_latest_annual = metric_pack.metrics["revenue_latest_annual"].value
+    e.revenue_latest_annual_status = metric_pack.metrics["revenue_latest_annual"].availability_status
+    e.operating_income_ttm = metric_pack.metrics["operating_income_ttm"].value
+    e.operating_income_ttm_status = metric_pack.metrics["operating_income_ttm"].availability_status
+    e.operating_income_latest_annual = metric_pack.metrics["operating_income_latest_annual"].value
+    e.operating_income_latest_annual_status = metric_pack.metrics["operating_income_latest_annual"].availability_status
+
     # Core SEC Metrics
-    rev_T0 = m.revenue_ttm
+    rev_T0 = e.revenue_ttm
     rev_T1 = ttm_offset('revenue', 1)
     rev_T3 = ttm_offset('revenue', 3)
     rev_T5 = ttm_offset('revenue', 5)
@@ -447,6 +525,10 @@ def enrich_candidate(
 
         "business_metrics": {
             "revenue": rev_T0,
+            "revenue_ttm": e.revenue_ttm,
+            "revenue_ttm_status": e.revenue_ttm_status,
+            "revenue_latest_annual": e.revenue_latest_annual,
+            "revenue_latest_annual_status": e.revenue_latest_annual_status,
             "revenue_cagr_3y": e.revenue_cagr_3y,
             "fcf": fcf_T0,
             "cfo": cfo_T0,
@@ -456,6 +538,10 @@ def enrich_candidate(
             "invested_capital": getattr(m, 'invested_capital', None),
             "gross_profit": getattr(m, 'gross_profit_ttm', None),
             "operating_income": ebit_T0,
+            "operating_income_ttm": e.operating_income_ttm,
+            "operating_income_ttm_status": e.operating_income_ttm_status,
+            "operating_income_latest_annual": e.operating_income_latest_annual,
+            "operating_income_latest_annual_status": e.operating_income_latest_annual_status,
             "sbc": getattr(m, 'stock_based_compensation_ttm', None)
         },
         "growth_and_per_share": {

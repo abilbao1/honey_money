@@ -588,6 +588,7 @@ class HistoricalExporter:
         output_base_dir: str = "outputs/historical",
         requested_years: int = 5,
         metrics_engine_version: Optional[str] = None,
+        persist_to_disk: bool = True,
     ) -> Tuple[HistoricalFinancialSeriesContract, HistoricalSeriesAuditReport, Dict[str, str]]:
         if metrics_engine_version is None:
             if "og_capex" in upstream_run_id or "repx_capex" in upstream_run_id:
@@ -1734,20 +1735,20 @@ class HistoricalExporter:
 
         # Write artifacts to versioned output directories
         ticker_out_dir = os.path.join(output_base_dir, upstream_run_id, ticker)
-        os.makedirs(ticker_out_dir, exist_ok=True)
-
         series_path = os.path.join(ticker_out_dir, "historical_financial_series.json")
         audit_path = os.path.join(ticker_out_dir, "historical_series_audit.json")
 
-        with open(series_path, "w", encoding="utf-8") as f:
-            f.write(json.dumps(json_dict, indent=2))
-
-        with open(audit_path, "w", encoding="utf-8") as f:
-            f.write(json.dumps(audit_report.model_dump(mode="json"), indent=2))
+        if persist_to_disk:
+            os.makedirs(ticker_out_dir, exist_ok=True)
+            with open(series_path, "w", encoding="utf-8") as f:
+                f.write(json.dumps(json_dict, indent=2))
+            with open(audit_path, "w", encoding="utf-8") as f:
+                f.write(json.dumps(audit_report.model_dump(mode="json"), indent=2))
 
         return contract, audit_report, {
             "series_path": series_path,
             "audit_path": audit_path,
+            "artifact_content_hash": content_hash,
         }
 
     def generate_coverage_report(

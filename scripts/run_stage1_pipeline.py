@@ -204,7 +204,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
             data = full_sec_data.get(ticker)
             market_data = bulk_prices.get(ticker, {})
             # Recalculate full metrics
-            r.metrics = calculate_edgar_metrics(ticker, data, market_data)
+            r.metrics = calculate_edgar_metrics(ticker, data, market_data, data_cutoff=data_cutoff)
 
         logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
         passed_tickers = [r.candidate.ticker for r in candidates_passed_quality]
@@ -235,7 +235,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
         for res in top_50:
             t = res.candidate.ticker
             cik = res.candidate.cik
-            s_data = sec_data.get(t, {})
+            s_data = full_sec_data.get(t) or sec_data.get(t, {})
             y_data = yf_enriched_data.get(t, {})
             
             sub_data = edgar.get_submission_details(cik)

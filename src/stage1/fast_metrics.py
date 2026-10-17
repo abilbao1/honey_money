@@ -294,6 +294,7 @@ def calculate_fast_metrics(
     data_cutoff: str = "2026-09-08T00:00:00Z",
     strategy: str = "MID_LARGE_CAP_V1",
     generated_at: Optional[str] = None,
+    ttm_flow_inputs: Optional[Dict[str, Any]] = None,
 ) -> FastMetricPackV1:
     """Calculates all FAST quantitative metrics deterministically from financial series."""
     metrics: Dict[str, FastMetricItem] = {}
@@ -1877,6 +1878,99 @@ def calculate_fast_metrics(
             confidence="INSUFFICIENT",
             limitations=["Enterprise value missing or Base FCFF non-positive."],
         )
+
+    # 6. Flow metrics: revenue and operating income (latest annual and TTM)
+    # 6.1 revenue_latest_annual
+    if ttm_flow_inputs and ("revenue_latest_annual" in ttm_flow_inputs or "revenue_latest_annual_status" in ttm_flow_inputs):
+        rev_ann_val = ttm_flow_inputs.get("revenue_latest_annual")
+        rev_ann_status = ttm_flow_inputs.get("revenue_latest_annual_status") or ("VALID_REPORTED" if rev_ann_val is not None else "INSUFFICIENT_DATA")
+    else:
+        latest_rev = get_period_metric(periods[-1], "revenue") if n_periods > 0 else None
+        rev_ann_val = latest_rev
+        if latest_rev is not None:
+            rev_ann_status = "VALID_REPORTED"
+        elif n_periods == 0:
+            rev_ann_status = "INSUFFICIENT_HISTORY"
+        else:
+            rev_ann_status = "INSUFFICIENT_DATA"
+
+    metrics["revenue_latest_annual"] = FastMetricItem(
+        metric_id="revenue_latest_annual",
+        value=rev_ann_val,
+        unit="CURRENCY_USD",
+        period="LATEST_ANNUAL",
+        calculation_method="REPORTED_ANNUAL_FINANCIAL_SERIES",
+        inputs={"revenue_latest_annual": rev_ann_val},
+        availability_status=rev_ann_status,
+        confidence="HIGH" if rev_ann_status in ("VALID_REPORTED", "VALID_DERIVED") else "INSUFFICIENT",
+        limitations=[] if rev_ann_val is not None else [f"STATUS = {rev_ann_status}"],
+    )
+
+    # 6.2 operating_income_latest_annual
+    if ttm_flow_inputs and ("operating_income_latest_annual" in ttm_flow_inputs or "operating_income_latest_annual_status" in ttm_flow_inputs):
+        op_ann_val = ttm_flow_inputs.get("operating_income_latest_annual")
+        op_ann_status = ttm_flow_inputs.get("operating_income_latest_annual_status") or ("VALID_REPORTED" if op_ann_val is not None else "INSUFFICIENT_DATA")
+    else:
+        latest_op = get_period_metric(periods[-1], "operating_income") if n_periods > 0 else None
+        op_ann_val = latest_op
+        if latest_op is not None:
+            op_ann_status = "VALID_REPORTED"
+        elif n_periods == 0:
+            op_ann_status = "INSUFFICIENT_HISTORY"
+        else:
+            op_ann_status = "INSUFFICIENT_DATA"
+
+    metrics["operating_income_latest_annual"] = FastMetricItem(
+        metric_id="operating_income_latest_annual",
+        value=op_ann_val,
+        unit="CURRENCY_USD",
+        period="LATEST_ANNUAL",
+        calculation_method="REPORTED_ANNUAL_FINANCIAL_SERIES",
+        inputs={"operating_income_latest_annual": op_ann_val},
+        availability_status=op_ann_status,
+        confidence="HIGH" if op_ann_status in ("VALID_REPORTED", "VALID_DERIVED") else "INSUFFICIENT",
+        limitations=[] if op_ann_val is not None else [f"STATUS = {op_ann_status}"],
+    )
+
+    # 6.3 revenue_ttm
+    if ttm_flow_inputs and ("revenue_ttm" in ttm_flow_inputs or "revenue_ttm_status" in ttm_flow_inputs):
+        rev_ttm_val = ttm_flow_inputs.get("revenue_ttm")
+        rev_ttm_status = ttm_flow_inputs.get("revenue_ttm_status") or ("VALID_REPORTED" if rev_ttm_val is not None else "INSUFFICIENT_DATA")
+    else:
+        rev_ttm_val = None
+        rev_ttm_status = "ANNUAL_FALLBACK_AVAILABLE" if metrics["revenue_latest_annual"].value is not None else "INSUFFICIENT_DATA"
+
+    metrics["revenue_ttm"] = FastMetricItem(
+        metric_id="revenue_ttm",
+        value=rev_ttm_val,
+        unit="CURRENCY_USD",
+        period="TTM",
+        calculation_method="SUM_OF_LAST_4_DISCRETE_QUARTERS",
+        inputs={"revenue_ttm": rev_ttm_val, "status": rev_ttm_status},
+        availability_status=rev_ttm_status,
+        confidence="HIGH" if rev_ttm_status in ("VALID_REPORTED", "VALID_DERIVED") else "INSUFFICIENT",
+        limitations=[] if rev_ttm_val is not None else [f"STATUS = {rev_ttm_status}"],
+    )
+
+    # 6.4 operating_income_ttm
+    if ttm_flow_inputs and ("operating_income_ttm" in ttm_flow_inputs or "operating_income_ttm_status" in ttm_flow_inputs):
+        op_ttm_val = ttm_flow_inputs.get("operating_income_ttm")
+        op_ttm_status = ttm_flow_inputs.get("operating_income_ttm_status") or ("VALID_REPORTED" if op_ttm_val is not None else "INSUFFICIENT_DATA")
+    else:
+        op_ttm_val = None
+        op_ttm_status = "ANNUAL_FALLBACK_AVAILABLE" if metrics["operating_income_latest_annual"].value is not None else "INSUFFICIENT_DATA"
+
+    metrics["operating_income_ttm"] = FastMetricItem(
+        metric_id="operating_income_ttm",
+        value=op_ttm_val,
+        unit="CURRENCY_USD",
+        period="TTM",
+        calculation_method="SUM_OF_LAST_4_DISCRETE_QUARTERS",
+        inputs={"operating_income_ttm": op_ttm_val, "status": op_ttm_status},
+        availability_status=op_ttm_status,
+        confidence="HIGH" if op_ttm_status in ("VALID_REPORTED", "VALID_DERIVED") else "INSUFFICIENT",
+        limitations=[] if op_ttm_val is not None else [f"STATUS = {op_ttm_status}"],
+    )
 
     pack = FastMetricPackV1(
         ticker=ticker,

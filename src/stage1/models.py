@@ -55,6 +55,16 @@ PERCENTAGE_FIELDS = {
     "gross_profit_cagr_3y", "revenue_per_share_cagr_3y", "revenue_growth_ttm_yoy_previous_quarter_window"
 }
 
+STAGE1_FLOW_METRIC_STATUSES = (
+    "VALID_REPORTED",
+    "VALID_DERIVED",
+    "ANNUAL_FALLBACK_AVAILABLE",
+    "INSUFFICIENT_DATA",
+    "INSUFFICIENT_HISTORY",
+    "PERIOD_AMBIGUOUS",
+    "UNIT_CONFLICT",
+)
+
 @dataclass
 class AtomicRule:
     rule_id: str
@@ -160,6 +170,9 @@ class MetricsTTM:
     
     # Growth
     revenue_ttm: Optional[float] = None
+    revenue_ttm_status: str = "INSUFFICIENT_DATA"
+    revenue_latest_annual: Optional[float] = None
+    revenue_latest_annual_status: str = "INSUFFICIENT_DATA"
     revenue_ttm_prior: Optional[float] = None
     revenue_growth_ttm_yoy: Optional[float] = None
     revenue_quarters_current_count: int = 0
@@ -239,6 +252,9 @@ class MetricsTTM:
     invested_capital: Optional[float] = None
     gross_profit_ttm: Optional[float] = None
     operating_income_ttm: Optional[float] = None
+    operating_income_ttm_status: str = "INSUFFICIENT_DATA"
+    operating_income_latest_annual: Optional[float] = None
+    operating_income_latest_annual_status: str = "INSUFFICIENT_DATA"
     stock_based_compensation_ttm: Optional[float] = None
     ttm_net_income: Optional[float] = None
     

@@ -208,7 +208,133 @@ def calculate_ttm_flow(facts: List[dict], offset_years: int = 0) -> Optional[flo
     if len(qs) >= 4:
         return sum(q['val'] for q in qs[:4])
     return None
-        
+
+def resolve_ttm_and_annual_flow(
+    quarterly_facts: List[dict],
+    annual_facts: List[dict],
+    data_cutoff: str = "",
+) -> Dict[str, Any]:
+    """Resolves point-in-time TTM flow and latest reported annual metrics with explicit status.
+
+    Returns:
+        Dict with keys:
+            - ttm_value: Optional[float]
+            - ttm_status: str in STAGE1_FLOW_METRIC_STATUSES
+            - latest_annual_value: Optional[float]
+            - latest_annual_status: str in STAGE1_FLOW_METRIC_STATUSES
+    """
+    q_facts = quarterly_facts or []
+    a_facts = annual_facts or []
+
+    # 1. Point-in-Time filter
+    if data_cutoff:
+        norm_cutoff = data_cutoff[:10]
+        q_facts = [f for f in q_facts if not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)]
+        a_facts = [f for f in a_facts if not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)]
+
+    # 2. Unit conflict check
+    annual_units = {str(f.get("unit")).upper() for f in a_facts if f.get("unit")}
+    qtr_units = {str(f.get("unit")).upper() for f in q_facts if f.get("unit")}
+
+    annual_val: Optional[float] = None
+    annual_status: Optional[str] = None
+    ttm_val: Optional[float] = None
+    ttm_status: Optional[str] = None
+
+    if len(annual_units) > 1:
+        annual_val = None
+        annual_status = "UNIT_CONFLICT"
+
+    if len(qtr_units) > 1 or (len(qtr_units) == 1 and len(annual_units) == 1 and qtr_units != annual_units):
+        ttm_val = None
+        ttm_status = "UNIT_CONFLICT"
+
+    # 3. Resolve latest_annual (if not UNIT_CONFLICT)
+    if annual_status is None:
+        if not a_facts:
+            annual_val = None
+            annual_status = "INSUFFICIENT_DATA"
+        else:
+            facts_with_val = [f for f in a_facts if f.get("val") is not None and f.get("end")]
+            if not facts_with_val:
+                annual_val = None
+                annual_status = "INSUFFICIENT_DATA"
+            else:
+                valid_annual_facts = []
+                for f in facts_with_val:
+                    if f.get("start") and f.get("end"):
+                        d = days_between(str(f["start"])[:10], str(f["end"])[:10])
+                        if 330 <= d <= 400:
+                            valid_annual_facts.append(f)
+                    else:
+                        form = str(f.get("form") or "").upper()
+                        if form in ("10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"):
+                            valid_annual_facts.append(f)
+
+                if not valid_annual_facts:
+                    annual_val = None
+                    annual_status = "PERIOD_AMBIGUOUS"
+                else:
+                    valid_annual_facts.sort(
+                        key=lambda x: (str(x.get("end") or ""), str(x.get("filed") or "")),
+                        reverse=True,
+                    )
+                    top = valid_annual_facts[0]
+                    top_end = str(top.get("end") or "")
+                    top_filed = str(top.get("filed") or "")
+                    top_tag = top.get("source_tag")
+
+                    top_matches = [
+                        f for f in valid_annual_facts
+                        if str(f.get("end") or "") == top_end
+                        and str(f.get("filed") or "") == top_filed
+                        and f.get("source_tag") == top_tag
+                    ]
+                    distinct_vals = {f.get("val") for f in top_matches if f.get("val") is not None}
+                    if len(distinct_vals) > 1:
+                        annual_val = None
+                        annual_status = "PERIOD_AMBIGUOUS"
+                    else:
+                        annual_val = float(top["val"])
+                        annual_status = "VALID_DERIVED" if (top.get("derived") or top.get("inferred")) else "VALID_REPORTED"
+
+    # 4. Resolve TTM (if not UNIT_CONFLICT)
+    if ttm_status is None:
+        if not q_facts:
+            ttm_val = None
+            ttm_status = "ANNUAL_FALLBACK_AVAILABLE" if annual_val is not None else "INSUFFICIENT_DATA"
+        else:
+            qs = build_discrete_quarters(q_facts, is_average=False)
+            if len(qs) == 0:
+                ttm_val = None
+                ttm_status = "PERIOD_AMBIGUOUS"
+            elif 0 < len(qs) < 4:
+                ttm_val = None
+                ttm_status = "ANNUAL_FALLBACK_AVAILABLE" if annual_val is not None else "INSUFFICIENT_HISTORY"
+            else:
+                top4 = qs[:4]
+                sum_days = sum(q.get("days", 0) for q in top4)
+
+                def _to_dt(d):
+                    if isinstance(d, datetime):
+                        return d
+                    return parse_date(str(d)[:10])
+
+                span_days = (_to_dt(top4[0]["end"]) - _to_dt(top4[3]["start"])).days
+                if sum_days < 330 or sum_days > 385 or span_days < 330 or span_days > 385:
+                    ttm_val = None
+                    ttm_status = "PERIOD_AMBIGUOUS"
+                else:
+                    ttm_val = float(sum(q["val"] for q in top4))
+                    ttm_status = "VALID_DERIVED" if any(q.get("inferred", False) for q in top4) else "VALID_REPORTED"
+
+    return {
+        "ttm_value": ttm_val,
+        "ttm_status": ttm_status,
+        "latest_annual_value": annual_val,
+        "latest_annual_status": annual_status,
+    }
+
 def calculate_strict_ttm(facts: List[dict], is_average: bool = False, offset_years: int = 0, offset_quarters: int = 0):
     """
     Returns (ttm_value, quarter_count, status).
@@ -283,7 +409,13 @@ def calculate_historical_annual_roic(ann: Dict[str, List[dict]]) -> Tuple[List[T
         stability = all(r >= 0.10 for _, r in obs)
     return obs, stability
 
-def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: Dict[str, Any], wacc_override: Optional[float] = None) -> MetricsTTM:
+def calculate_edgar_metrics(
+    ticker: str,
+    sec_data: Dict[str, Any],
+    market_data: Dict[str, Any],
+    wacc_override: Optional[float] = None,
+    data_cutoff: str = "",
+) -> MetricsTTM:
     from src.stage1.models import MetricsTTM, GateStatus, ConfidenceLevel, EvaluationStatus
     annual = sec_data.get('annual', {})
     quarterly = sec_data.get('quarterly', {})
@@ -292,6 +424,19 @@ def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: 
     def get_a(concept): return annual.get(concept, [])
     
     m = MetricsTTM(ticker=ticker)
+
+    # Resolve flow metrics (TTM and latest annual)
+    rev_res = resolve_ttm_and_annual_flow(get_q('revenue'), get_a('revenue'), data_cutoff=data_cutoff)
+    m.revenue_ttm = rev_res["ttm_value"]
+    m.revenue_ttm_status = rev_res["ttm_status"]
+    m.revenue_latest_annual = rev_res["latest_annual_value"]
+    m.revenue_latest_annual_status = rev_res["latest_annual_status"]
+
+    op_res = resolve_ttm_and_annual_flow(get_q('operating_income'), get_a('operating_income'), data_cutoff=data_cutoff)
+    m.operating_income_ttm = op_res["ttm_value"]
+    m.operating_income_ttm_status = op_res["ttm_status"]
+    m.operating_income_latest_annual = op_res["latest_annual_value"]
+    m.operating_income_latest_annual_status = op_res["latest_annual_status"]
     
     # 1. Capitalization (Market Cap)
     shares_facts = get_q('shares_outstanding_point_in_time') or get_q('shares_outstanding')
@@ -325,11 +470,10 @@ def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: 
     m.revenue_quarters_current_count = rev_q_curr
     m.revenue_quarters_prior_count = rev_q_prior
     
-    if rev_q_curr == 4 and rev_q_prior == 4 and rev_ttm is not None and rev_ttm_prior is not None:
-        m.revenue_ttm = rev_ttm
+    if rev_q_curr == 4 and rev_q_prior == 4 and m.revenue_ttm is not None and rev_ttm_prior is not None:
         m.revenue_ttm_prior = rev_ttm_prior
         if rev_ttm_prior > 0:
-            m.revenue_growth_ttm_yoy = (rev_ttm / rev_ttm_prior) - 1.0
+            m.revenue_growth_ttm_yoy = (m.revenue_ttm / rev_ttm_prior) - 1.0
             
             if m.revenue_growth_ttm_yoy > 0.15:
                 m.revenue_gate_status = GateStatus.PASS
@@ -378,13 +522,12 @@ def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: 
         m.insufficient_history_fields.append("dilution")
 
     # 4. Solvency - Debt & Runway
-    op_inc_flow = calculate_ttm_flow(get_q('operating_income'))
+    op_inc_flow = m.operating_income_ttm
     da_flow = calculate_ttm_flow(get_q('depreciation_and_amortization'))
     if op_inc_flow is not None and da_flow is not None:
         m.ebitda_ttm = op_inc_flow + da_flow
     else:
         m.ebitda_ttm = op_inc_flow
-    m.operating_income_ttm = op_inc_flow
     
     cfo_flow = calculate_ttm_flow(get_q('operating_cash_flow'))
     cpx_flow = calculate_ttm_flow(get_q('capex'))
@@ -525,13 +668,9 @@ def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: 
         m.liquidity_alert = "False"
         
     # Legacy fields for completeness
-    rev_flow = calculate_ttm_flow(get_q('revenue'))
-    if rev_flow is not None:
-        m.revenue_ttm = rev_flow
     m.ttm_net_income = calculate_ttm_flow(get_q('net_income'))
     gp_val, _, _ = calculate_strict_ttm(get_q('gross_profit'))
     m.gross_profit_ttm = gp_val
-    m.operating_income_ttm = op_inc_flow
     sbc_val, _, _ = calculate_strict_ttm(get_q('stock_based_compensation'))
     m.stock_based_compensation_ttm = sbc_val
     m.revenue_growth_yoy = m.revenue_growth_ttm_yoy
