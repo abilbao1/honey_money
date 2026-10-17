@@ -1,0 +1,112 @@
+{
+  "evidence_id": "EVID-H2D-MULTICLASS-ISSUER-CAPITALIZATION-20261017",
+  "version": "1.0.0",
+  "spec_reference": "H2D_MULTICLASS_ISSUER_CAPITALIZATION_SPEC_V1",
+  "decision_reference": "DEC-20261017-036",
+  "work_package": "WP-H2D",
+  "timestamp_utc": "2026-10-17T21:28:00Z",
+  "verdict": "PASS",
+  "gates": {
+    "one_issuer_per_cik": true,
+    "duplicate_company_scoring": 0,
+    "company_specific_rules": 0,
+    "prohibited_single_class_price_times_total_shares": 0,
+    "prohibited_single_class_shares_times_price_for_multiclass": 0,
+    "missing_class_price_invention": 0,
+    "ast_code_scan_prohibited_tokens": "PASSED"
+  },
+  "modules_under_governance": [
+    "src/stage1/multiclass_capitalization.py",
+    "src/engine/contracts/historical_consumption.py",
+    "src/stage1/providers/edgar_provider.py",
+    "src/stage1/models.py",
+    "src/stage1/metrics.py",
+    "src/stage1/enrichment.py",
+    "src/stage1/validator.py",
+    "src/stage1/candidate_loader.py"
+  ],
+  "verified_cases": {
+    "case_1_single_class_control": {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "is_multi_class": false,
+      "classes_included": ["MSFT"],
+      "issuer_total_shares": 7430000000.0,
+      "primary_price": 400.0,
+      "issuer_market_cap": 2972000000000.0,
+      "market_cap_reconciliation_status": "RECONCILED_SINGLE_CLASS",
+      "calculation_source": "SINGLE_CLASS_SHARES_TIMES_PRICE",
+      "is_valid_for_analysis": true
+    },
+    "case_2_dual_class_with_both_prices": {
+      "classes_included": ["CLASS-A", "CLASS-B"],
+      "class_shares": {"CLASS-A": 60000000.0, "CLASS-B": 40000000.0},
+      "class_prices": {"CLASS-A": 100.0, "CLASS-B": 110.0},
+      "issuer_total_shares": 100000000.0,
+      "issuer_market_cap": 10400000000.0,
+      "market_cap_reconciliation_status": "RECONCILED_MULTI_CLASS_SUM",
+      "calculation_source": "SUM_OF_CLASS_SHARES_TIMES_CLASS_PRICES",
+      "validator_reconciliation_check": "PASS (sum-of-classes matches issuer_market_cap; no false single_class_price * total_shares mismatch)"
+    },
+    "case_3_dual_class_with_one_price_missing": {
+      "classes_included": ["CLASS-A", "CLASS-B"],
+      "class_shares": {"CLASS-A": 60000000.0, "CLASS-B": 40000000.0},
+      "class_prices": {"CLASS-A": 100.0, "CLASS-B": null},
+      "price_invention_permitted": false,
+      "issuer_market_cap": null,
+      "market_cap_reconciliation_status": "INSUFFICIENT_MULTI_CLASS_DATA",
+      "validator_issues": ["VAL_MULTICLASS_INSUFFICIENT_DATA (ERROR)"],
+      "is_valid_for_analysis": false
+    },
+    "case_4_non_voting_share_class": {
+      "classes_included": ["CLASS-A", "CLASS-C"],
+      "voting_status": {"CLASS-A": "VOTING", "CLASS-C": "NON_VOTING"},
+      "residual_claim_included": true,
+      "issuer_total_shares": 100000000.0,
+      "issuer_market_cap": 14500000000.0,
+      "market_cap_reconciliation_status": "RECONCILED_MULTI_CLASS_SUM"
+    },
+    "case_5_same_cik_multiple_tickers_and_deduplication": {
+      "entities_tested": [
+        {"cik": "0001934850", "input_symbols": ["FG", "FGN", "FGSN"], "winner": "FG", "classes_included": ["FG"], "excluded": ["FGN", "FGSN"]},
+        {"cik": "0001580864", "input_symbols": ["VRM", "VRMWW"], "winner": "VRM", "classes_included": ["VRM"], "excluded": ["VRMWW"]},
+        {"cik": "0000849399", "input_symbols": ["GEN", "GENVR"], "winner": "GEN", "classes_included": ["GEN"], "excluded": ["GENVR"]},
+        {"cik": "0001562528", "input_symbols": ["FBRT", "FBRT-PE"], "winner": "FBRT", "classes_included": ["FBRT"], "excluded": ["FBRT-PE"]},
+        {"cik": "0000846617", "input_symbols": ["DCOM", "DCOM-P", "DCBG"], "winner": "DCOM", "classes_included": ["DCOM"], "excluded": ["DCOM-P", "DCBG"]}
+      ],
+      "one_issuer_per_cik": true,
+      "duplicate_company_scoring": 0
+    },
+    "case_6_real_hei_heia_sec_facts": {
+      "cik": "0000046619",
+      "company_name": "HEICO CORPORATION",
+      "raw_point_in_time_shares": 55143000.0,
+      "basic_weighted_avg_shares_reference": 139702000.0,
+      "share_ratio": 0.3947187584995204,
+      "shares_scope_classification": "SINGLE_CLASS_PARTIAL_SHARES",
+      "blocked_false_market_cap": 12190463010.0,
+      "partial_data_status": "INSUFFICIENT_MULTI_CLASS_DATA",
+      "reconciled_full_data_market_cap": 33857783130.0,
+      "reconciled_full_data_status": "RECONCILED_MULTI_CLASS_SUM"
+    },
+    "case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules": {
+      "cik": "0001652044",
+      "company_name": "Alphabet Inc.",
+      "classes_included": ["GOOGL", "GOOG"],
+      "excluded_debt_notes": ["GOOGM", "GOOGN"],
+      "raw_consolidated_point_in_time_shares": 12230000000.0,
+      "single_price_only_status": "INSUFFICIENT_MULTI_CLASS_DATA",
+      "prohibited_silent_substitution_avoided": true,
+      "reconciled_full_data_market_cap": 4126167000000.0,
+      "reconciled_full_data_status": "RECONCILED_MULTI_CLASS_SUM",
+      "company_specific_multi_class_rules_count": 0
+    }
+  },
+  "test_suite_results": {
+    "test_h2d_multiclass_capitalization": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0
+    }
+  }
+}

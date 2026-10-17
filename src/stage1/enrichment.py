@@ -51,6 +51,10 @@ class EnrichedCandidate:
     current_price: Optional[float] = None
     market_cap_internal: Optional[float] = None
     enterprise_value_internal: Optional[float] = None
+    market_cap_reconciliation_status: str = "NOT_POINT_IN_TIME_VERIFIED"
+    issuer_total_shares: Optional[float] = None
+    issuer_market_cap: Optional[float] = None
+    classes_included: str = "[]"
     
     revenue_cagr_3y: Optional[float] = None
     revenue_per_share_cagr_3y: Optional[float] = None
@@ -410,16 +414,76 @@ def enrich_candidate(
     e.current_price = getattr(m, 'price', None) or fast_info.get('lastPrice') or info.get('currentPrice')
     shares_out = m.shares_outstanding_point_in_time or shares_T0 or 0
     e.market_cap = getattr(m, 'market_cap', None) or getattr(res.candidate, 'market_cap', None)
-    
-    if e.current_price and shares_out:
-        e.market_cap_internal = e.current_price * shares_out
-        e.enterprise_value_internal = e.market_cap_internal + debt - cash
-        
-        e.trailing_pe_sec = safe_div(e.market_cap_internal, m.ttm_net_income)
-        e.price_to_fcf_sec = safe_div(e.market_cap_internal, fcf_T0)
-        e.fcf_yield_sec = safe_div(fcf_T0, e.market_cap_internal)
-        e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0)
-        e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm)
+
+    # Determine capitalization and multi-class structure
+    from src.stage1.multiclass_capitalization import resolve_issuer_capitalization
+
+    if annual or quarterly:
+        cap_res = resolve_issuer_capitalization(
+            canonical_issuer_key=sec_data.get("canonical_issuer_key", "") or res.candidate.cik,
+            canonical_security_key=res.candidate.ticker,
+            classes_included=yf_data.get("classes_included") or sec_data.get("classes_included") or getattr(m, "classes_included", None) or [res.candidate.ticker],
+            class_shares=yf_data.get("class_shares") or sec_data.get("class_shares") or getattr(m, "class_shares", None),
+            class_prices=yf_data.get("class_prices") or getattr(m, "class_prices", None),
+            unlisted_convertible_classes=yf_data.get("unlisted_convertible_classes"),
+            point_in_time_share_facts=get_q('shares_outstanding_point_in_time') + get_q('shares_outstanding') + get_a('shares_outstanding_point_in_time') + get_a('shares_outstanding'),
+            basic_weighted_avg_share_facts=get_q('shares_basic_weighted_avg') + get_a('shares_basic_weighted_avg'),
+            diluted_weighted_avg_share_facts=get_q('shares_diluted_weighted_avg') + get_a('shares_diluted_weighted_avg'),
+            primary_price=e.current_price,
+            primary_price_effective_at=getattr(m, 'price_effective_at', '') or getattr(res.candidate, 'price_effective_at', ''),
+            primary_price_source=getattr(m, 'price_source', 'MARKET_DATA'),
+            data_cutoff=data_cutoff,
+        )
+    else:
+        m_status = getattr(m, "market_cap_reconciliation_status", "NOT_POINT_IN_TIME_VERIFIED")
+        m_classes = getattr(m, "classes_included", None) or yf_data.get("classes_included") or [res.candidate.ticker]
+        m_shares = getattr(m, "class_shares", None) or yf_data.get("class_shares") or {}
+        m_prices = getattr(m, "class_prices", None) or yf_data.get("class_prices") or {}
+        m_total_shares = getattr(m, "issuer_total_shares", None) or (shares_out if shares_out > 0 else None)
+        m_issuer_cap = getattr(m, "issuer_market_cap", None)
+
+        if m_status == "NOT_POINT_IN_TIME_VERIFIED" and e.current_price and shares_out:
+            m_status = "RECONCILED_SINGLE_CLASS"
+            m_issuer_cap = float(e.current_price) * float(shares_out)
+
+        cap_res = {
+            "canonical_issuer_key": getattr(m, "canonical_issuer_key", "") or res.candidate.cik,
+            "canonical_security_key": getattr(m, "canonical_security_key", "") or res.candidate.ticker,
+            "classes_included": m_classes,
+            "is_multi_class": len(m_classes) > 1 or m_status in ("RECONCILED_MULTI_CLASS_SUM", "INSUFFICIENT_MULTI_CLASS_DATA"),
+            "class_shares": m_shares,
+            "class_prices": m_prices,
+            "issuer_total_shares": m_total_shares,
+            "issuer_market_cap": m_issuer_cap,
+            "market_cap_reconciliation_status": m_status,
+        }
+
+    e.market_cap_reconciliation_status = cap_res["market_cap_reconciliation_status"]
+    e.issuer_total_shares = cap_res["issuer_total_shares"]
+    e.issuer_market_cap = cap_res["issuer_market_cap"]
+    e.classes_included = json.dumps(cap_res["classes_included"])
+
+    if e.market_cap_reconciliation_status in ("INSUFFICIENT_MULTI_CLASS_DATA", "STALE_OR_MISSING_POINT_IN_TIME_SHARES"):
+        e.market_cap_internal = None
+        e.enterprise_value_internal = None
+    elif e.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM":
+        e.market_cap_internal = e.issuer_market_cap
+        e.enterprise_value_internal = e.market_cap_internal + debt - cash if e.market_cap_internal is not None else None
+        if e.market_cap_internal:
+            e.trailing_pe_sec = safe_div(e.market_cap_internal, m.ttm_net_income)
+            e.price_to_fcf_sec = safe_div(e.market_cap_internal, fcf_T0)
+            e.fcf_yield_sec = safe_div(fcf_T0, e.market_cap_internal)
+            e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0) if e.enterprise_value_internal else None
+            e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm) if e.enterprise_value_internal else None
+    else:
+        if e.current_price and shares_out:
+            e.market_cap_internal = e.issuer_market_cap or (e.current_price * shares_out)
+            e.enterprise_value_internal = e.market_cap_internal + debt - cash
+            e.trailing_pe_sec = safe_div(e.market_cap_internal, m.ttm_net_income)
+            e.price_to_fcf_sec = safe_div(e.market_cap_internal, fcf_T0)
+            e.fcf_yield_sec = safe_div(fcf_T0, e.market_cap_internal)
+            e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0)
+            e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm)
         
     e.yf_forward_pe = info.get('forwardPE')
     
@@ -585,7 +649,13 @@ def enrich_candidate(
         "market_reconciliation": {
             "yf_market_cap": yf_status(fast_info.get('marketCap')),
             "yf_shares": yf_status(fast_info.get('shares')),
-            "market_cap_gap": safe_div(fast_info.get('marketCap'), e.market_cap_internal) - 1 if (fast_info.get('marketCap') and e.market_cap_internal) else None
+            "market_cap_gap": safe_div(fast_info.get('marketCap'), e.market_cap_internal) - 1 if (fast_info.get('marketCap') and e.market_cap_internal) else None,
+            "market_cap_reconciliation_status": e.market_cap_reconciliation_status,
+            "classes_included": cap_res["classes_included"],
+            "class_shares": cap_res["class_shares"],
+            "class_prices": cap_res["class_prices"],
+            "issuer_total_shares": e.issuer_total_shares,
+            "issuer_market_cap": e.issuer_market_cap,
         },
         "consensus_estimates": {
             "eps_0y": yf_status(earn_est.get('0y', {}).get('avg') if earn_est else None),

@@ -627,85 +627,23 @@ class EdgarProvider:
         canonical_issuers = []
         excluded_derivatives = []
         
+        from src.stage1.multiclass_capitalization import classify_and_resolve_issuer_securities
+
         for cik_norm, sec_list in by_cik.items():
-            if len(sec_list) == 1:
-                item = sec_list[0]
-                sym = str(item.get('symbol', '')).upper()
-                # Check if single security is itself a warrant/unit/note/preferred
-                if sym.endswith(('-WT', '.WT', 'WS', 'WW', '+', '/WS')) or (sym.endswith('W') and len(sym) > 3):
-                    excluded_derivatives.append({"cik": cik_norm, "symbol": sym, "reason": "EQUITY_WARRANT"})
-                    continue
-                if sym.endswith(('-UN', '.UN', '-U', '=')) or (sym.endswith('U') and len(sym) > 3):
-                    excluded_derivatives.append({"cik": cik_norm, "symbol": sym, "reason": "UNIT"})
-                    continue
-                if sym.endswith(('-RT', '.RT')) or (sym.endswith('R') and len(sym) > 4):
-                    excluded_derivatives.append({"cik": cik_norm, "symbol": sym, "reason": "RIGHT"})
-                    continue
-                if any(p in sym for p in ['-P', '.PR', '-PR', '/PR']) or (sym.endswith('P') and len(sym) > 4):
-                    excluded_derivatives.append({"cik": cik_norm, "symbol": sym, "reason": "PREFERRED_STOCK"})
-                    continue
-                
-                canonical_entry = dict(item)
-                canonical_entry['cik'] = cik_norm
-                canonical_entry['secondary_securities'] = []
-                canonical_issuers.append(canonical_entry)
-            else:
-                # Multiple securities for same CIK: need canonical resolution
-                # Filter out obvious warrants, units, rights, preferreds
-                eligible = []
-                secondary = []
-                for s in sec_list:
-                    sym = str(s.get('symbol', '')).upper()
-                    if sym.endswith(('-WT', '.WT', 'WS', 'WW', '+', '/WS')) or (sym.endswith('W') and len(sym) > 3):
-                        secondary.append({"symbol": sym, "reason": "EQUITY_WARRANT"})
-                    elif sym.endswith(('-UN', '.UN', '-U', '=')) or (sym.endswith('U') and len(sym) > 3):
-                        secondary.append({"symbol": sym, "reason": "UNIT"})
-                    elif sym.endswith(('-RT', '.RT')) or (sym.endswith('R') and len(sym) > 4):
-                        secondary.append({"symbol": sym, "reason": "RIGHT"})
-                    elif any(p in sym for p in ['-P', '.PR', '-PR', '/PR']) or (sym.endswith('P') and len(sym) > 4):
-                        secondary.append({"symbol": sym, "reason": "PREFERRED_STOCK"})
-                    else:
-                        eligible.append(s)
-                
-                # Check for debt/senior notes that are extensions of a base ticker (e.g. FG vs FGN, FGSN)
-                if len(eligible) > 1:
-                    symbols = [e['symbol'].upper() for e in eligible]
-                    shortest = min(symbols, key=len)
-                    filtered_eligible = []
-                    for e in eligible:
-                        sym = e['symbol'].upper()
-                        if sym != shortest and sym.startswith(shortest):
-                            suffix = sym[len(shortest):]
-                            if suffix in {'N', 'SN', 'B', 'C', 'D'} and len(suffix) <= 2:
-                                if suffix in {'N', 'SN'}:
-                                    secondary.append({"symbol": sym, "reason": "DEBT_NOTE"})
-                                    continue
-                        filtered_eligible.append(e)
-                    if filtered_eligible:
-                        eligible = filtered_eligible
+            res = classify_and_resolve_issuer_securities(sec_list, cik_norm)
+            for ex in res["excluded_non_common_securities"]:
+                excluded_derivatives.append({"cik": cik_norm, "symbol": ex["symbol"], "reason": ex["reason"]})
 
-                if not eligible:
-                    for s in sec_list:
-                        excluded_derivatives.append({"cik": cik_norm, "symbol": s['symbol'], "reason": "ALL_DERIVATIVES"})
-                    continue
-                
-                # Deterministic tie-breaker
-                def _precedence_rank(cand):
-                    sym = cand['symbol'].upper()
-                    if sym.endswith('A') or sym.endswith('L'):
-                        return 0
-                    if sym.endswith('B'):
-                        return 2
-                    return 1
+            if not res["winner"]:
+                continue
 
-                eligible.sort(key=lambda x: (_precedence_rank(x), len(x['symbol']), x['symbol']))
-                winner = eligible[0]
-                other_symbols = [s['symbol'] for s in sec_list if s['symbol'] != winner['symbol']]
-                
-                canonical_entry = dict(winner)
-                canonical_entry['cik'] = cik_norm
-                canonical_entry['secondary_securities'] = other_symbols
-                canonical_issuers.append(canonical_entry)
+            winner = res["winner"]
+            canonical_entry = dict(winner)
+            canonical_entry['cik'] = cik_norm
+            canonical_entry['classes_included'] = res['classes_included']
+            canonical_entry['excluded_non_common_securities'] = res['excluded_non_common_securities']
+            canonical_entry['secondary_securities'] = res['secondary_securities']
+            canonical_issuers.append(canonical_entry)
                 
         # Sort canonical universe deterministically by CIK ASC
         canonical_issuers.sort(key=lambda x: x['cik'])
@@ -833,9 +771,15 @@ class EdgarProvider:
         
         # We need a fast lookup mapping CIK (zero-padded) -> list of tickers
         cik_to_tickers = {}
+        cik_to_classes = {}
+        cik_to_raw_cik = {}
         for u in universe:
-            padded_cik = f"CIK{str(u['cik']).zfill(10)}.json"
-            cik_to_tickers.setdefault(padded_cik, []).append(u['symbol'])
+            raw_cik = str(u.get('cik', '')).strip().zfill(10)
+            padded_cik = f"CIK{raw_cik}.json"
+            sym = u.get('symbol') or u.get('ticker') or ''
+            cik_to_tickers.setdefault(padded_cik, []).append(sym)
+            cik_to_classes[padded_cik] = u.get("classes_included") or [sym]
+            cik_to_raw_cik[padded_cik] = raw_cik
             
         results = {}
         logger.info(f"Extracting financial facts for {len(cik_to_tickers)} companies from {self.facts_zip_path}...")
@@ -954,8 +898,13 @@ class EdgarProvider:
                                     data_cutoff=data_cutoff or "",
                                 )
 
+                        classes_for_cik = cik_to_classes.get(filename, symbols)
+                        canonical_cik = cik_to_raw_cik.get(filename, "")
+                        mapped["canonical_issuer_key"] = canonical_cik
+                        mapped["classes_included"] = classes_for_cik
+
                         for sym in symbols:
-                            results[sym] = mapped
+                            results[sym] = dict(mapped)
                     except Exception as e:
                         logger.error(f"Error parsing {filename} for {symbols}: {e}")
                         

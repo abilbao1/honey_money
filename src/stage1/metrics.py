@@ -486,40 +486,51 @@ def calculate_edgar_metrics(
     m.operating_income_latest_annual = op_res["latest_annual_value"]
     m.operating_income_latest_annual_status = op_res["latest_annual_status"]
     
-    # 1. Capitalization (Market Cap)
-    # Combine point-in-time share facts across quarterly and annual, filter by data_cutoff,
-    # and sort by (end, filed) descending to guarantee freshness (e.g. 2026 dei:EntityCommonStockSharesOutstanding
-    # over stale 2012 us-gaap:CommonStockSharesOutstanding).
-    norm_cutoff = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else ""
-    candidate_point_in_time_facts = []
-    for f in get_q('shares_outstanding_point_in_time') + get_q('shares_outstanding') + get_a('shares_outstanding_point_in_time') + get_a('shares_outstanding'):
-        f_filed = str(f.get('filed') or '')[:10]
-        if norm_cutoff and f_filed and f_filed > norm_cutoff:
-            continue
-        if f.get('val') is not None and f.get('end'):
-            candidate_point_in_time_facts.append(f)
+    # 1. Capitalization (Market Cap & Multi-Class Reconciliation)
+    from src.stage1.multiclass_capitalization import resolve_issuer_capitalization
 
-    if candidate_point_in_time_facts:
-        candidate_point_in_time_facts.sort(
-            key=lambda x: (str(x.get('end') or '')[:10], str(x.get('filed') or '')[:10]),
-            reverse=True
-        )
-        latest_shares = candidate_point_in_time_facts[0]
-        m.shares_outstanding_point_in_time = float(latest_shares.get('shares_adjusted', latest_shares['val']))
-        m.shares_outstanding_source_tag = latest_shares.get('source_tag', '')
-        m.shares_outstanding_date = latest_shares['end']
-        
+    cap_res = resolve_issuer_capitalization(
+        canonical_issuer_key=sec_data.get("canonical_issuer_key", "") or sec_data.get("cik", ""),
+        canonical_security_key=ticker,
+        classes_included=market_data.get("classes_included") or sec_data.get("classes_included") or [ticker],
+        class_shares=market_data.get("class_shares") or sec_data.get("class_shares"),
+        class_prices=market_data.get("class_prices"),
+        unlisted_convertible_classes=market_data.get("unlisted_convertible_classes"),
+        point_in_time_share_facts=get_q('shares_outstanding_point_in_time') + get_q('shares_outstanding') + get_a('shares_outstanding_point_in_time') + get_a('shares_outstanding'),
+        basic_weighted_avg_share_facts=get_q('shares_basic_weighted_avg') + get_a('shares_basic_weighted_avg'),
+        diluted_weighted_avg_share_facts=get_q('shares_diluted_weighted_avg') + get_a('shares_diluted_weighted_avg'),
+        primary_price=market_data.get('price', 0.0) or 0.0,
+        primary_price_effective_at=market_data.get('price_effective_at', ''),
+        primary_price_source=market_data.get('price_source', 'MARKET_DATA'),
+        data_cutoff=data_cutoff,
+    )
+
+    m.canonical_issuer_key = cap_res["canonical_issuer_key"]
+    m.canonical_security_key = cap_res["canonical_security_key"]
+    m.classes_included = cap_res["classes_included"]
+    m.class_shares = cap_res["class_shares"]
+    m.class_prices = cap_res["class_prices"]
+    m.issuer_total_shares = cap_res["issuer_total_shares"]
+    m.issuer_market_cap = cap_res["issuer_market_cap"]
+    m.market_cap_reconciliation_status = cap_res["market_cap_reconciliation_status"]
+    m.shares_scope_classification = cap_res["shares_scope_classification"]
+
+    m.shares_outstanding_point_in_time = float(cap_res["issuer_total_shares"]) if cap_res["issuer_total_shares"] is not None else 0.0
+    m.shares_outstanding_source_tag = cap_res["raw_point_in_time_shares_tag"] or ""
+    m.shares_outstanding_date = cap_res["raw_point_in_time_shares_date"] or ""
+
     m.price = market_data.get('price', 0.0) or 0.0
     m.price_effective_at = market_data.get('price_effective_at', '')
     m.price_source = market_data.get('price_source', 'MARKET_DATA')
-    
-    if m.shares_outstanding_point_in_time > 0 and m.price > 0:
-        m.market_cap = m.shares_outstanding_point_in_time * m.price
+
+    if cap_res["issuer_market_cap"] is not None and cap_res["issuer_market_cap"] > 0:
+        m.market_cap = float(cap_res["issuer_market_cap"])
         m.market_cap_effective_at = m.price_effective_at
-        m.market_cap_source = f"{m.price_source} * {m.shares_outstanding_source_tag or 'SEC_SHARES'}"
+        m.market_cap_source = f"{cap_res['calculation_source']} ({m.price_source} * {m.shares_outstanding_source_tag or 'SEC_SHARES'})"
         m.market_cap_status = "POINT_IN_TIME_CALCULATED"
     else:
-        m.market_cap_status = "NOT_POINT_IN_TIME_VERIFIED"
+        m.market_cap = 0.0
+        m.market_cap_status = cap_res["market_cap_reconciliation_status"]
         
     # 2. Growth (Revenue TTM YoY)
     rev_ttm, rev_q_curr, _ = calculate_strict_ttm(get_q('revenue'), offset_years=0)

@@ -177,8 +177,25 @@ def validate_record(record: dict) -> list[dict]:
                 )
             )
 
+    reconcil_status = record.get("market_cap_reconciliation_status") or get_nested(baseline, "market_reconciliation", "market_cap_reconciliation_status")
+
+    if reconcil_status == "INSUFFICIENT_MULTI_CLASS_DATA":
+        issues.append(
+            ValidationIssue(
+                rule_id="VAL_MULTICLASS_INSUFFICIENT_DATA",
+                severity=Severity.ERROR,
+                field="market_cap_internal",
+                observed=record.get("market_cap_internal"),
+                expected="sum(class_shares * class_price) across all common classes",
+                message="Multi-class issuer has insufficient per-class share or price data to reconcile issuer market cap.",
+                category="RECONCILIATION",
+            )
+        )
+
     for field in ["current_price", "market_cap_internal"]:
         value = record.get(field)
+        if field == "market_cap_internal" and reconcil_status == "INSUFFICIENT_MULTI_CLASS_DATA":
+            continue
         if not finite_number(value) or value <= 0:
             issues.append(
                 ValidationIssue(
@@ -233,18 +250,36 @@ def validate_record(record: dict) -> list[dict]:
     enterprise_value = record.get("enterprise_value_internal")
 
     # 3. Market cap = price * shares
-    if all(finite_number(x) for x in [price, yf_shares, market_cap]):
-        expected_market_cap = price * yf_shares
-        add_reconciliation_issue(
-            issues,
-            rule_id="VAL_MARKET_CAP_PRICE_SHARES",
-            field="market_cap_internal",
-            observed=market_cap,
-            expected=expected_market_cap,
-            warning_threshold=0.05,
-            error_threshold=0.15,
-            message="Market cap does not reconcile with price × shares.",
-        )
+    if reconcil_status == "RECONCILED_MULTI_CLASS_SUM":
+        class_shares = get_nested(baseline, "market_reconciliation", "class_shares") or {}
+        class_prices = get_nested(baseline, "market_reconciliation", "class_prices") or {}
+        classes = get_nested(baseline, "market_reconciliation", "classes_included") or list(class_shares.keys())
+        if classes and all(finite_number(class_shares.get(c)) and finite_number(class_prices.get(c)) for c in classes):
+            expected_multiclass_cap = sum(class_shares[c] * class_prices[c] for c in classes)
+            if finite_number(market_cap):
+                add_reconciliation_issue(
+                    issues,
+                    rule_id="VAL_MARKET_CAP_PRICE_SHARES",
+                    field="market_cap_internal",
+                    observed=market_cap,
+                    expected=expected_multiclass_cap,
+                    warning_threshold=0.05,
+                    error_threshold=0.15,
+                    message="Multi-class market cap does not reconcile with sum(class_shares × class_prices).",
+                )
+    else:
+        if all(finite_number(x) for x in [price, yf_shares, market_cap]):
+            expected_market_cap = price * yf_shares
+            add_reconciliation_issue(
+                issues,
+                rule_id="VAL_MARKET_CAP_PRICE_SHARES",
+                field="market_cap_internal",
+                observed=market_cap,
+                expected=expected_market_cap,
+                warning_threshold=0.05,
+                error_threshold=0.15,
+                message="Market cap does not reconcile with price × shares.",
+            )
 
     # 4. Internal market cap versus market-source cap
     if all(finite_number(x) for x in [market_cap, yf_market_cap]):

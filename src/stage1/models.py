@@ -167,6 +167,15 @@ class MetricsTTM:
     market_cap_effective_at: str = ""
     market_cap_source: str = ""
     market_cap_status: str = ""
+    canonical_issuer_key: str = ""
+    canonical_security_key: str = ""
+    classes_included: List[str] = field(default_factory=list)
+    class_shares: Dict[str, Optional[float]] = field(default_factory=dict)
+    class_prices: Dict[str, Optional[float]] = field(default_factory=dict)
+    issuer_total_shares: Optional[float] = None
+    issuer_market_cap: Optional[float] = None
+    market_cap_reconciliation_status: str = "NOT_POINT_IN_TIME_VERIFIED"
+    shares_scope_classification: str = "MISSING_POINT_IN_TIME_SHARES"
     
     # Growth
     revenue_ttm: Optional[float] = None

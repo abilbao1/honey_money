@@ -50,6 +50,7 @@ class HistoricalObservationInput(BaseModel):
     interest_measure: Optional[str] = None
     methodology_status: Optional[str] = None
     limitation: Optional[str] = None
+    split_normalization: Optional[Dict[str, Any]] = None
 
     @model_validator(mode="after")
     def validate_and_assign_availability_status(self) -> "HistoricalObservationInput":
