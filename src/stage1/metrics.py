@@ -1,0 +1,740 @@
+import logging
+from dataclasses import dataclass
+from typing import Optional, Dict, Any, List, Tuple
+from datetime import datetime
+
+from config.settings import settings
+
+logger = logging.getLogger(__name__)
+
+from src.models import MetricsTTM, EvaluationStatus, GateStatus, ConfidenceLevel
+
+def parse_date(d_str: str) -> datetime:
+    return datetime.strptime(d_str, "%Y-%m-%d")
+
+def days_between(start: str, end: str) -> int:
+    return (parse_date(end) - parse_date(start)).days
+
+def get_latest_balance_sheet_val(facts: List[dict], offset_years: int = 0) -> Optional[float]:
+    """Balance sheet items are point in time. Just get the latest 'end' date val.
+    If multiple facts share the exact same 'end' date, sum them ONLY if they have different source_tags.
+    Same source_tag on same date = duplicate (take first).
+    """
+    if not facts: return None
+    
+    facts_sorted = sorted(facts, key=lambda x: parse_date(x['end']), reverse=True)
+    
+    if offset_years > 0:
+        latest_end_date = parse_date(facts_sorted[0]['end'])
+        target_days_shift = offset_years * 365
+        
+        filtered = []
+        for f in facts_sorted:
+            d = parse_date(f['end'])
+            if (latest_end_date - d).days >= target_days_shift - 15: # 15 days tolerance
+                filtered.append(f)
+        facts_sorted = filtered
+        
+    if not facts_sorted: return None
+    
+    target_date_str = facts_sorted[0]['end']
+    
+    seen_tags = set()
+    total_val = 0.0
+    for f in facts_sorted:
+        if f['end'] == target_date_str:
+            tag = f.get('source_tag', '').lower()
+            if tag not in seen_tags:
+                total_val += f['val']
+                seen_tags.add(tag)
+        else:
+            break
+            
+    return total_val
+
+def get_latest_average_shares(facts: List[dict], offset_years: int = 0) -> Optional[float]:
+    """For weighted average shares, we just want the latest reported average (e.g. YTD or FY)."""
+    if not facts: return None
+    
+    if offset_years > 0:
+        latest_end_date = parse_date(facts[0]['end'])
+        target_days_shift = offset_years * 365
+        
+        filtered = []
+        for f in facts:
+            d = parse_date(f['end'])
+            if (latest_end_date - d).days >= target_days_shift - 15:
+                filtered.append(f)
+        facts = filtered
+        
+    if not facts: return 0.0
+    
+    # Pick the fact with the longest duration ending on the latest date (prefer YTD/FY over QTR)
+    latest_end = facts[0]['end']
+    best_fact = facts[0]
+    best_days = 0
+    for f in facts:
+        if f['end'] == latest_end and f.get('start'):
+            d = days_between(f['start'], f['end'])
+            if d > best_days:
+                best_days = d
+                best_fact = f
+                
+    return best_fact['val']
+
+def build_discrete_quarters(facts: List[dict], is_average: bool = False) -> List[dict]:
+    """
+    Reconstructs a sequence of discrete ~3-month quarters (80-105 days).
+    Uses explicitly reported 3-month periods where available.
+    Infers missing 3-month periods by subtracting YTDs if possible.
+    Returns a list of dicts sorted by 'end' descending.
+    """
+    if not facts: return []
+    
+    clean_facts = []
+    for f in facts:
+        if not f.get('start') or not f.get('end'): continue
+        start = parse_date(f['start'])
+        end = parse_date(f['end'])
+        days = (end - start).days
+        if days <= 0: continue
+        clean_facts.append({
+            'start': start,
+            'end': end,
+            'days': days,
+            'val': f['val'],
+            'unit': f.get('unit'),
+            'fy': f.get('fy'),
+            'source_tag': f.get('source_tag'),
+            'filed': f.get('filed', '')
+        })
+        
+    by_end = {}
+    for f in clean_facts:
+        if f['end'] not in by_end:
+            by_end[f['end']] = []
+        by_end[f['end']].append(f)
+        
+    end_dates = sorted(list(by_end.keys()), reverse=True)
+    quarters = []
+    
+    for end in end_dates:
+        periods = by_end[end]
+        
+        explicit_q = None
+        for p in periods:
+            if 80 <= p['days'] <= 105:
+                if explicit_q is None or p['days'] > explicit_q['days'] or (p['days'] == explicit_q['days'] and p.get('filed', '') > explicit_q.get('filed', '')):
+                    explicit_q = p
+        
+        if explicit_q:
+            quarters.append(explicit_q)
+            continue
+            
+        ytd_current = None
+        for p in periods:
+            if p['days'] > 105:
+                if ytd_current is None or p['days'] < ytd_current['days'] or (p['days'] == ytd_current['days'] and p.get('filed', '') > ytd_current.get('filed', '')):
+                    ytd_current = p
+                    
+        if not ytd_current:
+            continue
+            
+        prior_ytd = None
+        for cand_end in end_dates:
+            if cand_end >= ytd_current['end']: continue
+            
+            # Look for a period that shares the same start date
+            for p in by_end[cand_end]:
+                if abs((p['start'] - ytd_current['start']).days) <= 5:
+                    days_diff = ytd_current['days'] - p['days']
+                    if 80 <= days_diff <= 105:
+                        prior_ytd = p
+                        break
+            if prior_ytd: break
+                
+        if prior_ytd:
+            days_diff = ytd_current['days'] - prior_ytd['days']
+            if 80 <= days_diff <= 105:
+                if is_average:
+                    val_diff = (ytd_current['val'] * ytd_current['days'] - prior_ytd['val'] * prior_ytd['days']) / max(1, days_diff)
+                else:
+                    val_diff = ytd_current['val'] - prior_ytd['val']
+                    
+                quarters.append({
+                    'start': prior_ytd['end'],
+                    'end': ytd_current['end'],
+                    'days': days_diff,
+                    'val': val_diff,
+                    'inferred': True
+                })
+                
+    quarters.sort(key=lambda x: x['end'], reverse=True)
+    
+    final_quarters = []
+    for q in quarters:
+        overlap = False
+        for fq in final_quarters:
+            if abs((q['end'] - fq['end']).days) < 45:
+                overlap = True
+                break
+        if not overlap:
+            final_quarters.append(q)
+            
+    return final_quarters
+
+
+def calculate_multiyear_avg_flow(facts: List[dict], years: int = 5) -> Optional[float]:
+    qs = build_discrete_quarters(facts, is_average=False)
+    if not qs or len(qs) < 12: # Require at least 3 years
+        return None
+    
+    # Cap at years * 4 quarters
+    qs_to_use = qs[:years * 4]
+    total_val = sum(q['val'] for q in qs_to_use)
+    years_available = len(qs_to_use) / 4.0
+    return total_val / years_available
+
+def calculate_ttm_flow(facts: List[dict], offset_years: int = 0) -> Optional[float]:
+    """TTM flow calculation: requires at least 4 discrete quarters. Returns None if insufficient history."""
+    qs = build_discrete_quarters(facts, is_average=False)
+    if not qs: return None
+    
+    if offset_years > 0:
+        latest_end = qs[0]['end']
+        target_shift = offset_years * 365
+        qs = [q for q in qs if (latest_end - q['end']).days >= target_shift - 15]
+        
+    if len(qs) >= 4:
+        return sum(q['val'] for q in qs[:4])
+    return None
+        
+def calculate_strict_ttm(facts: List[dict], is_average: bool = False, offset_years: int = 0, offset_quarters: int = 0):
+    """
+    Returns (ttm_value, quarter_count, status).
+    Requires exactly 4 discrete quarters in the requested window.
+    """
+    from src.models import GateStatus, ConfidenceLevel
+    
+    qs = build_discrete_quarters(facts, is_average=is_average)
+    if not qs:
+        return None, 0, GateStatus.FAIL_MISSING_DATA
+        
+    if offset_years > 0:
+        latest_end = qs[0]['end']
+        target_shift = offset_years * 365
+        qs = [q for q in qs if (latest_end - q['end']).days >= target_shift - 15]
+    elif offset_quarters > 0:
+        if len(qs) > offset_quarters:
+            qs = qs[offset_quarters:]
+        else:
+            return None, 0, GateStatus.FAIL_INSUFFICIENT_HISTORY
+        
+    if len(qs) < 4:
+        return None, len(qs), GateStatus.FAIL_INSUFFICIENT_HISTORY
+        
+    val = sum(q['val'] for q in qs[:4])
+    if is_average:
+        # Re-weight by days, since we summed the values? 
+        # Wait, build_discrete_quarters already returns (val * days - val * days) / days for averages.
+        # So we can't just sum them!
+        # TTM Average = sum(val * days) / sum(days)
+        total_days = sum(q['days'] for q in qs[:4])
+        if total_days > 0:
+            val = sum(q['val'] * q['days'] for q in qs[:4]) / total_days
+        else:
+            val = 0.0
+            
+    return val, 4, GateStatus.PASS
+
+def calculate_historical_annual_roic(ann: Dict[str, List[dict]]) -> Tuple[List[Tuple[str, float]], Optional[bool]]:
+    def get_latest_fact_on_date(facts, date_str):
+        matches = [f for f in facts if f.get('end') == date_str]
+        if not matches: return None
+        matches.sort(key=lambda x: (x.get('days') or 0), reverse=True)
+        return matches[0]['val']
+
+    op_facts = ann.get('operating_income', [])
+    if not op_facts:
+        return [], None
+
+    dates = sorted(list(set(f['end'] for f in op_facts if f.get('end'))), reverse=True)[:3]
+    obs = []
+    for d in dates:
+        op_inc = get_latest_fact_on_date(op_facts, d)
+        tax = get_latest_fact_on_date(ann.get('income_tax_expense', []), d) or 0.0
+        pre_tax = get_latest_fact_on_date(ann.get('income_before_tax', []), d) or op_inc
+        tax_rate = max(0.0, min(1.0, tax / pre_tax)) if (pre_tax and pre_tax > 0) else 0.21
+        nopat = op_inc * (1.0 - tax_rate) if op_inc is not None else 0.0
+        
+        assets = get_latest_fact_on_date(ann.get('total_assets', []), d)
+        cash = get_latest_fact_on_date(ann.get('cash_and_equivalents', []), d) or 0.0
+        curr_liab = get_latest_fact_on_date(ann.get('total_current_liabilities', []), d) or 0.0
+        st_debt = get_latest_fact_on_date(ann.get('short_term_debt', []), d) or 0.0
+        
+        if assets is not None:
+            ic = assets - cash - (curr_liab - st_debt)
+            if ic > 0:
+                roic_val = nopat / ic
+                obs.append((d, roic_val))
+    
+    stability = None
+    if len(obs) >= 2:
+        stability = all(r >= 0.10 for _, r in obs)
+    return obs, stability
+
+def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: Dict[str, Any], wacc_override: Optional[float] = None) -> MetricsTTM:
+    from src.models import MetricsTTM, GateStatus, ConfidenceLevel, EvaluationStatus
+    annual = sec_data.get('annual', {})
+    quarterly = sec_data.get('quarterly', {})
+    
+    def get_q(concept): return quarterly.get(concept, [])
+    def get_a(concept): return annual.get(concept, [])
+    
+    m = MetricsTTM(ticker=ticker)
+    
+    # 1. Capitalization (Market Cap)
+    shares_facts = get_q('shares_outstanding_point_in_time') or get_q('shares_outstanding')
+    if not shares_facts:
+        shares_facts = get_a('shares_outstanding_point_in_time') or get_a('shares_outstanding')
+        
+    if shares_facts:
+        # Get the latest ending date
+        shares_facts.sort(key=lambda x: x['end'], reverse=True)
+        latest_shares = shares_facts[0]
+        m.shares_outstanding_point_in_time = latest_shares['val']
+        m.shares_outstanding_source_tag = latest_shares.get('source_tag', '')
+        m.shares_outstanding_date = latest_shares['end']
+        
+    m.price = market_data.get('price', 0.0) or 0.0
+    m.price_effective_at = market_data.get('price_effective_at', '')
+    m.price_source = market_data.get('price_source', 'MARKET_DATA')
+    
+    if m.shares_outstanding_point_in_time > 0 and m.price > 0:
+        m.market_cap = m.shares_outstanding_point_in_time * m.price
+        m.market_cap_effective_at = m.price_effective_at
+        m.market_cap_source = f"{m.price_source} * {m.shares_outstanding_source_tag or 'SEC_SHARES'}"
+        m.market_cap_status = "POINT_IN_TIME_CALCULATED"
+    else:
+        m.market_cap_status = "NOT_POINT_IN_TIME_VERIFIED"
+        
+    # 2. Growth (Revenue TTM YoY)
+    rev_ttm, rev_q_curr, _ = calculate_strict_ttm(get_q('revenue'), offset_years=0)
+    rev_ttm_prior, rev_q_prior, _ = calculate_strict_ttm(get_q('revenue'), offset_years=1)
+    
+    m.revenue_quarters_current_count = rev_q_curr
+    m.revenue_quarters_prior_count = rev_q_prior
+    
+    if rev_q_curr == 4 and rev_q_prior == 4 and rev_ttm is not None and rev_ttm_prior is not None:
+        m.revenue_ttm = rev_ttm
+        m.revenue_ttm_prior = rev_ttm_prior
+        if rev_ttm_prior > 0:
+            m.revenue_growth_ttm_yoy = (rev_ttm / rev_ttm_prior) - 1.0
+            
+            if m.revenue_growth_ttm_yoy > 0.15:
+                m.revenue_gate_status = GateStatus.PASS
+            else:
+                m.revenue_gate_status = GateStatus.FAIL_VALUE
+        else:
+            m.revenue_gate_status = GateStatus.FAIL_INCONSISTENT_DATA
+        m.revenue_data_confidence = ConfidenceLevel.HIGH
+    else:
+        m.revenue_gate_status = GateStatus.FAIL_INSUFFICIENT_HISTORY
+        m.revenue_data_confidence = ConfidenceLevel.LOW
+        m.insufficient_history_fields.append("revenue")
+
+    rev_ttm_prev_w, rev_q_prev_w, _ = calculate_strict_ttm(get_q('revenue'), offset_quarters=1)
+    rev_ttm_prev_prior, rev_q_prev_prior, _ = calculate_strict_ttm(get_q('revenue'), offset_quarters=5)
+    if rev_q_prev_w == 4 and rev_q_prev_prior == 4 and rev_ttm_prev_w is not None and rev_ttm_prev_prior is not None and rev_ttm_prev_prior > 0:
+        m.revenue_growth_ttm_yoy_previous_quarter_window = (rev_ttm_prev_w / rev_ttm_prev_prior) - 1.0
+    else:
+        m.revenue_growth_ttm_yoy_previous_quarter_window = None
+
+    # 3. Dilution (TTM YoY)
+    dil_facts = get_q('shares_diluted_weighted_avg')
+    if not dil_facts: dil_facts = get_q('shares_basic_weighted_avg')
+    if not dil_facts: dil_facts = get_a('shares_diluted_weighted_avg')
+    if not dil_facts: dil_facts = get_a('shares_basic_weighted_avg')
+    
+    dil_ttm, dil_q_curr, _ = calculate_strict_ttm(dil_facts, is_average=True, offset_years=0)
+    dil_ttm_prior, dil_q_prior, _ = calculate_strict_ttm(dil_facts, is_average=True, offset_years=1)
+    
+    m.dilution_quarters_current_count = dil_q_curr
+    m.dilution_quarters_prior_count = dil_q_prior
+    
+    if dil_q_curr == 4 and dil_q_prior == 4 and dil_ttm is not None and dil_ttm_prior is not None and dil_ttm_prior > 0:
+        m.diluted_shares_ttm = dil_ttm
+        m.diluted_shares_ttm_prior = dil_ttm_prior
+        m.dilution_ttm_yoy = (dil_ttm / dil_ttm_prior) - 1.0
+        m.dilution_data_confidence = ConfidenceLevel.HIGH
+        
+        if m.dilution_ttm_yoy <= 0.06:
+            m.dilution_gate_status = GateStatus.PASS
+        else:
+            m.dilution_gate_status = GateStatus.FAIL_VALUE
+    else:
+        m.dilution_gate_status = GateStatus.FAIL_INSUFFICIENT_HISTORY
+        m.dilution_data_confidence = ConfidenceLevel.LOW
+        m.insufficient_history_fields.append("dilution")
+
+    # 4. Solvency - Debt & Runway
+    op_inc_flow = calculate_ttm_flow(get_q('operating_income'))
+    da_flow = calculate_ttm_flow(get_q('depreciation_and_amortization'))
+    if op_inc_flow is not None and da_flow is not None:
+        m.ebitda_ttm = op_inc_flow + da_flow
+    else:
+        m.ebitda_ttm = op_inc_flow
+    m.operating_income_ttm = op_inc_flow
+    
+    cfo_flow = calculate_ttm_flow(get_q('operating_cash_flow'))
+    cpx_flow = calculate_ttm_flow(get_q('capex'))
+    if cfo_flow is not None and cpx_flow is not None:
+        m.ttm_fcf = cfo_flow - abs(cpx_flow)
+    else:
+        m.ttm_fcf = None
+    
+    m.cash_and_equivalents = get_latest_balance_sheet_val(get_q('cash_and_equivalents'))
+    m.short_term_investments = get_latest_balance_sheet_val(get_q('short_term_investments'))
+    total_liquid = (m.cash_and_equivalents or 0.0) + (m.short_term_investments or 0.0)
+    
+    # Calculate Total Financial Debt with strict precedence (Requisito 12)
+    st_debt_facts = get_q('short_term_debt')
+    lt_debt_facts = get_q('long_term_debt')
+    lease_facts = get_q('finance_lease_liability')
+    
+    # FOR MVP: If no tags for debt exist, assume 0.
+    debt_tags_present = len(st_debt_facts) > 0 or len(lt_debt_facts) > 0 or len(lease_facts) > 0
+    if not debt_tags_present:
+        m.total_financial_debt = 0.0
+        m.debt_assumed_zero = True
+        m.debt_assumption_reason = "No financial debt tags reported"
+        m.debt_data_confidence = ConfidenceLevel.MEDIUM
+    else:
+        st_val = get_latest_balance_sheet_val(st_debt_facts) or 0.0
+        lt_val = get_latest_balance_sheet_val(lt_debt_facts) or 0.0
+        lease_val = get_latest_balance_sheet_val(lease_facts) or 0.0
+        
+        lt_source_tag = ""
+        if lt_debt_facts:
+            sorted_lt = sorted(lt_debt_facts, key=lambda x: parse_date(x['end']), reverse=True)
+            if sorted_lt:
+                lt_source_tag = sorted_lt[0].get('source_tag', '').lower()
+                
+        # Deduplication: if long term debt is explicitly a combined tag, do not add lease_val
+        combined_tags = ['longtermdebtandcapitalleaseobligations']
+        if lt_source_tag in combined_tags:
+            m.total_financial_debt = st_val + lt_val
+        else:
+            m.total_financial_debt = st_val + lt_val + lease_val
+            
+        m.debt_data_confidence = ConfidenceLevel.HIGH
+
+    m.net_debt = m.total_financial_debt - total_liquid
+    
+    # Calculate Runway (FCF = CFO - Capex)
+    cfo_qs = build_discrete_quarters(get_q('operating_cash_flow'))
+    capex_qs = build_discrete_quarters(get_q('capex'))
+    
+    burn_quarters = []
+    # Match CFO and Capex by end date
+    cfo_map = {q['end']: q for q in cfo_qs[:4]}
+    capex_map = {q['end']: q for q in capex_qs[:4]}
+    
+    valid_q_count = 0
+    for end_date in list(cfo_map.keys()):
+        if end_date in capex_map:
+            valid_q_count += 1
+            cfo_val = cfo_map[end_date]['val']
+            capex_val = abs(capex_map[end_date]['val']) # always positive outflow
+            fcf = cfo_val - capex_val
+            if fcf < 0:
+                burn_quarters.append(abs(fcf))
+                
+    m.valid_burn_quarters = valid_q_count
+    m.recent_negative_fcf_quarters = len(burn_quarters)
+    m.negative_fcf_quarters = len(burn_quarters)
+    
+    if valid_q_count >= 3 and m.ttm_fcf is not None:
+        m.cash_burning = (m.ttm_fcf < 0)
+        if m.ttm_fcf < 0:
+            if len(burn_quarters) > 0:
+                m.average_quarterly_burn = sum(burn_quarters) / len(burn_quarters)
+            else:
+                m.average_quarterly_burn = abs(m.ttm_fcf) / 4.0
+                
+            if m.average_quarterly_burn > 0:
+                m.cash_runway_months = (total_liquid / m.average_quarterly_burn) * 3.0
+                m.cash_runway_status = EvaluationStatus.PASS if m.cash_runway_months >= 18.0 else EvaluationStatus.FAIL
+            else:
+                m.cash_runway_months = None
+                m.cash_runway_status = EvaluationStatus.INSUFFICIENT_DATA
+            m.runway_data_confidence = ConfidenceLevel.HIGH
+        else:
+            m.cash_runway_months = None
+            m.cash_runway_status = EvaluationStatus.NOT_APPLICABLE
+            m.average_quarterly_burn = 0.0
+            m.runway_data_confidence = ConfidenceLevel.HIGH
+    else:
+        m.cash_burning = None
+        m.cash_runway_months = None
+        m.cash_runway_status = EvaluationStatus.INSUFFICIENT_DATA
+        m.runway_data_confidence = ConfidenceLevel.LOW
+        m.insufficient_history_fields.append("cash_runway")
+
+    if m.ebitda_ttm is not None and m.ebitda_ttm > 0:
+        m.solvency_branch = "EBITDA_POSITIVE"
+        if m.net_debt <= 0:
+            m.net_debt_to_ebitda = 0.0
+            m.solvency_gate_status = GateStatus.PASS
+        else:
+            m.net_debt_to_ebitda = m.net_debt / m.ebitda_ttm
+            if m.net_debt_to_ebitda <= 3.0:
+                m.solvency_gate_status = GateStatus.PASS
+            else:
+                m.solvency_gate_status = GateStatus.FAIL_VALUE
+    else:
+        if m.cash_burning is True:
+            m.solvency_branch = "EBITDA_NEGATIVE_BURNING"
+            if m.cash_runway_months is not None:
+                if m.cash_runway_months >= 18.0:
+                    m.solvency_gate_status = GateStatus.PASS
+                else:
+                    m.solvency_gate_status = GateStatus.FAIL_VALUE
+            else:
+                m.solvency_gate_status = GateStatus.FAIL_INSUFFICIENT_HISTORY
+        elif m.cash_burning is False:
+            m.solvency_branch = "EBITDA_NEGATIVE_NON_BURNING"
+            if m.net_debt is not None:
+                if m.net_debt <= 0:
+                    m.solvency_gate_status = GateStatus.PASS
+                else:
+                    m.solvency_gate_status = GateStatus.FAIL_VALUE
+            else:
+                m.solvency_gate_status = GateStatus.FAIL_MISSING_DATA
+        else:
+            m.solvency_branch = "EBITDA_NEGATIVE_UNKNOWN"
+            m.solvency_gate_status = GateStatus.FAIL_INSUFFICIENT_HISTORY
+
+    # Adv
+    m.adv_20d = market_data.get('adv20d')
+    if m.adv_20d is None:
+        m.liquidity_alert = "Unknown"
+    elif m.adv_20d < 2_000_000:
+        m.liquidity_alert = "True"
+    else:
+        m.liquidity_alert = "False"
+        
+    # Legacy fields for completeness
+    rev_flow = calculate_ttm_flow(get_q('revenue'))
+    if rev_flow is not None:
+        m.revenue_ttm = rev_flow
+    m.ttm_net_income = calculate_ttm_flow(get_q('net_income'))
+    gp_val, _, _ = calculate_strict_ttm(get_q('gross_profit'))
+    m.gross_profit_ttm = gp_val
+    m.operating_income_ttm = op_inc_flow
+    sbc_val, _, _ = calculate_strict_ttm(get_q('stock_based_compensation'))
+    m.stock_based_compensation_ttm = sbc_val
+    m.revenue_growth_yoy = m.revenue_growth_ttm_yoy
+    m.diluted_shares_growth_yoy = m.dilution_ttm_yoy
+    m.fcf_margin = (m.ttm_fcf / m.revenue_ttm) if (m.revenue_ttm and m.revenue_ttm > 0 and m.ttm_fcf is not None) else None
+    
+    ttm_revenue_3y_ago = calculate_ttm_flow(get_q('revenue'), offset_years=3)
+    if ttm_revenue_3y_ago is not None and ttm_revenue_3y_ago > 0 and m.revenue_ttm and m.revenue_ttm > 0:
+        m.revenue_cagr_3y = (m.revenue_ttm / ttm_revenue_3y_ago) ** (1/3) - 1.0
+    else:
+        m.revenue_cagr_3y = None
+        
+    ttm_op_income = op_inc_flow
+    ttm_tax = calculate_ttm_flow(get_q('income_tax_expense')) or 0.0
+    ttm_pre_tax = calculate_ttm_flow(get_q('income_before_tax'))
+    effective_tax_rate = 0.21
+    if ttm_pre_tax is not None and ttm_pre_tax > 0:
+        effective_tax_rate = max(0.0, min(1.0, ttm_tax / ttm_pre_tax))
+    nopat = (ttm_op_income * (1.0 - effective_tax_rate)) if ttm_op_income is not None else None
+    
+    total_assets = get_latest_balance_sheet_val(get_q('total_assets'))
+    cash = m.cash_and_equivalents if m.cash_and_equivalents is not None else 0.0
+    curr_liab = get_latest_balance_sheet_val(get_q('total_current_liabilities'))
+    st_debt = get_latest_balance_sheet_val(get_q('short_term_debt')) or 0.0
+    if total_assets is not None and curr_liab is not None and nopat is not None:
+        invested_capital = total_assets - cash - (curr_liab - st_debt)
+        if invested_capital > 0:
+            m.roic = nopat / invested_capital
+        else:
+            m.roic = None
+    else:
+        m.roic = None
+        
+    m.wacc = wacc_override if wacc_override else settings.MACRO_DEFAULT_WACC
+    beta = market_data.get('beta')
+    if beta and beta > 0 and m.market_cap > 0:
+        cost_of_equity = settings.MACRO_RISK_FREE_RATE + beta * settings.MACRO_EQUITY_RISK_PREMIUM
+        int_flow = calculate_ttm_flow(get_q('interest_expense'))
+        interest_exp = abs(int_flow) if int_flow is not None else 0.0
+        cost_of_debt = settings.MACRO_DEFAULT_COST_OF_DEBT
+        total_debt = m.total_financial_debt if m.total_financial_debt else 0.0
+        if total_debt > 0 and interest_exp > 0:
+            implied_cost_of_debt = interest_exp / total_debt
+            cost_of_debt = max(0.03, min(0.15, implied_cost_of_debt))
+            
+        weight_equity = m.market_cap / (m.market_cap + total_debt)
+        weight_debt = total_debt / (m.market_cap + total_debt)
+        m.wacc = (weight_equity * cost_of_equity) + (weight_debt * cost_of_debt * (1.0 - effective_tax_rate))
+        
+    if m.roic is not None:
+        m.roic_wacc_spread = m.roic - m.wacc
+        
+    ttm_ocf_3y = calculate_ttm_flow(get_q('operating_cash_flow'), offset_years=3)
+    cpx_3y = calculate_ttm_flow(get_q('capex'), offset_years=3)
+    ttm_capex_3y = abs(cpx_3y) if cpx_3y is not None else None
+    ttm_fcf_3y = (ttm_ocf_3y - ttm_capex_3y) if (ttm_ocf_3y is not None and ttm_capex_3y is not None) else None
+    
+    # get 3y ago shares
+    shares_facts = get_q('shares_diluted_weighted_avg')
+    if not shares_facts: shares_facts = get_q('shares_basic_weighted_avg')
+    if not shares_facts: shares_facts = get_a('shares_diluted_weighted_avg')
+    if not shares_facts: shares_facts = get_a('shares_basic_weighted_avg')
+    
+    shares_now = 0.0
+    shares_3y = 0.0
+    if shares_facts:
+        qs_now = build_discrete_quarters(shares_facts, is_average=True)
+        if len(qs_now) >= 4:
+            days = sum(q['days'] for q in qs_now[:4])
+            if days > 0: shares_now = sum(q['val'] * q['days'] for q in qs_now[:4]) / days
+            
+        latest_end = qs_now[0]['end'] if qs_now else None
+        if latest_end:
+            target_shift = 3 * 365
+            qs_3y = [q for q in qs_now if (latest_end - q['end']).days >= target_shift - 15]
+            if len(qs_3y) >= 4:
+                days = sum(q['days'] for q in qs_3y[:4])
+                if days > 0: shares_3y = sum(q['val'] * q['days'] for q in qs_3y[:4]) / days
+                
+    if shares_3y > 0 and shares_now > 0:
+        ratio_3y = shares_now / shares_3y
+        if ratio_3y >= 2.0 or ratio_3y <= 0.5:
+            m.calculation_warnings.append("SHARE_SERIES_DISCONTINUITY")
+            m.insufficient_history_fields.append("SHARE_SERIES_DISCONTINUITY")
+            m.revenue_per_share_cagr_3y = None
+            m.fcf_share_cagr_3y = None
+        else:
+            if m.ttm_fcf is not None and ttm_fcf_3y is not None:
+                fcf_share_now = m.ttm_fcf / shares_now
+                fcf_share_3y = ttm_fcf_3y / shares_3y
+                if fcf_share_3y > 0 and fcf_share_now > 0:
+                    m.fcf_share_cagr_3y = (fcf_share_now / fcf_share_3y) ** (1/3) - 1.0
+                elif fcf_share_3y <= 0 and fcf_share_now > 0:
+                    m.is_turnaround = True
+            else:
+                m.fcf_share_cagr_3y = None
+
+            if m.revenue_ttm and ttm_revenue_3y_ago and m.revenue_ttm > 0 and ttm_revenue_3y_ago > 0:
+                rps_now = m.revenue_ttm / shares_now
+                rps_3y = ttm_revenue_3y_ago / shares_3y
+                if rps_now > 0 and rps_3y > 0:
+                    m.revenue_per_share_cagr_3y = (rps_now / rps_3y) ** (1/3) - 1.0
+
+    ttm_gp_3y = calculate_ttm_flow(get_q('gross_profit'), offset_years=3)
+    if ttm_gp_3y is not None and ttm_gp_3y > 0 and m.gross_profit_ttm and m.gross_profit_ttm > 0:
+        m.gross_profit_cagr_3y = (m.gross_profit_ttm / ttm_gp_3y) ** (1/3) - 1.0
+    else:
+        m.gross_profit_cagr_3y = None
+
+    obs, stability = calculate_historical_annual_roic(annual)
+    m.roic_historical_observations = obs
+    m.roic_historical_stability = stability
+
+    # Overall Confidence
+    confidences = [m.revenue_data_confidence, m.dilution_data_confidence]
+    if m.solvency_branch == "EBITDA_POSITIVE":
+        confidences.append(m.debt_data_confidence)
+    else:
+        confidences.append(m.runway_data_confidence)
+        
+    if ConfidenceLevel.LOW in confidences:
+        m.data_confidence = ConfidenceLevel.LOW
+    elif ConfidenceLevel.MEDIUM in confidences:
+        m.data_confidence = ConfidenceLevel.MEDIUM
+    elif all(c == ConfidenceLevel.HIGH for c in confidences):
+        m.data_confidence = ConfidenceLevel.HIGH
+    else:
+        m.data_confidence = ConfidenceLevel.UNKNOWN
+
+
+    # --- Sector-Specific Metrics ---
+    
+    # Banks
+    m.provision_for_credit_losses_ttm, _, _ = calculate_strict_ttm(get_q('provision_for_credit_losses'))
+    m.loans_and_leases = get_latest_balance_sheet_val(get_q('loans_and_leases'))
+    m.noninterest_expense_ttm, _, _ = calculate_strict_ttm(get_q('noninterest_expense'))
+    m.noninterest_income_ttm, _, _ = calculate_strict_ttm(get_q('noninterest_income'))
+    m.interest_income_ttm, _, _ = calculate_strict_ttm(get_q('interest_and_dividend_income'))
+    
+    # Tangible Book Value Growth
+    def get_tbv(offset_years=0):
+        equity = get_latest_balance_sheet_val(get_q('stockholders_equity'), offset_years=offset_years)
+        if not equity: return None
+        goodwill = get_latest_balance_sheet_val(get_q('goodwill'), offset_years=offset_years) or 0.0
+        intangibles = get_latest_balance_sheet_val(get_q('intangible_assets'), offset_years=offset_years) or 0.0
+        return equity - goodwill - intangibles
+
+    tbv_0 = get_tbv(0)
+    tbv_1 = get_tbv(1)
+    
+    m.tbv_per_share_growth_yoy = None
+    if tbv_0 and tbv_1 and tbv_1 > 0 and m.diluted_shares_ttm and m.diluted_shares_ttm_prior:
+        tbv_ps_0 = tbv_0 / m.diluted_shares_ttm
+        tbv_ps_1 = tbv_1 / m.diluted_shares_ttm_prior
+        if tbv_ps_1 > 0:
+            m.tbv_per_share_growth_yoy = (tbv_ps_0 / tbv_ps_1) - 1.0
+
+    m.efficiency_ratio_ttm = None
+    if m.noninterest_expense_ttm is not None and m.noninterest_income_ttm is not None and m.interest_income_ttm is not None:
+        total_rev_bank = m.noninterest_income_ttm + m.interest_income_ttm
+        if total_rev_bank > 0:
+            m.efficiency_ratio_ttm = m.noninterest_expense_ttm / total_rev_bank
+            
+    m.provision_to_loans = None
+    if m.provision_for_credit_losses_ttm is not None and m.loans_and_leases and m.loans_and_leases > 0:
+        m.provision_to_loans = m.provision_for_credit_losses_ttm / m.loans_and_leases
+
+    # Insurance
+    m.incurred_claims_ttm, _, _ = calculate_strict_ttm(get_q('incurred_claims'))
+    m.premiums_earned_ttm, _, _ = calculate_strict_ttm(get_q('premiums_earned'))
+    
+    m.combined_ratio_ttm = None
+    if m.incurred_claims_ttm is not None and m.noninterest_expense_ttm is not None and m.premiums_earned_ttm and m.premiums_earned_ttm > 0:
+        m.combined_ratio_ttm = (m.incurred_claims_ttm + m.noninterest_expense_ttm) / m.premiums_earned_ttm
+
+
+    # Cyclical Normalization (Mining/Energy/Utilities)
+    op_inc_norm = calculate_multiyear_avg_flow(get_q('operating_income'), 5)
+    da_norm = calculate_multiyear_avg_flow(get_q('depreciation_and_amortization'), 5)
+    if op_inc_norm is not None and da_norm is not None:
+        m.normalized_ebitda = op_inc_norm + da_norm
+        
+    m.normalized_revenue = calculate_multiyear_avg_flow(get_q('revenues'), 5)
+    
+    cfo_norm = calculate_multiyear_avg_flow(get_q('operating_cash_flow'), 5)
+    capex_norm = calculate_multiyear_avg_flow(get_q('capex'), 5)
+    if cfo_norm is not None and capex_norm is not None:
+        m.normalized_fcf = cfo_norm - capex_norm
+
+    # Biotech
+    m.rnd_ttm, _, _ = calculate_strict_ttm(get_q('research_and_development'))
+    m.rnd_ttm_prior, _, _ = calculate_strict_ttm(get_q('research_and_development'), offset_years=1)
+    m.rnd_growth_ttm_yoy = None
+    if m.rnd_ttm and m.rnd_ttm_prior and m.rnd_ttm_prior > 0:
+        m.rnd_growth_ttm_yoy = (m.rnd_ttm / m.rnd_ttm_prior) - 1.0
+        
+    m.cash_from_financing_ttm, _, _ = calculate_strict_ttm(get_q('cash_from_financing'))
+    m.financing_cash_per_new_share = None
+    if m.cash_from_financing_ttm and m.cash_from_financing_ttm > 0:
+        if m.diluted_shares_ttm and m.diluted_shares_ttm_prior:
+            new_shares = m.diluted_shares_ttm - m.diluted_shares_ttm_prior
+            if new_shares > 0:
+                m.financing_cash_per_new_share = m.cash_from_financing_ttm / new_shares
+
+    return m
+

@@ -1,0 +1,278 @@
+{
+  "work_package_id": "WP-H1-01",
+  "hito": "H1",
+  "created_at_utc": "2026-10-17T18:07:14.996610+00:00",
+  "base_commit_federales": "9e6b96a49d6e24801a5816303c4351c2f05be930",
+  "source_commit_investment_os": "8477919",
+  "source_root": "c:\\Users\\angel\\Desktop\\merkel\\investment_os",
+  "dest_root": "c:\\Users\\angel\\Desktop\\merkel\\federales",
+  "total_copied_files": 31,
+  "all_matched": true,
+  "empty_init_files": [
+    {
+      "destination_relative_path": "src/stage1/__init__.py",
+      "size_bytes": 0,
+      "dest_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "destination_relative_path": "src/stage1/config/__init__.py",
+      "size_bytes": 0,
+      "dest_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "destination_relative_path": "src/stage1/providers/__init__.py",
+      "size_bytes": 0,
+      "dest_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "copied_files": [
+    {
+      "source_relative_path": "main.py",
+      "destination_relative_path": "src/stage1/main.py",
+      "source_sha256": "1beac3154a0ac7d9ec2314aa4d0e21140e5b3d190e0ff5d7f99617c44a9aab7a",
+      "dest_sha256": "1beac3154a0ac7d9ec2314aa4d0e21140e5b3d190e0ff5d7f99617c44a9aab7a",
+      "size_bytes": 12240,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "main.py",
+      "destination_relative_path": "scripts/run_stage1_pipeline.py",
+      "source_sha256": "1beac3154a0ac7d9ec2314aa4d0e21140e5b3d190e0ff5d7f99617c44a9aab7a",
+      "dest_sha256": "1beac3154a0ac7d9ec2314aa4d0e21140e5b3d190e0ff5d7f99617c44a9aab7a",
+      "size_bytes": 12240,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "scripts/run_historical_export.py",
+      "destination_relative_path": "scripts/run_historical_export.py",
+      "source_sha256": "75d7af5e0e862d8bde1e80e21b96f857b892c4fc20c11c1fc8b76c3375fd7378",
+      "dest_sha256": "75d7af5e0e862d8bde1e80e21b96f857b892c4fc20c11c1fc8b76c3375fd7378",
+      "size_bytes": 4645,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "config/settings.py",
+      "destination_relative_path": "src/stage1/config/settings.py",
+      "source_sha256": "415fc0866b63a975172bc95a57b43fbc2e78bb6c40b7b7aa0d14985931f13cc6",
+      "dest_sha256": "415fc0866b63a975172bc95a57b43fbc2e78bb6c40b7b7aa0d14985931f13cc6",
+      "size_bytes": 2451,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "config/strategies.py",
+      "destination_relative_path": "src/stage1/config/strategies.py",
+      "source_sha256": "4fb5a496b148fe9f42e7e50b1c1db1b1dddb471ea1359a198ee714e42b45c276",
+      "dest_sha256": "4fb5a496b148fe9f42e7e50b1c1db1b1dddb471ea1359a198ee714e42b45c276",
+      "size_bytes": 35897,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/candidate_loader.py",
+      "destination_relative_path": "src/stage1/candidate_loader.py",
+      "source_sha256": "ae16a7483608938e4e1a6d84c438d438503cf0f8a2c14362ecddf07dae2c25c7",
+      "dest_sha256": "ae16a7483608938e4e1a6d84c438d438503cf0f8a2c14362ecddf07dae2c25c7",
+      "size_bytes": 18953,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/enrichment.py",
+      "destination_relative_path": "src/stage1/enrichment.py",
+      "source_sha256": "9c022d01ea8a48db49fc93a2951ad48b20536411f427350baacf4e0f2fba7c89",
+      "dest_sha256": "9c022d01ea8a48db49fc93a2951ad48b20536411f427350baacf4e0f2fba7c89",
+      "size_bytes": 24194,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/fast_metrics.py",
+      "destination_relative_path": "src/stage1/fast_metrics.py",
+      "source_sha256": "c8a84f08895114d2133d0b5bb974de6351d5c4cd8cebca6e3329d107239eebbc",
+      "dest_sha256": "c8a84f08895114d2133d0b5bb974de6351d5c4cd8cebca6e3329d107239eebbc",
+      "size_bytes": 87665,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/fast_metrics_exporter.py",
+      "destination_relative_path": "src/stage1/fast_metrics_exporter.py",
+      "source_sha256": "ba0137ae92797ad944aa32333a99a36fe1825fe0a2d6a3ab0626be2ddfb6902c",
+      "dest_sha256": "ba0137ae92797ad944aa32333a99a36fe1825fe0a2d6a3ab0626be2ddfb6902c",
+      "size_bytes": 2467,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/filter_engine.py",
+      "destination_relative_path": "src/stage1/filter_engine.py",
+      "source_sha256": "628ad80a5d921dbd42fd115c11a316986c472dd524971999f45817d7d391c257",
+      "dest_sha256": "628ad80a5d921dbd42fd115c11a316986c472dd524971999f45817d7d391c257",
+      "size_bytes": 18890,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical_contracts.py",
+      "destination_relative_path": "src/stage1/historical_contracts.py",
+      "source_sha256": "4647d699f42605ee5429704faf051e3db468ef6aeb24d19e730503fc8f75fe93",
+      "dest_sha256": "4647d699f42605ee5429704faf051e3db468ef6aeb24d19e730503fc8f75fe93",
+      "size_bytes": 11119,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical_exporter.py",
+      "destination_relative_path": "src/stage1/historical_exporter.py",
+      "source_sha256": "928d9bad317c57bda259cb46d28f772ad18084e516627403dad7780b04992363",
+      "dest_sha256": "928d9bad317c57bda259cb46d28f772ad18084e516627403dad7780b04992363",
+      "size_bytes": 89521,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/metrics.py",
+      "destination_relative_path": "src/stage1/metrics.py",
+      "source_sha256": "3082f310f4b8a9c3b916ddd558c04fa03cb2ab6be4d3961a88ab4b17fc03f0d4",
+      "dest_sha256": "3082f310f4b8a9c3b916ddd558c04fa03cb2ab6be4d3961a88ab4b17fc03f0d4",
+      "size_bytes": 32945,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/models.py",
+      "destination_relative_path": "src/stage1/models.py",
+      "source_sha256": "7967e45aa4d4d041a6cf41cafac57cd178993171e0fcecef64c9c5ffc04697be",
+      "dest_sha256": "7967e45aa4d4d041a6cf41cafac57cd178993171e0fcecef64c9c5ffc04697be",
+      "size_bytes": 11170,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/screener.py",
+      "destination_relative_path": "src/stage1/screener.py",
+      "source_sha256": "e3b5515df4d4658cd4a924943dde068739a1136ec713af205a5a3bb57ec3df97",
+      "dest_sha256": "e3b5515df4d4658cd4a924943dde068739a1136ec713af205a5a3bb57ec3df97",
+      "size_bytes": 10090,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/screener_legacy.py",
+      "destination_relative_path": "src/stage1/screener_legacy.py",
+      "source_sha256": "2223f25ba6a88ff8f4b7ce9b9bee955750cd44d5f1cc33001b118547f9315120",
+      "dest_sha256": "2223f25ba6a88ff8f4b7ce9b9bee955750cd44d5f1cc33001b118547f9315120",
+      "size_bytes": 10764,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/security_master.py",
+      "destination_relative_path": "src/stage1/security_master.py",
+      "source_sha256": "c4dce816a9f80963636fe24ea737b938cdef80aa4c7b1f3cd3f08fde34277585",
+      "dest_sha256": "c4dce816a9f80963636fe24ea737b938cdef80aa4c7b1f3cd3f08fde34277585",
+      "size_bytes": 20128,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/validator.py",
+      "destination_relative_path": "src/stage1/validator.py",
+      "source_sha256": "87006e27dd77481ce0ac89122d683129bc79416ab4f7a5a1b4e73c6b14222d6a",
+      "dest_sha256": "87006e27dd77481ce0ac89122d683129bc79416ab4f7a5a1b4e73c6b14222d6a",
+      "size_bytes": 15710,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/__init__.py",
+      "destination_relative_path": "src/stage1/historical/__init__.py",
+      "source_sha256": "2a2c644700ce60e62aa05e371afe5a2ca2b4d92818173f5e696e42ca2853ae22",
+      "dest_sha256": "2a2c644700ce60e62aa05e371afe5a2ca2b4d92818173f5e696e42ca2853ae22",
+      "size_bytes": 1839,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/concept_catalog.py",
+      "destination_relative_path": "src/stage1/historical/concept_catalog.py",
+      "source_sha256": "b4e2755429acea57b7f29b7e391d3547f230f351c38298fbd553030e7e3999bc",
+      "dest_sha256": "b4e2755429acea57b7f29b7e391d3547f230f351c38298fbd553030e7e3999bc",
+      "size_bytes": 33882,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/derivations.py",
+      "destination_relative_path": "src/stage1/historical/derivations.py",
+      "source_sha256": "bb1e0acce16d2d2bbebb55857021c96ca1fa8c862111a86a01b0b1f77c5eb036",
+      "dest_sha256": "bb1e0acce16d2d2bbebb55857021c96ca1fa8c862111a86a01b0b1f77c5eb036",
+      "size_bytes": 18173,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/exporter.py",
+      "destination_relative_path": "src/stage1/historical/exporter.py",
+      "source_sha256": "3ee4f6716ddc9a8f998bdaf1579cb5fd3c881655f9a66749cc28fcc78506e6c9",
+      "dest_sha256": "3ee4f6716ddc9a8f998bdaf1579cb5fd3c881655f9a66749cc28fcc78506e6c9",
+      "size_bytes": 14238,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/extractor.py",
+      "destination_relative_path": "src/stage1/historical/extractor.py",
+      "source_sha256": "4ef43c7c831edb94420b5952ec6d66643566aca853e5587da38e64bf1060ceb8",
+      "dest_sha256": "4ef43c7c831edb94420b5952ec6d66643566aca853e5587da38e64bf1060ceb8",
+      "size_bytes": 20845,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/fcff_auditor.py",
+      "destination_relative_path": "src/stage1/historical/fcff_auditor.py",
+      "source_sha256": "c340782c6dad53f2bd2e98afbbce936986b7e5381648973026fb907514cfea8e",
+      "dest_sha256": "c340782c6dad53f2bd2e98afbbce936986b7e5381648973026fb907514cfea8e",
+      "size_bytes": 4087,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/models.py",
+      "destination_relative_path": "src/stage1/historical/models.py",
+      "source_sha256": "586df890c4fc0eab6d557d5e20f7fc16026175820c76fbdc400c894048021cba",
+      "dest_sha256": "586df890c4fc0eab6d557d5e20f7fc16026175820c76fbdc400c894048021cba",
+      "size_bytes": 10419,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/historical/period_analyzer.py",
+      "destination_relative_path": "src/stage1/historical/period_analyzer.py",
+      "source_sha256": "405aabdea6cfbfdb0593d384eab8a1eb14f1ba21631e5947702ad3e8de013d39",
+      "dest_sha256": "405aabdea6cfbfdb0593d384eab8a1eb14f1ba21631e5947702ad3e8de013d39",
+      "size_bytes": 2032,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/providers/edgar_provider.py",
+      "destination_relative_path": "src/stage1/providers/edgar_provider.py",
+      "source_sha256": "7e14a4185f3a44dcba6216e2a75e31439077c68bb5609a0d5c3a9943a056a235",
+      "dest_sha256": "7e14a4185f3a44dcba6216e2a75e31439077c68bb5609a0d5c3a9943a056a235",
+      "size_bytes": 40147,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/providers/macro_provider.py",
+      "destination_relative_path": "src/stage1/providers/macro_provider.py",
+      "source_sha256": "eca4ae7961ef3010837ba319b9435d6bd43307330d3ffbeb6bd2f4aef5517e0b",
+      "dest_sha256": "eca4ae7961ef3010837ba319b9435d6bd43307330d3ffbeb6bd2f4aef5517e0b",
+      "size_bytes": 2340,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/providers/yfinance_provider.py",
+      "destination_relative_path": "src/stage1/providers/yfinance_provider.py",
+      "source_sha256": "976a4522225a030c7c65f9975023b39aa8d8d042cf947c5bd991e7429d980f4a",
+      "dest_sha256": "976a4522225a030c7c65f9975023b39aa8d8d042cf947c5bd991e7429d980f4a",
+      "size_bytes": 15792,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/temporal/__init__.py",
+      "destination_relative_path": "src/stage1/temporal/__init__.py",
+      "source_sha256": "ab1b31c69d721e4283bcdd1a62bf6fc2f0021c5731a9bf8899aac8e13c533d59",
+      "dest_sha256": "ab1b31c69d721e4283bcdd1a62bf6fc2f0021c5731a9bf8899aac8e13c533d59",
+      "size_bytes": 204,
+      "exact_match": true
+    },
+    {
+      "source_relative_path": "src/temporal/temporal_policy.py",
+      "destination_relative_path": "src/stage1/temporal/temporal_policy.py",
+      "source_sha256": "99e049f15d8b19ccc45ff5040264ec2d189eeeccdcde2ec5b1c51779c7dd3e18",
+      "dest_sha256": "99e049f15d8b19ccc45ff5040264ec2d189eeeccdcde2ec5b1c51779c7dd3e18",
+      "size_bytes": 7596,
+      "exact_match": true
+    }
+  ]
+}
