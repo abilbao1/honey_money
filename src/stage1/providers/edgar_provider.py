@@ -42,6 +42,10 @@ class EdgarProvider:
 
         # Custom overrides (fix edgartools blending point-in-time and weighted averages)
         custom_mappings = {
+            'stock_split_ratio': [
+                'stockholdersequitynotestocksplitconversionratio1',
+                'stockholdersequitynotestocksplitconversionratio',
+            ],
             'shares_outstanding_point_in_time': [
                 'commonstocksharesoutstanding', 
                 'numberofsharesoutstanding', 
@@ -551,9 +555,20 @@ class EdgarProvider:
 
         resolved_periods: List[dict] = []
         for p_key, cand_list in facts_by_period.items():
-            # Sort candidate facts for this period: latest filed first, then accession
-            cand_list.sort(key=lambda x: (x.get('filed') or '', x.get('accession_number') or ''), reverse=True)
+            # Sort candidate facts for this period: latest filed first, 10-K/A amendment priority on tie, then accession
+            cand_list.sort(key=lambda x: (x.get('filed') or '', 1 if '/A' in str(x.get('form') or '').upper() else 0, x.get('accession_number') or ''), reverse=True)
             winner = cand_list[0].copy()
+            winner['earliest_val'] = cand_list[-1]['val']
+            winner['earliest_filed'] = cand_list[-1].get('filed', '')
+            winner['filing_history'] = [
+                {
+                    'val': c['val'],
+                    'filed': c.get('filed', ''),
+                    'form': c.get('form', ''),
+                    'accession_number': c.get('accession_number', '')
+                }
+                for c in cand_list
+            ]
 
             if len(cand_list) > 1:
                 has_different_values = any(c['val'] != winner['val'] for c in cand_list[1:])
@@ -770,6 +785,39 @@ class EdgarProvider:
         q_data.sort(key=lambda x: x['end'], reverse=True)
         return q_data
 
+    def _extract_split_facts(self, fact_node: dict, source_tag: str, data_cutoff: Optional[str] = None) -> List[dict]:
+        """
+        Extracts raw split ratio facts across all unit buckets (pure, shares, etc.).
+        Filters out any fact filed after data_cutoff.
+        """
+        if not fact_node or 'units' not in fact_node:
+            return []
+        norm_cutoff = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else data_cutoff
+        split_facts = []
+        for unit_name, units in fact_node['units'].items():
+            for u in units:
+                filed = u.get('filed', '')
+                if norm_cutoff and filed and filed[:10] > norm_cutoff:
+                    continue
+                val = u.get('val')
+                if val is None:
+                    continue
+                split_facts.append({
+                    'source_tag': source_tag,
+                    'start': u.get('start'),
+                    'end': u.get('end'),
+                    'val': val,
+                    'unit': unit_name,
+                    'fy': u.get('fy'),
+                    'fp': u.get('fp'),
+                    'form': u.get('form'),
+                    'filed': filed,
+                    'frame': u.get('frame'),
+                    'accession_number': u.get('accn'),
+                })
+        split_facts.sort(key=lambda x: (str(x.get('end') or ''), str(x.get('filed') or '')))
+        return split_facts
+
     def process_company_facts_bulk(
         self,
         universe: List[dict],
@@ -779,7 +827,7 @@ class EdgarProvider:
     ) -> Dict[str, Dict[str, Any]]:
         """
         Reads companyfacts.zip and extracts financial statements for all CIKs in the universe.
-        Returns a dict: { ticker: { "annual": {...}, "quarterly": {...} } }
+        Returns a dict: { ticker: { "annual": {...}, "quarterly": {...}, "split_facts": [...], "split_events": [...] } }
         """
         self.download_companyfacts_zip()
         
@@ -805,46 +853,107 @@ class EdgarProvider:
                             
                         mapped = {
                             "annual": {},
-                            "quarterly": {}
+                            "quarterly": {},
+                            "split_facts": [],
+                            "split_events": [],
                         }
                         
-                        us_gaap = data.get('facts', {}).get('us-gaap', {})
-                        for tag, node in us_gaap.items():
-                            concept = self.tag_to_concept.get(tag.lower())
-                            if concept:
-                                if concepts is not None and concept not in concepts:
-                                    continue
-                                annual = self._extract_annual_fact(
-                                    node,
-                                    source_tag=tag,
-                                    concept=concept,
-                                    data_cutoff=data_cutoff,
-                                    limit_years=requested_years,
+                        all_split_facts = []
+                        taxonomy_names = ('us-gaap', 'dei')
+                        for tax_name in taxonomy_names:
+                            tax_node = data.get('facts', {}).get(tax_name, {})
+                            for tag, node in tax_node.items():
+                                tag_lower = tag.lower()
+                                if tag_lower in (
+                                    'stockholdersequitynotestocksplitconversionratio1',
+                                    'stockholdersequitynotestocksplitconversionratio',
+                                ):
+                                    split_f = self._extract_split_facts(node, source_tag=tag, data_cutoff=data_cutoff)
+                                    all_split_facts.extend(split_f)
+
+                                concept = self.tag_to_concept.get(tag_lower)
+                                if concept:
+                                    if concepts is not None and concept not in concepts:
+                                        continue
+                                    annual = self._extract_annual_fact(
+                                        node,
+                                        source_tag=tag,
+                                        concept=concept,
+                                        data_cutoff=data_cutoff,
+                                        limit_years=requested_years,
+                                    )
+                                    if annual:
+                                        if concept not in mapped["annual"]:
+                                            mapped["annual"][concept] = []
+                                        mapped["annual"][concept].extend(annual)
+                                        if tag_lower not in mapped["annual"]:
+                                            mapped["annual"][tag_lower] = []
+                                        mapped["annual"][tag_lower].extend(annual)
+                                    
+                                    quarterly = self._extract_quarterly_fact(
+                                        node,
+                                        source_tag=tag,
+                                        concept=concept,
+                                        data_cutoff=data_cutoff
+                                    )
+                                    if quarterly:
+                                        if concept not in mapped["quarterly"]:
+                                            mapped["quarterly"][concept] = []
+                                        mapped["quarterly"][concept].extend(quarterly)
+                                        if tag_lower not in mapped["quarterly"]:
+                                            mapped["quarterly"][tag_lower] = []
+                                        mapped["quarterly"][tag_lower].extend(quarterly)
+
+                        mapped["split_facts"] = all_split_facts
+                        if all_split_facts:
+                            mapped["annual"]["stock_split_ratio"] = all_split_facts
+                            mapped["quarterly"]["stock_split_ratio"] = all_split_facts
+
+                        from src.stage1.split_normalizer import discover_split_events, normalize_share_facts
+                        all_shares_for_discovery = []
+                        for share_concept in (
+                            'shares_diluted_weighted_avg',
+                            'shares_basic_weighted_avg',
+                            'shares_outstanding_point_in_time',
+                        ):
+                            all_shares_for_discovery.extend(mapped["annual"].get(share_concept, []))
+                            all_shares_for_discovery.extend(mapped["quarterly"].get(share_concept, []))
+
+                        split_events = discover_split_events(
+                            all_split_facts,
+                            share_facts=all_shares_for_discovery,
+                            data_cutoff=data_cutoff or "",
+                        )
+                        mapped["split_events"] = split_events
+
+                        share_concept_bases = {
+                            'shares_diluted_weighted_avg': 'DILUTED_WEIGHTED_AVG',
+                            'weightedaveragenumberofdilutedsharesoutstanding': 'DILUTED_WEIGHTED_AVG',
+                            'weightedaveragenumberofsharesoutstandingdiluted': 'DILUTED_WEIGHTED_AVG',
+                            'shares_basic_weighted_avg': 'BASIC_WEIGHTED_AVG',
+                            'weightedaveragenumberofsharesoutstandingbasic': 'BASIC_WEIGHTED_AVG',
+                            'weightedaveragenumberofsharesoutstanding': 'BASIC_WEIGHTED_AVG',
+                            'shares_outstanding_point_in_time': 'POINT_IN_TIME_OUTSTANDING',
+                            'commonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+                            'entitycommonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+                            'numberofsharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+                        }
+                        for sc_name, sc_basis in share_concept_bases.items():
+                            if sc_name in mapped["annual"]:
+                                normalize_share_facts(
+                                    mapped["annual"][sc_name],
+                                    split_events,
+                                    share_basis=sc_basis,
+                                    data_cutoff=data_cutoff or "",
                                 )
-                                if annual:
-                                    if concept not in mapped["annual"]:
-                                        mapped["annual"][concept] = []
-                                    mapped["annual"][concept].extend(annual)
-                                    tag_lower = tag.lower()
-                                    if tag_lower not in mapped["annual"]:
-                                        mapped["annual"][tag_lower] = []
-                                    mapped["annual"][tag_lower].extend(annual)
-                                
-                                quarterly = self._extract_quarterly_fact(
-                                    node,
-                                    source_tag=tag,
-                                    concept=concept,
-                                    data_cutoff=data_cutoff
+                            if sc_name in mapped["quarterly"]:
+                                normalize_share_facts(
+                                    mapped["quarterly"][sc_name],
+                                    split_events,
+                                    share_basis=sc_basis,
+                                    data_cutoff=data_cutoff or "",
                                 )
-                                if quarterly:
-                                    if concept not in mapped["quarterly"]:
-                                        mapped["quarterly"][concept] = []
-                                    mapped["quarterly"][concept].extend(quarterly)
-                                    tag_lower = tag.lower()
-                                    if tag_lower not in mapped["quarterly"]:
-                                        mapped["quarterly"][tag_lower] = []
-                                    mapped["quarterly"][tag_lower].extend(quarterly)
-                                
+
                         for sym in symbols:
                             results[sym] = mapped
                     except Exception as e:

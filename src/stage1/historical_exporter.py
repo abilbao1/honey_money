@@ -760,6 +760,36 @@ class HistoricalExporter:
                 if matched_fy is not None and matched_fy in target_fys:
                     candidates_by_metric_fy[metric_name][matched_fy].append(f)
 
+        # Discover corporate stock split events (WP-H2C / DEC-20261017-036)
+        from src.stage1.split_normalizer import discover_split_events, normalize_share_facts, get_split_audit_metadata
+        split_facts_pool = []
+        if "split_facts" in sec_raw_facts:
+            split_facts_pool.extend(sec_raw_facts["split_facts"])
+        if "stock_split_ratio" in annual_bucket:
+            split_facts_pool.extend(annual_bucket["stock_split_ratio"])
+        if "quarterly" in sec_raw_facts and "stock_split_ratio" in sec_raw_facts["quarterly"]:
+            split_facts_pool.extend(sec_raw_facts["quarterly"]["stock_split_ratio"])
+
+        all_shares_for_split_discovery = []
+        for fy_candidates in candidates_by_metric_fy.get("diluted_shares", {}).values():
+            all_shares_for_split_discovery.extend(fy_candidates)
+
+        split_events = discover_split_events(
+            split_facts_pool,
+            share_facts=all_shares_for_split_discovery,
+            data_cutoff=norm_cutoff,
+        )
+
+        # Normalize diluted_shares candidates across all fiscal years
+        for fy_cands in candidates_by_metric_fy.get("diluted_shares", {}).values():
+            if fy_cands:
+                normalize_share_facts(
+                    fy_cands,
+                    split_events,
+                    share_basis="DILUTED_WEIGHTED_AVG",
+                    data_cutoff=norm_cutoff,
+                )
+
         annual_periods: List[HistoricalAnnualPeriod] = []
         audit_candidates_dict: Dict[str, Dict[str, List[CandidateObservation]]] = {}
         amendments_count = 0
@@ -849,7 +879,7 @@ class HistoricalExporter:
                     winner_form = best_cand.get("form") or "10-K"
                     winner_filed = best_cand.get("filed") or ""
                     winner_accn = best_cand.get("accession_number") or ""
-                    winner_val = float(best_cand["val"])
+                    winner_val = float(best_cand.get("shares_adjusted", best_cand["val"])) if metric_name == "diluted_shares" else float(best_cand["val"])
                     winner_unit = best_cand.get("unit") or "USD"
                     winner_frame = best_cand.get("frame")
 
@@ -858,6 +888,13 @@ class HistoricalExporter:
                         restatement_status = "RESTATED_10KA"
                         restatements_count += 1
                         audit_findings.append(f"{ticker} FY{fy} {metric_name}: restated via 10-K/A ({winner_accn}).")
+
+                    split_meta = get_split_audit_metadata(best_cand, share_basis="DILUTED_WEIGHTED_AVG") if metric_name == "diluted_shares" else None
+                    if split_meta and split_meta.get("split_adjustment_factor", 1.0) != 1.0:
+                        audit_findings.append(
+                            f"{ticker} FY{fy} diluted_shares: split normalized by factor {split_meta['split_adjustment_factor']:.4f} "
+                            f"({split_meta['shares_raw']} -> {split_meta['shares_adjusted']})."
+                        )
 
                     if metric_name == "capex" and winner_tag in ["paymentstoexploreanddevelopoilandgasproperties", "additionstooilandgasproperties"]:
                         audit_findings.append(f"{ticker} FY{fy} capex: Selected extractive oil & gas concept '{winner_tag}' (rank {best_rank}). Discarded inorganic property acquisitions.")
@@ -905,6 +942,7 @@ class HistoricalExporter:
                         interest_measure=int_measure,
                         methodology_status=meth_status,
                         limitation=int_limit,
+                        split_normalization=split_meta,
                     )
 
                     if not period_end and best_cand.get("end"):

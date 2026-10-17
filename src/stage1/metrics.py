@@ -91,23 +91,33 @@ def build_discrete_quarters(facts: List[dict], is_average: bool = False) -> List
     """
     if not facts: return []
     
-    clean_facts = []
+    # Deduplicate facts for identical (start, end) periods by selecting the latest filed observation (with /A preference)
+    by_period: Dict[Tuple[Any, Any], List[dict]] = {}
     for f in facts:
         if not f.get('start') or not f.get('end'): continue
         start = parse_date(f['start'])
         end = parse_date(f['end'])
         days = (end - start).days
         if days <= 0: continue
-        clean_facts.append({
+        val = f.get('shares_adjusted', f['val'])
+        pkey = (start, end)
+        cand_dict = {
             'start': start,
             'end': end,
             'days': days,
-            'val': f['val'],
+            'val': val,
             'unit': f.get('unit'),
             'fy': f.get('fy'),
             'source_tag': f.get('source_tag'),
-            'filed': f.get('filed', '')
-        })
+            'filed': f.get('filed', ''),
+            'form': f.get('form', ''),
+        }
+        by_period.setdefault(pkey, []).append(cand_dict)
+
+    clean_facts = []
+    for pkey, cand_list in by_period.items():
+        cand_list.sort(key=lambda x: (str(x.get('filed') or ''), 1 if '/A' in str(x.get('form') or '').upper() else 0), reverse=True)
+        clean_facts.append(cand_list[0])
         
     by_end = {}
     for f in clean_facts:
@@ -145,13 +155,14 @@ def build_discrete_quarters(facts: List[dict], is_average: bool = False) -> List
             if cand_end >= ytd_current['end']: continue
             
             # Look for a period that shares the same start date
-            for p in by_end[cand_end]:
-                if abs((p['start'] - ytd_current['start']).days) <= 5:
-                    days_diff = ytd_current['days'] - p['days']
-                    if 80 <= days_diff <= 105:
-                        prior_ytd = p
-                        break
-            if prior_ytd: break
+            candidates_for_prior = [
+                p for p in by_end[cand_end]
+                if abs((p['start'] - ytd_current['start']).days) <= 5 and 80 <= (ytd_current['days'] - p['days']) <= 105
+            ]
+            if candidates_for_prior:
+                candidates_for_prior.sort(key=lambda x: (str(x.get('filed') or ''), 1 if '/A' in str(x.get('form') or '').upper() else 0), reverse=True)
+                prior_ytd = candidates_for_prior[0]
+                break
                 
         if prior_ytd:
             days_diff = ytd_current['days'] - prior_ytd['days']
@@ -420,6 +431,43 @@ def calculate_edgar_metrics(
     annual = sec_data.get('annual', {})
     quarterly = sec_data.get('quarterly', {})
     
+    # Discover split events and normalize share series (WP-H2C / DEC-20261017-036)
+    from src.stage1.split_normalizer import discover_split_events, normalize_share_facts
+    split_facts = sec_data.get('split_facts', [])
+    if not split_facts:
+        split_facts = annual.get('stock_split_ratio', []) + quarterly.get('stock_split_ratio', [])
+    
+    all_shares_for_split_discovery = []
+    for share_concept in (
+        'shares_diluted_weighted_avg',
+        'shares_basic_weighted_avg',
+        'shares_outstanding_point_in_time',
+        'shares_outstanding',
+    ):
+        all_shares_for_split_discovery.extend(quarterly.get(share_concept, []))
+        all_shares_for_split_discovery.extend(annual.get(share_concept, []))
+
+    split_events = sec_data.get('split_events')
+    if split_events is None:
+        split_events = discover_split_events(
+            split_facts,
+            share_facts=all_shares_for_split_discovery,
+            data_cutoff=data_cutoff or "",
+        )
+
+    # Normalize share facts (idempotently)
+    for c_name in ('shares_diluted_weighted_avg', 'shares_basic_weighted_avg'):
+        if c_name in quarterly:
+            normalize_share_facts(quarterly[c_name], split_events, share_basis='DILUTED_WEIGHTED_AVG' if 'diluted' in c_name else 'BASIC_WEIGHTED_AVG', data_cutoff=data_cutoff or "")
+        if c_name in annual:
+            normalize_share_facts(annual[c_name], split_events, share_basis='DILUTED_WEIGHTED_AVG' if 'diluted' in c_name else 'BASIC_WEIGHTED_AVG', data_cutoff=data_cutoff or "")
+
+    for c_name in ('shares_outstanding_point_in_time', 'shares_outstanding'):
+        if c_name in quarterly:
+            normalize_share_facts(quarterly[c_name], split_events, share_basis='POINT_IN_TIME_OUTSTANDING', data_cutoff=data_cutoff or "")
+        if c_name in annual:
+            normalize_share_facts(annual[c_name], split_events, share_basis='POINT_IN_TIME_OUTSTANDING', data_cutoff=data_cutoff or "")
+
     def get_q(concept): return quarterly.get(concept, [])
     def get_a(concept): return annual.get(concept, [])
     
@@ -439,15 +487,25 @@ def calculate_edgar_metrics(
     m.operating_income_latest_annual_status = op_res["latest_annual_status"]
     
     # 1. Capitalization (Market Cap)
-    shares_facts = get_q('shares_outstanding_point_in_time') or get_q('shares_outstanding')
-    if not shares_facts:
-        shares_facts = get_a('shares_outstanding_point_in_time') or get_a('shares_outstanding')
-        
-    if shares_facts:
-        # Get the latest ending date
-        shares_facts.sort(key=lambda x: x['end'], reverse=True)
-        latest_shares = shares_facts[0]
-        m.shares_outstanding_point_in_time = latest_shares['val']
+    # Combine point-in-time share facts across quarterly and annual, filter by data_cutoff,
+    # and sort by (end, filed) descending to guarantee freshness (e.g. 2026 dei:EntityCommonStockSharesOutstanding
+    # over stale 2012 us-gaap:CommonStockSharesOutstanding).
+    norm_cutoff = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else ""
+    candidate_point_in_time_facts = []
+    for f in get_q('shares_outstanding_point_in_time') + get_q('shares_outstanding') + get_a('shares_outstanding_point_in_time') + get_a('shares_outstanding'):
+        f_filed = str(f.get('filed') or '')[:10]
+        if norm_cutoff and f_filed and f_filed > norm_cutoff:
+            continue
+        if f.get('val') is not None and f.get('end'):
+            candidate_point_in_time_facts.append(f)
+
+    if candidate_point_in_time_facts:
+        candidate_point_in_time_facts.sort(
+            key=lambda x: (str(x.get('end') or '')[:10], str(x.get('filed') or '')[:10]),
+            reverse=True
+        )
+        latest_shares = candidate_point_in_time_facts[0]
+        m.shares_outstanding_point_in_time = float(latest_shares.get('shares_adjusted', latest_shares['val']))
         m.shares_outstanding_source_tag = latest_shares.get('source_tag', '')
         m.shares_outstanding_date = latest_shares['end']
         
