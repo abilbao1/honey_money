@@ -185,17 +185,17 @@ class FilingObservationLineageResult(BaseModel):
 
 class UpstreamSecurityMaster:
     """
-    Authoritative Security Master for investment_os.
+    Authoritative Security Master.
     Dynamically loads and cryptographically validates the SEC official Security Master snapshot.
     Ensures that any extraction or export validates legal identity (ticker <-> CIK)
     before touching companyfacts or generating historical contracts.
     """
     _DEFAULT_SNAPSHOT_PATH = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
         "data", "security_master", "sec_security_master_snapshot_v1.json"
     )
     _FIXTURE_PATH = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
         "tests", "fixtures", "security_master", "security_master_fixture.json"
     )
 
@@ -295,7 +295,7 @@ class UpstreamSecurityMaster:
         else:
             self.loaded_environment = "PRODUCTION"
             self.is_test_fixture = False
-            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             req_path = os.path.join(base_dir, "data", "manifests", "security_master_requirement.json")
             if os.path.exists(req_path):
                 with open(req_path, "r", encoding="utf-8") as rf:

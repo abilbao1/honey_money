@@ -1,5 +1,5 @@
 from typing import Dict, List, Optional, Tuple, Any
-from src.historical.models import (
+from src.stage1.historical.models import (
     HistoricalObservation, DerivedMetricResult, DerivationStatus, ObservationConfidence
 )
 

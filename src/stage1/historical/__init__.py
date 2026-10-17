@@ -1,4 +1,4 @@
-from src.historical.models import (
+from src.stage1.historical.models import (
     HistoricalFinancialSeriesContract,
     HistoricalSeriesAudit,
     HistoricalObservation,
@@ -15,7 +15,7 @@ from src.historical.models import (
     DerivationStatus,
     CoverageStatus,
 )
-from src.historical.concept_catalog import (
+from src.stage1.historical.concept_catalog import (
     CATALOG,
     ConceptDefinition,
     TagDefinition,
@@ -24,14 +24,14 @@ from src.historical.concept_catalog import (
     get_all_tags_set,
     find_concepts_for_tag,
 )
-from src.historical.period_analyzer import (
+from src.stage1.historical.period_analyzer import (
     classify_period_quality,
     compute_period_length_days,
 )
-from src.historical.extractor import HistoricalSeriesExtractor
-from src.historical.derivations import derive_annual_metrics
-from src.historical.fcff_auditor import audit_cash_flow_components
-from src.historical.exporter import (
+from src.stage1.historical.extractor import HistoricalSeriesExtractor
+from src.stage1.historical.derivations import derive_annual_metrics
+from src.stage1.historical.fcff_auditor import audit_cash_flow_components
+from src.stage1.historical.exporter import (
     HistoricalSeriesExporter,
     compute_content_hash,
     verify_contract_hash

@@ -23,13 +23,10 @@ from typing import Dict, Any, List, Optional, Tuple
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-# Ensure federales and investment_os are on path
+# Ensure federales is on path
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
-
-for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
 from src.engine.contracts.fast_scoring import FastScoringPolicyV2, ComponentStatusEnum
 from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
@@ -236,7 +233,7 @@ def validate_preconditions(
     meta["runtime_bundle_hash"] = runtime_bundle_hash
 
     # Precondition 9: Zero live network/EDGAR calls (verify companyfacts.zip is local)
-    facts_zip = os.path.join(INVESTMENT_OS_DIR, "data", "sec_edgar", "companyfacts.zip")
+    facts_zip = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip")
     if not os.path.exists(facts_zip):
         errors.append(f"PRECONDITION_9_FAILED: Local companyfacts.zip missing at {facts_zip}")
     meta["companyfacts_zip"] = facts_zip
@@ -827,7 +824,7 @@ def main():
     parser.add_argument(
         "--parquet",
         type=str,
-        default=os.path.join(INVESTMENT_OS_DIR, "outputs", "candidates_enriched_mid-large.parquet"),
+        default=os.path.join(FEDERALES_DIR, "outputs", "candidates_enriched_mid-large.parquet"),
         help="Path to preliminary enriched candidates parquet file.",
     )
     parser.add_argument(

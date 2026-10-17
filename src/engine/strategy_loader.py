@@ -10,17 +10,12 @@ import os
 import sys
 import json
 import hashlib
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional, Union, Tuple
 
-# Support imports across workspaces
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "investment_os"))
-if INVESTMENT_OS_DIR not in sys.path:
-    sys.path.insert(0, INVESTMENT_OS_DIR)
-
-from src.models import (
+from src.stage1.models import (
     AtomicRule, LogicalGroup, GroupType, RuleOperator, EvaluationStatus
 )
-from config.strategies import StrategyConfig
+from src.stage1.config.strategies import StrategyConfig
 
 
 SUPPORTED_SCHEMA_VERSIONS = {"1.0.0", "1.2.0", "2.0.0"}

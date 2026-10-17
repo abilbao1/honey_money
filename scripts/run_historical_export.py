@@ -2,12 +2,14 @@ import os
 import sys
 import argparse
 
-# Ensure investment_os root is in path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Ensure federales root is in path
+FEDERALES_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
-from src.providers.edgar_provider import EdgarProvider
-from src.historical_exporter import HistoricalExporter
-from src.security_master import UpstreamSecurityMaster
+from src.stage1.providers.edgar_provider import EdgarProvider
+from src.stage1.historical_exporter import HistoricalExporter
+from src.stage1.security_master import UpstreamSecurityMaster
 
 # Verified canonical universe
 VERIFIED_UNIVERSE = [

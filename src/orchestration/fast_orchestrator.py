@@ -371,7 +371,7 @@ def _parse_args():
         "--parquet", "-p",
         required=False,
         default="",
-        help="Path to enriched Parquet file. Defaults to investment_os outputs for the given strategy."
+        help="Path to enriched Parquet file. Defaults to outputs for the given strategy."
     )
     parser.add_argument(
         "--output", "-o",
@@ -405,10 +405,10 @@ if __name__ == "__main__":
     args = _parse_args()
 
     # Resolve paths
-    _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
+    _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
     _STRATEGY_PARQUET_MAP = {
-        "MID_LARGE": os.path.join(_REPO_ROOT, "investment_os", "outputs", "candidates_enriched_mid-large.parquet"),
-        "SMALL": os.path.join(_REPO_ROOT, "investment_os", "outputs", "candidates_enriched_small.parquet"),
+        "MID_LARGE": os.path.join(_REPO_ROOT, "outputs", "candidates_enriched_mid-large.parquet"),
+        "SMALL": os.path.join(_REPO_ROOT, "outputs", "candidates_enriched_small.parquet"),
     }
 
     parquet_file = args.parquet or _STRATEGY_PARQUET_MAP.get(args.strategy, "")

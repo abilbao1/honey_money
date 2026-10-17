@@ -25,21 +25,18 @@ from typing import Dict, Any, List, Optional, Tuple, Union
 
 logger = logging.getLogger(__name__)
 
-# Ensure federales and investment_os are on path
+# Ensure federales is on path
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-INVESTMENT_OS_DIR = os.path.abspath(os.path.join(FEDERALES_DIR, "..", "investment_os"))
-
-for p in [FEDERALES_DIR, INVESTMENT_OS_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
 
 from src.engine.contracts.fast_scoring import FastScoringPolicyV2
 from src.engine.loaders.fast_scoring_loader import FastScoringEntityInput
 from src.engine.contracts.historical_consumption import HistoricalFinancialSeriesInput
 from src.engine.identity_gate import EntityIdentityGate
-from src.historical_exporter import HistoricalExporter
-from src.fast_metrics import calculate_fast_metrics
-from src.providers.edgar_provider import EdgarProvider
+from src.stage1.historical_exporter import HistoricalExporter
+from src.stage1.fast_metrics import calculate_fast_metrics
+from src.stage1.providers.edgar_provider import EdgarProvider
 from src.engine.scoring.fast_distress_gate import FastDistressGate
 from src.engine.scoring.fast_applicability_gate import FastApplicabilityGate
 from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
@@ -282,7 +279,7 @@ class PreliminaryParquetToFastInputAdapter:
             self.companyfacts_zip_path = companyfacts_zip_path
         else:
             self.companyfacts_zip_path = os.path.join(
-                INVESTMENT_OS_DIR, "data", "sec_edgar", "companyfacts.zip"
+                FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip"
             )
 
         self.staging_dir = staging_dir or os.path.join(FEDERALES_DIR, "data", "staging", "scoring_inputs")
@@ -386,7 +383,7 @@ class PreliminaryParquetToFastInputAdapter:
                         with z.open(target_fname) as f:
                             raw_data = json.load(f)
             if raw_data is None:
-                facts_dir = os.path.join(INVESTMENT_OS_DIR, "data", "sec_edgar", "companyfacts")
+                facts_dir = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts")
                 json_path = os.path.join(facts_dir, target_fname)
                 if os.path.exists(json_path):
                     with open(json_path, "r", encoding="utf-8") as f:

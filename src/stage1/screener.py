@@ -1,7 +1,7 @@
 import logging
 from typing import List, Tuple
-from src.models import MetricsTTM, ScreeningResult, StrategyType, Candidate, GateStatus, ConfidenceLevel
-from config.settings import settings
+from src.stage1.models import MetricsTTM, ScreeningResult, StrategyType, Candidate, GateStatus, ConfidenceLevel
+from src.stage1.config.settings import settings
 
 logger = logging.getLogger(__name__)
 

@@ -6,7 +6,7 @@ import dataclasses
 from typing import List, Dict, Any, Optional
 import pyarrow as pa
 import pyarrow.parquet as pq
-from src.models import ScreeningResult, StrategyType
+from src.stage1.models import ScreeningResult, StrategyType
 
 logger = logging.getLogger(__name__)
 

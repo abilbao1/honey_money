@@ -4,7 +4,7 @@ import hashlib
 from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional, Tuple
 
-from src.historical_contracts import (
+from src.stage1.historical_contracts import (
     FactObservationRef,
     CandidateObservation,
     MetricObservation,

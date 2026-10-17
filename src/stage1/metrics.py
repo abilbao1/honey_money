@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from typing import Optional, Dict, Any, List, Tuple
 from datetime import datetime
 
-from config.settings import settings
+from src.stage1.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
-from src.models import MetricsTTM, EvaluationStatus, GateStatus, ConfidenceLevel
+from src.stage1.models import MetricsTTM, EvaluationStatus, GateStatus, ConfidenceLevel
 
 def parse_date(d_str: str) -> datetime:
     return datetime.strptime(d_str, "%Y-%m-%d")
@@ -214,7 +214,7 @@ def calculate_strict_ttm(facts: List[dict], is_average: bool = False, offset_yea
     Returns (ttm_value, quarter_count, status).
     Requires exactly 4 discrete quarters in the requested window.
     """
-    from src.models import GateStatus, ConfidenceLevel
+    from src.stage1.models import GateStatus, ConfidenceLevel
     
     qs = build_discrete_quarters(facts, is_average=is_average)
     if not qs:
@@ -284,7 +284,7 @@ def calculate_historical_annual_roic(ann: Dict[str, List[dict]]) -> Tuple[List[T
     return obs, stability
 
 def calculate_edgar_metrics(ticker: str, sec_data: Dict[str, Any], market_data: Dict[str, Any], wacc_override: Optional[float] = None) -> MetricsTTM:
-    from src.models import MetricsTTM, GateStatus, ConfidenceLevel, EvaluationStatus
+    from src.stage1.models import MetricsTTM, GateStatus, ConfidenceLevel, EvaluationStatus
     annual = sec_data.get('annual', {})
     quarterly = sec_data.get('quarterly', {})
     

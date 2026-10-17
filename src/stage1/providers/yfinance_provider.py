@@ -2,7 +2,8 @@ import logging
 import yfinance as yf
 import pandas as pd
 import warnings
-from typing import List, Dict, Any
+from pathlib import Path
+from typing import List, Dict, Any, Optional
 
 
 warnings.filterwarnings('ignore', category=RuntimeWarning)
@@ -32,9 +33,10 @@ class YFinanceProvider:
         if cutoff_date:
             import os
             import pyarrow.parquet as pq
+            repo_root = str(Path(__file__).resolve().parents[3])
             possible_paths = [
-                os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "market_data", f"preliminary_market_data_snapshot_{cutoff_date}.parquet"),
-                os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "..", "federales", f"preliminary_market_data_snapshot_{cutoff_date}.parquet"),
+                os.path.join(repo_root, "data", "market_data", f"preliminary_market_data_snapshot_{cutoff_date}.parquet"),
+                os.path.join(repo_root, f"preliminary_market_data_snapshot_{cutoff_date}.parquet"),
             ]
             for p in possible_paths:
                 if os.path.exists(p):

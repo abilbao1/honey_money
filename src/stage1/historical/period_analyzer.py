@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, Tuple
-from src.historical.models import PeriodQuality
+from src.stage1.historical.models import PeriodQuality
 
 def parse_date(d_str: str) -> Optional[datetime]:
     if not d_str:

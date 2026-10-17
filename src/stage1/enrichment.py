@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 import pandas as pd
-from src.models import ScreeningResult, GateStatus, ConfidenceLevel
-from src.metrics import calculate_strict_ttm, build_discrete_quarters, parse_date, get_latest_balance_sheet_val
+from src.stage1.models import ScreeningResult, GateStatus, ConfidenceLevel
+from src.stage1.metrics import calculate_strict_ttm, build_discrete_quarters, parse_date, get_latest_balance_sheet_val
 
 @dataclass
 class EnrichedCandidate:
@@ -531,7 +531,7 @@ def enrich_candidate(
     e.quantitative_baseline = qb
     
     # Run validation
-    from src.validator import validate_record
+    from src.stage1.validator import validate_record
     import dataclasses
     
     # Pre-calculate valuation coverage

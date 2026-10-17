@@ -5,14 +5,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 
-from src.historical.models import (
+from src.stage1.historical.models import (
     HistoricalFinancialSeriesContract, HistoricalSeriesAudit,
     FiscalYearData, CoverageStatus, MetricAvailabilityState
 )
-from src.historical.extractor import HistoricalSeriesExtractor
-from src.historical.derivations import derive_annual_metrics
-from src.historical.fcff_auditor import audit_cash_flow_components
-from src.historical.concept_catalog import CATALOG
+from src.stage1.historical.extractor import HistoricalSeriesExtractor
+from src.stage1.historical.derivations import derive_annual_metrics
+from src.stage1.historical.fcff_auditor import audit_cash_flow_components
+from src.stage1.historical.concept_catalog import CATALOG
 
 def compute_content_hash(data_dict: Dict[str, Any]) -> str:
     """

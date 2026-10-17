@@ -2,8 +2,8 @@ import typing
 from enum import Enum
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Callable, Optional, Union
-from config.settings import settings
-from src.models import (
+from src.stage1.config.settings import settings
+from src.stage1.models import (
     GateStatus, GroupType, RuleOperator, AtomicRule, LogicalGroup,
     EvaluationStatus
 )

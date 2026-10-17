@@ -2,7 +2,7 @@ import os
 import requests
 import yfinance as yf
 from datetime import datetime
-from config.settings import FRED_API_KEY, VALUATION_PARAMS
+from src.stage1.config.settings import FRED_API_KEY, VALUATION_PARAMS
 
 def get_risk_free_rate() -> dict:
     if FRED_API_KEY:

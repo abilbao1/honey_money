@@ -2,13 +2,13 @@ import logging
 from typing import Dict, List, Any, Optional, Tuple
 from datetime import datetime
 
-from src.historical.models import (
+from src.stage1.historical.models import (
     HistoricalObservation, DiscardedObservation, HistoricalSeriesAudit,
     PeriodQuality, ObservationConfidence, DiscardReason, TagClassification,
     MetricAvailabilityState
 )
-from src.historical.concept_catalog import CATALOG, ConceptDefinition, TagDefinition
-from src.historical.period_analyzer import compute_period_length_days, classify_period_quality
+from src.stage1.historical.concept_catalog import CATALOG, ConceptDefinition, TagDefinition
+from src.stage1.historical.period_analyzer import compute_period_length_days, classify_period_quality
 
 logger = logging.getLogger(__name__)
 

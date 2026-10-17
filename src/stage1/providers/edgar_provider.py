@@ -9,7 +9,7 @@ from datetime import datetime, date, timezone
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from config.settings import settings
+from src.stage1.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -720,7 +720,7 @@ class EdgarProvider:
         
         if persist_snapshot:
             target_dir = snapshot_dir or os.path.join(
-                os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                str(Path(__file__).resolve().parents[3]),
                 "data", "universe"
             )
             os.makedirs(target_dir, exist_ok=True)

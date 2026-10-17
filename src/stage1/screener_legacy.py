@@ -1,6 +1,6 @@
 import logging
 from typing import List, Tuple
-from src.models import MetricsTTM, ScreeningResult, StrategyType, Candidate, GateStatus
+from src.stage1.models import MetricsTTM, ScreeningResult, StrategyType, Candidate, GateStatus
 
 logger = logging.getLogger(__name__)
 
@@ -9,7 +9,7 @@ class QualityScreener:
         pass
 
     def evaluate(self, candidate: Candidate, metrics: MetricsTTM, strategy: StrategyType) -> ScreeningResult:
-        from config.settings import settings
+        from src.stage1.config.settings import settings
         res = ScreeningResult(
             candidate=candidate,
             metrics=metrics,

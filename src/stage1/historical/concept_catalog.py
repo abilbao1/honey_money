@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Set
-from src.historical.models import PeriodType, TagClassification
+from src.stage1.historical.models import PeriodType, TagClassification
 
 @dataclass(frozen=True)
 class TagDefinition:

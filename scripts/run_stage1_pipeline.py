@@ -7,23 +7,25 @@ import json
 import uuid
 from datetime import date, datetime, timezone
 
-from src.providers.edgar_provider import EdgarProvider
-from src.providers.yfinance_provider import YFinanceProvider
-from src.metrics import calculate_edgar_metrics
-from src.providers.macro_provider import get_macro_data
-from src.enrichment import enrich_candidate
-from src.screener import ValuationScreener
-from src.candidate_loader import CandidateLoader
-from src.models import StrategyType, Candidate, GateStatus
-from config.settings import settings
+FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if FEDERALES_DIR not in sys.path:
+    sys.path.insert(0, FEDERALES_DIR)
+
+from src.stage1.providers.edgar_provider import EdgarProvider
+from src.stage1.providers.yfinance_provider import YFinanceProvider
+from src.stage1.metrics import calculate_edgar_metrics
+from src.stage1.providers.macro_provider import get_macro_data
+from src.stage1.enrichment import enrich_candidate
+from src.stage1.screener import ValuationScreener
+from src.stage1.candidate_loader import CandidateLoader
+from src.stage1.models import StrategyType, Candidate, GateStatus
+from src.stage1.config.settings import settings
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
 logger = logging.getLogger(__name__)
 
 # Path to federales strategy configs (single source of truth for strategy metadata)
-_FEDERALES_STRATEGIES_DIR = os.path.join(
-    os.path.dirname(__file__), "..", "federales", "config", "strategies"
-)
+_FEDERALES_STRATEGIES_DIR = os.path.join(FEDERALES_DIR, "config", "strategies")
 _STRATEGY_FILE_MAP = {
     "mid-large": "mid_large.json",
     "small": "small_cap.json",
@@ -48,8 +50,8 @@ def _load_strategy_meta(strategy: str) -> dict:
 
 
 def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
-    from config.strategies import get_strategy
-    from src.filter_engine import FilterEngine
+    from src.stage1.config.strategies import get_strategy
+    from src.stage1.filter_engine import FilterEngine
     
     # Generate unique run_id
     run_id = f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
@@ -64,10 +66,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
     strat_config = None
     if strategy in ('mid-large', 'mid-large-v2', 'MID_LARGE_COMPOUNDER'):
         try:
-            federales_engine_dir = os.path.join(os.path.dirname(__file__), "..", "federales", "src", "engine")
-            if federales_engine_dir not in sys.path:
-                sys.path.insert(0, federales_engine_dir)
-            from strategy_loader import load_declarative_strategy
+            from src.engine.strategy_loader import load_declarative_strategy
             json_path = os.path.join(_FEDERALES_STRATEGIES_DIR, "mid_large.json")
             if os.path.exists(json_path):
                 strat_config = load_declarative_strategy(json_path)
@@ -212,7 +211,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
         val_data = yf_provider.get_valuation_metrics(passed_tickers)
         
         if is_mid_large:
-            from src.screener import select_top_candidates
+            from src.stage1.screener import select_top_candidates
             top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=50)
             final_candidates = top_50 + leftover
         else:
@@ -260,7 +259,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
         logger.info(f"Se han guardado {len(borderline_candidates)} candidatos borderline.")
 
 if __name__ == "__main__":
-    from config.strategies import STRATEGIES
+    from src.stage1.config.strategies import STRATEGIES
     parser = argparse.ArgumentParser()
     parser.add_argument('--run-screener', action='store_true')
     parser.add_argument('--strategy', type=str, choices=list(STRATEGIES.keys()), required=True)

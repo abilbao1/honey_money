@@ -1,5 +1,5 @@
 from typing import Dict, Optional, List, Any
-from src.historical.models import (
+from src.stage1.historical.models import (
     HistoricalObservation, CashFlowComponentCoverage, MetricAvailabilityState
 )
 

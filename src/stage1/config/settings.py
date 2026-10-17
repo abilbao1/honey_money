@@ -13,8 +13,9 @@ class Config:
     SEC_FACTS_URL = "https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip"
 
     # Data directories
-    DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-    SEC_DIR = DATA_DIR / "sec_edgar"
+    FEDERALES_ROOT = Path(__file__).resolve().parents[3]
+    DATA_DIR = Path(os.getenv("FEDERALES_DATA_DIR", str(FEDERALES_ROOT / "data")))
+    SEC_DIR = Path(os.getenv("SEC_EDGAR_DIR", str(DATA_DIR / "sec_edgar")))
     if not SEC_DIR.exists():
         SEC_DIR.mkdir(parents=True, exist_ok=True)
     FACTS_ZIP_PATH = SEC_DIR / "companyfacts.zip"

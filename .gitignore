@@ -14,6 +14,9 @@ data/validated/
 data/valued/
 data/security_master/
 data/experimental/legacy_temp/
+data/sec_edgar/
+data/market_data/
+data/universe/
 outputs/
 
 # Virtual environments
