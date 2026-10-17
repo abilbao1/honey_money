@@ -1,0 +1,136 @@
+{
+  "verdict_id": "FINAL_DATA_AND_FAST_AUDIT_VERDICT_20261015",
+  "audit_version": "1.0.0",
+  "timestamp_utc": "2026-10-15T20:30:00Z",
+  "overall_verdict": "SYSTEM_CONFIRMED_REAL_DATA_WITH_DATA_CONTRACT_AND_METADATA_REMEDIATION_REQUIRED",
+  "deep_analysis_readiness": "CONDITIONAL_ON_CONTRACT_FREEZE",
+  "economic_logic_status": "CONFIRMED_VALID_AND_FROZEN",
+  "authorizations": {
+    "FINAL_DATA_AND_FAST_AUDIT": "COMPLETED",
+    "RUNTIME_CHANGE": "NOT_AUTHORIZED",
+    "POLICY_CHANGE": "NOT_AUTHORIZED",
+    "SCHEMA_CHANGE": "NOT_AUTHORIZED",
+    "HISTORICAL_RUN_MUTATION": "NOT_AUTHORIZED",
+    "NEW_SCORING_EXECUTION": "NOT_AUTHORIZED",
+    "NETWORK_DOWNLOAD": "NOT_AUTHORIZED",
+    "DEEP_ANALYSIS_IMPLEMENTATION": "NOT_AUTHORIZED"
+  },
+  "findings_summary": {
+    "total_findings": 14,
+    "by_status": {
+      "CONFIRMED": 14,
+      "PARTIALLY_CONFIRMED": 0,
+      "NOT_CONFIRMED": 0,
+      "INSUFFICIENT_EVIDENCE": 0
+    },
+    "by_severity": {
+      "BLOCKER": 2,
+      "MATERIAL": 8,
+      "MINOR": 4,
+      "DOCUMENTATION_ONLY": 0
+    },
+    "by_nature": {
+      "DATA_CONTRACT": 4,
+      "METADATA": 2,
+      "RUNTIME": 4,
+      "ECONOMIC_LOGIC": 1,
+      "TRACEABILITY": 1,
+      "DOCUMENTATION": 1,
+      "TEST_COVERAGE": 1,
+      "SERIALIZATION": 0
+    }
+  },
+  "findings_verdicts": {
+    "H-01_DATA_PROVENANCE": {
+      "status": "CONFIRMED",
+      "nature": "METADATA",
+      "severity": "MATERIAL",
+      "conclusion": "Real SEC data (companyfacts.zip 1.41 GB) and real yfinance prices were used in 100% of canonical runs. Zero synthetic fixtures used."
+    },
+    "H-02_HARDCODED_METADATA": {
+      "status": "CONFIRMED",
+      "nature": "METADATA",
+      "severity": "MATERIAL",
+      "conclusion": "execution_classification, strategy_hash, and universe_hash are hardcoded constants in run_company_score_from_parquet.py. Affects audit trail only, not scoring."
+    },
+    "H-03_STAGE1_TO_FAST_CONTRACT": {
+      "status": "CONFIRMED",
+      "nature": "DATA_CONTRACT",
+      "severity": "BLOCKER",
+      "conclusion": "Parquet is not self-sufficient; FAST strictly depends on local companyfacts.zip. Stage 1 Parquet is not preserved per-run in data/runs/."
+    },
+    "H-04_THREE_PROFILE_UNRESOLVED": {
+      "status": "CONFIRMED",
+      "nature": "DATA_CONTRACT",
+      "severity": "MATERIAL",
+      "conclusion": "AMGN, EXEL, CORT blocked because Stage 1 omitted revenue_ttm in EnrichedCandidate parquet schema and adapter runs gate before reading companyfacts.zip."
+    },
+    "H-05_DISTRESS_GATE_CAPACITY": {
+      "status": "CONFIRMED",
+      "nature": "RUNTIME",
+      "severity": "MATERIAL",
+      "conclusion": "FastDistressGate functions as MINIMAL_FLAG_GATE at runtime. Insolvency fields (8-K 1.03, liquidation, going concern) are absent from Stage 1 Parquet."
+    },
+    "H-06_FAST_211_POLICY_HASH": {
+      "status": "CONFIRMED",
+      "nature": "DOCUMENTATION",
+      "severity": "MINOR",
+      "conclusion": "Hash 1bc893... correctly hashes the full canonical policy JSON. Documentation claiming it hashed score_weight_distribution was an inaccurate legacy note."
+    },
+    "H-07_RUNTIME_BUNDLE_DRIFT": {
+      "status": "CONFIRMED",
+      "nature": "RUNTIME",
+      "severity": "MATERIAL",
+      "conclusion": "verify_triple_compatibility is a static string constant check. 3 of 8 bundle files drifted from manifest entries due to 2.1.1 ratification commit."
+    },
+    "H-08_REPOSITORY_COUPLING": {
+      "status": "CONFIRMED",
+      "nature": "TRACEABILITY",
+      "severity": "MATERIAL",
+      "conclusion": "Repos coupled via sys.path.insert and relative paths ('..') without Git submodules or package versioning."
+    },
+    "H-09_FAILED_STAGE1_ROWS": {
+      "status": "CONFIRMED",
+      "nature": "DATA_CONTRACT",
+      "severity": "MATERIAL",
+      "conclusion": "APH, MNST, ALSN, HEI-A failed enrichment reconciliation (~50% gap from stock splits/dual class) but were scored silently by Stage 2."
+    },
+    "H-10_STAGE1_SELECTION_LOGIC": {
+      "status": "CONFIRMED",
+      "nature": "ECONOMIC_LOGIC",
+      "severity": "MATERIAL",
+      "conclusion": "In mid-large strategy, selection of Top 50 is purely market_cap DESCENDING and CIK ASCENDING among entities passing binary quality gates."
+    },
+    "H-11_FORM_6K_EXCLUSION": {
+      "status": "CONFIRMED",
+      "nature": "RUNTIME",
+      "severity": "MATERIAL",
+      "conclusion": "Form 6-K is explicitly discarded in edgar_provider.py, preventing quarterly facts extraction for foreign issuers."
+    },
+    "H-12_IFRS_FULL_ABSENCE": {
+      "status": "CONFIRMED",
+      "nature": "DATA_CONTRACT",
+      "severity": "BLOCKER",
+      "conclusion": "Zero implementation of ifrs-full taxonomy in adapter and edgar_provider. Foreign issuers filing under IFRS fail with BLOCKED_INSUFFICIENT_INPUTS."
+    },
+    "H-13_REPORTER_ZERO_INFERENCE": {
+      "status": "CONFIRMED",
+      "nature": "TEST_COVERAGE",
+      "severity": "MINOR",
+      "conclusion": "Deterministic Jinja2 rendering verified. Zero LLM calls and zero non-deterministic operations."
+    },
+    "H-14_ROUTING_DECOUPLING": {
+      "status": "CONFIRMED",
+      "nature": "RUNTIME",
+      "severity": "MINOR",
+      "conclusion": "Zero routing events to production. 100% of entities remain NOT_ROUTED or BLOCKED across all historical runs."
+    }
+  },
+  "required_actions_before_deep_analysis": [
+    "Add revenue_ttm to EnrichedCandidate parquet export schema in investment_os.",
+    "Enforce check on enrichment_status != 'FAILED' in preliminary_parquet_adapter.py.",
+    "Archive candidates_enriched_mid-large.parquet into data/runs/<RUN_ID>/ upon run generation.",
+    "Replace hardcoded execution_classification, strategy_hash, and universe_hash with dynamic run values.",
+    "Update fast_policy_hash_object_reconciliation.json documentation to clarify full-JSON payload hashing."
+  ]
+}
