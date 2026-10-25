@@ -1,0 +1,24 @@
+{
+  "verification_version": "1.0.0",
+  "work_package_id": "WP-H3A",
+  "attempt": 1,
+  "passed": true,
+  "errors": [],
+  "head_commit_sha": "3cc6af0b7d50cff0e65b4bff322684e46a93050f",
+  "baseline_commit_sha": "3cc6af0b7d50cff0e65b4bff322684e46a93050f",
+  "touched_files_count": 5,
+  "touched_files": [
+    "governance/h1_transitional_hardlinks_audit.json",
+    "governance/h3a_snapshot_independence_manifest.json",
+    "src/stage1/snapshot_manager.py",
+    "tests/unit/test_h2a_canonical_exporter_and_hardlinks.py",
+    "tests/unit/test_h3a_snapshot_independence.py"
+  ],
+  "verified_protected_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+  },
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........                                                                 [100%]\n============================== warnings summary ===============================\ntests/unit/test_h2a_canonical_exporter_and_hardlinks.py::test_single_canonical_historical_exporter_authority\n  C:\\Users\\angel\\Desktop\\merkel\\federales\\tests\\unit\\test_h2a_canonical_exporter_and_hardlinks.py:60: DeprecationWarning: HistoricalSeriesExporter is deprecated and out of productive runtime. Use src.stage1.historical_exporter.HistoricalExporter instead.\n    HistoricalSeriesExporter(allow_deprecated_legacy=False)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n8 passed, 1 warning in 16.17s",
+  "verified_at_utc": "2026-10-25T23:19:29.072295+00:00"
+}

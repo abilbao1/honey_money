@@ -1,5 +1,6 @@
 {
   "audit_id": "H1_TRANSITIONAL_HARDLINKS_AUDIT_20261017",
+  "superseded_by": "governance/h3a_snapshot_independence_manifest.json",
   "generated_at_utc": "2026-10-17T20:06:16.013814+00:00",
   "mandate": "DEC-20261017-036",
   "project_phase": "H2_STAGE1_DATA_CORRECTNESS",

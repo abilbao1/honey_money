@@ -222,20 +222,21 @@ def test_transitional_ntfs_hardlinks_audit_contract():
         audit = json.load(f)
 
     # 1. Mandatory top-level status fields
+    assert audit["superseded_by"] == "governance/h3a_snapshot_independence_manifest.json"
     assert audit["classification"] == "TRANSITIONAL_LOCAL_DATA_LINK"
     assert audit["code_runtime_isolation"] == "VERIFIED"
     assert audit["data_storage_physical_independence"] == "NOT_YET_VERIFIED"
     assert audit["current_hardlinks"] == "TRANSITIONAL_ONLY"
     assert audit["h3_replacement_plan"] == "PHYSICAL_HASH_VERIFIED_SNAPSHOT_COPIES_OR_CONTENT_ADDRESSED_STORE"
 
-    # 2. Live verification of representative hardlinks
+    # 2. Live verification of representative hardlinks after H3A replacement
     fed_cand = repo_root / "outputs" / "candidates_enriched_mid-large.parquet"
     inv_cand = inv_root / "outputs" / "candidates_enriched_mid-large.parquet"
 
     assert fed_cand.exists()
     assert inv_cand.exists()
-    assert os.path.samefile(fed_cand, inv_cand) is True
-    assert os.stat(fed_cand).st_nlink >= 2
+    assert os.path.samefile(fed_cand, inv_cand) is False
+    assert os.stat(fed_cand).st_nlink == 1
 
     # Check market data snapshot
     fed_mkt_26 = repo_root / "data" / "market_data" / "preliminary_market_data_snapshot_2026-09-26.parquet"
@@ -243,8 +244,8 @@ def test_transitional_ntfs_hardlinks_audit_contract():
 
     assert fed_mkt_26.exists()
     assert inv_mkt_26.exists()
-    assert os.path.samefile(fed_mkt_26, inv_mkt_26) is True
-    assert os.stat(fed_mkt_26).st_nlink >= 2
+    assert os.path.samefile(fed_mkt_26, inv_mkt_26) is False
+    assert os.stat(fed_mkt_26).st_nlink == 1
 
     # 3. Verify all audited representative items in audit manifest
     items = audit.get("audited_representative_files", [])
@@ -255,8 +256,10 @@ def test_transitional_ntfs_hardlinks_audit_contract():
         src = inv_root / item["source_path"]
         assert dst.exists(), f"Destination missing: {dst}"
         assert src.exists(), f"Source missing: {src}"
-        assert os.path.samefile(src, dst) is True
-        assert os.stat(dst).st_nlink >= 2
+        # On live filesystem after H3A replacement:
+        assert os.path.samefile(src, dst) is False
+        assert os.stat(dst).st_nlink == 1
+        # Historical audit fields recorded during H1/H2:
         assert item["same_file_identity"] is True
         assert item["hardlink_count"] >= 2
         assert item["classification"] == "TRANSITIONAL_LOCAL_DATA_LINK"

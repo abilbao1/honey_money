@@ -1,0 +1,26 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H3A",
+  "hito_id": "H3",
+  "attempt": 1,
+  "contract_path": "governance/contracts/h3/WP-H3A.contract.json",
+  "contract_sha256": "a1eb302e23d1f9f397e760f2970c13264a7e198a525ee5066a672d47569b8bb9",
+  "baseline_commit_sha": "3cc6af0b7d50cff0e65b4bff322684e46a93050f",
+  "head_commit_sha": "3cc6af0b7d50cff0e65b4bff322684e46a93050f",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/h1_transitional_hardlinks_audit.json": "73ef01a62513d5c94031d3a8984d65b8fe0d07612b2faa809cb151d94330f33d",
+    "tests/unit/test_h2a_canonical_exporter_and_hardlinks.py": "509567dee97febc45bfe8fa7e6ee69d699249409e8d7ef5f818d46c4ca82e69c"
+  },
+  "created_files": {
+    "governance/h3a_snapshot_independence_manifest.json": "bb1505b06c9bda10bab1d936aedb8ef266df89c7748fbcde485ba9809f4569e5",
+    "src/stage1/snapshot_manager.py": "c173e132f01c44349ea90d3c10d3c3868868793e98d5150c0ff57cfe552f5eec",
+    "tests/unit/test_h3a_snapshot_independence.py": "c2f5c408aed486a295bb6b8bbe2f592522913ed897e2bcfea9296adefb1866bc"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h3a_snapshot_independence.py tests/unit/test_h2a_canonical_exporter_and_hardlinks.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........                                                                 [100%]\n============================== warnings summary ===============================\ntests/unit/test_h2a_canonical_exporter_and_hardlinks.py::test_single_canonical_historical_exporter_authority\n  C:\\Users\\angel\\Desktop\\merkel\\federales\\tests\\unit\\test_h2a_canonical_exporter_and_hardlinks.py:60: DeprecationWarning: HistoricalSeriesExporter is deprecated and out of productive runtime. Use src.stage1.historical_exporter.HistoricalExporter instead.\n    HistoricalSeriesExporter(allow_deprecated_legacy=False)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n8 passed, 1 warning in 15.32s",
+  "generated_at_utc": "2026-10-25T23:18:00.529456+00:00",
+  "receipt_sha256": "8b608454d1e9c355edcdb4bd88507721b8800fee26c6d5f62f5f26fe3e77205f"
+}
