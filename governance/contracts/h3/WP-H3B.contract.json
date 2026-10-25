@@ -1,0 +1,61 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H3B",
+  "hito_id": "H3",
+  "title": "Offline Analytical Runtime Isolation (Fail-Closed) and Preservation of candidates_stage1.parquet",
+  "baseline_commit_sha": "c9a7e3d8bb00779c358888a8bc4863e502a0ddc4",
+  "allowed_files": [
+    "src/stage1/snapshot_manager.py",
+    "src/stage1/providers/edgar_provider.py",
+    "src/stage1/providers/yfinance_provider.py",
+    "src/stage1/providers/macro_provider.py",
+    "src/stage1/candidate_loader.py",
+    "src/stage1/main.py",
+    "scripts/run_stage1_pipeline.py",
+    "governance/h3b_offline_isolation_and_stage1_contract.json",
+    "tests/unit/test_h3b_offline_isolation_and_stage1.py"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "src/reporting/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "required_artifacts": [
+    "governance/h3b_offline_isolation_and_stage1_contract.json",
+    "tests/unit/test_h3b_offline_isolation_and_stage1.py"
+  ],
+  "required_tests": [
+    "tests/unit/test_h3b_offline_isolation_and_stage1.py",
+    "tests/stage1/test_screener_regression_baseline.py",
+    "tests/unit/test_h3a_snapshot_independence.py"
+  ],
+  "acceptance_criteria": [
+    "Define OfflineIsolationError(RuntimeError) and OfflineNetworkGuard context manager in src/stage1/snapshot_manager.py that blocks socket/urllib/requests network calls during analytical execution and raises OfflineIsolationError('NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: ...').",
+    "Enforce offline_mode: bool = True by default in EdgarProvider, YFinanceProvider, and macro_provider.get_macro_data / get_risk_free_rate:",
+    "  - EdgarProvider(offline_mode=True): download_companyfacts_zip() never performs network downloads regardless of file mtime age (raises OfflineIsolationError if local companyfacts.zip is missing or empty); get_us_universe(data_cutoff=None) loads from local frozen universe snapshot in data/universe/universe_snapshot_*.json (or local cached ticker/SIC files) without network access and raises OfflineIsolationError if local snapshot is missing; get_submission_details(cik) in offline_mode=True never calls urllib.request.urlopen (uses local cache/sic_cache or returns offline metadata; raises OfflineIsolationError if strict_online_required=True). Explicit acquisition mode requires offline_mode=False.",
+    "  - YFinanceProvider(offline_mode=True): get_market_data(tickers, data_cutoff=None) loads strictly from local frozen market data snapshot in data/market_data/preliminary_market_data_snapshot_*.parquet (matching data_cutoff if given, or latest available local snapshot if data_cutoff is None) and NEVER silently falls back to yf.download; if the snapshot file is missing or any requested ticker (excluding SPY) is absent from the snapshot in offline_mode=True, raise OfflineIsolationError. In offline_mode=True, get_valuation_metrics and enrich_market_data must not make live Yahoo Finance network calls (raise OfflineIsolationError unless offline_mode=False or local snapshot data is provided).",
+    "  - macro_provider.get_risk_free_rate(offline_mode=True, data_cutoff=None) and get_macro_data(offline_mode=True, data_cutoff=None): in offline_mode=True, never call requests.get or yf.Ticker('^TNX'); return deterministic point-in-time macro parameters anchored to data_cutoff.",
+    "Preserve candidates_stage1: in CandidateLoader (src/stage1/candidate_loader.py), define an explicit PyArrow schema STAGE1_CANDIDATES_SCHEMA (with 0 pa.null() columns) and implement save_stage1_candidates(results, strategy, data_cutoff='', output_dir=None) that writes candidates_stage1.parquet (and candidates_stage1_{strategy}.parquet alongside legacy candidates_{strategy}.parquet) preserving all Stage 1 screened candidates with their fundamental filter status, scores, reasons_failed, data_warnings, run_id, strategy_id, strategy_version, and data_cutoff. Wire save_stage1_candidates into src/stage1/main.py and scripts/run_stage1_pipeline.py (which must also default to offline_mode=True unless --allow-network-acquisition is explicitly passed).",
+    "Persist governance/h3b_offline_isolation_and_stage1_contract.json documenting the offline analytical runtime contract, fail-closed guarantees, and STAGE1_CANDIDATES_SCHEMA, and add comprehensive unit tests in tests/unit/test_h3b_offline_isolation_and_stage1.py."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}

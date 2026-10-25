@@ -80,6 +80,51 @@ ENRICHED_CANDIDATE_SCHEMA = pa.schema([
     ("stage1_enrichment_status", pa.string()),
 ])
 
+
+STAGE1_CANDIDATES_SCHEMA = pa.schema([
+    ("ticker", pa.string()),
+    ("company_name", pa.string()),
+    ("cik", pa.string()),
+    ("strategy_id", pa.string()),
+    ("strategy_version", pa.string()),
+    ("data_cutoff", pa.string()),
+    ("run_id", pa.string()),
+    ("passed_fundamental_filter", pa.bool_()),
+    ("quality_score", pa.float64()),
+    ("valuation_score", pa.float64()),
+    ("reasons_failed", pa.string()),
+    ("data_warnings", pa.string()),
+    ("failure_type", pa.string()),
+    ("failure_reasons", pa.string()),
+    ("borderline_flags", pa.string()),
+    ("selected_top_50", pa.bool_()),
+    ("candidate_selection_status", pa.string()),
+    ("market_cap", pa.float64()),
+    ("current_price", pa.float64()),
+    ("sector", pa.string()),
+    ("industry", pa.string()),
+    ("exchange", pa.string()),
+    ("sic", pa.string()),
+    ("sic_description", pa.string()),
+    ("enterprise_value", pa.float64()),
+    ("forward_pe", pa.float64()),
+    ("peg_ratio", pa.float64()),
+    ("revenue_growth_yoy", pa.float64()),
+    ("revenue_cagr_3y", pa.float64()),
+    ("roic", pa.float64()),
+    ("wacc", pa.float64()),
+    ("roic_wacc_spread", pa.float64()),
+    ("fcf_margin", pa.float64()),
+    ("fcf_share_cagr_3y", pa.float64()),
+    ("diluted_shares_growth_yoy", pa.float64()),
+    ("cash_runway_months", pa.float64()),
+    ("adv_20d", pa.float64()),
+    ("cohort", pa.string()),
+    ("hvs_score", pa.float64()),
+])
+
+STAGE1_CANDIDATE_SCHEMA = STAGE1_CANDIDATES_SCHEMA
+
 PRELIMINARY_METRICS_SCHEMA = pa.schema([
     ("cik", pa.string()),
     ("ticker", pa.string()),
@@ -250,9 +295,92 @@ class CandidateLoader:
             return StrategyType.MID_LARGE_CAP
         return StrategyType.SMALL_CAP
 
-    def save_candidates(self, results: List[ScreeningResult], strategy: str):
+    def save_stage1_candidates(
+        self,
+        results: List[ScreeningResult],
+        strategy: str,
+        data_cutoff: str = "",
+        output_dir: Optional[str] = None,
+    ) -> str:
+        """Saves all Stage 1 screened candidates to candidates_stage1.parquet and
+        candidates_stage1_{strategy}.parquet using explicit STAGE1_CANDIDATES_SCHEMA.
+        """
+        target_dir = output_dir or self.output_dir
+        os.makedirs(target_dir, exist_ok=True)
+        canonical_path = os.path.join(target_dir, "candidates_stage1.parquet")
+        strategy_path = os.path.join(target_dir, f"candidates_stage1_{strategy}.parquet")
+
+        rows = []
+        for r in results:
+            c = r.candidate
+            m = r.metrics
+
+            def _to_json_str(val):
+                if val is None:
+                    return "[]"
+                if isinstance(val, (list, tuple, set)):
+                    return json.dumps(list(val))
+                return str(val)
+
+            reasons_failed_str = _to_json_str(r.reasons_failed if r.reasons_failed else r.failure_reasons)
+            data_warnings_str = _to_json_str(r.data_warnings if r.data_warnings else m.calculation_warnings)
+            failure_reasons_str = _to_json_str(r.failure_reasons)
+            borderline_flags_str = _to_json_str(r.borderline_flags)
+
+            row = {
+                "ticker": str(c.ticker) if c.ticker else "",
+                "company_name": str(c.company_name) if c.company_name else "",
+                "cik": str(c.cik).zfill(10) if c.cik else "",
+                "strategy_id": str(r.strategy_id or c.strategy_id or strategy),
+                "strategy_version": str(r.strategy_version or c.strategy_version or "1.0.0"),
+                "data_cutoff": str(data_cutoff or getattr(c, "data_cutoff", "") or ""),
+                "run_id": str(r.run_id or c.run_id or ""),
+                "passed_fundamental_filter": bool(r.passed_fundamental_filter),
+                "quality_score": float(r.quality_score) if r.quality_score is not None else 0.0,
+                "valuation_score": float(r.valuation_score) if r.valuation_score is not None else 0.0,
+                "reasons_failed": reasons_failed_str,
+                "data_warnings": data_warnings_str,
+                "failure_type": str(r.failure_type or ""),
+                "failure_reasons": failure_reasons_str,
+                "borderline_flags": borderline_flags_str,
+                "selected_top_50": bool(r.selected_top_50),
+                "candidate_selection_status": str(r.candidate_selection_status or ""),
+                "market_cap": float(c.market_cap) if c.market_cap is not None else (float(m.market_cap) if m.market_cap is not None else None),
+                "current_price": float(m.price) if m.price is not None else None,
+                "sector": str(c.sector or ""),
+                "industry": str(c.industry or ""),
+                "exchange": str(c.exchange or ""),
+                "sic": str(c.sic_code or "") if c.sic_code else None,
+                "sic_description": str(c.sic_description or "") if c.sic_description else None,
+                "enterprise_value": float(r.enterprise_value) if r.enterprise_value is not None else None,
+                "forward_pe": float(r.forward_pe) if r.forward_pe is not None else None,
+                "peg_ratio": float(r.peg_ratio) if r.peg_ratio is not None else None,
+                "revenue_growth_yoy": float(m.revenue_growth_yoy) if m.revenue_growth_yoy is not None else (float(m.revenue_growth_ttm_yoy) if m.revenue_growth_ttm_yoy is not None else None),
+                "revenue_cagr_3y": float(m.revenue_cagr_3y) if m.revenue_cagr_3y is not None else None,
+                "roic": float(m.roic) if m.roic is not None else None,
+                "wacc": float(m.wacc) if m.wacc is not None else None,
+                "roic_wacc_spread": float(m.roic_wacc_spread) if m.roic_wacc_spread is not None else None,
+                "fcf_margin": float(m.fcf_margin) if m.fcf_margin is not None else None,
+                "fcf_share_cagr_3y": float(m.fcf_share_cagr_3y) if m.fcf_share_cagr_3y is not None else None,
+                "diluted_shares_growth_yoy": float(m.diluted_shares_growth_yoy) if m.diluted_shares_growth_yoy is not None else (float(m.dilution_ttm_yoy) if m.dilution_ttm_yoy is not None else None),
+                "cash_runway_months": float(m.cash_runway_months) if m.cash_runway_months is not None else None,
+                "adv_20d": float(m.adv_20d) if m.adv_20d is not None else None,
+                "cohort": str(r.cohort or ""),
+                "hvs_score": float(r.hvs_score) if r.hvs_score is not None else 0.0,
+            }
+            rows.append(row)
+
+        table = pa.Table.from_pylist(rows, schema=STAGE1_CANDIDATES_SCHEMA)
+        pq.write_table(table, canonical_path, compression="SNAPPY")
+        pq.write_table(table, strategy_path, compression="SNAPPY")
+        logger.info(f"Saved {len(rows)} Stage 1 candidates to {canonical_path} and {strategy_path}")
+        return canonical_path
+
+    def save_candidates(self, results: List[ScreeningResult], strategy: str, data_cutoff: str = "", output_dir: Optional[str] = None):
+        self.save_stage1_candidates(results, strategy, data_cutoff=data_cutoff, output_dir=output_dir)
+        target_dir = output_dir or self.output_dir
         filename = f"candidates_{strategy}.parquet"
-        path = os.path.join(self.output_dir, filename)
+        path = os.path.join(target_dir, filename)
         
         strat = self._resolve_strat_type(strategy)
         

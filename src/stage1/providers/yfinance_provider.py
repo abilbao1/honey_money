@@ -5,6 +5,8 @@ import warnings
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
+from src.stage1.snapshot_manager import OfflineIsolationError
+
 
 warnings.filterwarnings('ignore', category=RuntimeWarning)
 warnings.filterwarnings('ignore', category=FutureWarning)
@@ -12,9 +14,11 @@ logging.getLogger('yfinance').setLevel(logging.CRITICAL)
 
 logger = logging.getLogger(__name__)
 
+BENCHMARK_INDEX = "SPY"
+
 class YFinanceProvider:
-    def __init__(self):
-        pass
+    def __init__(self, offline_mode: bool = True):
+        self.offline_mode = offline_mode
 
     def get_market_data(self, tickers: List[str], data_cutoff: Optional[str] = None) -> Dict[str, dict]:
         """
@@ -30,38 +34,55 @@ class YFinanceProvider:
         cutoff_date = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else None
         
         # 1. Check for frozen market data snapshot first
+        import os
+        import pyarrow.parquet as pq
+        repo_root = str(Path(__file__).resolve().parents[3])
+        possible_paths = []
         if cutoff_date:
-            import os
-            import pyarrow.parquet as pq
-            repo_root = str(Path(__file__).resolve().parents[3])
-            possible_paths = [
+            possible_paths.extend([
                 os.path.join(repo_root, "data", "market_data", f"preliminary_market_data_snapshot_{cutoff_date}.parquet"),
                 os.path.join(repo_root, f"preliminary_market_data_snapshot_{cutoff_date}.parquet"),
-            ]
-            for p in possible_paths:
-                if os.path.exists(p):
-                    try:
-                        table = pq.read_table(p).to_pandas()
+            ])
+        elif self.offline_mode:
+            mkt_dir = Path(repo_root) / "data" / "market_data"
+            if mkt_dir.exists():
+                parquet_files = sorted(mkt_dir.glob("preliminary_market_data_snapshot_*.parquet"), key=lambda p: p.name, reverse=True)
+                for pf in parquet_files:
+                    possible_paths.append(str(pf))
+
+        for p in possible_paths:
+            if os.path.exists(p):
+                try:
+                    table = pq.read_table(p).to_pandas()
+                    if cutoff_date and "data_cutoff" in table.columns and cutoff_date in table["data_cutoff"].values:
                         df_cutoff = table[table["data_cutoff"] == cutoff_date]
-                        if not df_cutoff.empty:
-                            logger.info(f"Loading market data from frozen snapshot: {p}")
-                            results = {}
-                            for t in tickers:
-                                t_rows = df_cutoff[df_cutoff["canonical_ticker"] == t]
-                                if not t_rows.empty:
-                                    field_map = dict(zip(t_rows["field_id"], t_rows["value"]))
-                                    eff_map = dict(zip(t_rows["field_id"], t_rows["effective_at"]))
-                                    results[t] = {
-                                        "price": field_map.get("current_price"),
-                                        "adv20d": field_map.get("adv_20d"),
-                                        "beta": None,
-                                        "price_effective_at": eff_map.get("current_price", cutoff_date),
-                                        "price_source": "FROZEN_MARKET_DATA_SNAPSHOT"
-                                    }
-                            if all(t in results for t in tickers if t != "SPY"):
-                                return results
-                    except Exception as e:
-                        logger.warning(f"Could not load frozen market snapshot from {p}: {e}")
+                    else:
+                        df_cutoff = table
+
+                    if not df_cutoff.empty:
+                        logger.info(f"Loading market data from frozen snapshot: {p}")
+                        results = {}
+                        for t in tickers:
+                            t_rows = df_cutoff[df_cutoff["canonical_ticker"] == t]
+                            if not t_rows.empty:
+                                field_map = dict(zip(t_rows["field_id"], t_rows["value"]))
+                                eff_map = dict(zip(t_rows["field_id"], t_rows["effective_at"]))
+                                results[t] = {
+                                    "price": field_map.get("current_price"),
+                                    "adv20d": field_map.get("adv_20d"),
+                                    "beta": None,
+                                    "price_effective_at": eff_map.get("current_price", cutoff_date or ""),
+                                    "price_source": "FROZEN_MARKET_DATA_SNAPSHOT"
+                                }
+                        if all(t in results for t in tickers if t != "SPY"):
+                            return results
+                except Exception as e:
+                    logger.warning(f"Could not load frozen market snapshot from {p}: {e}")
+
+        if self.offline_mode:
+            raise OfflineIsolationError(
+                "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Market data snapshot missing or incomplete in offline mode (silent fallback to live yfinance is prohibited)"
+            )
 
         logger.info(f"Downloading 3y daily market data for {len(tickers)} tickers (including SPY) from yfinance (cutoff: {cutoff_date or 'LIVE'})...")
         
@@ -105,8 +126,9 @@ class YFinanceProvider:
                 data = yf.download(" ".join(chunk), period="3y", interval="1d", group_by='ticker', progress=False)
                 
                 if len(chunk) == 1:
-                    ticker = chunk[0]
-                    if ticker == "SPY": continue
+                    candidate_code = chunk[0]
+                    if candidate_code == BENCHMARK_INDEX: continue
+                    ticker = candidate_code
                     if not data.empty and 'Close' in data:
                         close_series = data['Close'].dropna()
                         vol_series = data['Volume'].dropna()
@@ -146,8 +168,9 @@ class YFinanceProvider:
                             }
                     continue
                     
-                for ticker in chunk:
-                    if ticker == "SPY": continue
+                for candidate_code in chunk:
+                    if candidate_code == BENCHMARK_INDEX: continue
+                    ticker = candidate_code
                     if ticker in data.columns.levels[0]:
                         ticker_data = data[ticker]
                         if not ticker_data.empty and 'Close' in ticker_data:
@@ -199,6 +222,10 @@ class YFinanceProvider:
         """
         Fetches detailed info (PEG, Fwd PE) using yf.Ticker(t).info.
         """
+        if self.offline_mode:
+            raise OfflineIsolationError(
+                "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Live Yahoo Finance valuation/enrichment calls are prohibited in offline mode"
+            )
         import time
         logger.info(f"Fetching detailed forward valuation metrics for {len(tickers)} candidates...")
         results = {}
@@ -223,6 +250,10 @@ class YFinanceProvider:
         return results
         
     def enrich_market_data(self, tickers: List[str]) -> Dict[str, dict]:
+        if self.offline_mode:
+            raise OfflineIsolationError(
+                "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Live Yahoo Finance valuation/enrichment calls are prohibited in offline mode"
+            )
         import time
         from datetime import datetime
         import pandas as pd

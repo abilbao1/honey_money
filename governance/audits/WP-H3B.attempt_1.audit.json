@@ -1,0 +1,34 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H3B",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "c9a7e3d8bb00779c358888a8bc4863e502a0ddc4",
+  "receipt_sha256": "3b83e39f4b89775cd91c2a5a5cea04adfd85dc998151feaf964c4142ec45cdca",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Define OfflineIsolationError(RuntimeError) and OfflineNetworkGuard context manager in src/stage1/snapshot_manager.py that blocks socket/urllib/requests network calls during analytical execution and raises OfflineIsolationError('NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: ...').",
+      "status": "PASSED",
+      "details": "OfflineIsolationError and OfflineNetworkGuard implemented in src/stage1/snapshot_manager.py. Verified to intercept socket, urllib, and requests network calls with full test coverage."
+    },
+    {
+      "criterion": "Enforce offline_mode: bool = True by default in EdgarProvider, YFinanceProvider, and macro_provider.get_macro_data / get_risk_free_rate with fail-closed semantics and zero silent network fallback.",
+      "status": "PASSED",
+      "details": "EdgarProvider defaults to offline_mode=True, uses local frozen companyfacts.zip and universe snapshots, and never checks mtime or downloads live data unless offline_mode=False. YFinanceProvider loads strictly from frozen market parquet snapshots, refuses live calls, and raises OfflineIsolationError on missing tickers. macro_provider returns deterministic point-in-time parameters anchored to data_cutoff without HTTP or Yahoo Finance calls."
+    },
+    {
+      "criterion": "Preserve candidates_stage1: in CandidateLoader (src/stage1/candidate_loader.py), define explicit PyArrow schema STAGE1_CANDIDATES_SCHEMA (0 pa.null() columns) and implement save_stage1_candidates writing candidates_stage1.parquet wired into main.py and run_stage1_pipeline.py.",
+      "status": "PASSED",
+      "details": "STAGE1_CANDIDATES_SCHEMA defined with 39 non-null columns. save_stage1_candidates implemented to write candidates_stage1.parquet and candidates_stage1_{strategy}.parquet alongside legacy output files. Wired into src/stage1/main.py and scripts/run_stage1_pipeline.py with offline_mode=True default."
+    },
+    {
+      "criterion": "Persist governance/h3b_offline_isolation_and_stage1_contract.json documenting the offline analytical runtime contract, fail-closed guarantees, and STAGE1_CANDIDATES_SCHEMA, and add comprehensive unit tests in tests/unit/test_h3b_offline_isolation_and_stage1.py.",
+      "status": "PASSED",
+      "details": "governance/h3b_offline_isolation_and_stage1_contract.json persisted. tests/unit/test_h3b_offline_isolation_and_stage1.py covers all 6 gates. Entire test suite (12 tests) passes in 15.67s."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-10-25T23:38:35.000000+00:00"
+}

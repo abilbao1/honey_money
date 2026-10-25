@@ -1,0 +1,93 @@
+{
+  "contract_id": "H3B_OFFLINE_ISOLATION_AND_STAGE1_CONTRACT_20261026",
+  "generated_at_utc": "2026-10-25T23:30:00.000000+00:00",
+  "mandate": "DEC-20261025-037",
+  "project_phase": "H3_INDEPENDENT_STAGE1_RUNTIME",
+  "work_package": "WP-H3B",
+  "offline_isolation_policy": {
+    "default_offline_mode": true,
+    "fail_closed": true,
+    "forbidden_network_actions": [
+      "socket.socket.connect",
+      "socket.create_connection",
+      "urllib.request.urlopen",
+      "requests.sessions.Session.request",
+      "yfinance.download",
+      "live_sec_edgar_acquisition"
+    ],
+    "exception_class": "src.stage1.snapshot_manager.OfflineIsolationError",
+    "guard_context_manager": "src.stage1.snapshot_manager.OfflineNetworkGuard"
+  },
+  "provider_contracts": {
+    "edgar_provider": {
+      "offline_mode_default": true,
+      "companyfacts_verification": "LOCAL_PRESENCE_AND_SIZE_ONLY",
+      "mtime_recheck": "DISABLED_IN_OFFLINE_MODE",
+      "universe_source": "LOCAL_FROZEN_SNAPSHOT",
+      "missing_snapshot_action": "FAIL_CLOSED_OFFLINE_ISOLATION_ERROR",
+      "submissions_offline": "LOCAL_CACHE_OR_OFFLINE_METADATA"
+    },
+    "yfinance_provider": {
+      "offline_mode_default": true,
+      "market_data_source": "LOCAL_FROZEN_PARQUET_SNAPSHOT",
+      "missing_ticker_action": "FAIL_CLOSED_OFFLINE_ISOLATION_ERROR",
+      "silent_network_fallback": "PROHIBITED",
+      "valuation_metrics_offline": "FAIL_CLOSED_OFFLINE_ISOLATION_ERROR",
+      "enrichment_offline": "FAIL_CLOSED_OFFLINE_ISOLATION_ERROR"
+    },
+    "macro_provider": {
+      "offline_mode_default": true,
+      "risk_free_rate_source": "FROZEN_MACRO_POLICY_SNAPSHOT",
+      "network_requests": "PROHIBITED",
+      "deterministic_anchoring": "data_cutoff"
+    }
+  },
+  "stage1_candidates_preservation_contract": {
+    "canonical_output_file": "candidates_stage1.parquet",
+    "strategy_output_file": "candidates_stage1_{strategy}.parquet",
+    "schema_name": "STAGE1_CANDIDATES_SCHEMA",
+    "null_columns_permitted": false,
+    "total_columns": 39,
+    "columns": [
+      {"name": "ticker", "type": "string"},
+      {"name": "company_name", "type": "string"},
+      {"name": "cik", "type": "string"},
+      {"name": "strategy_id", "type": "string"},
+      {"name": "strategy_version", "type": "string"},
+      {"name": "data_cutoff", "type": "string"},
+      {"name": "run_id", "type": "string"},
+      {"name": "passed_fundamental_filter", "type": "bool"},
+      {"name": "quality_score", "type": "float64"},
+      {"name": "valuation_score", "type": "float64"},
+      {"name": "reasons_failed", "type": "string"},
+      {"name": "data_warnings", "type": "string"},
+      {"name": "failure_type", "type": "string"},
+      {"name": "failure_reasons", "type": "string"},
+      {"name": "borderline_flags", "type": "string"},
+      {"name": "selected_top_50", "type": "bool"},
+      {"name": "candidate_selection_status", "type": "string"},
+      {"name": "market_cap", "type": "float64"},
+      {"name": "current_price", "type": "float64"},
+      {"name": "sector", "type": "string"},
+      {"name": "industry", "type": "string"},
+      {"name": "exchange", "type": "string"},
+      {"name": "sic", "type": "string"},
+      {"name": "sic_description", "type": "string"},
+      {"name": "enterprise_value", "type": "float64"},
+      {"name": "forward_pe", "type": "float64"},
+      {"name": "peg_ratio", "type": "float64"},
+      {"name": "revenue_growth_yoy", "type": "float64"},
+      {"name": "revenue_cagr_3y", "type": "float64"},
+      {"name": "roic", "type": "float64"},
+      {"name": "wacc", "type": "float64"},
+      {"name": "roic_wacc_spread", "type": "float64"},
+      {"name": "fcf_margin", "type": "float64"},
+      {"name": "fcf_share_cagr_3y", "type": "float64"},
+      {"name": "diluted_shares_growth_yoy", "type": "float64"},
+      {"name": "cash_runway_months", "type": "float64"},
+      {"name": "adv_20d", "type": "float64"},
+      {"name": "cohort", "type": "string"},
+      {"name": "hvs_score", "type": "float64"}
+    ]
+  }
+}

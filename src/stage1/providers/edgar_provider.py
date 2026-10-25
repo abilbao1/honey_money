@@ -10,11 +10,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from src.stage1.config.settings import settings
+from src.stage1.snapshot_manager import OfflineIsolationError
 
 logger = logging.getLogger(__name__)
 
 class EdgarProvider:
-    def __init__(self):
+    def __init__(self, offline_mode: bool = True):
+        self.offline_mode = offline_mode
         self.user_agent = settings.SEC_USER_AGENT
         if not self.user_agent or self.user_agent == "investment_bot@example.com":
             logger.warning("SEC_USER_AGENT is set to default. Please use a real email for SEC EDGAR.")
@@ -348,6 +350,9 @@ class EdgarProvider:
 
     def _fetch_sic(self, cik: int) -> Optional[str]:
         """Fetches the SIC code from the SEC submissions endpoint for a single CIK."""
+        if self.offline_mode:
+            raise OfflineIsolationError("NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Live SIC fetch prohibited in offline mode")
+
         padded_cik = str(cik).zfill(10)
         url = f"https://data.sec.gov/submissions/CIK{padded_cik}.json"
         req = urllib.request.Request(url, headers=self.headers)
@@ -359,12 +364,92 @@ class EdgarProvider:
             logger.debug(f"Error fetching SIC for CIK {padded_cik}: {e}")
             return None
 
-    def get_us_universe(self) -> List[dict]:
+    def get_us_universe(self, data_cutoff: Optional[str] = None) -> List[dict]:
+        """Download or load US universe from frozen snapshots/local caches.
+
+        In offline_mode (default):
+        - Loads from local frozen universe snapshot in data/universe/universe_snapshot_{cutoff}.json
+          or the latest data/universe/universe_snapshot_*.json on disk without making network calls.
+        - If no local snapshot or local ticker cache exists, raises OfflineIsolationError.
+        In online mode (offline_mode=False):
+        - Downloads company_tickers_exchange.json from SEC EDGAR and filters exchanges.
         """
-        Download company_tickers_exchange.json and filter to NASDAQ, NYSE, CBOE.
-        Enriches universe with SIC codes from data.sec.gov/submissions (cached).
-        Returns a list of dicts with basic info: CIK, Ticker, Name, Exchange, SIC.
-        """
+        if self.offline_mode:
+            repo_root = Path(__file__).resolve().parent.parent.parent.parent
+            univ_dir = repo_root / "data" / "universe"
+            target_snapshot = None
+
+            if data_cutoff:
+                cutoff_date = data_cutoff[:10] if len(data_cutoff) >= 10 else data_cutoff
+                candidates = [
+                    univ_dir / f"universe_snapshot_{cutoff_date}.json",
+                    univ_dir / f"universe_snapshot_{data_cutoff}.json",
+                ]
+                for c in candidates:
+                    if c.exists():
+                        target_snapshot = c
+                        break
+
+            if target_snapshot is None and univ_dir.exists():
+                json_files = sorted(univ_dir.glob("universe_snapshot_*.json"), key=lambda p: p.name, reverse=True)
+                if json_files:
+                    target_snapshot = json_files[0]
+
+            if target_snapshot is not None and target_snapshot.exists():
+                logger.info(f"Loading US universe from local frozen snapshot: {target_snapshot}")
+                with open(target_snapshot, "r", encoding="utf-8") as f:
+                    snap_data = json.load(f)
+
+                if isinstance(snap_data, dict) and "canonical_issuers" in snap_data:
+                    raw_issuers = snap_data["canonical_issuers"]
+                    universe = []
+                    for u in raw_issuers:
+                        universe.append({
+                            "cik": str(u.get("cik", "")).zfill(10),
+                            "symbol": u.get("symbol") or u.get("ticker"),
+                            "name": u.get("name") or u.get("company_name", ""),
+                            "exchange": u.get("exchange", ""),
+                            "marketCap": u.get("marketCap", 0),
+                            "sic": u.get("sic"),
+                        })
+                    return universe
+                elif isinstance(snap_data, list):
+                    return snap_data
+
+            # Fallback to local SEC_DIR company_tickers_exchange.json if available
+            local_tickers = settings.SEC_DIR / "company_tickers_exchange.json"
+            if local_tickers.exists():
+                logger.info(f"Loading US universe from local cache: {local_tickers}")
+                with open(local_tickers, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                universe = []
+                valid_exchanges = {'Nasdaq', 'NYSE', 'CBOE'}
+                for item in data.get('data', []):
+                    cik, name, ticker, exchange = item
+                    if exchange in valid_exchanges:
+                        universe.append({
+                            "cik": cik,
+                            "symbol": ticker,
+                            "name": name,
+                            "exchange": exchange,
+                            "marketCap": 0,
+                            "sic": None
+                        })
+                # Enrich with local SIC cache if available
+                if self.sic_cache_path.exists():
+                    try:
+                        with open(self.sic_cache_path, "r", encoding="utf-8") as f:
+                            sic_cache = json.load(f)
+                        for u in universe:
+                            u["sic"] = sic_cache.get(str(u["cik"]))
+                    except Exception:
+                        pass
+                return universe
+
+            raise OfflineIsolationError(
+                "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Local universe snapshot missing in offline mode"
+            )
+
         logger.info("Fetching US universe from SEC...")
         req = urllib.request.Request(settings.SEC_TICKERS_URL, headers=self.headers)
         
@@ -412,8 +497,6 @@ class EdgarProvider:
                 
         if missing_ciks:
             logger.info(f"Fetching {len(missing_ciks)} missing SIC codes (Max 10 req/s)...")
-            # We must respect SEC 10 requests/sec limit.
-            # Using 8 workers to stay safely below 10 req/sec limit.
             fetched_count = 0
             with ThreadPoolExecutor(max_workers=8) as executor:
                 future_to_cik = {executor.submit(self._fetch_sic, cik): cik for cik in missing_ciks}
@@ -426,17 +509,14 @@ class EdgarProvider:
                     fetched_count += 1
                     if fetched_count % 100 == 0:
                         logger.info(f"Fetched SICs: {fetched_count}/{len(missing_ciks)}")
-                        # Save periodically
                         with open(self.sic_cache_path, "w", encoding="utf-8") as f:
                             json.dump(sic_cache, f)
                             
-                    time.sleep(0.12) # Rate limiting delay to be extra safe
+                    time.sleep(0.12)
                     
-            # Final save
             with open(self.sic_cache_path, "w", encoding="utf-8") as f:
                 json.dump(sic_cache, f)
                 
-            # Assign newly fetched SICs
             for u in universe:
                 if u['sic'] is None:
                     u['sic'] = sic_cache.get(str(u['cik']))
@@ -444,9 +524,19 @@ class EdgarProvider:
         return universe
 
     def download_companyfacts_zip(self):
+        """Downloads companyfacts.zip if it doesn't exist or is older than 1 day.
+
+        In offline_mode=True: verifies local companyfacts.zip exists and > 0 bytes.
+        Never calls urllib.request.urlopen or checks mtime. Raises OfflineIsolationError if missing.
         """
-        Downloads companyfacts.zip if it doesn't exist or is older than 1 day.
-        """
+        if self.offline_mode:
+            if self.facts_zip_path.exists() and self.facts_zip_path.stat().st_size > 0:
+                logger.info(f"Using local companyfacts.zip snapshot in offline mode ({self.facts_zip_path})")
+                return
+            raise OfflineIsolationError(
+                f"NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Local companyfacts.zip snapshot missing at {self.facts_zip_path}"
+            )
+
         download_needed = True
         if self.facts_zip_path.exists() and self.facts_zip_path.stat().st_size > 0:
             mtime = datetime.fromtimestamp(self.facts_zip_path.stat().st_mtime)
@@ -919,8 +1009,70 @@ class EdgarProvider:
             
         return results
 
-    def get_submission_details(self, cik: str) -> dict:
+    def get_submission_details(self, cik: str, strict_online_required: bool = False) -> dict:
         padded_cik = str(cik).zfill(10)
+
+        if self.offline_mode:
+            if strict_online_required:
+                raise OfflineIsolationError(
+                    "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Live submission details request prohibited in offline mode"
+                )
+
+            # 1. Check local submissions file
+            local_sub = settings.SEC_DIR / f"CIK{padded_cik}.json"
+            if local_sub.exists():
+                try:
+                    with open(local_sub, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    filings = data.get("filings", {}).get("recent", {})
+                    forms = filings.get("form", [])
+                    accessions = filings.get("accessionNumber", [])
+
+                    last_10k = None
+                    last_10q = None
+                    last_8k = None
+
+                    for i, form in enumerate(forms):
+                        if not last_10k and form in ["10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"]:
+                            last_10k = accessions[i]
+                        if not last_10q and form in ["10-Q", "10-Q/A"]:
+                            last_10q = accessions[i]
+                        if not last_8k and form in ["8-K", "8-K/A"]:
+                            last_8k = accessions[i]
+
+                    return {
+                        "sic": data.get("sic"),
+                        "sic_description": data.get("sicDescription"),
+                        "primary_exchange": data.get("exchanges", [None])[0] if data.get("exchanges") else None,
+                        "entity_type": data.get("entityType"),
+                        "last_10k_accession": last_10k,
+                        "last_10q_accession": last_10q,
+                        "last_8k_accession": last_8k
+                    }
+                except Exception:
+                    pass
+
+            # 2. Check local sic_cache
+            if self.sic_cache_path.exists():
+                try:
+                    with open(self.sic_cache_path, "r", encoding="utf-8") as f:
+                        sic_cache = json.load(f)
+                    sic_val = sic_cache.get(str(cik)) or sic_cache.get(padded_cik)
+                    if sic_val:
+                        return {
+                            "sic": str(sic_val),
+                            "sic_description": None,
+                            "primary_exchange": None,
+                            "entity_type": None,
+                            "last_10k_accession": None,
+                            "last_10q_accession": None,
+                            "last_8k_accession": None
+                        }
+                except Exception:
+                    pass
+
+            return {}
+
         url = f"https://data.sec.gov/submissions/CIK{padded_cik}.json"
         req = urllib.request.Request(url, headers=self.headers)
         

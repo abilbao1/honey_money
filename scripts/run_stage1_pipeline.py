@@ -49,7 +49,7 @@ def _load_strategy_meta(strategy: str) -> dict:
         return {"strategy_id": strategy.upper(), "strategy_version": "UNKNOWN"}
 
 
-def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
+def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode: bool = True):
     from src.stage1.config.strategies import get_strategy
     from src.stage1.filter_engine import FilterEngine
     
@@ -90,14 +90,14 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
     is_mid_large = strategy in ('mid-large', 'mid-large-v2', 'MID_LARGE_COMPOUNDER', 'dividend-kings')
     strat = StrategyType.MID_LARGE_CAP if is_mid_large else StrategyType.SMALL_CAP
 
-    edgar = EdgarProvider()
-    yf_provider = YFinanceProvider()
+    edgar = EdgarProvider(offline_mode=offline_mode)
+    yf_provider = YFinanceProvider(offline_mode=offline_mode)
     q_screener = FilterEngine(strat_config)
     v_screener = ValuationScreener()
     loader = CandidateLoader()
     
     logger.info("Paso 1: Descargando Universo y Filtro OTC...")
-    universe = edgar.get_us_universe()
+    universe = edgar.get_us_universe(data_cutoff=data_cutoff)
     if not universe:
         logger.error("No se pudo obtener el universo de SEC EDGAR.")
         return
@@ -208,7 +208,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
 
         logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
         passed_tickers = [r.candidate.ticker for r in candidates_passed_quality]
-        val_data = yf_provider.get_valuation_metrics(passed_tickers)
+        val_data = {} if offline_mode else yf_provider.get_valuation_metrics(passed_tickers)
         
         if is_mid_large:
             from src.stage1.screener import select_top_candidates
@@ -228,8 +228,8 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
         logger.info("Paso 7: Enriqueciendo TOP 50 con datos brutos...")
         top_tickers = [c.candidate.ticker for c in top_50]
         
-        yf_enriched_data = yf_provider.enrich_market_data(top_tickers)
-        macro_data = get_macro_data()
+        yf_enriched_data = {} if offline_mode else yf_provider.enrich_market_data(top_tickers)
+        macro_data = get_macro_data(offline_mode=offline_mode, data_cutoff=data_cutoff)
         
         enriched_candidates = []
         for res in top_50:
@@ -249,7 +249,8 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = ""):
             enriched_candidates.append(enriched)
             
         logger.info("Paso 8: Guardando resultados...")
-        loader.save_candidates(final_candidates, strategy)
+        loader.save_stage1_candidates(final_candidates, strategy, data_cutoff=data_cutoff)
+        loader.save_candidates(final_candidates, strategy, data_cutoff=data_cutoff)
         loader.save_enriched_candidates(enriched_candidates, strategy, data_cutoff=data_cutoff)
         
         logger.info(f"Proceso completado. Se han guardado {len(enriched_candidates)} empresas TOP enriquecidas.")
@@ -268,10 +269,14 @@ if __name__ == "__main__":
         '--data-cutoff', type=str, default="",
         help="ISO-8601 date (YYYY-MM-DD). Defaults to today. Set explicitly for backtests."
     )
+    parser.add_argument(
+        '--allow-network-acquisition', action='store_true', default=False,
+        help='Allow live network acquisition (defaults to False for offline analytical runtime isolation).'
+    )
     args = parser.parse_args()
     
     if args.run_screener:
-        run_screener(args.strategy, args.limit, data_cutoff=args.data_cutoff)
+        run_screener(args.strategy, args.limit, data_cutoff=args.data_cutoff, offline_mode=not args.allow_network_acquisition)
     else:
         parser.print_help()
 

@@ -1,11 +1,30 @@
+# -*- coding: utf-8 -*-
+"""Macro and risk-free rate provider for Stage 1 runtime (WP-H3B).
+
+Provides:
+- get_risk_free_rate: returns deterministic risk-free rate in offline mode (default)
+  or queries FRED/yfinance if offline_mode=False.
+- get_macro_data: returns complete macro parameters (Rf, ERP, CRP) anchored to data_cutoff.
+"""
+
 import os
-import requests
-import yfinance as yf
+from typing import Optional
 from datetime import datetime
 from src.stage1.config.settings import FRED_API_KEY, VALUATION_PARAMS
 
-def get_risk_free_rate() -> dict:
+
+def get_risk_free_rate(offline_mode: bool = True, data_cutoff: Optional[str] = None) -> dict:
+    cutoff_date = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else VALUATION_PARAMS.get("erp_as_of_date", "2026-07-01")
+
+    if offline_mode:
+        return {
+            "risk_free_rate": VALUATION_PARAMS.get("risk_free_rate", 0.045),
+            "risk_free_rate_date": cutoff_date,
+            "risk_free_rate_source": "FROZEN_MACRO_POLICY_SNAPSHOT",
+        }
+
     if FRED_API_KEY:
+        import requests
         url = "https://api.stlouisfed.org/fred/series/observations"
         params = {
             "series_id": "DGS10",
@@ -27,9 +46,10 @@ def get_risk_free_rate() -> dict:
                     }
         except Exception:
             pass
-            
+
     # Fallback to yfinance ^TNX
     try:
+        import yfinance as yf
         tnx = yf.Ticker("^TNX")
         hist = tnx.history(period="5d")
         if not hist.empty:
@@ -42,24 +62,25 @@ def get_risk_free_rate() -> dict:
             }
     except Exception:
         pass
-        
+
     return {
-        "risk_free_rate": 0.045, # Safe fallback
-        "risk_free_rate_date": datetime.utcnow().strftime("%Y-%m-%d"),
+        "risk_free_rate": VALUATION_PARAMS.get("risk_free_rate", 0.045),
+        "risk_free_rate_date": cutoff_date,
         "risk_free_rate_source": "DEFAULT_FALLBACK",
     }
 
-def get_macro_data() -> dict:
-    macro = get_risk_free_rate()
-    
+
+def get_macro_data(offline_mode: bool = True, data_cutoff: Optional[str] = None) -> dict:
+    macro = get_risk_free_rate(offline_mode=offline_mode, data_cutoff=data_cutoff)
+
     # Add ERP
     macro["equity_risk_premium"] = VALUATION_PARAMS.get("equity_risk_premium", 0.0442)
     macro["erp_as_of_date"] = VALUATION_PARAMS.get("erp_as_of_date", "2026-07-01")
     macro["erp_source"] = VALUATION_PARAMS.get("erp_source", "DAMODARAN_US_IMPLIED_ERP")
-    
+
     # Add CRP
     macro["country_risk_premium"] = 0.0
     macro["crp_method"] = "US_LISTED_MVP"
     macro["crp_status"] = "NOT_ADJUSTED_FOR_FOREIGN_EXPOSURE"
-    
+
     return macro

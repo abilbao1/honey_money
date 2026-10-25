@@ -1,0 +1,28 @@
+{
+  "verification_version": "1.0.0",
+  "work_package_id": "WP-H3B",
+  "attempt": 1,
+  "passed": true,
+  "errors": [],
+  "head_commit_sha": "c9a7e3d8bb00779c358888a8bc4863e502a0ddc4",
+  "baseline_commit_sha": "c9a7e3d8bb00779c358888a8bc4863e502a0ddc4",
+  "touched_files_count": 9,
+  "touched_files": [
+    "governance/h3b_offline_isolation_and_stage1_contract.json",
+    "scripts/run_stage1_pipeline.py",
+    "src/stage1/candidate_loader.py",
+    "src/stage1/main.py",
+    "src/stage1/providers/edgar_provider.py",
+    "src/stage1/providers/macro_provider.py",
+    "src/stage1/providers/yfinance_provider.py",
+    "src/stage1/snapshot_manager.py",
+    "tests/unit/test_h3b_offline_isolation_and_stage1.py"
+  ],
+  "verified_protected_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+  },
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "............                                                             [100%]\n12 passed in 17.03s",
+  "verified_at_utc": "2026-10-25T23:37:29.266253+00:00"
+}
