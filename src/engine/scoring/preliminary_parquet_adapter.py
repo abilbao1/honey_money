@@ -461,6 +461,90 @@ class PreliminaryParquetToFastInputAdapter:
 
         candidate_dict = candidate_row.to_dict() if hasattr(candidate_row, "to_dict") else dict(candidate_row)
 
+        def _has_valid_num(val: Any) -> bool:
+            if val is None or isinstance(val, bool):
+                return False
+            try:
+                f = float(val)
+                return f == f
+            except (ValueError, TypeError):
+                return False
+
+        sec_facts_prepared = None
+        target_fname = f"CIK{cik}.json"
+
+        def _extract_sec_facts_for_candidate() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+            try:
+                raw_data = None
+                if os.path.exists(self.companyfacts_zip_path):
+                    with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
+                        if target_fname in z.namelist():
+                            with z.open(target_fname) as f:
+                                raw_data = json.load(f)
+                if raw_data is None:
+                    facts_dir = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts")
+                    json_path = os.path.join(facts_dir, target_fname)
+                    if os.path.exists(json_path):
+                        with open(json_path, "r", encoding="utf-8") as f:
+                            raw_data = json.load(f)
+
+                if not raw_data:
+                    return None, None
+
+                mapped: Dict[str, Dict[str, List[Dict[str, Any]]]] = {"annual": {}, "quarterly": {}}
+                us_gaap = raw_data.get("facts", {}).get("us-gaap", {})
+                cutoff_date_str = self.data_cutoff[:10]
+                for tag, node in us_gaap.items():
+                    concept = self.provider.tag_to_concept.get(tag.lower()) or self.BALANCE_SHEET_TAG_TO_CONCEPT.get(tag.lower())
+                    if concept:
+                        ann = self.provider._extract_annual_fact(
+                            node,
+                            source_tag=tag,
+                            concept=concept,
+                            data_cutoff=cutoff_date_str,
+                            limit_years=None,
+                        )
+                        if ann:
+                            mapped["annual"].setdefault(concept, []).extend(ann)
+                            mapped["annual"].setdefault(tag.lower(), []).extend(ann)
+                        qtr = self.provider._extract_quarterly_fact(
+                            node,
+                            source_tag=tag,
+                            concept=concept,
+                            data_cutoff=cutoff_date_str,
+                        )
+                        if qtr:
+                            mapped["quarterly"].setdefault(concept, []).extend(qtr)
+                            mapped["quarterly"].setdefault(tag.lower(), []).extend(qtr)
+                return mapped, None
+            except Exception as exc:
+                return None, str(exc)
+
+        # If Parquet row predates H2B and lacks explicit revenue_ttm / revenue_latest_annual columns,
+        # resolve them deterministically from SEC facts before ApplicabilityGate evaluation.
+        if (
+            not _has_valid_num(candidate_dict.get("revenue_ttm"))
+            and not _has_valid_num(candidate_dict.get("revenue_latest_annual"))
+            and os.path.exists(self.companyfacts_zip_path)
+        ):
+            sec_facts_prepared, _early_err = _extract_sec_facts_for_candidate()
+            if sec_facts_prepared and sec_facts_prepared.get("annual"):
+                try:
+                    from src.stage1.metrics import resolve_ttm_and_annual_flow
+                    rev_flow = resolve_ttm_and_annual_flow(
+                        quarterly_facts=sec_facts_prepared["quarterly"].get("revenue", []),
+                        annual_facts=sec_facts_prepared["annual"].get("revenue", []),
+                        data_cutoff=self.data_cutoff[:10],
+                    )
+                    if not _has_valid_num(candidate_dict.get("revenue_ttm")):
+                        candidate_dict["revenue_ttm"] = rev_flow.get("ttm_value")
+                        candidate_dict["revenue_ttm_status"] = rev_flow.get("ttm_status")
+                    if not _has_valid_num(candidate_dict.get("revenue_latest_annual")):
+                        candidate_dict["revenue_latest_annual"] = rev_flow.get("latest_annual_value")
+                        candidate_dict["revenue_latest_annual_status"] = rev_flow.get("latest_annual_status")
+                except Exception:
+                    pass
+
         # 2. Combined Gate Resolution with Deterministic Precedence (DEC-20260925-031)
         gate_res = FastGatePrecedenceResolver.resolve(candidate_dict, data_cutoff=self.data_cutoff)
         meta["profile_applicability_status"] = gate_res.profile_applicability_status
@@ -501,55 +585,13 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"companyfacts.zip missing at {self.companyfacts_zip_path}"
             return None, meta
 
-        sec_facts_prepared = None
-        target_fname = f"CIK{cik}.json"
-        try:
-            raw_data = None
-            if os.path.exists(self.companyfacts_zip_path):
-                with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
-                    if target_fname in z.namelist():
-                        with z.open(target_fname) as f:
-                            raw_data = json.load(f)
-            if raw_data is None:
-                facts_dir = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts")
-                json_path = os.path.join(facts_dir, target_fname)
-                if os.path.exists(json_path):
-                    with open(json_path, "r", encoding="utf-8") as f:
-                        raw_data = json.load(f)
-            
-            if raw_data:
-                    
-                    mapped = {"annual": {}, "quarterly": {}}
-                    us_gaap = raw_data.get("facts", {}).get("us-gaap", {})
-                    cutoff_date_str = self.data_cutoff[:10]
-                    for tag, node in us_gaap.items():
-                        concept = self.provider.tag_to_concept.get(tag.lower()) or self.BALANCE_SHEET_TAG_TO_CONCEPT.get(tag.lower())
-                        if concept:
-                            ann = self.provider._extract_annual_fact(
-                                node,
-                                source_tag=tag,
-                                concept=concept,
-                                data_cutoff=cutoff_date_str,
-                                limit_years=None,
-                            )
-                            if ann:
-                                mapped["annual"].setdefault(concept, []).extend(ann)
-                                mapped["annual"].setdefault(tag.lower(), []).extend(ann)
-                            qtr = self.provider._extract_quarterly_fact(
-                                node,
-                                source_tag=tag,
-                                concept=concept,
-                                data_cutoff=cutoff_date_str,
-                            )
-                            if qtr:
-                                mapped["quarterly"].setdefault(concept, []).extend(qtr)
-                                mapped["quarterly"].setdefault(tag.lower(), []).extend(qtr)
-                    sec_facts_prepared = mapped
-        except Exception as e:
-            meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
-            meta["population_bucket"] = "GATE_BLOCKED"
-            meta["blocking_reason"] = f"Failed to read {target_fname} from zip: {str(e)}"
-            return None, meta
+        if sec_facts_prepared is None:
+            sec_facts_prepared, read_err = _extract_sec_facts_for_candidate()
+            if read_err is not None:
+                meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
+                meta["population_bucket"] = "GATE_BLOCKED"
+                meta["blocking_reason"] = f"Failed to read {target_fname} from zip: {read_err}"
+                return None, meta
 
         if not sec_facts_prepared or not sec_facts_prepared.get("annual"):
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"

@@ -173,12 +173,39 @@ class FastApplicabilityGate:
         )
 
         if is_biotech_or_pharma:
-            # Gather multi-factor stage evidence
-            revenue = candidate_data.get("revenue_ttm")
-            if revenue is None and financial_metrics:
-                revenue = financial_metrics.get("revenue_ttm") or financial_metrics.get("revenue")
+            # Gather multi-factor stage evidence (prefer revenue_ttm when valid; fallback to revenue_latest_annual)
+            def _clean_num(val: Any) -> Optional[float]:
+                if val is None or isinstance(val, bool):
+                    return None
+                try:
+                    f = float(val)
+                    return f if f == f else None  # guard against NaN
+                except (ValueError, TypeError):
+                    return None
 
-            rev_num = float(revenue) if revenue is not None else 0.0
+            rev_ttm_status = str(candidate_data.get("revenue_ttm_status") or "").strip()
+            rev_ann_status = str(candidate_data.get("revenue_latest_annual_status") or "").strip()
+            revenue = _clean_num(candidate_data.get("revenue_ttm"))
+            revenue_basis = "revenue_ttm"
+            if revenue is None and rev_ann_status not in ("MISSING_IN_FILING", "NO_ELIGIBLE_FILINGS", "INSUFFICIENT_DATA"):
+                revenue = _clean_num(candidate_data.get("revenue_latest_annual"))
+                if revenue is not None:
+                    revenue_basis = "revenue_latest_annual"
+            if revenue is None and financial_metrics:
+                revenue = (
+                    _clean_num(financial_metrics.get("revenue_ttm"))
+                    or _clean_num(financial_metrics.get("revenue_latest_annual"))
+                    or _clean_num(financial_metrics.get("revenue"))
+                )
+                if revenue is not None:
+                    revenue_basis = "financial_metrics_fallback"
+
+            rev_num = revenue if revenue is not None else 0.0
+            evidence["revenue_basis"] = revenue_basis
+            if rev_ttm_status:
+                evidence["revenue_ttm_status"] = rev_ttm_status
+            if rev_ann_status:
+                evidence["revenue_latest_annual_status"] = rev_ann_status
 
             # Commercial product sales vs milestone/collaboration
             product_sales = candidate_data.get("product_sales_revenue")

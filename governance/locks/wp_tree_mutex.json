@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "status": "IDLE",
+  "active_wp_id": null,
+  "active_owner": null,
+  "attempt": 0,
+  "baseline_commit_sha": null,
+  "contract_path": null,
+  "last_closed_wp_id": null,
+  "last_closed_attempt": 0,
+  "escalation_reason": null,
+  "updated_at_utc": "2026-10-26T00:00:00Z"
+}

@@ -148,9 +148,11 @@ TAG_PRECEDENCE = {
     'short_term_investments': [
         'shortterminvestments',
         'marketablesecuritiescurrent',
+        'availableforsalesecuritiesdebtsecuritiescurrent',
+        'availableforsalesecuritiescurrent',
+        'availablesalesecuritiescurrent',
         'availablesaleresecuritiescurrent',
         'tradingsecuritiescurrent',
-        'otherinvestments',
     ],
     'current_finance_lease_liabilities': [
         'financeleaseliabilitycurrent',
