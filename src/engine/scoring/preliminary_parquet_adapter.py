@@ -267,6 +267,7 @@ class PreliminaryParquetToFastInputAdapter:
         strategy_hash: str = "UNKNOWN_STRATEGY_HASH",
         universe_hash: str = "UNKNOWN_UNIVERSE_HASH",
         preliminary_output_hash: str = "UNKNOWN_PRELIM_HASH",
+        forbid_raw_sec_access: bool = False,
     ):
         self.data_cutoff = data_cutoff
         # Ensure cutoff formatted with time for contracts expecting full ISO
@@ -286,6 +287,7 @@ class PreliminaryParquetToFastInputAdapter:
         self.strategy_hash = strategy_hash
         self.universe_hash = universe_hash
         self.preliminary_output_hash = preliminary_output_hash
+        self.forbid_raw_sec_access = forbid_raw_sec_access
         self.exporter = HistoricalExporter()
         self.provider = EdgarProvider()
 
@@ -408,6 +410,81 @@ class PreliminaryParquetToFastInputAdapter:
             c_dict = candidate_row.to_dict()
         else:
             c_dict = dict(candidate_row)
+
+        is_self_contained = (
+            c_dict.get("is_self_contained_fast_input") is True
+            or (c_dict.get("fast_input_row_sha256") is not None and str(c_dict.get("fast_input_row_sha256")).strip() != "")
+        )
+
+        if is_self_contained:
+            raw_meta_json = c_dict.get("precomputed_meta_json")
+            if raw_meta_json:
+                if isinstance(raw_meta_json, str):
+                    meta = json.loads(raw_meta_json)
+                elif isinstance(raw_meta_json, dict):
+                    meta = dict(raw_meta_json)
+                else:
+                    meta = {}
+            else:
+                meta = {}
+
+            # Update dynamic fields if specified
+            meta["adapter_version"] = self.ADAPTER_VERSION
+            if self.data_cutoff and not meta.get("data_cutoff"):
+                meta["data_cutoff"] = self.data_cutoff
+            if self.strategy_hash != "UNKNOWN_STRATEGY_HASH":
+                meta["strategy_hash"] = self.strategy_hash
+            if self.universe_hash != "UNKNOWN_UNIVERSE_HASH":
+                meta["universe_hash"] = self.universe_hash
+            if self.preliminary_output_hash != "UNKNOWN_PRELIM_HASH":
+                meta["preliminary_output_hash"] = self.preliminary_output_hash
+
+            precomputed_status = c_dict.get("precomputed_result_status") or meta.get("result_status")
+            fin_series_json = c_dict.get("financial_series_json")
+
+            if precomputed_status != "SCORED" or not fin_series_json:
+                return None, meta
+
+            # Reconstruct entity input for eligible candidate without touching raw SEC files
+            fin_data = json.loads(fin_series_json) if isinstance(fin_series_json, str) else fin_series_json
+            fin_in = HistoricalFinancialSeriesInput(**fin_data)
+
+            fmp_raw = c_dict.get("fast_metric_pack_json")
+            fmp_dump = json.loads(fmp_raw) if isinstance(fmp_raw, str) else (fmp_raw or {})
+
+            raw_cik = str(c_dict.get("cik", meta.get("cik", ""))).strip()
+            cik = raw_cik.zfill(10)
+            ticker = str(c_dict.get("ticker", meta.get("canonical_ticker", ""))).strip().upper()
+            legal_name = str(
+                c_dict.get("legal_entity_name", c_dict.get("company_name", meta.get("legal_entity_name", ticker)))
+            ).strip()
+
+            input_bundle_hash = str(c_dict.get("input_bundle_hash") or meta.get("input_bundle_hash") or "")
+            target_fname = f"CIK{cik}.json"
+
+            entity_input = FastScoringEntityInput(
+                ticker=ticker,
+                cik=cik,
+                legal_name=legal_name,
+                strategy_classification="MID_LARGE_CAP_V1",
+                financial_series=fin_in,
+                fast_metric_pack=fmp_dump,
+                source_references={
+                    "sec_facts": target_fname,
+                    "candidates_parquet": "candidates_enriched_mid-large.parquet",
+                },
+                source_hashes={
+                    "input_bundle_hash": input_bundle_hash,
+                    "strategy_hash": str(meta.get("strategy_hash") or self.strategy_hash),
+                    "universe_hash": str(meta.get("universe_hash") or self.universe_hash),
+                },
+            )
+            return entity_input, meta
+
+        if self.forbid_raw_sec_access:
+            raise RuntimeError(
+                "RAW_SEC_ACCESS_PROHIBITED_IN_FAST_SCORING: FAST scoring requires a self-contained fast_input.parquet row when forbid_raw_sec_access=True"
+            )
 
         raw_cik = str(c_dict.get("cik", "")).strip()
         cik = raw_cik.zfill(10)
@@ -544,6 +621,44 @@ class PreliminaryParquetToFastInputAdapter:
                         candidate_dict["revenue_latest_annual_status"] = rev_flow.get("latest_annual_status")
                 except Exception:
                     pass
+
+        if candidate_dict.get("revenue_ttm") is not None:
+            meta["resolved_revenue_ttm"] = candidate_dict.get("revenue_ttm")
+            meta["resolved_revenue_ttm_status"] = candidate_dict.get("revenue_ttm_status")
+        if candidate_dict.get("revenue_latest_annual") is not None:
+            meta["resolved_revenue_latest_annual"] = candidate_dict.get("revenue_latest_annual")
+            meta["resolved_revenue_latest_annual_status"] = candidate_dict.get("revenue_latest_annual_status")
+
+        if (
+            not _has_valid_num(candidate_dict.get("operating_income_ttm"))
+            and not _has_valid_num(candidate_dict.get("operating_income_latest_annual"))
+            and os.path.exists(self.companyfacts_zip_path)
+        ):
+            if sec_facts_prepared is None:
+                sec_facts_prepared, _early_err = _extract_sec_facts_for_candidate()
+            if sec_facts_prepared and sec_facts_prepared.get("annual"):
+                try:
+                    from src.stage1.metrics import resolve_ttm_and_annual_flow
+                    op_flow = resolve_ttm_and_annual_flow(
+                        quarterly_facts=sec_facts_prepared["quarterly"].get("operating_income", []),
+                        annual_facts=sec_facts_prepared["annual"].get("operating_income", []),
+                        data_cutoff=self.data_cutoff[:10],
+                    )
+                    if not _has_valid_num(candidate_dict.get("operating_income_ttm")):
+                        candidate_dict["operating_income_ttm"] = op_flow.get("ttm_value")
+                        candidate_dict["operating_income_ttm_status"] = op_flow.get("ttm_status")
+                    if not _has_valid_num(candidate_dict.get("operating_income_latest_annual")):
+                        candidate_dict["operating_income_latest_annual"] = op_flow.get("latest_annual_value")
+                        candidate_dict["operating_income_latest_annual_status"] = op_flow.get("latest_annual_status")
+                except Exception:
+                    pass
+
+        if candidate_dict.get("operating_income_ttm") is not None:
+            meta["resolved_operating_income_ttm"] = candidate_dict.get("operating_income_ttm")
+            meta["resolved_operating_income_ttm_status"] = candidate_dict.get("operating_income_ttm_status")
+        if candidate_dict.get("operating_income_latest_annual") is not None:
+            meta["resolved_operating_income_latest_annual"] = candidate_dict.get("operating_income_latest_annual")
+            meta["resolved_operating_income_latest_annual_status"] = candidate_dict.get("operating_income_latest_annual_status")
 
         # 2. Combined Gate Resolution with Deterministic Precedence (DEC-20260925-031)
         gate_res = FastGatePrecedenceResolver.resolve(candidate_dict, data_cutoff=self.data_cutoff)

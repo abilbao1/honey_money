@@ -1,0 +1,198 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H3C",
+  "title": "Self-Contained fast_input.parquet Contract and Zero Raw SEC Access Invariant",
+  "created_at_utc": "2026-10-25T23:48:00Z",
+  "schema_metadata": {
+    "schema_name": "FAST_INPUT_PARQUET_SCHEMA",
+    "total_columns": 85,
+    "stage1_base_columns_count": 67,
+    "fast_input_self_contained_columns_count": 18,
+    "null_columns_count": 0,
+    "compression": "SNAPPY"
+  },
+  "columns": [
+    {"name": "ticker", "type": "string"},
+    {"name": "company_name", "type": "string"},
+    {"name": "cik", "type": "string"},
+    {"name": "strategy_id", "type": "string"},
+    {"name": "strategy_version", "type": "string"},
+    {"name": "data_cutoff", "type": "string"},
+    {"name": "sector", "type": "string"},
+    {"name": "industry", "type": "string"},
+    {"name": "exchange", "type": "string"},
+    {"name": "quality_score", "type": "double"},
+    {"name": "valuation_score", "type": "double"},
+    {"name": "reasons_failed", "type": "string"},
+    {"name": "data_warnings", "type": "string"},
+    {"name": "sic", "type": "string"},
+    {"name": "sic_description", "type": "string"},
+    {"name": "primary_exchange", "type": "string"},
+    {"name": "entity_type", "type": "string"},
+    {"name": "current_price", "type": "double"},
+    {"name": "market_cap", "type": "double"},
+    {"name": "market_cap_internal", "type": "double"},
+    {"name": "enterprise_value_internal", "type": "double"},
+    {"name": "market_cap_reconciliation_status", "type": "string"},
+    {"name": "issuer_total_shares", "type": "double"},
+    {"name": "issuer_market_cap", "type": "double"},
+    {"name": "classes_included", "type": "string"},
+    {"name": "revenue_ttm", "type": "double"},
+    {"name": "revenue_ttm_status", "type": "string"},
+    {"name": "revenue_latest_annual", "type": "double"},
+    {"name": "revenue_latest_annual_status", "type": "string"},
+    {"name": "operating_income_ttm", "type": "double"},
+    {"name": "operating_income_ttm_status", "type": "string"},
+    {"name": "operating_income_latest_annual", "type": "double"},
+    {"name": "operating_income_latest_annual_status", "type": "string"},
+    {"name": "revenue_growth_yoy", "type": "double"},
+    {"name": "revenue_cagr_3y", "type": "double"},
+    {"name": "revenue_per_share_cagr_3y", "type": "double"},
+    {"name": "fcf_per_share_cagr_3y", "type": "double"},
+    {"name": "diluted_shares_cagr_3y", "type": "double"},
+    {"name": "gross_margin", "type": "double"},
+    {"name": "operating_margin", "type": "double"},
+    {"name": "fcf_margin", "type": "double"},
+    {"name": "roic", "type": "double"},
+    {"name": "net_debt_to_fcf", "type": "double"},
+    {"name": "cash_runway_months_average_negative_quarters", "type": "double"},
+    {"name": "sbc_as_pct_revenue", "type": "double"},
+    {"name": "trailing_pe_sec", "type": "double"},
+    {"name": "yf_forward_pe", "type": "double"},
+    {"name": "price_to_fcf_sec", "type": "double"},
+    {"name": "fcf_yield_sec", "type": "double"},
+    {"name": "ev_to_sales_sec", "type": "double"},
+    {"name": "ev_to_ebitda_sec", "type": "double"},
+    {"name": "consensus_revenue_growth_next_year", "type": "double"},
+    {"name": "consensus_eps_growth_next_year", "type": "double"},
+    {"name": "analyst_target_median_return", "type": "double"},
+    {"name": "analyst_target_median_return_status", "type": "string"},
+    {"name": "analyst_target_dispersion", "type": "double"},
+    {"name": "analyst_target_dispersion_status", "type": "string"},
+    {"name": "financial_flag_count", "type": "int64"},
+    {"name": "accounting_flag_count", "type": "int64"},
+    {"name": "valuation_data_coverage", "type": "double"},
+    {"name": "quantitative_baseline", "type": "string"},
+    {"name": "validation_issues", "type": "string"},
+    {"name": "validation_error_count", "type": "int64"},
+    {"name": "validation_warning_count", "type": "int64"},
+    {"name": "is_valid_for_analysis", "type": "bool"},
+    {"name": "enrichment_status", "type": "string"},
+    {"name": "stage1_enrichment_status", "type": "string"},
+    {"name": "is_self_contained_fast_input", "type": "bool"},
+    {"name": "legal_entity_name", "type": "string"},
+    {"name": "strategy_hash", "type": "string"},
+    {"name": "universe_hash", "type": "string"},
+    {"name": "preliminary_output_hash", "type": "string"},
+    {"name": "financial_series_json", "type": "string"},
+    {"name": "fast_metric_pack_json", "type": "string"},
+    {"name": "series_continuity_status", "type": "string"},
+    {"name": "series_verification_json", "type": "string"},
+    {"name": "working_capital_analysis_json", "type": "string"},
+    {"name": "source_accessions_json", "type": "string"},
+    {"name": "precomputed_result_status", "type": "string"},
+    {"name": "precomputed_population_bucket", "type": "string"},
+    {"name": "precomputed_final_gate_status", "type": "string"},
+    {"name": "precomputed_blocking_reason", "type": "string"},
+    {"name": "precomputed_meta_json", "type": "string"},
+    {"name": "input_bundle_hash", "type": "string"},
+    {"name": "fast_input_row_sha256", "type": "string"}
+  ],
+  "invariants": {
+    "zero_null_columns": true,
+    "zero_raw_sec_access_when_forbid_raw_sec_access": true,
+    "mathematical_equivalence_delta": 0.0
+  },
+  "representative_equivalence_verification": {
+    "NVDA": {
+      "status": "SCORED",
+      "score_observed": 81.23,
+      "score_delta": 0.0,
+      "input_bundle_hash": "c604483319e4a38e0629f2711f91995af147c474f6ec212636529e8c83572a12",
+      "dimensions": {
+        "D1": 96.73,
+        "D2": 71.87,
+        "D3": 85.92,
+        "D4": 66.5
+      }
+    },
+    "MSFT": {
+      "status": "SCORED",
+      "score_observed": 83.72,
+      "score_delta": 0.0,
+      "input_bundle_hash": "fdacbcd3cc3cdce15a257df78bb89af44eb3da977947cc53b2348bcf84401f5a",
+      "dimensions": {
+        "D1": 94.11,
+        "D2": 87.01,
+        "D3": 83.81,
+        "D4": 66.5
+      }
+    },
+    "VEEV": {
+      "status": "SCORED",
+      "score_observed": 76.97,
+      "score_delta": 0.0,
+      "input_bundle_hash": "681a33ddb5e47d71950962b409a9e2e58aa7c6ccf0af62d49662c8fcb11f9b43",
+      "dimensions": {
+        "D1": 95.28,
+        "D2": 83.61,
+        "D3": 63.16,
+        "D4": 66.5
+      }
+    },
+    "AMGN": {
+      "status": "SCORED",
+      "score_observed": 58.0,
+      "score_delta": 0.0,
+      "input_bundle_hash": "f2f5803ba01b5b7f0dbc4aa1e566493ffa11d4bf3bb86facc638d3723d1345a8",
+      "dimensions": {
+        "D1": 39.71,
+        "D2": 55.91,
+        "D3": 69.3,
+        "D4": 66.5
+      }
+    },
+    "EXEL": {
+      "status": "SCORED",
+      "score_observed": 59.87,
+      "score_delta": 0.0,
+      "input_bundle_hash": "0f142d61dbf9309bf05d8dc9014c494c5046fdd8e2bdf2a950a9b42089467fc4",
+      "dimensions": {
+        "D1": 61.14,
+        "D2": 45.81,
+        "D3": 66.1,
+        "D4": 66.5
+      }
+    },
+    "CORT": {
+      "status": "SCORED",
+      "score_observed": 54.23,
+      "score_delta": 0.0,
+      "input_bundle_hash": "f60ec6c44af98f8597f6e0fab655d728dfd4b227e9dd1497055a0c21f7e585e9",
+      "dimensions": {
+        "D1": 48.8,
+        "D2": 27.9,
+        "D3": 72.53,
+        "D4": 66.5
+      }
+    },
+    "HEI-A": {
+      "status": "BLOCKED_INPUT_FAILED",
+      "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS: INSUFFICIENT_MULTI_CLASS_DATA",
+      "score_observed": null,
+      "score_delta": 0.0
+    },
+    "NEM": {
+      "status": "SCORED",
+      "score_observed": 32.34,
+      "score_delta": 0.0,
+      "input_bundle_hash": "400ab4aa92cc2b45289eddb4eaba0e63015e52b9a3b80108b8ca4a9c6a66d38f",
+      "dimensions": {
+        "D1": 58.08,
+        "D2": 0.0,
+        "D3": 16.63,
+        "D4": 64.15
+      }
+    }
+  }
+}

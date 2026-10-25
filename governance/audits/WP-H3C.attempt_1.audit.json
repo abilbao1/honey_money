@@ -1,0 +1,39 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H3C",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "49cc51b8fc3f01d9ebd205f682055718653860cd",
+  "receipt_sha256": "9db4f1b804d26f7640a6d79c30bc33e00a7901d641e606c1644e08662c12a3f0",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Implement FastInputBuilder in src/stage1/fast_input_builder.py with an explicit PyArrow schema FAST_INPUT_PARQUET_SCHEMA (containing 0 pa.null() columns) that builds a self-contained fast_input.parquet from an enriched Stage 1 Parquet and local SEC snapshot at a given data_cutoff.",
+      "status": "PASSED",
+      "details": "FastInputBuilder and FAST_INPUT_PARQUET_SCHEMA (85 columns, exactly 0 null types) implemented in src/stage1/fast_input_builder.py. Builds self-contained fast_input.parquet with row SHA-256 computation."
+    },
+    {
+      "criterion": "Each row in fast_input.parquet must preserve candidate identity, Stage 1 validity & capitalization fields, flow fields, gate resolution metadata, and serialized historical series & metric packs.",
+      "status": "PASSED",
+      "details": "Row serialization preserves all required fields including legal_entity_name, revenue and operating income flows, precomputed gate statuses, financial_series_json, fast_metric_pack_json, working capital deltas, and input_bundle_hash."
+    },
+    {
+      "criterion": "Update PreliminaryParquetToFastInputAdapter in src/engine/scoring/preliminary_parquet_adapter.py to support forbid_raw_sec_access: bool = False and automatic detection of self-contained fast_input.parquet rows, reconstructing FastScoringEntityInput without accessing companyfacts.zip.",
+      "status": "PASSED",
+      "details": "PreliminaryParquetToFastInputAdapter detects self-contained fast_input rows and reconstructs FastScoringEntityInput without accessing companyfacts.zip. Raises RuntimeError if forbid_raw_sec_access=True and a legacy row is provided."
+    },
+    {
+      "criterion": "Verify 100% mathematical equivalence (0.00 score delta, identical input_bundle_hash, identical gate statuses, identical dimensions D1-D4) between scoring from self-contained fast_input.parquet and legacy adapter scoring across representative candidates.",
+      "status": "PASSED",
+      "details": "Zero score delta (0.00) and identical input_bundle_hash verified across representative candidates (NVDA, MSFT, VEEV, AMGN, EXEL, CORT, HEI-A, NEM) with non-existent companyfacts.zip under forbid_raw_sec_access=True."
+    },
+    {
+      "criterion": "Persist governance/h3c_fast_input_parquet_contract.json documenting FAST_INPUT_PARQUET_SCHEMA, self-containment verification, and zero-delta equivalence evidence, and provide comprehensive unit tests in tests/unit/test_h3c_self_contained_fast_input.py.",
+      "status": "PASSED",
+      "details": "governance/h3c_fast_input_parquet_contract.json persisted. tests/unit/test_h3c_self_contained_fast_input.py covers all 5 gates. Entire test suite (15 tests) passes in 31.99s."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-10-25T23:58:15.000000+00:00"
+}

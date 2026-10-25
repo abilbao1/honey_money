@@ -1,0 +1,25 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H3C",
+  "hito_id": "H3",
+  "attempt": 1,
+  "contract_path": "governance/contracts/h3/WP-H3C.contract.json",
+  "contract_sha256": "8ebb75a45ec03a19bfcf22617222ff620a00fcc13133c70bec3672d8bf3036bc",
+  "baseline_commit_sha": "49cc51b8fc3f01d9ebd205f682055718653860cd",
+  "head_commit_sha": "49cc51b8fc3f01d9ebd205f682055718653860cd",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "src/engine/scoring/preliminary_parquet_adapter.py": "14f6c4ca66540ad9093e424933a9434c709839459dd4cd4b5cd92f16d153c9a6"
+  },
+  "created_files": {
+    "governance/h3c_fast_input_parquet_contract.json": "4f2b351c950cfcc18058dde6ee68e8cd38bc8cf21bb8b5d41d25d8cfc60701b5",
+    "src/stage1/fast_input_builder.py": "1e15f2e74be846c81c024c3b606235f182840d7024fefbc49497e18c3da82257",
+    "tests/unit/test_h3c_self_contained_fast_input.py": "f3421dfc8c83190b58c3b4a2a033a705ed4f7c417f7dc6156dc9fb2f3caf22a1"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h3c_self_contained_fast_input.py tests/unit/test_h2e_input_validity_and_reconciliation.py tests/unit/test_h3_bootstrap_multiagent_infra.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "...............                                                          [100%]\n15 passed in 31.77s",
+  "generated_at_utc": "2026-10-25T23:54:56.372438+00:00",
+  "receipt_sha256": "9db4f1b804d26f7640a6d79c30bc33e00a7901d641e606c1644e08662c12a3f0"
+}

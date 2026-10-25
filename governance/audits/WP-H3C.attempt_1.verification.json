@@ -1,0 +1,23 @@
+{
+  "verification_version": "1.0.0",
+  "work_package_id": "WP-H3C",
+  "attempt": 1,
+  "passed": true,
+  "errors": [],
+  "head_commit_sha": "49cc51b8fc3f01d9ebd205f682055718653860cd",
+  "baseline_commit_sha": "49cc51b8fc3f01d9ebd205f682055718653860cd",
+  "touched_files_count": 4,
+  "touched_files": [
+    "governance/h3c_fast_input_parquet_contract.json",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "src/stage1/fast_input_builder.py",
+    "tests/unit/test_h3c_self_contained_fast_input.py"
+  ],
+  "verified_protected_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+  },
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "...............                                                          [100%]\n15 passed in 32.52s",
+  "verified_at_utc": "2026-10-25T23:57:04.631466+00:00"
+}

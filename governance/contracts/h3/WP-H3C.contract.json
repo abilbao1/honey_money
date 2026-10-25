@@ -1,0 +1,55 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H3C",
+  "hito_id": "H3",
+  "title": "Self-Contained fast_input.parquet Builder and Zero Raw SEC Access in FAST Scoring",
+  "baseline_commit_sha": "49cc51b8fc3f01d9ebd205f682055718653860cd",
+  "allowed_files": [
+    "src/stage1/fast_input_builder.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "governance/h3c_fast_input_parquet_contract.json",
+    "tests/unit/test_h3c_self_contained_fast_input.py"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "src/reporting/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "required_artifacts": [
+    "src/stage1/fast_input_builder.py",
+    "governance/h3c_fast_input_parquet_contract.json",
+    "tests/unit/test_h3c_self_contained_fast_input.py"
+  ],
+  "required_tests": [
+    "tests/unit/test_h3c_self_contained_fast_input.py",
+    "tests/unit/test_h2e_input_validity_and_reconciliation.py",
+    "tests/unit/test_h3_bootstrap_multiagent_infra.py"
+  ],
+  "acceptance_criteria": [
+    "Implement FastInputBuilder in src/stage1/fast_input_builder.py with an explicit PyArrow schema FAST_INPUT_PARQUET_SCHEMA (containing 0 pa.null() columns) that builds a self-contained fast_input.parquet from an enriched Stage 1 Parquet (e.g., candidates_enriched_mid-large.parquet) and local SEC snapshot at a given data_cutoff.",
+    "Each row in fast_input.parquet must preserve candidate identity (cik, ticker, company_name/legal_entity_name), Stage 1 validity & capitalization fields, flow fields (revenue_ttm, revenue_ttm_status, revenue_latest_annual, revenue_latest_annual_status, operating_income_ttm, operating_income_ttm_status, operating_income_latest_annual, operating_income_latest_annual_status), gate resolution metadata, and—for eligible candidates—the complete serialized HistoricalFinancialSeriesInput (financial_series_json), FastMetricPackV1 (fast_metric_pack_json), series_verification_json, working_capital_analysis_json, source_accessions_json, input_bundle_hash, and fast_input_row_sha256.",
+    "Update PreliminaryParquetToFastInputAdapter in src/engine/scoring/preliminary_parquet_adapter.py to support forbid_raw_sec_access: bool = False and automatic detection of self-contained fast_input.parquet rows (when financial_series_json / fast_input_row_sha256 columns are present). When consuming a self-contained fast_input.parquet row, adapt_candidate(row) must reconstruct the exact FastScoringEntityInput and metadata dictionary WITHOUT accessing companyfacts.zip or data/sec_edgar/companyfacts/ (even if companyfacts_zip_path is set to a non-existent path and forbid_raw_sec_access=True). If forbid_raw_sec_access=True and the row is not a self-contained fast_input row, raise RuntimeError('RAW_SEC_ACCESS_PROHIBITED_IN_FAST_SCORING: ...').",
+    "Verify 100% mathematical equivalence (0.00 score delta, identical input_bundle_hash, identical gate statuses, identical dimensions D1-D4) between scoring from self-contained fast_input.parquet (with forbid_raw_sec_access=True and non-existent companyfacts_zip_path) and legacy adapter scoring across representative candidates.",
+    "Persist governance/h3c_fast_input_parquet_contract.json documenting FAST_INPUT_PARQUET_SCHEMA, self-containment verification, and zero-delta equivalence evidence, and provide comprehensive unit tests in tests/unit/test_h3c_self_contained_fast_input.py."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}
