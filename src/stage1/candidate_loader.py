@@ -77,6 +77,7 @@ ENRICHED_CANDIDATE_SCHEMA = pa.schema([
     ("validation_warning_count", pa.int64()),
     ("is_valid_for_analysis", pa.bool_()),
     ("enrichment_status", pa.string()),
+    ("stage1_enrichment_status", pa.string()),
 ])
 
 PRELIMINARY_METRICS_SCHEMA = pa.schema([
@@ -298,6 +299,15 @@ class CandidateLoader:
                 d['validation_issues'] = json.dumps(d['validation_issues'])
             if not d.get('enrichment_status'):
                 d['enrichment_status'] = "VALID" if d.get('is_valid_for_analysis', True) else "FAILED"
+            raw_s1 = getattr(r, "stage1_enrichment_status", None) or d.get("stage1_enrichment_status")
+            if raw_s1 in ("DEGRADED", "FAILED"):
+                s1_status = raw_s1
+            else:
+                is_val = getattr(r, "is_valid_for_analysis", None)
+                if is_val is None:
+                    is_val = d.get("is_valid_for_analysis", True)
+                s1_status = "SUCCESS" if bool(is_val) else "FAILED"
+            d["stage1_enrichment_status"] = s1_status
             if data_cutoff and not d.get('data_cutoff'):
                 d['data_cutoff'] = data_cutoff
             if 'market_cap' not in d or d['market_cap'] is None:

@@ -289,6 +289,115 @@ class PreliminaryParquetToFastInputAdapter:
         self.exporter = HistoricalExporter()
         self.provider = EdgarProvider()
 
+    def _evaluate_stage1_input_validity(
+        self,
+        c_dict: Dict[str, Any],
+        cik: str,
+        ticker: str,
+    ) -> Tuple[bool, Optional[str]]:
+        """Evaluates closed Stage 1 input validity contract BEFORE Identity/Applicability/Distress/FAST."""
+        if not ticker:
+            return False, "STAGE1_REQUIRED_INPUT_MISSING: ticker"
+
+        def _clean_str(val: Any) -> Optional[str]:
+            if val is None:
+                return None
+            if isinstance(val, float) and (val != val):  # NaN check
+                return None
+            s = str(val).strip()
+            return s if s and s.lower() != "nan" and s.lower() != "none" else None
+
+        def _clean_bool(val: Any) -> Optional[bool]:
+            if val is None:
+                return None
+            if isinstance(val, float) and (val != val):
+                return None
+            if isinstance(val, bool):
+                return val
+            s = str(val).strip().lower()
+            if s in ("true", "1"):
+                return True
+            if s in ("false", "0"):
+                return False
+            return None
+
+        s1_status = _clean_str(c_dict.get("stage1_enrichment_status"))
+        legacy_status = _clean_str(c_dict.get("enrichment_status"))
+        is_valid = _clean_bool(c_dict.get("is_valid_for_analysis"))
+        reconcil_status = _clean_str(c_dict.get("market_cap_reconciliation_status"))
+
+        # 1. DEGRADED is never authorized as eligible in H2 (no closed non-blocking degraded list exists)
+        if s1_status == "DEGRADED" or legacy_status == "DEGRADED":
+            return False, "STAGE1_ENRICHMENT_DEGRADED_UNCONTRACTED"
+
+        # 2. Explicit market_cap_reconciliation_status failure
+        if reconcil_status in (
+            "INSUFFICIENT_MULTI_CLASS_DATA",
+            "STALE_OR_MISSING_POINT_IN_TIME_SHARES",
+            "UNRECONCILED",
+        ):
+            return False, f"STAGE1_INVALID_FOR_ANALYSIS: {reconcil_status}"
+
+        # 3. Canonical H2E stage1_enrichment_status present
+        if s1_status is not None:
+            if s1_status != "SUCCESS":
+                return False, f"STAGE1_ENRICHMENT_FAILED: stage1_enrichment_status={s1_status}"
+            if is_valid is False:
+                return False, "STAGE1_INVALID_FOR_ANALYSIS"
+            return True, None
+
+        # 4. Legacy pre-H2E row where stage1_enrichment_status is absent
+        if is_valid is False or (legacy_status is not None and legacy_status not in ("SUCCESS", "VALID")):
+            # Check if legacy row failed solely due to pre-H2 split/share tag reconciliation
+            raw_issues = c_dict.get("validation_issues")
+            parsed_issues = []
+            if isinstance(raw_issues, str) and raw_issues.strip():
+                try:
+                    parsed_issues = json.loads(raw_issues)
+                except Exception:
+                    parsed_issues = []
+            elif isinstance(raw_issues, list):
+                parsed_issues = raw_issues
+
+            error_rules = [
+                iss.get("rule_id")
+                for iss in parsed_issues
+                if isinstance(iss, dict) and iss.get("severity") == "ERROR"
+            ]
+            only_legacy_mcap_rules = (
+                len(error_rules) > 0
+                and all(r in ("VAL_MARKET_CAP_PRICE_SHARES", "VAL_MARKET_CAP_EXTERNAL") for r in error_rules)
+            )
+            cur_price = c_dict.get("current_price")
+            if only_legacy_mcap_rules and cur_price is not None:
+                try:
+                    price_f = float(cur_price)
+                    if price_f > 0 and os.path.exists(self.companyfacts_zip_path):
+                        from src.stage1.metrics import calculate_edgar_metrics
+                        sec_map = self.provider.process_company_facts_bulk(
+                            [{"cik": cik, "symbol": ticker}],
+                            data_cutoff=self.data_cutoff[:10],
+                        )
+                        if ticker in sec_map:
+                            m_eval = calculate_edgar_metrics(
+                                ticker,
+                                sec_map[ticker],
+                                {"price": price_f, "ticker": ticker},
+                                data_cutoff=self.data_cutoff[:10],
+                            )
+                            m_stat = getattr(m_eval, "market_cap_reconciliation_status", "UNRECONCILED")
+                            if m_stat in ("RECONCILED_SINGLE_CLASS", "RECONCILED_MULTI_CLASS_SUM"):
+                                return True, None
+                            return False, f"STAGE1_INVALID_FOR_ANALYSIS: {m_stat}"
+                except Exception:
+                    pass
+
+            if legacy_status is not None and legacy_status not in ("SUCCESS", "VALID"):
+                return False, f"STAGE1_ENRICHMENT_FAILED: enrichment_status={legacy_status}"
+            return False, "STAGE1_INVALID_FOR_ANALYSIS"
+
+        return True, None
+
     def adapt_candidate(
         self,
         candidate_row: Union[Dict[str, Any], Any],
@@ -323,6 +432,7 @@ class PreliminaryParquetToFastInputAdapter:
             "primary_exchange": primary_exchange,
             "sic": sic,
             "result_status": "PENDING",
+            "population_bucket": None,
             "blocking_reason": None,
             "warnings": [],
             "input_bundle_hash": None,
@@ -332,7 +442,21 @@ class PreliminaryParquetToFastInputAdapter:
         # 1. Validate CIK format (exactly 10 digits)
         if not (cik.isdigit() and len(cik) == 10):
             meta["result_status"] = "BLOCKED_IDENTITY"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"Invalid CIK format '{raw_cik}': must be exactly 10 digits"
+            return None, meta
+
+        # Stage 1 Input Validity Pre-Gate (BEFORE FastGatePrecedenceResolver and EntityIdentityGate)
+        is_input_valid, input_fail_reason = self._evaluate_stage1_input_validity(c_dict, cik=cik, ticker=ticker)
+        if not is_input_valid:
+            meta["result_status"] = "BLOCKED_INPUT_FAILED"
+            meta["population_bucket"] = "INPUT_FAILED"
+            meta["blocking_reason"] = input_fail_reason
+            meta["profile_applicability_status"] = None
+            meta["distress_status"] = None
+            meta["final_gate_status"] = "BLOCKED_INPUT_FAILED"
+            meta["final_status_authority"] = "Stage1InputValidityPreGate"
+            meta["secondary_statuses"] = []
             return None, meta
 
         candidate_dict = candidate_row.to_dict() if hasattr(candidate_row, "to_dict") else dict(candidate_row)
@@ -352,6 +476,7 @@ class PreliminaryParquetToFastInputAdapter:
 
         if not gate_res.is_eligible_for_fast_standard:
             meta["result_status"] = gate_res.final_gate_status
+            meta["population_bucket"] = "OUT_OF_SCOPE" if str(gate_res.final_gate_status).startswith("OUT_OF_SCOPE") else "GATE_BLOCKED"
             meta["blocking_reason"] = gate_res.blocking_reason
             return None, meta
 
@@ -360,16 +485,19 @@ class PreliminaryParquetToFastInputAdapter:
             gate_res = EntityIdentityGate.validate_entity(configured_ticker=ticker, configured_cik=cik)
             if not gate_res.is_valid:
                 meta["result_status"] = "BLOCKED_IDENTITY"
+                meta["population_bucket"] = "GATE_BLOCKED"
                 meta["blocking_reason"] = f"Identity gate failure: {gate_res.execution_status}"
                 return None, meta
         except Exception as e:
             meta["result_status"] = "BLOCKED_IDENTITY"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"Identity gate exception: {str(e)}"
             return None, meta
 
         # 4. Load raw SEC facts from companyfacts.zip and normalize into annual/quarterly buckets
         if not os.path.exists(self.companyfacts_zip_path):
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"companyfacts.zip missing at {self.companyfacts_zip_path}"
             return None, meta
 
@@ -419,11 +547,13 @@ class PreliminaryParquetToFastInputAdapter:
                     sec_facts_prepared = mapped
         except Exception as e:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"Failed to read {target_fname} from zip: {str(e)}"
             return None, meta
 
         if not sec_facts_prepared or not sec_facts_prepared.get("annual"):
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"SEC facts not found or empty for CIK {cik} in companyfacts.zip"
             return None, meta
 
@@ -441,12 +571,14 @@ class PreliminaryParquetToFastInputAdapter:
             )
         except Exception as e:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"Historical series extraction failed: {str(e)}"
             return None, meta
 
         annual_periods = getattr(series_contract, "annual_periods", [])
         if len(annual_periods) < 3:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
+            meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"Insufficient annual history: {len(annual_periods)} periods (minimum 3 required)"
             return None, meta
 
@@ -480,6 +612,7 @@ class PreliminaryParquetToFastInputAdapter:
             )
         except Exception as e:
             meta["result_status"] = "FAILED_CALCULATION"
+            meta["population_bucket"] = "SYSTEM_FAILED"
             meta["blocking_reason"] = f"calculate_fast_metrics error: {str(e)}"
             return None, meta
 
@@ -521,4 +654,5 @@ class PreliminaryParquetToFastInputAdapter:
         )
 
         meta["result_status"] = "SCORED"
+        meta["population_bucket"] = "SCORED"
         return entity_input, meta

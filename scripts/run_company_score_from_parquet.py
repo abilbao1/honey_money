@@ -532,6 +532,7 @@ def run_company_score_from_parquet(
                     "internal_coverage_band": internal_coverage_band,
                     "fast_result_status": fast_result_status,
                     "result_status": res_status,
+                    "population_bucket": "SCORED",
                     "score_route": score_route,
                     "production_route": production_route,
                     "production_routing_eligible": False,
@@ -565,6 +566,24 @@ def run_company_score_from_parquet(
             # Blocked candidate
             b_reason = cand_meta.get("blocking_reason", "Candidate blocked by adapter")
             b_status = cand_meta.get("result_status", "BLOCKED")
+            if b_status == "BLOCKED_INPUT_FAILED":
+                pop_bucket = "INPUT_FAILED"
+                prod_route = "NOT_ROUTED"
+                route_status = "NOT_ROUTED"
+                prof_app_status = None
+                final_auth = "Stage1InputValidityPreGate"
+            elif str(b_status).startswith("OUT_OF_SCOPE"):
+                pop_bucket = "OUT_OF_SCOPE"
+                prod_route = "BLOCKED"
+                route_status = "BLOCKED"
+                prof_app_status = b_status
+                final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
+            else:
+                pop_bucket = cand_meta.get("population_bucket") or "GATE_BLOCKED"
+                prod_route = "BLOCKED"
+                route_status = "BLOCKED"
+                prof_app_status = b_status
+                final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
             blocked_record = {
                 "cik": cik,
                 "canonical_ticker": ticker,
@@ -582,11 +601,11 @@ def run_company_score_from_parquet(
                 "runtime_bundle_hash": runtime_hash,
                 "weight_set": primary_weight_set,
                 "adapter_version": adapter.ADAPTER_VERSION,
-                "profile_applicability_status": b_status,
-                "distress_status": None,
+                "profile_applicability_status": prof_app_status,
+                "distress_status": cand_meta.get("distress_status"),
                 "final_gate_status": b_status,
-                "final_status_authority": "FastApplicabilityGate",
-                "secondary_statuses": [],
+                "final_status_authority": final_auth,
+                "secondary_statuses": cand_meta.get("secondary_statuses", []),
                 "score_primary": None,
                 "score_sensitivity": None,
                 "D1": None,
@@ -602,11 +621,12 @@ def run_company_score_from_parquet(
                 "internal_coverage_band": "T_LOW",
                 "fast_result_status": "BLOCKED",
                 "result_status": b_status,
-                "score_route": "BLOCKED",
-                "production_route": "BLOCKED",
+                "population_bucket": pop_bucket,
+                "score_route": "BLOCKED" if b_status != "BLOCKED_INPUT_FAILED" else "NOT_ROUTED",
+                "production_route": prod_route,
                 "production_routing_eligible": False,
                 "routing_eligibility_reason": f"ENTITY_BLOCKED: {b_reason}",
-                "routing_status": "BLOCKED",
+                "routing_status": route_status,
                 "blocking_reason": b_reason,
                 "warning_summary": "ENTITY_BLOCKED",
                 "warnings": "[]",
@@ -623,21 +643,50 @@ def run_company_score_from_parquet(
 
     # Step 6: Verify Population Reconciliation Invariant
     scored_count = len(scored_candidates)
+    gate_blocked_ciks = [r["cik"] for r in blocked_candidates if r.get("population_bucket") == "GATE_BLOCKED"]
+    out_of_scope_ciks = [r["cik"] for r in blocked_candidates if r.get("population_bucket") == "OUT_OF_SCOPE"]
+    input_failed_ciks = [r["cik"] for r in blocked_candidates if r.get("population_bucket") == "INPUT_FAILED"]
+    system_failed_ciks = [r["cik"] for r in failed_candidates]
+    unscored_eligible_ciks: List[str] = []
+
+    gate_blocked_count = len(gate_blocked_ciks)
+    out_of_scope_count = len(out_of_scope_ciks)
+    input_failed_count = len(input_failed_ciks)
+    system_failed_count = len(system_failed_ciks)
+    unscored_eligible_count = len(unscored_eligible_ciks)
+
     blocked_count = len(blocked_candidates)
     failed_count = len(failed_candidates)
 
     logger.info("--------------------------------------------------------------------------------")
     logger.info(f"POPULATION RECONCILIATION:")
-    logger.info(f"  Selected:  {selected_count}")
-    logger.info(f"  Scored:    {scored_count}")
-    logger.info(f"  Blocked:   {blocked_count}")
-    logger.info(f"  Failed:    {failed_count}")
+    logger.info(f"  Selected:          {selected_count}")
+    logger.info(f"  Scored:            {scored_count}")
+    logger.info(f"  Gate Blocked:      {gate_blocked_count}")
+    logger.info(f"  Out of Scope:      {out_of_scope_count}")
+    logger.info(f"  Input Failed:      {input_failed_count}")
+    logger.info(f"  System Failed:     {system_failed_count}")
+    logger.info(f"  Unscored Eligible: {unscored_eligible_count}")
+    logger.info(f"  Blocked (Legacy):  {blocked_count}")
+    logger.info(f"  Failed (Legacy):   {failed_count}")
     logger.info("--------------------------------------------------------------------------------")
 
-    reconciliation_passed = (selected_count == scored_count + blocked_count + failed_count) and (failed_count == 0)
+    reconciliation_passed = (
+        selected_count
+        == scored_count
+        + gate_blocked_count
+        + out_of_scope_count
+        + input_failed_count
+        + system_failed_count
+        + unscored_eligible_count
+    ) and (system_failed_count == 0) and (unscored_eligible_count == 0)
 
     if not reconciliation_passed:
-        logger.error(f"RECONCILIATION INVARIANT VIOLATED! Selected ({selected_count}) != Scored ({scored_count}) + Blocked ({blocked_count})")
+        logger.error(
+            f"RECONCILIATION INVARIANT VIOLATED! Selected ({selected_count}) != "
+            f"Scored ({scored_count}) + GateBlocked ({gate_blocked_count}) + OutOfScope ({out_of_scope_count}) + "
+            f"InputFailed ({input_failed_count}) + SystemFailed ({system_failed_count}) + UnscoredEligible ({unscored_eligible_count})"
+        )
         return 1
 
     # Step 7: Build PyArrow Table and Write Output Artifacts
@@ -666,6 +715,7 @@ def run_company_score_from_parquet(
         ("internal_coverage_band", pa.string()),
         ("fast_result_status", pa.string()),
         ("result_status", pa.string()),
+        ("population_bucket", pa.string()),
         ("score_route", pa.string()),
         ("production_route", pa.string()),
         ("production_routing_eligible", pa.bool_()),
@@ -705,8 +755,14 @@ def run_company_score_from_parquet(
             "population_reconciliation": {
                 "selected_count": selected_count,
                 "scored_count": scored_count,
+                "gate_blocked_count": gate_blocked_count,
+                "out_of_scope_count": out_of_scope_count,
+                "input_failed_count": input_failed_count,
+                "system_failed_count": system_failed_count,
+                "unscored_eligible_count": unscored_eligible_count,
                 "blocked_count": blocked_count,
                 "failed_count": failed_count,
+                "reconciliation_formula": "selected_count == scored_count + gate_blocked_count + out_of_scope_count + input_failed_count + system_failed_count + unscored_eligible_count",
                 "invariant_passed": True,
             },
             "scores": full_json_records,
@@ -725,15 +781,25 @@ def run_company_score_from_parquet(
         "universe_hash": universe_hash,
         "policy_version": req_version,
         "policy_hash": policy_hash,
-        "reconciliation_formula": "selected_count == scored_count + blocked_count + failed_count",
+        "reconciliation_formula": "selected_count == scored_count + gate_blocked_count + out_of_scope_count + input_failed_count + system_failed_count + unscored_eligible_count",
         "counts": {
             "selected_count": selected_count,
             "scored_count": scored_count,
+            "gate_blocked_count": gate_blocked_count,
+            "out_of_scope_count": out_of_scope_count,
+            "input_failed_count": input_failed_count,
+            "system_failed_count": system_failed_count,
+            "unscored_eligible_count": unscored_eligible_count,
             "blocked_count": blocked_count,
             "failed_count": failed_count,
         },
         "completion_invariant_passed": True,
         "scored_ciks": [r["cik"] for r in scored_candidates],
+        "gate_blocked_ciks": gate_blocked_ciks,
+        "out_of_scope_ciks": out_of_scope_ciks,
+        "input_failed_ciks": input_failed_ciks,
+        "system_failed_ciks": system_failed_ciks,
+        "unscored_eligible_ciks": unscored_eligible_ciks,
         "blocked_ciks": [r["cik"] for r in blocked_candidates],
         "failed_ciks": [r["cik"] for r in failed_candidates],
     }
@@ -772,6 +838,11 @@ def run_company_score_from_parquet(
         "execution_summary": {
             "total_selected": selected_count,
             "total_scored": scored_count,
+            "total_gate_blocked": gate_blocked_count,
+            "total_out_of_scope": out_of_scope_count,
+            "total_input_failed": input_failed_count,
+            "total_system_failed": system_failed_count,
+            "total_unscored_eligible": unscored_eligible_count,
             "total_blocked": blocked_count,
             "total_failed": failed_count,
             "status": "SUCCESS" if reconciliation_passed else "FAILED",

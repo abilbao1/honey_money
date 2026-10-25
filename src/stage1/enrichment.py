@@ -96,6 +96,7 @@ class EnrichedCandidate:
     validation_error_count: int = 0
     validation_warning_count: int = 0
     is_valid_for_analysis: bool = True
+    stage1_enrichment_status: str = "SUCCESS"
 
 
 def safe_div(a, b):
@@ -703,6 +704,9 @@ def enrich_candidate(
     e.validation_error_count = sum(1 for iss in issues if iss["severity"] == "ERROR")
     e.validation_warning_count = sum(1 for iss in issues if iss["severity"] == "WARNING")
     e.is_valid_for_analysis = (e.validation_error_count == 0)
+    e.stage1_enrichment_status = "SUCCESS" if e.is_valid_for_analysis else "FAILED"
+    if isinstance(e.quantitative_baseline, dict) and "metadata" in e.quantitative_baseline:
+        e.quantitative_baseline["metadata"]["stage1_enrichment_status"] = e.stage1_enrichment_status
     
     warning_msgs = " | ".join(f"{iss['rule_id']}: {iss['message']}" for iss in issues if iss["severity"] in ("WARNING", "ERROR"))
     if warning_msgs:
