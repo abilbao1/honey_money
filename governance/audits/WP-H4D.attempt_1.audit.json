@@ -1,0 +1,29 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4D",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "789b53ceec7f2a1b6a0306ada7cb5e2ff35645ba",
+  "receipt_sha256": "c8737ffb782dd5ed4a76b6247740617791be0e1f653ae3300d0068496c143aba",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Persist governance/h4d_real_sec_validation_cohort_evidence.json documenting the complete point-in-time evaluation across all 11 mandatory H4 scenarios (DEC-20261026-038): (1) Active bankruptcy at cutoff: CMLSQ and SAVE -> DISTRESS_BLOCKED / BLOCKED_BANKRUPTCY at 2026-09-04; (2) Company emerged from Chapter 11: HTZ and CHK -> DISTRESS_BLOCKED / ACTIVE at 2020-09-30, and RESOLVED / NOT BLOCKED at 2026-09-04 (plus CMLSQ RESOLVED at 2025-12-31, and AMD SUPERSEDED at 2026-09-04); (3) Confirmed liquidation: BBBY, MOTORS LIQUIDATION CO, and WINTHROP REALTY LIQUIDATING TRUST -> DISTRESS_BLOCKED / BLOCKED_LIQUIDATION; (4) Affirmative going concern without terminal insolvency -> DISTRESS_WARNING_NON_BLOCKING (is_blocked=False); (5) Negated/clean going concern -> NO_BLOCKING_EVIDENCE_FOUND (0 warnings); (6) Active debt default without insolvency: Dominari Holdings and AgEagle Aerial Systems -> DISTRESS_WARNING_NON_BLOCKING (ACTIVE); (7) Cured/resolved debt default: CECO Environmental Corp -> RESOLVED / NO_BLOCKING_EVIDENCE_FOUND; (8) Covenant breach without insolvency -> DISTRESS_WARNING_NON_BLOCKING; (9) Negative stockholders' equity from share buybacks: FICO and HPQ -> DISTRESS_WARNING_NON_BLOCKING (is_blocked=False, eligible for scoring); (10) Valid tickers ending in Q: NDAQ, IONQ, and HPQ -> zero Q-suffix warnings or blocks; (11) Incomplete mandatory distress evidence -> DISTRESS_EVIDENCE_INCOMPLETE / BLOCKED_INPUT_FAILED / INPUT_FAILED / score_primary=null.",
+      "status": "PASSED",
+      "details": "governance/h4d_real_sec_validation_cohort_evidence.json persists 22 rigorous entity evaluations covering all 11 mandatory scenarios with 100% adherence to DEC-20261026-038."
+    },
+    {
+      "criterion": "Every entity entry in governance/h4d_real_sec_validation_cohort_evidence.json must comply with 06_reporting_contract.md: 10-digit normalized CIK, canonical ticker, legal_entity_name, data_cutoff, distress_evidence_coverage, distress_gate_result, distress_lifecycle_status, result_status, population_bucket, exact SEC accession number(s), filing date(s), period end date(s), and exact numeric values reconciled against data/sec_edgar/companyfacts.zip and data/sec_edgar/distress_evidence_snapshot.json.",
+      "status": "PASSED",
+      "details": "Strict compliance with 06_reporting_contract.md verified. Independent mechanical and primary SEC contrast against companyfacts.zip and distress_evidence_snapshot.json confirms exact match for accessions, filing dates, period dates, and numeric figures across CMLSQ, SAVE, HTZ, CHK, MTLQU, WINTR, DOMH, UAVS, CECO, FICO, HPQ, AMD, NDAQ, and IONQ."
+    },
+    {
+      "criterion": "Implement comprehensive validation tests in tests/unit/test_h4d_real_sec_distress_validation.py verifying all 11 mandatory scenarios, multi-cutoff point-in-time transitions, zero false positives on negative controls (NDAQ, IONQ, HPQ, FICO, HTZ, CHK, CECO, AMD), zero false negatives on positive controls (CMLSQ, SAVE, BBBY, MOTORS LIQUIDATION CO, WINTHROP REALTY LIQUIDATING TRUST), OfflineNetworkGuard compliance, and 100% reconciliation between governance/h4d_real_sec_validation_cohort_evidence.json and live FastDistressGate / FastGatePrecedenceResolver / PreliminaryParquetToFastInputAdapter execution.",
+      "status": "PASSED",
+      "details": "All 15 test items in tests/unit/test_h4d_real_sec_distress_validation.py pass with zero errors (109 tests passed across full regression suite in 54.13s). 0 false positives on negative controls and 0 false negatives on positive controls mathematically verified under OfflineNetworkGuard."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-10-26T12:31:45.000000+00:00"
+}
