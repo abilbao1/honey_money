@@ -1,0 +1,54 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H4B",
+  "hito_id": "H4",
+  "title": "Point-in-Time Lifecycle Resolver and Deterministic FastDistressGate v2.0.0 with Precedence Integration",
+  "baseline_commit_sha": "4f45444c30996e04b1ec4bddf179d69bd97488db",
+  "allowed_files": [
+    "src/engine/scoring/fast_distress_gate.py",
+    "src/engine/scoring/fast_gate_precedence.py",
+    "tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "src/reporting/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "required_artifacts": [
+    "src/engine/scoring/fast_distress_gate.py",
+    "src/engine/scoring/fast_gate_precedence.py",
+    "tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py"
+  ],
+  "required_tests": [
+    "tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py",
+    "tests/unit/test_h4a_distress_snapshot_and_extractor.py",
+    "tests/governance/test_fast_special_semantics_and_applicability_gates.py"
+  ],
+  "acceptance_criteria": [
+    "Upgrade FastDistressGate in src/engine/scoring/fast_distress_gate.py to GATE_VERSION = '2.0.0' under DEC-20261026-038. Extend DistressGateResult to include: distress_evidence_coverage (COMPLETE | PARTIAL | UNAVAILABLE), distress_gate_result (NO_BLOCKING_EVIDENCE_FOUND | DISTRESS_WARNING_NON_BLOCKING | DISTRESS_BLOCKED | DISTRESS_EVIDENCE_INCOMPLETE), distress_lifecycle_status (ACTIVE | RESOLVED | SUPERSEDED | UNKNOWN), distress_evidence_ledger (Optional[DistressEvidenceLedger]), active_blocking_signals (List[Dict]), active_warning_signals (List[Dict]), and resolved_historical_signals (List[Dict]), while preserving is_blocked, result_status, blocking_reason, warnings, and evidence_trail.",
+    "FastDistressGate.evaluate(candidate_data, sec_facts=None, data_cutoff=None, distress_ledger=None, enforce_complete_distress_evidence=False) must evaluate primary point-in-time (filed_at <= data_cutoff) evidence from distress_ledger (or extract it via SecDistressEvidenceExtractor from sec_facts / sealed distress_evidence_snapshot.json / candidate_data['distress_evidence_ledger_json']) combined with structured documentary/accounting disclosures in candidate_data.",
+    "Implement the exact H4 Blocking vs. Non-Blocking Matrix (DEC-20261026-038): (a) Terminal Blocking (distress_gate_result = DISTRESS_BLOCKED, is_blocked = True): active Chapter 11 / bankruptcy (result_status = BLOCKED_BANKRUPTCY), receivership or Chapter 7 (result_status = BLOCKED_BANKRUPTCY), confirmed liquidation / LiquidationBasisOfAccounting / liquidating trust or estate (result_status = BLOCKED_LIQUIDATION), confirmed cessation of operations (result_status = BLOCKED_CESSATION or BLOCKED_LIQUIDATION), active Form 8-K Item 1.03 not resolved/superseded at filed_at <= data_cutoff (result_status = BLOCKED_BANKRUPTCY), active insolvency proceeding (result_status = BLOCKED_BANKRUPTCY); (b) Non-Blocking Severe Warnings (distress_gate_result = DISTRESS_WARNING_NON_BLOCKING, is_blocked = False, result_status = None): going concern doubt (both PCAOB AS 2415 affirmative auditor explanatory paragraph AND ASC 205-40 substantial doubt alleviated by management plan MUST emit DISTRESS_WARNING_NON_BLOCKING and MUST NOT terminally block unless accompanied by active bankruptcy/receivership/liquidation/cessation; negated/clean audit opinion emits NO_BLOCKING_EVIDENCE_FOUND), covenant breach without insolvency, active debt default (Form 8-K Item 2.04 or DebtDefaultAmount > 0) without active insolvency (if cured/waived at filed_at <= data_cutoff, lifecycle_status = RESOLVED), Form 8-K Item 4.02 non-reliance, negative stockholders' equity (e.g. FICO, HPQ), negative cash flow (fcf < 0 or operating_cash_flow < 0), reduced interest coverage (0 < ic < 1.5), or current_ratio < 1.0.",
+    "Implement deterministic Q-suffix and missing-evidence rules: (a) A ticker of length <= 4 ending in 'Q' (e.g., NDAQ, IONQ, HPQ) NEVER emits even a warning or signal for Q-suffix; only a 5-character OTC ticker ending in 'Q' (len(ticker) == 5 and ticker.endswith('Q'), e.g. CMLSQ) or explicit ticker_has_q_suffix=True / is_delisted=True emits a corroborating warning/signal; (b) When enforce_complete_distress_evidence=True (or candidate_data['enforce_complete_distress_evidence'] is True or distress_evidence_coverage == 'UNAVAILABLE' when mandatory evidence is required), missing mandatory distress evidence resolves to distress_evidence_coverage = 'UNAVAILABLE', distress_gate_result = 'DISTRESS_EVIDENCE_INCOMPLETE', is_blocked = True, result_status = 'BLOCKED_INPUT_FAILED', blocking_reason = 'DISTRESS_EVIDENCE_INCOMPLETE'.",
+    "Update FastGatePrecedenceResolver in src/engine/scoring/fast_gate_precedence.py so CombinedGateResolution exposes distress_evidence_coverage, distress_gate_result, distress_lifecycle_status, and distress_evidence_ledger alongside profile_applicability_status, distress_status, final_gate_status, final_status_authority, and secondary_statuses. Ensure BLOCKED_INPUT_FAILED (from DISTRESS_EVIDENCE_INCOMPLETE) and terminal distress statuses (BLOCKED_BANKRUPTCY, BLOCKED_LIQUIDATION, BLOCKED_CESSATION) are deterministically ordered in PRECEDENCE_ORDER, and all 51 existing governance tests in tests/governance/test_fast_special_semantics_and_applicability_gates.py plus new unit tests in tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py pass with 0 warnings."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}
