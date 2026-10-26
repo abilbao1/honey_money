@@ -1,0 +1,237 @@
+# -*- coding: utf-8 -*-
+"""Run Directory Manager and Run Isolation Governance.
+
+Manages isolated per-run staging directories, fail-closed historical run protection,
+content-addressed snapshot and input/output hash resolution, and canonical
+run_manifest.json assembly per DEC-20261025-037.
+"""
+
+import os
+import shutil
+import hashlib
+import json
+import logging
+from datetime import datetime, timezone
+from typing import Dict, Any, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
+
+
+class HistoricalRunMutationError(RuntimeError):
+    """Raised when an operation attempts to mutate or overwrite a finalized historical run."""
+    pass
+
+
+class RunDirectoryManager:
+    """Manages directory-level isolation and fail-closed protections for FAST runs."""
+
+    FINALIZED_MARKERS = (
+        "company_scores.json",
+        "screen_and_score_execution_manifest.json",
+        "run_manifest.json",
+    )
+
+    @classmethod
+    def is_finalized_run_dir(cls, run_dir: str) -> bool:
+        """Returns True if run_dir exists and contains any finalized run marker."""
+        if not run_dir or not os.path.exists(run_dir):
+            return False
+        if not os.path.isdir(run_dir):
+            return False
+        for marker in cls.FINALIZED_MARKERS:
+            if os.path.exists(os.path.join(run_dir, marker)):
+                return True
+        return False
+
+    @classmethod
+    def assert_not_finalized(cls, run_dir: str, allow_overwrite: bool = False) -> None:
+        """Enforces fail-closed protection against mutating or overwriting finalized runs.
+
+        Raises HistoricalRunMutationError if run_dir is finalized and allow_overwrite is False,
+        or if run_dir resides in data/runs/ and is finalized (protected permanently).
+        """
+        if not run_dir:
+            return
+
+        abs_path = os.path.abspath(run_dir)
+        norm_path = os.path.normpath(abs_path).replace("\\", "/")
+
+        is_data_runs = "/data/runs" in norm_path or norm_path.endswith("/data/runs")
+        is_finalized = cls.is_finalized_run_dir(abs_path)
+
+        # Permanent historical protection: directories in data/runs can never be targeted or overwritten
+        if is_data_runs:
+            raise HistoricalRunMutationError(
+                f"HISTORICAL_RUN_OVERWRITE_PROHIBITED: Direct mutation or targeting of data/runs/ is prohibited: {run_dir}"
+            )
+
+        if not allow_overwrite and is_finalized:
+            raise HistoricalRunMutationError(
+                f"HISTORICAL_RUN_OVERWRITE_PROHIBITED: Cannot overwrite finalized run directory: {run_dir}"
+            )
+
+    @classmethod
+    def prepare_isolated_staging_dir(
+        cls, output_dir: str, allow_overwrite: bool = False
+    ) -> Dict[str, str]:
+        """Prepares isolated staging directory and internal staging subdirectories."""
+        cls.assert_not_finalized(output_dir, allow_overwrite=allow_overwrite)
+
+        abs_output_dir = os.path.abspath(output_dir)
+        staging_dir = abs_output_dir.rstrip("/\\") + ".staging"
+
+        adapter_staging_dir = os.path.join(staging_dir, "adapter_staging")
+        builder_staging_dir = os.path.join(staging_dir, "builder_staging")
+
+        if os.path.exists(staging_dir):
+            shutil.rmtree(staging_dir, ignore_errors=True)
+
+        os.makedirs(adapter_staging_dir, exist_ok=True)
+        os.makedirs(builder_staging_dir, exist_ok=True)
+
+        return {
+            "output_dir": abs_output_dir,
+            "staging_dir": staging_dir,
+            "adapter_staging_dir": adapter_staging_dir,
+            "builder_staging_dir": builder_staging_dir,
+        }
+
+    @classmethod
+    def cleanup_internal_staging(cls, staging_dir: str) -> None:
+        """Removes internal adapter_staging and builder_staging subdirectories."""
+        if not staging_dir or not os.path.exists(staging_dir):
+            return
+        for sub in ("adapter_staging", "builder_staging"):
+            p = os.path.join(staging_dir, sub)
+            if os.path.exists(p):
+                shutil.rmtree(p, ignore_errors=True)
+
+    @classmethod
+    def promote_staging_to_output(
+        cls, staging_dir: str, output_dir: str, allow_overwrite: bool = False
+    ) -> None:
+        """Atomically promotes staging_dir to output_dir after internal cleanup."""
+        cls.assert_not_finalized(output_dir, allow_overwrite=allow_overwrite)
+        cls.cleanup_internal_staging(staging_dir)
+
+        abs_output_dir = os.path.abspath(output_dir)
+        parent_dir = os.path.dirname(abs_output_dir)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
+
+        if os.path.exists(abs_output_dir):
+            if allow_overwrite:
+                shutil.rmtree(abs_output_dir)
+            else:
+                raise HistoricalRunMutationError(
+                    f"HISTORICAL_RUN_OVERWRITE_PROHIBITED: Destination directory exists: {output_dir}"
+                )
+
+        shutil.move(staging_dir, abs_output_dir)
+
+    @classmethod
+    def resolve_snapshot_hashes(
+        cls, federales_dir: str, preliminary_parquet_sha256: str = ""
+    ) -> Dict[str, Optional[str]]:
+        """Resolves content-addressed hashes for SEC, Universe, and Market snapshots."""
+        sec_hash = None
+        market_hash = None
+        universe_hash = None
+
+        h3a_manifest_path = os.path.join(
+            federales_dir, "governance", "h3a_snapshot_independence_manifest.json"
+        )
+        if os.path.exists(h3a_manifest_path):
+            try:
+                with open(h3a_manifest_path, "r", encoding="utf-8") as f:
+                    h3a_data = json.load(f)
+                for item in h3a_data.get("representative_snapshots", []):
+                    snap_id = item.get("snapshot_id", "")
+                    if snap_id == "SNP_SEC_EDGAR_COMPANYFACTS":
+                        sec_hash = item.get("content_sha256")
+                    elif "SNP_MARKET_DATA" in snap_id and not market_hash:
+                        market_hash = item.get("content_sha256")
+                    elif "UNIVERSE" in snap_id and not universe_hash:
+                        universe_hash = item.get("content_sha256")
+            except Exception as e:
+                logger.warning(f"Failed to read h3a manifest: {e}")
+
+        # Fallback for SEC facts if not found in manifest or custom
+        facts_zip = os.path.join(federales_dir, "data", "sec_edgar", "companyfacts.zip")
+        if not sec_hash and os.path.exists(facts_zip):
+            try:
+                if os.path.getsize(facts_zip) < 50 * 1024 * 1024:
+                    with open(facts_zip, "rb") as f:
+                        sec_hash = hashlib.sha256(f.read()).hexdigest()
+            except Exception:
+                pass
+
+        # Fallback for universe snapshot
+        tickers_snap = os.path.join(
+            federales_dir, "data", "security_master", "sec_company_tickers_snapshot.json"
+        )
+        if os.path.exists(tickers_snap):
+            try:
+                with open(tickers_snap, "rb") as f:
+                    universe_hash = hashlib.sha256(f.read()).hexdigest()
+            except Exception:
+                pass
+
+        if not universe_hash:
+            sec_master_snap = os.path.join(
+                federales_dir, "data", "security_master", "sec_security_master_snapshot_v1.json"
+            )
+            if os.path.exists(sec_master_snap):
+                try:
+                    with open(sec_master_snap, "rb") as f:
+                        universe_hash = hashlib.sha256(f.read()).hexdigest()
+                except Exception:
+                    pass
+
+        # Fallback for market snapshot
+        if not market_hash:
+            market_hash = preliminary_parquet_sha256 or None
+
+        return {
+            "sec_snapshot_sha256": sec_hash,
+            "universe_snapshot_sha256": universe_hash,
+            "market_snapshot_sha256": market_hash,
+        }
+
+    @classmethod
+    def build_run_manifest(
+        cls,
+        run_id: str,
+        data_cutoff: str,
+        policy_version: str,
+        strategy_id: str,
+        primary_weight_set: str,
+        snapshot_hashes: Dict[str, Optional[str]],
+        input_hashes: Dict[str, Optional[str]],
+        output_hashes: Dict[str, Optional[str]],
+        population_reconciliation: Dict[str, Any],
+        offline_isolation_enforced: bool = True,
+        raw_sec_access_during_fast_scoring: bool = False,
+        extra_metadata: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Builds canonical run_manifest.json dictionary."""
+        manifest = {
+            "artifact_id": "fast_run_isolation_manifest",
+            "manifest_version": "1.0.0",
+            "governance_mandate": "DEC-20261025-037",
+            "run_id": run_id,
+            "data_cutoff": data_cutoff,
+            "policy_version": policy_version,
+            "strategy_id": strategy_id,
+            "primary_weight_set": primary_weight_set,
+            "offline_isolation_enforced": offline_isolation_enforced,
+            "raw_sec_access_during_fast_scoring": raw_sec_access_during_fast_scoring,
+            "snapshot_hashes": snapshot_hashes,
+            "input_hashes": input_hashes,
+            "output_hashes": output_hashes,
+            "population_reconciliation": population_reconciliation,
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        if extra_metadata:
+            manifest.update(extra_metadata)
+        return manifest

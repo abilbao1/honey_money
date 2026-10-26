@@ -1,0 +1,26 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H3D",
+  "hito_id": "H3",
+  "attempt": 1,
+  "contract_path": "governance/contracts/h3/WP-H3D.contract.json",
+  "contract_sha256": "7b4c016a766c810a0d2900837974a20ded2ea6f2211ef4bb6f0892461e4392af",
+  "baseline_commit_sha": "01ed74167936ba05299ef2a70ee3c6408060615d",
+  "head_commit_sha": "01ed74167936ba05299ef2a70ee3c6408060615d",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "scripts/run_company_score_from_parquet.py": "95cd262cfb59a46c06c2208741e2119f6276c398e2e8222ee854b6cd483415a9",
+    "src/engine/scoring/preliminary_parquet_adapter.py": "4506c745be0da8ab644a90f32acd82340307ac3a4af246454dc04e80eaccbc60"
+  },
+  "created_files": {
+    "governance/h3d_run_isolation_and_manifest_contract.json": "a7c51ae27c796f4b51f8b9df9af24007a7a84048b144124494a4ff8e60107d33",
+    "src/stage1/run_directory_manager.py": "9ee9633f91e2de9e3a3e6a6c74186bad4a5ae722db2c09cfa873f4fc6950eebc",
+    "tests/unit/test_h3d_run_isolation_and_reporter_compat.py": "59a2e00aa0b65ca17107e1c0bd4e25fb7d069189e25716d52d452ba101a29a6c"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h3d_run_isolation_and_reporter_compat.py tests/unit/test_h3c_self_contained_fast_input.py tests/unit/test_h2e_input_validity_and_reconciliation.py tests/governance/test_company_score_from_parquet_cli.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "....................................                                     [100%]\n36 passed in 59.72s",
+  "generated_at_utc": "2026-10-26T00:20:32.571945+00:00",
+  "receipt_sha256": "b9dde1f64c4f17a1e2ceb4fdec27da525aa9b7ed220db206e4dc6ec69f5e19b0"
+}

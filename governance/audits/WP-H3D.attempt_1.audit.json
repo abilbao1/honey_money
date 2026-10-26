@@ -1,0 +1,44 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H3D",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "01ed74167936ba05299ef2a70ee3c6408060615d",
+  "receipt_sha256": "b9dde1f64c4f17a1e2ceb4fdec27da525aa9b7ed220db206e4dc6ec69f5e19b0",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Create RunDirectoryManager in src/stage1/run_directory_manager.py with fail-closed historical run protection, isolated staging lifecycle, snapshot hash resolution, and run_manifest.json builder.",
+      "status": "PASSED",
+      "details": "RunDirectoryManager and HistoricalRunMutationError implemented in src/stage1/run_directory_manager.py. Provides FINALIZED_MARKERS detection, permanent data/runs/ protection, staging preparation and internal cleanup, snapshot hash resolution, and canonical run_manifest.json generation."
+    },
+    {
+      "criterion": "Eliminate shared mutable global staging (data/staging/scoring_inputs) in PreliminaryParquetToFastInputAdapter using isolated tempfile directories.",
+      "status": "PASSED",
+      "details": "PreliminaryParquetToFastInputAdapter.__init__ updated to default self.staging_dir to tempfile.mkdtemp(prefix='fast_adapter_staging_'), completely eliminating shared mutable staging."
+    },
+    {
+      "criterion": "Update scripts/run_company_score_from_parquet.py with isolated run directory staging, fast_input.parquet preservation and scoring with forbid_raw_sec_access=True under OfflineNetworkGuard, fail-closed historical overwrite protection, and run_manifest.json persistence.",
+      "status": "PASSED",
+      "details": "run_company_score_from_parquet updated to enforce RunDirectoryManager.assert_not_finalized (exiting code 1 on conflict), staging directory isolation with artifact promotion, direct fast_input scoring under OfflineNetworkGuard with forbid_raw_sec_access=True, and run_manifest.json emission."
+    },
+    {
+      "criterion": "Preserve 6-bucket population reconciliation formula (selected_count == scored_count + gate_blocked_count + out_of_scope_count + input_failed_count + system_failed_count + unscored_eligible_count) while tracking distress_blocked_count.",
+      "status": "PASSED",
+      "details": "Reconciliation accounting preserves exact equality of the 6-bucket formula while tracking distress_blocked_count in reconciliation artifacts and execution manifests without double counting."
+    },
+    {
+      "criterion": "Verify 100% compatibility with FastResultContractValidator and FastResultsMarkdownRenderer without modifying src/reporting/.",
+      "status": "PASSED",
+      "details": "Zero modifications to src/reporting/. Promoted run directory validates 100% cleanly under FastResultContractValidator (is_valid=True, errors=[]) and renders 6 Markdown reports via FastResultsMarkdownRenderer (status='SUCCESS')."
+    },
+    {
+      "criterion": "Persist governance/h3d_run_isolation_and_manifest_contract.json and create comprehensive test suite in tests/unit/test_h3d_run_isolation_and_reporter_compat.py.",
+      "status": "PASSED",
+      "details": "governance/h3d_run_isolation_and_manifest_contract.json persisted. tests/unit/test_h3d_run_isolation_and_reporter_compat.py implements 7 comprehensive test gates. All 36 required tests passed in 62.14s."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-10-26T00:24:15.000000+00:00"
+}

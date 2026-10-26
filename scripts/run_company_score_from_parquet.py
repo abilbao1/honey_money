@@ -37,6 +37,9 @@ from src.engine.scoring.fast_activation_policy import (
     T_HIGH,
     T_LOW,
 )
+from src.stage1.run_directory_manager import RunDirectoryManager, HistoricalRunMutationError
+from src.stage1.fast_input_builder import FastInputBuilder
+from src.stage1.snapshot_manager import OfflineNetworkGuard
 
 logger = logging.getLogger("run_company_score_from_parquet")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -155,6 +158,7 @@ def validate_preconditions(
         if "ticker" not in col_names:
             errors.append("PRECONDITION_2_FAILED: Parquet file missing mandatory 'ticker' column")
         meta["raw_candidate_count"] = tbl.num_rows
+        meta["is_self_contained_fast_input"] = ("is_self_contained_fast_input" in col_names)
     except Exception as e:
         errors.append(f"PRECONDITION_2_FAILED: Parquet file is unreadable: {str(e)}")
         return False, errors, meta
@@ -232,9 +236,9 @@ def validate_preconditions(
     meta["policy_payload_hash"] = manifest_policy_hash
     meta["runtime_bundle_hash"] = runtime_bundle_hash
 
-    # Precondition 9: Zero live network/EDGAR calls (verify companyfacts.zip is local)
+    # Precondition 9: Zero live network/EDGAR calls (verify companyfacts.zip is local unless self-contained)
     facts_zip = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip")
-    if not os.path.exists(facts_zip):
+    if not meta.get("is_self_contained_fast_input") and not os.path.exists(facts_zip):
         errors.append(f"PRECONDITION_9_FAILED: Local companyfacts.zip missing at {facts_zip}")
     meta["companyfacts_zip"] = facts_zip
 
@@ -266,6 +270,8 @@ def run_company_score_from_parquet(
     validate_only: bool = False,
     policy_version: Optional[str] = None,
     runtime_bundle_hash: str = ACTIVE_RUNTIME_BUNDLE_HASH,
+    candidates_stage1_parquet_path: Optional[str] = None,
+    allow_overwrite: bool = False,
 ) -> int:
     """Main execution function for scoring preliminary selection candidates."""
     logger.info("================================================================================")
@@ -311,22 +317,23 @@ def run_company_score_from_parquet(
 
     logger.info("All preconditions successfully verified.")
 
+    # Protect finalized runs (fail-closed)
+    try:
+        RunDirectoryManager.assert_not_finalized(output_dir, allow_overwrite=allow_overwrite)
+    except HistoricalRunMutationError as e:
+        logger.error(f"HISTORICAL_RUN_OVERWRITE_PROHIBITED: {str(e)}")
+        return 1
+
     if validate_only:
         logger.info("Validate-only mode active. Preconditions and schema verified. Exiting with code 0.")
         return 0
 
-    # Step 2: Prepare staging directory
-    staging_dir = output_dir.rstrip("/\\") + ".staging"
-    if os.path.exists(staging_dir):
-        shutil.rmtree(staging_dir)
-    os.makedirs(staging_dir, exist_ok=True)
-    logger.info(f"Prepared staging directory: {staging_dir}")
-
-    # Step 3: Load preliminary candidates
-    tbl = pq.read_table(parquet_path)
-    candidates_df = tbl.to_pandas()
-    selected_count = len(candidates_df)
-    logger.info(f"Selected population: {selected_count} candidates from {parquet_path}")
+    # Step 2: Prepare isolated staging directory
+    staging_info = RunDirectoryManager.prepare_isolated_staging_dir(output_dir, allow_overwrite=allow_overwrite)
+    staging_dir = staging_info["staging_dir"]
+    adapter_staging_dir = staging_info["adapter_staging_dir"]
+    builder_staging_dir = staging_info["builder_staging_dir"]
+    logger.info(f"Prepared isolated staging directory: {staging_dir}")
 
     # Canonical reference hashes
     strategy_hash = "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae"
@@ -337,7 +344,7 @@ def run_company_score_from_parquet(
     runtime_hash = meta.get("runtime_bundle_hash", ACTIVE_RUNTIME_BUNDLE_HASH)
     run_id_val = os.path.basename(output_dir)
 
-    # Step 4: Initialize Security Master, Adapter and Scoring Engine
+    # Step 3: Initialize Security Master (before building fast_input to avoid fallback to test fixture)
     from src.engine.security_master import SecurityMaster
     if os.path.exists(SecurityMaster._DEFAULT_SNAPSHOT_PATH):
         try:
@@ -345,13 +352,40 @@ def run_company_score_from_parquet(
         except Exception as e:
             logger.warning(f"Could not load default SecurityMaster snapshot: {e}")
 
+    # Preserve run input Parquets inside staging_dir
+    if candidates_stage1_parquet_path and os.path.exists(candidates_stage1_parquet_path):
+        shutil.copy2(candidates_stage1_parquet_path, os.path.join(staging_dir, "candidates_stage1.parquet"))
+    shutil.copy2(parquet_path, os.path.join(staging_dir, "candidates_enriched.parquet"))
+
+    fast_input_parquet_file = os.path.join(staging_dir, "fast_input.parquet")
+    if meta.get("is_self_contained_fast_input"):
+        shutil.copy2(parquet_path, fast_input_parquet_file)
+    else:
+        FastInputBuilder.build_fast_input_parquet(
+            source_parquet_path=parquet_path,
+            output_parquet_path=fast_input_parquet_file,
+            data_cutoff=data_cutoff,
+            companyfacts_zip_path=meta["companyfacts_zip"],
+            strategy_hash=strategy_hash,
+            universe_hash=universe_hash,
+            preliminary_output_hash=preliminary_output_hash,
+            staging_dir=builder_staging_dir,
+        )
+
+    fast_input_tbl = pq.read_table(fast_input_parquet_file)
+    candidates_df = fast_input_tbl.to_pandas()
+    selected_count = len(candidates_df)
+    logger.info(f"Selected population: {selected_count} candidates from {fast_input_parquet_file}")
+
+    # Step 4: Initialize Adapter and Scoring Engine
     adapter = PreliminaryParquetToFastInputAdapter(
         data_cutoff=data_cutoff,
         companyfacts_zip_path=meta["companyfacts_zip"],
-        staging_dir=os.path.join(staging_dir, "adapter_staging"),
+        staging_dir=adapter_staging_dir,
         strategy_hash=strategy_hash,
         universe_hash=universe_hash,
         preliminary_output_hash=preliminary_output_hash,
+        forbid_raw_sec_access=True,
     )
 
     base_policy_file = os.path.join(FEDERALES_DIR, "config", "policies", "fast_scoring_v2.json")
@@ -372,130 +406,220 @@ def run_company_score_from_parquet(
     parquet_rows = []
     full_json_records = []
 
-    for idx, row in candidates_df.iterrows():
-        raw_cik = str(row.get("cik", "")).strip()
-        cik = raw_cik.zfill(10)
-        ticker = str(row.get("ticker", "")).strip().upper()
-        legal_name = str(row.get("company_name", row.get("legal_entity_name", ticker))).strip()
+    with OfflineNetworkGuard():
+        for idx, row in candidates_df.iterrows():
+            raw_cik = str(row.get("cik", "")).strip()
+            cik = raw_cik.zfill(10)
+            ticker = str(row.get("ticker", "")).strip().upper()
+            legal_name = str(row.get("company_name", row.get("legal_entity_name", ticker))).strip()
 
-        logger.info(f"[{idx+1}/{selected_count}] Processing {ticker} (CIK: {cik})...")
+            logger.info(f"[{idx+1}/{selected_count}] Processing {ticker} (CIK: {cik})...")
 
-        try:
-            ent_in, cand_meta = adapter.adapt_candidate(row)
-        except Exception as e:
-            logger.error(f"  Unexpected exception in adapter for {ticker}: {str(e)}")
-            failed_candidates.append({
-                "cik": cik,
-                "ticker": ticker,
-                "reason": f"Adapter exception: {str(e)}",
-            })
-            continue
-
-        calc_time = datetime.now(timezone.utc).isoformat()
-
-        if ent_in is not None:
-            # Score candidate with engine
             try:
-                score_eval = engine.evaluate_company_score_v2(ent_in, primary_weight_set=primary_weight_set)
+                ent_in, cand_meta = adapter.adapt_candidate(row)
+            except Exception as e:
+                logger.error(f"  Unexpected exception in adapter for {ticker}: {str(e)}")
+                failed_candidates.append({
+                    "cik": cik,
+                    "ticker": ticker,
+                    "reason": f"Adapter exception: {str(e)}",
+                })
+                continue
+
+            calc_time = datetime.now(timezone.utc).isoformat()
+
+            if ent_in is not None:
+                # Score candidate with engine
+                try:
+                    score_eval = engine.evaluate_company_score_v2(ent_in, primary_weight_set=primary_weight_set)
                 
-                score_primary = score_eval.company_score_v2_raw_observed
-                score_sensitivity = score_eval.company_score_v2_reporting_model_adjusted_sensitivity
+                    score_primary = score_eval.company_score_v2_raw_observed
+                    score_sensitivity = score_eval.company_score_v2_reporting_model_adjusted_sensitivity
                 
-                # Extract dimensions
-                d1 = score_eval.dimensions.get("GROWTH_QUALITY_AND_PERSISTENCE")
-                d2 = score_eval.dimensions.get("OPERATING_ECONOMICS_AND_VALUE_CAPTURE")
-                d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
-                d4 = score_eval.dimensions.get("GOVERNANCE_EXECUTION_AND_RISK")
+                    # Extract dimensions
+                    d1 = score_eval.dimensions.get("GROWTH_QUALITY_AND_PERSISTENCE")
+                    d2 = score_eval.dimensions.get("OPERATING_ECONOMICS_AND_VALUE_CAPTURE")
+                    d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
+                    d4 = score_eval.dimensions.get("GOVERNANCE_EXECUTION_AND_RISK")
 
-                d1_score = d1.raw_dimension_score if d1 else None
-                d2_score = d2.raw_dimension_score if d2 else None
-                d3_score = d3.raw_dimension_score if d3 else None
-                d4_score = d4.raw_dimension_score if d4 else None
+                    d1_score = d1.raw_dimension_score if d1 else None
+                    d2_score = d2.raw_dimension_score if d2 else None
+                    d3_score = d3.raw_dimension_score if d3 else None
+                    d4_score = d4.raw_dimension_score if d4 else None
 
-                val_cov = score_eval.company_score_v2_validated_coverage
+                    val_cov = score_eval.company_score_v2_validated_coverage
 
-                m_lev = d3.metrics.get("leverage_and_interest_capacity") if (d3 and d3.metrics) else None
-                is_debt_free = (
-                    m_lev is not None
-                    and m_lev.status == ComponentStatusEnum.NOT_APPLICABLE
-                    and m_lev.component_status_reason == "CERTIFIED_DEBT_FREE"
-                )
-
-                if req_version == "2.1.1":
-                    applicable_data_denominator = 0.9400
-                    activation_eligible_denominator = 0.8800 if is_debt_free else 0.9400
-                    act_cov = round(val_cov / activation_eligible_denominator, 4)
-                else:
-                    applicable_data_denominator = 0.9400
-                    activation_eligible_denominator = 0.9400
-                    act_cov = val_cov
-
-                # Canonical FAST coverage tier and internal band
-                if act_cov >= T_HIGH:
-                    coverage_tier = "HIGH"
-                    internal_coverage_band = "T_HIGH"
-                    fast_result_status = "CANARY_ELIGIBLE"
-                elif act_cov >= T_LOW:
-                    coverage_tier = "LIMITED"
-                    internal_coverage_band = "T_MEDIUM"
-                    fast_result_status = "SHADOW_REVIEW_REQUIRED"
-                else:
-                    coverage_tier = "INSUFFICIENT"
-                    internal_coverage_band = "T_LOW"
-                    fast_result_status = "NON_ACTIONABLE"
-
-                res_status = "SCORED"
-
-                # Score-based recommendation route
-                if score_primary >= 70.0:
-                    score_route = "RUN_DEEP"
-                elif score_primary >= 50.0:
-                    score_route = "MONITOR"
-                else:
-                    score_route = "REJECT_FAST"
-
-                # Dual requirements for production routing:
-                # 1. coverage_tier == HIGH (activation_eligible_coverage >= 0.85)
-                # 2. score_primary >= 70.0
-                # 3. No blocking/system critical warnings
-                has_blocking = any("BLOCKING" in w for w in score_eval.warnings) if score_eval.warnings else False
-                production_routing_eligible = (
-                    coverage_tier == "HIGH"
-                    and act_cov >= T_HIGH
-                    and score_primary >= 70.0
-                    and not has_blocking
-                )
-
-                # Strict Mandate: PRODUCTION_ROUTING = NOT_AUTHORIZED
-                # For ALL entities: production_route = "NOT_ROUTED"
-                production_route = "NOT_ROUTED"
-                if production_routing_eligible:
-                    routing_eligibility_reason = "NOT_ROUTED_MANDATE_PROHIBITED: Production routing disabled by mandate"
-                elif score_primary >= 70.0 and act_cov < T_HIGH:
-                    routing_eligibility_reason = (
-                        f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-                        f"coverage_tier is {coverage_tier}, requires HIGH)"
+                    m_lev = d3.metrics.get("leverage_and_interest_capacity") if (d3 and d3.metrics) else None
+                    is_debt_free = (
+                        m_lev is not None
+                        and m_lev.status == ComponentStatusEnum.NOT_APPLICABLE
+                        and m_lev.component_status_reason == "CERTIFIED_DEBT_FREE"
                     )
-                elif score_primary < 70.0 and act_cov < T_HIGH:
-                    routing_eligibility_reason = (
-                        f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
-                        f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-                        f"coverage_tier is {coverage_tier}, requires HIGH)"
+
+                    if req_version == "2.1.1":
+                        applicable_data_denominator = 0.9400
+                        activation_eligible_denominator = 0.8800 if is_debt_free else 0.9400
+                        act_cov = round(val_cov / activation_eligible_denominator, 4)
+                    else:
+                        applicable_data_denominator = 0.9400
+                        activation_eligible_denominator = 0.9400
+                        act_cov = val_cov
+
+                    # Canonical FAST coverage tier and internal band
+                    if act_cov >= T_HIGH:
+                        coverage_tier = "HIGH"
+                        internal_coverage_band = "T_HIGH"
+                        fast_result_status = "CANARY_ELIGIBLE"
+                    elif act_cov >= T_LOW:
+                        coverage_tier = "LIMITED"
+                        internal_coverage_band = "T_MEDIUM"
+                        fast_result_status = "SHADOW_REVIEW_REQUIRED"
+                    else:
+                        coverage_tier = "INSUFFICIENT"
+                        internal_coverage_band = "T_LOW"
+                        fast_result_status = "NON_ACTIONABLE"
+
+                    res_status = "SCORED"
+
+                    # Score-based recommendation route
+                    if score_primary >= 70.0:
+                        score_route = "RUN_DEEP"
+                    elif score_primary >= 50.0:
+                        score_route = "MONITOR"
+                    else:
+                        score_route = "REJECT_FAST"
+
+                    # Dual requirements for production routing:
+                    # 1. coverage_tier == HIGH (activation_eligible_coverage >= 0.85)
+                    # 2. score_primary >= 70.0
+                    # 3. No blocking/system critical warnings
+                    has_blocking = any("BLOCKING" in w for w in score_eval.warnings) if score_eval.warnings else False
+                    production_routing_eligible = (
+                        coverage_tier == "HIGH"
+                        and act_cov >= T_HIGH
+                        and score_primary >= 70.0
+                        and not has_blocking
                     )
-                elif score_primary < 70.0:
-                    routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
+
+                    # Strict Mandate: PRODUCTION_ROUTING = NOT_AUTHORIZED
+                    # For ALL entities: production_route = "NOT_ROUTED"
+                    production_route = "NOT_ROUTED"
+                    if production_routing_eligible:
+                        routing_eligibility_reason = "NOT_ROUTED_MANDATE_PROHIBITED: Production routing disabled by mandate"
+                    elif score_primary >= 70.0 and act_cov < T_HIGH:
+                        routing_eligibility_reason = (
+                            f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
+                            f"coverage_tier is {coverage_tier}, requires HIGH)"
+                        )
+                    elif score_primary < 70.0 and act_cov < T_HIGH:
+                        routing_eligibility_reason = (
+                            f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
+                            f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
+                            f"coverage_tier is {coverage_tier}, requires HIGH)"
+                        )
+                    elif score_primary < 70.0:
+                        routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
+                    else:
+                        routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
+
+                    routing_status = production_route
+                    warn_summary = "; ".join(score_eval.warnings) if score_eval.warnings else None
+                    warn_json = json.dumps(score_eval.warnings) if score_eval.warnings else "[]"
+
+                    # Output payload hash
+                    eval_dump = score_eval.model_dump(mode="json")
+                    output_payload_hash = compute_dict_sha256(eval_dump)
+
+                    record = {
+                        "cik": cik,
+                        "canonical_ticker": ticker,
+                        "legal_entity_name": legal_name,
+                        "run_id": run_id_val,
+                        "data_cutoff": data_cutoff,
+                        "strategy_id": strategy_id,
+                        "strategy_version": "1.0.0",
+                        "strategy_hash": strategy_hash,
+                        "universe_hash": universe_hash,
+                        "preliminary_output_hash": preliminary_output_hash,
+                        "policy_version": req_version,
+                        "policy_hash": policy_hash,
+                        "policy_payload_hash": policy_hash,
+                        "runtime_bundle_hash": runtime_hash,
+                        "weight_set": primary_weight_set,
+                        "adapter_version": adapter.ADAPTER_VERSION,
+                        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+                        "distress_status": None,
+                        "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+                        "final_status_authority": "FastApplicabilityGate",
+                        "secondary_statuses": [],
+                        "score_primary": float(score_primary),
+                        "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
+                        "D1": float(d1_score) if d1_score is not None else None,
+                        "D2": float(d2_score) if d2_score is not None else None,
+                        "D3": float(d3_score) if d3_score is not None else None,
+                        "D4": float(d4_score) if d4_score is not None else None,
+                        "validated_coverage": float(val_cov),
+                        "activation_eligible_coverage": float(act_cov),
+                        "applicable_data_denominator": float(applicable_data_denominator),
+                        "activation_eligible_denominator": float(activation_eligible_denominator),
+                        "policy_maturity_denominator": 1.0,
+                        "coverage_tier": coverage_tier,
+                        "internal_coverage_band": internal_coverage_band,
+                        "fast_result_status": fast_result_status,
+                        "result_status": res_status,
+                        "population_bucket": "SCORED",
+                        "score_route": score_route,
+                        "production_route": production_route,
+                        "production_routing_eligible": False,
+                        "routing_eligibility_reason": routing_eligibility_reason,
+                        "routing_status": routing_status,
+                        "blocking_reason": None,
+                        "warning_summary": warn_summary,
+                        "warnings": warn_json,
+                        "input_bundle_hash": cand_meta["input_bundle_hash"],
+                        "output_payload_hash": output_payload_hash,
+                        "calculated_at": calc_time,
+                    }
+
+                    scored_candidates.append(record)
+                    parquet_rows.append(record)
+                    full_json_records.append({**record, "detailed_evaluation": eval_dump})
+
+                    logger.info(
+                        f"  -> SCORED: Score={score_primary:.2f}, ValidatedCoverage={val_cov:.2%}, "
+                        f"Tier={coverage_tier} ({internal_coverage_band}), Route={production_route}"
+                    )
+
+                except Exception as e:
+                    logger.error(f"  Scoring engine failure for {ticker}: {str(e)}")
+                    failed_candidates.append({
+                        "cik": cik,
+                        "ticker": ticker,
+                        "reason": f"Scoring engine error: {str(e)}",
+                    })
+            else:
+                # Blocked candidate
+                b_reason = cand_meta.get("blocking_reason", "Candidate blocked by adapter")
+                b_status = cand_meta.get("result_status", "BLOCKED")
+                if b_status == "BLOCKED_INPUT_FAILED":
+                    pop_bucket = "INPUT_FAILED"
+                    prod_route = "NOT_ROUTED"
+                    route_status = "NOT_ROUTED"
+                    prof_app_status = None
+                    final_auth = "Stage1InputValidityPreGate"
+                elif str(b_status).startswith("OUT_OF_SCOPE"):
+                    pop_bucket = "OUT_OF_SCOPE"
+                    prod_route = "BLOCKED"
+                    route_status = "BLOCKED"
+                    prof_app_status = b_status
+                    final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
                 else:
-                    routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
-
-                routing_status = production_route
-                warn_summary = "; ".join(score_eval.warnings) if score_eval.warnings else None
-                warn_json = json.dumps(score_eval.warnings) if score_eval.warnings else "[]"
-
-                # Output payload hash
-                eval_dump = score_eval.model_dump(mode="json")
-                output_payload_hash = compute_dict_sha256(eval_dump)
-
-                record = {
+                    pop_bucket = cand_meta.get("population_bucket") or "GATE_BLOCKED"
+                    prod_route = "BLOCKED"
+                    route_status = "BLOCKED"
+                    prof_app_status = b_status
+                    final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
+                blocked_record = {
                     "cik": cik,
                     "canonical_ticker": ticker,
                     "legal_entity_name": legal_name,
@@ -512,134 +636,45 @@ def run_company_score_from_parquet(
                     "runtime_bundle_hash": runtime_hash,
                     "weight_set": primary_weight_set,
                     "adapter_version": adapter.ADAPTER_VERSION,
-                    "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
-                    "distress_status": None,
-                    "final_gate_status": "ELIGIBLE_FAST_STANDARD",
-                    "final_status_authority": "FastApplicabilityGate",
-                    "secondary_statuses": [],
-                    "score_primary": float(score_primary),
-                    "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
-                    "D1": float(d1_score) if d1_score is not None else None,
-                    "D2": float(d2_score) if d2_score is not None else None,
-                    "D3": float(d3_score) if d3_score is not None else None,
-                    "D4": float(d4_score) if d4_score is not None else None,
-                    "validated_coverage": float(val_cov),
-                    "activation_eligible_coverage": float(act_cov),
-                    "applicable_data_denominator": float(applicable_data_denominator),
-                    "activation_eligible_denominator": float(activation_eligible_denominator),
+                    "profile_applicability_status": prof_app_status,
+                    "distress_status": cand_meta.get("distress_status"),
+                    "final_gate_status": b_status,
+                    "final_status_authority": final_auth,
+                    "secondary_statuses": cand_meta.get("secondary_statuses", []),
+                    "score_primary": None,
+                    "score_sensitivity": None,
+                    "D1": None,
+                    "D2": None,
+                    "D3": None,
+                    "D4": None,
+                    "validated_coverage": 0.0,
+                    "activation_eligible_coverage": 0.0,
+                    "applicable_data_denominator": 0.0,
+                    "activation_eligible_denominator": 0.0,
                     "policy_maturity_denominator": 1.0,
-                    "coverage_tier": coverage_tier,
-                    "internal_coverage_band": internal_coverage_band,
-                    "fast_result_status": fast_result_status,
-                    "result_status": res_status,
-                    "population_bucket": "SCORED",
-                    "score_route": score_route,
-                    "production_route": production_route,
+                    "coverage_tier": "BLOCKED",
+                    "internal_coverage_band": "T_LOW",
+                    "fast_result_status": "BLOCKED",
+                    "result_status": b_status,
+                    "population_bucket": pop_bucket,
+                    "score_route": "BLOCKED" if b_status != "BLOCKED_INPUT_FAILED" else "NOT_ROUTED",
+                    "production_route": prod_route,
                     "production_routing_eligible": False,
-                    "routing_eligibility_reason": routing_eligibility_reason,
-                    "routing_status": routing_status,
-                    "blocking_reason": None,
-                    "warning_summary": warn_summary,
-                    "warnings": warn_json,
-                    "input_bundle_hash": cand_meta["input_bundle_hash"],
-                    "output_payload_hash": output_payload_hash,
+                    "routing_eligibility_reason": f"ENTITY_BLOCKED: {b_reason}",
+                    "routing_status": route_status,
+                    "blocking_reason": b_reason,
+                    "warning_summary": "ENTITY_BLOCKED",
+                    "warnings": "[]",
+                    "input_bundle_hash": cand_meta.get("input_bundle_hash") or "N/A",
+                    "output_payload_hash": compute_dict_sha256({"cik": cik, "status": b_status, "reason": b_reason}),
                     "calculated_at": calc_time,
                 }
 
-                scored_candidates.append(record)
-                parquet_rows.append(record)
-                full_json_records.append({**record, "detailed_evaluation": eval_dump})
+                blocked_candidates.append(blocked_record)
+                parquet_rows.append(blocked_record)
+                full_json_records.append(blocked_record)
 
-                logger.info(
-                    f"  -> SCORED: Score={score_primary:.2f}, ValidatedCoverage={val_cov:.2%}, "
-                    f"Tier={coverage_tier} ({internal_coverage_band}), Route={production_route}"
-                )
-
-            except Exception as e:
-                logger.error(f"  Scoring engine failure for {ticker}: {str(e)}")
-                failed_candidates.append({
-                    "cik": cik,
-                    "ticker": ticker,
-                    "reason": f"Scoring engine error: {str(e)}",
-                })
-        else:
-            # Blocked candidate
-            b_reason = cand_meta.get("blocking_reason", "Candidate blocked by adapter")
-            b_status = cand_meta.get("result_status", "BLOCKED")
-            if b_status == "BLOCKED_INPUT_FAILED":
-                pop_bucket = "INPUT_FAILED"
-                prod_route = "NOT_ROUTED"
-                route_status = "NOT_ROUTED"
-                prof_app_status = None
-                final_auth = "Stage1InputValidityPreGate"
-            elif str(b_status).startswith("OUT_OF_SCOPE"):
-                pop_bucket = "OUT_OF_SCOPE"
-                prod_route = "BLOCKED"
-                route_status = "BLOCKED"
-                prof_app_status = b_status
-                final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
-            else:
-                pop_bucket = cand_meta.get("population_bucket") or "GATE_BLOCKED"
-                prod_route = "BLOCKED"
-                route_status = "BLOCKED"
-                prof_app_status = b_status
-                final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
-            blocked_record = {
-                "cik": cik,
-                "canonical_ticker": ticker,
-                "legal_entity_name": legal_name,
-                "run_id": run_id_val,
-                "data_cutoff": data_cutoff,
-                "strategy_id": strategy_id,
-                "strategy_version": "1.0.0",
-                "strategy_hash": strategy_hash,
-                "universe_hash": universe_hash,
-                "preliminary_output_hash": preliminary_output_hash,
-                "policy_version": req_version,
-                "policy_hash": policy_hash,
-                "policy_payload_hash": policy_hash,
-                "runtime_bundle_hash": runtime_hash,
-                "weight_set": primary_weight_set,
-                "adapter_version": adapter.ADAPTER_VERSION,
-                "profile_applicability_status": prof_app_status,
-                "distress_status": cand_meta.get("distress_status"),
-                "final_gate_status": b_status,
-                "final_status_authority": final_auth,
-                "secondary_statuses": cand_meta.get("secondary_statuses", []),
-                "score_primary": None,
-                "score_sensitivity": None,
-                "D1": None,
-                "D2": None,
-                "D3": None,
-                "D4": None,
-                "validated_coverage": 0.0,
-                "activation_eligible_coverage": 0.0,
-                "applicable_data_denominator": 0.0,
-                "activation_eligible_denominator": 0.0,
-                "policy_maturity_denominator": 1.0,
-                "coverage_tier": "BLOCKED",
-                "internal_coverage_band": "T_LOW",
-                "fast_result_status": "BLOCKED",
-                "result_status": b_status,
-                "population_bucket": pop_bucket,
-                "score_route": "BLOCKED" if b_status != "BLOCKED_INPUT_FAILED" else "NOT_ROUTED",
-                "production_route": prod_route,
-                "production_routing_eligible": False,
-                "routing_eligibility_reason": f"ENTITY_BLOCKED: {b_reason}",
-                "routing_status": route_status,
-                "blocking_reason": b_reason,
-                "warning_summary": "ENTITY_BLOCKED",
-                "warnings": "[]",
-                "input_bundle_hash": cand_meta.get("input_bundle_hash") or "N/A",
-                "output_payload_hash": compute_dict_sha256({"cik": cik, "status": b_status, "reason": b_reason}),
-                "calculated_at": calc_time,
-            }
-
-            blocked_candidates.append(blocked_record)
-            parquet_rows.append(blocked_record)
-            full_json_records.append(blocked_record)
-
-            logger.warning(f"  -> BLOCKED ({b_status}): {b_reason}")
+                logger.warning(f"  -> BLOCKED ({b_status}): {b_reason}")
 
     # Step 6: Verify Population Reconciliation Invariant
     scored_count = len(scored_candidates)
@@ -648,6 +683,14 @@ def run_company_score_from_parquet(
     input_failed_ciks = [r["cik"] for r in blocked_candidates if r.get("population_bucket") == "INPUT_FAILED"]
     system_failed_ciks = [r["cik"] for r in failed_candidates]
     unscored_eligible_ciks: List[str] = []
+
+    distress_blocked_ciks = [
+        r["cik"] for r in blocked_candidates
+        if r.get("population_bucket") == "DISTRESS_BLOCKED"
+        or str(r.get("result_status", "")).startswith("BLOCKED_DISTRESS")
+        or r.get("distress_status") == "DISTRESS_RED_FLAG"
+    ]
+    distress_blocked_count = len(distress_blocked_ciks)
 
     gate_blocked_count = len(gate_blocked_ciks)
     out_of_scope_count = len(out_of_scope_ciks)
@@ -756,6 +799,7 @@ def run_company_score_from_parquet(
                 "selected_count": selected_count,
                 "scored_count": scored_count,
                 "gate_blocked_count": gate_blocked_count,
+                "distress_blocked_count": distress_blocked_count,
                 "out_of_scope_count": out_of_scope_count,
                 "input_failed_count": input_failed_count,
                 "system_failed_count": system_failed_count,
@@ -786,6 +830,7 @@ def run_company_score_from_parquet(
             "selected_count": selected_count,
             "scored_count": scored_count,
             "gate_blocked_count": gate_blocked_count,
+            "distress_blocked_count": distress_blocked_count,
             "out_of_scope_count": out_of_scope_count,
             "input_failed_count": input_failed_count,
             "system_failed_count": system_failed_count,
@@ -793,6 +838,7 @@ def run_company_score_from_parquet(
             "blocked_count": blocked_count,
             "failed_count": failed_count,
         },
+        "distress_blocked_ciks": distress_blocked_ciks,
         "completion_invariant_passed": True,
         "scored_ciks": [r["cik"] for r in scored_candidates],
         "gate_blocked_ciks": gate_blocked_ciks,
@@ -812,6 +858,13 @@ def run_company_score_from_parquet(
     parquet_out_hash = compute_file_sha256(parquet_out_file)
     scores_json_hash = compute_file_sha256(scores_json_file)
     reconcil_hash = compute_file_sha256(reconciliation_file)
+    fast_input_hash = compute_file_sha256(fast_input_parquet_file)
+    candidates_enriched_file = os.path.join(staging_dir, "candidates_enriched.parquet")
+    candidates_enriched_hash = compute_file_sha256(candidates_enriched_file) if os.path.exists(candidates_enriched_file) else preliminary_output_hash
+
+    snapshot_hashes = RunDirectoryManager.resolve_snapshot_hashes(
+        FEDERALES_DIR, preliminary_parquet_sha256=preliminary_output_hash
+    )
 
     manifest_artifact = {
         "artifact_id": "screen_and_score_execution_manifest",
@@ -825,12 +878,18 @@ def run_company_score_from_parquet(
         "execution_classification": execution_classification,
         "input_hashes": {
             "preliminary_parquet_sha256": preliminary_output_hash,
+            "candidates_enriched_parquet_sha256": candidates_enriched_hash,
+            "fast_input_parquet_sha256": fast_input_hash,
+            "sec_snapshot_sha256": snapshot_hashes["sec_snapshot_sha256"],
+            "universe_snapshot_sha256": snapshot_hashes["universe_snapshot_sha256"],
+            "market_snapshot_sha256": snapshot_hashes["market_snapshot_sha256"],
             "strategy_sha256": strategy_hash,
             "universe_sha256": universe_hash,
             "policy_payload_sha256": policy_hash,
             "runtime_bundle_sha256": runtime_hash,
         },
         "output_hashes": {
+            "fast_input_parquet_sha256": fast_input_hash,
             "company_scores_parquet_sha256": parquet_out_hash,
             "company_scores_json_sha256": scores_json_hash,
             "population_reconciliation_json_sha256": reconcil_hash,
@@ -839,6 +898,7 @@ def run_company_score_from_parquet(
             "total_selected": selected_count,
             "total_scored": scored_count,
             "total_gate_blocked": gate_blocked_count,
+            "total_distress_blocked": distress_blocked_count,
             "total_out_of_scope": out_of_scope_count,
             "total_input_failed": input_failed_count,
             "total_system_failed": system_failed_count,
@@ -874,15 +934,41 @@ def run_company_score_from_parquet(
         json.dump(validation_report, f, indent=2)
     logger.info(f"Persisted Validation Report: {val_report_file}")
 
+    # Canonical run isolation manifest
+    run_manifest_data = RunDirectoryManager.build_run_manifest(
+        run_id=run_id_val,
+        data_cutoff=data_cutoff,
+        policy_version=req_version,
+        strategy_id=strategy_id,
+        primary_weight_set=primary_weight_set,
+        snapshot_hashes=snapshot_hashes,
+        input_hashes=manifest_artifact["input_hashes"],
+        output_hashes=dict(manifest_artifact["output_hashes"], **{
+            "execution_manifest_json_sha256": compute_dict_sha256(manifest_artifact),
+            "validation_report_json_sha256": compute_dict_sha256(validation_report),
+        }),
+        population_reconciliation=reconciliation_artifact["counts"],
+        offline_isolation_enforced=True,
+        raw_sec_access_during_fast_scoring=False,
+    )
+    run_manifest_file = os.path.join(staging_dir, "run_manifest.json")
+    with open(run_manifest_file, "w", encoding="utf-8") as f:
+        json.dump(run_manifest_data, f, indent=2)
+    logger.info(f"Persisted Run Manifest: {run_manifest_file}")
+
     # Step 8: Safe Promotion
+    RunDirectoryManager.cleanup_internal_staging(staging_dir)
+
     if dry_run:
         logger.info("[DRY RUN] Safe promotion skipped. Staging artifacts retained at: " + staging_dir)
         return 0
 
     logger.info(f"Promoting staging directory to final output directory: {output_dir}")
-    if os.path.exists(output_dir):
-        shutil.rmtree(output_dir)
-    shutil.move(staging_dir, output_dir)
+    RunDirectoryManager.promote_staging_to_output(
+        staging_dir=staging_dir,
+        output_dir=output_dir,
+        allow_overwrite=allow_overwrite,
+    )
     logger.info(f"Atomic promotion completed successfully: {output_dir}")
 
     return 0
@@ -956,6 +1042,17 @@ def main():
         default=None,
         help="Optional policy version to enforce (e.g. 2.0.0, 2.1.0, 2.1.1-rc1).",
     )
+    parser.add_argument(
+        "--candidates-stage1-parquet",
+        type=str,
+        default=None,
+        help="Optional path to Stage 1 candidates parquet file.",
+    )
+    parser.add_argument(
+        "--allow-overwrite",
+        action="store_true",
+        help="Allow overwriting destination directory if not in data/runs/.",
+    )
 
     args = parser.parse_args()
 
@@ -971,6 +1068,8 @@ def main():
         dry_run=args.dry_run,
         validate_only=args.validate_only,
         policy_version=args.policy_version,
+        candidates_stage1_parquet_path=args.candidates_stage1_parquet,
+        allow_overwrite=args.allow_overwrite,
     )
     sys.exit(exit_code)
 

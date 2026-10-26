@@ -19,6 +19,7 @@ import sys
 import json
 import hashlib
 import zipfile
+import tempfile
 import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple, Union
@@ -283,7 +284,7 @@ class PreliminaryParquetToFastInputAdapter:
                 FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip"
             )
 
-        self.staging_dir = staging_dir or os.path.join(FEDERALES_DIR, "data", "staging", "scoring_inputs")
+        self.staging_dir = staging_dir or tempfile.mkdtemp(prefix="fast_adapter_staging_")
         self.strategy_hash = strategy_hash
         self.universe_hash = universe_hash
         self.preliminary_output_hash = preliminary_output_hash

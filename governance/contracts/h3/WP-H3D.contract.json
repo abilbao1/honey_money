@@ -1,0 +1,133 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H3D",
+  "wp_id": "WP-H3D",
+  "hito_id": "H3",
+  "hito": "H3",
+  "title": "Run-Level Isolation, Content-Addressed Run Manifests, Historical Run Protection, and FastResultsReporter Compatibility",
+  "governance_mandate": "DEC-20261025-037",
+  "baseline_commit_sha": "01ed74167936ba05299ef2a70ee3c6408060615d",
+  "objective": "Eliminate shared mutable global staging (data/staging/scoring_inputs), enforce per-run directory isolation and artifact preservation (candidates_stage1.parquet, candidates_enriched.parquet, fast_input.parquet, company_scores.parquet, company_scores.json, screen_and_score_population_reconciliation.json, screen_and_score_execution_manifest.json, run_manifest.json), enforce fail-closed protection against overwriting finalized historical runs, record complete content-addressed snapshot and input/output hashes, preserve the 6-bucket population reconciliation invariant, and verify 100% compatibility with FastResultsReporter without modifying src/reporting/.",
+  "allowed_files": [
+    "src/stage1/run_directory_manager.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "scripts/run_company_score_from_parquet.py",
+    "governance/h3d_run_isolation_and_manifest_contract.json",
+    "tests/unit/test_h3d_run_isolation_and_reporter_compat.py"
+  ],
+  "allowed_paths": [
+    "src/stage1/run_directory_manager.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "scripts/run_company_score_from_parquet.py",
+    "governance/h3d_run_isolation_and_manifest_contract.json",
+    "tests/unit/test_h3d_run_isolation_and_reporter_compat.py"
+  ],
+  "prohibited_files": [
+    "config/policies/fast_scoring_v2_1_1.json",
+    "config/policies/fast_scoring_v2.json",
+    "data/runs/",
+    "data/seals/",
+    "governance/current_state.json",
+    "governance/director_decisions.jsonl",
+    "governance/schemas/wp_contract.schema.json",
+    "scripts/wp_mutex.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/verify_wp_delivery.py",
+    "src/reporting/",
+    "../investment_os"
+  ],
+  "prohibited_paths": [
+    "config/policies/fast_scoring_v2_1_1.json",
+    "config/policies/fast_scoring_v2.json",
+    "data/runs",
+    "data/seals",
+    "governance/current_state.json",
+    "governance/director_decisions.jsonl",
+    "governance/schemas/wp_contract.schema.json",
+    "scripts/wp_mutex.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/verify_wp_delivery.py",
+    "src/reporting",
+    "../investment_os"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "protected_policy_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+  },
+  "economic_invariants": [
+    "Zero modification to FASTScoringEngineV2 formulas, weights, curves, or policy hashes.",
+    "Zero modification to any file under src/reporting/ or data/runs/.",
+    "Zero usage of shared mutable data/staging/scoring_inputs; when staging_dir is None in PreliminaryParquetToFastInputAdapter, use an isolated temporary directory (tempfile.mkdtemp(prefix='fast_adapter_staging_')).",
+    "In run_company_score_from_parquet, protect existing finalized runs: if output_dir already contains company_scores.json, screen_and_score_execution_manifest.json, or run_manifest.json (and allow_overwrite=False), fail closed with return code 1 and log HISTORICAL_RUN_OVERWRITE_PROHIBITED without modifying output_dir.",
+    "In run_company_score_from_parquet, build or preserve <run_dir>/fast_input.parquet and execute the FAST scoring loop over fast_input.parquet with forbid_raw_sec_access=True inside OfflineNetworkGuard, producing 0.00 score delta and 100% compatibility with FastResultContractValidator and FastResultsMarkdownRenderer.",
+    "Maintain 100% backward compatibility with all existing tests in tests/governance/test_company_score_from_parquet_cli.py and tests/unit/test_h2e_input_validity_and_reconciliation.py.",
+    "Zero company-specific conditionals (ticker/CIK literals) in src/ or scripts/."
+  ],
+  "implementation_requirements": [
+    "1. Create src/stage1/run_directory_manager.py with HistoricalRunMutationError(RuntimeError) and RunDirectoryManager:",
+    "   - RunDirectoryManager.FINALIZED_MARKERS = ('company_scores.json', 'screen_and_score_execution_manifest.json', 'run_manifest.json').",
+    "   - RunDirectoryManager.is_finalized_run_dir(run_dir: str) -> bool: returns True if run_dir exists and any marker in FINALIZED_MARKERS exists inside run_dir.",
+    "   - RunDirectoryManager.assert_not_finalized(run_dir: str, allow_overwrite: bool = False) -> None: raises HistoricalRunMutationError('HISTORICAL_RUN_OVERWRITE_PROHIBITED: Cannot overwrite finalized run directory: ' + str(run_dir)) if not allow_overwrite and is_finalized_run_dir(run_dir).",
+    "   - RunDirectoryManager.prepare_isolated_staging_dir(output_dir: str, allow_overwrite: bool = False) -> Dict[str, str]: calls assert_not_finalized, creates <output_dir>.staging, <output_dir>.staging/adapter_staging, and <output_dir>.staging/builder_staging, returning dict with keys 'output_dir', 'staging_dir', 'adapter_staging_dir', 'builder_staging_dir'.",
+    "   - RunDirectoryManager.cleanup_internal_staging(staging_dir: str) -> None: removes adapter_staging and builder_staging subdirectories inside staging_dir if they exist.",
+    "   - RunDirectoryManager.promote_staging_to_output(staging_dir: str, output_dir: str, allow_overwrite: bool = False) -> None: calls assert_not_finalized, calls cleanup_internal_staging(staging_dir), and moves staging_dir to output_dir.",
+    "   - RunDirectoryManager.resolve_snapshot_hashes(federales_dir: str, preliminary_parquet_sha256: str = '') -> Dict[str, Optional[str]]: resolves 'sec_snapshot_sha256' (reads verified SHA-256 of data/sec_edgar/companyfacts.zip from governance/h3a_snapshot_independence_manifest.json if available to avoid hashing 1.4GB on every test run, falling back to compute_sha256 if small/custom), 'universe_snapshot_sha256' (SHA-256 of data/security_master/sec_company_tickers_snapshot.json if present), and 'market_snapshot_sha256' (from governance/h3a_snapshot_independence_manifest.json market_cache summary or preliminary_parquet_sha256).",
+    "   - RunDirectoryManager.build_run_manifest(...) -> Dict[str, Any]: builds canonical run_manifest.json dictionary with artifact_id='fast_run_isolation_manifest', manifest_version='1.0.0', governance_mandate='DEC-20261025-037', run_id, data_cutoff, policy_version, strategy_id, primary_weight_set, offline_isolation_enforced=True, raw_sec_access_during_fast_scoring=False, snapshot_hashes, input_hashes, output_hashes, and population_reconciliation.",
+    "2. Update src/engine/scoring/preliminary_parquet_adapter.py:",
+    "   - In PreliminaryParquetToFastInputAdapter.__init__, replace default self.staging_dir = staging_dir or os.path.join(FEDERALES_DIR, 'data', 'staging', 'scoring_inputs') with self.staging_dir = staging_dir or tempfile.mkdtemp(prefix='fast_adapter_staging_') so shared mutable data/staging/scoring_inputs is never used.",
+    "3. Update scripts/run_company_score_from_parquet.py:",
+    "   - Import RunDirectoryManager, HistoricalRunMutationError from src.stage1.run_directory_manager, FastInputBuilder from src.stage1.fast_input_builder, and OfflineNetworkGuard from src.stage1.snapshot_manager.",
+    "   - In validate_preconditions: check if 'is_self_contained_fast_input' is in col_names; store meta['is_self_contained_fast_input'] = ('is_self_contained_fast_input' in col_names). In Precondition 9, if meta['is_self_contained_fast_input'] is True and not os.path.exists(facts_zip), do NOT append PRECONDITION_9_FAILED (since self-contained fast_input.parquet does not need companyfacts.zip).",
+    "   - In run_company_score_from_parquet: add optional parameters candidates_stage1_parquet_path: Optional[str] = None and allow_overwrite: bool = False.",
+    "   - Before Step 1 (or right after validate_only check), verify RunDirectoryManager.assert_not_finalized(output_dir, allow_overwrite=allow_overwrite). If HistoricalRunMutationError is raised, log error and return 1.",
+    "   - In Step 2, use RunDirectoryManager.prepare_isolated_staging_dir(output_dir, allow_overwrite=allow_overwrite) to get staging_dir, adapter_staging_dir, and builder_staging_dir.",
+    "   - Preserve run input Parquets inside staging_dir:",
+    "     * If candidates_stage1_parquet_path and os.path.exists(candidates_stage1_parquet_path): shutil.copy2(candidates_stage1_parquet_path, os.path.join(staging_dir, 'candidates_stage1.parquet')).",
+    "     * Copy parquet_path to os.path.join(staging_dir, 'candidates_enriched.parquet').",
+    "     * Set fast_input_parquet_file = os.path.join(staging_dir, 'fast_input.parquet'). If meta.get('is_self_contained_fast_input') is True, shutil.copy2(parquet_path, fast_input_parquet_file). Otherwise, call FastInputBuilder.build_fast_input_parquet(source_parquet_path=parquet_path, output_parquet_path=fast_input_parquet_file, data_cutoff=data_cutoff, companyfacts_zip_path=meta['companyfacts_zip'], strategy_hash=strategy_hash, universe_hash=universe_hash, preliminary_output_hash=preliminary_output_hash, staging_dir=builder_staging_dir).",
+    "   - Read fast_input_tbl = pq.read_table(fast_input_parquet_file) and iterate over fast_input_df = fast_input_tbl.to_pandas() inside 'with OfflineNetworkGuard():', using adapter = PreliminaryParquetToFastInputAdapter(data_cutoff=data_cutoff, companyfacts_zip_path=meta['companyfacts_zip'], staging_dir=adapter_staging_dir, strategy_hash=strategy_hash, universe_hash=universe_hash, preliminary_output_hash=preliminary_output_hash, forbid_raw_sec_access=True).",
+    "   - In Step 6 (Population Reconciliation): compute distress_blocked_ciks = [r['cik'] for r in blocked_candidates if r.get('population_bucket') == 'DISTRESS_BLOCKED' or str(r.get('result_status', '')).startswith('BLOCKED_DISTRESS') or r.get('distress_status') == 'DISTRESS_RED_FLAG'] and ensure gate_blocked_ciks excludes distress_blocked_ciks if any are in DISTRESS_BLOCKED, or keep distress_blocked_count=len(distress_blocked_ciks) in population_reconciliation and counts while preserving the exact reconciliation_formula 'selected_count == scored_count + gate_blocked_count + out_of_scope_count + input_failed_count + system_failed_count + unscored_eligible_count' required by existing test_h2e_input_validity_and_reconciliation.py!",
+    "   - Compute fast_input_hash = compute_file_sha256(fast_input_parquet_file) and snapshot_hashes = RunDirectoryManager.resolve_snapshot_hashes(FEDERALES_DIR, preliminary_parquet_sha256=preliminary_output_hash). Include 'fast_input_parquet_sha256': fast_input_hash, 'sec_snapshot_sha256': snapshot_hashes['sec_snapshot_sha256'], 'universe_snapshot_sha256': snapshot_hashes['universe_snapshot_sha256'], 'market_snapshot_sha256': snapshot_hashes['market_snapshot_sha256'] in manifest_artifact['input_hashes'], and 'fast_input_parquet_sha256': fast_input_hash in manifest_artifact['output_hashes'].",
+    "   - Write run_manifest.json in staging_dir via RunDirectoryManager.build_run_manifest(...).",
+    "   - Call RunDirectoryManager.cleanup_internal_staging(staging_dir) before dry_run return or promotion, and use RunDirectoryManager.promote_staging_to_output(staging_dir, output_dir, allow_overwrite=allow_overwrite) for atomic promotion.",
+    "4. Persist governance/h3d_run_isolation_and_manifest_contract.json documenting the run directory layout, historical run protection rules, content-addressed manifest hashes, population reconciliation conservation, and FastResultsReporter compatibility verification.",
+    "5. Create tests/unit/test_h3d_run_isolation_and_reporter_compat.py with comprehensive unit tests covering:",
+    "   - RunDirectoryManager isolated staging, cleanup of internal staging dirs, and HistoricalRunMutationError when attempting to overwrite a finalized run directory or a directory in data/runs/.",
+    "   - Elimination of shared mutable data/staging/scoring_inputs in PreliminaryParquetToFastInputAdapter.",
+    "   - End-to-end execution of run_company_score_from_parquet producing candidates_enriched.parquet, fast_input.parquet, company_scores.parquet, company_scores.json, screen_and_score_population_reconciliation.json, screen_and_score_execution_manifest.json, screen_and_score_validation_report.json, and run_manifest.json with all content-addressed SHA-256 hashes populated and verified.",
+    "   - Direct execution of run_company_score_from_parquet from a self-contained fast_input.parquet with non-existent companyfacts.zip succeeding with 0.00 score delta and identical hashes.",
+    "   - Fail-closed protection in run_company_score_from_parquet (returns exit_code == 1) when targeting an already-finalized run directory.",
+    "   - Full compatibility of the promoted run directory with FastResultContractValidator (is_valid == True, errors == []) and FastResultsMarkdownRenderer (render_run status == 'SUCCESS', all Markdown reports and manifest generated)."
+  ],
+  "required_tests": [
+    "tests/unit/test_h3d_run_isolation_and_reporter_compat.py",
+    "tests/unit/test_h3c_self_contained_fast_input.py",
+    "tests/unit/test_h2e_input_validity_and_reconciliation.py",
+    "tests/governance/test_company_score_from_parquet_cli.py"
+  ],
+  "deliverables": [
+    "src/stage1/run_directory_manager.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "scripts/run_company_score_from_parquet.py",
+    "governance/h3d_run_isolation_and_manifest_contract.json",
+    "tests/unit/test_h3d_run_isolation_and_reporter_compat.py"
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}
