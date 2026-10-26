@@ -1,0 +1,27 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H4C",
+  "hito_id": "H4",
+  "attempt": 1,
+  "contract_path": "governance/contracts/h4/WP-H4C.contract.json",
+  "contract_sha256": "d336def389a86220a3f7c29108177b2751baae95571da48913928fff13187d8c",
+  "baseline_commit_sha": "a96840128805b6e2aa006a451c127d3e17419061",
+  "head_commit_sha": "a96840128805b6e2aa006a451c127d3e17419061",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "scripts/run_company_score_from_parquet.py": "e57916efc909da92a6aebe03d723ad21fa97112de74c6f43f142b357d2bae752",
+    "src/engine/scoring/preliminary_parquet_adapter.py": "0403de459c2120c666f9f3cff6f27f312b459f92548c6fc7f3b5da9644fd9705",
+    "src/stage1/fast_input_builder.py": "1e0b543b7640d1b814e11cf3e421f1fec3c323ffa76bafec84c816cc05b4dd47",
+    "tests/unit/test_h3c_self_contained_fast_input.py": "8ee036a4c4eee718f25d8804f406180690530891b748788dbfd20e868c40961a"
+  },
+  "created_files": {
+    "governance/h4c_fast_input_and_reconciliation_contract.json": "6f3aed719caa9dfbb15139ba72e7eef1d329ff99be1a1889910d84bae75077b0",
+    "tests/unit/test_h4c_distress_pipeline_integration.py": "aa13fc99f142aee4d67ed78b098b5030ae73463a7bbb3f9fd0100b5f1fa34711"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h4c_distress_pipeline_integration.py tests/unit/test_h3c_self_contained_fast_input.py tests/unit/test_h3d_run_isolation_and_reporter_compat.py tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "...........................................                              [100%]\n43 passed in 61.29s (0:01:01)",
+  "generated_at_utc": "2026-10-26T11:33:47.657848+00:00",
+  "receipt_sha256": "4ec5c81f1e81f501fa197687e53cd2af48855239e287364d1372f222a647dc43"
+}

@@ -1,6 +1,6 @@
 {
   "manifest_id": "H4A_DISTRESS_SNAPSHOT_MANIFEST_20261026",
-  "generated_at_utc": "2026-10-26T10:42:34.811740+00:00",
+  "generated_at_utc": "2026-10-26T11:47:53.664508+00:00",
   "mandate": "DEC-20261026-038",
   "project_phase": "H4_DISTRESS_GATE_REFACTOR",
   "work_package": "WP-H4A",
@@ -9,8 +9,8 @@
   "distress_snapshot": {
     "snapshot_id": "SNP_DISTRESS_EVIDENCE_SNAPSHOT",
     "canonical_path": "data/sec_edgar/distress_evidence_snapshot.json",
-    "content_sha256": "4ccd1487ae56744ac2581a85e4bbe409dcfed267e7dd24bb6c244ef6e92721ff",
-    "size_bytes": 529474,
+    "content_sha256": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+    "size_bytes": 529673,
     "inode": 2814749767732609,
     "nlink": 1,
     "samefile_with_investment_os": false,

@@ -26,7 +26,7 @@ from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToF
 
 logger = logging.getLogger(__name__)
 
-# The 18 additional self-contained FAST input columns
+# The 23 additional self-contained FAST input columns (including 5 H4 distress columns)
 FAST_INPUT_ADDITIONAL_COLUMNS: List[Tuple[str, pa.DataType]] = [
     ("is_self_contained_fast_input", pa.bool_()),
     ("legal_entity_name", pa.string()),
@@ -45,6 +45,11 @@ FAST_INPUT_ADDITIONAL_COLUMNS: List[Tuple[str, pa.DataType]] = [
     ("precomputed_blocking_reason", pa.string()),
     ("precomputed_meta_json", pa.string()),
     ("input_bundle_hash", pa.string()),
+    ("distress_evidence_coverage", pa.string()),
+    ("distress_gate_result", pa.string()),
+    ("distress_lifecycle_status", pa.string()),
+    ("distress_evidence_ledger_json", pa.string()),
+    ("distress_snapshot_sha256", pa.string()),
     ("fast_input_row_sha256", pa.string()),
 ]
 
@@ -81,6 +86,11 @@ def compute_fast_input_row_sha256(row_dict: Dict[str, Any]) -> str:
         "series_verification_json": row_dict.get("series_verification_json") or "",
         "working_capital_analysis_json": row_dict.get("working_capital_analysis_json") or "",
         "source_accessions_json": row_dict.get("source_accessions_json") or "",
+        "distress_evidence_coverage": str(row_dict.get("distress_evidence_coverage") or ""),
+        "distress_gate_result": str(row_dict.get("distress_gate_result") or ""),
+        "distress_lifecycle_status": str(row_dict.get("distress_lifecycle_status") or ""),
+        "distress_evidence_ledger_json": str(row_dict.get("distress_evidence_ledger_json") or ""),
+        "distress_snapshot_sha256": str(row_dict.get("distress_snapshot_sha256") or ""),
     }
     payload_str = json.dumps(hash_fields, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload_str.encode("utf-8")).hexdigest()
@@ -243,6 +253,16 @@ class FastInputBuilder:
                     row_dict[fname] = precomputed_meta_json
                 elif fname == "input_bundle_hash":
                     row_dict[fname] = input_bundle_hash
+                elif fname == "distress_evidence_coverage":
+                    row_dict[fname] = meta.get("distress_evidence_coverage")
+                elif fname == "distress_gate_result":
+                    row_dict[fname] = meta.get("distress_gate_result")
+                elif fname == "distress_lifecycle_status":
+                    row_dict[fname] = meta.get("distress_lifecycle_status")
+                elif fname == "distress_evidence_ledger_json":
+                    row_dict[fname] = meta.get("distress_evidence_ledger_json")
+                elif fname == "distress_snapshot_sha256":
+                    row_dict[fname] = meta.get("distress_snapshot_sha256")
                 elif fname == "fast_input_row_sha256":
                     continue  # calculated after all other fields
                 # 2. Stage 1 base columns

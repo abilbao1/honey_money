@@ -125,6 +125,15 @@ def compute_file_sha256(filepath: str) -> str:
     return h.hexdigest()
 
 
+def _clean_opt_str(val: Any) -> Optional[str]:
+    if val is None:
+        return None
+    if isinstance(val, float) and (val != val):
+        return None
+    s = str(val).strip()
+    return s if s and s.lower() not in ("nan", "none") else None
+
+
 def compute_dict_sha256(data: Dict[str, Any]) -> str:
     """Computes deterministic SHA-256 hash of a JSON-serializable dictionary."""
     raw = json.dumps(data, sort_keys=True, separators=(",", ":"))
@@ -523,8 +532,10 @@ def run_company_score_from_parquet(
                         routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
 
                     routing_status = production_route
-                    warn_summary = "; ".join(score_eval.warnings) if score_eval.warnings else None
-                    warn_json = json.dumps(score_eval.warnings) if score_eval.warnings else "[]"
+                    distress_warns = [str(w) for w in cand_meta.get("warnings", []) if "DISTRESS" in str(w)]
+                    all_warns = list(score_eval.warnings) + [w for w in distress_warns if w not in score_eval.warnings]
+                    warn_summary = "; ".join(all_warns) if all_warns else None
+                    warn_json = json.dumps(all_warns) if all_warns else "[]"
 
                     # Output payload hash
                     eval_dump = score_eval.model_dump(mode="json")
@@ -548,7 +559,10 @@ def run_company_score_from_parquet(
                         "weight_set": primary_weight_set,
                         "adapter_version": adapter.ADAPTER_VERSION,
                         "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
-                        "distress_status": None,
+                        "distress_evidence_coverage": _clean_opt_str(cand_meta.get("distress_evidence_coverage")),
+                        "distress_gate_result": _clean_opt_str(cand_meta.get("distress_gate_result")),
+                        "distress_lifecycle_status": _clean_opt_str(cand_meta.get("distress_lifecycle_status")),
+                        "distress_status": _clean_opt_str(cand_meta.get("distress_status") or cand_meta.get("distress_gate_result")),
                         "final_gate_status": "ELIGIBLE_FAST_STANDARD",
                         "final_status_authority": "FastApplicabilityGate",
                         "secondary_statuses": [],
@@ -605,8 +619,8 @@ def run_company_score_from_parquet(
                     pop_bucket = "INPUT_FAILED"
                     prod_route = "NOT_ROUTED"
                     route_status = "NOT_ROUTED"
-                    prof_app_status = None
-                    final_auth = "Stage1InputValidityPreGate"
+                    prof_app_status = cand_meta.get("profile_applicability_status")
+                    final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
                 elif str(b_status).startswith("OUT_OF_SCOPE"):
                     pop_bucket = "OUT_OF_SCOPE"
                     prod_route = "BLOCKED"
@@ -618,7 +632,7 @@ def run_company_score_from_parquet(
                     prod_route = "BLOCKED"
                     route_status = "BLOCKED"
                     prof_app_status = b_status
-                    final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
+                    final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
                 blocked_record = {
                     "cik": cik,
                     "canonical_ticker": ticker,
@@ -637,7 +651,10 @@ def run_company_score_from_parquet(
                     "weight_set": primary_weight_set,
                     "adapter_version": adapter.ADAPTER_VERSION,
                     "profile_applicability_status": prof_app_status,
-                    "distress_status": cand_meta.get("distress_status"),
+                    "distress_evidence_coverage": _clean_opt_str(cand_meta.get("distress_evidence_coverage")),
+                    "distress_gate_result": _clean_opt_str(cand_meta.get("distress_gate_result")),
+                    "distress_lifecycle_status": _clean_opt_str(cand_meta.get("distress_lifecycle_status")),
+                    "distress_status": _clean_opt_str(cand_meta.get("distress_status") or cand_meta.get("distress_gate_result")),
                     "final_gate_status": b_status,
                     "final_status_authority": final_auth,
                     "secondary_statuses": cand_meta.get("secondary_statuses", []),
@@ -686,7 +703,9 @@ def run_company_score_from_parquet(
 
     distress_blocked_ciks = [
         r["cik"] for r in blocked_candidates
-        if r.get("population_bucket") == "DISTRESS_BLOCKED"
+        if r.get("result_status") in ("BLOCKED_BANKRUPTCY", "BLOCKED_LIQUIDATION", "BLOCKED_CESSATION")
+        or r.get("distress_gate_result") == "DISTRESS_BLOCKED"
+        or r.get("population_bucket") == "DISTRESS_BLOCKED"
         or str(r.get("result_status", "")).startswith("BLOCKED_DISTRESS")
         or r.get("distress_status") == "DISTRESS_RED_FLAG"
     ]
@@ -746,6 +765,10 @@ def run_company_score_from_parquet(
         ("policy_version", pa.string()),
         ("policy_hash", pa.string()),
         ("adapter_version", pa.string()),
+        ("distress_evidence_coverage", pa.string()),
+        ("distress_gate_result", pa.string()),
+        ("distress_lifecycle_status", pa.string()),
+        ("distress_status", pa.string()),
         ("score_primary", pa.float64()),
         ("score_sensitivity", pa.float64()),
         ("D1", pa.float64()),
@@ -887,6 +910,7 @@ def run_company_score_from_parquet(
             "universe_sha256": universe_hash,
             "policy_payload_sha256": policy_hash,
             "runtime_bundle_sha256": runtime_hash,
+            **({"distress_snapshot_sha256": hashlib.sha256(open(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"), "rb").read()).hexdigest()} if os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")) else {}),
         },
         "output_hashes": {
             "fast_input_parquet_sha256": fast_input_hash,

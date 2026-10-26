@@ -24,6 +24,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple, Union
 import zipfile
 
@@ -131,6 +132,14 @@ class SecDistressEvidenceExtractor:
                         for sig in ledger.signals:
                             sig_dict = sig.model_dump() if hasattr(sig, "model_dump") else sig.dict()
                             sig_dict["cutoff_eligibility"] = sig_dict["filed_at"] <= data_cutoff
+                            # Re-evaluate lifecycle_status for RESOLVED or SUPERSEDED signals:
+                            # If the resolution occurred after data_cutoff, the signal was still ACTIVE at data_cutoff!
+                            res_ev = sig_dict.get("resolution_evidence")
+                            if res_ev and sig_dict.get("lifecycle_status") in ("RESOLVED", "SUPERSEDED"):
+                                m = re.search(r"filed (\d{4}-\d{2}-\d{2})", res_ev)
+                                if m and m.group(1) > data_cutoff:
+                                    sig_dict["lifecycle_status"] = DistressLifecycleStatusEnum.ACTIVE.value
+                                    sig_dict["resolution_evidence"] = None
                             adjusted_signals.append(DistressEvidenceSignal(**sig_dict))
                         ledger.signals = adjusted_signals
                         ledger.data_cutoff = data_cutoff
@@ -326,6 +335,24 @@ class SecDistressEvidenceExtractor:
             # Sort positive bankruptcy facts chronologically
             pos_bankruptcy_facts.sort(key=lambda x: (x["filed"], x["end"]))
 
+            # Collect periodic balance sheet positive equity facts for superseding analysis
+            positive_equity_facts: List[Dict[str, Any]] = []
+            for tag in ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"):
+                if tag in us_gaap:
+                    for unit, flist in us_gaap[tag].get("units", {}).items():
+                        for f in flist:
+                            val = f.get("val")
+                            if val is not None and val > 0:
+                                positive_equity_facts.append({
+                                    "tag": tag,
+                                    "val": val,
+                                    "filed": str(f.get("filed", "")),
+                                    "end": str(f.get("end", "")),
+                                    "accn": str(f.get("accn", "")),
+                                    "form": str(f.get("form", "")),
+                                })
+            positive_equity_facts.sort(key=lambda x: (x["filed"], x["end"]))
+
             # Process positive bankruptcy facts into signals with point-in-time lifecycle
             for b in pos_bankruptcy_facts:
                 filed = b["filed"]
@@ -351,7 +378,40 @@ class SecDistressEvidenceExtractor:
                             )
                             break
 
-                lifecycle = DistressLifecycleStatusEnum.RESOLVED if resolution else DistressLifecycleStatusEnum.ACTIVE
+                if resolution:
+                    lifecycle = DistressLifecycleStatusEnum.RESOLVED
+                else:
+                    # Check if superseded by subsequent healthy periodic balance sheet:
+                    # StockholdersEquity > 0 at s_end > b["end"] filed <= data_cutoff,
+                    # where int(s_end[:4]) > int(end[:4]) (at least a later fiscal year)
+                    # AND NO positive bankruptcy/reorganization facts with filed <= data_cutoff and end >= s_end
+                    superseding_sheet: Optional[Dict[str, Any]] = None
+                    for s in positive_equity_facts:
+                        s_filed = s["filed"]
+                        s_end = s["end"]
+                        if s_filed <= data_cutoff and s_end > end:
+                            try:
+                                is_later_year = int(s_end[:4]) > int(end[:4])
+                            except (ValueError, TypeError):
+                                is_later_year = False
+                            if is_later_year:
+                                has_subsequent_distress = any(
+                                    b_other["filed"] <= data_cutoff and b_other["end"] >= s_end
+                                    for b_other in pos_bankruptcy_facts
+                                )
+                                if not has_subsequent_distress:
+                                    superseding_sheet = s
+                                    break
+
+                    if superseding_sheet:
+                        lifecycle = DistressLifecycleStatusEnum.SUPERSEDED
+                        resolution = (
+                            f"Superseded by subsequent balance sheet ({superseding_sheet['form']} accession {superseding_sheet['accn']} "
+                            f"filed {superseding_sheet['filed']}, period end {superseding_sheet['end']}) "
+                            f"reporting positive stockholders equity and zero compromise/reorganization items."
+                        )
+                    else:
+                        lifecycle = DistressLifecycleStatusEnum.ACTIVE
 
                 signals.append(
                     DistressEvidenceSignal(

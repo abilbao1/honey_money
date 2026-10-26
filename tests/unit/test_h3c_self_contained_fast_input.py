@@ -2,7 +2,7 @@
 """Unit tests for WP-H3C: Self-Contained fast_input.parquet and Zero Raw SEC Access in FAST Scoring.
 
 Verifies:
-1. FAST_INPUT_PARQUET_SCHEMA has zero pa.null() columns and exactly 85 explicit typed columns.
+1. FAST_INPUT_PARQUET_SCHEMA has zero pa.null() columns and exactly 90 explicit typed columns.
 2. FastInputBuilder.build_fast_input_parquet builds valid self-contained fast_input.parquet.
 3. PreliminaryParquetToFastInputAdapter with forbid_raw_sec_access=True scores candidates
    from fast_input.parquet with ZERO raw SEC access (/nonexistent/companyfacts.zip).
@@ -50,7 +50,7 @@ def _setup_production_security_master():
 
 def test_fast_input_parquet_schema_zero_null_columns():
     """Test 1: FAST_INPUT_PARQUET_SCHEMA has 0 pa.null() columns and matches contract."""
-    assert len(FAST_INPUT_PARQUET_SCHEMA) == 85
+    assert len(FAST_INPUT_PARQUET_SCHEMA) == 90
     null_cols = [f.name for f in FAST_INPUT_PARQUET_SCHEMA if pa.types.is_null(f.type)]
     assert null_cols == [], f"Prohibited pa.null() columns found: {null_cols}"
 
@@ -75,6 +75,13 @@ def test_fast_input_parquet_schema_zero_null_columns():
     assert field_map["input_bundle_hash"] == pa.string()
     assert field_map["fast_input_row_sha256"] == pa.string()
 
+    # Verify H4 distress columns
+    assert field_map["distress_evidence_coverage"] == pa.string()
+    assert field_map["distress_gate_result"] == pa.string()
+    assert field_map["distress_lifecycle_status"] == pa.string()
+    assert field_map["distress_evidence_ledger_json"] == pa.string()
+    assert field_map["distress_snapshot_sha256"] == pa.string()
+
 
 def test_fast_input_builder_builds_valid_parquet():
     """Test 2: FastInputBuilder builds valid self-contained fast_input.parquet."""
@@ -96,13 +103,13 @@ def test_fast_input_builder_builds_valid_parquet():
         assert manifest["rows_count"] == 50
         assert manifest["eligible_rows_count"] == 49
         assert manifest["blocked_rows_count"] == 1
-        assert manifest["schema_columns_count"] == 85
+        assert manifest["schema_columns_count"] == 90
         assert manifest["compression"] == "SNAPPY"
         assert os.path.exists(out_pq)
 
         table = pq.read_table(out_pq)
         assert len(table) == 50
-        assert len(table.column_names) == 85
+        assert len(table.column_names) == 90
         assert table.schema == FAST_INPUT_PARQUET_SCHEMA
 
         df = table.to_pandas()

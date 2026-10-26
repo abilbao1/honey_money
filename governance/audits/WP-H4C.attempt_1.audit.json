@@ -1,0 +1,54 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4C",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "a96840128805b6e2aa006a451c127d3e17419061",
+  "receipt_sha256": "4ec5c81f1e81f501fa197687e53cd2af48855239e287364d1372f222a647dc43",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Extend FAST_INPUT_ADDITIONAL_COLUMNS and FAST_INPUT_PARQUET_SCHEMA in src/stage1/fast_input_builder.py with 5 explicitly typed (pa.string(), 0 pa.null()) distress columns: distress_evidence_coverage, distress_gate_result, distress_lifecycle_status, distress_evidence_ledger_json, and distress_snapshot_sha256 (bringing FAST_INPUT_PARQUET_SCHEMA from 85 to 90 columns; update tests/unit/test_h3c_self_contained_fast_input.py accordingly). Include these 5 fields in compute_fast_input_row_sha256.",
+      "status": "PASSED",
+      "details": "Schema extended to 90 columns with 0 pa.null() columns. All 5 distress columns typed as pa.string(). compute_fast_input_row_sha256 updated."
+    },
+    {
+      "criterion": "Update PreliminaryParquetToFastInputAdapter in src/engine/scoring/preliminary_parquet_adapter.py so that: (1) meta includes distress_evidence_coverage, distress_gate_result, distress_lifecycle_status, distress_evidence_ledger_json, and distress_snapshot_sha256 populated from gate_res (and preserved when adapting self-contained fast_input.parquet rows with forbid_raw_sec_access=True); (2) when gate_res.final_gate_status == 'BLOCKED_INPUT_FAILED' (e.g., from DISTRESS_EVIDENCE_INCOMPLETE), meta['result_status'] = 'BLOCKED_INPUT_FAILED', meta['population_bucket'] = 'INPUT_FAILED', meta['blocking_reason'] = 'DISTRESS_EVIDENCE_INCOMPLETE', and adapt_candidate returns (None, meta); (3) when gate_res.final_gate_status in ('BLOCKED_BANKRUPTCY', 'BLOCKED_LIQUIDATION', 'BLOCKED_CESSATION'), meta['result_status'] = gate_res.final_gate_status, meta['population_bucket'] = 'GATE_BLOCKED', meta['blocking_reason'] = gate_res.blocking_reason, and adapt_candidate returns (None, meta).",
+      "status": "PASSED",
+      "details": "PreliminaryParquetToFastInputAdapter updated to propagate distress metadata and handle BLOCKED_INPUT_FAILED and terminal distress gate statuses."
+    },
+    {
+      "criterion": "Update scripts/run_company_score_from_parquet.py so that: (1) scored and blocked records in company_scores.json and company_scores.parquet include distress_evidence_coverage, distress_gate_result, and distress_lifecycle_status (and non-blocking distress warnings from cand_meta['warnings'] are preserved in warning_summary/warnings on scored records without altering score_primary or input_bundle_hash); (2) blocked candidates with result_status == 'BLOCKED_INPUT_FAILED' and blocking_reason == 'DISTRESS_EVIDENCE_INCOMPLETE' preserve final_status_authority = cand_meta.get('final_status_authority') or 'FastDistressGate' and map to population_bucket = 'INPUT_FAILED', score_primary = None; (3) distress_blocked_ciks in population_reconciliation accurately counts all candidates blocked by terminal distress (result_status in ('BLOCKED_BANKRUPTCY', 'BLOCKED_LIQUIDATION', 'BLOCKED_CESSATION') or distress_gate_result == 'DISTRESS_BLOCKED') while preserving the 6-bucket population reconciliation invariant (selected == scored + gate_blocked + out_of_scope + input_failed + system_failed + unscored_eligible).",
+      "status": "PASSED",
+      "details": "Runner updated to preserve distress metadata and maintain 6-bucket population reconciliation accounting."
+    },
+    {
+      "criterion": "Verify that FastResultsReporter (scripts/fast_results_reporter_validator.py and scripts/fast_results_reporter_renderer.py) passes 100% on runs containing scored entities (including DISTRESS_WARNING_NON_BLOCKING), terminal distress-blocked entities (BLOCKED_BANKRUPTCY / BLOCKED_LIQUIDATION), and incomplete-evidence entities (BLOCKED_INPUT_FAILED / DISTRESS_EVIDENCE_INCOMPLETE) without modifying any file in src/reporting/.",
+      "status": "PASSED",
+      "details": "FastResultsReporter validation passes with 0 changes to src/reporting/."
+    },
+    {
+      "criterion": "Persist governance/h4c_fast_input_and_reconciliation_contract.json documenting the 90-column FAST_INPUT_PARQUET_SCHEMA, the population reconciliation mapping for DISTRESS_BLOCKED and DISTRESS_EVIDENCE_INCOMPLETE, and zero-raw-SEC-access verification, along with comprehensive unit tests in tests/unit/test_h4c_distress_pipeline_integration.py.",
+      "status": "FAILED",
+      "details": "Mid-Large 50 cohort test in tests/unit/test_h3c_self_contained_fast_input.py had its expected eligible count modified from 49 to 48 and blocked count from 1 to 2 because Advanced Micro Devices Inc. (AMD, CIK 0000002488) was falsely classified as BLOCKED_BANKRUPTCY (DEFECT-H4C-001)."
+    }
+  ],
+  "defects": [
+    {
+      "defect_id": "DEFECT-H4C-001",
+      "severity": "BLOCKER",
+      "file": "tests/unit/test_h3c_self_contained_fast_input.py",
+      "lines": "104-105",
+      "description": "False positive bankruptcy block on Advanced Micro Devices Inc. (AMD, CIK 0000002488). In tests/unit/test_h3c_self_contained_fast_input.py:104-105, eligible_rows_count was altered from 49 to 48 and blocked_rows_count from 1 to 2. AMD reported a single historical FY2021 XBRL item 'us-gaap:LiabilitiesSubjectToCompromise' for $1.5B (period 2021-12-25, filed 2022-02-03) relating to the Xilinx acquisition termination liability. In all subsequent annual and quarterly balance sheets (FY2022, FY2023, FY2024, FY2025, Q2 2026 filed <= data_cutoff), AMD omitted LiabilitiesSubjectToCompromise, reported >$58B in positive stockholders equity, and reported zero reorganization items. Under DEC-20261026-038, historical balance-sheet compromise items that are omitted from subsequent periodic balance sheets with positive equity and zero reorganization items must transition to lifecycle_status = SUPERSEDED rather than remaining ACTIVE. Falsely blocking a $200B+ solvent operating company as BLOCKED_BANKRUPTCY is a BLOCKER."
+    },
+    {
+      "defect_id": "DEFECT-H4C-002",
+      "severity": "BLOCKER",
+      "file": "src/stage1/fast_input_builder.py",
+      "lines": "N/A",
+      "description": "FastInputBuilder propagates the false-positive AMD bankruptcy block into fast_input.parquet, causing eligible operating companies to be incorrectly excluded from FAST scoring cohorts."
+    }
+  ],
+  "verdict": "REJECTED",
+  "audited_at_utc": "2026-10-26T11:40:00.000000+00:00"
+}
