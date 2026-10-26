@@ -54,6 +54,13 @@ from src.engine.contracts.valuation_results import (
     UnsupportedValuationResult,
     ValuationResultUnion,
 )
+from src.engine.contracts.distress_evidence import (
+    DistressCoverageEnum,
+    DistressGateResultEnum,
+    DistressLifecycleStatusEnum,
+    DistressEvidenceSignal,
+    DistressEvidenceLedger,
+)
 from src.engine.contracts.assumptions import (
     ValuationAssumptionItem,
     ValuationAssumptionsDocument,
@@ -106,4 +113,9 @@ __all__ = [
     "GeneralOperatingValuationResult",
     "UnsupportedValuationResult",
     "ValuationResultUnion",
+    "DistressCoverageEnum",
+    "DistressGateResultEnum",
+    "DistressLifecycleStatusEnum",
+    "DistressEvidenceSignal",
+    "DistressEvidenceLedger",
 ]

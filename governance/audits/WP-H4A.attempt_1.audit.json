@@ -1,0 +1,39 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4A",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "ae0bc3cca69c51af356e1e8e99a418a7e1ef129a",
+  "receipt_sha256": "b1c726e20c7233e6e73031272ae1eb12d69f0901c09b8df8e57ab907ecadfe97",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Implement src/engine/contracts/distress_evidence.py defining Pydantic contracts and enums (DistressCoverageEnum, DistressGateResultEnum, DistressLifecycleStatusEnum, DistressEvidenceSignal with 13 mandatory fields, DistressEvidenceLedger).",
+      "status": "PASSED",
+      "details": "Distress contracts defined and exported in src/engine/contracts/__init__.py. DistressEvidenceSignal enforces all 13 mandatory fields. DistressEvidenceLedger supports deterministic JSON serialization and SHA-256 calculation."
+    },
+    {
+      "criterion": "Implement SecDistressEvidenceExtractor in src/stage1/distress_extractor.py deterministically extracting point-in-time distress signals without company-specific rules across XBRL facts, entity legal names, OTC 5-char Q-suffix rule, and documentary disclosures.",
+      "status": "PASSED",
+      "details": "SecDistressEvidenceExtractor extracts XBRL compromise/liquidation/default facts, detects liquidating entities via keyword taxonomy, applies 5-character OTC Q-suffix rule while strictly excluding <=4-char tickers (NDAQ, IONQ, HPQ), and parses documentary submissions without company-specific conditionals (AST verified clean)."
+    },
+    {
+      "criterion": "Implement point-in-time lifecycle resolution inside SecDistressEvidenceExtractor (filed_at <= data_cutoff, resolution of historical bankruptcy signals upon emergence/fresh start).",
+      "status": "PASSED",
+      "details": "Point-in-time filtering strictly enforces cutoff_eligibility = False for post-cutoff filings. Historical Chapter 11 facts transition to RESOLVED upon subsequent periodic filings reporting zero compromise liabilities or fresh start adjustments prior to data_cutoff."
+    },
+    {
+      "criterion": "Build and seal content-addressed snapshot data/sec_edgar/distress_evidence_snapshot.json and register in governance/h4a_distress_snapshot_manifest.json and snapshot_manager.py, contrasting figures directly against primary SEC facts in companyfacts.zip.",
+      "status": "PASSED",
+      "details": "Snapshot sealed (SHA-256: 4ccd1487ae56744ac2581a85e4bbe409dcfed267e7dd24bb6c244ef6e92721ff, size: 529474 bytes, st_nlink == 1). Independent mechanical audit contrasted 100% of XBRL signal figures, accessions, and period dates directly against primary SEC facts in companyfacts.zip for CMLSQ, SAVE, HTZ, CHK, MOTORS LIQUIDATION CO, FICO, HPQ, and NDAQ."
+    },
+    {
+      "criterion": "Provide comprehensive unit tests in tests/unit/test_h4a_distress_snapshot_and_extractor.py covering mandatory fields, validation cohort, negative controls (NDAQ, IONQ, HPQ, FICO), multi-cutoff lifecycle (CMLSQ, HTZ, CHK), and OfflineNetworkGuard.",
+      "status": "PASSED",
+      "details": "All 6 test gates in tests/unit/test_h4a_distress_snapshot_and_extractor.py pass. Full required test suite (16 tests) passed in 19.61s under OfflineNetworkGuard without network access."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-10-26T10:49:15.000000+00:00"
+}

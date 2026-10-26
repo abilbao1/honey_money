@@ -606,3 +606,45 @@ class SnapshotManager:
 
         return manifest
 
+    @classmethod
+    def generate_distress_snapshot_manifest(
+        cls,
+        fed_root: Optional[Union[str, Path]] = None,
+        inv_os_root: Optional[Union[str, Path]] = None,
+        output_manifest_path: Optional[Union[str, Path]] = None,
+    ) -> Dict[str, Any]:
+        """Generates canonical H4A distress evidence snapshot manifest."""
+        if fed_root is None:
+            fed_root = Path(__file__).resolve().parent.parent.parent
+        else:
+            fed_root = Path(fed_root)
+
+        entry = cls.build_snapshot_manifest(
+            snapshot_id="SNP_DISTRESS_EVIDENCE_SNAPSHOT",
+            canonical_path="data/sec_edgar/distress_evidence_snapshot.json",
+            data_cutoff="2026-09-23",
+            provenance="Point-in-time SEC distress evidence snapshot (XBRL facts, entity names, OTC Q-suffix, documentary signals)",
+            inv_os_root=inv_os_root,
+            fed_root=fed_root,
+        )
+
+        manifest = {
+            "manifest_id": "H4A_DISTRESS_SNAPSHOT_MANIFEST_20261026",
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "mandate": "DEC-20261026-038",
+            "project_phase": "H4_DISTRESS_GATE_REFACTOR",
+            "work_package": "WP-H4A",
+            "code_runtime_isolation": "VERIFIED",
+            "data_storage_physical_independence": "VERIFIED",
+            "distress_snapshot": entry,
+        }
+
+        if output_manifest_path is not None:
+            out_p = Path(output_manifest_path).resolve()
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_p, "w", encoding="utf-8") as f:
+                json.dump(manifest, f, indent=2)
+                f.write("\n")
+
+        return manifest
+

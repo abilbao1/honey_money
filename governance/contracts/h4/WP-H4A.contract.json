@@ -1,0 +1,60 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H4A",
+  "hito_id": "H4",
+  "title": "Distress Evidence Contracts, Deterministic Point-in-Time SEC Distress Extractor, and Sealed Content-Addressed Distress Evidence Snapshot",
+  "baseline_commit_sha": "ae0bc3cca69c51af356e1e8e99a418a7e1ef129a",
+  "allowed_files": [
+    "src/engine/contracts/distress_evidence.py",
+    "src/engine/contracts/__init__.py",
+    "src/stage1/distress_extractor.py",
+    "src/stage1/snapshot_manager.py",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "governance/h4a_distress_snapshot_manifest.json",
+    "tests/unit/test_h4a_distress_snapshot_and_extractor.py"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "src/reporting/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "required_artifacts": [
+    "src/engine/contracts/distress_evidence.py",
+    "src/stage1/distress_extractor.py",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "governance/h4a_distress_snapshot_manifest.json",
+    "tests/unit/test_h4a_distress_snapshot_and_extractor.py"
+  ],
+  "required_tests": [
+    "tests/unit/test_h4a_distress_snapshot_and_extractor.py",
+    "tests/unit/test_h3a_snapshot_independence.py",
+    "tests/unit/test_h3_bootstrap_multiagent_infra.py"
+  ],
+  "acceptance_criteria": [
+    "Implement src/engine/contracts/distress_evidence.py defining Pydantic/dataclass contracts and enums: DistressCoverageEnum (COMPLETE | PARTIAL | UNAVAILABLE), DistressGateResultEnum (NO_BLOCKING_EVIDENCE_FOUND | DISTRESS_WARNING_NON_BLOCKING | DISTRESS_BLOCKED | DISTRESS_EVIDENCE_INCOMPLETE), DistressLifecycleStatusEnum (ACTIVE | RESOLVED | SUPERSEDED | UNKNOWN), DistressEvidenceSignal (with all 13 mandatory fields: cik, accession, form, item, filed_at, report_date, document_hash, source_section, source_locator, extraction_method, cutoff_eligibility, lifecycle_status, rule_triggered, plus optional numeric_value, unit, severity_class, and resolution_evidence), and DistressEvidenceLedger (with cik, ticker, legal_entity_name, data_cutoff, distress_evidence_coverage, signals, inspected_sources, ledger_sha256, and deterministic JSON serialization).",
+    "Implement SecDistressEvidenceExtractor in src/stage1/distress_extractor.py that deterministically extracts point-in-time (filed_at <= data_cutoff) distress signals and lifecycle transitions without any company-specific hardcoded rules (zero if ticker == ... or if cik == ... in src/). The extractor must inspect: (a) XBRL facts from companyfacts.zip (LiabilitiesSubjectToCompromise*, DebtorReorganizationItems*, ReorganizationItems, FreshStartAdjustment*, LiquidationBasisOfAccounting*, BankruptcyClaims*, DebtDefaultLongtermDebtAmount, DebtDefaultShorttermDebtAmount, StockholdersEquity, OperatingIncomeLoss, NetCashProvidedByUsedInOperatingActivities, InterestExpense, AssetsCurrent, LiabilitiesCurrent); (b) SEC entity legal name & Security Master status (detecting liquidating estates/trusts such as 'LIQUIDATING TRUST', 'LIQUIDATION CO', 'DK-BUTTERFLY', and the deterministic 5-character OTC Q-suffix rule len(ticker) == 5 and ticker.endswith('Q'), while strictly excluding <=4-character tickers ending in Q such as NDAQ, IONQ, HPQ); (c) governed documentary/submission disclosures (Form 8-K Items 1.03, 2.04, 4.02; audit opinion PCAOB AS 2415 going-concern vs ASC 205-40 alleviated vs clean/negated going-concern; covenant breach; cessation of operations).",
+    "Implement point-in-time lifecycle resolution inside SecDistressEvidenceExtractor: any fact or filing with filed_at > data_cutoff MUST have cutoff_eligibility = False and be excluded from active evaluation at data_cutoff. Historical bankruptcy signals (LiabilitiesSubjectToCompromise > 0, DebtorReorganizationItems, BankruptcyClaims, Item 1.03) MUST transition to lifecycle_status = RESOLVED or SUPERSEDED when a subsequent periodic filing with filed_at <= data_cutoff reports LiabilitiesSubjectToCompromise == 0 or FreshStartAdjustment* with restored commercial operations/positive equity (e.g., HTZ 0001657853 after 2021-06-30, CHK 0000895126 after 2021-03-31, or CMLSQ 0001058623 2018 bankruptcy resolved before its new 2026 bankruptcy). Similarly, historical DebtDefault* > 0 or Item 2.04 signals transition to RESOLVED when a subsequent filing at filed_at <= data_cutoff reports DebtDefault == 0 or cure/waiver.",
+    "Build and seal the content-addressed snapshot data/sec_edgar/distress_evidence_snapshot.json and register its SHA-256 and physical independence (st_nlink == 1, readable offline) in governance/h4a_distress_snapshot_manifest.json and src/stage1/snapshot_manager.py. The sealed snapshot must contain real extracted SEC evidence from data/sec_edgar/companyfacts.zip for all 50 Mid-Large cohort CIKs, all 5 Fixture CIKs, and the H4 real SEC validation cohort CIKs: CMLSQ (0001058623), SAVE (0001498710), HTZ (0001657853), CHK (0000895126), BBBY/DK-BUTTERFLY (0000886158), MOTORS LIQUIDATION CO (0000040730), WINTHROP REALTY LIQUIDATING TRUST (0000037008), Dominari Holdings (0000012239), AgEagle Aerial Systems (0000008504), CECO Environmental (0000003197), FICO (0000814547), HPQ (0000047217), NDAQ (0001120193), and IONQ (0001824920).",
+    "Provide comprehensive unit tests in tests/unit/test_h4a_distress_snapshot_and_extractor.py covering: (1) all 13 mandatory fields on every DistressEvidenceSignal; (2) real SEC primary evidence extraction and accession/date reconciliation for CMLSQ, SAVE, HTZ, CHK, MOTORS LIQUIDATION CO, BBBY, CECO, Dominari, FICO, HPQ, NDAQ, IONQ; (3) negative controls proving NDAQ (4-letter Q ticker + post-cutoff filing 2026-10-22 excluded at 2026-09-04), IONQ, HPQ, and FICO are never marked with active terminal blocking signals; (4) multi-cutoff lifecycle test on CMLSQ (RESOLVED at 2025-12-31 vs ACTIVE at 2026-09-04) and HTZ/CHK (ACTIVE during 2020-2021 Chapter 11 vs RESOLVED at 2026-09-04); (5) content-addressed SHA-256 verification and OfflineNetworkGuard compliance."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}

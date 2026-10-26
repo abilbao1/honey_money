@@ -1,0 +1,22 @@
+{
+  "manifest_id": "H4A_DISTRESS_SNAPSHOT_MANIFEST_20261026",
+  "generated_at_utc": "2026-10-26T10:42:34.811740+00:00",
+  "mandate": "DEC-20261026-038",
+  "project_phase": "H4_DISTRESS_GATE_REFACTOR",
+  "work_package": "WP-H4A",
+  "code_runtime_isolation": "VERIFIED",
+  "data_storage_physical_independence": "VERIFIED",
+  "distress_snapshot": {
+    "snapshot_id": "SNP_DISTRESS_EVIDENCE_SNAPSHOT",
+    "canonical_path": "data/sec_edgar/distress_evidence_snapshot.json",
+    "content_sha256": "4ccd1487ae56744ac2581a85e4bbe409dcfed267e7dd24bb6c244ef6e92721ff",
+    "size_bytes": 529474,
+    "inode": 2814749767732609,
+    "nlink": 1,
+    "samefile_with_investment_os": false,
+    "data_cutoff": "2026-09-23",
+    "provenance": "Point-in-time SEC distress evidence snapshot (XBRL facts, entity names, OTC Q-suffix, documentary signals)",
+    "offline_verified": true,
+    "immutable": true
+  }
+}
