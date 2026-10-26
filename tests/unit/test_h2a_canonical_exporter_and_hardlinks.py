@@ -57,7 +57,8 @@ def test_single_canonical_historical_exporter_authority():
 
     # 4. Runtime guard: explicitly disallowing deprecated legacy raises RuntimeError
     with pytest.raises(RuntimeError, match="deprecated and out of productive runtime"):
-        HistoricalSeriesExporter(allow_deprecated_legacy=False)
+        with pytest.deprecated_call():
+            HistoricalSeriesExporter(allow_deprecated_legacy=False)
 
     # 5. Default legacy invocation emits DeprecationWarning
     with pytest.deprecated_call():

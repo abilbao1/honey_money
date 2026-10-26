@@ -415,7 +415,8 @@ def test_each_metric_preserves_own_filed_date_and_accession():
 
 # Test Adicional 10: La cobertura distingue observaciones reportadas, ceros explícitos y datos ausentes
 def test_coverage_distinguishes_reported_zero_and_missing(tmp_path):
-    exporter = HistoricalSeriesExporter(output_dir=str(tmp_path))
+    with pytest.deprecated_call():
+        exporter = HistoricalSeriesExporter(output_dir=str(tmp_path))
     c1 = HistoricalFinancialSeriesContract(
         ticker="T1", cik="001", upstream_run_id="run1",
         years={
@@ -483,7 +484,8 @@ def test_hash_computed_excluding_own_field():
 
 # Test Adicional 14: Los periodos evaluados cuadran con utilizados y excluidos
 def test_assessed_periods_equal_comparable_plus_excluded(tmp_path):
-    exporter = HistoricalSeriesExporter(output_dir=str(tmp_path))
+    with pytest.deprecated_call():
+        exporter = HistoricalSeriesExporter(output_dir=str(tmp_path))
     c1 = HistoricalFinancialSeriesContract(
         ticker="ADM", cik="007", upstream_run_id="run1",
         years={

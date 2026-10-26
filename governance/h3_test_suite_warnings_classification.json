@@ -1,0 +1,44 @@
+{
+  "artifact_type": "H3_TEST_SUITE_WARNINGS_CLASSIFICATION_AND_REMEDIATION",
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-10-26T11:26:00Z",
+  "mandate_reference": "DEC-20261026-038",
+  "pre_remediation_warning_count": 3,
+  "post_remediation_warning_count": 0,
+  "warnings_classified": [
+    {
+      "warning_id": "WARN-H3-001",
+      "category": "DeprecationWarning",
+      "file": "tests/stage1/test_historical_series.py",
+      "line": 418,
+      "test_function": "test_coverage_distinguishes_reported_zero_and_missing",
+      "message": "HistoricalSeriesExporter is deprecated and out of productive runtime. Use canonical src.stage1.historical_exporter.HistoricalExporter (v1.5.0) instead.",
+      "classification": "TECHNICAL_DEBT_RESOLVED",
+      "root_cause": "Legacy unit test exercises deprecated HistoricalSeriesExporter (v1.0.0) without wrapping instantiation in pytest.deprecated_call().",
+      "remediation": "Wrapped HistoricalSeriesExporter instantiation in with pytest.deprecated_call(): to explicitly assert and capture the intentional deprecation warning without leaking unhandled warning noise."
+    },
+    {
+      "warning_id": "WARN-H3-002",
+      "category": "DeprecationWarning",
+      "file": "tests/stage1/test_historical_series.py",
+      "line": 486,
+      "test_function": "test_assessed_periods_equal_comparable_plus_excluded",
+      "message": "HistoricalSeriesExporter is deprecated and out of productive runtime. Use canonical src.stage1.historical_exporter.HistoricalExporter (v1.5.0) instead.",
+      "classification": "TECHNICAL_DEBT_RESOLVED",
+      "root_cause": "Legacy unit test exercises deprecated HistoricalSeriesExporter (v1.0.0) without wrapping instantiation in pytest.deprecated_call().",
+      "remediation": "Wrapped HistoricalSeriesExporter instantiation in with pytest.deprecated_call(): to explicitly assert and capture the intentional deprecation warning without leaking unhandled warning noise."
+    },
+    {
+      "warning_id": "WARN-H3-003",
+      "category": "DeprecationWarning",
+      "file": "tests/unit/test_h2a_canonical_exporter_and_hardlinks.py",
+      "line": 60,
+      "test_function": "test_single_canonical_historical_exporter_authority",
+      "message": "HistoricalSeriesExporter is deprecated and out of productive runtime. Use canonical src.stage1.historical_exporter.HistoricalExporter (v1.5.0) instead.",
+      "classification": "TECHNICAL_DEBT_RESOLVED",
+      "root_cause": "src.stage1.historical.__init__.__getattr__ emits DeprecationWarning upon resolving the HistoricalSeriesExporter attribute prior to invoking __init__(allow_deprecated_legacy=False).",
+      "remediation": "Nested with pytest.deprecated_call(): inside with pytest.raises(RuntimeError): so both the package-level attribute access warning and the class-level RuntimeError guard are explicitly asserted."
+    }
+  ],
+  "verification_verdict": "ZERO_UNHANDLED_WARNINGS_VERIFIED"
+}
