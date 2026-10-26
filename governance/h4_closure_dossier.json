@@ -1,0 +1,155 @@
+{
+  "artifact_id": "h4_closure_dossier",
+  "hito": "H4",
+  "title": "Complete Point-in-Time SEC Evidence-Backed Distress Gate (FastDistressGate v2.0.0), Lifecycle Resolver, Sealed Snapshot, and Pipeline Integration",
+  "governance_mandate": "DEC-20261026-038",
+  "generated_at_utc": "2026-10-26T12:37:00Z",
+  "baseline_h3_closure_commit_sha": "2e02fd4d843204fff95e7fc791a560fe72299909",
+  "h4_commit_chain": [
+    {
+      "package_id": "H4-BOOTSTRAP",
+      "commit_sha": "ae0bc3cca69c51af356e1e8e99a418a7e1ef129a",
+      "author_role": "Argon 4.0 (Direct Bootstrap, Test Warnings Remediation & H4 Rules Matrix)",
+      "summary": "H4-BOOTSTRAP: record DEC-20261026-038, remediate test suite warnings, and persist H4 distress rules matrix"
+    },
+    {
+      "package_id": "WP-H4A",
+      "commit_sha": "4f45444c30996e04b1ec4bddf179d69bd97488db",
+      "implementer_model": "flash",
+      "auditor_model": "pro",
+      "receipt_sha256": "b1c726e20c7233e6e73031272ae1eb12d69f0901c09b8df8e57ab907ecadfe97",
+      "audit_verdict": "APPROVED",
+      "attempts": 1,
+      "summary": "WP-H4A: implement distress evidence contracts, deterministic SEC extractor, and sealed distress snapshot"
+    },
+    {
+      "package_id": "WP-H4B",
+      "commit_sha": "a96840128805b6e2aa006a451c127d3e17419061",
+      "implementer_model": "flash",
+      "auditor_model": "pro",
+      "receipt_sha256": "17b12b92e9367abd4ab674ab3a4aad1f94fd8d2b783129b80507cef6a17e3a19",
+      "audit_verdict": "APPROVED",
+      "attempts": 1,
+      "summary": "WP-H4B: implement point-in-time lifecycle resolver and FastDistressGate v2.0.0"
+    },
+    {
+      "package_id": "WP-H4C",
+      "commit_sha": "789b53ceec7f2a1b6a0306ada7cb5e2ff35645ba",
+      "implementer_model": "flash",
+      "auditor_model": "pro",
+      "attempt_1_receipt_sha256": "4ec5c81f1e81f501fa197687e53cd2af48855239e287364d1372f222a647dc43",
+      "attempt_1_audit_verdict": "REJECTED",
+      "attempt_1_rejection_reason": "DEFECT-H4C-001 & DEFECT-H4C-002: Missing SUPERSEDED balance-sheet lifecycle transition caused false-positive bankruptcy block on AMD (0000002488) from a 2021 compromise item omitted in all subsequent healthy balance sheets.",
+      "attempt_2_receipt_sha256": "5ba58de106e6adf959f8850a9b6323e7a9196da9a483bfff702dc7c063e82f25",
+      "audit_verdict": "APPROVED",
+      "attempts": 2,
+      "summary": "WP-H4C: integrate distress gate v2 and evidence ledger into fast_input.parquet and scoring CLI"
+    },
+    {
+      "package_id": "WP-H4D",
+      "commit_sha": "99aa77f29ce406dffb189d1b98d2ebb529470935",
+      "implementer_model": "flash",
+      "auditor_model": "pro",
+      "receipt_sha256": "c8737ffb782dd5ed4a76b6247740617791be0e1f653ae3300d0068496c143aba",
+      "audit_verdict": "APPROVED",
+      "attempts": 1,
+      "summary": "WP-H4D: certify real SEC point-in-time distress validation cohort across 11 scenarios"
+    }
+  ],
+  "h3_followup_adjustments_resolution": {
+    "adjustment_1_test_suite_warnings": {
+      "artifact_path": "governance/h3_test_suite_warnings_classification.json",
+      "pre_remediation_warnings": 3,
+      "post_remediation_warnings": 0,
+      "verdict": "ZERO_UNHANDLED_WARNINGS_VERIFIED"
+    },
+    "adjustment_2_snapshot_immutability_and_manifests": {
+      "distress_snapshot_path": "data/sec_edgar/distress_evidence_snapshot.json",
+      "distress_snapshot_sha256": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+      "distress_snapshot_size_bytes": 529673,
+      "st_nlink": 1,
+      "manifest_path": "governance/h4a_distress_snapshot_manifest.json",
+      "verdict": "CONTENT_ADDRESSED_AND_PHYSICALLY_INDEPENDENT"
+    }
+  },
+  "h4_technical_deliverables_verification": {
+    "distress_evidence_contracts_and_extractor": {
+      "contracts_module": "src/engine/contracts/distress_evidence.py",
+      "extractor_module": "src/stage1/distress_extractor.py",
+      "signal_mandatory_fields_count": 13,
+      "company_specific_hardcoded_rules": 0,
+      "point_in_time_invariant": "filed_at <= data_cutoff"
+    },
+    "distress_gate_v2_and_precedence": {
+      "gate_module": "src/engine/scoring/fast_distress_gate.py",
+      "gate_version": "2.0.0",
+      "precedence_module": "src/engine/scoring/fast_gate_precedence.py",
+      "coverage_taxonomy": ["COMPLETE", "PARTIAL", "UNAVAILABLE"],
+      "result_taxonomy": [
+        "NO_BLOCKING_EVIDENCE_FOUND",
+        "DISTRESS_WARNING_NON_BLOCKING",
+        "DISTRESS_BLOCKED",
+        "DISTRESS_EVIDENCE_INCOMPLETE"
+      ],
+      "lifecycle_taxonomy": ["ACTIVE", "RESOLVED", "SUPERSEDED", "UNKNOWN"]
+    },
+    "fast_input_and_scoring_cli_integration": {
+      "contract_path": "governance/h4c_fast_input_and_reconciliation_contract.json",
+      "fast_input_parquet_schema_columns": 90,
+      "fast_input_parquet_null_type_columns": 0,
+      "mid_large_50_eligible_count": 49,
+      "mid_large_50_blocked_count": 1,
+      "incomplete_evidence_mapping": {
+        "score_primary": null,
+        "population_bucket": "INPUT_FAILED",
+        "result_status": "BLOCKED_INPUT_FAILED",
+        "blocking_reason": "DISTRESS_EVIDENCE_INCOMPLETE"
+      },
+      "terminal_distress_mapping": {
+        "score_primary": null,
+        "population_bucket": "GATE_BLOCKED",
+        "distress_blocked_counted": true
+      },
+      "fast_results_reporter_compatibility": "100_PERCENT_COMPATIBLE_ZERO_REPORTING_CHANGES"
+    },
+    "real_sec_validation_cohort_certification": {
+      "artifact_path": "governance/h4d_real_sec_validation_cohort_evidence.json",
+      "mandatory_scenarios_covered": 11,
+      "false_positive_count": 0,
+      "false_negative_count": 0,
+      "verdict": "CERTIFIED_ZERO_FALSE_POSITIVES_AND_ZERO_FALSE_NEGATIVES"
+    }
+  },
+  "protected_policy_hashes": {
+    "fast_scoring_v2_1_1_json": {
+      "path": "config/policies/fast_scoring_v2_1_1.json",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "actual_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "status": "UNCHANGED"
+    },
+    "fast_scoring_v2_json": {
+      "path": "config/policies/fast_scoring_v2.json",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+      "actual_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+      "status": "UNCHANGED"
+    }
+  },
+  "global_test_suite_verification": {
+    "command": "py -m pytest tests -q",
+    "passed": 1673,
+    "failed": 0,
+    "skipped": 0,
+    "warnings": 0,
+    "duration_seconds": 200.73
+  },
+  "multiagent_workflow_monitoring": {
+    "work_packages_delegated": 4,
+    "total_attempts": 5,
+    "rejections_triggered_and_remediated": 1,
+    "rejection_details": "WP-H4C Attempt 1 was rejected via persisted audit.json for the AMD (0000002488) false-positive bankruptcy block and remediated cleanly in Attempt 2 via the general balance-sheet SUPERSEDED lifecycle rule.",
+    "escalations_to_argon": 0,
+    "fallback_auditor_to_flash_events": 0,
+    "unauthorized_file_touches": 0,
+    "verdict": "MULTIAGENT_WORKFLOW_VERIFIED_EFFECTIVE_INCLUDING_REJECTION_REMEDIATION_CYCLE"
+  }
+}
