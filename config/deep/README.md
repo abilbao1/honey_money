@@ -56,11 +56,18 @@ bloquee la primera vertical.
 - Ningún dato de portfolio, credencial ni ruta personal. Hay tests que lo vigilan.
 - Regenerar ejemplos: `write_examples(Path("config/deep/examples"), load_registry())`; un test falla si derivan.
 
-## Decisiones pendientes de Dirección (no implementadas)
+## Decisiones de Dirección (DEC-20261030-041) y pendientes
 
-1. Convención de frontera point-in-time (UTC fin de día vs. fecha de presentación SEC).
-2. Vocabulario final de tipos epistémicos y de la jerarquía de fuentes (sin pesos numéricos por ahora).
-3. Qué fuentes cuentan como "independientes" para moat y competencia.
-4. Conjunto obligatorio de evidencia documental de distress por perfil (`FAST-INC-03`).
-5. Política de licencias para transcripciones y fuentes de pago.
-6. Congelación de schemas (hoy todos son BORRADOR).
+**Decididas** (convención de frontera, independencia, licencias e integración):
+
+1. Frontera point-in-time: instante autoritativo `<= corte 23:59:59 UTC`.
+2. Independencia para competencia y moat: regulador, tercero independiente u otro emisor; el sell-side y el consenso no cuentan.
+3. `deep/foundations` se integra en `main` por fast-forward (el push lo hace Dirección).
+4. Fuentes de la v1: solo exhibits públicos de 8-K de la SEC; las transcripciones son un hueco declarado hasta autorizar una fuente con licencia.
+
+**Pendientes:**
+
+1. Vocabulario final de tipos epistémicos y jerarquía de fuentes (propuesta: los 9 tipos y 6 niveles actuales, sin pesos numéricos).
+2. Conjunto obligatorio de evidencia documental de distress por perfil (`FAST-INC-03`, lo define Argon).
+3. Resolución de `FAST-INC-01` y `FAST-INC-03` por Argon antes de la primera vertical.
+4. Congelación de schemas (hoy todos son BORRADOR 0.1.0).
