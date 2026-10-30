@@ -1,0 +1,60 @@
+{
+  "artifact_id": "inc04_sbc_missing_not_zero_evidence",
+  "incident_id": "INC-04",
+  "status": "PROPOSED_FIX_PENDING_DIRECTOR_RATIFICATION",
+  "classification_proposed": "MATERIAL_NON_BLOCKER",
+  "generated_for_branch": "fix/stage1-sbc-missing-not-zero",
+  "parent_commit": "80e97c78b38e2cdd36b377c14fcc85ef1ff40d90",
+  "scope": {
+    "file_changed": "src/stage1/enrichment.py",
+    "change": "stock_based_compensation TTM no longer coerced with `or 0`; a missing TTM stays None and an explicitly reported zero stays 0.0.",
+    "not_changed": [
+      "config/policies/*",
+      "FAST weights, curves, thresholds, gates or component semantics",
+      "src/engine/**",
+      "any other `or 0` coercion in enrichment.py (cash, debt, shares, dividends, buybacks, acquisitions): reserved, see INC-04b contract",
+      "the full_sec_data-or-sec_data fallback in src/stage1/main.py (contractually asserted by test_h2b)"
+    ],
+    "company_specific_rules": 0,
+    "proxies_or_neutral_values": 0
+  },
+  "root_cause": "enrich_candidate computed `sbc = calculate_strict_ttm(...)[0] or 0`. When the SBC concept is absent from the SEC payload (restricted-concept payloads) or has fewer than four discrete quarters, the missing value became 0 and was serialized as sbc_as_pct_revenue = 0.0.",
+  "before_after_on_frozen_real_data": {
+    "source": "data/sec_edgar/companyfacts.zip (snapshot cutoff 2026-09-26), EdgarProvider offline, enrich_candidate with dummy price; data_cutoff 2026-09-26",
+    "caveat": "Diagnostic reproduction at function level; not a pipeline run and not a canonical artifact.",
+    "rows": [
+      {"path": "full_sec_data(concepts=None)", "ticker": "FTNT", "before": 0.03976140500039854, "after": 0.03976140500039854},
+      {"path": "full_sec_data(concepts=None)", "ticker": "ADSK", "before": 0.09062901155327342, "after": 0.09062901155327342},
+      {"path": "full_sec_data(concepts=None)", "ticker": "DECK", "before": 0.008473774394644463, "after": 0.008473774394644463},
+      {"path": "restricted(required_concepts)", "ticker": "FTNT", "before": 0.0, "after": null},
+      {"path": "restricted(required_concepts)", "ticker": "ADSK", "before": 0.0, "after": null},
+      {"path": "restricted(required_concepts)", "ticker": "DECK", "before": 0.0, "after": null}
+    ],
+    "revenue_ttm_unchanged_all_rows": true
+  },
+  "reconciliation": {
+    "values_with_data_present": "UNCHANGED (3 of 3 entities on the full_sec_data path)",
+    "values_with_data_missing": "0.0 -> None (3 of 3 entities on the restricted path)",
+    "consumers_of_sbc_as_pct_revenue": [
+      "src/stage1/candidate_loader.py (schema float64, nullable)",
+      "src/stage1/validator.py (range rule applies only when finite_number)"
+    ],
+    "scoring_consumers_found": 0,
+    "fast_scoring_impact": "NONE by code search: FAST reads sbc_to_revenue from the metric pack, not from this column. Not verified end to end with a new H3/H4 run (none exists).",
+    "policy_canonical_payload_hash_unchanged": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "legacy_artifact_observation": "outputs/candidates_enriched_mid-large.parquet (50 rows) has sbc_as_pct_revenue = 0.0 in 50 of 50 rows; it was produced before this fix and is not rewritten."
+  },
+  "tests": {
+    "new_file": "tests/unit/test_inc04_sbc_missing_not_zero.py",
+    "red_without_fix": "2 failed, 3 passed (absent SBC and insufficient quarters returned 0.0)",
+    "green_with_fix": "5 passed",
+    "baseline_before_change": "tests/unit/test_h2b_full_sec_data_and_revenue_fields.py + tests/stage1: 200 passed",
+    "full_suite_after_change": "1678 passed, 0 failed (py -m pytest tests -q, 205.85 s)"
+  },
+  "acceptance_criteria": [
+    "Absent or incomplete SBC TTM yields None.",
+    "An explicitly reported zero SBC yields 0.0.",
+    "Values with complete data are bit-identical to the previous behaviour.",
+    "No policy, weight, curve, gate or hash changed."
+  ]
+}
