@@ -404,7 +404,8 @@ def enrich_candidate(
         monthly_burn = abs(fcf_runway) / 12
         e.cash_runway_months_average_negative_quarters = cash / monthly_burn if monthly_burn > 0 else None
         
-    sbc = calculate_strict_ttm(get_q('stock_based_compensation'))[0] or 0
+    # Missing SBC stays missing (None); only an explicitly reported zero yields 0.0.
+    sbc = calculate_strict_ttm(get_q('stock_based_compensation'))[0]
     e.sbc_as_pct_revenue = safe_div(sbc, rev_T0)
     
     # Valuation Trailing
