@@ -1,0 +1,38 @@
+{
+  "artifact_id": "fast_observations_register",
+  "status": "PROPOSED_NOT_RATIFIED",
+  "baseline_commit_sha": "80e97c78b38e2cdd36b377c14fcc85ef1ff40d90",
+  "note": "Items below are recorded for Direction. None was modified. All were verified by reading code or persisted artifacts on 2026-10-30.",
+  "observations": [
+    {
+      "id": "OBS-05",
+      "classification_proposed": "TECHNICAL_DEBT",
+      "finding": "config/policies/fast_scoring_v2_1_1.json self-declares policy_version 2.1.1-rc1, status PREPRODUCTION_CANDIDATE, frozen false, is_production_scoring_authorized false, while governance ratifies 2.1.1 as production policy. The canonical payload hash 1bc89367... matches. The file cannot be edited without changing the hash.",
+      "ask": "Direction to decide whether to issue a new policy version whose metadata is consistent, or to record the ratification in an external registry that consumers must use."
+    },
+    {
+      "id": "OBS-06",
+      "classification_proposed": "REPORTING_ERROR",
+      "finding": "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet and ..._2026-09-26.parquet are the same file (SHA-256 3767c12b...) with internal data_cutoff 2026-09-08 for all 230 rows (23 tickers). governance/h3a_snapshot_independence_manifest.json labels the second as cutoff 2026-09-26.",
+      "ask": "Correct the manifest label in a new version; do not rename the frozen file."
+    },
+    {
+      "id": "OBS-07",
+      "classification_proposed": "TECHNICAL_DEBT",
+      "finding": "The runtime bundle hash a0319dda... is a literal (scripts/run_company_score_from_parquet.py:50 and src/reporting/fast_result_contract_validator.py) and no code deriving it from source files was found, so it does not attest the executing code. Changing engine code does not change it.",
+      "ask": "Direction to decide whether the runtime identity should be derived from a manifest of source-file hashes."
+    },
+    {
+      "id": "OBS-08",
+      "classification_proposed": "TECHNICAL_DEBT",
+      "finding": "governance/current_state.json was last updated 2026-09-27 and still reports FAST_COMPANY_SCORE_V2_CLOSED and deep_research_implementation false; H1-H4 appear only in director_decisions.jsonl and the h*_closure artifacts. scripts/sync_governance_state.py exists.",
+      "ask": "Synchronize state after the pending decisions."
+    },
+    {
+      "id": "OBS-09",
+      "classification_proposed": "TECHNICAL_DEBT",
+      "finding": "Skill screen-and-score and README still describe investment_os/main.py; src/engine/loaders/fast_wacc_loader.py:227 resolves ../investment_os/outputs/... ; src/orchestration and src/orchestrator keep sys.path.append(<repo root>).",
+      "ask": "Update in a documentation/cleanup work package."
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "FAST-INC-03",
+  "hito_id": "FAST_REMEDIATION",
+  "title": "Distress evidence coverage COMPLETE does not imply documentary evidence was inspected",
+  "status": "PROPOSED_NOT_RATIFIED",
+  "classification_proposed": "BLOCKER",
+  "baseline_commit_sha": "80e97c78b38e2cdd36b377c14fcc85ef1ff40d90",
+  "methodological_decision_required": true,
+  "root_cause": "In SecDistressEvidenceExtractor, distress_evidence_coverage is COMPLETE whenever the entity's Company Facts JSON was read, PARTIAL only if documentary_signals were supplied without Company Facts, and UNAVAILABLE otherwise. Documentary signal handling (8-K Items 1.03, 2.04, 4.02, going concern, covenant breach, cessation of operations) exists as a consumer of an optional `documentary_signals` argument, but no producer of that argument exists in src/ or scripts/ (only a unit test injects it). DEC-20261026-038 requires that absence of mandatory evidence for the issuer profile is not equivalent to absence of distress, but the mandatory evidence set per profile is not defined in code.",
+  "files_affected": [
+    "src/stage1/distress_extractor.py (coverage assignment ~l.222-226; documentary block ~l.500-660)",
+    "src/engine/contracts/distress_evidence.py",
+    "data/sec_edgar/distress_evidence_snapshot.json (sealed, content-addressed)",
+    "governance/h4a_distress_snapshot_manifest.json",
+    "src/engine/scoring/fast_distress_gate.py",
+    "src/stage1/fast_input_builder.py"
+  ],
+  "current_behavior": {
+    "snapshot_facts": "62 of 62 entities COMPLETE; inspected_sources for every entity = [SECURITY_MASTER, SEC_ENTITY_NAME, XBRL_COMPANYFACTS]; snapshot data_cutoff 2026-09-23; snapshot_sha256 fda3695029a593e5708b72935139a8f88141d0c91b85bcac48da61c4e05ac13a.",
+    "consequence": "A NO_BLOCKING_EVIDENCE_FOUND result can be produced without any filing text, auditor report or 8-K item having been inspected, and is labelled COMPLETE."
+  },
+  "proposed_behavior_for_director_decision": {
+    "define": "A closed per-profile mandatory evidence set (at minimum: XBRL facts, submissions index with 8-K item codes, auditor-report going-concern paragraph, debt-covenant and default disclosures in notes).",
+    "coverage_rule": "COMPLETE only if every mandatory source for the profile was inspected at the cutoff; PARTIAL if some were; UNAVAILABLE if none. Missing mandatory evidence under enforce_complete_distress_evidence maps to DISTRESS_EVIDENCE_INCOMPLETE -> BLOCKED_INPUT_FAILED (already specified in DEC-038).",
+    "producer": "A deterministic point-in-time producer of documentary signals from the sealed submissions snapshot and preserved filing documents (filed_at/acceptanceDateTime <= cutoff), with hashes and locators, executed during acquisition and never during scoring."
+  },
+  "economic_impact": "Re-labelling coverage from COMPLETE to PARTIAL changes population routing for entities under strict enforcement (INPUT_FAILED bucket) and invalidates the sealed snapshot hash; no score formula changes. Needs Director decision on enforcement scope.",
+  "allowed_files": [
+    "src/stage1/distress_extractor.py",
+    "src/engine/contracts/distress_evidence.py",
+    "src/engine/scoring/fast_distress_gate.py",
+    "src/stage1/fast_input_builder.py",
+    "src/stage1/snapshot_manager.py",
+    "tests/",
+    "governance/"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "required_artifacts": [
+    "governance/fast_inc03_distress_coverage_resolution.json",
+    "data/sec_edgar/distress_evidence_snapshot.json (new sealed version; old one marked superseded)"
+  ],
+  "required_tests": [
+    "tests/unit/test_fast_inc03_distress_coverage_semantics.py",
+    "tests/unit/test_h4a_distress_snapshot_and_extractor.py",
+    "tests/governance/ (full suite)"
+  ],
+  "acceptance_criteria": [
+    "Coverage is derived from the list of mandatory sources actually inspected for the issuer profile, not from the presence of Company Facts.",
+    "Negative controls: an entity with only XBRL inspected is PARTIAL; an entity with all mandatory sources and no signals is COMPLETE with NO_BLOCKING_EVIDENCE_FOUND; an entity with an 8-K Item 1.03 before the cutoff and none after resolution is handled by the lifecycle resolver.",
+    "Every documentary signal carries accession, acceptance timestamp, document hash and locator; none is filed after the cutoff.",
+    "No network access during scoring; acquisition is a separate authorized step.",
+    "Superseded snapshot is preserved; new snapshot hash recorded in a manifest; population reconciliation before/after is persisted."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true,
+    "forbid_missing_as_clean": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}
