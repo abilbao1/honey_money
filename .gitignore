@@ -29,3 +29,5 @@ Thumbs.db
 .vscode/
 .idea/
 scratch/
+# DEEP private artifacts (source packs, theses, working data)
+data/deep/
