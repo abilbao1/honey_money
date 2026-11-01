@@ -924,7 +924,19 @@ def run_company_score_from_parquet(
             "policy_payload_sha256": policy_hash,
             "policy_payload_hash": policy_hash,
             "runtime_bundle_sha256": runtime_hash,
-            **({"distress_snapshot_sha256": hashlib.sha256(open(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"), "rb").read()).hexdigest()} if os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")) else {}),
+            **({
+                "distress_snapshot_sha256": hashlib.sha256(
+                    open(
+                        os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
+                        if os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json"))
+                        else os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"),
+                        "rb",
+                    ).read()
+                ).hexdigest()
+            } if (
+                os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json"))
+                or os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"))
+            ) else {}),
         },
         "output_hashes": {
             "fast_input_parquet_sha256": fast_input_hash,

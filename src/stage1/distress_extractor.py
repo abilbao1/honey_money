@@ -34,13 +34,19 @@ from src.engine.contracts.distress_evidence import (
     DistressEvidenceSignal,
     DistressGateResultEnum,
     DistressLifecycleStatusEnum,
+    IssuerReportingProfileEnum,
+    MANDATORY_DISTRESS_SOURCES_BY_PROFILE,
+    DOCUMENTARY_MANDATORY_SOURCES,
+    resolve_distress_coverage_for_profile,
 )
 
 logger = logging.getLogger(__name__)
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEFAULT_COMPANYFACTS_ZIP = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip")
-DEFAULT_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
+LEGACY_H4A_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
+DEFAULT_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
+DEFAULT_DOCUMENTARY_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json")
 
 # Governed Rule IDs
 RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11 = "RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11"
@@ -96,17 +102,51 @@ class SecDistressEvidenceExtractor:
         self,
         companyfacts_zip_path: Optional[str] = None,
         distress_snapshot_path: Optional[str] = None,
+        documentary_snapshot_path: Optional[str] = None,
     ) -> None:
         self.companyfacts_zip_path = companyfacts_zip_path or DEFAULT_COMPANYFACTS_ZIP
-        self.distress_snapshot_path = distress_snapshot_path or DEFAULT_DISTRESS_SNAPSHOT_PATH
-        self._snapshot_cache: Optional[Dict[str, Any]] = None
 
+        # Snapshot path resolution:
+        # If distress_snapshot_path is explicitly provided, use it.
+        # Otherwise, check if DEFAULT_DISTRESS_SNAPSHOT_PATH (v2) exists;
+        # if not, fall back to LEGACY_H4A_DISTRESS_SNAPSHOT_PATH if that exists.
+        if distress_snapshot_path is not None:
+            self.distress_snapshot_path = distress_snapshot_path
+        elif os.path.exists(DEFAULT_DISTRESS_SNAPSHOT_PATH):
+            self.distress_snapshot_path = DEFAULT_DISTRESS_SNAPSHOT_PATH
+        elif os.path.exists(LEGACY_H4A_DISTRESS_SNAPSHOT_PATH):
+            self.distress_snapshot_path = LEGACY_H4A_DISTRESS_SNAPSHOT_PATH
+        else:
+            self.distress_snapshot_path = DEFAULT_DISTRESS_SNAPSHOT_PATH
+
+        # Documentary snapshot path resolution:
+        # If documentary_snapshot_path is None, use DEFAULT_DOCUMENTARY_SNAPSHOT_PATH if it exists.
+        # If documentary_snapshot_path is explicitly "" or nonexistent, cache is None.
+        if documentary_snapshot_path is None:
+            if os.path.exists(DEFAULT_DOCUMENTARY_SNAPSHOT_PATH):
+                self.documentary_snapshot_path = DEFAULT_DOCUMENTARY_SNAPSHOT_PATH
+            else:
+                self.documentary_snapshot_path = None
+        elif documentary_snapshot_path and os.path.exists(documentary_snapshot_path):
+            self.documentary_snapshot_path = documentary_snapshot_path
+        else:
+            self.documentary_snapshot_path = None
+
+        self._snapshot_cache: Optional[Dict[str, Any]] = None
         if os.path.exists(self.distress_snapshot_path):
             try:
                 with open(self.distress_snapshot_path, "r", encoding="utf-8") as f:
                     self._snapshot_cache = json.load(f)
             except Exception as e:
                 logger.warning(f"Could not load pre-sealed distress snapshot from {self.distress_snapshot_path}: {e}")
+
+        self._doc_snapshot_cache: Optional[Dict[str, Any]] = None
+        if self.documentary_snapshot_path and os.path.exists(self.documentary_snapshot_path):
+            try:
+                with open(self.documentary_snapshot_path, "r", encoding="utf-8") as f:
+                    self._doc_snapshot_cache = json.load(f)
+            except Exception as e:
+                logger.warning(f"Could not load documentary snapshot from {self.documentary_snapshot_path}: {e}")
 
     def extract_distress_ledger(
         self,
@@ -145,7 +185,13 @@ class SecDistressEvidenceExtractor:
                             adjusted_signals.append(DistressEvidenceSignal(**sig_dict))
                         ledger.signals = adjusted_signals
                         ledger.data_cutoff = data_cutoff
-                        ledger.ledger_sha256 = ledger.compute_sha256()
+                    coverage, missing = resolve_distress_coverage_for_profile(
+                        ledger.issuer_reporting_profile,
+                        ledger.inspected_sources,
+                    )
+                    ledger.distress_evidence_coverage = coverage
+                    ledger.missing_mandatory_sources = missing
+                    ledger.ledger_sha256 = ledger.compute_sha256()
                     return ledger
 
             if forbid_raw_sec_access:
@@ -155,6 +201,15 @@ class SecDistressEvidenceExtractor:
 
         signals: List[DistressEvidenceSignal] = []
         inspected_sources: List[str] = ["SECURITY_MASTER", "SEC_ENTITY_NAME"]
+
+        doc_ent: Optional[Dict[str, Any]] = None
+        if self._doc_snapshot_cache and "entities" in self._doc_snapshot_cache:
+            doc_ent = self._doc_snapshot_cache["entities"].get(norm_cik)
+
+        if doc_ent:
+            issuer_profile = str(doc_ent.get("issuer_reporting_profile") or IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value)
+        else:
+            issuer_profile = IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value
 
         # 1. Inspect Entity Legal Name for Liquidating Estates/Trusts
         name_upper = norm_name.upper()
@@ -237,21 +292,15 @@ class SecDistressEvidenceExtractor:
         company_facts: Optional[Dict[str, Any]] = None
         emergence_milestones: List[Dict[str, Any]] = []
         if os.path.exists(self.companyfacts_zip_path):
-            inspected_sources.append("XBRL_COMPANYFACTS")
             try:
                 with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
                     entry_name = f"CIK{norm_cik}.json"
                     if entry_name in z.namelist():
                         raw_bytes = z.read(entry_name)
                         company_facts = json.loads(raw_bytes.decode("utf-8"))
+                        inspected_sources.append("XBRL_COMPANYFACTS")
             except Exception as e:
                 logger.error(f"Error reading facts for CIK {norm_cik} from {self.companyfacts_zip_path}: {e}")
-
-        coverage = DistressCoverageEnum.UNAVAILABLE
-        if company_facts is not None:
-            coverage = DistressCoverageEnum.COMPLETE
-        elif documentary_signals:
-            coverage = DistressCoverageEnum.PARTIAL
 
         if company_facts is not None:
             us_gaap = company_facts.get("facts", {}).get("us-gaap", {})
@@ -543,9 +592,261 @@ class SecDistressEvidenceExtractor:
                     )
                 )
 
-        # 4. Integrate Governed Documentary Signals (if provided)
+        # 4a. Integrate Governed Documentary Signals from Snapshot
+        if doc_ent:
+            if doc_ent.get("submissions_available") and issuer_profile == IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value:
+                inspected_sources.append("SEC_SUBMISSIONS_8K_ITEMS")
+
+            periodic_list = doc_ent.get("periodic_filings_inspected", [])
+            has_auditor_opinion = any(
+                p.get("form") in ("10-K", "10-KT", "20-F", "40-F") and p.get("opinion_type") not in (None, "UNINSPECTED")
+                for p in periodic_list
+            )
+            if has_auditor_opinion:
+                inspected_sources.append("SEC_PERIODIC_AUDITOR_OPINION")
+
+            has_notes = any("FINANCIAL_STATEMENT_NOTES" in p.get("inspected_sections", []) for p in periodic_list)
+            if has_notes:
+                inspected_sources.append("SEC_PERIODIC_NOTES_DEBT_GC")
+
+            # Periodic filings inspection
+            for p in periodic_list:
+                p_filed = str(p.get("filed_at", ""))
+                p_acc_dt = str(p.get("acceptance_datetime", ""))
+                p_end = str(p.get("report_date", "")) or None
+                p_form = str(p.get("form", "10-K"))
+                p_accn = str(p.get("accession", f"DOC-{norm_cik}"))
+                p_sha = str(p.get("document_sha256", ""))
+                if not p_sha:
+                    p_sha = hashlib.sha256(f"{p_accn}:{p_form}".encode("utf-8")).hexdigest()
+
+                is_eligible = (p_filed <= data_cutoff)
+                if p_acc_dt:
+                    is_eligible = is_eligible and (p_acc_dt[:10] <= data_cutoff)
+
+                # Auditor Going Concern (PCAOB AS 2415) & Notes Going Concern (ASC 205-40)
+                aud_gc = bool(p.get("auditor_going_concern", False))
+                notes_gc = str(p.get("notes_going_concern_status", "NONE")).upper()
+
+                if aud_gc or notes_gc in ("SUBSTANTIAL_DOUBT", "AUDITOR_SUBSTANTIAL_DOUBT", "ALLEVIATED"):
+                    res_evidence = None
+                    if notes_gc == "ALLEVIATED":
+                        res_evidence = f"Going concern doubt alleviated in management notes (ASC 205-40) in {p_form} {p_accn}."
+                    else:
+                        for p_sub in periodic_list:
+                            sub_filed = str(p_sub.get("filed_at", ""))
+                            sub_acc_dt = str(p_sub.get("acceptance_datetime", ""))
+                            sub_form = str(p_sub.get("form", ""))
+                            sub_eligible = (sub_filed <= data_cutoff) and (sub_acc_dt[:10] <= data_cutoff if sub_acc_dt else True)
+                            if sub_eligible and sub_filed > p_filed and sub_form in ("10-K", "10-KT", "20-F", "40-F"):
+                                if p_sub.get("opinion_type") == "UNQUALIFIED" and not p_sub.get("auditor_going_concern"):
+                                    res_evidence = f"Resolved by subsequent clean audited {sub_form} (accession {p_sub.get('accession')} filed {sub_filed}) with UNQUALIFIED opinion."
+                                    break
+
+                    signals.append(
+                        DistressEvidenceSignal(
+                            cik=norm_cik,
+                            accession=p_accn,
+                            form=p_form,
+                            item="going_concern",
+                            filed_at=p_filed,
+                            report_date=p_end,
+                            document_hash=p_sha,
+                            source_section="AUDIT_OPINION" if aud_gc else "FINANCIAL_STATEMENT_NOTES",
+                            source_locator=str(p.get("opinion_locator") or p.get("notes_going_concern_locator") or "audit:going_concern"),
+                            extraction_method="DOCUMENTARY_PERIODIC_INSPECTION",
+                            cutoff_eligibility=is_eligible,
+                            lifecycle_status=DistressLifecycleStatusEnum.RESOLVED if res_evidence else DistressLifecycleStatusEnum.ACTIVE,
+                            rule_triggered=RULE_WARN_GOING_CONCERN_DOUBT,
+                            numeric_value=None,
+                            unit=None,
+                            severity_class="WARNING_NON_BLOCKING",
+                            resolution_evidence=res_evidence,
+                            description=str(p.get("opinion_excerpt") or "Auditor or management substantial doubt regarding going concern"),
+                            acceptance_datetime=p_acc_dt or None,
+                        )
+                    )
+
+                # Covenant breach
+                cov_breach = bool(p.get("covenant_breach_active", False))
+                if cov_breach:
+                    res_cov = None
+                    for p_sub in periodic_list:
+                        sub_filed = str(p_sub.get("filed_at", ""))
+                        sub_acc_dt = str(p_sub.get("acceptance_datetime", ""))
+                        sub_eligible = (sub_filed <= data_cutoff) and (sub_acc_dt[:10] <= data_cutoff if sub_acc_dt else True)
+                        if sub_eligible and sub_filed > p_filed and not p_sub.get("covenant_breach_active"):
+                            res_cov = f"Covenant compliance restored in subsequent {p_sub.get('form')} {p_sub.get('accession')} filed {sub_filed}."
+                            break
+
+                    signals.append(
+                        DistressEvidenceSignal(
+                            cik=norm_cik,
+                            accession=p_accn,
+                            form=p_form,
+                            item="covenant_breach",
+                            filed_at=p_filed,
+                            report_date=p_end,
+                            document_hash=p_sha,
+                            source_section="FINANCIAL_STATEMENT_NOTES",
+                            source_locator=str(p.get("covenant_breach_locator") or "notes:debt_covenants"),
+                            extraction_method="DOCUMENTARY_PERIODIC_INSPECTION",
+                            cutoff_eligibility=is_eligible,
+                            lifecycle_status=DistressLifecycleStatusEnum.RESOLVED if res_cov else DistressLifecycleStatusEnum.ACTIVE,
+                            rule_triggered=RULE_WARN_COVENANT_BREACH_NO_INSOLVENCY,
+                            numeric_value=None,
+                            unit=None,
+                            severity_class="WARNING_NON_BLOCKING",
+                            resolution_evidence=res_cov,
+                            description="Unwaived debt financial covenant breach disclosed in periodic notes",
+                            acceptance_datetime=p_acc_dt or None,
+                        )
+                    )
+
+                # Liquidation / cessation
+                liq_active = bool(p.get("liquidation_or_cessation_active", False))
+                if liq_active:
+                    signals.append(
+                        DistressEvidenceSignal(
+                            cik=norm_cik,
+                            accession=p_accn,
+                            form=p_form,
+                            item="liquidation_or_cessation",
+                            filed_at=p_filed,
+                            report_date=p_end,
+                            document_hash=p_sha,
+                            source_section="PERIODIC_DISCLOSURE",
+                            source_locator=str(p.get("liquidation_locator") or "filing:liquidation_or_cessation"),
+                            extraction_method="DOCUMENTARY_PERIODIC_INSPECTION",
+                            cutoff_eligibility=is_eligible,
+                            lifecycle_status=DistressLifecycleStatusEnum.ACTIVE,
+                            rule_triggered=RULE_BLOCK_CONFIRMED_LIQUIDATION,
+                            numeric_value=None,
+                            unit=None,
+                            severity_class="BLOCKING",
+                            description="Confirmed liquidation or cessation of operations disclosed in periodic report",
+                            acceptance_datetime=p_acc_dt or None,
+                        )
+                    )
+
+            # Form 8-K Current Reports
+            for r in doc_ent.get("current_reports_8k", []):
+                r_filed = str(r.get("filed_at", ""))
+                r_acc_dt = str(r.get("acceptance_datetime", ""))
+                r_end = str(r.get("report_date", "")) or None
+                r_form = str(r.get("form", "8-K"))
+                r_accn = str(r.get("accession", f"8K-{norm_cik}"))
+                r_sha = str(r.get("entry_sha256", ""))
+                if not r_sha:
+                    r_sha = hashlib.sha256(f"{r_accn}:{r_form}".encode("utf-8")).hexdigest()
+
+                is_eligible = (r_filed <= data_cutoff)
+                if r_acc_dt:
+                    is_eligible = is_eligible and (r_acc_dt[:10] <= data_cutoff)
+
+                items = [str(it).strip() for it in r.get("items", [])]
+                for it in items:
+                    it_norm = it.lower().replace("item", "").strip()
+                    if it_norm in ("1.03", "1_03"):
+                        res_text = None
+                        if emergence_milestones:
+                            for m in emergence_milestones:
+                                if m["filed"] <= data_cutoff and m["filed"] >= r_filed:
+                                    if m.get("end", "") >= r_filed or m.get("type") == "FRESH_START":
+                                        res_text = f"Emerged from Chapter 11 via {m['form']} accession {m['accn']} filed {m['filed']}."
+                                        break
+                        signals.append(
+                            DistressEvidenceSignal(
+                                cik=norm_cik,
+                                accession=r_accn,
+                                form=r_form,
+                                item="Item 1.03",
+                                filed_at=r_filed,
+                                report_date=r_end,
+                                document_hash=r_sha,
+                                source_section="FORM_8K_ITEM",
+                                source_locator=f"8-K:Item{it}",
+                                extraction_method="DOCUMENTARY_8K_SUBMISSION",
+                                cutoff_eligibility=is_eligible,
+                                lifecycle_status=DistressLifecycleStatusEnum.RESOLVED if res_text else DistressLifecycleStatusEnum.ACTIVE,
+                                rule_triggered=RULE_BLOCK_FORM_8K_ITEM_1_03_ACTIVE,
+                                numeric_value=None,
+                                unit=None,
+                                severity_class="BLOCKING",
+                                resolution_evidence=res_text,
+                                description=f"Form 8-K Item {it} Bankruptcy or Receivership proceeding filed",
+                                acceptance_datetime=r_acc_dt or None,
+                            )
+                        )
+                    elif it_norm in ("2.04", "2_04"):
+                        res_text = None
+                        if emergence_milestones:
+                            for m in emergence_milestones:
+                                if m["filed"] <= data_cutoff and m["filed"] >= r_filed:
+                                    if m.get("end", "") >= r_filed or m.get("type") == "FRESH_START":
+                                        res_text = f"Emerged from Chapter 11 / resolved via {m['form']} accession {m['accn']} filed {m['filed']}."
+                                        break
+                        signals.append(
+                            DistressEvidenceSignal(
+                                cik=norm_cik,
+                                accession=r_accn,
+                                form=r_form,
+                                item="Item 2.04",
+                                filed_at=r_filed,
+                                report_date=r_end,
+                                document_hash=r_sha,
+                                source_section="FORM_8K_ITEM",
+                                source_locator=f"8-K:Item{it}",
+                                extraction_method="DOCUMENTARY_8K_SUBMISSION",
+                                cutoff_eligibility=is_eligible,
+                                lifecycle_status=DistressLifecycleStatusEnum.RESOLVED if res_text else DistressLifecycleStatusEnum.ACTIVE,
+                                rule_triggered=RULE_WARN_DEBT_DEFAULT_NO_INSOLVENCY,
+                                numeric_value=None,
+                                unit=None,
+                                severity_class="WARNING_NON_BLOCKING",
+                                resolution_evidence=res_text,
+                                description=f"Form 8-K Item {it} Acceleration of direct financial obligation",
+                                acceptance_datetime=r_acc_dt or None,
+                            )
+                        )
+                    elif it_norm in ("4.02", "4_02"):
+                        res_text = None
+                        for p in periodic_list:
+                            p_filed = str(p.get("filed_at", ""))
+                            p_acc_dt = str(p.get("acceptance_datetime", ""))
+                            p_form = str(p.get("form", ""))
+                            p_eligible = (p_filed <= data_cutoff) and (p_acc_dt[:10] <= data_cutoff if p_acc_dt else True)
+                            if p_eligible and p_filed > r_filed and p_form in ("10-K", "10-KT", "20-F", "40-F"):
+                                if p.get("opinion_type") == "UNQUALIFIED":
+                                    res_text = f"Resolved by subsequent clean audited {p_form} (accession {p.get('accession')} filed {p_filed}) with UNQUALIFIED opinion."
+                                    break
+                        signals.append(
+                            DistressEvidenceSignal(
+                                cik=norm_cik,
+                                accession=r_accn,
+                                form=r_form,
+                                item="Item 4.02",
+                                filed_at=r_filed,
+                                report_date=r_end,
+                                document_hash=r_sha,
+                                source_section="FORM_8K_ITEM",
+                                source_locator=f"8-K:Item{it}",
+                                extraction_method="DOCUMENTARY_8K_SUBMISSION",
+                                cutoff_eligibility=is_eligible,
+                                lifecycle_status=DistressLifecycleStatusEnum.RESOLVED if res_text else DistressLifecycleStatusEnum.ACTIVE,
+                                rule_triggered=RULE_WARN_FORM_8K_ITEM_4_02_NON_RELIANCE,
+                                numeric_value=None,
+                                unit=None,
+                                severity_class="WARNING_NON_BLOCKING",
+                                resolution_evidence=res_text,
+                                description=f"Form 8-K Item {it} Non-reliance on previously issued financial statements",
+                                acceptance_datetime=r_acc_dt or None,
+                            )
+                        )
+
+        # 4b. Integrate Synthetic / Direct Documentary Signals (if provided)
         if documentary_signals:
-            inspected_sources.append("DOCUMENTARY_SUBMISSIONS")
+            inspected_sources.append("DOCUMENTARY_SIGNALS_INJECTED")
             for doc in documentary_signals:
                 doc_cik = str(doc.get("cik", "")).strip().zfill(10)
                 if doc_cik != norm_cik:
@@ -566,8 +867,9 @@ class SecDistressEvidenceExtractor:
                     if emergence_milestones:
                         for m in emergence_milestones:
                             if m["filed"] <= data_cutoff and m["filed"] >= d_filed:
-                                res_text = f"Emerged from Chapter 11 via {m['form']} accession {m['accn']} filed {m['filed']}."
-                                break
+                                if m.get("end", "") >= d_filed or m.get("type") == "FRESH_START":
+                                    res_text = f"Emerged from Chapter 11 via {m['form']} accession {m['accn']} filed {m['filed']}."
+                                    break
 
                     signals.append(
                         DistressEvidenceSignal(
@@ -691,14 +993,21 @@ class SecDistressEvidenceExtractor:
                         )
                     )
 
+        coverage, missing = resolve_distress_coverage_for_profile(
+            issuer_profile=issuer_profile,
+            inspected_sources=inspected_sources,
+        )
+
         ledger = DistressEvidenceLedger(
             cik=norm_cik,
             ticker=norm_ticker,
             legal_entity_name=norm_name,
             data_cutoff=data_cutoff,
             distress_evidence_coverage=coverage,
+            issuer_reporting_profile=issuer_profile,
             signals=signals,
             inspected_sources=sorted(list(set(inspected_sources))),
+            missing_mandatory_sources=missing,
             generated_at_utc=datetime.now(timezone.utc).isoformat(),
         )
         ledger.ledger_sha256 = ledger.compute_sha256()
@@ -788,12 +1097,16 @@ class SecDistressEvidenceExtractor:
             )
             entities_dict[c] = ledger.to_dict()
 
+        artifact_id = "distress_evidence_snapshot_v2" if "v2" in str(out_p) else "distress_evidence_snapshot"
+        schema_version = "2.0.0" if "v2" in str(out_p) else "1.0.0"
+        mandate = "DEC-20261026-038_FAST-INC-03" if "v2" in str(out_p) else "DEC-20261026-038"
+
         snapshot_payload = {
-            "artifact_id": "distress_evidence_snapshot",
-            "schema_version": "1.0.0",
+            "artifact_id": artifact_id,
+            "schema_version": schema_version,
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
             "data_cutoff": data_cutoff,
-            "governance_mandate": "DEC-20261026-038",
+            "governance_mandate": mandate,
             "total_entities": len(entities_dict),
             "entities": entities_dict,
         }

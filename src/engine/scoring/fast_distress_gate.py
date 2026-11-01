@@ -180,23 +180,6 @@ class FastDistressGate:
         else:
             coverage_val = "PARTIAL" if candidate_data else "UNAVAILABLE"
 
-        # Check Incomplete Distress Evidence Rule under DEC-20261026-038
-        if declared_coverage == "UNAVAILABLE" or (enforce_complete and coverage_val == "UNAVAILABLE"):
-            return DistressGateResult(
-                is_blocked=True,
-                result_status="BLOCKED_INPUT_FAILED",
-                blocking_reason="DISTRESS_EVIDENCE_INCOMPLETE",
-                warnings=["DISTRESS_BLOCKED: Mandatory primary SEC distress evidence sources are unavailable."],
-                evidence_trail={"enforce_complete_distress_evidence": True, "coverage": "UNAVAILABLE"},
-                distress_evidence_coverage="UNAVAILABLE",
-                distress_gate_result="DISTRESS_EVIDENCE_INCOMPLETE",
-                distress_lifecycle_status="UNKNOWN",
-                distress_evidence_ledger=ledger,
-                active_blocking_signals=[],
-                active_warning_signals=[],
-                resolved_historical_signals=[],
-            )
-
         # Ingest signals from ledger if available
         if ledger is not None and getattr(ledger, "signals", None):
             for sig in ledger.signals:
@@ -569,6 +552,28 @@ class FastDistressGate:
                 distress_lifecycle_status="ACTIVE",
                 distress_evidence_ledger=ledger,
                 active_blocking_signals=active_blocking_signals,
+                active_warning_signals=active_warning_signals,
+                resolved_historical_signals=resolved_historical_signals,
+            )
+
+        # -------------------------------------------------------------
+        # 12. Incomplete Distress Evidence Check (DEC-20261026-038 & FAST-INC-03)
+        # When no terminal distress block is active:
+        # - Declared UNAVAILABLE triggers BLOCKED_INPUT_FAILED
+        # - enforce_complete=True and coverage in (UNAVAILABLE, PARTIAL) triggers BLOCKED_INPUT_FAILED
+        # -------------------------------------------------------------
+        if declared_coverage == "UNAVAILABLE" or (enforce_complete and coverage_val in ("UNAVAILABLE", "PARTIAL")):
+            return DistressGateResult(
+                is_blocked=True,
+                result_status="BLOCKED_INPUT_FAILED",
+                blocking_reason="DISTRESS_EVIDENCE_INCOMPLETE",
+                warnings=["DISTRESS_BLOCKED: Mandatory primary SEC distress evidence sources are incomplete or unavailable."],
+                evidence_trail={"enforce_complete_distress_evidence": True, "coverage": coverage_val},
+                distress_evidence_coverage=coverage_val,
+                distress_gate_result="DISTRESS_EVIDENCE_INCOMPLETE",
+                distress_lifecycle_status="UNKNOWN",
+                distress_evidence_ledger=ledger,
+                active_blocking_signals=[],
                 active_warning_signals=active_warning_signals,
                 resolved_historical_signals=resolved_historical_signals,
             )

@@ -1,0 +1,30 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H4R-02",
+  "hito_id": "H4R",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H4R-02.contract.json",
+  "contract_sha256": "c4d8b36e6c41a061847d6265fa354d6a62056fc41b45cead70e77085f29dc274",
+  "baseline_commit_sha": "9a6e6400a8f9fdf394b35f6138e70018396c7629",
+  "head_commit_sha": "9a6e6400a8f9fdf394b35f6138e70018396c7629",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "scripts/run_company_score_from_parquet.py": "fb8dcd75c637285970dcfdddcd8fe7aaab3400324d31b0b63ca0e8da275a156d",
+    "src/engine/contracts/distress_evidence.py": "48cbd99751d348a338bc84cf6ebc0bd887c7964e41a34569ebf7037f489fd6aa",
+    "src/engine/scoring/fast_distress_gate.py": "8e7eb97b63edae5ff0d5830538fcab25098e36047a9610e5b7e07be523e7ebfd",
+    "src/engine/scoring/preliminary_parquet_adapter.py": "04a7a4f136cd033fe02653239ebe937e80767ed30872c0cb8140ecbd153484a6",
+    "src/stage1/distress_extractor.py": "fddf21596da13a949ad8ced49dbf43da29e9944246d4666b37e15b8d40d63413",
+    "src/stage1/snapshot_manager.py": "016c40ef11cc9ccebd56af3c085a20d86d18ad632135c1036b708a08c1cb7bc5"
+  },
+  "created_files": {
+    "governance/fast_inc03_distress_coverage_resolution.json": "6a411fd54ef0bc5430811405715d9668b56a212c7d965c2982648e1f2becc3d8",
+    "governance/h4r02_sec_documentary_and_distress_snapshot_manifest.json": "51a3d90fae1c8169eb57e9796cb8576badd008a65373ee1d76cd21f4f37432d5",
+    "tests/unit/test_fast_inc03_distress_coverage_semantics.py": "80e71472d3e31cc617d8ff8dca17f0757f309e65aaabf27da1ee48f312f5bdaa"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_fast_inc03_distress_coverage_semantics.py tests/unit/test_h4a_distress_snapshot_and_extractor.py tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py tests/unit/test_h4c_distress_pipeline_integration.py tests/unit/test_h4d_real_sec_distress_validation.py tests/governance/test_fast_special_semantics_and_applicability_gates.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 58%]\n....................................................                     [100%]\n124 passed in 59.86s",
+  "generated_at_utc": "2026-11-01T18:35:56.575916+00:00",
+  "receipt_sha256": "b70f86780904651802c50e60fe430eb9a1326afb50b11d6aefc65bdffad4af43"
+}

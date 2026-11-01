@@ -628,15 +628,69 @@ class SnapshotManager:
             fed_root=fed_root,
         )
 
+        if output_manifest_path is not None:
+            out_p = Path(output_manifest_path).resolve()
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_p, "w", encoding="utf-8") as f:
+                json.dump(manifest, f, indent=2)
+                f.write("\n")
+
+        return manifest
+
+    @classmethod
+    def generate_h4r02_documentary_and_distress_v2_manifest(
+        cls,
+        fed_root: Optional[Union[str, Path]] = None,
+        inv_os_root: Optional[Union[str, Path]] = None,
+        output_manifest_path: Optional[Union[str, Path]] = None,
+    ) -> Dict[str, Any]:
+        """Generates canonical H4R-02 manifest linking documentary snapshot v1 and distress snapshot v2."""
+        if fed_root is None:
+            fed_root = Path(__file__).resolve().parent.parent.parent
+        else:
+            fed_root = Path(fed_root)
+
+        entry_doc_v1 = cls.build_snapshot_manifest(
+            snapshot_id="SNP_SEC_DOCUMENTARY_EVIDENCE_SNAPSHOT_V1",
+            canonical_path="data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+            data_cutoff="2026-09-23",
+            provenance="Pre-sealed multi-cutoff SEC documentary evidence snapshot (Form 8-K Items 1.03/2.04/4.02, periodic audit opinions, going concern, covenant breaches)",
+            inv_os_root=inv_os_root,
+            fed_root=fed_root,
+        )
+
+        entry_distress_v2 = cls.build_snapshot_manifest(
+            snapshot_id="SNP_DISTRESS_EVIDENCE_SNAPSHOT_V2",
+            canonical_path="data/sec_edgar/distress_evidence_snapshot_v2.json",
+            data_cutoff="2026-09-23",
+            provenance="Sealed v2 point-in-time distress evidence snapshot across 193 project entities with per-profile documentary coverage semantics",
+            inv_os_root=inv_os_root,
+            fed_root=fed_root,
+        )
+
+        legacy_distress_path = Path(fed_root) / "data" / "sec_edgar" / "distress_evidence_snapshot.json"
+        legacy_sha256 = compute_sha256(legacy_distress_path) if legacy_distress_path.exists() else None
+
         manifest = {
-            "manifest_id": "H4A_DISTRESS_SNAPSHOT_MANIFEST_20261026",
+            "manifest_id": "H4R02_SEC_DOCUMENTARY_AND_DISTRESS_SNAPSHOT_MANIFEST_20261101",
             "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-            "mandate": "DEC-20261026-038",
-            "project_phase": "H4_DISTRESS_GATE_REFACTOR",
-            "work_package": "WP-H4A",
+            "mandate": "DEC-20261026-038_FAST-INC-03",
+            "project_phase": "H4R_REMEDIATION",
+            "work_package": "WP-H4R-02",
             "code_runtime_isolation": "VERIFIED",
             "data_storage_physical_independence": "VERIFIED",
-            "distress_snapshot": entry,
+            "active_snapshots": {
+                "sec_documentary_evidence_snapshot_v1": entry_doc_v1,
+                "distress_evidence_snapshot_v2": entry_distress_v2,
+            },
+            "superseded_snapshots": {
+                "distress_evidence_snapshot_v1": {
+                    "canonical_path": "data/sec_edgar/distress_evidence_snapshot.json",
+                    "status": "SUPERSEDED_BY_V2",
+                    "raw_sha256": legacy_sha256,
+                    "superseded_reason": "FAST-INC-03: Replaced by sealed v2 snapshot integrating per-profile documentary distress coverage semantics",
+                }
+            },
         }
 
         if output_manifest_path is not None:
