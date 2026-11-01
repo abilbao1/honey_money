@@ -1,0 +1,85 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H4R-03",
+  "hito_id": "H4R",
+  "title": "Implement primary SEC documentary accounting and disclosure integrity producer and discrete curve scoring (FAST-INC-01 Option B)",
+  "baseline_commit_sha": "ac7d9d324ea43f70d05afc7817099c8258b74570",
+  "allowed_files": [
+    "src/stage1/accounting_integrity_extractor.py",
+    "src/engine/loaders/fast_scoring_loader.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "scripts/run_company_score_from_parquet.py",
+    "tests/unit/test_fast_inc01_accounting_integrity_not_constant.py",
+    "governance/fast_inc01_accounting_integrity_resolution.json"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+    "governance/h4a_distress_snapshot_manifest.json",
+    "governance/h4r02_sec_documentary_and_distress_snapshot_manifest.json",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "scripts/acquire_sec_documentary_snapshot.py",
+    "src/reporting/status_display_dictionary.json",
+    "src/deep/",
+    "config/deep/",
+    "tests/deep/",
+    "docs/deep/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    },
+    "data/sec_edgar/distress_evidence_snapshot.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928"
+    },
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18"
+    },
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9"
+    }
+  },
+  "required_artifacts": [
+    "governance/fast_inc01_accounting_integrity_resolution.json"
+  ],
+  "required_tests": [
+    "tests/unit/test_fast_inc01_accounting_integrity_not_constant.py",
+    "tests/governance/test_fast_coverage_recovery_contracts.py",
+    "tests/governance/test_fast_special_semantics_and_applicability_gates.py",
+    "tests/unit/test_h3c_self_contained_fast_input.py",
+    "tests/unit/test_fast_inc02_no_company_specific_logic.py",
+    "tests/unit/test_fast_inc03_distress_coverage_semantics.py"
+  ],
+  "acceptance_criteria": [
+    "SecAccountingIntegrityExtractor in src/stage1/accounting_integrity_extractor.py deterministically evaluates point-in-time primary SEC documentary evidence offline from data/sec_edgar/sec_documentary_evidence_snapshot_v1.json at filed_at <= data_cutoff (and 5-year lookback [cutoff_minus_5y, data_cutoff] for Form 8-K Item 4.02 non-reliance/restatements and NT 10-K/NT 10-Q late filings), with zero network calls and zero company-specific logic.",
+    "No entity receives a score, DIRECTLY_REPORTED active claim, HIGH confidence, or CLEAN opinion without complete mandatory primary documentary evidence (DOMESTIC_SEC_FILER with submissions_available == True, latest annual periodic report <= data_cutoff having opinion_type != 'UNINSPECTED' and icfr_status != 'UNINSPECTED').",
+    "When mandatory documentary evidence is missing, uninspected, or non-domestic (e.g., synthetic mocks without accounting_integrity_evidence, missing snapshot, IBM Exhibit-13-by-reference UNINSPECTED, WINTR UNINSPECTED, or FOREIGN_PRIVATE_ISSUER), FastScoringEngineV2 emits status=INSUFFICIENT_DATA, component_score=None, raw_score_0_100=None, weighted_contribution=0.0, coverage_contribution=0.0, confidence=INSUFFICIENT, scoring_eligibility=False, input_value=None, and never claims a clean opinion; additionally scripts/run_company_score_from_parquet.py prevents coverage_tier=='HIGH' when accounting_and_disclosure_integrity is INSUFFICIENT_DATA.",
+    "When mandatory documentary evidence is COMPLETE, FastScoringEngineV2 evaluates accounting_and_disclosure_integrity strictly from the frozen policy curve accounting_integrity_discrete_curve_v1 in config/policies/fast_scoring_v2.json (CLEAN=90.0, QUALIFIED_OPINION=60.0, MATERIAL_WEAKNESS=50.0, RESTATEMENT=40.0, ADVERSE_ICFR=30.0, GOING_CONCERN=10.0, plus LATE_FILING_PENALTY=-20.0 clamped to [0.0, 100.0]), using only extracted primary auditor firm names (never hardcoded fallback strings or ticker dictionaries).",
+    "PreliminaryParquetToFastInputAdapter attaches accounting_integrity_evidence inside fast_metric_pack['accounting_integrity_evidence'] and includes accounting_integrity_evidence_sha256 in input_bundle_hash so self-contained fast_input.parquet preserves 0.00 score delta offline without raw SEC access.",
+    "Full before/after score and coverage reconciliation across the 50-entity cohort, 67 Stage 1 survivors, and 193-entity documentary snapshot universe is persisted in governance/fast_inc01_accounting_integrity_resolution.json, proving non-constancy across real entities (e.g., MPWR=30.0 ADVERSE_ICFR, ADSK=70.0 CLEAN+LATE_FILING, BILL=70.0 CLEAN+LATE_FILING, GEN=40.0 RESTATEMENT, HUBS=40.0 RESTATEMENT, DOMH=30.0 MATERIAL_WEAKNESS+LATE_FILING, ADM=20.0 RESTATEMENT+LATE_FILING, SAVE/CMLSQ=0.0 GOING_CONCERN+LATE_FILING, IBM/ASML=None INSUFFICIENT_DATA)."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true,
+    "forbid_missing_as_clean": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}

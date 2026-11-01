@@ -41,6 +41,7 @@ from src.stage1.providers.edgar_provider import EdgarProvider
 from src.engine.scoring.fast_distress_gate import FastDistressGate
 from src.engine.scoring.fast_applicability_gate import FastApplicabilityGate
 from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
+from src.stage1.accounting_integrity_extractor import SecAccountingIntegrityExtractor
 
 
 class PreliminaryParquetToFastInputAdapter:
@@ -291,6 +292,7 @@ class PreliminaryParquetToFastInputAdapter:
         self.forbid_raw_sec_access = forbid_raw_sec_access
         self.exporter = HistoricalExporter()
         self.provider = EdgarProvider()
+        self.accounting_extractor = SecAccountingIntegrityExtractor() if not self.forbid_raw_sec_access else None
 
     def _evaluate_stage1_input_validity(
         self,
@@ -480,6 +482,12 @@ class PreliminaryParquetToFastInputAdapter:
             input_bundle_hash = str(c_dict.get("input_bundle_hash") or meta.get("input_bundle_hash") or "")
             target_fname = f"CIK{cik}.json"
 
+            acct_ev = fmp_dump.get("accounting_integrity_evidence") if isinstance(fmp_dump, dict) else None
+            if acct_ev:
+                meta["accounting_integrity_evidence_sha256"] = acct_ev.get("evidence_sha256")
+                meta["accounting_integrity_status"] = acct_ev.get("evidence_status")
+                meta["accounting_integrity_category"] = acct_ev.get("accounting_integrity_category")
+
             entity_input = FastScoringEntityInput(
                 ticker=ticker,
                 cik=cik,
@@ -487,6 +495,7 @@ class PreliminaryParquetToFastInputAdapter:
                 strategy_classification="MID_LARGE_CAP_V1",
                 financial_series=fin_in,
                 fast_metric_pack=fmp_dump,
+                accounting_integrity_evidence=acct_ev,
                 source_references={
                     "sec_facts": target_fname,
                     "candidates_parquet": "candidates_enriched_mid-large.parquet",
@@ -834,9 +843,22 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"calculate_fast_metrics error: {str(e)}"
             return None, meta
 
+        # Extract accounting integrity evidence
+        acct_ev = None
+        if self.accounting_extractor is not None:
+            acct_ev = self.accounting_extractor.extract_accounting_integrity_evidence(
+                cik=cik,
+                data_cutoff=self.data_cutoff,
+            )
+            meta["accounting_integrity_evidence_sha256"] = acct_ev.get("evidence_sha256")
+            meta["accounting_integrity_status"] = acct_ev.get("evidence_status")
+            meta["accounting_integrity_category"] = acct_ev.get("accounting_integrity_category")
+
         # 7. Compute deterministic input_bundle_hash
         series_dump = series_contract.model_dump(mode="json") if hasattr(series_contract, "model_dump") else {}
         fmp_dump = fmp.model_dump(mode="json") if hasattr(fmp, "model_dump") else {}
+        if acct_ev is not None:
+            fmp_dump["accounting_integrity_evidence"] = acct_ev
 
         hash_payload = {
             "cik": cik,
@@ -845,6 +867,7 @@ class PreliminaryParquetToFastInputAdapter:
             "strategy_hash": self.strategy_hash,
             "annual_periods_count": len(annual_periods),
             "series_continuity_status": series_verification["status"],
+            "accounting_integrity_evidence_sha256": acct_ev.get("evidence_sha256") if acct_ev else None,
             "fast_metrics": {k: v.get("value") for k, v in fmp_dump.get("metrics", {}).items()},
         }
         bundle_json = json.dumps(hash_payload, sort_keys=True, separators=(",", ":"))
@@ -860,6 +883,7 @@ class PreliminaryParquetToFastInputAdapter:
             strategy_classification="MID_LARGE_CAP_V1",
             financial_series=fin_in,
             fast_metric_pack=fmp_dump,
+            accounting_integrity_evidence=acct_ev,
             source_references={
                 "sec_facts": target_fname,
                 "candidates_parquet": "candidates_enriched_mid-large.parquet",

@@ -1,0 +1,28 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H4R-03",
+  "hito_id": "H4R",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H4R-03.contract.json",
+  "contract_sha256": "95d507f3322bc879d4014e07d296517d658acb91bfd5bd7a419cf52ce96b2853",
+  "baseline_commit_sha": "ac7d9d324ea43f70d05afc7817099c8258b74570",
+  "head_commit_sha": "ac7d9d324ea43f70d05afc7817099c8258b74570",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "scripts/run_company_score_from_parquet.py": "95bd2e3c8c44df8cca91227e76c90a616eba08edef7c2f276ad6555fd8e88e36",
+    "src/engine/loaders/fast_scoring_loader.py": "e658d162e84bbdf9ded909c74a44d6eb2be45afcfeea80b964f2d894a9bea968",
+    "src/engine/scoring/fast_scoring_engine_v2.py": "65014d88772bdd2113b6cfdc610ab5eabafb8a17c9e68a0cb2e08c25e32be0ec",
+    "src/engine/scoring/preliminary_parquet_adapter.py": "a9e7a1745a835a199f62372d8b19697f4b5c04d2938e024a2d58629e2dadf382"
+  },
+  "created_files": {
+    "governance/fast_inc01_accounting_integrity_resolution.json": "59293ce4df6ce4b6a62ccf0e5774ceae6a870df5092cf590576dd95d8ecb06f3",
+    "src/stage1/accounting_integrity_extractor.py": "700a2858967e8184bf03190e9a4d572a124f19079b3956ecd399485b4e6bff07",
+    "tests/unit/test_fast_inc01_accounting_integrity_not_constant.py": "814057337590765c57de99740248e80d6ff5c9a74ae418687f019fa24afb2b5c"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_fast_inc01_accounting_integrity_not_constant.py tests/governance/test_fast_coverage_recovery_contracts.py tests/governance/test_fast_special_semantics_and_applicability_gates.py tests/unit/test_h3c_self_contained_fast_input.py tests/unit/test_fast_inc02_no_company_specific_logic.py tests/unit/test_fast_inc03_distress_coverage_semantics.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 72%]\n............................                                             [100%]\n100 passed in 75.84s (0:01:15)",
+  "generated_at_utc": "2026-11-01T19:09:50.997966+00:00",
+  "receipt_sha256": "4901c48c214e996e642f0fc52cfbd96d647a881b1ac8d968d2d32d1e1a6fba14"
+}

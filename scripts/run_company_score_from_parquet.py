@@ -484,6 +484,14 @@ def run_company_score_from_parquet(
                         activation_eligible_denominator = 0.9400
                         act_cov = val_cov
 
+                    # Check accounting and disclosure integrity status
+                    acct_metric = None
+                    if "GOVERNANCE_EXECUTION_AND_RISK" in score_eval.dimensions:
+                        acct_metric = score_eval.dimensions["GOVERNANCE_EXECUTION_AND_RISK"].metrics.get("accounting_and_disclosure_integrity")
+                    acct_insufficient = False
+                    if acct_metric is None or acct_metric.status == ComponentStatusEnum.INSUFFICIENT_DATA or acct_metric.component_score is None:
+                        acct_insufficient = True
+
                     # Canonical FAST coverage tier and internal band
                     if act_cov >= T_HIGH:
                         coverage_tier = "HIGH"
@@ -497,6 +505,12 @@ def run_company_score_from_parquet(
                         coverage_tier = "INSUFFICIENT"
                         internal_coverage_band = "T_LOW"
                         fast_result_status = "NON_ACTIONABLE"
+
+                    # Accounting integrity documentary guard: cannot be HIGH if accounting integrity is INSUFFICIENT_DATA
+                    if acct_insufficient and coverage_tier == "HIGH":
+                        coverage_tier = "LIMITED"
+                        internal_coverage_band = "T_MEDIUM"
+                        fast_result_status = "SHADOW_REVIEW_REQUIRED"
 
                     res_status = "SCORED"
 
@@ -525,6 +539,11 @@ def run_company_score_from_parquet(
                     production_route = "NOT_ROUTED"
                     if production_routing_eligible:
                         routing_eligibility_reason = "NOT_ROUTED_MANDATE_PROHIBITED: Production routing disabled by mandate"
+                    elif acct_insufficient and act_cov >= T_HIGH:
+                        routing_eligibility_reason = (
+                            f"NOT_ROUTED_COVERAGE_LIMITATION (accounting_and_disclosure_integrity is INSUFFICIENT_DATA; "
+                            f"coverage_tier is {coverage_tier}, requires HIGH)"
+                        )
                     elif score_primary >= 70.0 and act_cov < T_HIGH:
                         routing_eligibility_reason = (
                             f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "

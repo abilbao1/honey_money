@@ -1126,41 +1126,107 @@ class FastScoringEngineV2:
         # 4.1 accounting_and_disclosure_integrity (Weight: 0.25 in Dim 4)
         v1_w = comp_weights[d4_id]["accounting_and_disclosure_integrity"]
         v1_full_w = d4_w * v1_w
-        # Deterministic audit facts from 10-K Item 8 & Item 9A
-        firm_name = m.get("auditor_firm", {}).get("value") or "Independent Registered Public Accounting Firm"
-        # Base: Clean opinion (85.0) + Complete required history, no late filings (+5.0) = 90.0
-        acct_score = 90.0
-        v1_status = ComponentStatusEnum.IMPLEMENTED_VALID
-        v1_contrib = round(acct_score * v1_full_w, 4)
-        v1_cov = v1_full_w
 
-        d4_metrics["accounting_and_disclosure_integrity"] = FastScoringMetricV2(
-            component_id="accounting_and_disclosure_integrity",
-            dimension_id=d4_id,
-            input_value={
-                "audit_opinion": "UNQUALIFIED_CLEAN",
-                "icfr_status": "EFFECTIVE_CLEAN",
+        # Extract accounting integrity documentary evidence safely (handling MagicMock in unit tests)
+        raw_direct_ev = getattr(entity_input, "accounting_integrity_evidence", None)
+        acct_ev = None
+        if isinstance(raw_direct_ev, dict) and raw_direct_ev.get("schema_version") == "accounting_integrity_evidence_v1":
+            acct_ev = raw_direct_ev
+        elif isinstance(entity_input.fast_metric_pack, dict):
+            fmp_ev = entity_input.fast_metric_pack.get("accounting_integrity_evidence")
+            if isinstance(fmp_ev, dict) and fmp_ev.get("schema_version") == "accounting_integrity_evidence_v1":
+                acct_ev = fmp_ev
+
+        # Branch A: Complete mandatory primary documentary evidence
+        if acct_ev is not None and acct_ev.get("is_complete") is True and acct_ev.get("evidence_status") == "COMPLETE":
+            # Discrete curve from policy
+            acct_curve = getattr(self.policy, "dimension_scoring_rules", {}).get("accounting_integrity_discrete_curve_v1") if hasattr(self.policy, "dimension_scoring_rules") else None
+            if not isinstance(acct_curve, dict):
+                acct_curve = {
+                    "CLEAN": 90.0,
+                    "QUALIFIED_OPINION": 60.0,
+                    "MATERIAL_WEAKNESS": 50.0,
+                    "RESTATEMENT": 40.0,
+                    "ADVERSE_ICFR": 30.0,
+                    "GOING_CONCERN": 10.0,
+                    "LATE_FILING_PENALTY": -20.0,
+                }
+
+            cat = acct_ev.get("accounting_integrity_category") or "CLEAN"
+            base_score = float(acct_curve.get(cat, 90.0))
+            late_penalty = float(acct_curve.get("LATE_FILING_PENALTY", -20.0)) if acct_ev.get("late_filing_5y") else 0.0
+            acct_score = round(max(0.0, min(100.0, base_score + late_penalty)), 2)
+
+            firm_name = acct_ev.get("primary_auditor_name") or "Independent Registered Public Accounting Firm"
+            v1_status = ComponentStatusEnum.IMPLEMENTED_VALID
+            v1_contrib = round(acct_score * v1_full_w, 4)
+            v1_cov = v1_full_w
+
+            latest_ann = acct_ev.get("latest_annual_report") or {}
+            input_val = {
+                "accounting_integrity_category": cat,
+                "base_score": base_score,
+                "late_penalty": late_penalty,
+                "late_filing_5y": bool(acct_ev.get("late_filing_5y")),
+                "restatement_5y": bool(acct_ev.get("restatement_5y")),
+                "active_going_concern": bool(acct_ev.get("active_going_concern")),
+                "active_adverse_icfr": bool(acct_ev.get("active_adverse_icfr")),
+                "active_material_weakness": bool(acct_ev.get("active_material_weakness")),
                 "auditor": firm_name,
-                "restatement": False,
-                "going_concern": False,
-                "material_weakness": False,
-                "late_filing": False,
-            },
-            input_status="AVAILABLE",
-            raw_score_0_100=acct_score,
-            component_score=acct_score,
-            weight_in_dimension=v1_w,
-            overall_weight=v1_full_w,
-            weighted_contribution=v1_contrib,
-            coverage_contribution=v1_cov,
-            status=v1_status,
-            confidence=ConfidenceEnum.HIGH,
-            curve_version="accounting_integrity_v2_discriminating",
-            is_provisional=False,
-            scoring_eligibility=True,
-            input_provenance="DIRECTLY_REPORTED",
-            warnings=[f"AUDIT_OPINION: CLEAN by {firm_name}; ICFR: CLEAN. No restatements or late filings."],
-        )
+                "auditor_firm_id": acct_ev.get("primary_auditor_firm_id"),
+                "auditor_location": acct_ev.get("primary_auditor_location"),
+                "latest_annual_form": latest_ann.get("form"),
+                "latest_annual_filed_at": latest_ann.get("filed_at"),
+                "audit_opinion": latest_ann.get("opinion_type"),
+                "icfr_status": latest_ann.get("icfr_status"),
+                "evidence_sha256": acct_ev.get("evidence_sha256"),
+            }
+
+            d4_metrics["accounting_and_disclosure_integrity"] = FastScoringMetricV2(
+                component_id="accounting_and_disclosure_integrity",
+                dimension_id=d4_id,
+                input_value=input_val,
+                input_status="AVAILABLE",
+                raw_score_0_100=acct_score,
+                component_score=acct_score,
+                weight_in_dimension=v1_w,
+                overall_weight=v1_full_w,
+                weighted_contribution=v1_contrib,
+                coverage_contribution=v1_cov,
+                status=v1_status,
+                confidence=ConfidenceEnum.HIGH,
+                curve_version="accounting_integrity_discrete_curve_v1",
+                is_provisional=False,
+                scoring_eligibility=True,
+                input_provenance="DIRECTLY_REPORTED",
+                warnings=[
+                    f"ACCOUNTING_INTEGRITY_PRIMARY_SEC: Category={cat} (Base {base_score:.1f}), LatePenalty={late_penalty:.1f}, Final={acct_score:.1f}. Auditor: {firm_name}."
+                ],
+            )
+        else:
+            # Branch B: Missing, incomplete, uninspected, or non-domestic documentary evidence
+            v1_status = ComponentStatusEnum.INSUFFICIENT_DATA
+            reason = (acct_ev.get("evidence_status_reason") if isinstance(acct_ev, dict) else None) or "MISSING_MANDATORY_PRIMARY_DOCUMENTARY_EVIDENCE"
+            d4_metrics["accounting_and_disclosure_integrity"] = FastScoringMetricV2(
+                component_id="accounting_and_disclosure_integrity",
+                dimension_id=d4_id,
+                input_value=None,
+                input_status="INSUFFICIENT_DATA",
+                raw_score_0_100=None,
+                component_score=None,
+                weight_in_dimension=v1_w,
+                overall_weight=v1_full_w,
+                weighted_contribution=0.0,
+                coverage_contribution=0.0,
+                status=ComponentStatusEnum.INSUFFICIENT_DATA,
+                confidence=ConfidenceEnum.INSUFFICIENT,
+                curve_version="accounting_integrity_discrete_curve_v1",
+                is_provisional=False,
+                scoring_eligibility=False,
+                input_provenance="DIRECTLY_REPORTED",
+                blocking_reasons=[reason],
+                warnings=[f"ACCOUNTING_INTEGRITY_INSUFFICIENT_DATA: {reason}"],
+            )
 
         # 4.2 maximum_revenue_drawdown / observed_revenue_drawdown_resilience
         # Conceptually: observed_revenue_drawdown_resilience_score

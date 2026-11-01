@@ -48,6 +48,7 @@ class FastScoringEntityInput(BaseModel):
     fast_projection_assessment: Optional[FastProjectionTerminalAssessment] = None
     qualitative_assessments: Dict[str, FastQualitativeAssessment] = Field(default_factory=dict)
     fast_metric_pack: Optional[Dict[str, Any]] = None
+    accounting_integrity_evidence: Optional[Dict[str, Any]] = None
     source_references: Dict[str, str] = Field(default_factory=dict)
     source_hashes: Dict[str, str] = Field(default_factory=dict)
 

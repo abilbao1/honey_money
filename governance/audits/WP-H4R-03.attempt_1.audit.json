@@ -1,0 +1,44 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4R-03",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "ac7d9d324ea43f70d05afc7817099c8258b74570",
+  "receipt_sha256": "4901c48c214e996e642f0fc52cfbd96d647a881b1ac8d968d2d32d1e1a6fba14",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "SecAccountingIntegrityExtractor in src/stage1/accounting_integrity_extractor.py deterministically evaluates point-in-time primary SEC documentary evidence offline from data/sec_edgar/sec_documentary_evidence_snapshot_v1.json at filed_at <= data_cutoff (and 5-year lookback [cutoff_minus_5y, data_cutoff] for Form 8-K Item 4.02 non-reliance/restatements and NT 10-K/NT 10-Q late filings), with zero network calls and zero company-specific logic.",
+      "status": "PASSED",
+      "evidence": "SecAccountingIntegrityExtractor strictly enforces point-in-time cutoff at filed_at <= data_cutoff, 5-year lookback for Form 8-K Item 4.02 and NT filings, operates entirely offline against pre-sealed snapshot, and contains zero company-specific rules or conditionals."
+    },
+    {
+      "criterion": "No entity receives a score, DIRECTLY_REPORTED active claim, HIGH confidence, or CLEAN opinion without complete mandatory primary documentary evidence (DOMESTIC_SEC_FILER with submissions_available == True, latest annual periodic report <= data_cutoff having opinion_type != 'UNINSPECTED' and icfr_status != 'UNINSPECTED').",
+      "status": "PASSED",
+      "evidence": "Strict fail-closed completeness gate verified. Incomplete or uninspected entities (such as IBM Exhibit-13 uninspected, ASML Foreign Private Issuer, or synthetic mocks) fail closed to INSUFFICIENT_DATA with component_score=None, confidence=INSUFFICIENT, and zero clean claims."
+    },
+    {
+      "criterion": "When mandatory documentary evidence is missing, uninspected, or non-domestic (e.g., synthetic mocks without accounting_integrity_evidence, missing snapshot, IBM Exhibit-13-by-reference UNINSPECTED, WINTR UNINSPECTED, or FOREIGN_PRIVATE_ISSUER), FastScoringEngineV2 emits status=INSUFFICIENT_DATA, component_score=None, raw_score_0_100=None, weighted_contribution=0.0, coverage_contribution=0.0, confidence=INSUFFICIENT, scoring_eligibility=False, input_value=None, and never claims a clean opinion; additionally scripts/run_company_score_from_parquet.py prevents coverage_tier=='HIGH' when accounting_and_disclosure_integrity is INSUFFICIENT_DATA.",
+      "status": "PASSED",
+      "evidence": "FastScoringEngineV2 Branch B correctly emits INSUFFICIENT_DATA across all fields. run_company_score_from_parquet.py prevents coverage_tier from reaching HIGH (clamped to LIMITED) when accounting_and_disclosure_integrity is INSUFFICIENT_DATA."
+    },
+    {
+      "criterion": "When mandatory documentary evidence is COMPLETE, FastScoringEngineV2 evaluates accounting_and_disclosure_integrity strictly from the frozen policy curve accounting_integrity_discrete_curve_v1 in config/policies/fast_scoring_v2.json (CLEAN=90.0, QUALIFIED_OPINION=60.0, MATERIAL_WEAKNESS=50.0, RESTATEMENT=40.0, ADVERSE_ICFR=30.0, GOING_CONCERN=10.0, plus LATE_FILING_PENALTY=-20.0 clamped to [0.0, 100.0]), using only extracted primary auditor firm names (never hardcoded fallback strings or ticker dictionaries).",
+      "status": "PASSED",
+      "evidence": "Evaluates discrete curve with proven non-constancy across real entities (MPWR 30.0, ADSK 70.0, BILL 70.0, GEN 40.0, HUBS 40.0, DOMH 30.0, ADM 20.0, SAVE/CMLSQ 0.0). Primary auditor firm names, firm IDs, and locations are extracted dynamically from primary 10-K sections."
+    },
+    {
+      "criterion": "PreliminaryParquetToFastInputAdapter attaches accounting_integrity_evidence inside fast_metric_pack['accounting_integrity_evidence'] and includes accounting_integrity_evidence_sha256 in input_bundle_hash so self-contained fast_input.parquet preserves 0.00 score delta offline without raw SEC access.",
+      "status": "PASSED",
+      "evidence": "PreliminaryParquetToFastInputAdapter attaches accounting_integrity_evidence to fast_metric_pack and hashes evidence_sha256 into input_bundle_hash, allowing self-contained offline reproduction without raw SEC access."
+    },
+    {
+      "criterion": "Full before/after score and coverage reconciliation across the 50-entity cohort, 67 Stage 1 survivors, and 193-entity documentary snapshot universe is persisted in governance/fast_inc01_accounting_integrity_resolution.json, proving non-constancy across real entities (e.g., MPWR=30.0 ADVERSE_ICFR, ADSK=70.0 CLEAN+LATE_FILING, BILL=70.0 CLEAN+LATE_FILING, GEN=40.0 RESTATEMENT, HUBS=40.0 RESTATEMENT, DOMH=30.0 MATERIAL_WEAKNESS+LATE_FILING, ADM=20.0 RESTATEMENT+LATE_FILING, SAVE/CMLSQ=0.0 GOING_CONCERN+LATE_FILING, IBM/ASML=None INSUFFICIENT_DATA).",
+      "status": "PASSED",
+      "evidence": "Persisted in governance/fast_inc01_accounting_integrity_resolution.json with complete before/after reconciliation across all 50 cohort entities, 67 Stage 1 survivors, and 193 snapshot universe entities."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-01T19:17:00.000000+00:00"
+}
