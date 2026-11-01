@@ -48,48 +48,204 @@ def compute_canonical_json_sha256(filepath: str) -> str:
     return hashlib.sha256(canon).hexdigest()
 
 
+ALLOWED_BENCHMARK_OR_SENTINEL_ID_LITERALS = {
+    "SPY",
+    "NAN",
+    "NONE",
+    "NULL",
+    "UNKNOWN",
+    "N/A",
+    "NA",
+    "",
+}
+
+ALLOWED_GENERIC_ENTITY_NAME_KEYWORDS = {
+    "REIT",
+    "REAL ESTATE INVESTMENT TRUST",
+    "BANK",
+    "BANCORP",
+    "BANKSHARES",
+    "NATIONAL BANK",
+    "COMMERCIAL BANK",
+    "FINANCIAL",
+    "INSURANCE",
+    "ASSURANCE",
+    "REINSURANCE",
+    "LIQUIDATING TRUST",
+    "LIQUIDATION CO",
+    "LIQUIDATING",
+    "LIQUIDATION",
+    "RECEIVERSHIP",
+    "TRUST",
+    "ACQUISITION",
+    "ACQUISITION CORP",
+    "BLANK CHECK",
+    "SPAC",
+}
+
+ALLOWED_NON_TICKER_DICT_KEYS = {
+    "USD", "EUR", "CAD", "GBP", "CHF", "JPY", "CNY", "SEK", "AUD",
+    "PURE", "RATIO", "SHARES",
+    "HIGH", "MEDIUM", "LOW", "INSUFFICIENT",
+    "CLEAN", "SCORED", "PASS", "FAIL", "VALID", "MISSING", "ERROR", "WARNING", "INFO",
+    "ACTIVE", "RESOLVED", "SUPERSEDED", "UNKNOWN",
+    "COMPLETE", "PARTIAL", "UNAVAILABLE",
+    "B1", "B2", "D1", "D2", "D3", "D4", "D5", "A", "B", "C",
+    "Q1", "Q2", "Q3", "Q4", "FY", "TTM", "YTD",
+    "10-K", "10-Q", "20-F", "40-F", "8-K", "6-K",
+    "NYSE", "NASDAQ", "AMEX", "BATS", "IEX", "OTC",
+    "GT", "GTE", "LT", "LTE", "EQ", "NE", "IN", "NOT_IN", "ALL", "ANY", "NOT",
+}
+
+FROZEN_SECURITY_INSTRUMENT_CATALOGS = {
+    "src/engine/security_selector.py",
+}
+
+
+def _is_ticker_or_cik_literal(val: str) -> bool:
+    s = val.strip()
+    if not s or s.upper() in ALLOWED_BENCHMARK_OR_SENTINEL_ID_LITERALS:
+        return False
+    if s.isdigit() and 7 <= len(s) <= 10:
+        return True
+    if s.isupper() and s.isalpha() and 1 <= len(s) <= 6 and s not in ALLOWED_NON_TICKER_DICT_KEYS:
+        return True
+    return False
+
+
+def _extract_id_name(expr: ast.AST) -> str:
+    if isinstance(expr, ast.Name):
+        return expr.id.lower()
+    if isinstance(expr, ast.Attribute):
+        return expr.attr.lower()
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute):
+        return _extract_id_name(expr.func.value)
+    return ""
+
+
 def scan_python_ast_invariants(
     filepath: str,
     forbid_company_specific: bool = True,
     forbid_pa_null: bool = True,
+    repo_dir: str = FEDERALES_DIR,
 ) -> List[str]:
     violations: List[str] = []
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, "r", encoding="utf-8-sig") as f:
             source = f.read()
         tree = ast.parse(source, filename=filepath)
     except Exception as e:
         return [f"AST_PARSE_ERROR in {filepath}: {e}"]
 
-    suspect_id_names = {"ticker", "sym", "symbol", "cik", "raw_cik", "cik_norm", "canonical_ticker"}
+    rel_p = os.path.relpath(filepath, repo_dir).replace("\\", "/") if os.path.isabs(filepath) else filepath.replace("\\", "/")
+    is_frozen_security_catalog = rel_p in FROZEN_SECURITY_INSTRUMENT_CATALOGS
+
+    suspect_id_names = {
+        "ticker", "sym", "symbol", "cik", "raw_cik", "cik_norm",
+        "canonical_ticker", "norm_ticker", "norm_cik",
+    }
+    suspect_name_vars = {
+        "company_name", "legal_name", "legal_entity_name", "norm_name", "name_upper", "entity_name",
+    }
+    suspect_dict_target_tokens = (
+        "ticker", "cik", "firm", "auditor", "exemption", "override", "concentration_profile",
+    )
+    suspect_entity_keyword_tokens = (
+        "entity_keyword", "name_keyword",
+    )
+
+    compare_call_ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            for op in [node.left] + list(node.comparators):
+                if isinstance(op, ast.Call):
+                    compare_call_ids.add(id(op))
 
     for node in ast.walk(tree):
-        if forbid_company_specific and isinstance(node, ast.If):
-            for sub in ast.walk(node.test):
-                if isinstance(sub, ast.Compare):
-                    all_operands = [sub.left] + list(sub.comparators)
-                    has_id_var = any(
-                        isinstance(op, ast.Name) and op.id.lower() in suspect_id_names
-                        for op in all_operands
-                    )
-                    if has_id_var:
-                        for op in all_operands:
-                            if isinstance(op, ast.Constant) and isinstance(op.value, str):
-                                val = op.value.strip()
-                                if (val.isupper() and 1 <= len(val) <= 6) or (val.isdigit() and len(val) in (7, 8, 9, 10)):
-                                    violations.append(
-                                        f"COMPANY_SPECIFIC_RULE_VIOLATION in {filepath}:{node.lineno} comparing identifier against literal '{val}'"
-                                    )
-                            elif isinstance(op, (ast.Tuple, ast.List, ast.Set)):
-                                for elt in op.elts:
-                                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-                                        val = elt.value.strip()
-                                        if (val.isupper() and 1 <= len(val) <= 6) or (val.isdigit() and len(val) in (7, 8, 9, 10)):
-                                            violations.append(
-                                                f"COMPANY_SPECIFIC_RULE_VIOLATION in {filepath}:{node.lineno} membership test against literal '{val}'"
-                                            )
+        if forbid_company_specific and isinstance(node, ast.Compare):
+            all_operands = [node.left] + list(node.comparators)
+            op_names = {_extract_id_name(op) for op in all_operands}
+            has_id_var = bool(op_names & suspect_id_names)
+            has_name_var = bool(op_names & suspect_name_vars)
 
-        if forbid_pa_null and isinstance(node, ast.Call):
+            if has_id_var:
+                for op in all_operands:
+                    if isinstance(op, ast.Constant) and isinstance(op.value, str):
+                        val = op.value.strip()
+                        if _is_ticker_or_cik_literal(val):
+                            violations.append(
+                                f"COMPANY_SPECIFIC_RULE_VIOLATION in {filepath}:{node.lineno} comparing identifier against literal '{val}'"
+                            )
+                    elif isinstance(op, (ast.Tuple, ast.List, ast.Set)):
+                        for elt in op.elts:
+                            if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                                val = elt.value.strip()
+                                if _is_ticker_or_cik_literal(val):
+                                    violations.append(
+                                        f"COMPANY_SPECIFIC_RULE_VIOLATION in {filepath}:{node.lineno} membership test against literal '{val}'"
+                                    )
+
+            if has_name_var:
+                for op in all_operands:
+                    if isinstance(op, ast.Constant) and isinstance(op.value, str):
+                        val = op.value.strip().upper()
+                        if val and len(val) >= 3 and val not in ALLOWED_GENERIC_ENTITY_NAME_KEYWORDS:
+                            violations.append(
+                                f"COMPANY_SPECIFIC_NAME_RULE_VIOLATION in {filepath}:{node.lineno} comparing entity name against specific literal '{op.value}'"
+                            )
+
+        if forbid_company_specific and not is_frozen_security_catalog and isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            target_names = [_extract_id_name(t) for t in targets]
+            val_node = node.value
+            if isinstance(val_node, ast.Dict):
+                str_keys = [
+                    k.value.strip()
+                    for k in val_node.keys
+                    if isinstance(k, ast.Constant) and isinstance(k.value, str)
+                ]
+                ticker_like_keys = [k for k in str_keys if _is_ticker_or_cik_literal(k)]
+                has_suspect_target = any(
+                    any(tok in tn for tok in suspect_dict_target_tokens)
+                    for tn in target_names
+                )
+                if ticker_like_keys and (has_suspect_target or len(ticker_like_keys) >= 2):
+                    violations.append(
+                        f"COMPANY_SPECIFIC_DICT_VIOLATION in {filepath}:{node.lineno} dictionary keyed by company identifiers {ticker_like_keys[:5]}"
+                    )
+            elif isinstance(val_node, (ast.Set, ast.Tuple, ast.List)):
+                has_suspect_target = any(
+                    any(tok in tn for tok in suspect_dict_target_tokens)
+                    for tn in target_names
+                )
+                has_entity_kw_target = any(
+                    any(tok in tn for tok in suspect_entity_keyword_tokens)
+                    for tn in target_names
+                )
+                if has_suspect_target:
+                    elts = [
+                        e.value.strip()
+                        for e in val_node.elts
+                        if isinstance(e, ast.Constant) and isinstance(e.value, str) and _is_ticker_or_cik_literal(e.value)
+                    ]
+                    if elts:
+                        violations.append(
+                            f"COMPANY_SPECIFIC_COLLECTION_VIOLATION in {filepath}:{node.lineno} collection of company identifiers {elts[:5]}"
+                        )
+                if has_entity_kw_target:
+                    specific_kws = [
+                        e.value.strip()
+                        for e in val_node.elts
+                        if isinstance(e, ast.Constant)
+                        and isinstance(e.value, str)
+                        and e.value.strip().upper() not in ALLOWED_GENERIC_ENTITY_NAME_KEYWORDS
+                    ]
+                    if specific_kws:
+                        violations.append(
+                            f"COMPANY_SPECIFIC_NAME_RULE_VIOLATION in {filepath}:{node.lineno} entity keyword collection contains specific name {specific_kws}"
+                        )
+
+        if forbid_pa_null and isinstance(node, ast.Call) and id(node) not in compare_call_ids:
             if (
                 isinstance(node.func, ast.Attribute)
                 and node.func.attr == "null"
@@ -99,6 +255,32 @@ def scan_python_ast_invariants(
                 violations.append(f"PYARROW_NULL_VIOLATION in {filepath}:{node.lineno} call to pa.null()")
 
     return violations
+
+
+def scan_productive_directories_ast(
+    repo_dir: str = FEDERALES_DIR,
+    subdirs: Tuple[str, ...] = ("src/engine", "src/stage1"),
+    excluded_isolated_paths: Tuple[str, ...] = (),
+) -> List[str]:
+    """Scans all Python modules in productive directories for AST invariant violations."""
+    norm_excluded = {p.replace("\\", "/").strip("/") for p in excluded_isolated_paths}
+    all_violations: List[str] = []
+    for sub in subdirs:
+        base = os.path.join(repo_dir, sub)
+        if not os.path.isdir(base):
+            continue
+        for root_dir, _, files in os.walk(base):
+            if "__pycache__" in root_dir:
+                continue
+            for fn in sorted(files):
+                if not fn.endswith(".py"):
+                    continue
+                abs_p = os.path.join(root_dir, fn)
+                rel_p = os.path.relpath(abs_p, repo_dir).replace("\\", "/")
+                if rel_p in norm_excluded or any(rel_p.startswith(ex + "/") for ex in norm_excluded):
+                    continue
+                all_violations.extend(scan_python_ast_invariants(abs_p))
+    return all_violations
 
 
 def _path_matches_rule(rel_path: str, rule: str) -> bool:
