@@ -2,7 +2,7 @@
   "artifact_id": "fast_observations_register",
   "status": "PROPOSED_NOT_RATIFIED",
   "baseline_commit_sha": "80e97c78b38e2cdd36b377c14fcc85ef1ff40d90",
-  "note": "Items below are recorded for Direction. None was modified. All were verified by reading code or persisted artifacts on 2026-10-30.",
+  "note": "Items below are recorded for Direction. None was modified. All were verified by reading code or persisted artifacts on 2026-10-30. OBS-10..OBS-13 were added on 2026-11-01 while building the passive FAST reader (read-only; nothing in FAST was modified).",
   "observations": [
     {
       "id": "OBS-05",
@@ -33,6 +33,30 @@
       "classification_proposed": "TECHNICAL_DEBT",
       "finding": "Skill screen-and-score and README still describe investment_os/main.py; src/engine/loaders/fast_wacc_loader.py:227 resolves ../investment_os/outputs/... ; src/orchestration and src/orchestrator keep sys.path.append(<repo root>).",
       "ask": "Update in a documentation/cleanup work package."
+    },
+    {
+      "id": "OBS-10",
+      "classification_proposed": "REPORTING_ERROR",
+      "finding": "governance/fast_policy_hash_object_reconciliation.json gives source_path '.../fast_scoring_v2_1_1.json (score_weight_distribution)' for the 2.1.1 payload hash 1bc89367..., but that hash equals the canonical SHA-256 of the WHOLE policy file; score_weight_distribution alone hashes to 28a59f77..., which the same document registers as the 2.1.0 payload hash. scripts/promote_fast_21_to_production.py hashes the whole file for 2.1.1.",
+      "ask": "Publish a corrected description (new document version; do not touch the frozen hashes) so the hashed object is unambiguous per version."
+    },
+    {
+      "id": "OBS-11",
+      "classification_proposed": "TECHNICAL_DEBT",
+      "finding": "company_scores.json of SCREEN_AND_SCORE_MANUAL_20261008_001 contains component statuses IMPLEMENTED_UNRELIABLE (1) and ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED (8) that were absent from the status vocabulary DEEP had registered. DEEP now grades them NON_EVIDENTIAL and NOT_SCORED respectively (conservative; the fail-closed default was already NON_EVIDENTIAL).",
+      "ask": "Publish the closed vocabulary of component statuses with their meaning so DEEP grading is not inferred."
+    },
+    {
+      "id": "OBS-12",
+      "classification_proposed": "MATERIAL_NON_BLOCKER",
+      "finding": "Legacy execution manifests label data_cutoff (e.g. 2026-10-08) later than the fixture / preliminary cutoffs they declare (2026-09-04 / 2026-09-08), and records show input_series_end_date values such as 2026-01-25. The label does not evidence data currency.",
+      "ask": "Future manifests should carry the latest input date actually used (max over inputs) as a separate field."
+    },
+    {
+      "id": "OBS-13",
+      "classification_proposed": "TECHNICAL_DEBT",
+      "finding": "governance/fast_211_production_policy_manifest.json (2026-09-27) lists downstream_consumers.DEEP_RESEARCH as BLOCKED. DEEP now only warns about it (R-POLICY-DEEP-CONSUMER-NOT-AUTHORIZED); authorization to analyse companies is a separate human decision.",
+      "ask": "Direction to confirm whether this field should be superseded by a dated authorization record."
     }
   ]
 }
