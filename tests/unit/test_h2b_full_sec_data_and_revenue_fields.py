@@ -51,9 +51,12 @@ def test_main_passes_full_sec_data_to_enrich_candidate():
         with open(abs_path, "r", encoding="utf-8") as f:
             code = f.read()
 
-        # Must contain full_sec_data.get(t) or sec_data.get(t, {})
-        assert "full_sec_data.get(t) or sec_data.get(t, {})" in code, (
-            f"File {rel_path} does not pass full_sec_data to s_data"
+        # FAST-INC-04b / WP-H4R-04: Must query full_sec_data only; silent fallback to sec_data is strictly prohibited
+        assert "full_sec_data.get(t)" in code, (
+            f"File {rel_path} does not query full_sec_data"
+        )
+        assert "or sec_data.get(t" not in code, (
+            f"File {rel_path} retains prohibited silent restricted-payload fallback"
         )
         assert "data_cutoff=data_cutoff" in code, (
             f"File {rel_path} does not pass data_cutoff to calculate_edgar_metrics"
@@ -446,3 +449,34 @@ def test_point_in_time_cutoff_enforced_in_ttm_and_annual_extraction():
     assert res_early["ttm_status"] == "INSUFFICIENT_HISTORY"
     assert res_early["latest_annual_value"] is None
     assert res_early["latest_annual_status"] == "INSUFFICIENT_DATA"
+
+
+def test_missing_full_sec_data_fails_closed_without_fallback():
+    """Verifies that missing full_sec_data triggers build_failed_missing_full_sec_candidate instead of silent fallback."""
+    from src.stage1.enrichment import build_failed_missing_full_sec_candidate, EnrichedCandidate
+    from src.stage1.models import Candidate, MetricsTTM, ScreeningResult
+
+    cand = Candidate(ticker="XYZ", company_name="XYZ Corp", cik="0001234567")
+    res = ScreeningResult(candidate=cand, metrics=MetricsTTM(ticker="XYZ"))
+
+    failed_cand = build_failed_missing_full_sec_candidate(
+        res,
+        sub_data={"sic": "7372", "primary_exchange": "NASDAQ"},
+        strategy_id="mid-large",
+        strategy_version="1.0.0",
+        data_cutoff="2026-09-04T00:00:00Z",
+    )
+
+    assert isinstance(failed_cand, EnrichedCandidate)
+    assert failed_cand.ticker == "XYZ"
+    assert failed_cand.is_valid_for_analysis is False
+    assert failed_cand.stage1_enrichment_status == "FAILED_MISSING_FULL_SEC_PAYLOAD"
+    assert failed_cand.enrichment_status == "FAILED_MISSING_FULL_SEC_PAYLOAD"
+    assert failed_cand.reasons_failed == "FAILED_MISSING_FULL_SEC_PAYLOAD"
+    assert "restricted payload fallback prohibited" in failed_cand.data_warnings
+    assert failed_cand.validation_error_count == 1
+    assert failed_cand.revenue_ttm is None
+    assert failed_cand.revenue_latest_annual is None
+    assert failed_cand.operating_income_ttm is None
+    assert failed_cand.operating_income_latest_annual is None
+    assert failed_cand.revenue_growth_yoy is None

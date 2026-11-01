@@ -351,8 +351,10 @@ def test_negative_control_current_state_schema_validation():
     assert coord["H1"] == "ACCEPTED_AND_CLOSED"
     assert coord["H2"] == "ACCEPTED_AND_CLOSED"
     assert coord["H3"] == "ACCEPTED_AND_CLOSED"
-    assert "PARTIALLY_IMPLEMENTED" in coord["H4"]
-    assert "BLOCKED_PENDING_H4R" in coord["H5_to_H9"]
+    assert "REMEDIATED_AND_DOCUMENTARY_COMPLETE_UNDER_H4R" in coord["H4"]
+    assert "PRE_H5_GATES_PASSED_H5_AUTHORIZED" in coord["H5_to_H9"]
+    assert coord["open_fast_incidents"] == []
+    assert len(coord.get("closed_fast_incidents", [])) == 4
     assert coord["routing_status"] == "DISABLED"
     assert "BLOCKED" in coord["deep_research_consumer_status"]
 

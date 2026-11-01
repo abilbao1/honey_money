@@ -173,7 +173,7 @@
     }
   },
   "consolidation_and_deep_coordination": {
-    "mandate": "DEC-20261101-042",
+    "mandate": "DEC-20261101-044",
     "as_of_date": "2026-11-01",
     "active_scoring_policy": "2.1.1",
     "active_scoring_policy_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
@@ -181,17 +181,18 @@
     "H1": "ACCEPTED_AND_CLOSED",
     "H2": "ACCEPTED_AND_CLOSED",
     "H3": "ACCEPTED_AND_CLOSED",
-    "H4": "PARTIALLY_IMPLEMENTED_REOPENED_FOR_DOCUMENTARY_COMPLETION (XBRL + SecurityMaster + SEC Entity Name implemented; SEC submissions/8-K/periodic filing text extraction pending under FAST-INC-03; COMPLETE distress claim suspended)",
-    "H5_to_H9": "BLOCKED_PENDING_H4R_INCIDENT_RESOLUTION",
+    "H4": "REMEDIATED_AND_DOCUMENTARY_COMPLETE_UNDER_H4R",
+    "H5_to_H9": "PRE_H5_GATES_PASSED_H5_AUTHORIZED_H6_TO_H9_BLOCKED",
     "INC_04": "RATIFIED_AND_INTEGRATED_32463ca",
-    "open_fast_incidents": [
+    "open_fast_incidents": [],
+    "routing_status": "DISABLED",
+    "deep_research_consumer_status": "BLOCKED (DEEP_RESEARCH_ROUTING in root authorized_consumers denotes architectural target scope of FAST Company Score v2 only; operational routing and DEEP execution of real companies remain strictly BLOCKED per DEC-20260926-033, DEC-20261030-040..042)",
+    "deep_foundations_status": "DRAFT_0_1_0_PASSIVE_READER_INTEGRATED_COMPANY_EXECUTION_BLOCKED",
+    "closed_fast_incidents": [
       "FAST-INC-01",
       "FAST-INC-02",
       "FAST-INC-03",
       "FAST-INC-04b"
-    ],
-    "routing_status": "DISABLED",
-    "deep_research_consumer_status": "BLOCKED (DEEP_RESEARCH_ROUTING in root authorized_consumers denotes architectural target scope of FAST Company Score v2 only; operational routing and DEEP execution of real companies remain strictly BLOCKED per DEC-20260926-033, DEC-20261030-040..042)",
-    "deep_foundations_status": "DRAFT_0_1_0_PASSIVE_READER_INTEGRATED_COMPANY_EXECUTION_BLOCKED"
+    ]
   }
 }

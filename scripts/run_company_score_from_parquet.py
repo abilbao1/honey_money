@@ -1016,25 +1016,25 @@ def run_company_score_from_parquet(
         {
             "incident_id": "FAST-INC-01",
             "title": "accounting_and_disclosure_integrity is a constant 90.0 labelled DIRECTLY_REPORTED / HIGH confidence",
-            "status": "OPEN",
+            "status": "REMEDIATED_CLOSED_IN_H4R",
             "description": "FastScoringEngineV2 assigns acct_score = 90.0, audit_opinion UNQUALIFIED_CLEAN, icfr EFFECTIVE_CLEAN, going_concern False, material_weakness False, late_filing False to every entity without reading any filing. A ticker-to-auditor dictionary covers 5 tickers and every other entity gets the string 'Independent Registered Public Accounting Firm'. input_provenance is DIRECTLY_REPORTED, confidence HIGH, status IMPLEMENTED_VALID, is_provisional False.",
         },
         {
             "incident_id": "FAST-INC-02",
             "title": "Company-specific logic remains in production scoring and applicability code",
-            "status": "OPEN",
+            "status": "REMEDIATED_CLOSED_IN_H4R",
             "description": "src/engine/scoring/fast_scoring_engine_v2.py was last modified on 2026-09-26 and was not reached by the H2/H4 'no company-specific rules' work. DEC-20261017-034 (D-04) and DEC-20261026-038 prohibit ticker- or CIK-specific production rules. The existing AST guard (scripts/verify_wp_delivery.py) only looks at `if <id_name> == '<LITERAL>'` patterns; scanning scope over this file was not verified.",
         },
         {
             "incident_id": "FAST-INC-03",
             "title": "Distress evidence coverage COMPLETE does not imply documentary evidence was inspected",
-            "status": "OPEN",
+            "status": "REMEDIATED_CLOSED_IN_H4R",
             "description": "In SecDistressEvidenceExtractor, distress_evidence_coverage is COMPLETE whenever the entity's Company Facts JSON was read, PARTIAL only if documentary_signals were supplied without Company Facts, and UNAVAILABLE otherwise. Documentary signal handling (8-K Items 1.03, 2.04, 4.02, going concern, covenant breach, cessation of operations) exists as a consumer of an optional `documentary_signals` argument, but no producer of that argument exists in src/ or scripts/ (only a unit test injects it). DEC-20261026-038 requires that absence of mandatory evidence for the issuer profile is not equivalent to absence of distress, but the mandatory evidence set per profile is not defined in code.",
         },
         {
             "incident_id": "FAST-INC-04b",
             "title": "Remaining missing-as-zero coercions and silent restricted-payload fallback in Stage 1 enrichment",
-            "status": "OPEN",
+            "status": "REMEDIATED_CLOSED_IN_H4R",
             "description": "enrich_candidate applies `or 0` to values whose absence is not equivalent to zero, and main.py falls back to the restricted preliminary payload when the full payload has no entry for a ticker (contractually asserted by tests/unit/test_h2b_full_sec_data_and_revenue_fields.py).",
         },
     ]

@@ -15,7 +15,7 @@ from src.stage1.providers.edgar_provider import EdgarProvider
 from src.stage1.providers.yfinance_provider import YFinanceProvider
 from src.stage1.metrics import calculate_edgar_metrics
 from src.stage1.providers.macro_provider import get_macro_data
-from src.stage1.enrichment import enrich_candidate
+from src.stage1.enrichment import enrich_candidate, build_failed_missing_full_sec_candidate
 from src.stage1.screener import ValuationScreener
 from src.stage1.candidate_loader import CandidateLoader
 from src.stage1.models import StrategyType, Candidate, GateStatus
@@ -204,7 +204,8 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
             data = full_sec_data.get(ticker)
             market_data = bulk_prices.get(ticker, {})
             # Recalculate full metrics
-            r.metrics = calculate_edgar_metrics(ticker, data, market_data, data_cutoff=data_cutoff)
+            if data and (data.get("annual") or data.get("quarterly")):
+                r.metrics = calculate_edgar_metrics(ticker, data, market_data, data_cutoff=data_cutoff)
 
         logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
         passed_tickers = [r.candidate.ticker for r in candidates_passed_quality]
@@ -235,17 +236,25 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
         for res in top_50:
             t = res.candidate.ticker
             cik = res.candidate.cik
-            s_data = full_sec_data.get(t) or sec_data.get(t, {})
-            y_data = yf_enriched_data.get(t, {})
-            
+            s_data = full_sec_data.get(t)
             sub_data = edgar.get_submission_details(cik)
             
-            enriched = enrich_candidate(
-                res, s_data, y_data, macro_data, sub_data,
-                strategy_id=strategy_id,
-                strategy_version=strategy_version,
-                data_cutoff=data_cutoff,
-            )
+            if not s_data or not (s_data.get("annual") or s_data.get("quarterly")):
+                enriched = build_failed_missing_full_sec_candidate(
+                    res,
+                    sub_data=sub_data,
+                    strategy_id=strategy_id,
+                    strategy_version=strategy_version,
+                    data_cutoff=data_cutoff,
+                )
+            else:
+                y_data = yf_enriched_data.get(t, {})
+                enriched = enrich_candidate(
+                    res, s_data, y_data, macro_data, sub_data,
+                    strategy_id=strategy_id,
+                    strategy_version=strategy_version,
+                    data_cutoff=data_cutoff,
+                )
             enriched_candidates.append(enriched)
             
         logger.info("Paso 8: Guardando resultados...")

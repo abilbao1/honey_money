@@ -46,9 +46,11 @@ class EnrichedCandidate:
     operating_income_ttm_status: str = "INSUFFICIENT_DATA"
     operating_income_latest_annual: Optional[float] = None
     operating_income_latest_annual_status: str = "INSUFFICIENT_DATA"
+    revenue_growth_yoy: Optional[float] = None
     
     # --- Quantitative Ranking Columns (Flat) ---
     current_price: Optional[float] = None
+    market_cap: Optional[float] = None
     market_cap_internal: Optional[float] = None
     enterprise_value_internal: Optional[float] = None
     market_cap_reconciliation_status: str = "NOT_POINT_IN_TIME_VERIFIED"
@@ -96,6 +98,7 @@ class EnrichedCandidate:
     validation_error_count: int = 0
     validation_warning_count: int = 0
     is_valid_for_analysis: bool = True
+    enrichment_status: Optional[str] = None
     stage1_enrichment_status: str = "SUCCESS"
 
 
@@ -347,6 +350,13 @@ def enrich_candidate(
     rev_T1 = ttm_offset('revenue', 1)
     rev_T3 = ttm_offset('revenue', 3)
     rev_T5 = ttm_offset('revenue', 5)
+
+    if rev_T0 is not None and rev_T1 is not None and rev_T1 > 0:
+        e.revenue_growth_yoy = (rev_T0 / rev_T1) - 1.0
+    elif getattr(m, "revenue_growth_ttm_yoy", None) is not None:
+        e.revenue_growth_yoy = m.revenue_growth_ttm_yoy
+    else:
+        e.revenue_growth_yoy = None
     
     fcf_T0 = m.ttm_fcf
 
@@ -389,20 +399,28 @@ def enrich_candidate(
     e.fcf_margin = m.fcf_margin
     e.roic = m.roic
     
-    cash = m.cash_and_equivalents or 0
-    debt = m.total_financial_debt or 0
-    net_debt = debt - cash
-    e.net_debt_to_fcf = safe_div(net_debt, fcf_T0) if (net_debt > 0 and fcf_T0 and fcf_T0 > 0) else None
+    cash = getattr(m, 'cash_and_equivalents', None)
+    debt_assumed_zero = getattr(m, 'debt_assumed_zero', False)
+    raw_debt = getattr(m, 'total_financial_debt', None)
+    if debt_assumed_zero:
+        debt = None
+    else:
+        debt = raw_debt
+
+    net_debt = (debt - cash) if (debt is not None and cash is not None) else None
+    e.net_debt_to_fcf = safe_div(net_debt, fcf_T0) if (net_debt is not None and net_debt > 0 and fcf_T0 is not None and fcf_T0 > 0) else None
     
     # Rename runway
     
     fcf_runway_cfo, _, _ = calculate_strict_ttm(get_q('operating_cash_flow'), is_average=True)
     fcf_runway_capex, _, _ = calculate_strict_ttm(get_q('capex'), is_average=True)
-    fcf_runway = fcf_runway_cfo - abs(fcf_runway_capex) if fcf_runway_cfo and fcf_runway_capex else None
+    fcf_runway = (fcf_runway_cfo - abs(fcf_runway_capex)) if (fcf_runway_cfo is not None and fcf_runway_capex is not None) else None
 
-    if fcf_runway and fcf_runway < 0:
-        monthly_burn = abs(fcf_runway) / 12
-        e.cash_runway_months_average_negative_quarters = cash / monthly_burn if monthly_burn > 0 else None
+    if fcf_runway is not None and fcf_runway < 0:
+        monthly_burn = abs(fcf_runway) / 12.0
+        e.cash_runway_months_average_negative_quarters = (cash / monthly_burn) if (cash is not None and monthly_burn > 0) else None
+    else:
+        e.cash_runway_months_average_negative_quarters = None
         
     # Missing SBC stays missing (None); only an explicitly reported zero yields 0.0.
     sbc = calculate_strict_ttm(get_q('stock_based_compensation'))[0]
@@ -413,8 +431,12 @@ def enrich_candidate(
     info = yf_data.get('info', {})
     
     # Prefer point-in-time price and market cap from screening metrics
-    e.current_price = getattr(m, 'price', None) or fast_info.get('lastPrice') or info.get('currentPrice')
-    shares_out = m.shares_outstanding_point_in_time or shares_T0 or 0
+    m_price = getattr(m, 'price', None)
+    fi_price = fast_info.get('lastPrice')
+    in_price = info.get('currentPrice')
+    e.current_price = m_price if (m_price is not None and m_price > 0) else (fi_price if (fi_price is not None and fi_price > 0) else in_price)
+    pit_sh = getattr(m, 'shares_outstanding_point_in_time', None)
+    shares_out = pit_sh if (pit_sh is not None and pit_sh > 0) else (shares_T0 if (shares_T0 is not None and shares_T0 > 0) else None)
     e.market_cap = getattr(m, 'market_cap', None) or getattr(res.candidate, 'market_cap', None)
 
     # Determine capitalization and multi-class structure
@@ -441,10 +463,10 @@ def enrich_candidate(
         m_classes = getattr(m, "classes_included", None) or yf_data.get("classes_included") or [res.candidate.ticker]
         m_shares = getattr(m, "class_shares", None) or yf_data.get("class_shares") or {}
         m_prices = getattr(m, "class_prices", None) or yf_data.get("class_prices") or {}
-        m_total_shares = getattr(m, "issuer_total_shares", None) or (shares_out if shares_out > 0 else None)
+        m_total_shares = getattr(m, "issuer_total_shares", None) or (shares_out if (shares_out is not None and shares_out > 0) else None)
         m_issuer_cap = getattr(m, "issuer_market_cap", None)
 
-        if m_status == "NOT_POINT_IN_TIME_VERIFIED" and e.current_price and shares_out:
+        if m_status == "NOT_POINT_IN_TIME_VERIFIED" and e.current_price is not None and e.current_price > 0 and shares_out is not None and shares_out > 0:
             m_status = "RECONCILED_SINGLE_CLASS"
             m_issuer_cap = float(e.current_price) * float(shares_out)
 
@@ -470,22 +492,22 @@ def enrich_candidate(
         e.enterprise_value_internal = None
     elif e.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM":
         e.market_cap_internal = e.issuer_market_cap
-        e.enterprise_value_internal = e.market_cap_internal + debt - cash if e.market_cap_internal is not None else None
-        if e.market_cap_internal:
+        e.enterprise_value_internal = (e.market_cap_internal + net_debt) if (e.market_cap_internal is not None and net_debt is not None) else None
+        if e.market_cap_internal is not None and e.market_cap_internal > 0:
             e.trailing_pe_sec = safe_div(e.market_cap_internal, m.ttm_net_income)
             e.price_to_fcf_sec = safe_div(e.market_cap_internal, fcf_T0)
             e.fcf_yield_sec = safe_div(fcf_T0, e.market_cap_internal)
-            e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0) if e.enterprise_value_internal else None
-            e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm) if e.enterprise_value_internal else None
+            e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0) if e.enterprise_value_internal is not None else None
+            e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm) if e.enterprise_value_internal is not None else None
     else:
-        if e.current_price and shares_out:
-            e.market_cap_internal = e.issuer_market_cap or (e.current_price * shares_out)
-            e.enterprise_value_internal = e.market_cap_internal + debt - cash
+        if e.current_price is not None and e.current_price > 0 and shares_out is not None and shares_out > 0:
+            e.market_cap_internal = e.issuer_market_cap if e.issuer_market_cap is not None else (e.current_price * shares_out)
+            e.enterprise_value_internal = (e.market_cap_internal + net_debt) if (e.market_cap_internal is not None and net_debt is not None) else None
             e.trailing_pe_sec = safe_div(e.market_cap_internal, m.ttm_net_income)
             e.price_to_fcf_sec = safe_div(e.market_cap_internal, fcf_T0)
             e.fcf_yield_sec = safe_div(fcf_T0, e.market_cap_internal)
-            e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0)
-            e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm)
+            e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0) if e.enterprise_value_internal is not None else None
+            e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm) if e.enterprise_value_internal is not None else None
         
     e.yf_forward_pe = info.get('forwardPE')
     
@@ -525,15 +547,20 @@ def enrich_candidate(
         gp = ttm_offset('gross_profit', i)
         oi = ttm_offset('operating_income', i)
         fc = fcf_offset(i)
-        if r and r > 0:
-            m_gm.append(gp/r if gp else None)
-            m_om.append(oi/r if oi else None)
-            m_fm.append(fc/r if fc else None)
+        if r is not None and r > 0:
+            m_gm.append(gp / r if gp is not None else None)
+            m_om.append(oi / r if oi is not None else None)
+            m_fm.append(fc / r if fc is not None else None)
             
     # Capital allocation
-    divs = abs(calculate_strict_ttm(get_q('dividends_paid'))[0] or 0)
-    buybacks = abs(calculate_strict_ttm(get_q('share_repurchases'))[0] or 0)
-    acq = abs(calculate_strict_ttm(get_q('acquisitions_net_of_cash'))[0] or 0)
+    raw_divs = calculate_strict_ttm(get_q('dividends_paid'))[0]
+    divs = abs(raw_divs) if raw_divs is not None else None
+
+    raw_buybacks = calculate_strict_ttm(get_q('share_repurchases'))[0]
+    buybacks = abs(raw_buybacks) if raw_buybacks is not None else None
+
+    raw_acq = calculate_strict_ttm(get_q('acquisitions_net_of_cash'))[0]
+    acq = abs(raw_acq) if raw_acq is not None else None
     
     # Trajectory
     def get_traj(v0, v3):
@@ -550,7 +577,8 @@ def enrich_candidate(
     shock = None
     if e.enterprise_value_internal and rev_T0 and m.fcf_margin and m.fcf_margin > 0 and m.wacc:
         implied_cagr = solve_reverse_dcf(e.enterprise_value_internal, rev_T0, m.fcf_margin, m.wacc)
-        shock = calculate_downside_shock(implied_cagr, rev_T0, m.fcf_margin, m.wacc, e.enterprise_value_internal, net_debt, shares_out)
+        if net_debt is not None and shares_out is not None and shares_out > 0:
+            shock = calculate_downside_shock(implied_cagr, rev_T0, m.fcf_margin, m.wacc, e.enterprise_value_internal, net_debt, shares_out)
         
     implied_status = "CALCULATED" if implied_cagr is not None else "UNKNOWN"
 
@@ -639,14 +667,26 @@ def enrich_candidate(
             }
         },
         "financial_resilience": {
+            "cash_and_equivalents": cash,
+            "total_financial_debt": debt,
+            "debt_status": "REPORTED" if debt is not None else ("ASSUMED_ZERO_UNVERIFIED" if debt_assumed_zero else "MISSING"),
             "net_debt": net_debt,
-            "cash_to_debt": safe_div(cash, debt) if debt > 0 else ("DEBT_FREE" if debt == 0 else None),
+            "cash_to_debt": (
+                safe_div(cash, debt) if (debt is not None and debt > 0)
+                else ("CERTIFIED_DEBT_FREE" if (debt is not None and debt == 0.0) else None)
+            ),
             "cash_runway_months": e.cash_runway_months_average_negative_quarters
         },
         "capital_allocation": {
-            "buybacks_to_fcf": safe_div(buybacks, fcf_T0) if fcf_T0 and fcf_T0 > 0 else "NOT_MEANINGFUL",
-            "dividends_to_fcf": safe_div(divs, fcf_T0) if fcf_T0 and fcf_T0 > 0 else "NOT_MEANINGFUL",
-            "acquisition_intensity": safe_div(acq, fcf_T0) if fcf_T0 and fcf_T0 > 0 else "NOT_MEANINGFUL"
+            "dividends_paid": divs,
+            "dividends_status": "REPORTED" if divs is not None else "MISSING",
+            "dividends_to_fcf": safe_div(divs, fcf_T0) if (divs is not None and fcf_T0 is not None and fcf_T0 > 0) else None,
+            "share_repurchases": buybacks,
+            "buybacks_status": "REPORTED" if buybacks is not None else "MISSING",
+            "buybacks_to_fcf": safe_div(buybacks, fcf_T0) if (buybacks is not None and fcf_T0 is not None and fcf_T0 > 0) else None,
+            "acquisitions_net_of_cash": acq,
+            "acquisitions_status": "REPORTED" if acq is not None else "MISSING",
+            "acquisition_intensity": safe_div(acq, fcf_T0) if (acq is not None and fcf_T0 is not None and fcf_T0 > 0) else None,
         },
         "market_reconciliation": {
             "yf_market_cap": yf_status(fast_info.get('marketCap')),
@@ -706,13 +746,83 @@ def enrich_candidate(
     e.validation_warning_count = sum(1 for iss in issues if iss["severity"] == "WARNING")
     e.is_valid_for_analysis = (e.validation_error_count == 0)
     e.stage1_enrichment_status = "SUCCESS" if e.is_valid_for_analysis else "FAILED"
+    e.enrichment_status = "VALID" if e.is_valid_for_analysis else "FAILED"
     if isinstance(e.quantitative_baseline, dict) and "metadata" in e.quantitative_baseline:
         e.quantitative_baseline["metadata"]["stage1_enrichment_status"] = e.stage1_enrichment_status
+        e.quantitative_baseline["metadata"]["enrichment_status"] = e.enrichment_status
     
     warning_msgs = " | ".join(f"{iss['rule_id']}: {iss['message']}" for iss in issues if iss["severity"] in ("WARNING", "ERROR"))
     if warning_msgs:
         e.data_warnings = warning_msgs
         
+    return e
+
+
+def build_failed_missing_full_sec_candidate(
+    res: ScreeningResult,
+    sub_data: Optional[Dict[str, Any]] = None,
+    strategy_id: str = "",
+    strategy_version: str = "",
+    data_cutoff: str = "",
+) -> EnrichedCandidate:
+    """Constructs an explicitly failed EnrichedCandidate when full SEC Edgar payload is missing.
+
+    Preserves candidate row so downstream PreliminaryParquetToFastInputAdapter maps it to
+    BLOCKED_INPUT_FAILED with 100% population conservation and zero silent restricted-payload fallback.
+    """
+    sub_data = sub_data or {}
+    cand = res.candidate
+    e = EnrichedCandidate(
+        ticker=cand.ticker,
+        company_name=cand.company_name,
+        cik=cand.cik,
+        strategy_id=strategy_id,
+        strategy_version=strategy_version,
+        data_cutoff=data_cutoff,
+        sector=getattr(cand, "sector", "") or sub_data.get("sic_description", ""),
+        industry=getattr(cand, "industry", ""),
+        exchange=getattr(cand, "exchange", "") or sub_data.get("primary_exchange", ""),
+        quality_score=getattr(res, "quality_score", 0.0),
+        valuation_score=getattr(res, "valuation_score", 0.0),
+        reasons_failed="FAILED_MISSING_FULL_SEC_PAYLOAD",
+        data_warnings="FAILED_MISSING_FULL_SEC_PAYLOAD: Full SEC facts payload missing or empty for survivor; restricted payload fallback prohibited under FAST-INC-04b.",
+        sic=getattr(cand, "sic_code", None) or getattr(cand, "sic", None) or sub_data.get("sic"),
+        sic_description=getattr(cand, "sic_description", None) or sub_data.get("sic_description"),
+        primary_exchange=getattr(cand, "primary_exchange", None) or getattr(cand, "exchange", None) or sub_data.get("primary_exchange"),
+        entity_type=getattr(cand, "entity_type", None) or sub_data.get("entity_type"),
+        current_price=getattr(cand, "price", None),
+        market_cap=getattr(cand, "market_cap", None),
+        market_cap_internal=None,
+        enterprise_value_internal=None,
+        market_cap_reconciliation_status="MISSING_FULL_SEC_DATA",
+        revenue_ttm=None,
+        revenue_ttm_status="INSUFFICIENT_DATA",
+        revenue_latest_annual=None,
+        revenue_latest_annual_status="INSUFFICIENT_DATA",
+        operating_income_ttm=None,
+        operating_income_ttm_status="INSUFFICIENT_DATA",
+        operating_income_latest_annual=None,
+        operating_income_latest_annual_status="INSUFFICIENT_DATA",
+        revenue_growth_yoy=None,
+        validation_error_count=1,
+        validation_warning_count=0,
+        is_valid_for_analysis=False,
+        stage1_enrichment_status="FAILED_MISSING_FULL_SEC_PAYLOAD",
+        enrichment_status="FAILED_MISSING_FULL_SEC_PAYLOAD",
+        validation_issues=[{
+            "rule_id": "RULE_SEC_FULL_PAYLOAD",
+            "severity": "ERROR",
+            "message": "Full SEC Edgar facts missing or empty for survivor candidate; restricted fallback prohibited."
+        }],
+        quantitative_baseline={
+            "metadata": {
+                "stage1_enrichment_status": "FAILED_MISSING_FULL_SEC_PAYLOAD",
+                "enrichment_status": "FAILED_MISSING_FULL_SEC_PAYLOAD",
+                "data_cutoff": data_cutoff,
+                "reasons_failed": "FAILED_MISSING_FULL_SEC_PAYLOAD"
+            }
+        }
+    )
     return e
 
 def get_cost_of_debt(interest_coverage_ratio: float, risk_free_rate: float = 0.042) -> float:

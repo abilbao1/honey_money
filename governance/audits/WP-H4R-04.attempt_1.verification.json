@@ -1,0 +1,33 @@
+{
+  "verification_version": "1.0.0",
+  "work_package_id": "WP-H4R-04",
+  "attempt": 1,
+  "passed": true,
+  "errors": [],
+  "head_commit_sha": "cd7b7edd0225ca4e5693bf7db9d4a5239629a47a",
+  "baseline_commit_sha": "cd7b7edd0225ca4e5693bf7db9d4a5239629a47a",
+  "touched_files_count": 11,
+  "touched_files": [
+    "governance/current_state.json",
+    "governance/fast_inc04b_missing_as_zero_resolution.json",
+    "governance/h4r_global_reconciliation_and_pre_h5_gate.json",
+    "scripts/run_company_score_from_parquet.py",
+    "scripts/run_stage1_pipeline.py",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "src/stage1/enrichment.py",
+    "src/stage1/main.py",
+    "tests/unit/test_fast_inc04b_missing_not_zero_remaining_fields.py",
+    "tests/unit/test_h2b_full_sec_data_and_revenue_fields.py",
+    "tests/unit/test_h4r_technical_hygiene_and_output_contract.py"
+  ],
+  "verified_protected_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+    "data/sec_edgar/distress_evidence_snapshot.json": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9"
+  },
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 52%]\n................................................................         [100%]\n136 passed in 40.47s",
+  "verified_at_utc": "2026-11-01T19:51:59.399580+00:00"
+}

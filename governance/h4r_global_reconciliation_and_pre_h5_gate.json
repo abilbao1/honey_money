@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_id": "H4R_GLOBAL_RECONCILIATION_AND_PRE_H5_GATE",
+  "hito_id": "H4R",
+  "mandate": "DEC-20261101-044",
+  "generated_at_utc": "2026-11-01T19:46:12.927419+00:00",
+  "status": "RATIFIED",
+  "global_verdict": "PRE_H5_GATES_PASSED_H5_AUTHORIZED_H6_TO_H9_BLOCKED",
+  "variance_reconciliation": {
+    "total_deltas_evaluated": 4,
+    "explained_deltas_count": 4,
+    "unexplained_deltas_count": 0,
+    "explained_variance_ratio": 1.0,
+    "zero_unexplained_drift": true
+  },
+  "work_packages_summary": [
+    {
+      "work_package_id": "WP-H4R-01",
+      "incident_id": "FAST-INC-02",
+      "title": "Company-specific logic remains in production scoring and applicability code",
+      "status": "REMEDIATED_CLOSED_IN_H4R",
+      "commit_sha": "672e817921a97e6e584f74d081be8e9323ff7f77",
+      "summary": "Eliminated MNST split CAGR override, MCFT cyclical inventory liquidation guard, hardcoded auditor dictionary, bank ticker literals, and DK-BUTTERFLY liquidation entity override across scoring, gate, and distress modules."
+    },
+    {
+      "work_package_id": "WP-H4R-02",
+      "incident_id": "FAST-INC-03",
+      "title": "Distress evidence coverage COMPLETE does not imply documentary evidence was inspected",
+      "status": "REMEDIATED_CLOSED_IN_H4R",
+      "commit_sha": "f63a56cf993c1269550ea6fbcfb668d276b19a16",
+      "summary": "Enacted closed per-profile mandatory documentary distress evidence rules across 6 filing profiles, handled foreign private issuers via unratified 6-K equivalence mapping to BLOCKED_INPUT_FAILED, and sealed v2 snapshot."
+    },
+    {
+      "work_package_id": "WP-H4R-03",
+      "incident_id": "FAST-INC-01",
+      "title": "accounting_and_disclosure_integrity is a constant 90.0 labelled DIRECTLY_REPORTED / HIGH confidence",
+      "status": "REMEDIATED_CLOSED_IN_H4R",
+      "commit_sha": "cd7b7edd0225ca4e5693bf7db9d4a5239629a47a",
+      "summary": "Replaced constant 90.0 score with real SEC Edgar documentary extraction from Item 8, 9A, 4.02, and 8-K filings with closed evidence scores, failing uninspected or incomplete evidence closed to INSUFFICIENT_DATA."
+    },
+    {
+      "work_package_id": "WP-H4R-04",
+      "incident_id": "FAST-INC-04b",
+      "title": "Remaining missing-as-zero coercions and silent restricted-payload fallback in Stage 1 enrichment",
+      "status": "REMEDIATED_CLOSED_IN_H4R",
+      "commit_sha": "PENDING_WP_H4R_04_AUDITOR_COMMIT",
+      "summary": "Eliminated missing-as-zero coercions for cash, debt, shares, dividends, buybacks, and acquisitions. Removed silent restricted payload fallback in main.py and scripts/run_stage1_pipeline.py. Populated revenue_growth_yoy deterministically. Eliminated capex/debt/cash coercions in scoring engine v2."
+    }
+  ],
+  "incident_closure_registry": {
+    "open_fast_incidents": [],
+    "closed_fast_incidents": [
+      "FAST-INC-01",
+      "FAST-INC-02",
+      "FAST-INC-03",
+      "FAST-INC-04b"
+    ]
+  },
+  "project_phase_gates": {
+    "H1_monorepo_isolation": "ACCEPTED_AND_CLOSED",
+    "H2_preliminary_pipeline_remediation": "ACCEPTED_AND_CLOSED",
+    "H3_multiagent_infrastructure": "ACCEPTED_AND_CLOSED",
+    "H4_fast_scoring_and_gate_remediation": "REMEDIATED_AND_DOCUMENTARY_COMPLETE_UNDER_H4R",
+    "H5_deep_research_integration": "AUTHORIZED",
+    "H6_to_H9_downstream_phases": "STRICTLY_BLOCKED"
+  },
+  "technical_hygiene_and_invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true,
+    "forbid_missing_as_zero": true
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "resolution_id": "FAST-INC-04b",
+  "work_package_id": "WP-H4R-04",
+  "mandate": "DEC-20261101-044",
+  "generated_at_utc": "2026-11-01T19:45:50.196050+00:00",
+  "status": "RESOLVED",
+  "summary": "Elimination of remaining missing-as-zero coercions, removal of silent restricted-payload fallback, deterministic population of revenue_growth_yoy, and strict null!=0 preservation across Stage 1 enrichment and FAST scoring engine v2.",
+  "affected_modules": [
+    "src/stage1/enrichment.py",
+    "src/stage1/main.py",
+    "scripts/run_stage1_pipeline.py",
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "scripts/run_company_score_from_parquet.py",
+    "governance/current_state.json"
+  ],
+  "remediated_defects": [
+    {
+      "defect_id": "DEFECT-ENRICH-001",
+      "module": "src/stage1/enrichment.py",
+      "field": "cash_and_equivalents and total_financial_debt",
+      "mechanism_before": "Applied `m.cash_and_equivalents or 0` and `m.total_financial_debt or 0`, falsely computing net_debt and cash_to_debt from unverified zeros.",
+      "mechanism_after": "Absent cash or debt remains None. Unverified debt_assumed_zero=True maps to None with debt_status='ASSUMED_ZERO_UNVERIFIED'. Only explicit 0.0 with debt_assumed_zero=False yields debt=0.0 and CERTIFIED_DEBT_FREE.",
+      "verification_status": "VERIFIED_TEST_PASSED"
+    },
+    {
+      "defect_id": "DEFECT-ENRICH-002",
+      "module": "src/stage1/enrichment.py",
+      "field": "shares_out",
+      "mechanism_before": "Applied `m.shares_outstanding_point_in_time or shares_T0 or 0`, producing zero when absent.",
+      "mechanism_after": "Missing shares remain None, preventing false zero shares or invalid capitalization calculations.",
+      "verification_status": "VERIFIED_TEST_PASSED"
+    },
+    {
+      "defect_id": "DEFECT-ENRICH-003",
+      "module": "src/stage1/enrichment.py",
+      "field": "dividends_paid, share_repurchases, acquisitions_net_of_cash",
+      "mechanism_before": "Applied `abs(... or 0)`, converting absence of capital allocation concepts into false 0.0.",
+      "mechanism_after": "Absence yields None with explicit status 'MISSING' in quantitative_baseline['capital_allocation'], and allocation ratios yield None. Explicit reported zero yields 0.0 with status 'REPORTED'.",
+      "verification_status": "VERIFIED_TEST_PASSED"
+    },
+    {
+      "defect_id": "DEFECT-ENRICH-004",
+      "module": "src/stage1/enrichment.py",
+      "field": "revenue_growth_yoy",
+      "mechanism_before": "Column declared in ENRICHED_CANDIDATE_SCHEMA but never populated in EnrichedCandidate dataclass or enrich_candidate.",
+      "mechanism_after": "Declared in EnrichedCandidate and deterministically populated as (rev_T0 / rev_T1) - 1.0 when rev_T1 > 0, else m.revenue_growth_ttm_yoy, else None. 100% compliant with PyArrow float64 (0 pa.null()).",
+      "verification_status": "VERIFIED_TEST_PASSED"
+    },
+    {
+      "defect_id": "DEFECT-ENRICH-005",
+      "module": "src/stage1/main.py and scripts/run_stage1_pipeline.py",
+      "field": "full_sec_data payload fallback",
+      "mechanism_before": "Used `s_data = full_sec_data.get(t) or sec_data.get(t, {})`, silently falling back to preliminary restricted payload missing SBC and other full concepts.",
+      "mechanism_after": "Removed silent fallback. If full_sec_data is missing or empty for a survivor, candidate fails closed via build_failed_missing_full_sec_candidate (stage1_enrichment_status='FAILED_MISSING_FULL_SEC_PAYLOAD', enrichment_status='FAILED_MISSING_FULL_SEC_PAYLOAD'), preserving row for 100% population conservation and mapping to BLOCKED_INPUT_FAILED in adapter.",
+      "verification_status": "VERIFIED_TEST_PASSED"
+    },
+    {
+      "defect_id": "DEFECT-ENRICH-006",
+      "module": "src/engine/scoring/fast_scoring_engine_v2.py",
+      "field": "capex, debt, cash coercions and CFO truthiness",
+      "mechanism_before": "Applied `or 0.0` to missing capex in cash_conversion_of_growth and debt/cash in balance_sheet_stress, plus truthiness `or` failing when CFO was exactly 0.0.",
+      "mechanism_after": "Explicit `is None` checks for CFO. Missing capex yields None for diagnostic incremental FCF conversion. Missing debt/cash yields None net debt. Zero observable stress periods yields ComponentStatusEnum.INSUFFICIENT_DATA and None score.",
+      "verification_status": "VERIFIED_TEST_PASSED"
+    }
+  ],
+  "test_evidence": {
+    "unit_test_suite": "tests/unit/test_fast_inc04b_missing_not_zero_remaining_fields.py",
+    "tests_passed": 6,
+    "governance_regression_suites": [
+      "tests/unit/test_h2b_full_sec_data_and_revenue_fields.py",
+      "tests/unit/test_inc04_sbc_missing_not_zero.py",
+      "tests/unit/test_h2d_multiclass_capitalization.py",
+      "tests/unit/test_h2e_input_validity_and_reconciliation.py",
+      "tests/unit/test_h4r_technical_hygiene_and_output_contract.py",
+      "tests/governance/test_preliminary_pipeline_contracts.py",
+      "tests/governance/test_fast_coverage_recovery_contracts.py",
+      "tests/governance/test_fast_special_semantics_and_applicability_gates.py"
+    ],
+    "zero_unexplained_drift": true
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4R-04",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "cd7b7edd0225ca4e5693bf7db9d4a5239629a47a",
+  "receipt_sha256": "8891e14bf145ef15527ec0407984c3788762b4d7f7020593d084ed4872e36b75",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "In src/stage1/enrichment.py, silent missing-as-zero coercions (`or 0`) are eliminated for cash_and_equivalents, total_financial_debt, shares_out, dividends_paid, share_repurchases, and acquisitions_net_of_cash: absence (and unverified debt_assumed_zero=True) yields None with explicit status fields in quantitative_baseline, never 0.0 or CERTIFIED_DEBT_FREE; an explicitly reported 0.0 (with debt_assumed_zero=False for debt) stays 0.0 and is distinguishable from absence.",
+      "status": "PASSED",
+      "evidence": "All `or 0` coercions removed. Absence yields None with explicit status fields ('MISSING' or 'ASSUMED_ZERO_UNVERIFIED'). Explicit 0.0 is cleanly distinguished from absence and preserves 0.0 and CERTIFIED_DEBT_FREE."
+    },
+    {
+      "criterion": "EnrichedCandidate declares and deterministically populates revenue_growth_yoy (float64 in ENRICHED_CANDIDATE_SCHEMA, zero pa.null()) from TTM YoY revenue ((rev_T0 / rev_T1) - 1.0 when rev_T1 > 0, else m.revenue_growth_ttm_yoy, else None).",
+      "status": "PASSED",
+      "evidence": "revenue_growth_yoy declared in EnrichedCandidate and populated deterministically; Parquet schema verified as pa.float64() with zero pa.null() columns."
+    },
+    {
+      "criterion": "In src/stage1/main.py and scripts/run_stage1_pipeline.py, the silent fallback `full_sec_data.get(t) or sec_data.get(t, {})` is eliminated: if full_sec_data is missing or empty for a selected survivor, enrichment fails closed explicitly via build_failed_missing_full_sec_candidate (is_valid_for_analysis=False, stage1_enrichment_status='FAILED_MISSING_FULL_SEC_PAYLOAD', enrichment_status='FAILED_MISSING_FULL_SEC_PAYLOAD'), preserving the candidate row so downstream PreliminaryParquetToFastInputAdapter maps it to BLOCKED_INPUT_FAILED with 100% population conservation.",
+      "status": "PASSED",
+      "evidence": "Silent fallback removed completely from src/stage1/main.py and scripts/run_stage1_pipeline.py. Missing full SEC payload produces an explicit failed EnrichedCandidate row preserving population conservation and mapping to BLOCKED_INPUT_FAILED downstream."
+    },
+    {
+      "criterion": "In src/engine/scoring/fast_scoring_engine_v2.py, silent `or 0.0` coercions on missing capex in cash_conversion_of_growth (diagnostic inc_fcf_val) and missing debt/cash in balance_sheet_stress (plus truthiness `or` on 0.0 CFO) are eliminated; complete-data productive scores remain bit-identical.",
+      "status": "PASSED",
+      "evidence": "Explicit `is None` checks implemented for CFO. Missing capex yields None for incremental FCF conversion. Missing debt or cash yields None for balance sheet stress net debt, and zero observable stress periods yields ComponentStatusEnum.INSUFFICIENT_DATA."
+    },
+    {
+      "criterion": "scripts/run_company_score_from_parquet.py updates known_limitations statuses to REMEDIATED_CLOSED_IN_H4R (retaining exact incident_id and title parity), governance/current_state.json records open_fast_incidents=[] and H4R remediation closure, and governance/fast_inc04b_missing_as_zero_resolution.json + governance/h4r_global_reconciliation_and_pre_h5_gate.json reconcile 100% of H4R deltas across WP-H4R-01..04 with zero unexplained drift.",
+      "status": "PASSED",
+      "evidence": "All 4 incidents in known_limitations set to REMEDIATED_CLOSED_IN_H4R with exact title parity. governance/current_state.json records open_fast_incidents=[]. Resolution and global reconciliation artifacts explain 100% of H4R deltas with zero unexplained drift."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-01T19:55:00.000000+00:00"
+}

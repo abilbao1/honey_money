@@ -238,7 +238,9 @@ class FastScoringEngineV2:
 
         for i, p in enumerate(sorted_periods):
             fy = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else (p.get("fiscal_year") if isinstance(p, dict) else None)
-            cfo_val = _get_metric_val(p, "operating_cash_flow") or _get_metric_val(p, "cfo")
+            cfo_val = _get_metric_val(p, "operating_cash_flow")
+            if cfo_val is None:
+                cfo_val = _get_metric_val(p, "cfo")
             oi_val = _get_metric_val(p, "operating_income")
             rev_p = _get_metric_val(p, "revenue")
 
@@ -744,10 +746,14 @@ class FastScoringEngineV2:
             p_end = periods[-1]
             rev_start = _get_metric_val(p_start, "revenue")
             rev_end = _get_metric_val(p_end, "revenue")
-            cfo_start = _get_metric_val(p_start, "operating_cash_flow") or _get_metric_val(p_start, "cfo")
-            cfo_end = _get_metric_val(p_end, "operating_cash_flow") or _get_metric_val(p_end, "cfo")
-            capex_start = _get_metric_val(p_start, "capex") or 0.0
-            capex_end = _get_metric_val(p_end, "capex") or 0.0
+            cfo_start = _get_metric_val(p_start, "operating_cash_flow")
+            if cfo_start is None:
+                cfo_start = _get_metric_val(p_start, "cfo")
+            cfo_end = _get_metric_val(p_end, "operating_cash_flow")
+            if cfo_end is None:
+                cfo_end = _get_metric_val(p_end, "cfo")
+            capex_start = _get_metric_val(p_start, "capex")
+            capex_end = _get_metric_val(p_end, "capex")
             oi_start = _get_metric_val(p_start, "operating_income")
             oi_end = _get_metric_val(p_end, "operating_income")
             d_opinc = (oi_end - oi_start) if (oi_start is not None and oi_end is not None) else None
@@ -755,9 +761,14 @@ class FastScoringEngineV2:
             if rev_start is not None and rev_end is not None and cfo_start is not None and cfo_end is not None:
                 d_rev = rev_end - rev_start
                 d_cfo = cfo_end - cfo_start
-                fcf_start = cfo_start - capex_start
-                fcf_end = cfo_end - capex_end
-                d_fcf = fcf_end - fcf_start
+                if capex_start is not None and capex_end is not None:
+                    fcf_start = cfo_start - capex_start
+                    fcf_end = cfo_end - capex_end
+                    d_fcf = fcf_end - fcf_start
+                else:
+                    fcf_start = None
+                    fcf_end = None
+                    d_fcf = None
 
                 # 6-component working capital cash inflow calculation
                 def _get_wc_components(p):
@@ -796,7 +807,7 @@ class FastScoringEngineV2:
                     ccg_block_reasons.append(f"GUARD_1_IMMATERIAL_DENOMINATOR: UNRELIABLE_GROWTH_DENOMINATOR: |delta_revenue| ({abs(d_rev):,.0f}) < $10M or |delta_revenue|/base < 0.05 or |delta_opinc| < $5M.")
                 else:
                     raw_ratio = d_cfo / d_rev
-                    raw_fcf_ratio = d_fcf / d_rev
+                    raw_fcf_ratio = (d_fcf / d_rev) if (d_fcf is not None and d_rev != 0) else None
                     if raw_ratio < -5.0 or raw_ratio > 10.0:
                         ccg_blocked = True
                         ccg_block_reasons.append(f"GUARD_3_EXTREME_OUTLIER: Incremental cash conversion ratio ({raw_ratio:.4f}) outside bounds [-5.0, 10.0].")
@@ -1330,41 +1341,79 @@ class FastScoringEngineV2:
 
         stress_events = 0
         stress_details = []
+        observable_stress_periods = 0
         for p in periods:
             fy_p = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else (p.get("fiscal_year") if isinstance(p, dict) else None)
             oi_p = _get_metric_val(p, "operating_income")
-            cfo_p = _get_metric_val(p, "operating_cash_flow") or _get_metric_val(p, "cfo")
-            debt_p = (_get_metric_val(p, "long_term_debt") or 0.0) + (_get_metric_val(p, "short_term_debt") or 0.0)
-            cash_p = _get_metric_val(p, "cash") or 0.0
-            net_debt_p = debt_p - cash_p
+            cfo_p = _get_metric_val(p, "operating_cash_flow")
+            if cfo_p is None:
+                cfo_p = _get_metric_val(p, "cfo")
 
-            if cfo_p is not None and cfo_p < 0:
-                stress_events += 1
-                stress_details.append(f"FY{fy_p}: Negative operating cash flow ({cfo_p:,.0f})")
-            if oi_p is not None and oi_p > 0 and net_debt_p > 0 and (net_debt_p / oi_p) > 4.0:
-                stress_events += 1
-                stress_details.append(f"FY{fy_p}: Elevated leverage (Net Debt / OI = {net_debt_p/oi_p:.2f}x > 4.0x)")
-            elif oi_p is not None and oi_p <= 0 and net_debt_p > 0:
-                stress_events += 1
-                stress_details.append(f"FY{fy_p}: Operating loss with net debt ({net_debt_p:,.0f})")
+            tot_d_p = _get_metric_val(p, "total_financial_debt")
+            lt_d_p = _get_metric_val(p, "long_term_debt")
+            st_d_p = _get_metric_val(p, "short_term_debt")
+            if tot_d_p is not None:
+                debt_p = tot_d_p
+            elif lt_d_p is not None or st_d_p is not None:
+                debt_p = (lt_d_p or 0.0) + (st_d_p or 0.0)
+            else:
+                debt_p = None
 
-        if stress_events == 0:
-            v4_score = 100.0
-        elif stress_events == 1:
-            v4_score = 75.0
-        elif stress_events == 2:
-            v4_score = 50.0
+            cash_p = _get_metric_val(p, "cash_and_equivalents")
+            if cash_p is None:
+                cash_p = _get_metric_val(p, "cash")
+
+            net_debt_p = (debt_p - cash_p) if (debt_p is not None and cash_p is not None) else None
+
+            period_observed = False
+            if cfo_p is not None:
+                period_observed = True
+                if cfo_p < 0:
+                    stress_events += 1
+                    stress_details.append(f"FY{fy_p}: Negative operating cash flow ({cfo_p:,.0f})")
+
+            if oi_p is not None and net_debt_p is not None:
+                period_observed = True
+                if oi_p > 0 and net_debt_p > 0 and (net_debt_p / oi_p) > 4.0:
+                    stress_events += 1
+                    stress_details.append(f"FY{fy_p}: Elevated leverage (Net Debt / OI = {net_debt_p/oi_p:.2f}x > 4.0x)")
+                elif oi_p <= 0 and net_debt_p > 0:
+                    stress_events += 1
+                    stress_details.append(f"FY{fy_p}: Operating loss with net debt ({net_debt_p:,.0f})")
+
+            if period_observed:
+                observable_stress_periods += 1
+
+        if observable_stress_periods == 0:
+            v4_score = None
+            v4_status = ComponentStatusEnum.INSUFFICIENT_DATA
+            v4_contrib = 0.0
+            v4_cov = 0.0
+            v4_input_status = "INSUFFICIENT_DATA"
         else:
-            v4_score = 25.0
+            if stress_events == 0:
+                v4_score = 100.0
+            elif stress_events == 1:
+                v4_score = 75.0
+            elif stress_events == 2:
+                v4_score = 50.0
+            else:
+                v4_score = 25.0
 
-        v4_status = ComponentStatusEnum.IMPLEMENTED_VALID if v4_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
-        v4_contrib = round(v4_score * v4_full_w, 4) if v4_eligibility else 0.0
-        v4_cov = v4_full_w if v4_eligibility else 0.0
+            v4_status = ComponentStatusEnum.IMPLEMENTED_VALID if v4_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
+            v4_contrib = round(v4_score * v4_full_w, 4) if v4_eligibility else 0.0
+            v4_cov = v4_full_w if v4_eligibility else 0.0
+            v4_input_status = "AVAILABLE"
+
         d4_metrics["balance_sheet_stress"] = FastScoringMetricV2(
             component_id="balance_sheet_stress",
             dimension_id=d4_id,
-            input_value={"stress_event_count": stress_events, "stress_details": stress_details},
-            input_status="AVAILABLE",
+            input_value={
+                "stress_event_count": stress_events if observable_stress_periods > 0 else None,
+                "stress_details": stress_details,
+                "observable_stress_periods": observable_stress_periods,
+            },
+            input_status=v4_input_status,
             raw_score_0_100=v4_score,
             component_score=v4_score,
             weight_in_dimension=v4_w,
@@ -1372,12 +1421,12 @@ class FastScoringEngineV2:
             weighted_contribution=v4_contrib,
             coverage_contribution=v4_cov,
             status=v4_status,
-            confidence=ConfidenceEnum.HIGH,
+            confidence=ConfidenceEnum.HIGH if observable_stress_periods > 0 else ConfidenceEnum.LOW,
             curve_version="balance_sheet_stress_curve_v1",
             is_provisional=False,
-            scoring_eligibility=v4_eligibility,
+            scoring_eligibility=v4_eligibility and (observable_stress_periods > 0),
             input_provenance="DETERMINISTICALLY_CALCULATED",
-            warnings=["STRESS_EVENTS_AUDIT: Acute financial distress triggers; diagnostic only in Non-Overlapping Governance."],
+            warnings=["STRESS_EVENTS_AUDIT: Acute financial distress triggers; diagnostic only in Non-Overlapping Governance."] if observable_stress_periods > 0 else ["INSUFFICIENT_STRESS_OBSERVATIONS: Zero observable debt, cash, CFO or operating income periods."],
         )
 
         # 4.5 customer_or_channel_concentration (Excluded from primary scope under DEC-20260925-030/031: weight=0.0)
