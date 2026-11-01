@@ -21,7 +21,7 @@ from src.deep.sources import (
     validate_source_pack,
     verify_source_files,
 )
-from tests.deep.helpers import redraft
+from tests.deep.helpers import make_dir_link, redraft
 
 UTC = timezone.utc
 
@@ -196,9 +196,14 @@ def test_verify_source_files_blocks_escape_via_symlink_or_junction(tmp_path):
     root.mkdir()
     outside.mkdir()
     _materialize(pack, outside)
-    link = root / "synthetic"
-    try:
-        link.symlink_to(outside / "synthetic", target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip("symlinks not permitted in this environment")
+    # Negative control: the same files verify when they really live under the root.
+    inside = tmp_path / "inside"
+    inside.mkdir()
+    _materialize(pack, inside)
+    assert verify_source_files(pack, inside).ok
+
+    mechanism = make_dir_link(root / "synthetic", outside / "synthetic")
+    assert mechanism in ("symlink", "junction")
+    # The link itself works (files are reachable through it) yet verification refuses to follow it out.
+    assert (root / pack.sources[0].storage_ref).is_file()
     assert set(verify_source_files(pack, root).codes()) == {"S-PATH-ESCAPE"}

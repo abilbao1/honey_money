@@ -1,5 +1,9 @@
 """Shared helpers for DEEP foundation tests (synthetic data only)."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from src.deep import examples as ex
@@ -59,3 +63,23 @@ def base_claim(**overrides) -> Dict[str, Any]:
     }
     c.update(overrides)
     return c
+
+
+def make_dir_link(link: Path, target: Path) -> str:
+    """Create a directory link at `link` pointing to `target` and return the mechanism used.
+
+    POSIX and privileged Windows use a symlink. Unprivileged Windows cannot create symlinks, but a
+    directory junction (a reparse point that `Path.resolve()` follows the same way) needs no
+    privilege, so it is the equivalent escape vector there. Returns "symlink" or "junction";
+    raises OSError if neither can be created.
+    """
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return "symlink"
+    except (OSError, NotImplementedError):
+        if sys.platform != "win32":
+            raise
+    proc = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True, check=False)
+    if proc.returncode != 0 or not link.exists():
+        raise OSError(f"cannot create junction: {proc.stdout.strip()} {proc.stderr.strip()}")
+    return "junction"

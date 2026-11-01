@@ -253,6 +253,7 @@ class SearchLogEntry(BaseModel):
     search_for: SearchFor
     query: str = Field(min_length=1, max_length=500)
     scope: str = Field(min_length=1, max_length=200)
+    searched_source_ids: Tuple[str, ...] = ()  # optional: pack sources actually consulted
     executed_at: AwareDatetime
     outcome: SearchOutcome
     result_claim_ids: Tuple[str, ...] = ()
@@ -309,6 +310,43 @@ def _independent_of_subject(source: Optional[SourceDocument], subject_cik: str) 
     if source.authored_by in (AuthoredBy.REGULATOR, AuthoredBy.INDEPENDENT_THIRD_PARTY):
         return True
     return source.authored_by is AuthoredBy.ISSUER and source.author_cik != subject_cik
+
+
+class Corroboration(str, Enum):
+    """How far a claim's chain is backed by evidence, from the subject's point of view."""
+
+    INDEPENDENT = "INDEPENDENT"  # at least one link is sourced independently of the subject
+    ATTRIBUTED_ONLY = "ATTRIBUTED_ONLY"  # sourced, but only by the subject company or by opinion
+    UNSOURCED = "UNSOURCED"  # no sourced claim in the chain
+
+
+def _claim_is_independent(claim: EvidenceClaim, pack: SourcePack, subject_cik: str) -> bool:
+    if claim.source_id is None:
+        return False
+    return _independent_of_subject(pack.source(claim.source_id), subject_cik)
+
+
+def _corroboration_of(
+    claim: EvidenceClaim, claims: Dict[str, EvidenceClaim], pack: SourcePack, subject_cik: str
+) -> Corroboration:
+    chain = [claim.claim_id, *claim.corroborated_by, *claim.basis_claim_ids]
+    sourced = [claims[i] for i in chain if i in claims and claims[i].source_id is not None]
+    if not sourced:
+        return Corroboration.UNSOURCED
+    if any(_claim_is_independent(c, pack, subject_cik) for c in sourced):
+        return Corroboration.INDEPENDENT
+    return Corroboration.ATTRIBUTED_ONLY
+
+
+def corroboration_status(ledger: EvidenceLedger, pack: SourcePack) -> Dict[str, Corroboration]:
+    """Per-claim corroboration status. Downstream stages must not describe ATTRIBUTED_ONLY claims as
+    confirmed: they are what the company says, not what has been independently established."""
+    claims = {c.claim_id: c for c in ledger.claims}
+    return {c.claim_id: _corroboration_of(c, claims, pack, ledger.subject_cik) for c in ledger.claims}
+
+
+def _issuer_of_subject(source: Optional[SourceDocument], subject_cik: str) -> bool:
+    return source is not None and source.authored_by is AuthoredBy.ISSUER and source.author_cik == subject_cik
 
 
 def _find_cycle(edges: Dict[str, Tuple[str, ...]]) -> Optional[str]:
@@ -434,37 +472,52 @@ def validate_ledger(ledger: EvidenceLedger, pack: SourcePack) -> ValidationRepor
                     if not math.isclose(c.value, expected, rel_tol=tol, abs_tol=tol):
                         rep.block("C-CALC-MISMATCH", path, f"Stated {c.value!r} != recomputed {expected!r}")
 
-        # --- competitive claims need independent corroboration --------------------
+        # --- corroboration must be independent of the subject --------------------------
+        # `corroborated_by` means independent confirmation; listing the company's own (or a
+        # sell-side) claim there would pass attribution off as confirmation.
+        for cid in c.corroborated_by:
+            cc = claims.get(cid)
+            if cc is None:
+                continue  # reported as C-REFERENCE-MISSING above
+            if not _claim_is_independent(cc, pack, ledger.subject_cik):
+                rep.block(
+                    "C-CORROBORATION-NOT-INDEPENDENT",
+                    path,
+                    f"corroborated_by {cid} is not independent of the subject (regulator, third party or another issuer required)",
+                )
+
+        # --- competitive claims: attributed evidence is allowed, independence is reported ---
+        # The company's own verifiable statements are legitimate attributed evidence. They are
+        # never independent confirmation; the status is exposed via corroboration_status().
         if (
             c.topic in COMPETITIVE_TOPICS
             and material
             and c.epistemic_type
             in (EpistemicType.FACT, EpistemicType.MANAGEMENT_STATEMENT, EpistemicType.INFERENCE)
         ):
-            ids = [c.claim_id] + list(c.corroborated_by) + list(c.basis_claim_ids)
-            independent = False
-            for cid in ids:
-                cc = claims.get(cid)
-                if cc is not None and cc.source_id is not None:
-                    if _independent_of_subject(pack.source(cc.source_id), ledger.subject_cik):
-                        independent = True
-                        break
-            if not independent:
+            status = _corroboration_of(c, claims, pack, ledger.subject_cik)
+            if status is Corroboration.UNSOURCED:
                 rep.block(
-                    "C-COMPETITIVE-NOT-CORROBORATED",
+                    "C-COMPETITIVE-NO-SOURCE",
                     path,
-                    "Competitive / moat claim lacks a source independent of the subject company",
+                    "Competitive / moat claim has no sourced claim anywhere in its own chain",
+                )
+            elif status is Corroboration.ATTRIBUTED_ONLY:
+                rep.warn(
+                    "C-COMPETITIVE-ISSUER-ONLY",
+                    path,
+                    "Competitive / moat claim rests on attributed statements only; it is not independently confirmed",
                 )
 
     cycle = _find_cycle(edges)
     if cycle:
         rep.block("C-BASIS-CYCLE", f"claims[{cycle}]", "Circular basis / calculation dependency")
 
-    rep.extend(_validate_search_log(ledger, claims))
+    rep.extend(_validate_search_log(ledger, claims, pack))
     return rep
 
 
-def _validate_search_log(ledger: EvidenceLedger, claims: Dict[str, EvidenceClaim]) -> ValidationReport:
+def _validate_search_log(ledger: EvidenceLedger, claims: Dict[str, EvidenceClaim], pack: SourcePack) -> ValidationReport:
     rep = ValidationReport()
     for e in ledger.search_log:
         path = f"search_log[{e.entry_id}]"
@@ -478,12 +531,30 @@ def _validate_search_log(ledger: EvidenceLedger, claims: Dict[str, EvidenceClaim
             expected = Stance.CONTRADICTS if e.search_for is SearchFor.CONTRADICTION else Stance.SUPPORTS
             if cc.stance is not expected:
                 rep.block("E-LOG-STANCE-MISMATCH", path, f"Result claim {cid} stance {cc.stance.value} != {expected.value}")
+        for sid in e.searched_source_ids:
+            src = pack.source(sid)
+            if src is None:
+                rep.block("E-LOG-SOURCE-MISSING", path, f"Searched source {sid} not in SourcePack")
+            elif evaluate_pit(src, ledger.cutoffs) is PitStatus.UNAVAILABLE_AFTER_CUTOFF:
+                rep.block("E-LOG-SOURCE-AFTER-CUTOFF", path, f"Searched source {sid} was not available at the cutoff")
     return rep
 
 
-def check_element_coverage(ledger: EvidenceLedger, required_element_ids: Iterable[str]) -> ValidationReport:
-    """Every required thesis element needs a material supporting claim AND a logged search for
-    contradicting evidence (a NOT_FOUND outcome is acceptable; no search is not)."""
+def _normalized_query(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def check_element_coverage(
+    ledger: EvidenceLedger, required_element_ids: Iterable[str], pack: Optional[SourcePack] = None
+) -> ValidationReport:
+    """Every required thesis element needs a material supporting claim AND a logged, independent
+    search for contradicting evidence.
+
+    Independent means the contradiction search is not a mirror of a support search for the same
+    element (same normalized query) and, when the sources it consulted are declared, that they are
+    not exclusively the subject company's own documents (warning). A NOT_FOUND outcome is a valid
+    result: there is deliberately no minimum number of contradicting claims, because requiring one
+    would make the antithesis produce claims to satisfy the validator instead of looking."""
     rep = ValidationReport()
     for el in required_element_ids:
         support = [
@@ -493,13 +564,38 @@ def check_element_coverage(ledger: EvidenceLedger, required_element_ids: Iterabl
         ]
         if not support:
             rep.block("E-NO-SUPPORT", el, "No material supporting claim")
-        searched = [
+        contra = [
             e
             for e in ledger.search_log
             if e.element_id == el
             and e.search_for is SearchFor.CONTRADICTION
             and e.outcome in (SearchOutcome.FOUND, SearchOutcome.NOT_FOUND)
         ]
-        if not searched:
+        if not contra:
             rep.block("E-NO-CONTRA-SEARCH", el, "No logged search for contradicting evidence")
+            continue
+        support_queries = {
+            _normalized_query(e.query)
+            for e in ledger.search_log
+            if e.element_id == el and e.search_for is SearchFor.SUPPORT
+        }
+        independent = [e for e in contra if _normalized_query(e.query) not in support_queries]
+        if not independent:
+            rep.block(
+                "E-CONTRA-SEARCH-NOT-INDEPENDENT",
+                el,
+                "Every contradiction search repeats a support query; it cannot surface contrary evidence",
+            )
+            continue
+        if pack is not None:
+            declared = [e for e in independent if e.searched_source_ids]
+            if declared and all(
+                all(_issuer_of_subject(pack.source(sid), ledger.subject_cik) for sid in e.searched_source_ids)
+                for e in declared
+            ):
+                rep.warn(
+                    "E-CONTRA-SEARCH-ISSUER-ONLY",
+                    el,
+                    "The contradiction search consulted only the subject company's own documents",
+                )
     return rep

@@ -244,7 +244,7 @@
       "value": null
     }
   ],
-  "content_hash": "2c724f058ef6e405954034a678294ffa2773b07f59595cccdc1d47afd6925ddb",
+  "content_hash": "9eec9900fa8d8fac59062a7d79ffc5d0ac34245af90c0e02d3775d3e6dec24cd",
   "cutoffs": {
     "filings_cutoff": "2026-08-14",
     "financial_cutoff": "2026-06-30",
@@ -267,7 +267,8 @@
         "CLM-IND-SHARE"
       ],
       "scope": "industry reports",
-      "search_for": "CONTRADICTION"
+      "search_for": "CONTRADICTION",
+      "searched_source_ids": []
     },
     {
       "element_id": "EL-MOAT",
@@ -276,8 +277,12 @@
       "outcome": "NOT_FOUND",
       "query": "share loss to competitors subject segment",
       "result_claim_ids": [],
-      "scope": "peer filings",
-      "search_for": "CONTRADICTION"
+      "scope": "peer filings and industry reports",
+      "search_for": "CONTRADICTION",
+      "searched_source_ids": [
+        "SRC-SYN-PEER10K",
+        "SRC-SYN-INDUSTRY"
+      ]
     },
     {
       "element_id": "EL-DEMAND",
@@ -287,7 +292,21 @@
       "query": "customer churn disclosure",
       "result_claim_ids": [],
       "scope": "issuer filings",
-      "search_for": "CONTRADICTION"
+      "search_for": "CONTRADICTION",
+      "searched_source_ids": []
+    },
+    {
+      "element_id": "EL-MOAT",
+      "entry_id": "SRCH-MOAT-SUPPORT",
+      "executed_at": "2026-08-25T10:00:00Z",
+      "outcome": "FOUND",
+      "query": "peer disclosures on share gains in the segment",
+      "result_claim_ids": [
+        "CLM-PEER-SHARE"
+      ],
+      "scope": "peer filings",
+      "search_for": "SUPPORT",
+      "searched_source_ids": []
     }
   ],
   "source_pack_hash": "0906124ac42eb643e2accccba84b120f77490e146bcdca6012f9d37be36464bb",

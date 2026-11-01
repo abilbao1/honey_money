@@ -200,11 +200,15 @@ def build_ledger(pack: SourcePack) -> EvidenceLedger:
                        query="segment growth slowing industry data", scope="industry reports", executed_at=log_time,
                        outcome=SearchOutcome.FOUND, result_claim_ids=("CLM-IND-SHARE",)),
         SearchLogEntry(entry_id="SRCH-MOAT-CONTRA", element_id="EL-MOAT", search_for=SearchFor.CONTRADICTION,
-                       query="share loss to competitors subject segment", scope="peer filings", executed_at=log_time,
+                       query="share loss to competitors subject segment", scope="peer filings and industry reports",
+                       searched_source_ids=("SRC-SYN-PEER10K", "SRC-SYN-INDUSTRY"), executed_at=log_time,
                        outcome=SearchOutcome.NOT_FOUND),
         SearchLogEntry(entry_id="SRCH-DEMAND-CONTRA", element_id="EL-DEMAND", search_for=SearchFor.CONTRADICTION,
                        query="customer churn disclosure", scope="issuer filings", executed_at=log_time,
                        outcome=SearchOutcome.NOT_FOUND),
+        SearchLogEntry(entry_id="SRCH-MOAT-SUPPORT", element_id="EL-MOAT", search_for=SearchFor.SUPPORT,
+                       query="peer disclosures on share gains in the segment", scope="peer filings", executed_at=log_time,
+                       outcome=SearchOutcome.FOUND, result_claim_ids=("CLM-PEER-SHARE",)),
     )
     assert pack.content_hash is not None
     return EvidenceLedger(

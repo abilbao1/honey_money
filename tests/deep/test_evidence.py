@@ -6,9 +6,11 @@ from pydantic import ValidationError
 
 from src.deep import examples as ex
 from src.deep.evidence import (
+    Corroboration,
     EvidenceClaim,
     check_element_coverage,
     compute_formula,
+    corroboration_status,
     validate_ledger,
 )
 from tests.deep.helpers import base_claim, claim_dict, redraft, with_claims
@@ -33,7 +35,7 @@ def codes(ledger, pack):
 def test_synthetic_ledger_has_no_blocking_issues(ledger, pack):
     rep = validate_ledger(ledger, pack)
     assert rep.ok
-    assert check_element_coverage(ledger, ["EL-GROWTH", "EL-MOAT", "EL-DEMAND"]).ok
+    assert check_element_coverage(ledger, ["EL-GROWTH", "EL-MOAT", "EL-DEMAND"], pack).ok
 
 
 # --- claim contract (construction fails closed) --------------------------------
@@ -190,25 +192,43 @@ def test_missing_basis_reference_is_blocking(ledger, pack):
     assert "C-REFERENCE-MISSING" in codes(with_claims(ledger, [inf]), pack)
 
 
-# --- competitive claims need independent corroboration --------------------------------
+# --- competitive claims: attributed evidence allowed, independence reported ------------------
 
 def _moat(**kw):
     return base_claim(claim_id="CLM-MOAT-X", epistemic_type="MANAGEMENT_STATEMENT", topic="MOAT", materiality="CORE", source_id="SRC-SYN-10K",
                       locator="Item 1", as_of=None, **kw)
 
 
-def test_company_only_competitive_claim_is_blocking(ledger, pack):
-    assert "C-COMPETITIVE-NOT-CORROBORATED" in codes(with_claims(ledger, [_moat()]), pack)
+def warning_codes(ledger, pack):
+    return {i.code for i in validate_ledger(ledger, pack).warnings}
 
 
-def test_independent_corroboration_clears_the_competitive_rule(ledger, pack):
-    assert "C-COMPETITIVE-NOT-CORROBORATED" not in codes(with_claims(ledger, [_moat(corroborated_by=["CLM-PEER-SHARE"])]), pack)
+def test_company_only_competitive_claim_is_attributed_evidence_not_a_block(ledger, pack):
+    led = with_claims(ledger, [_moat()])
+    rep = validate_ledger(led, pack)
+    assert rep.ok
+    assert "C-COMPETITIVE-ISSUER-ONLY" in {i.code for i in rep.warnings}
+    assert corroboration_status(led, pack)["CLM-MOAT-X"] is Corroboration.ATTRIBUTED_ONLY
 
 
-def test_sell_side_does_not_count_as_independent_corroboration(ledger, pack):
+def test_independent_corroboration_is_reported_as_independent(ledger, pack):
+    led = with_claims(ledger, [_moat(corroborated_by=["CLM-PEER-SHARE"])])
+    assert validate_ledger(led, pack).ok
+    assert "C-COMPETITIVE-ISSUER-ONLY" not in warning_codes(led, pack)
+    assert corroboration_status(led, pack)["CLM-MOAT-X"] is Corroboration.INDEPENDENT
+
+
+def test_sell_side_or_own_claim_cannot_be_listed_as_corroboration(ledger, pack):
+    opinion = base_claim(claim_id="CLM-SS", epistemic_type="MARKET_OPINION", source_id="SRC-SYN-SELLSIDE", locator="p1", materiality="CONTEXT", as_of=None)
+    assert "C-CORROBORATION-NOT-INDEPENDENT" in codes(with_claims(ledger, [opinion, _moat(corroborated_by=["CLM-SS"])]), pack)
+    own = base_claim(claim_id="CLM-OWN", epistemic_type="MANAGEMENT_STATEMENT", source_id="SRC-SYN-10K", locator="Item 7", materiality="CONTEXT", as_of=None)
+    assert "C-CORROBORATION-NOT-INDEPENDENT" in codes(with_claims(ledger, [own, _moat(corroborated_by=["CLM-OWN"])]), pack)
+
+
+def test_sell_side_corroboration_leaves_the_claim_attributed_only(ledger, pack):
     opinion = base_claim(claim_id="CLM-SS", epistemic_type="MARKET_OPINION", source_id="SRC-SYN-SELLSIDE", locator="p1", materiality="CONTEXT", as_of=None)
     led = with_claims(ledger, [opinion, _moat(corroborated_by=["CLM-SS"])])
-    assert "C-COMPETITIVE-NOT-CORROBORATED" in codes(led, pack)
+    assert corroboration_status(led, pack)["CLM-MOAT-X"] is Corroboration.ATTRIBUTED_ONLY
 
 
 def test_another_issuers_filing_counts_as_independent_of_the_subject(ledger, pack):
@@ -216,7 +236,16 @@ def test_another_issuers_filing_counts_as_independent_of_the_subject(ledger, pac
     peer["source_id"] = "SRC-SYN-PEER10K"
     peer["epistemic_type"] = "FACT"
     peer["as_of"] = "2025-12-31"
-    assert "C-COMPETITIVE-NOT-CORROBORATED" not in codes(with_claims(ledger, [peer]), pack)
+    led = with_claims(ledger, [peer])
+    assert "C-COMPETITIVE-ISSUER-ONLY" not in warning_codes(led, pack)
+    assert corroboration_status(led, pack)["CLM-MOAT-X"] is Corroboration.INDEPENDENT
+
+
+def test_competitive_inference_without_any_sourced_link_is_blocking(ledger, pack):
+    assume = base_claim(claim_id="CLM-ASM", epistemic_type="ASSUMPTION", source_id=None, locator=None, as_of=None, rationale="r")
+    inf = base_claim(claim_id="CLM-MOAT-INF", epistemic_type="INFERENCE", topic="MOAT", materiality="CORE", source_id=None, locator=None,
+                     as_of=None, basis_claim_ids=["CLM-ASM"], rationale="r")
+    assert "C-COMPETITIVE-NO-SOURCE" in codes(with_claims(ledger, [assume, inf]), pack)
 
 
 # --- ledger vs pack ----------------------------------------------------------------------
@@ -268,6 +297,53 @@ def test_coverage_requires_support_and_a_logged_contradiction_search(ledger):
     assert check_element_coverage(ledger, ["EL-UNKNOWN"]).codes() == ["E-NO-SUPPORT", "E-NO-CONTRA-SEARCH"]
     unsearchable = redraft(ledger, lambda d: d["search_log"][1].update(outcome="NOT_SEARCHABLE"))
     assert "E-NO-CONTRA-SEARCH" in check_element_coverage(unsearchable, ["EL-MOAT"]).codes()
+
+
+def _log(ledger):
+    return ledger.model_dump(mode="json")["search_log"]
+
+
+def test_a_documented_search_with_nothing_found_satisfies_the_antithesis(ledger, pack):
+    """No minimum number of contradicting claims: NOT_FOUND from an independent search is a valid result."""
+    entries = [e for e in _log(ledger) if e["element_id"] == "EL-MOAT" and e["search_for"] == "CONTRADICTION"]
+    assert entries and all(e["outcome"] == "NOT_FOUND" and not e["result_claim_ids"] for e in entries)
+    assert not [c for c in ledger.claims if c.element_id == "EL-MOAT" and c.stance.value == "CONTRADICTS"]
+    assert check_element_coverage(ledger, ["EL-MOAT"], pack).ok
+
+
+def test_a_mirror_of_the_support_query_is_not_an_independent_search(ledger, pack):
+    def mirror(d):
+        support = next(e for e in d["search_log"] if e["element_id"] == "EL-MOAT" and e["search_for"] == "SUPPORT")
+        for e in d["search_log"]:
+            if e["element_id"] == "EL-MOAT" and e["search_for"] == "CONTRADICTION":
+                e["query"] = "  " + support["query"].upper() + " "
+
+    mirrored = redraft(ledger, mirror)
+    assert check_element_coverage(mirrored, ["EL-MOAT"], pack).codes() == ["E-CONTRA-SEARCH-NOT-INDEPENDENT"]
+
+
+def test_searching_only_the_companys_own_documents_is_flagged_not_blocked(ledger, pack):
+    def own_only(d):
+        for e in d["search_log"]:
+            if e["element_id"] == "EL-MOAT" and e["search_for"] == "CONTRADICTION":
+                e["searched_source_ids"] = ["SRC-SYN-10K"]
+
+    rep = check_element_coverage(redraft(ledger, own_only), ["EL-MOAT"], pack)
+    assert rep.ok and "E-CONTRA-SEARCH-ISSUER-ONLY" in {i.code for i in rep.warnings}
+
+    def third_party(d):
+        for e in d["search_log"]:
+            if e["element_id"] == "EL-MOAT" and e["search_for"] == "CONTRADICTION":
+                e["searched_source_ids"] = ["SRC-SYN-10K", "SRC-SYN-PEER10K"]
+
+    assert not check_element_coverage(redraft(ledger, third_party), ["EL-MOAT"], pack).warnings
+
+
+def test_searched_sources_must_exist_and_be_available_at_the_cutoff(ledger, pack):
+    def ghost(d):
+        d["search_log"][0]["searched_source_ids"] = ["SRC-GHOST"]
+
+    assert "E-LOG-SOURCE-MISSING" in codes(redraft(ledger, ghost), pack)
 
 
 def test_duplicate_claim_ids_rejected_at_construction(ledger):

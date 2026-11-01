@@ -5,16 +5,24 @@
   "mandate": "DEC-20261030-040",
   "note": "Data-driven rules for the DEEP-0 intake. When Argon resolves a FAST incident, a NEW registry version marks the entry RESOLVED with a resolution_ref; the intake code does not change. Values below are FAST-reported labels or pending Direction decisions, not DEEP thresholds.",
   "eligibility_rules": {
-    "eligible_gate_statuses": ["ELIGIBLE_FAST_STANDARD"],
-    "scored_result_statuses": ["SCORED"],
-    "coverage_tiers_without_limitation": ["HIGH"]
+    "eligible_gate_statuses": [
+      "ELIGIBLE_FAST_STANDARD"
+    ],
+    "scored_result_statuses": [
+      "SCORED"
+    ],
+    "coverage_tiers_without_limitation": [
+      "HIGH"
+    ]
   },
   "component_status_grades": {
     "IMPLEMENTED_VALID": "EVIDENTIAL_AS_REPORTED",
     "IMPLEMENTED_PROVISIONAL": "PROVISIONAL",
     "DIAGNOSTIC_ONLY": "DIAGNOSTIC_ONLY",
     "INSUFFICIENT_DATA": "NOT_SCORED",
-    "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY": "NOT_SCORED"
+    "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY": "NOT_SCORED",
+    "IMPLEMENTED_UNRELIABLE": "NON_EVIDENTIAL",
+    "ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED": "NOT_SCORED"
   },
   "limitations": [
     {
@@ -24,7 +32,9 @@
       "mandatory_in_intake": true,
       "applies_when": "FAST_LAYER_PRESENT",
       "blocks_first_vertical": true,
-      "nonevidential_component_ids": ["accounting_and_disclosure_integrity"],
+      "nonevidential_component_ids": [
+        "accounting_and_disclosure_integrity"
+      ],
       "forbids_distress_complete": false,
       "contract_ref": "governance/incident_contracts/FAST-INC-01.contract.json",
       "summary": "The component is not derived from filings. Audit opinion, ICFR, going concern, restatement and late-filing flags in FAST output are not evidence. DEEP must verify them from primary documents.",

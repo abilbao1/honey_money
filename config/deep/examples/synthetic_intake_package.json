@@ -33,7 +33,7 @@
       "reason": null
     }
   ],
-  "content_hash": "63e87a684c2a4cde52c99e7841c1b862c9c34b6de1083daeef32aaddb6a51396",
+  "content_hash": "9b26e386cf4c7a5066a2222cb96f619e46b80b67900238fdefa23e0b8847adb9",
   "cutoffs": {
     "filings_cutoff": "2026-08-14",
     "financial_cutoff": "2026-06-30",
@@ -113,6 +113,8 @@
     "final_gate_status": "ELIGIBLE_FAST_STANDARD",
     "informational_route": "RUN_DEEP",
     "input_bundle_hash": "8054655fcd551199ca03a2268a098017414202875618f81155bc4933e6014456",
+    "manifest_kind": null,
+    "manifest_sha256": null,
     "output_payload_hash": "763112034eefc2249d84d49bdb0436eabdaceb2e715734767806ea809e958034",
     "policy_hash": "d8fe475e27da3689006a26fd06f61c1a9e518c24fdd77f52d78d20fc5da2471b",
     "policy_version": "0.0.0-synthetic",
@@ -179,7 +181,7 @@
       "summary": "A matching runtime_bundle_hash does not attest the executing code."
     }
   ],
-  "limitations_registry_sha256": "9c85dba0f3c959b8136389d535b4ada0669f57f3ea61043c81970465a0c207b4",
+  "limitations_registry_sha256": "23b3d1de076ad9dd8290e4ca240330f26a4960279ca3f146447f811f7e2d5dc0",
   "market": {
     "analyst_data_pit_verified": false,
     "classes_included": [],

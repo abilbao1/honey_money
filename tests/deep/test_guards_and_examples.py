@@ -120,7 +120,7 @@ def test_committed_examples_load_verify_and_validate(registry):
         assert art.synthetic is True and art.compute_hash() == art.content_hash
     assert validate_source_pack(pack).ok
     assert validate_ledger(ledger, pack).ok
-    assert check_element_coverage(ledger, ["EL-GROWTH", "EL-MOAT", "EL-DEMAND"]).ok
+    assert check_element_coverage(ledger, ["EL-GROWTH", "EL-MOAT", "EL-DEMAND"], pack).ok
     assert validate_intake(intake, registry).ok
     assert evaluate_eligibility(intake, registry).vertical_ready is False
     assert ledger.parent_hashes == (pack.content_hash,) and intake.source_pack_hash == pack.content_hash

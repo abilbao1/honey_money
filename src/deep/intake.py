@@ -127,6 +127,8 @@ class FastLayer(BaseModel):
     input_bundle_hash: str = Field(pattern=SHA256_PATTERN)
     output_payload_hash: str = Field(pattern=SHA256_PATTERN)
     company_scores_sha256: str = Field(pattern=SHA256_PATTERN)
+    manifest_kind: Optional[str] = Field(default=None, max_length=40)  # which run manifest vouched for the run
+    manifest_sha256: Optional[str] = Field(default=None, pattern=SHA256_PATTERN)
     reported_data_cutoff: date
     profile_applicability_status: str
     final_gate_status: str
