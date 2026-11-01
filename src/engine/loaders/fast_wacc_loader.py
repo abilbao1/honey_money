@@ -222,9 +222,9 @@ class FastWaccLoader:
         mkt_date = entity_market.get("market_data_date", "")
 
         # 7. Extract financial series metrics for interest and tax
-        # Look in investment_os historical series
+        # Look in historical series
         series_path = self._resolve_path(
-            os.path.join("..", "investment_os", "outputs", "historical", "upstream_run_20260904_fase2a", base.ticker, "historical_financial_series.json")
+            os.path.join("outputs", "historical", "upstream_run_20260904_fase2a", base.ticker, "historical_financial_series.json")
         )
         interest_exp = None
         pretax_inc = None

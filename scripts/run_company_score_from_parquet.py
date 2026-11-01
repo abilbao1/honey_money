@@ -281,6 +281,7 @@ def run_company_score_from_parquet(
     runtime_bundle_hash: str = ACTIVE_RUNTIME_BUNDLE_HASH,
     candidates_stage1_parquet_path: Optional[str] = None,
     allow_overwrite: bool = False,
+    run_class: str = "DIAGNOSTIC",
 ) -> int:
     """Main execution function for scoring preliminary selection candidates."""
     logger.info("================================================================================")
@@ -289,12 +290,21 @@ def run_company_score_from_parquet(
     logger.info("================================================================================")
     logger.info(f"Input Parquet:     {parquet_path}")
     logger.info(f"Data Cutoff:       {data_cutoff}")
+    logger.info(f"Run Class:         {run_class}")
     logger.info(f"Strategy ID:       {strategy_id}")
     logger.info(f"Primary Weights:   {primary_weight_set}")
     logger.info(f"Policy Version:    {policy_version}")
     logger.info(f"Runtime Bundle:    {runtime_bundle_hash}")
     logger.info(f"Dry Run:           {dry_run}")
     logger.info(f"Validate Only:     {validate_only}")
+
+    # Fail closed on unauthorized CANONICAL runs per H8 mandate
+    if run_class == "CANONICAL":
+        logger.error(
+            "UNAUTHORIZED_CANONICAL_EXECUTION: CANONICAL runs require explicit Director authorization in H8. "
+            "Scoring execution aborted fail-closed."
+        )
+        return 1
 
     # Default paths
     if not policy_manifest_path:
@@ -621,7 +631,7 @@ def run_company_score_from_parquet(
                     route_status = "NOT_ROUTED"
                     prof_app_status = cand_meta.get("profile_applicability_status")
                     final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
-                elif str(b_status).startswith("OUT_OF_SCOPE"):
+                elif b_status in ("BLOCKED_UNSUPPORTED_PROFILE", "PROFILE_UNRESOLVED") or str(b_status).startswith("OUT_OF_SCOPE") or cand_meta.get("population_bucket") == "OUT_OF_SCOPE":
                     pop_bucket = "OUT_OF_SCOPE"
                     prod_route = "BLOCKED"
                     route_status = "BLOCKED"
@@ -806,9 +816,12 @@ def run_company_score_from_parquet(
         "new_preliminary_selection": False,
         "scoring_execution": True,
         "production_publication": False,
-        "cli_certification_fixture_cutoff": "2026-09-04",
-        "preliminary_canonical_output_cutoff": "2026-09-08",
+        "effective_data_cutoff": data_cutoff[:10],
     }
+    if data_cutoff[:10] <= "2026-09-04":
+        execution_classification["cli_certification_fixture_cutoff"] = "2026-09-04"
+    if data_cutoff[:10] <= "2026-09-08":
+        execution_classification["preliminary_canonical_output_cutoff"] = "2026-09-08"
 
     # JSON output
     scores_json_file = os.path.join(staging_dir, "company_scores.json")
@@ -909,6 +922,7 @@ def run_company_score_from_parquet(
             "strategy_sha256": strategy_hash,
             "universe_sha256": universe_hash,
             "policy_payload_sha256": policy_hash,
+            "policy_payload_hash": policy_hash,
             "runtime_bundle_sha256": runtime_hash,
             **({"distress_snapshot_sha256": hashlib.sha256(open(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"), "rb").read()).hexdigest()} if os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")) else {}),
         },
@@ -916,6 +930,7 @@ def run_company_score_from_parquet(
             "fast_input_parquet_sha256": fast_input_hash,
             "company_scores_parquet_sha256": parquet_out_hash,
             "company_scores_json_sha256": scores_json_hash,
+            "population_reconciliation_sha256": reconcil_hash,
             "population_reconciliation_json_sha256": reconcil_hash,
         },
         "execution_summary": {
@@ -958,22 +973,68 @@ def run_company_score_from_parquet(
         json.dump(validation_report, f, indent=2)
     logger.info(f"Persisted Validation Report: {val_report_file}")
 
+    # Actual on-disk file hashes for execution manifest and validation report
+    exec_manifest_file_hash = compute_file_sha256(manifest_file)
+    val_report_file_hash = compute_file_sha256(val_report_file)
+
+    runtime_prov = RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR)
+    effective_market_cutoff = RunDirectoryManager.resolve_effective_market_cutoff(FEDERALES_DIR)
+    max_effective_input_date = min(data_cutoff[:10], effective_market_cutoff) if effective_market_cutoff else data_cutoff[:10]
+
+    known_limitations = [
+        {
+            "incident_id": "FAST-INC-01",
+            "title": "accounting_and_disclosure_integrity is a constant 90.0 labelled DIRECTLY_REPORTED / HIGH confidence",
+            "status": "OPEN",
+            "description": "FastScoringEngineV2 assigns acct_score = 90.0, audit_opinion UNQUALIFIED_CLEAN, icfr EFFECTIVE_CLEAN, going_concern False, material_weakness False, late_filing False to every entity without reading any filing. A ticker-to-auditor dictionary covers 5 tickers and every other entity gets the string 'Independent Registered Public Accounting Firm'. input_provenance is DIRECTLY_REPORTED, confidence HIGH, status IMPLEMENTED_VALID, is_provisional False.",
+        },
+        {
+            "incident_id": "FAST-INC-02",
+            "title": "Company-specific logic remains in production scoring and applicability code",
+            "status": "OPEN",
+            "description": "src/engine/scoring/fast_scoring_engine_v2.py was last modified on 2026-09-26 and was not reached by the H2/H4 'no company-specific rules' work. DEC-20261017-034 (D-04) and DEC-20261026-038 prohibit ticker- or CIK-specific production rules. The existing AST guard (scripts/verify_wp_delivery.py) only looks at `if <id_name> == '<LITERAL>'` patterns; scanning scope over this file was not verified.",
+        },
+        {
+            "incident_id": "FAST-INC-03",
+            "title": "Distress evidence coverage COMPLETE does not imply documentary evidence was inspected",
+            "status": "OPEN",
+            "description": "In SecDistressEvidenceExtractor, distress_evidence_coverage is COMPLETE whenever the entity's Company Facts JSON was read, PARTIAL only if documentary_signals were supplied without Company Facts, and UNAVAILABLE otherwise. Documentary signal handling (8-K Items 1.03, 2.04, 4.02, going concern, covenant breach, cessation of operations) exists as a consumer of an optional `documentary_signals` argument, but no producer of that argument exists in src/ or scripts/ (only a unit test injects it). DEC-20261026-038 requires that absence of mandatory evidence for the issuer profile is not equivalent to absence of distress, but the mandatory evidence set per profile is not defined in code.",
+        },
+        {
+            "incident_id": "FAST-INC-04b",
+            "title": "Remaining missing-as-zero coercions and silent restricted-payload fallback in Stage 1 enrichment",
+            "status": "OPEN",
+            "description": "enrich_candidate applies `or 0` to values whose absence is not equivalent to zero, and main.py falls back to the restricted preliminary payload when the full payload has no entry for a ticker (contractually asserted by tests/unit/test_h2b_full_sec_data_and_revenue_fields.py).",
+        },
+    ]
+
+    run_manifest_output_hashes = dict(manifest_artifact["output_hashes"], **{
+        "screen_and_score_execution_manifest_sha256": exec_manifest_file_hash,
+        "execution_manifest_json_sha256": exec_manifest_file_hash,
+        "screen_and_score_validation_report_sha256": val_report_file_hash,
+        "validation_report_json_sha256": val_report_file_hash,
+    })
+
     # Canonical run isolation manifest
     run_manifest_data = RunDirectoryManager.build_run_manifest(
         run_id=run_id_val,
+        run_class=run_class,
         data_cutoff=data_cutoff,
+        max_effective_input_date=max_effective_input_date,
         policy_version=req_version,
         strategy_id=strategy_id,
         primary_weight_set=primary_weight_set,
         snapshot_hashes=snapshot_hashes,
         input_hashes=manifest_artifact["input_hashes"],
-        output_hashes=dict(manifest_artifact["output_hashes"], **{
-            "execution_manifest_json_sha256": compute_dict_sha256(manifest_artifact),
-            "validation_report_json_sha256": compute_dict_sha256(validation_report),
-        }),
+        output_hashes=run_manifest_output_hashes,
         population_reconciliation=reconciliation_artifact["counts"],
         offline_isolation_enforced=True,
         raw_sec_access_during_fast_scoring=False,
+        runtime_provenance=runtime_prov,
+        known_methodological_limitations=known_limitations,
+        extra_metadata={
+            "market_snapshot_effective_cutoff": effective_market_cutoff,
+        },
     )
     run_manifest_file = os.path.join(staging_dir, "run_manifest.json")
     with open(run_manifest_file, "w", encoding="utf-8") as f:
@@ -1077,6 +1138,13 @@ def main():
         action="store_true",
         help="Allow overwriting destination directory if not in data/runs/.",
     )
+    parser.add_argument(
+        "--run-class",
+        type=str,
+        choices=["DIAGNOSTIC", "CANONICAL"],
+        default="DIAGNOSTIC",
+        help="Run class: DIAGNOSTIC (default) or CANONICAL (requires H8 Director authorization; fails closed).",
+    )
 
     args = parser.parse_args()
 
@@ -1094,6 +1162,7 @@ def main():
         policy_version=args.policy_version,
         candidates_stage1_parquet_path=args.candidates_stage1_parquet,
         allow_overwrite=args.allow_overwrite,
+        run_class=args.run_class,
     )
     sys.exit(exit_code)
 

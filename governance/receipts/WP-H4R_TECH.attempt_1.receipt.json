@@ -1,0 +1,30 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H4R_TECH",
+  "hito_id": "H4",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H4R_TECH.contract.json",
+  "contract_sha256": "d65d6b1d1e718b0a1e91e9f4c631611a528e8fb3bd86bb76a4d1703042d1a487",
+  "baseline_commit_sha": "8f2713e55660862f38bec4c550d6cdba3395b847",
+  "head_commit_sha": "8f2713e55660862f38bec4c550d6cdba3395b847",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/current_state.json": "9739e1584cf53cf2711ed1c127ebd9cded1d024753e36fda53e4584d27c45dde",
+    "governance/current_state.schema.json": "68b43017af83429dca4fa779816e7f0ca4b43f9f2174fb05935656de9a84539d",
+    "scripts/run_company_score_from_parquet.py": "6a63d0df3a9d419e1e536972ba8c541977fd0620c7069fbfcfd7f6057dccccf7",
+    "src/engine/analysis/economic_behavior_analyzer.py": "c0358e40f740032fa48a31d263b27618ec6cf846ca25fd8ebc91dcad234a17a9",
+    "src/engine/loaders/fast_wacc_loader.py": "432176fac4a89cc96cfb4694b6826cd9caa0d84d9caf31ecc60eb9c05aff4eb3",
+    "src/stage1/run_directory_manager.py": "1a9016c6eadb825b3f8b55e5fc59d07f4f31f5b5e09bc07e43e4b3c223e5045b"
+  },
+  "created_files": {
+    "governance/contracts/fast_output_package_contract_v1.json": "5125209efa1d344fc340eed04d3644a9f5709ddbc90a522bc48c0a991a1d8386",
+    "governance/fast_policy_and_metadata_reconciliation_20261101.json": "6b20920a998c0245e9024a6d84ad4af9a20e79a2b735f559a88883907b9d865d",
+    "tests/unit/test_h4r_technical_hygiene_and_output_contract.py": "b59f386f298f48e97a2f829f26956cb2f688017dec86ddb6fccd415f8eb08cbd"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h4r_technical_hygiene_and_output_contract.py tests/engine/test_fast_wacc.py tests/governance/test_project_governance_and_skills.py tests/governance/test_company_score_from_parquet_cli.py tests/unit/test_h3d_run_isolation_and_reporter_compat.py tests/unit/test_h4c_distress_pipeline_integration.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 47%]\n........................................................................ [ 95%]\n.......                                                                  [100%]\n151 passed in 52.29s",
+  "generated_at_utc": "2026-11-01T13:53:54.248627+00:00",
+  "receipt_sha256": "a6ff2336046a57104cfba19686b24f271aab01b8de3ade05e97cb901feebca1f"
+}

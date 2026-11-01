@@ -137,6 +137,9 @@
     },
     "fast_coverage_recovery": {
       "type": "object"
+    },
+    "consolidation_and_deep_coordination": {
+      "type": "object"
     }
   },
   "required": [

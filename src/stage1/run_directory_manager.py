@@ -199,6 +199,92 @@ class RunDirectoryManager:
         }
 
     @classmethod
+    def compute_runtime_source_manifest(cls, federales_dir: str) -> Dict[str, Any]:
+        """Deterministically collects and hashes runtime source modules.
+
+        Collects all .py files under src/stage1, src/engine, src/reporting,
+        and scripts/run_company_score_from_parquet.py.
+        Computes both exact raw on-disk SHA-256 and LF-normalized SHA-256
+        for cross-platform reproducibility.
+        """
+        tracked_dirs = [
+            os.path.join(federales_dir, "src", "stage1"),
+            os.path.join(federales_dir, "src", "engine"),
+            os.path.join(federales_dir, "src", "reporting"),
+        ]
+        tracked_files = [
+            os.path.join(federales_dir, "scripts", "run_company_score_from_parquet.py")
+        ]
+
+        file_list: List[str] = []
+        for d in tracked_dirs:
+            if os.path.exists(d):
+                for root, _, files in os.walk(d):
+                    for f in sorted(files):
+                        if f.endswith(".py"):
+                            file_list.append(os.path.join(root, f))
+        for tf in tracked_files:
+            if os.path.exists(tf):
+                file_list.append(tf)
+
+        module_map: Dict[str, Dict[str, str]] = {}
+        for fpath in sorted(file_list):
+            rel_path = os.path.relpath(fpath, federales_dir).replace("\\", "/")
+            try:
+                with open(fpath, "rb") as f:
+                    raw_bytes = f.read()
+                raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+                lf_bytes = raw_bytes.replace(b"\r\n", b"\n")
+                lf_sha256 = hashlib.sha256(lf_bytes).hexdigest()
+                module_map[rel_path] = {
+                    "raw_file_sha256": raw_sha256,
+                    "lf_normalized_sha256": lf_sha256,
+                }
+            except Exception as e:
+                logger.warning(f"Failed to read/hash runtime source {fpath}: {e}")
+
+        tree_raw_hasher = hashlib.sha256()
+        tree_lf_hasher = hashlib.sha256()
+        for rel_posix in sorted(module_map.keys()):
+            entry = module_map[rel_posix]
+            tree_raw_hasher.update(f"{rel_posix}:{entry['raw_file_sha256']}\n".encode("utf-8"))
+            tree_lf_hasher.update(f"{rel_posix}:{entry['lf_normalized_sha256']}\n".encode("utf-8"))
+
+        return {
+            "runtime_source_tree_sha256": tree_raw_hasher.hexdigest(),
+            "runtime_source_tree_lf_sha256": tree_lf_hasher.hexdigest(),
+            "tracked_module_count": len(module_map),
+            "module_sha256_map": module_map,
+        }
+
+    @classmethod
+    def resolve_effective_market_cutoff(
+        cls, federales_dir: str, market_parquet_path: Optional[str] = None
+    ) -> Optional[str]:
+        """Inspects market parquet data to return max internal 'data_cutoff' string[:10].
+
+        Never relies on filename timestamps (such as 2026-09-26) over internal 'data_cutoff'.
+        """
+        if not market_parquet_path:
+            market_parquet_path = os.path.join(
+                federales_dir, "data", "market_data", "preliminary_market_data_snapshot_2026-09-08.parquet"
+            )
+
+        if not os.path.exists(market_parquet_path):
+            return None
+
+        try:
+            import pyarrow.parquet as pq
+            tbl = pq.read_table(market_parquet_path, columns=["data_cutoff"])
+            cutoffs = [str(val)[:10] for val in tbl["data_cutoff"].to_pylist() if val is not None]
+            if cutoffs:
+                return max(cutoffs)
+        except Exception as e:
+            logger.warning(f"Failed to resolve market cutoff from {market_parquet_path}: {e}")
+
+        return None
+
+    @classmethod
     def build_run_manifest(
         cls,
         run_id: str,
@@ -212,6 +298,10 @@ class RunDirectoryManager:
         population_reconciliation: Dict[str, Any],
         offline_isolation_enforced: bool = True,
         raw_sec_access_during_fast_scoring: bool = False,
+        run_class: str = "DIAGNOSTIC",
+        max_effective_input_date: Optional[str] = None,
+        runtime_provenance: Optional[Dict[str, Any]] = None,
+        known_methodological_limitations: Optional[Any] = None,
         extra_metadata: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Builds canonical run_manifest.json dictionary."""
@@ -220,7 +310,9 @@ class RunDirectoryManager:
             "manifest_version": "1.0.0",
             "governance_mandate": "DEC-20261025-037",
             "run_id": run_id,
+            "run_class": run_class,
             "data_cutoff": data_cutoff,
+            "max_effective_input_date": max_effective_input_date if max_effective_input_date is not None else data_cutoff[:10],
             "policy_version": policy_version,
             "strategy_id": strategy_id,
             "primary_weight_set": primary_weight_set,
@@ -232,6 +324,10 @@ class RunDirectoryManager:
             "population_reconciliation": population_reconciliation,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
         }
+        if runtime_provenance is not None:
+            manifest["runtime_provenance"] = runtime_provenance
+        if known_methodological_limitations is not None:
+            manifest["known_methodological_limitations"] = known_methodological_limitations
         if extra_metadata:
             manifest.update(extra_metadata)
         return manifest

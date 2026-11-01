@@ -1,0 +1,71 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4R_TECH",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "8f2713e55660862f38bec4c550d6cdba3395b847",
+  "receipt_sha256": "cafba7d034f87940e2a91d8f8af6bf98cef2971ebc30623127b1283f09e6b3f4",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Zero references to investment_os in src/engine/loaders/fast_wacc_loader.py and zero 'historical_wacc' substring.",
+      "status": "PASSED",
+      "details": "src/engine/loaders/fast_wacc_loader.py was verified to contain zero occurrences of 'investment_os' and zero occurrences of 'historical_wacc'."
+    },
+    {
+      "criterion": "Zero UTF-8 BOM in src/engine/analysis/economic_behavior_analyzer.py; standard UTF-8 ast.parse succeeds on 100% of Python files under src/.",
+      "status": "PASSED",
+      "details": "Leading UTF-8 BOM stripped from src/engine/analysis/economic_behavior_analyzer.py. Standard UTF-8 ast.parse verified clean across all Python modules in src/."
+    },
+    {
+      "criterion": "RunDirectoryManager computes deterministic real runtime source tree SHA-256 and resolves effective internal market cutoff ('2026-09-08') independent of snapshot filename.",
+      "status": "PASSED",
+      "details": "RunDirectoryManager.compute_runtime_source_manifest computes deterministic raw and LF-normalized tree SHA-256. resolve_effective_market_cutoff correctly reads internal data_cutoff column as '2026-09-08'."
+    },
+    {
+      "criterion": "run_company_score_from_parquet.py computes true on-disk file SHA-256 for all manifest output_hashes, maps BLOCKED_UNSUPPORTED_PROFILE/PROFILE_UNRESOLVED to OUT_OF_SCOPE, avoids contradictory fixture cutoff labels on later cutoffs, enforces fail-closed rejection of unauthorized CANONICAL run_class, and emits verifiable DIAGNOSTIC runs consumable read-only by src.deep.fast_reader.read_fast_run with zero blocking issues.",
+      "status": "FAILED",
+      "details": "scripts/run_company_score_from_parquet.py lines 984-1009 populates known_methodological_limitations with hallucinated and misattributed incident titles and descriptions for FAST-INC-01, FAST-INC-02, and FAST-INC-04b, contradicting the authoritative contracts in governance/incident_contracts/."
+    },
+    {
+      "criterion": "governance/current_state.json and governance/current_state.schema.json reflect exact 2026-11-01 normative state while preserving 100% compatibility with all historical governance tests.",
+      "status": "PASSED",
+      "details": "governance/current_state.schema.json and governance/current_state.json updated with consolidation_and_deep_coordination block while keeping all historical root keys intact."
+    },
+    {
+      "criterion": "governance/fast_policy_and_metadata_reconciliation_20261101.json and governance/contracts/fast_output_package_contract_v1.json exist, are valid JSON, and accurately reconcile OBS-05..OBS-13.",
+      "status": "FAILED",
+      "details": "governance/fast_policy_and_metadata_reconciliation_20261101.json lines 88-113 records hallucinated and misattributed incident titles and scopes for FAST-INC-01, FAST-INC-02, and FAST-INC-04b."
+    },
+    {
+      "criterion": "Zero changes to src/deep/, config/deep/, tests/deep/, docs/deep/, config/policies/, data/runs/, or scoring/gate economics.",
+      "status": "PASSED",
+      "details": "Mechanical verification confirmed zero unauthorized file modifications and intact protected policy hashes."
+    }
+  ],
+  "defects": [
+    {
+      "defect_id": "DEFECT-H4R-001",
+      "severity": "BLOCKER",
+      "file": "scripts/run_company_score_from_parquet.py",
+      "lines": "984-1009",
+      "description": "Hallucinated and misattributed incident titles and descriptions in known_methodological_limitations. In scripts/run_company_score_from_parquet.py: FAST-INC-01 is attributed as 'FCF Semantic Sign Convention and Audit Trail' (authoritative title in governance/incident_contracts/FAST-INC-01.contract.json: 'accounting_and_disclosure_integrity is a constant 90.0 labelled DIRECTLY_REPORTED / HIGH confidence'); FAST-INC-02 is attributed as 'Economic Behavior Classification Calibration' (authoritative title in governance/incident_contracts/FAST-INC-02.contract.json: 'Company-specific logic remains in production scoring and applicability code'); FAST-INC-03 title is abbreviated as 'Distress Documentary Coverage Incomplete' (authoritative title in governance/incident_contracts/FAST-INC-03.contract.json: 'Distress evidence coverage COMPLETE does not imply documentary evidence was inspected'); FAST-INC-04b is attributed as 'Downstream Consumer Routing Decoupling' (authoritative title in governance/incident_contracts/FAST-INC-04b.contract.json: 'Remaining missing-as-zero coercions and silent restricted-payload fallback in Stage 1 enrichment'). All titles, descriptions, and scopes must exactly match the primary contracts in governance/incident_contracts/."
+    },
+    {
+      "defect_id": "DEFECT-H4R-002",
+      "severity": "BLOCKER",
+      "file": "governance/fast_policy_and_metadata_reconciliation_20261101.json",
+      "lines": "88-113",
+      "description": "Hallucinated and misattributed incident titles and scopes in open_fast_incidents. In governance/fast_policy_and_metadata_reconciliation_20261101.json, FAST-INC-01, FAST-INC-02, and FAST-INC-04b have completely fictitious titles and scopes that contradict the authoritative incident contracts. Downstream consumer routing decoupling is an observation / governance topic (OBS-13 / DEC-20261101-042), not FAST-INC-04b. All titles and scopes must be updated to match governance/incident_contracts/ exactly."
+    },
+    {
+      "defect_id": "DEFECT-H4R-003",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "file": "tests/unit/test_h4r_technical_hygiene_and_output_contract.py",
+      "lines": "214-218",
+      "description": "In test_end_to_end_diagnostic_run_and_passive_fast_reader, test assertions only check set membership of incident IDs without verifying that the incident titles and descriptions in run_manifest.json match the primary contracts in governance/incident_contracts/FAST-INC-*.contract.json. An assertion verifying title parity should be added."
+    }
+  ],
+  "verdict": "REJECTED",
+  "audited_at_utc": "2026-11-01T14:03:00.000000+00:00"
+}

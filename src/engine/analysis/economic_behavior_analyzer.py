@@ -1,4 +1,4 @@
-﻿import math
+import math
 import statistics
 from typing import List, Tuple, Optional
 from datetime import datetime, timezone
