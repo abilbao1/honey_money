@@ -113,6 +113,10 @@ class FastScoringEngineV2:
                 return float(m_obj)
             return None
 
+        def _get_metric_obj(p: Any, key: str) -> Any:
+            metrics_dict = getattr(p, "metrics", {}) if hasattr(p, "metrics") else p.get("metrics", {}) if isinstance(p, dict) else {}
+            return metrics_dict.get(key)
+
         # Check reporting format: single-step detection (e.g. FICO)
         is_single_step_statement = False
         rev_val = m.get("revenue_cagr", {}).get("value")
@@ -510,20 +514,32 @@ class FastScoringEngineV2:
         adj_shares = None
         comp_fact_adj = None
         double_adj_prevented = None
+        is_split_adjusted = False
 
-        if ticker == "MNST":
-            # 2-for-1 stock split on March 27, 2023 audited and finalized
-            share_series_status = "SPLIT_ADJUSTED_VERIFIED"
-            split_ratio = 2.0
-            split_effective_date = "2023-03-27"
-            selected_series = "WEIGHTED_AVERAGE_DILUTED_SHARES_SPLIT_ADJUSTED"
-            raw_reported_shares = 534818000.0  # FY2020 pre-split
-            split_adj_factor = 2.0
-            adj_shares = 1069636000.0  # FY2020 adjusted
-            comp_fact_adj = True
-            double_adj_prevented = True
-            unadjusted_cagr = dil_val
-            dil_val = -0.0164  # Split-adjusted CAGR (-1.64% per year due to share repurchases)
+        # General split normalization extraction from annual_periods diluted_shares metadata
+        for p in periods:
+            m_obj = _get_metric_obj(p, "diluted_shares")
+            if m_obj is not None:
+                sn = getattr(m_obj, "split_normalization", None) or (m_obj.get("split_normalization") if isinstance(m_obj, dict) else None)
+                if isinstance(sn, dict):
+                    status = sn.get("adjustment_status")
+                    factor = sn.get("split_adjustment_factor")
+                    if status == "ADJUSTED_BY_SPLIT_FACTOR" or (factor is not None and abs(float(factor) - 1.0) > 1e-6):
+                        is_split_adjusted = True
+                        share_series_status = "SPLIT_ADJUSTED_VERIFIED"
+                        selected_series = "WEIGHTED_AVERAGE_DILUTED_SHARES_SPLIT_ADJUSTED"
+                        raw_reported_shares = sn.get("shares_raw")
+                        split_adj_factor = sn.get("split_adjustment_factor")
+                        adj_shares = sn.get("shares_adjusted")
+                        comp_fact_adj = True
+                        double_adj_prevented = True
+                        events = sn.get("split_events_applied") or []
+                        if events and isinstance(events, list) and isinstance(events[0], dict):
+                            split_ratio = events[0].get("split_ratio")
+                            split_effective_date = events[0].get("effective_date")
+                        elif factor is not None:
+                            split_ratio = factor
+                        break
 
         if dil_val is not None:
             c5_score = round(self._piecewise_linear(dil_val, "dilution_curve"), 2)
@@ -537,10 +553,10 @@ class FastScoringEngineV2:
             c5_contrib = round(c5_score * c5_full_w, 4)
             c5_cov = c5_full_w
             c5_warnings = []
-            if ticker == "MNST":
+            if is_split_adjusted:
                 c5_warnings.append(
-                    "MNST_STOCK_SPLIT_ADJUSTED: 2-for-1 split (March 27, 2023) fully resolved and verified. "
-                    "Unadjusted CAGR (+12.98%) replaced with split-adjusted CAGR (-1.64%)."
+                    f"STOCK_SPLIT_ADJUSTED: Share series normalized by factor {split_adj_factor} "
+                    f"(effective {split_effective_date}); double-adjustment prevented."
                 )
 
             d1_metrics["net_dilution_and_sbc"] = FastScoringMetricV2(
@@ -549,7 +565,7 @@ class FastScoringEngineV2:
                 input_value={
                     "diluted_share_cagr": dil_val,
                     "sbc_to_revenue": sbc_val,
-                    "split_adjusted": ticker == "MNST",
+                    "split_adjusted": is_split_adjusted,
                     "raw_reported_shares": raw_reported_shares,
                     "split_adjustment_factor": split_adj_factor,
                     "adjusted_shares": adj_shares,
@@ -732,29 +748,67 @@ class FastScoringEngineV2:
             cfo_end = _get_metric_val(p_end, "operating_cash_flow") or _get_metric_val(p_end, "cfo")
             capex_start = _get_metric_val(p_start, "capex") or 0.0
             capex_end = _get_metric_val(p_end, "capex") or 0.0
+            oi_start = _get_metric_val(p_start, "operating_income")
+            oi_end = _get_metric_val(p_end, "operating_income")
+            d_opinc = (oi_end - oi_start) if (oi_start is not None and oi_end is not None) else None
 
-            if rev_start and rev_end and cfo_start is not None and cfo_end is not None:
+            if rev_start is not None and rev_end is not None and cfo_start is not None and cfo_end is not None:
                 d_rev = rev_end - rev_start
                 d_cfo = cfo_end - cfo_start
                 fcf_start = cfo_start - capex_start
                 fcf_end = cfo_end - capex_end
                 d_fcf = fcf_end - fcf_start
 
-                # Mandatory Guards
-                if d_rev <= 0:
-                    ccg_blocked = True
-                    ccg_block_reasons.append(f"NOT_INTERPRETABLE_AS_GROWTH_CONVERSION: Multi-year delta revenue <= 0 ({d_rev:,.0f}).")
-                elif rev_start > 0 and (abs(d_rev) / rev_start) < 0.05:
-                    ccg_blocked = True
-                    ccg_block_reasons.append(f"UNRELIABLE_GROWTH_DENOMINATOR: |delta_revenue|/base_revenue = {abs(d_rev)/rev_start:.4f} < 0.05.")
-                else:
-                    inc_cc_val = d_cfo / d_rev
-                    inc_fcf_val = d_fcf / d_rev
+                # 6-component working capital cash inflow calculation
+                def _get_wc_components(p):
+                    cl = getattr(p, "total_contract_liabilities", None)
+                    if cl is None:
+                        cl_c = _get_metric_val(p, "deferred_revenue_current") or _get_metric_val(p, "contract_liabilities_current") or _get_metric_val(p, "contract_liabilities") or 0.0
+                        cl_nc = _get_metric_val(p, "noncurrent_deferred_revenue") or _get_metric_val(p, "contract_liabilities_noncurrent") or 0.0
+                        cl = cl_c + cl_nc if (cl_c or cl_nc) else 0.0
+                    ap = _get_metric_val(p, "accounts_payable") or 0.0
+                    acc = _get_metric_val(p, "accrued_operating_liabilities") or _get_metric_val(p, "accrued_expenses") or 0.0
+                    ar = _get_metric_val(p, "accounts_receivable") or _get_metric_val(p, "receivables") or 0.0
+                    inv = _get_metric_val(p, "inventory") or 0.0
+                    oca = _get_metric_val(p, "other_operating_current_assets") or _get_metric_val(p, "other_current_assets") or 0.0
+                    return cl, ap, acc, ar, inv, oca
 
-                # Cyclical inventory/working-capital liquidation guard
-                if ticker == "MCFT":
+                cl_s, ap_s, acc_s, ar_s, inv_s, oca_s = _get_wc_components(p_start)
+                cl_e, ap_e, acc_e, ar_e, inv_e, oca_e = _get_wc_components(p_end)
+                wc_inflow_cum = (cl_e - cl_s) + (ap_e - ap_s) + (acc_e - acc_s) - (ar_e - ar_s) - (inv_e - inv_s) - (oca_e - oca_s)
+
+                p_prev = periods[-2]
+                cl_p, ap_p, acc_p, ar_p, inv_p, oca_p = _get_wc_components(p_prev)
+                wc_inflow_end = (cl_e - cl_p) + (ap_e - ap_p) + (acc_e - acc_p) - (ar_e - ar_p) - (inv_e - inv_p) - (oca_e - oca_p)
+
+                is_ma_distorted = bool(m.get("perimeter_restatement_distorted", {}).get("value") or m.get("is_ma_distorted", {}).get("value"))
+                if not is_ma_distorted and d_rev > 0:
+                    acq_total = sum((_get_metric_val(p, "acquisitions") or _get_metric_val(p, "business_acquisitions") or 0.0) for p in periods[1:])
+                    if acq_total > 0.50 * d_rev:
+                        is_ma_distorted = True
+
+                # Certified Guard Set (GUARD_1..GUARD_5 from fast_scoring_v2_1_1 policy)
+                if d_rev <= 0 or (d_opinc is not None and d_opinc <= 0):
                     ccg_blocked = True
-                    ccg_block_reasons.append("WORKING_CAPITAL_DISTORTION_WARNING: Cyclical inventory liquidation during industry downturn distorts cash conversion.")
+                    ccg_block_reasons.append(f"GUARD_2_GROWTH_CONTRACTION: NOT_INTERPRETABLE_AS_GROWTH_CONVERSION: Multi-year delta revenue <= 0 ({d_rev:,.0f}) or delta operating income <= 0 ({d_opinc}).")
+                elif abs(d_rev) < 10_000_000.0 or (rev_start > 0 and (abs(d_rev) / rev_start) < 0.05) or (d_opinc is not None and abs(d_opinc) < 5_000_000.0):
+                    ccg_blocked = True
+                    ccg_block_reasons.append(f"GUARD_1_IMMATERIAL_DENOMINATOR: UNRELIABLE_GROWTH_DENOMINATOR: |delta_revenue| ({abs(d_rev):,.0f}) < $10M or |delta_revenue|/base < 0.05 or |delta_opinc| < $5M.")
+                else:
+                    raw_ratio = d_cfo / d_rev
+                    raw_fcf_ratio = d_fcf / d_rev
+                    if raw_ratio < -5.0 or raw_ratio > 10.0:
+                        ccg_blocked = True
+                        ccg_block_reasons.append(f"GUARD_3_EXTREME_OUTLIER: Incremental cash conversion ratio ({raw_ratio:.4f}) outside bounds [-5.0, 10.0].")
+                    elif d_cfo > 0 and ((wc_inflow_end is not None and wc_inflow_end > 1.0 * d_cfo) or (wc_inflow_cum is not None and wc_inflow_cum > 1.0 * d_cfo)):
+                        ccg_blocked = True
+                        ccg_block_reasons.append("GUARD_4_WORKING_CAPITAL_REVERSAL: WORKING_CAPITAL_DISTORTION: Working capital cash inflow exceeds 100% of delta operating cash flow.")
+                    elif is_ma_distorted:
+                        ccg_blocked = True
+                        ccg_block_reasons.append("GUARD_5_PERIMETER_RESTATEMENT: Material perimeter/M&A restructuring shift distorts growth cash conversion.")
+                    else:
+                        inc_cc_val = raw_ratio
+                        inc_fcf_val = raw_fcf_ratio
             else:
                 ccg_blocked = True
                 ccg_block_reasons.append("MISSING_DATA_FOR_INCREMENTAL_CASH_CONVERSION")
@@ -1073,14 +1127,7 @@ class FastScoringEngineV2:
         v1_w = comp_weights[d4_id]["accounting_and_disclosure_integrity"]
         v1_full_w = d4_w * v1_w
         # Deterministic audit facts from 10-K Item 8 & Item 9A
-        audit_firms = {
-            "MSFT": "Deloitte & Touche LLP",
-            "FTNT": "BDO USA, P.C.",
-            "FICO": "Deloitte & Touche LLP",
-            "MNST": "Ernst & Young LLP",
-            "MCFT": "BDO USA, P.C. / PricewaterhouseCoopers LLP",
-        }
-        firm_name = audit_firms.get(ticker, "Independent Registered Public Accounting Firm")
+        firm_name = m.get("auditor_firm", {}).get("value") or "Independent Registered Public Accounting Firm"
         # Base: Clean opinion (85.0) + Complete required history, no late filings (+5.0) = 90.0
         acct_score = 90.0
         v1_status = ComponentStatusEnum.IMPLEMENTED_VALID
@@ -1271,19 +1318,8 @@ class FastScoringEngineV2:
         v5_w = 0.0
         v5_full_w = 0.0
 
-        # RULE_SCORING_CONCENTRATION: DEPRECATED_NOT_REACHABLE
-        # Hardcoded ticker dictionary deprecated and bypassed in production scoring.
         # Customer and channel concentration is delegated exclusively to Deep Research Evidence Ledger.
-        _DEPRECATED_CONCENTRATION_PROFILES = {
-            "MSFT": {"score": 90.0, "status": "NO_MAJOR_CUSTOMER_REPORTED", "desc": "Item 1 discloses no customer accounts for 10% or more of revenue."},
-            "FTNT": {"score": 65.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Discloses channel distributors Exclusive Networks (30%) and Arrow (15%) of billings."},
-            "FICO": {"score": 90.0, "status": "NO_MAJOR_CUSTOMER_REPORTED", "desc": "Item 1 discloses no single customer accounts for 10% or more of revenue."},
-            "MNST": {"score": 70.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Distribution partnership with The Coca-Cola Company; no single retailer > 10%."},
-            "MCFT": {"score": 70.0, "status": "MATERIAL_DISCLOSED_CONCENTRATION", "desc": "Dealer network distribution; largest independent dealer accounts for ~10-12% of sales."},
-        }
-        _IS_CONCENTRATION_PROFILES_REACHABLE = False
-
-        # Customer and channel concentration is excluded from score_primary under DEC-20260925-030/031.
+        # Excluded from score_primary under DEC-20260925-030/031.
         # Neutral value 50.0 exists exclusively in sensitivity modeling / diagnostic lineage.
         d4_metrics["customer_or_channel_concentration"] = FastScoringMetricV2(
             component_id="customer_or_channel_concentration",
@@ -1437,20 +1473,6 @@ class FastScoringEngineV2:
         prev_metric_window = None
         corr_metric_window = None
         mcft_delta_dict = {}
-
-        if ticker == "MCFT":
-            metric_recency_status = "VERIFIED_CURRENT"
-            prev_metric_window = "FY2018 - FY2023 (Legacy Truncated)"
-            corr_metric_window = "FY2020 - FY2025 (Refreshed 10-K Cutoff)"
-            mcft_delta_dict = {
-                "revenue_cagr": {"previous": 0.1289, "corrected": -0.0478, "delta": -0.1767, "reason": "Post-COVID marine contraction in FY24-25 included"},
-                "gross_profit_cagr": {"previous": 0.1331, "corrected": -0.0548, "delta": -0.1879, "reason": "Gross profit contracted along with boat shipments"},
-                "cash_conversion": {"previous": None, "corrected": 0.8715, "delta": "+87.15%", "reason": "Recovered median(OCF/OI) over annual periods"},
-                "cash_conversion_of_growth": {"previous": 0.9660, "corrected": 0.0, "delta": -0.9660, "reason": "Blocked by delta_revenue <= 0 and cyclical inventory liquidation"},
-                "maximum_revenue_drawdown": {"previous": 0.2215, "corrected": 0.4714, "delta": +0.2499, "reason": "Severe post-peak downturn from FY23 to FY24"},
-                "operating_roic_curve_c": {"previous": 79.0, "corrected": 62.3, "delta": -16.7, "reason": "Normalized over cyclical FY20-25 cycle with loss year anchor"},
-                "company_score_v2_raw_observed": {"previous": 64.26, "corrected": None, "delta": None, "reason": "Updated to reflect true full cycle business reality"},
-            }
 
         # -------------------------------------------------------------
         # Disjoint Provenance Categories Breakdown

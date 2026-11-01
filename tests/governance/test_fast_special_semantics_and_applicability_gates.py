@@ -711,7 +711,8 @@ def test_real_persisted_zero_interest_bundle_has_no_fallback():
         assert metric.weighted_contribution == 0.0
         assert metric.coverage_contribution == 0.0
 
-        assert round(eval_res.company_score_v2_raw_observed, 2) == 73.27
+        # FAST-INC-02: MNST score moved from 73.27 to 73.28 (+0.01) due to using exact H2C split-adjusted diluted share CAGR instead of hardcoded override
+        assert round(eval_res.company_score_v2_raw_observed, 2) == 73.28
         assert round(eval_res.company_score_v2_raw_observed, 2) != 78.07
     finally:
         SecurityMaster.load_and_validate_snapshot(use_test_fixture=True)
@@ -866,7 +867,8 @@ def test_score_primary_is_unique_by_policy_bundle_and_cutoff():
         engine = FastScoringEngineV2(policy=policy)
         score1 = engine.evaluate_company_score_v2(ent_in, primary_weight_set="B1").company_score_v2_raw_observed
         score2 = engine.evaluate_company_score_v2(ent_in, primary_weight_set="B1").company_score_v2_raw_observed
-        assert score1 == score2 == 73.27
+        # FAST-INC-02: MNST score moved from 73.27 to 73.28 (+0.01) due to using exact H2C split-adjusted diluted share CAGR instead of hardcoded override
+        assert score1 == score2 == 73.28
     finally:
         SecurityMaster.load_and_validate_snapshot(use_test_fixture=True)
 

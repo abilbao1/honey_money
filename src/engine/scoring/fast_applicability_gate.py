@@ -39,18 +39,6 @@ class FastApplicabilityGate:
 
     GATE_VERSION = "2.1.0"
 
-    # Known non-bank fintech and analytics entities that must NEVER be blocked as banks:
-    NON_BANK_FINTECH_EXEMPTIONS = {
-        "FICO": "Analytical software and credit scoring platform (SIC 7389 / Services)",
-        "MSCI": "Index and analytical tools provider (SIC 7389 / Services)",
-        "SPGI": "Ratings, data and analytics provider (SIC 7389 / Services)",
-        "MCO": "Credit ratings and risk analytics (SIC 7389 / Services)",
-        "FIS": "Financial technology processor (SIC 7374 / Services)",
-        "FISV": "Payments and core processing technology (SIC 7374 / Services)",
-        "GPN": "Merchant payment processor (SIC 7389 / Services)",
-        "FLT": "Corporate payments provider (SIC 7389 / Services)",
-    }
-
     @classmethod
     def evaluate(
         cls,
@@ -96,45 +84,41 @@ class FastApplicabilityGate:
         # -------------------------------------------------------------
         # 2. Commercial Bank Check
         # -------------------------------------------------------------
-        # Non-bank fintech guard: check exemptions first
-        if ticker in cls.NON_BANK_FINTECH_EXEMPTIONS:
-            evidence["fintech_guard"] = cls.NON_BANK_FINTECH_EXEMPTIONS[ticker]
-            # Protected from bank classification, continue to remaining checks
+        has_bank_sic = sic_num is not None and (
+            (6000 <= sic_num <= 6199) or (sic_num == 6712 and (candidate_data.get("has_deposits") or "BANK" in company_name))
+        )
+        has_bank_naics = naics.startswith("5221")
+        has_deposit_taxonomy = bool(
+            candidate_data.get("has_deposits")
+            or candidate_data.get("is_bank")
+            or (sec_facts and ("Deposits" in sec_facts or "InterestBearingDeposits" in sec_facts))
+        )
+        has_bank_name_evidence = any(
+            k in company_name for k in ("BANCORP", "BANKSHARES", "NATIONAL BANK", "COMMERCIAL BANK")
+        )
+
+        is_business_or_tech_services_sic = sic_num is not None and (7370 <= sic_num <= 7389)
+        if is_business_or_tech_services_sic and not has_bank_naics and not (has_deposit_taxonomy and has_bank_name_evidence):
+            evidence["fintech_services_sic_guard"] = f"Non-depository business/technology services (SIC {raw_sic})"
+            is_bank = False
         else:
-            has_bank_sic = sic_num is not None and ((6000 <= sic_num <= 6199) or (sic_num == 6712 and (candidate_data.get("has_deposits") or "BANK" in company_name)))
-            has_bank_naics = naics.startswith("5221")
-            has_deposit_taxonomy = bool(
-                candidate_data.get("has_deposits")
-                or candidate_data.get("is_bank")
-                or (sec_facts and ("Deposits" in sec_facts or "InterestBearingDeposits" in sec_facts))
-            )
-            has_bank_name_evidence = (
-                "BANCORP" in company_name
-                or "BANKSHARES" in company_name
-                or "NATIONAL BANK" in company_name
-                or "COMMERCIAL BANK" in company_name
-                or "SILICON VALLEY BANK" in company_name
-                or ("SVB" in company_name and "FINANCIAL" in company_name)
-            )
+            is_bank = has_bank_sic or has_bank_naics or (has_deposit_taxonomy and has_bank_name_evidence)
 
-            # Requires positive evidence combination (never solely the generic word 'financial')
-            is_bank = has_bank_sic or has_bank_naics or (has_deposit_taxonomy and has_bank_name_evidence) or ticker in ("SIVB", "FRC", "PACW", "WAL")
-
-            if is_bank:
-                evidence["bank_evidence"] = {
-                    "has_bank_sic": has_bank_sic,
-                    "has_bank_naics": has_bank_naics,
-                    "has_deposit_taxonomy": has_deposit_taxonomy,
-                    "has_bank_name": has_bank_name_evidence,
-                }
-                return ApplicabilityGateResult(
-                    is_eligible=False,
-                    result_status="OUT_OF_SCOPE_COMMERCIAL_BANK",
-                    blocking_reason="Commercial bank / depository institution requires specialized financial equity valuation (P-TBV); unsupported by FAST operating model",
-                    resolved_profile="COMMERCIAL_BANK",
-                    warnings=warnings,
-                    evidence_trail=evidence,
-                )
+        if is_bank:
+            evidence["bank_evidence"] = {
+                "has_bank_sic": has_bank_sic,
+                "has_bank_naics": has_bank_naics,
+                "has_deposit_taxonomy": has_deposit_taxonomy,
+                "has_bank_name": has_bank_name_evidence,
+            }
+            return ApplicabilityGateResult(
+                is_eligible=False,
+                result_status="OUT_OF_SCOPE_COMMERCIAL_BANK",
+                blocking_reason="Commercial bank / depository institution requires specialized financial equity valuation (P-TBV); unsupported by FAST operating model",
+                resolved_profile="COMMERCIAL_BANK",
+                warnings=warnings,
+                evidence_trail=evidence,
+            )
 
         # -------------------------------------------------------------
         # 3. Insurance Carrier Check

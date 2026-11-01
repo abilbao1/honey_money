@@ -1,0 +1,27 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H4R-01",
+  "hito_id": "H4R",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H4R-01.contract.json",
+  "contract_sha256": "9e066e357f452795f30b0fdec29b7fba9d8267f307610b138fd622cc8a80b7ae",
+  "baseline_commit_sha": "8d22cc6e9ad138d0bd781be5a6a52214d37d0bfd",
+  "head_commit_sha": "8d22cc6e9ad138d0bd781be5a6a52214d37d0bfd",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "src/engine/scoring/fast_applicability_gate.py": "b4a1786a8c8c180fa73e7be56080b2cb5330f7cd39277ab6bfc471943031e4cc",
+    "src/engine/scoring/fast_scoring_engine_v2.py": "3ec027c1a25cc53a0b034462eb65df8847500c456dfd3c0f8147a3b1e01c5f3d",
+    "src/stage1/distress_extractor.py": "20a3637f8ecbef7b4704e8a9a0ae0cd45e8d52df9a1838a995e26b4157a1b783",
+    "tests/governance/test_fast_special_semantics_and_applicability_gates.py": "1a74c024a091c04e0e8bc99d7ac838b1ecdb299b4fa04c15b073c6b152164d33"
+  },
+  "created_files": {
+    "governance/fast_inc02_company_specific_logic_resolution.json": "557692faa0b004e5b8f3ae2503aec4956709cfcd6d5f83ceaaf276f79db76c63",
+    "tests/unit/test_fast_inc02_no_company_specific_logic.py": "9d3842ff7b123b70a5ba5f88f4cd01bd7ace21d469d4d21ec31f00bdbd6d97ff"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_fast_inc02_no_company_specific_logic.py tests/governance/test_fast_special_semantics_and_applicability_gates.py tests/unit/test_h2c_split_normalization.py tests/unit/test_h4a_distress_snapshot_and_extractor.py tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py tests/unit/test_h4d_real_sec_distress_validation.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 60%]\n...............................................                          [100%]\n119 passed in 46.69s",
+  "generated_at_utc": "2026-11-01T17:42:37.677014+00:00",
+  "receipt_sha256": "cf41ce78daa092595b3eef1da7abf781809ca139a4814fda3abe59454fcaa2bb"
+}

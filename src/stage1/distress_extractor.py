@@ -63,9 +63,11 @@ RULE_WARN_WEAK_LIQUIDITY_OR_COVERAGE = "RULE_WARN_WEAK_LIQUIDITY_OR_COVERAGE"
 LIQUIDATION_ENTITY_KEYWORDS = (
     "LIQUIDATING TRUST",
     "LIQUIDATION CO",
-    "DK-BUTTERFLY",
     "LIQUIDATING",
 )
+
+# Structural Post-Confirmation Wind-Down Debtor Shell Pattern (YYYYMMDD-*-N)
+POST_CONFIRMATION_WINDDOWN_SHELL_RE = re.compile(r"^\d{8}-[A-Z0-9-]+-\d+\b")
 
 # Bankruptcy Balance Sheet Compromise Tags
 COMPROMISE_LIABILITY_TAGS = (
@@ -180,6 +182,32 @@ class SecDistressEvidenceExtractor:
                     )
                 )
                 break
+
+        # 1b. Inspect Entity Legal Name for Post-Confirmation Wind-Down Debtor Shell Pattern
+        if not any(s.rule_triggered == RULE_BLOCK_CONFIRMED_LIQUIDATION for s in signals):
+            m_shell = POST_CONFIRMATION_WINDDOWN_SHELL_RE.search(name_upper)
+            if m_shell:
+                signals.append(
+                    DistressEvidenceSignal(
+                        cik=norm_cik,
+                        accession=f"ENTITY-{norm_cik}",
+                        form="ENTITY_REGISTRATION",
+                        item=None,
+                        filed_at="1990-01-01",
+                        report_date=None,
+                        document_hash=compute_evidence_hash(f"ENTITY-{norm_cik}", "sec:entityName", "1990-01-01"),
+                        source_section="SEC_ENTITY_NAME",
+                        source_locator="sec:entityName",
+                        extraction_method="ENTITY_NAME_TAXONOMY",
+                        cutoff_eligibility=True,
+                        lifecycle_status=DistressLifecycleStatusEnum.ACTIVE,
+                        rule_triggered=RULE_BLOCK_CONFIRMED_LIQUIDATION,
+                        numeric_value=None,
+                        unit=None,
+                        severity_class="BLOCKING",
+                        description=f"Entity legal name '{norm_name}' confirms post-confirmation wind-down shell pattern ({m_shell.group(0)})",
+                    )
+                )
 
         # 2. Inspect Ticker for 5-Character OTC Bankruptcy Q-Suffix
         if len(norm_ticker) == 5 and norm_ticker.endswith("Q"):

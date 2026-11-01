@@ -1,0 +1,59 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H4R-01",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "8d22cc6e9ad138d0bd781be5a6a52214d37d0bfd",
+  "receipt_sha256": "cf41ce78daa092595b3eef1da7abf781809ca139a4814fda3abe59454fcaa2bb",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Zero company-specific ticker, CIK, or company-name rules/dictionaries remain in productive runtime modules (src/engine/scoring/fast_scoring_engine_v2.py, src/engine/scoring/fast_applicability_gate.py, src/stage1/distress_extractor.py).",
+      "status": "PASSED",
+      "evidence": "AST scanner and full code inspection confirm complete removal of ticker conditionals, hardcoded company dictionaries, entity overrides, and company-specific string literals."
+    },
+    {
+      "criterion": "scripts.verify_wp_delivery.scan_productive_directories_ast(excluded_isolated_paths=('src/engine/auditors/marginal_tax_auditor.py', 'src/engine/scoring/growth_dimension_methodology_lab.py')) returns 0 violations across all of src/engine and src/stage1.",
+      "status": "PASSED",
+      "evidence": "scan_productive_directories_ast returned exactly 0 AST violations across productive modules in src/engine and src/stage1."
+    },
+    {
+      "criterion": "Non-runtime historical/laboratory modules (src/engine/auditors/marginal_tax_auditor.py, src/engine/scoring/growth_dimension_methodology_lab.py) are verified unimported by productive runtime and formally classified & isolated in governance/fast_inc02_company_specific_logic_resolution.json.",
+      "status": "PASSED",
+      "evidence": "Exhaustive filesystem search confirms neither module is imported anywhere in src/. Formally classified in governance/fast_inc02_company_specific_logic_resolution.json as historical harness and experimental lab respectively."
+    },
+    {
+      "criterion": "Split lineage and metadata in FastScoringEngineV2 are populated generally from H2C split_normalization attached to diluted_shares observations in annual_periods, without overriding diluted_share_cagr for MNST.",
+      "status": "PASSED",
+      "evidence": "FastScoringEngineV2 extracts split_normalization metadata dynamically from annual_periods diluted_shares. MNST diluted_share_cagr is computed from split-adjusted observations (-0.01645878) instead of constant override (-0.01640000), producing score 73.28 (+0.01)."
+    },
+    {
+      "criterion": "Certified guard set GUARD_1..GUARD_5 from config/policies/fast_scoring_v2_1_1.json is wired generally into cash_conversion_of_growth in FastScoringEngineV2 (replacing if ticker == 'MCFT'), blocking contraction, immaterial denominator, extreme outlier, working-capital reversal (6-component WC cash inflow > 100% of positive d_cfo), and material perimeter/M&A distortion.",
+      "status": "PASSED",
+      "evidence": "GUARD_1 through GUARD_5 implemented generally according to canonical policy specification. MCFT cash conversion of growth is properly blocked by GUARD_2 (contraction) with 0 delta to total score (30.70)."
+    },
+    {
+      "criterion": "FastApplicabilityGate replaces NON_BANK_FINTECH_EXEMPTIONS, 'SILICON VALLEY BANK', 'SVB', and ('SIVB', 'FRC', 'PACW', 'WAL') with general SIC/NAICS/deposit+generic-bank-name rules (protecting SIC 7370-7389 business/technology services unless bank SIC/NAICS or deposit taxonomy + generic bank name).",
+      "status": "PASSED",
+      "evidence": "Removed all hardcoded entity dictionaries, names, and tickers. Evaluates depository banks via SIC 6000-6199, NAICS 5221, and deposit taxonomy with generic bank keywords, while protecting SIC 7370-7389 non-depository services."
+    },
+    {
+      "criterion": "SecDistressEvidenceExtractor replaces 'DK-BUTTERFLY' literal with general SEC post-confirmation wind-down debtor shell pattern (^\\d{8}-[A-Z0-9-]+-\\d+\\b).",
+      "status": "PASSED",
+      "evidence": "Replaced 'DK-BUTTERFLY' literal with compiled regex POST_CONFIRMATION_WINDDOWN_SHELL_RE triggering RULE_BLOCK_CONFIRMED_LIQUIDATION."
+    },
+    {
+      "criterion": "Negative control verified: swapping two entities' tickers and CIKs while preserving their financial, SIC, and filing data produces 0 changes in any economic score, coverage, component status, or gate outcome.",
+      "status": "PASSED",
+      "evidence": "test_identity_permutation_invariance_ticker_swap verified identity permutation invariance with 0 score delta."
+    },
+    {
+      "criterion": "Full before/after score and gate reconciliation across the 7 reference entities (AAPL, MNST, NVDA, MSFT, FICO, MCFT, FTNT) and all 50 entities of outputs/candidates_enriched_mid-large.parquet is persisted in governance/fast_inc02_company_specific_logic_resolution.json with 100% variance attribution.",
+      "status": "PASSED",
+      "evidence": "Reconciliation across 52 unique entities (7 reference + 50 cohort entities) shows 100% explained variance (explained_variance_ratio=1.0). Exactly 1 score delta (MNST +0.01) and 0 gate deltas observed."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-01T17:49:30.000000+00:00"
+}

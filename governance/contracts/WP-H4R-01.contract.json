@@ -1,0 +1,67 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H4R-01",
+  "hito_id": "H4R",
+  "title": "Eliminate company-specific overrides and wire general split, cash-conversion-of-growth, bank/fintech, and wind-down shell guards (FAST-INC-02)",
+  "baseline_commit_sha": "8d22cc6e9ad138d0bd781be5a6a52214d37d0bfd",
+  "allowed_files": [
+    "src/engine/scoring/fast_scoring_engine_v2.py",
+    "src/engine/scoring/fast_applicability_gate.py",
+    "src/stage1/distress_extractor.py",
+    "tests/governance/test_fast_special_semantics_and_applicability_gates.py",
+    "tests/unit/test_fast_inc02_no_company_specific_logic.py",
+    "governance/fast_inc02_company_specific_logic_resolution.json"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "src/deep/",
+    "config/deep/",
+    "tests/deep/",
+    "docs/deep/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    }
+  },
+  "required_artifacts": [
+    "governance/fast_inc02_company_specific_logic_resolution.json"
+  ],
+  "required_tests": [
+    "tests/unit/test_fast_inc02_no_company_specific_logic.py",
+    "tests/governance/test_fast_special_semantics_and_applicability_gates.py",
+    "tests/unit/test_h2c_split_normalization.py",
+    "tests/unit/test_h4a_distress_snapshot_and_extractor.py",
+    "tests/unit/test_h4b_distress_lifecycle_and_gate_v2.py",
+    "tests/unit/test_h4d_real_sec_distress_validation.py"
+  ],
+  "acceptance_criteria": [
+    "Zero company-specific ticker, CIK, or company-name rules/dictionaries remain in productive runtime modules (src/engine/scoring/fast_scoring_engine_v2.py, src/engine/scoring/fast_applicability_gate.py, src/stage1/distress_extractor.py).",
+    "scripts.verify_wp_delivery.scan_productive_directories_ast(excluded_isolated_paths=('src/engine/auditors/marginal_tax_auditor.py', 'src/engine/scoring/growth_dimension_methodology_lab.py')) returns 0 violations across all of src/engine and src/stage1.",
+    "Non-runtime historical/laboratory modules (src/engine/auditors/marginal_tax_auditor.py, src/engine/scoring/growth_dimension_methodology_lab.py) are verified unimported by productive runtime and formally classified & isolated in governance/fast_inc02_company_specific_logic_resolution.json.",
+    "Split lineage and metadata in FastScoringEngineV2 are populated generally from H2C split_normalization attached to diluted_shares observations in annual_periods, without overriding diluted_share_cagr for MNST.",
+    "Certified guard set GUARD_1..GUARD_5 from config/policies/fast_scoring_v2_1_1.json is wired generally into cash_conversion_of_growth in FastScoringEngineV2 (replacing if ticker == 'MCFT'), blocking contraction, immaterial denominator, extreme outlier, working-capital reversal (6-component WC cash inflow > 100% of positive d_cfo), and material perimeter/M&A distortion.",
+    "FastApplicabilityGate replaces NON_BANK_FINTECH_EXEMPTIONS, 'SILICON VALLEY BANK', 'SVB', and ('SIVB', 'FRC', 'PACW', 'WAL') with general SIC/NAICS/deposit+generic-bank-name rules (protecting SIC 7370-7389 business/technology services unless bank SIC/NAICS or deposit taxonomy + generic bank name).",
+    "SecDistressEvidenceExtractor replaces 'DK-BUTTERFLY' literal with general SEC post-confirmation wind-down debtor shell pattern (^\\d{8}-[A-Z0-9-]+-\\d+\\b).",
+    "Negative control verified: swapping two entities' tickers and CIKs while preserving their financial, SIC, and filing data produces 0 changes in any economic score, coverage, component status, or gate outcome.",
+    "Full before/after score and gate reconciliation across the 7 reference entities (AAPL, MNST, NVDA, MSFT, FICO, MCFT, FTNT) and all 50 entities of outputs/candidates_enriched_mid-large.parquet is persisted in governance/fast_inc02_company_specific_logic_resolution.json with 100% variance attribution."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}
