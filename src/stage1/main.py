@@ -213,7 +213,8 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
         
         if is_mid_large:
             from src.stage1.screener import select_top_candidates
-            top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=50)
+            max_cands = strat_config.metadata.get("maximum_candidates") if getattr(strat_config, "metadata", None) else None
+            top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=max_cands)
             final_candidates = top_50 + leftover
         else:
             final_candidates = v_screener.score_candidates(candidates_passed_quality, val_data)

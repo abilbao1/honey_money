@@ -45,7 +45,7 @@ logger = logging.getLogger("run_company_score_from_parquet")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 CANONICAL_POLICY_HASH = PRODUCTION_POLICY_HASH  # 0411b9a31095cde3d1d8296d46c6a51b8976ffbacb38751e80d32734479728f7
-MAX_ALLOWED_CANDIDATES = 50
+MAX_ALLOWED_CANDIDATES: Optional[int] = None
 
 ACTIVE_RUNTIME_BUNDLE_HASH = "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96"
 
@@ -180,8 +180,10 @@ def validate_preconditions(
     if duplicates:
         errors.append(f"PRECONDITION_3_FAILED: Duplicate CIKs found in preliminary parquet: {duplicates}")
 
-    # Precondition 4: Candidate count <= MAX_ALLOWED_CANDIDATES
-    if tbl.num_rows > MAX_ALLOWED_CANDIDATES:
+    # Precondition 4: Candidate count <= MAX_ALLOWED_CANDIDATES (if configured)
+    if tbl.num_rows <= 0:
+        errors.append(f"PRECONDITION_4_FAILED: Candidate count must be >= 1, got {tbl.num_rows}")
+    elif MAX_ALLOWED_CANDIDATES is not None and tbl.num_rows > MAX_ALLOWED_CANDIDATES:
         errors.append(
             f"PRECONDITION_4_FAILED: Candidate count {tbl.num_rows} exceeds maximum permitted {MAX_ALLOWED_CANDIDATES}"
         )

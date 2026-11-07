@@ -1,0 +1,33 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H5-01",
+  "hito_id": "H5",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H5-01.contract.json",
+  "contract_sha256": "6cc7a1e29e2e9d8591434d409a0a73e3a6f21ea5f15882ec0f4efc4ecbd8eaad",
+  "baseline_commit_sha": "df4a0b766c6481115ad5848c18d0af0384373ccb",
+  "head_commit_sha": "df4a0b766c6481115ad5848c18d0af0384373ccb",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "config/strategies/mid_large.json": "6a73463dc5b09fffc98b9e060a0d2262137dfef9cd0f8a15d8af8ec0867c7e58",
+    "governance/current_state.json": "d07e58c5b55355df0d6ada191c458644c35048f52a8d1eb7dc19f9a5ec822a42",
+    "governance/fast_inc04b_missing_as_zero_resolution.json": "63b9faac58f20f96571caca0b9b17ba90598364faf7c184c978149319bb6031c",
+    "governance/h4r_global_reconciliation_and_pre_h5_gate.json": "dbd570fa00f5fee8966b3751b5ee1b7fd33d74810d1f69b05411d5cf0170e8d5",
+    "scripts/run_company_score_from_parquet.py": "d92e898b1caa13f27aea600b1e352b8e97633404b0de15fae57046b10c77754a",
+    "scripts/run_stage1_pipeline.py": "48b5b8e2bb8aa216c1bb7eded8dd857cc33bb505281e993adcad2d8017f6dd01",
+    "src/engine/strategy_loader.py": "f940c61e673fa545fa3b09256725c83369dab3d09819f8b241fd6c36e6dfab96",
+    "src/stage1/main.py": "49bd98f46fbaf71bdd7a1d29242a415c842936c4a50fca64947780b160bc2405",
+    "src/stage1/screener.py": "bda112465596c9cc85ae1a8a4cb1f18117f9145ad3f1d82fb14d55a15ec50098"
+  },
+  "created_files": {
+    "governance/h5_full_survivor_population_reconciliation.json": "a0a6ab1c96c402149a9c2420b68558f3fb36ad3549803daf2de5440da9aca856",
+    "tests/fixtures/fast_input_67_survivors.parquet": "c4fde6da431664d0c10b113eb45b2099c09fdcbf9968999e208973bcf9e1fc9b",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py": "122c326031d6701dcf0293ba86c1bd6544f577a1ca717fa14dc85650a7ed0061"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py tests/unit/test_fast_inc04b_missing_not_zero_remaining_fields.py tests/unit/test_fast_inc01_accounting_integrity_not_constant.py tests/unit/test_fast_inc03_distress_coverage_semantics.py tests/unit/test_fast_inc02_no_company_specific_logic.py tests/unit/test_h4r_technical_hygiene_and_output_contract.py tests/governance/test_preliminary_pipeline_contracts.py tests/governance/test_company_score_from_parquet_cli.py tests/reporting/test_fast_results_reporter.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 34%]\n........................................................................ [ 68%]\n..................................................................       [100%]\n210 passed in 42.87s",
+  "generated_at_utc": "2026-11-07T23:26:38.034706+00:00",
+  "receipt_sha256": "bdad86f92323b2f48f79e5efa856860703f724ab89a96a1cc2ea93cee847f44a"
+}

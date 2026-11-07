@@ -1,5 +1,5 @@
 import logging
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 from src.stage1.models import MetricsTTM, ScreeningResult, StrategyType, Candidate, GateStatus, ConfidenceLevel
 from src.stage1.config.settings import settings
 
@@ -168,22 +168,22 @@ class ValuationScreener:
         
         for i, r in enumerate(results):
             r.valuation_rank = i + 1
-            if i < 50:
-                r.selected_top_50 = True
+            r.selected_top_50 = True
+            r.candidate_selection_status = 'SELECTED'
                 
         return results
 
     def select_top_candidates(
         self,
         results: List[ScreeningResult],
-        max_candidates: int = 50,
+        max_candidates: Optional[int] = None,
     ) -> Tuple[List[ScreeningResult], List[ScreeningResult]]:
         return select_top_candidates(results, max_candidates=max_candidates)
 
 
 def select_top_candidates(
     results: List[ScreeningResult],
-    max_candidates: int = 50,
+    max_candidates: Optional[int] = None,
 ) -> Tuple[List[ScreeningResult], List[ScreeningResult]]:
     """
     Selects top candidates passing fundamental filter.
@@ -191,7 +191,7 @@ def select_top_candidates(
       1. Must pass fundamental filter (passed_fundamental_filter == True)
       2. Primary sort: market_cap DESCENDING
       3. Final tie-breaker: CIK ASCENDING (deterministic, invariant to input order)
-      4. Selection count: min(len(passing), max_candidates)
+      4. Selection count: min(len(passing), max_candidates) if max_candidates is not None else len(passing)
     
     Returns (selected_candidates, unselected_candidates).
     Candidates selected have selected_top_50 = True and candidate_selection_status = 'SELECTED'.
@@ -209,9 +209,13 @@ def select_top_candidates(
 
     passing_sorted = sorted(passing, key=_sort_key)
     
-    selected_count = min(len(passing_sorted), max_candidates)
-    selected = passing_sorted[:selected_count]
-    leftover_passing = passing_sorted[selected_count:]
+    if max_candidates is None:
+        selected = list(passing_sorted)
+        leftover_passing = []
+    else:
+        selected_count = min(len(passing_sorted), max_candidates)
+        selected = passing_sorted[:selected_count]
+        leftover_passing = passing_sorted[selected_count:]
 
     for idx, r in enumerate(selected):
         r.selected_top_50 = True

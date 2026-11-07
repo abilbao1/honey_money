@@ -225,7 +225,7 @@
     "business_driven_returns"
   ],
   "schema_version": "2.0.0",
-  "maximum_candidates": 50,
+  "maximum_candidates": null,
   "missing_data_policy": {
     "policy_id": "EXCLUDE_AS_NOT_EVALUABLE",
     "on_missing_metric": "NOT_EVALUABLE",

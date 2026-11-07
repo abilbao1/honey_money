@@ -217,9 +217,9 @@ def load_declarative_strategy(json_path: str) -> Tuple[StrategyConfig, Dict[str,
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise StrategyValidationError(f"Unsupported schema_version '{schema_version}'. Supported: {SUPPORTED_SCHEMA_VERSIONS}")
 
-    max_candidates = data.get("maximum_candidates", 50)
-    if not isinstance(max_candidates, int) or max_candidates <= 0:
-        raise StrategyValidationError(f"maximum_candidates must be a positive integer, got {max_candidates}")
+    max_candidates = data.get("maximum_candidates", None)
+    if max_candidates is not None and (isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates <= 0):
+        raise StrategyValidationError(f"maximum_candidates must be null or a positive integer, got {max_candidates}")
 
     # 2. Missing Data Policy Validation
     missing_policy = data.get("missing_data_policy")

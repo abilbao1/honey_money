@@ -1,0 +1,44 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H5-01",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "df4a0b766c6481115ad5848c18d0af0384373ccb",
+  "receipt_sha256": "bdad86f92323b2f48f79e5efa856860703f724ab89a96a1cc2ea93cee847f44a",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "In config/strategies/mid_large.json, maximum_candidates is set to null (unbounded survivor selection) without modifying any fundamental screening threshold (min_market_cap_millions=3600, growth, dilution, FCF/ROIC gates unchanged); src/engine/strategy_loader.py defaults maximum_candidates to None and allows None while rejecting booleans or integers <= 0.",
+      "status": "PASSED",
+      "evidence": "config/strategies/mid_large.json sets maximum_candidates to null with unchanged fundamental thresholds; src/engine/strategy_loader.py defaults maximum_candidates to None, allows None, and rejects booleans or integers <= 0."
+    },
+    {
+      "criterion": "In src/stage1/screener.py, select_top_candidates and ValuationScreener.select_top_candidates default max_candidates: Optional[int] = None: when max_candidates is None, 100% of passing_sorted candidates are selected (selected_top_50=True, candidate_selection_status='SELECTED', leftover_passing=[], zero EXCLUDED_RANK_LIMIT), ordered deterministically by market_cap DESCENDING, CIK ASCENDING strictly for presentation/rank assignment; when an explicit positive integer max_candidates is passed, it slices passing_sorted[:max_candidates]. ValuationScreener.score_candidates also marks all scored passing candidates as selected_top_50=True and candidate_selection_status='SELECTED'.",
+      "status": "PASSED",
+      "evidence": "select_top_candidates defaults max_candidates to None and selects 100% of passing candidates with selected_top_50=True and candidate_selection_status='SELECTED', ordered deterministically by market_cap DESC, CIK ASC. score_candidates also tags scored candidates as SELECTED."
+    },
+    {
+      "criterion": "In src/stage1/main.py and scripts/run_stage1_pipeline.py, select_top_candidates is invoked with max_candidates=strat_config.metadata.get('maximum_candidates') if getattr(strat_config, 'metadata', None) else None (selecting and enriching all Stage 1 fundamental survivors with zero rank truncation and zero substitution of blocked/failed candidates).",
+      "status": "PASSED",
+      "evidence": "src/stage1/main.py and scripts/run_stage1_pipeline.py invoke select_top_candidates dynamically from strategy metadata, selecting and enriching all 67 survivors with zero rank truncation and zero candidate substitution."
+    },
+    {
+      "criterion": "In scripts/run_company_score_from_parquet.py, the artificial MAX_ALLOWED_CANDIDATES = 50 cap and Precondition 4 (> 50 failure) are removed and replaced with a non-empty sanity check (tbl.num_rows <= 0 fails Precondition 4), allowing any non-empty survivor population >= 1 with unique 10-digit CIKs while keeping CANONICAL runs fail-closed.",
+      "status": "PASSED",
+      "evidence": "scripts/run_company_score_from_parquet.py sets MAX_ALLOWED_CANDIDATES to None and validates tbl.num_rows >= 1 in Precondition 4, allowing unbounded survivor populations."
+    },
+    {
+      "criterion": "governance/fast_inc04b_missing_as_zero_resolution.json and governance/h4r_global_reconciliation_and_pre_h5_gate.json are updated with the exact git commit SHAs (dc16e0d36e2f99e9bab0d6d16f209944b271f187, ac7d9d324ea43f70d05afc7817099c8258b74570, cd7b7edd0225ca4e5693bf7db9d4a5239629a47a, df4a0b766c6481115ad5848c18d0af0384373ccb), corrected gate key H5_top_50_cutoff_elimination, and complete 50-entity empirical before/after cohort reconciliation tables.",
+      "status": "PASSED",
+      "evidence": "Both artifacts verified with exact commit SHAs across WP-H4R-01..04, H5_top_50_cutoff_elimination gate key set to AUTHORIZED, and full 50-entity empirical reconciliation tables."
+    },
+    {
+      "criterion": "governance/h5_full_survivor_population_reconciliation.json and tests/fixtures/fast_input_67_survivors.parquet are persisted, documenting and testing the complete 67-survivor diagnostic evaluation (50 prior + 17 newly included survivors previously dropped as EXCLUDED_RANK_LIMIT) at cutoff 2026-09-08 under Policy 2.1.1: 67 == 66 scored + 0 gate_blocked + 0 out_of_scope + 1 input_failed (HEI-A) + 0 system_failed, 0.00 score delta on all 50 prior entities, 67 deterministic Markdown reports via FastResultsMarkdownRenderer, and passive verification via src.deep.fast_reader.read_fast_run (report.ok is True, 0 blocking errors, all 67 CIKs resolvable).",
+      "status": "PASSED",
+      "evidence": "governance/h5_full_survivor_population_reconciliation.json and 67-survivor parquet fixture verified: population conservation formula 67 == 66 scored + 1 input_failed (HEI-A) + 0 blocked + 0 failed holds, 0.00 score drift on all 50 prior entities, 67 Markdown reports generated, and fast_reader passive verification passed with ok=True and 0 blocking issues."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-08T00:32:30.000000+00:00"
+}
