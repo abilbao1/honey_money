@@ -11,6 +11,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from src.stage1.config.settings import settings
 from src.stage1.snapshot_manager import OfflineIsolationError
+from src.stage1.foreign_issuer_support import (
+    IFRS_TAG_TO_STAGE1_CONCEPT,
+    IFRS_TAG_PRECEDENCE,
+    resolve_issuer_reporting_profile,
+    classify_6k_filing_facts,
+    is_monetary_currency_unit,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -348,6 +355,8 @@ class EdgarProvider:
             for tag in tags:
                 self.tag_to_concept[tag.lower()] = concept
 
+        self.ifrs_tag_to_concept = dict(IFRS_TAG_TO_STAGE1_CONCEPT)
+
     def _fetch_sic(self, cik: int) -> Optional[str]:
         """Fetches the SIC code from the SEC submissions endpoint for a single CIK."""
         if self.offline_mode:
@@ -564,15 +573,16 @@ class EdgarProvider:
         concept: str,
         data_cutoff: Optional[str] = None,
         limit_years: Optional[int] = None,
+        taxonomy: str = "US_GAAP",
     ) -> List[dict]:
         """
         Extracts annual facts from a specific EDGAR tag node following canonical hierarchy:
         1. Exclude facts filed after data_cutoff.
-        2. Require valid forms (10-K, 10-K/A).
+        2. Require valid forms (10-K, 10-K/A, 20-F, 20-F/A, 40-F, 40-F/A, 6-K, 6-K/A).
         3. Distinguish duration (flow) metrics from instant (point-in-time) metrics.
-        4. Discard quarterly/interim (< 330 days) facts inside 10-K. Classify annual boundaries.
+        4. Discard quarterly/interim (< 330 days) facts inside 10-K/6-K. Classify annual boundaries.
         5. Group by canonical period key: (start, end) for flows, (end) for points in time.
-        6. Resolve amendments/restatements per period without blind 10-K/A override.
+        6. Resolve amendments/restatements per period without blind amendment override.
         7. Sort resolved annual periods by end date descending.
         8. Apply limit_years strictly to resolved annual periods, never raw XBRL facts.
         """
@@ -585,7 +595,7 @@ class EdgarProvider:
         for unit_name, units in fact_node['units'].items():
             for u in units:
                 form = u.get('form', '')
-                if form not in ['10-K', '10-K/A', '10-KT', '10-K/T', '20-F', '20-F/A', '40-F', '40-F/A']:
+                if form not in ['10-K', '10-K/A', '10-KT', '10-K/T', '20-F', '20-F/A', '40-F', '40-F/A', '6-K', '6-K/A']:
                     continue
 
                 filed = u.get('filed', '')
@@ -614,7 +624,7 @@ class EdgarProvider:
                         elif 381 <= d_days <= 400:
                             duration_class = "LONG_FISCAL_YEAR"
                         elif d_days < 330:
-                            # Quarterly or interim facts included in 10-K tables
+                            # Quarterly or interim facts included in tables
                             continue
                         elif 401 <= d_days <= 500:
                             duration_class = "TRANSITION_PERIOD"
@@ -627,6 +637,7 @@ class EdgarProvider:
                 fact_dict = {
                     'source_tag': source_tag,
                     'concept': concept,
+                    'taxonomy': taxonomy,
                     'start': start,
                     'end': end,
                     'val': val,
@@ -640,6 +651,9 @@ class EdgarProvider:
                     'duration_class': duration_class,
                     'period_key': period_key,
                 }
+                if form in ['6-K', '6-K/A']:
+                    fact_dict['filing_6k_classification'] = '6K_ANNUAL_FINANCIAL_STATEMENTS'
+                    fact_dict['derivation_status'] = 'DIRECTLY_REPORTED'
 
                 if period_key not in facts_by_period:
                     facts_by_period[period_key] = []
@@ -776,11 +790,19 @@ class EdgarProvider:
         
         return canonical_issuers, snapshot_meta
 
-    def _extract_quarterly_fact(self, fact_node: dict, source_tag: str, concept: str, data_cutoff: Optional[str] = None) -> List[dict]:
+    def _extract_quarterly_fact(
+        self,
+        fact_node: dict,
+        source_tag: str,
+        concept: str,
+        data_cutoff: Optional[str] = None,
+        taxonomy: str = "US_GAAP",
+        allow_foreign_6k: bool = False,
+    ) -> List[dict]:
         """
         Extracts facts for TTM calculations.
         Returns all frames to let the metrics engine do the YTD subtraction.
-        Preserves all XBRL metadata.
+        Preserves all XBRL metadata and taxonomy.
         Filters out any fact filed after data_cutoff.
         """
         if not fact_node or 'units' not in fact_node:
@@ -791,15 +813,38 @@ class EdgarProvider:
         for unit_name, units in fact_node['units'].items():
             for u in units:
                 form = str(u.get('form') or '').upper()
+                filing_6k_cls = None
+                deriv_status = "DIRECTLY_REPORTED"
                 if form in ['6-K', '6-K/A']:
-                    # Mandate: 6-K requires express certified contract; do NOT convert 6-K to 10-Q
-                    continue
+                    if not allow_foreign_6k:
+                        continue
+                    st = str(u.get('start') or '')[:10]
+                    en = str(u.get('end') or '')[:10]
+                    if st and en and st != en:
+                        try:
+                            d_days = (datetime.strptime(en, '%Y-%m-%d') - datetime.strptime(st, '%Y-%m-%d')).days
+                            if 80 <= d_days <= 105:
+                                filing_6k_cls = '6K_QUARTERLY_FINANCIAL_STATEMENTS'
+                            elif 170 <= d_days <= 195:
+                                filing_6k_cls = '6K_SEMIANNUAL_FINANCIAL_STATEMENTS'
+                            elif 260 <= d_days <= 285:
+                                filing_6k_cls = '6K_CUMULATIVE_YTD_UNRESOLVED'
+                            elif 350 <= d_days <= 380:
+                                filing_6k_cls = '6K_ANNUAL_FINANCIAL_STATEMENTS'
+                            else:
+                                continue
+                        except Exception:
+                            continue
+                    else:
+                        filing_6k_cls = '6K_QUARTERLY_FINANCIAL_STATEMENTS'
+
                 filed = u.get('filed', '')
                 if norm_cutoff and filed and filed[:10] > norm_cutoff:
                     continue
-                q_data.append({
+                q_fact = {
                     'source_tag': source_tag,
                     'concept': concept,
+                    'taxonomy': taxonomy,
                     'start': u.get('start'),
                     'end': u['end'],
                     'val': u['val'],
@@ -810,7 +855,11 @@ class EdgarProvider:
                     'filed': filed,
                     'frame': u.get('frame'),
                     'accession_number': u.get('accn')
-                })
+                }
+                if filing_6k_cls:
+                    q_fact['filing_6k_classification'] = filing_6k_cls
+                    q_fact['derivation_status'] = deriv_status
+                q_data.append(q_fact)
             
         q_data.sort(key=lambda x: x['end'], reverse=True)
         return q_data
@@ -887,17 +936,33 @@ class EdgarProvider:
                         with z.open(filename) as f:
                             data = json.load(f)
                             
+                        profile_info = resolve_issuer_reporting_profile(data, data_cutoff=data_cutoff or "")
+                        is_fpi = (profile_info.get("filer_category") == "FOREIGN_PRIVATE_ISSUER")
+
                         mapped = {
                             "annual": {},
                             "quarterly": {},
                             "split_facts": [],
                             "split_events": [],
+                            "reporting_profile_info": profile_info,
                         }
                         
                         all_split_facts = []
-                        taxonomy_names = ('us-gaap', 'dei')
+                        taxonomy_names = ('us-gaap', 'dei', 'ifrs-full')
                         for tax_name in taxonomy_names:
                             tax_node = data.get('facts', {}).get(tax_name, {})
+                            if not tax_node:
+                                continue
+                            if tax_name == 'ifrs-full':
+                                tax_meta = 'IFRS'
+                                concept_map = self.ifrs_tag_to_concept
+                            elif tax_name == 'dei':
+                                tax_meta = 'DEI'
+                                concept_map = self.tag_to_concept
+                            else:
+                                tax_meta = 'US_GAAP'
+                                concept_map = self.tag_to_concept
+
                             for tag, node in tax_node.items():
                                 tag_lower = tag.lower()
                                 if tag_lower in (
@@ -907,7 +972,7 @@ class EdgarProvider:
                                     split_f = self._extract_split_facts(node, source_tag=tag, data_cutoff=data_cutoff)
                                     all_split_facts.extend(split_f)
 
-                                concept = self.tag_to_concept.get(tag_lower)
+                                concept = concept_map.get(tag_lower)
                                 if concept:
                                     if concepts is not None and concept not in concepts:
                                         continue
@@ -917,6 +982,7 @@ class EdgarProvider:
                                         concept=concept,
                                         data_cutoff=data_cutoff,
                                         limit_years=requested_years,
+                                        taxonomy=tax_meta,
                                     )
                                     if annual:
                                         if concept not in mapped["annual"]:
@@ -930,7 +996,9 @@ class EdgarProvider:
                                         node,
                                         source_tag=tag,
                                         concept=concept,
-                                        data_cutoff=data_cutoff
+                                        data_cutoff=data_cutoff,
+                                        taxonomy=tax_meta,
+                                        allow_foreign_6k=is_fpi,
                                     )
                                     if quarterly:
                                         if concept not in mapped["quarterly"]:
@@ -966,13 +1034,16 @@ class EdgarProvider:
                             'shares_diluted_weighted_avg': 'DILUTED_WEIGHTED_AVG',
                             'weightedaveragenumberofdilutedsharesoutstanding': 'DILUTED_WEIGHTED_AVG',
                             'weightedaveragenumberofsharesoutstandingdiluted': 'DILUTED_WEIGHTED_AVG',
+                            'adjustedweightedaverageshares': 'DILUTED_WEIGHTED_AVG',
                             'shares_basic_weighted_avg': 'BASIC_WEIGHTED_AVG',
                             'weightedaveragenumberofsharesoutstandingbasic': 'BASIC_WEIGHTED_AVG',
                             'weightedaveragenumberofsharesoutstanding': 'BASIC_WEIGHTED_AVG',
+                            'weightedaverageshares': 'BASIC_WEIGHTED_AVG',
                             'shares_outstanding_point_in_time': 'POINT_IN_TIME_OUTSTANDING',
                             'commonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
                             'entitycommonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
                             'numberofsharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+                            'numberofordinaryshares': 'POINT_IN_TIME_OUTSTANDING',
                         }
                         for sc_name, sc_basis in share_concept_bases.items():
                             if sc_name in mapped["annual"]:

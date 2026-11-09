@@ -8,6 +8,11 @@ from src.stage1.config.settings import settings
 logger = logging.getLogger(__name__)
 
 from src.stage1.models import MetricsTTM, EvaluationStatus, GateStatus, ConfidenceLevel
+from src.stage1.foreign_issuer_support import (
+    resolve_homogeneous_standard_and_currency,
+    derive_foreign_interim_and_ttm_series,
+    is_monetary_currency_unit,
+)
 
 def parse_date(d_str: str) -> datetime:
     return datetime.strptime(d_str, "%Y-%m-%d")
@@ -243,6 +248,34 @@ def resolve_ttm_and_annual_flow(
         q_facts = [f for f in q_facts if not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)]
         a_facts = [f for f in a_facts if not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)]
 
+    # Filter to homogeneous standard & currency if multiple units/taxonomies exist
+    all_flow_facts = a_facts + q_facts
+    all_units = {str(f.get("unit") or "").upper().strip() for f in all_flow_facts if f.get("unit")}
+    all_taxonomies = {str(f.get("taxonomy") or "US_GAAP").upper().strip() for f in all_flow_facts}
+    prim_curr = None
+    prim_std = None
+
+    if len(all_units) > 1 or len(all_taxonomies) > 1:
+        homo_res = resolve_homogeneous_standard_and_currency(all_flow_facts, data_cutoff=data_cutoff)
+        prim_curr = homo_res["primary_currency"]
+        prim_std = homo_res["primary_standard"]
+
+        def _is_matching_homo(f):
+            tax = str(f.get("taxonomy") or "US_GAAP").upper().strip()
+            if tax != prim_std:
+                return False
+            unit = str(f.get("unit") or "").upper().strip()
+            if is_monetary_currency_unit(unit) and unit != prim_curr:
+                return False
+            return True
+
+        h_a = [f for f in a_facts if _is_matching_homo(f)]
+        h_q = [f for f in q_facts if _is_matching_homo(f)]
+        if h_a:
+            a_facts = h_a
+        if h_q:
+            q_facts = h_q
+
     # 2. Unit conflict check
     annual_units = {str(f.get("unit")).upper() for f in a_facts if f.get("unit")}
     qtr_units = {str(f.get("unit")).upper() for f in q_facts if f.get("unit")}
@@ -279,7 +312,7 @@ def resolve_ttm_and_annual_flow(
                             valid_annual_facts.append(f)
                     else:
                         form = str(f.get("form") or "").upper()
-                        if form in ("10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"):
+                        if form in ("10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A", "6-K", "6-K/A"):
                             valid_annual_facts.append(f)
 
                 if not valid_annual_facts:
@@ -316,13 +349,7 @@ def resolve_ttm_and_annual_flow(
             ttm_status = "ANNUAL_FALLBACK_AVAILABLE" if annual_val is not None else "INSUFFICIENT_DATA"
         else:
             qs = build_discrete_quarters(q_facts, is_average=False)
-            if len(qs) == 0:
-                ttm_val = None
-                ttm_status = "PERIOD_AMBIGUOUS"
-            elif 0 < len(qs) < 4:
-                ttm_val = None
-                ttm_status = "ANNUAL_FALLBACK_AVAILABLE" if annual_val is not None else "INSUFFICIENT_HISTORY"
-            else:
+            if len(qs) >= 4:
                 top4 = qs[:4]
                 sum_days = sum(q.get("days", 0) for q in top4)
 
@@ -338,6 +365,31 @@ def resolve_ttm_and_annual_flow(
                 else:
                     ttm_val = float(sum(q["val"] for q in top4))
                     ttm_status = "VALID_DERIVED" if any(q.get("inferred", False) for q in top4) else "VALID_REPORTED"
+            else:
+                # Attempt foreign multi-periodicity interim engine (e.g. semiannual derived TTM)
+                foreign_res = derive_foreign_interim_and_ttm_series(
+                    interim_facts=q_facts,
+                    annual_facts=a_facts,
+                    data_cutoff=data_cutoff,
+                    primary_currency=prim_curr,
+                    primary_taxonomy=prim_std,
+                )
+                if foreign_res.get("ttm_value") is not None and foreign_res.get("ttm_status") in ("VALID_REPORTED", "VALID_DERIVED"):
+                    ttm_val = foreign_res["ttm_value"]
+                    ttm_status = foreign_res["ttm_status"]
+                else:
+                    if annual_val is not None:
+                        ttm_val = None
+                        ttm_status = "ANNUAL_FALLBACK_AVAILABLE"
+                    elif 0 < len(qs) < 4:
+                        ttm_val = None
+                        ttm_status = "INSUFFICIENT_HISTORY"
+                    elif not q_facts:
+                        ttm_val = None
+                        ttm_status = "INSUFFICIENT_DATA"
+                    else:
+                        ttm_val = None
+                        ttm_status = "PERIOD_AMBIGUOUS"
 
     return {
         "ttm_value": ttm_val,
@@ -472,6 +524,21 @@ def calculate_edgar_metrics(
     def get_a(concept): return annual.get(concept, [])
     
     m = MetricsTTM(ticker=ticker)
+
+    # Determine reporting currency and accounting standard
+    all_facts_pool = get_a('revenue') + get_q('revenue') + get_a('operating_income') + get_q('operating_income')
+    if all_facts_pool:
+        homo_curr_res = resolve_homogeneous_standard_and_currency(all_facts_pool, data_cutoff=data_cutoff or "")
+        m.reporting_currency = homo_curr_res["primary_currency"]
+        m.accounting_standard = homo_curr_res["primary_standard"]
+    else:
+        m.reporting_currency = "USD"
+        m.accounting_standard = "US_GAAP"
+
+    m.price_currency = str(market_data.get('price_currency') or 'USD').upper().strip()
+    if m.reporting_currency and m.price_currency and m.reporting_currency != m.price_currency:
+        if "CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED" not in m.calculation_warnings:
+            m.calculation_warnings.append("CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED")
 
     # Resolve flow metrics (TTM and latest annual)
     rev_res = resolve_ttm_and_annual_flow(get_q('revenue'), get_a('revenue'), data_cutoff=data_cutoff)

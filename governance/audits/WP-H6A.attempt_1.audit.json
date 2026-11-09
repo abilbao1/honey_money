@@ -1,0 +1,34 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H6A",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "c851e63eb279b876a4a488555999819663c8a127",
+  "receipt_sha256": "e342cf5ab3b5d0d26fe04797b24bedd83eaf79473ff80d8eac0073096c77790e",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Create src/stage1/foreign_issuer_support.py providing: (1) resolve_issuer_reporting_profile(raw_company_facts, submission_forms, data_cutoff) distinguishing DOMESTIC_SEC_FILER, FOREIGN_PRIVATE_ISSUER (with sub-profiles FPI_20F_IFRS, FPI_20F_US_GAAP, FPI_40F_IFRS, FPI_40F_US_GAAP, FPI_TRANSITIONED_TO_DOMESTIC_10K), and NO_RECENT_ANNUAL_REPORT strictly at filed <= data_cutoff; (2) IFRS_CONCEPT_REGISTRY & IFRS_TAG_PRECEDENCE mapping audited ifrs-full concepts to canonical metrics with explicit ias_ifrs_reference, definition, precedence_rank, expected_unit_type, period_type (DURATION vs INSTANT), sign_convention, and comparability_controls without silently mixing ifrs-full and us-gaap; (3) classify_6k_filing_facts(facts_by_accession, data_cutoff, primary_currency, primary_taxonomy) classifying 6-K / 6-K/A filings by content and duration into 6K_QUARTERLY_FINANCIAL_STATEMENTS (~80..105d discrete or derivable cumulative YTD), 6K_SEMIANNUAL_FINANCIAL_STATEMENTS (~170..195d H1/6M), 6K_CUMULATIVE_YTD_UNRESOLVED, 6K_ANNUAL_FINANCIAL_STATEMENTS (~350..380d FY), 6K_EARNINGS_RELEASE_OR_PARTIAL_METRICS, and 6K_INFORMATIONAL_EVENT_NON_FINANCIAL; (4) resolve_homogeneous_standard_and_currency(annual_facts_pool, data_cutoff, required_periods=6) selecting a single accounting standard (US_GAAP vs IFRS) and primary reporting currency (isolating convenience translations such as USD on a primary CNY/JPY/EUR filer, and detecting ACCOUNTING_STANDARD_CHANGE_BREAK or CURRENCY_CHANGE_BREAK when an issuer switches standard or currency mid-window); and (5) derive_foreign_interim_and_ttm_series(interim_facts, annual_facts, data_cutoff) supporting FY, 6M/H1/H2 (including H2 = FY - H1 and semiannual TTM = H1_t + H2_{t-1}), Q1..Q4, and YTD with explicit derivation_status (DIRECTLY_REPORTED, DERIVED_DISCRETE_FROM_YTD, DERIVED_H2_FROM_FY_MINUS_H1, NON_COMPARABLE) only when start/end dates, currency, and accounting taxonomy match.",
+      "status": "PASSED",
+      "evidence": "src/stage1/foreign_issuer_support.py implemented with complete reporting profile resolution, curated IFRS registry (with explicit IAS/IFRS citations, precedence ranks, unit/period types), content-driven 6-K classification across all 6 specified categories, homogeneous accounting standard and primary currency resolution (with convenience translation isolation and break detection), and interim periodicity derivation engine."
+    },
+    {
+      "criterion": "Update src/stage1/providers/edgar_provider.py so that: (1) taxonomy mapping supports both us-gaap (and dei) and curated ifrs-full concepts, attaching explicit 'taxonomy' ('US_GAAP', 'IFRS', or 'DEI') metadata to every extracted annual and interim/quarterly fact; (2) _extract_annual_fact and _extract_quarterly_fact support 20-F, 20-F/A, 40-F, 40-F/A, 6-K, and 6-K/A at filed <= data_cutoff, where 6-K / 6-K/A facts are included only when they carry valid duration/instant financial observations in a consistent taxonomy/currency (recording filing_6k_classification and derivation_status) while informational or non-comparable 6-K filings remain excluded; and (3) process_company_facts_bulk attaches 'reporting_profile_info' (from resolve_issuer_reporting_profile) to each entity's returned sec_data dict without altering extracted values for the 67 domestic Stage 1 survivors.",
+      "status": "PASSED",
+      "evidence": "edgar_provider.py maps ifrs-full concepts alongside us-gaap/dei, attaches taxonomy metadata, supports foreign annual and interim forms (20-F, 40-F, 6-K) filtered by duration and consistency, attaches reporting_profile_info in bulk processing, and maintains 100% invariance on all 67 domestic survivors."
+    },
+    {
+      "criterion": "Update src/stage1/metrics.py and src/stage1/enrichment.py so that: (1) resolve_ttm_and_annual_flow and calculate_edgar_metrics support foreign interim cadences (quarterly direct/derived 6-K/40-F/10-Q TTM, semiannual derived TTM = H1_t + (FY_{t-1} - H1_{t-1}) when taxonomy/currency/dates match, and annual-only 20-F/40-F latest_annual when no comparable interim 6-K exists); (2) Monetary facts within TTM/annual flow resolution are filtered to the entity's primary reporting currency and primary accounting taxonomy so convenience translations (e.g. USD alongside CNY/JPY/EUR) and mixed taxonomies are never combined; and (3) Cross-currency valuation guard prevents combining USD share price / market_cap with non-USD financial statement figures (EUR, DKK, CNY, JPY, CAD, GBP) in enterprise_value_internal, ev_to_sales_sec, ev_to_ebitda_sec, price_to_fcf_sec, fcf_yield_sec, and trailing_pe_sec (setting them to None and recording 'CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED' in data_warnings when reporting_currency != price_currency).",
+      "status": "PASSED",
+      "evidence": "metrics.py and enrichment.py support quarterly and semiannual derived TTM cadences, filter monetary facts to homogeneous currency/standard, and enforce cross-currency valuation guards omitting mixed currency valuation ratios with CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED warning."
+    },
+    {
+      "criterion": "Add comprehensive unit and empirical tests in tests/unit/test_h6a_foreign_issuer_taxonomy_and_6k_classifier.py verifying: (1) FPI identification for 20-F (ASML, WIX, BABA, NVO, AZN, UL, BHP), 40-F (TU, CAE, EXK, AEM, GOLD, ASM), transitioned filers (CRH), and domestic filers; (2) Curated IFRS_CONCEPT_REGISTRY metadata completeness and strict separation from US_GAAP; (3) Content-driven 6-K classification across quarterly 6-K (AZN, GOLD, ASM), semiannual 6-K (BHP, UL, BABA), annual 6-K (NVO, AEM), and informational/zero-XBRL 6-K (ASML, WIX); (4) Direct vs derived interim periodicity (Q2 = 6M - Q1, Q3 = 9M - 6M, H2 = FY - H1) and rejection of mismatched currency/taxonomy/date derivations; (5) Primary currency isolation vs convenience translation on BABA (CNY vs USD) and accounting standard change detection on SONY (US_GAAP -> IFRS) and CRH (IFRS -> US_GAAP); and (6) Cross-currency valuation guard in metrics.py and enrichment.py.",
+      "status": "PASSED",
+      "evidence": "tests/unit/test_h6a_foreign_issuer_taxonomy_and_6k_classifier.py created with 20 focused unit and empirical test cases covering all 6 points, all passing in 8.66s alongside 59 regression and governance tests (total 79 passed, 0 failures)."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-09T23:09:51.909101+00:00"
+}

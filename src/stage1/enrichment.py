@@ -509,6 +509,32 @@ def enrich_candidate(
             e.ev_to_sales_sec = safe_div(e.enterprise_value_internal, rev_T0) if e.enterprise_value_internal is not None else None
             e.ev_to_ebitda_sec = safe_div(e.enterprise_value_internal, m.ebitda_ttm) if e.enterprise_value_internal is not None else None
         
+    # Cross-currency valuation guard:
+    # When reporting_currency != price_currency, omit unconverted mixed valuation metrics
+    rep_curr = getattr(m, 'reporting_currency', None)
+    if not rep_curr:
+        all_rep_facts = get_a('revenue') + get_q('revenue') + get_a('operating_income') + get_q('operating_income')
+        if all_rep_facts:
+            from src.stage1.foreign_issuer_support import resolve_homogeneous_standard_and_currency
+            rep_curr = resolve_homogeneous_standard_and_currency(all_rep_facts, data_cutoff=data_cutoff).get("primary_currency")
+
+    price_curr = getattr(m, 'price_currency', None) or yf_data.get('price_currency') or yf_data.get('financialCurrency') or 'USD'
+    price_curr_clean = str(price_curr).upper().strip()
+    rep_curr_clean = str(rep_curr).upper().strip() if rep_curr else ""
+
+    if rep_curr_clean and price_curr_clean and rep_curr_clean != price_curr_clean:
+        e.enterprise_value_internal = None
+        e.ev_to_sales_sec = None
+        e.ev_to_ebitda_sec = None
+        e.price_to_fcf_sec = None
+        e.fcf_yield_sec = None
+        e.trailing_pe_sec = None
+        cross_curr_warn = "CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED"
+        if cross_curr_warn not in e.data_warnings:
+            e.data_warnings = f"{e.data_warnings}|{cross_curr_warn}" if e.data_warnings else cross_curr_warn
+        if hasattr(res, "data_warnings") and cross_curr_warn not in res.data_warnings:
+            res.data_warnings.append(cross_curr_warn)
+
     e.yf_forward_pe = info.get('forwardPE')
     
     # Consensus
@@ -753,7 +779,7 @@ def enrich_candidate(
     
     warning_msgs = " | ".join(f"{iss['rule_id']}: {iss['message']}" for iss in issues if iss["severity"] in ("WARNING", "ERROR"))
     if warning_msgs:
-        e.data_warnings = warning_msgs
+        e.data_warnings = f"{e.data_warnings} | {warning_msgs}" if e.data_warnings else warning_msgs
         
     return e
 

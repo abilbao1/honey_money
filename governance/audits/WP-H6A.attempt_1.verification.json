@@ -1,0 +1,27 @@
+{
+  "verification_version": "1.0.0",
+  "work_package_id": "WP-H6A",
+  "attempt": 1,
+  "passed": true,
+  "errors": [],
+  "head_commit_sha": "c851e63eb279b876a4a488555999819663c8a127",
+  "baseline_commit_sha": "c851e63eb279b876a4a488555999819663c8a127",
+  "touched_files_count": 5,
+  "touched_files": [
+    "src/stage1/enrichment.py",
+    "src/stage1/foreign_issuer_support.py",
+    "src/stage1/metrics.py",
+    "src/stage1/providers/edgar_provider.py",
+    "tests/unit/test_h6a_foreign_issuer_taxonomy_and_6k_classifier.py"
+  ],
+  "verified_protected_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+    "data/sec_edgar/distress_evidence_snapshot.json": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9"
+  },
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 91%]\n.......                                                                  [100%]\n79 passed in 8.46s",
+  "verified_at_utc": "2026-11-09T23:06:18.919446+00:00"
+}
