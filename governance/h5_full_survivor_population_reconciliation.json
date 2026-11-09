@@ -17,7 +17,10 @@
     "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
     "runtime_bundle_hash": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
     "stage1_survivors_source_artifact": "outputs/candidates_mid-large.parquet",
-    "prior_top50_enriched_artifact": "outputs/candidates_enriched_mid-large.parquet"
+    "prior_top50_enriched_artifact": "outputs/candidates_enriched_mid-large.parquet",
+    "runtime_bundle_hash_role": "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033",
+    "authoritative_runtime_source_tree_sha256": "b40bf8edcb147d8da7a43936d0a681c48a59ade4912199900edbf341212c46ce",
+    "authoritative_runtime_source_tree_lf_sha256": "d7c5c75c9a1668044dd71ec95c10c73bd236d74a2cc525bd131082aa5951b86f"
   },
   "cutoff_elimination_summary": {
     "previous_maximum_candidates": 50,
@@ -38,10 +41,10 @@
   "population_conservation_reconciliation": {
     "formula": "selected == scored + gate_blocked + out_of_scope + input_failed + system_failed",
     "selected_count": 67,
-    "scored_count": 66,
+    "scored_count": 65,
     "gate_blocked_count": 0,
     "distress_blocked_count": 0,
-    "out_of_scope_count": 0,
+    "out_of_scope_count": 1,
     "input_failed_count": 1,
     "system_failed_count": 0,
     "unscored_eligible_count": 0,
@@ -54,6 +57,17 @@
         "legal_entity_name": "HEICO CORP",
         "result_status": "BLOCKED_INPUT_FAILED",
         "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS: INSUFFICIENT_MULTI_CLASS_DATA"
+      }
+    ],
+    "out_of_scope_entities": [
+      {
+        "cik": "0001529864",
+        "canonical_ticker": "ENVA",
+        "legal_entity_name": "Enova International, Inc.",
+        "sic": "6141",
+        "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+        "population_bucket": "OUT_OF_SCOPE",
+        "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model"
       }
     ]
   },
@@ -101,7 +115,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FORM_0001039399.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 51,
+        "cik": "0001039399",
+        "canonical_ticker": "FORM",
+        "legal_entity_name": "FORMFACTOR INC",
+        "sic": "3674",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001039399-26-000009",
+        "filing_date": "2026-02-20",
+        "auditor_name": "KPMG LLP",
+        "pcaob_id": "185",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "94f8ab95f64ea11e1e7c276ce0e79a6fcaabcdddfa2d3f257913b8b2766323b2",
+        "evidence_sha256": "26d84dcb1564e39ba4d84cf12e151fdb394204d8206cda8ad5280636b3badcfa",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 52,
@@ -127,7 +166,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CGNX_0000851205.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3823",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 52,
+        "cik": "0000851205",
+        "canonical_ticker": "CGNX",
+        "legal_entity_name": "COGNEX CORP",
+        "sic": "3823",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0000851205-26-000012",
+        "filing_date": "2026-02-12",
+        "auditor_name": "GRANT THORNTON LLP",
+        "pcaob_id": "248",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "91e558a2c16329ab37414f12e6fdaf0798843134e1bd8be79c918a1ab6cdff9b",
+        "evidence_sha256": "f4c00ced55846a2ca1c98b32198d62ff32d314d937dd3c163e333d8fcf9378f5",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 53,
@@ -153,7 +217,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FCFS_0000840489.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "5900",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 53,
+        "cik": "0000840489",
+        "canonical_ticker": "FCFS",
+        "legal_entity_name": "FirstCash Holdings, Inc.",
+        "sic": "5900",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0000840489-26-000032",
+        "filing_date": "2026-02-09",
+        "auditor_name": "RSM US LLP",
+        "pcaob_id": "49",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "dd61a532de76dcae5106a3aa2c7d182ae40d08c2d907141ae55b257237bc0c43",
+        "evidence_sha256": "f6c2a3323a6ae48193a643f67f15364738e7537a92eb5cc1494d34debbc914a8",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 54,
@@ -179,7 +268,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PCOR_0001611052.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 54,
+        "cik": "0001611052",
+        "canonical_ticker": "PCOR",
+        "legal_entity_name": "PROCORE TECHNOLOGIES, INC.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-011055",
+        "filing_date": "2026-02-24",
+        "auditor_name": "PricewaterhouseCoopers LLP",
+        "pcaob_id": "238",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "c2e9f2dfb0bffbd53be0677e7e7d4aa310f9657adbdb6c14a7dcecaeff016ac3",
+        "evidence_sha256": "cdb8ac1b6c7b501540fb7749c1b047f32979bbcfca50ae411df06f9347249187",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 55,
@@ -205,7 +319,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PCTY_0001591698.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 55,
+        "cik": "0001591698",
+        "canonical_ticker": "PCTY",
+        "legal_entity_name": "Paylocity Holding Corp",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001591698-26-000069",
+        "filing_date": "2026-08-05",
+        "auditor_name": "KPMG LLP",
+        "pcaob_id": "185",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "c75085a1644bf3d1d9df63f18abba1438e0cde376c9d62fbce5b8b64374542c5",
+        "evidence_sha256": "a933d738e75a847dad32effd27d9c1d7f2e2684b6acb2260eb398b02e900d9d1",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 56,
@@ -231,7 +370,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_HQY_0001428336.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7389",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 56,
+        "cik": "0001428336",
+        "canonical_ticker": "HQY",
+        "legal_entity_name": "HEALTHEQUITY, INC.",
+        "sic": "7389",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001428336-26-000010",
+        "filing_date": "2026-03-17",
+        "auditor_name": "PricewaterhouseCoopers LLP",
+        "pcaob_id": "238",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "49cdcd423f9ce00e51dda8614183367a3ff413bca3995515193195041cfba955",
+        "evidence_sha256": "6ab78171a945e15d3a8fef52d7134eaaf05c28c380ba8e9f9cee7ec6ce282a1d",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 57,
@@ -257,7 +421,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_GMED_0001237831.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3841",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 57,
+        "cik": "0001237831",
+        "canonical_ticker": "GMED",
+        "legal_entity_name": "GLOBUS MEDICAL INC",
+        "sic": "3841",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-011209",
+        "filing_date": "2026-02-24",
+        "auditor_name": "DELOITTE & TOUCHE LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "475cdf5339458194ade0d0896e393efaca4051d0cf08fb8b3812b5908dad1d93",
+        "evidence_sha256": "60d4607c84f8606f9a2514aebe9ee7e30da6fa75f2a00684eab0acea8a8af83f",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 58,
@@ -283,7 +472,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AWI_0000007431.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3089",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 58,
+        "cik": "0000007431",
+        "canonical_ticker": "AWI",
+        "legal_entity_name": "ARMSTRONG WORLD INDUSTRIES INC",
+        "sic": "3089",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001193125-26-065183",
+        "filing_date": "2026-02-24",
+        "auditor_name": "KPMG LLP",
+        "pcaob_id": "185",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "3067123a7ad76ab873443d65c47d36908d6aead4f5669950729d10846ec72869",
+        "evidence_sha256": "1bd55ebc43aa73e96bf1b5682737fcf34ea9eed2cb5e79f5073bb9a93d000c24",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 59,
@@ -309,7 +523,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FSS_0000277509.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3711",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 59,
+        "cik": "0000277509",
+        "canonical_ticker": "FSS",
+        "legal_entity_name": "FEDERAL SIGNAL CORP /DE/",
+        "sic": "3711",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-011576",
+        "filing_date": "2026-02-25",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "0adaa3b40e9dba91a538cbbb805132771c74f6b1d8c4a8f53a161c1ef994a9a7",
+        "evidence_sha256": "7237444bdfbfc22448222f42aafe2794c9cfb1eb6d8440d61bfbccc9911be197",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 60,
@@ -335,7 +574,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_QLYS_0001107843.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 60,
+        "cik": "0001107843",
+        "canonical_ticker": "QLYS",
+        "legal_entity_name": "QUALYS, INC.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001107843-26-000008",
+        "filing_date": "2026-02-20",
+        "auditor_name": "GRANT THORNTON LLP",
+        "pcaob_id": "248",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "b8e5ba14b3fd126100208e44198a538e62a6b632a583e64d14da20bfb3323d27",
+        "evidence_sha256": "3b681c24ad8440e3802ec996f51a58cf799f7fc29c807587133218b3e45e96b7",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 61,
@@ -361,7 +625,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CVLT_0001169561.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 61,
+        "cik": "0001169561",
+        "canonical_ticker": "CVLT",
+        "legal_entity_name": "COMMVAULT SYSTEMS INC",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001169561-26-000017",
+        "filing_date": "2026-05-11",
+        "auditor_name": "Ernst & Young LLP",
+        "pcaob_id": "42",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "7eee5ba2f7ca3b8fe8d0f6f1ec681a45d9ceded0b2f4ebfd6db09e1e3786c137",
+        "evidence_sha256": "13201fa70f5e409a59d226642a2a7cd6cbf5a5593e157b9f532c53c3f50b8c67",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 62,
@@ -387,7 +676,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_EXLS_0001297989.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7389",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 62,
+        "cik": "0001297989",
+        "canonical_ticker": "EXLS",
+        "legal_entity_name": "ExlService Holdings, Inc.",
+        "sic": "7389",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001297989-26-000008",
+        "filing_date": "2026-02-24",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "e2dd9c41681cb7145c06c6fef81f0107d2f205a7639cc1739cec36e048406aa6",
+        "evidence_sha256": "0b591e097aa8df41caae8d13fe141d28d08ea8a95c5dc9dcb72a31ef5837d6cd",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 63,
@@ -413,7 +727,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AGX_0000100591.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "1700",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 63,
+        "cik": "0000100591",
+        "canonical_ticker": "AGX",
+        "legal_entity_name": "ARGAN INC",
+        "sic": "1700",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001104659-26-035216",
+        "filing_date": "2026-03-26",
+        "auditor_name": "GRANT THORNTON LLP",
+        "pcaob_id": "248",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "3349b743e51908bf1d70372cc1b8e2011e1075bcf8a39d674b1ffed2fff7d7e9",
+        "evidence_sha256": "03def47223f2602d6be4921e99fdb0ca6beb23dff5b0463831f240c7275f70aa",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 64,
@@ -439,7 +778,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_DOCS_0001516513.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7371",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 64,
+        "cik": "0001516513",
+        "canonical_ticker": "DOCS",
+        "legal_entity_name": "Doximity, Inc.",
+        "sic": "7371",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001516513-26-000025",
+        "filing_date": "2026-05-19",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "cf716ccedc6026e0acbed5d40b48d69735fd1dd57fc54dbced45fa13597051c7",
+        "evidence_sha256": "5ac5e21f9e4aa68dbda763a6267a3ae12f3c22fa0f5ce49f38b179c4aa94334f",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 65,
@@ -449,23 +813,48 @@
       "market_cap_usd": 4543890096.91,
       "previous_selection_status_top50_regime": "EXCLUDED_RANK_LIMIT",
       "h5_selection_status": "SELECTED",
-      "result_status": "SCORED",
-      "population_bucket": "SCORED",
-      "blocking_reason": null,
+      "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
       "score_primary_top50_regime": null,
-      "score_primary_h5_unbounded": 74.26,
+      "score_primary_h5_unbounded": null,
       "score_delta_on_prior_50": null,
-      "D1": 97.21,
-      "D2": 76.48,
-      "D3": 58.46,
-      "D4": 66.5,
-      "validated_coverage": 0.77,
-      "coverage_tier": "LIMITED",
-      "accounting_integrity_score": 90.0,
+      "D1": null,
+      "D2": null,
+      "D3": null,
+      "D4": null,
+      "validated_coverage": 0.0,
+      "coverage_tier": "OUT_OF_SCOPE",
+      "accounting_integrity_score": null,
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ENVA_0001529864.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "6141",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 65,
+        "cik": "0001529864",
+        "canonical_ticker": "ENVA",
+        "legal_entity_name": "Enova International, Inc.",
+        "sic": "6141",
+        "profile_applicability_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+        "form": "10-K",
+        "accession": "0001193125-26-060461",
+        "filing_date": "2026-02-20",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "1cd3c9d3eccdd2994c9ce499af51eade13f28235e49affb408140189bf3d7839",
+        "evidence_sha256": "4883b537a4f33a5a9c8da8aaea5dac864939f6b7314b733ef7be5f69bbf7189d",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 66,
@@ -491,7 +880,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_TENB_0001660280.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 66,
+        "cik": "0001660280",
+        "canonical_ticker": "TENB",
+        "legal_entity_name": "Tenable Holdings, Inc.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001660280-26-000005",
+        "filing_date": "2026-02-27",
+        "auditor_name": "Ernst & Young LLP",
+        "pcaob_id": "42",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "5123a2c9c927c06a9deab731e354964b3342f6db601711ab3696d37ca0a6aab2",
+        "evidence_sha256": "8f4fc8b04b12340138761d8ac52cc0e7fb8619ce35a738ded8f488c60517059c",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 67,
@@ -517,7 +931,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_BILL_0001786352.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 67,
+        "cik": "0001786352",
+        "canonical_ticker": "BILL",
+        "legal_entity_name": "BILL Holdings, Inc.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-058238",
+        "filing_date": "2026-08-20",
+        "auditor_name": "PricewaterhouseCoopers LLP",
+        "pcaob_id": "238",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": true,
+        "document_sha256": "309eb0c1e79fa3bbccc296172e63440f9f8b2feb58cd0312927c0593116a94b9",
+        "evidence_sha256": "e710bfc360729ab5a6354cfa35da9d33f3807e72c405546b0970c8df0e41eb85",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": -20.0,
+        "final_score": 70.0
+      }
     }
   ],
   "all_67_survivors_evaluation_records": [
@@ -545,7 +984,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_NVDA_0001045810.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 2,
@@ -571,7 +1011,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_MSFT_0000789019.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 3,
@@ -597,7 +1038,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AVGO_0001730168.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 4,
@@ -623,7 +1065,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_MU_0000723125.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 5,
@@ -649,7 +1092,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AMD_0000002488.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 6,
@@ -675,7 +1119,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PLTR_0001321655.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 7,
@@ -701,7 +1146,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_LRCX_0000707549.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3559"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 8,
@@ -727,7 +1173,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ANET_0001596532.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3576"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 9,
@@ -753,7 +1200,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AMGN_0000318154.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "2836"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 10,
@@ -779,7 +1227,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ADI_0000006281.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 11,
@@ -805,7 +1254,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ISRG_0001035267.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3842"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 12,
@@ -831,7 +1281,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FTNT_0001262039.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3577"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 13,
@@ -857,7 +1308,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_NEM_0001164727.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "1040"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 14,
@@ -883,7 +1335,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_APH_0000820313.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3678"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 15,
@@ -909,7 +1362,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ADBE_0000796343.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 16,
@@ -935,7 +1389,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_MELI_0001099590.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7389"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 17,
@@ -961,7 +1416,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_MPWR_0001280452.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 18,
@@ -987,7 +1443,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_TER_0000097210.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3825"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 19,
@@ -1013,7 +1470,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CIEN_0000936395.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3661"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 20,
@@ -1039,7 +1497,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_BSX_0000885725.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3841"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 21,
@@ -1065,7 +1524,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_TDG_0001260221.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3728"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 22,
@@ -1091,7 +1551,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_NDAQ_0001120193.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "6200"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 23,
@@ -1117,7 +1578,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_GRMN_0001121788.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3812"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 24,
@@ -1143,7 +1605,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_ADSK_0000769397.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 25,
@@ -1169,7 +1632,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_EW_0001099800.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3842"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 26,
@@ -1195,7 +1659,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_WAB_0000943452.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3743"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 27,
@@ -1221,7 +1686,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_VEEV_0001393052.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 28,
@@ -1247,7 +1713,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_MNST_0000865752.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "2086"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 29,
@@ -1273,7 +1740,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_TWLO_0001447669.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 30,
@@ -1299,7 +1767,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_UI_0001511737.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3663"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 31,
@@ -1325,7 +1794,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ROP_0000882835.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3823"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 32,
@@ -1351,7 +1821,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_RMD_0000943819.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3841"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 33,
@@ -1377,7 +1848,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_DXCM_0001093557.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3841"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 34,
@@ -1403,7 +1875,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PTC_0000857005.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 35,
@@ -1429,7 +1902,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ALSN_0001411207.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3714"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 36,
@@ -1455,7 +1929,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FSLR_0001274494.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 37,
@@ -1481,7 +1956,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CW_0000026324.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3590"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 38,
@@ -1507,7 +1983,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_DT_0001773383.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 39,
@@ -1533,7 +2010,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_STRL_0000874238.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "1600"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 40,
@@ -1559,7 +2037,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ROL_0000084839.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7340"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 41,
@@ -1585,7 +2064,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_FICO_0000814547.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7389"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 42,
@@ -1611,7 +2091,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_EXEL_0000939767.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "2836"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 43,
@@ -1637,7 +2118,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_GEN_0000849399.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 44,
@@ -1663,7 +2145,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_GWRE_0001528396.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 45,
@@ -1689,7 +2172,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CORT_0001088856.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "2834"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 46,
@@ -1715,7 +2199,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PEN_0001321732.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3841"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 47,
@@ -1741,7 +2226,8 @@
       "distress_evidence_coverage": null,
       "distress_gate_result": null,
       "fast_report_filename": "FAST_REPORT_HEI-A_0000046619.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3724"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 48,
@@ -1767,7 +2253,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_RMBS_0000917273.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 49,
@@ -1793,7 +2280,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_HUBS_0001404655.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 50,
@@ -1819,7 +2307,8 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_DECK_0000910521.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3021"
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 51,
@@ -1845,7 +2334,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FORM_0001039399.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3674",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 51,
+        "cik": "0001039399",
+        "canonical_ticker": "FORM",
+        "legal_entity_name": "FORMFACTOR INC",
+        "sic": "3674",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001039399-26-000009",
+        "filing_date": "2026-02-20",
+        "auditor_name": "KPMG LLP",
+        "pcaob_id": "185",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "94f8ab95f64ea11e1e7c276ce0e79a6fcaabcdddfa2d3f257913b8b2766323b2",
+        "evidence_sha256": "26d84dcb1564e39ba4d84cf12e151fdb394204d8206cda8ad5280636b3badcfa",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 52,
@@ -1871,7 +2385,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CGNX_0000851205.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3823",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 52,
+        "cik": "0000851205",
+        "canonical_ticker": "CGNX",
+        "legal_entity_name": "COGNEX CORP",
+        "sic": "3823",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0000851205-26-000012",
+        "filing_date": "2026-02-12",
+        "auditor_name": "GRANT THORNTON LLP",
+        "pcaob_id": "248",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "91e558a2c16329ab37414f12e6fdaf0798843134e1bd8be79c918a1ab6cdff9b",
+        "evidence_sha256": "f4c00ced55846a2ca1c98b32198d62ff32d314d937dd3c163e333d8fcf9378f5",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 53,
@@ -1897,7 +2436,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FCFS_0000840489.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "5900",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 53,
+        "cik": "0000840489",
+        "canonical_ticker": "FCFS",
+        "legal_entity_name": "FirstCash Holdings, Inc.",
+        "sic": "5900",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0000840489-26-000032",
+        "filing_date": "2026-02-09",
+        "auditor_name": "RSM US LLP",
+        "pcaob_id": "49",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "dd61a532de76dcae5106a3aa2c7d182ae40d08c2d907141ae55b257237bc0c43",
+        "evidence_sha256": "f6c2a3323a6ae48193a643f67f15364738e7537a92eb5cc1494d34debbc914a8",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 54,
@@ -1923,7 +2487,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PCOR_0001611052.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 54,
+        "cik": "0001611052",
+        "canonical_ticker": "PCOR",
+        "legal_entity_name": "PROCORE TECHNOLOGIES, INC.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-011055",
+        "filing_date": "2026-02-24",
+        "auditor_name": "PricewaterhouseCoopers LLP",
+        "pcaob_id": "238",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "c2e9f2dfb0bffbd53be0677e7e7d4aa310f9657adbdb6c14a7dcecaeff016ac3",
+        "evidence_sha256": "cdb8ac1b6c7b501540fb7749c1b047f32979bbcfca50ae411df06f9347249187",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 55,
@@ -1949,7 +2538,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_PCTY_0001591698.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 55,
+        "cik": "0001591698",
+        "canonical_ticker": "PCTY",
+        "legal_entity_name": "Paylocity Holding Corp",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001591698-26-000069",
+        "filing_date": "2026-08-05",
+        "auditor_name": "KPMG LLP",
+        "pcaob_id": "185",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "c75085a1644bf3d1d9df63f18abba1438e0cde376c9d62fbce5b8b64374542c5",
+        "evidence_sha256": "a933d738e75a847dad32effd27d9c1d7f2e2684b6acb2260eb398b02e900d9d1",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 56,
@@ -1975,7 +2589,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
       "fast_report_filename": "FAST_REPORT_HQY_0001428336.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7389",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 56,
+        "cik": "0001428336",
+        "canonical_ticker": "HQY",
+        "legal_entity_name": "HEALTHEQUITY, INC.",
+        "sic": "7389",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001428336-26-000010",
+        "filing_date": "2026-03-17",
+        "auditor_name": "PricewaterhouseCoopers LLP",
+        "pcaob_id": "238",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "49cdcd423f9ce00e51dda8614183367a3ff413bca3995515193195041cfba955",
+        "evidence_sha256": "6ab78171a945e15d3a8fef52d7134eaaf05c28c380ba8e9f9cee7ec6ce282a1d",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 57,
@@ -2001,7 +2640,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_GMED_0001237831.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3841",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 57,
+        "cik": "0001237831",
+        "canonical_ticker": "GMED",
+        "legal_entity_name": "GLOBUS MEDICAL INC",
+        "sic": "3841",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-011209",
+        "filing_date": "2026-02-24",
+        "auditor_name": "DELOITTE & TOUCHE LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "475cdf5339458194ade0d0896e393efaca4051d0cf08fb8b3812b5908dad1d93",
+        "evidence_sha256": "60d4607c84f8606f9a2514aebe9ee7e30da6fa75f2a00684eab0acea8a8af83f",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 58,
@@ -2027,7 +2691,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AWI_0000007431.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3089",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 58,
+        "cik": "0000007431",
+        "canonical_ticker": "AWI",
+        "legal_entity_name": "ARMSTRONG WORLD INDUSTRIES INC",
+        "sic": "3089",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001193125-26-065183",
+        "filing_date": "2026-02-24",
+        "auditor_name": "KPMG LLP",
+        "pcaob_id": "185",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "3067123a7ad76ab873443d65c47d36908d6aead4f5669950729d10846ec72869",
+        "evidence_sha256": "1bd55ebc43aa73e96bf1b5682737fcf34ea9eed2cb5e79f5073bb9a93d000c24",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 59,
@@ -2053,7 +2742,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_FSS_0000277509.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "3711",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 59,
+        "cik": "0000277509",
+        "canonical_ticker": "FSS",
+        "legal_entity_name": "FEDERAL SIGNAL CORP /DE/",
+        "sic": "3711",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-011576",
+        "filing_date": "2026-02-25",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "0adaa3b40e9dba91a538cbbb805132771c74f6b1d8c4a8f53a161c1ef994a9a7",
+        "evidence_sha256": "7237444bdfbfc22448222f42aafe2794c9cfb1eb6d8440d61bfbccc9911be197",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 60,
@@ -2079,7 +2793,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_QLYS_0001107843.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 60,
+        "cik": "0001107843",
+        "canonical_ticker": "QLYS",
+        "legal_entity_name": "QUALYS, INC.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001107843-26-000008",
+        "filing_date": "2026-02-20",
+        "auditor_name": "GRANT THORNTON LLP",
+        "pcaob_id": "248",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "b8e5ba14b3fd126100208e44198a538e62a6b632a583e64d14da20bfb3323d27",
+        "evidence_sha256": "3b681c24ad8440e3802ec996f51a58cf799f7fc29c807587133218b3e45e96b7",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 61,
@@ -2105,7 +2844,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_CVLT_0001169561.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 61,
+        "cik": "0001169561",
+        "canonical_ticker": "CVLT",
+        "legal_entity_name": "COMMVAULT SYSTEMS INC",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001169561-26-000017",
+        "filing_date": "2026-05-11",
+        "auditor_name": "Ernst & Young LLP",
+        "pcaob_id": "42",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "7eee5ba2f7ca3b8fe8d0f6f1ec681a45d9ceded0b2f4ebfd6db09e1e3786c137",
+        "evidence_sha256": "13201fa70f5e409a59d226642a2a7cd6cbf5a5593e157b9f532c53c3f50b8c67",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 62,
@@ -2131,7 +2895,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_EXLS_0001297989.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7389",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 62,
+        "cik": "0001297989",
+        "canonical_ticker": "EXLS",
+        "legal_entity_name": "ExlService Holdings, Inc.",
+        "sic": "7389",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001297989-26-000008",
+        "filing_date": "2026-02-24",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "e2dd9c41681cb7145c06c6fef81f0107d2f205a7639cc1739cec36e048406aa6",
+        "evidence_sha256": "0b591e097aa8df41caae8d13fe141d28d08ea8a95c5dc9dcb72a31ef5837d6cd",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 63,
@@ -2157,7 +2946,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_AGX_0000100591.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "1700",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 63,
+        "cik": "0000100591",
+        "canonical_ticker": "AGX",
+        "legal_entity_name": "ARGAN INC",
+        "sic": "1700",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001104659-26-035216",
+        "filing_date": "2026-03-26",
+        "auditor_name": "GRANT THORNTON LLP",
+        "pcaob_id": "248",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "3349b743e51908bf1d70372cc1b8e2011e1075bcf8a39d674b1ffed2fff7d7e9",
+        "evidence_sha256": "03def47223f2602d6be4921e99fdb0ca6beb23dff5b0463831f240c7275f70aa",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 64,
@@ -2183,7 +2997,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_DOCS_0001516513.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7371",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 64,
+        "cik": "0001516513",
+        "canonical_ticker": "DOCS",
+        "legal_entity_name": "Doximity, Inc.",
+        "sic": "7371",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001516513-26-000025",
+        "filing_date": "2026-05-19",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "cf716ccedc6026e0acbed5d40b48d69735fd1dd57fc54dbced45fa13597051c7",
+        "evidence_sha256": "5ac5e21f9e4aa68dbda763a6267a3ae12f3c22fa0f5ce49f38b179c4aa94334f",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 65,
@@ -2193,23 +3032,48 @@
       "market_cap_usd": 4543890096.91,
       "previous_selection_status_top50_regime": "EXCLUDED_RANK_LIMIT",
       "h5_selection_status": "SELECTED",
-      "result_status": "SCORED",
-      "population_bucket": "SCORED",
-      "blocking_reason": null,
+      "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
       "score_primary_top50_regime": null,
-      "score_primary_h5_unbounded": 74.26,
+      "score_primary_h5_unbounded": null,
       "score_delta_on_prior_50": null,
-      "D1": 97.21,
-      "D2": 76.48,
-      "D3": 58.46,
-      "D4": 66.5,
-      "validated_coverage": 0.77,
-      "coverage_tier": "LIMITED",
-      "accounting_integrity_score": 90.0,
+      "D1": null,
+      "D2": null,
+      "D3": null,
+      "D4": null,
+      "validated_coverage": 0.0,
+      "coverage_tier": "OUT_OF_SCOPE",
+      "accounting_integrity_score": null,
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_ENVA_0001529864.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "6141",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 65,
+        "cik": "0001529864",
+        "canonical_ticker": "ENVA",
+        "legal_entity_name": "Enova International, Inc.",
+        "sic": "6141",
+        "profile_applicability_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+        "form": "10-K",
+        "accession": "0001193125-26-060461",
+        "filing_date": "2026-02-20",
+        "auditor_name": "Deloitte & Touche LLP",
+        "pcaob_id": "34",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "1cd3c9d3eccdd2994c9ce499af51eade13f28235e49affb408140189bf3d7839",
+        "evidence_sha256": "4883b537a4f33a5a9c8da8aaea5dac864939f6b7314b733ef7be5f69bbf7189d",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 66,
@@ -2235,7 +3099,32 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_TENB_0001660280.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 66,
+        "cik": "0001660280",
+        "canonical_ticker": "TENB",
+        "legal_entity_name": "Tenable Holdings, Inc.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001660280-26-000005",
+        "filing_date": "2026-02-27",
+        "auditor_name": "Ernst & Young LLP",
+        "pcaob_id": "42",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": false,
+        "document_sha256": "5123a2c9c927c06a9deab731e354964b3342f6db601711ab3696d37ca0a6aab2",
+        "evidence_sha256": "8f4fc8b04b12340138761d8ac52cc0e7fb8619ce35a738ded8f488c60517059c",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": 0.0,
+        "final_score": 90.0
+      }
     },
     {
       "selection_rank_market_cap_desc_cik_asc": 67,
@@ -2261,7 +3150,442 @@
       "distress_evidence_coverage": "COMPLETE",
       "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
       "fast_report_filename": "FAST_REPORT_BILL_0001786352.md",
-      "deep_fast_reader_cik_verified": true
+      "deep_fast_reader_cik_verified": true,
+      "sic": "7372",
+      "primary_10k_documentary_evidence": {
+        "selection_rank_market_cap_desc_cik_asc": 67,
+        "cik": "0001786352",
+        "canonical_ticker": "BILL",
+        "legal_entity_name": "BILL Holdings, Inc.",
+        "sic": "7372",
+        "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+        "form": "10-K",
+        "accession": "0001628280-26-058238",
+        "filing_date": "2026-08-20",
+        "auditor_name": "PricewaterhouseCoopers LLP",
+        "pcaob_id": "238",
+        "opinion_type": "UNQUALIFIED",
+        "icfr_status": "EFFECTIVE",
+        "going_concern": false,
+        "restatement_5y": false,
+        "late_filing_5y": true,
+        "document_sha256": "309eb0c1e79fa3bbccc296172e63440f9f8b2feb58cd0312927c0593116a94b9",
+        "evidence_sha256": "e710bfc360729ab5a6354cfa35da9d33f3807e72c405546b0970c8df0e41eb85",
+        "category": "CLEAN",
+        "base_score": 90.0,
+        "late_penalty": -20.0,
+        "final_score": 70.0
+      }
+    }
+  ],
+  "primary_10k_documentary_evidence_17_new_survivors": [
+    {
+      "selection_rank_market_cap_desc_cik_asc": 51,
+      "cik": "0001039399",
+      "canonical_ticker": "FORM",
+      "legal_entity_name": "FORMFACTOR INC",
+      "sic": "3674",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001039399-26-000009",
+      "filing_date": "2026-02-20",
+      "auditor_name": "KPMG LLP",
+      "pcaob_id": "185",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "94f8ab95f64ea11e1e7c276ce0e79a6fcaabcdddfa2d3f257913b8b2766323b2",
+      "evidence_sha256": "26d84dcb1564e39ba4d84cf12e151fdb394204d8206cda8ad5280636b3badcfa",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 52,
+      "cik": "0000851205",
+      "canonical_ticker": "CGNX",
+      "legal_entity_name": "COGNEX CORP",
+      "sic": "3823",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0000851205-26-000012",
+      "filing_date": "2026-02-12",
+      "auditor_name": "GRANT THORNTON LLP",
+      "pcaob_id": "248",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "91e558a2c16329ab37414f12e6fdaf0798843134e1bd8be79c918a1ab6cdff9b",
+      "evidence_sha256": "f4c00ced55846a2ca1c98b32198d62ff32d314d937dd3c163e333d8fcf9378f5",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 53,
+      "cik": "0000840489",
+      "canonical_ticker": "FCFS",
+      "legal_entity_name": "FirstCash Holdings, Inc.",
+      "sic": "5900",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0000840489-26-000032",
+      "filing_date": "2026-02-09",
+      "auditor_name": "RSM US LLP",
+      "pcaob_id": "49",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "dd61a532de76dcae5106a3aa2c7d182ae40d08c2d907141ae55b257237bc0c43",
+      "evidence_sha256": "f6c2a3323a6ae48193a643f67f15364738e7537a92eb5cc1494d34debbc914a8",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 54,
+      "cik": "0001611052",
+      "canonical_ticker": "PCOR",
+      "legal_entity_name": "PROCORE TECHNOLOGIES, INC.",
+      "sic": "7372",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001628280-26-011055",
+      "filing_date": "2026-02-24",
+      "auditor_name": "PricewaterhouseCoopers LLP",
+      "pcaob_id": "238",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "c2e9f2dfb0bffbd53be0677e7e7d4aa310f9657adbdb6c14a7dcecaeff016ac3",
+      "evidence_sha256": "cdb8ac1b6c7b501540fb7749c1b047f32979bbcfca50ae411df06f9347249187",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 55,
+      "cik": "0001591698",
+      "canonical_ticker": "PCTY",
+      "legal_entity_name": "Paylocity Holding Corp",
+      "sic": "7372",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001591698-26-000069",
+      "filing_date": "2026-08-05",
+      "auditor_name": "KPMG LLP",
+      "pcaob_id": "185",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "c75085a1644bf3d1d9df63f18abba1438e0cde376c9d62fbce5b8b64374542c5",
+      "evidence_sha256": "a933d738e75a847dad32effd27d9c1d7f2e2684b6acb2260eb398b02e900d9d1",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 56,
+      "cik": "0001428336",
+      "canonical_ticker": "HQY",
+      "legal_entity_name": "HEALTHEQUITY, INC.",
+      "sic": "7389",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001428336-26-000010",
+      "filing_date": "2026-03-17",
+      "auditor_name": "PricewaterhouseCoopers LLP",
+      "pcaob_id": "238",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "49cdcd423f9ce00e51dda8614183367a3ff413bca3995515193195041cfba955",
+      "evidence_sha256": "6ab78171a945e15d3a8fef52d7134eaaf05c28c380ba8e9f9cee7ec6ce282a1d",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 57,
+      "cik": "0001237831",
+      "canonical_ticker": "GMED",
+      "legal_entity_name": "GLOBUS MEDICAL INC",
+      "sic": "3841",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001628280-26-011209",
+      "filing_date": "2026-02-24",
+      "auditor_name": "DELOITTE & TOUCHE LLP",
+      "pcaob_id": "34",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "475cdf5339458194ade0d0896e393efaca4051d0cf08fb8b3812b5908dad1d93",
+      "evidence_sha256": "60d4607c84f8606f9a2514aebe9ee7e30da6fa75f2a00684eab0acea8a8af83f",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 58,
+      "cik": "0000007431",
+      "canonical_ticker": "AWI",
+      "legal_entity_name": "ARMSTRONG WORLD INDUSTRIES INC",
+      "sic": "3089",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001193125-26-065183",
+      "filing_date": "2026-02-24",
+      "auditor_name": "KPMG LLP",
+      "pcaob_id": "185",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "3067123a7ad76ab873443d65c47d36908d6aead4f5669950729d10846ec72869",
+      "evidence_sha256": "1bd55ebc43aa73e96bf1b5682737fcf34ea9eed2cb5e79f5073bb9a93d000c24",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 59,
+      "cik": "0000277509",
+      "canonical_ticker": "FSS",
+      "legal_entity_name": "FEDERAL SIGNAL CORP /DE/",
+      "sic": "3711",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001628280-26-011576",
+      "filing_date": "2026-02-25",
+      "auditor_name": "Deloitte & Touche LLP",
+      "pcaob_id": "34",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "0adaa3b40e9dba91a538cbbb805132771c74f6b1d8c4a8f53a161c1ef994a9a7",
+      "evidence_sha256": "7237444bdfbfc22448222f42aafe2794c9cfb1eb6d8440d61bfbccc9911be197",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 60,
+      "cik": "0001107843",
+      "canonical_ticker": "QLYS",
+      "legal_entity_name": "QUALYS, INC.",
+      "sic": "7372",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001107843-26-000008",
+      "filing_date": "2026-02-20",
+      "auditor_name": "GRANT THORNTON LLP",
+      "pcaob_id": "248",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "b8e5ba14b3fd126100208e44198a538e62a6b632a583e64d14da20bfb3323d27",
+      "evidence_sha256": "3b681c24ad8440e3802ec996f51a58cf799f7fc29c807587133218b3e45e96b7",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 61,
+      "cik": "0001169561",
+      "canonical_ticker": "CVLT",
+      "legal_entity_name": "COMMVAULT SYSTEMS INC",
+      "sic": "7372",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001169561-26-000017",
+      "filing_date": "2026-05-11",
+      "auditor_name": "Ernst & Young LLP",
+      "pcaob_id": "42",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "7eee5ba2f7ca3b8fe8d0f6f1ec681a45d9ceded0b2f4ebfd6db09e1e3786c137",
+      "evidence_sha256": "13201fa70f5e409a59d226642a2a7cd6cbf5a5593e157b9f532c53c3f50b8c67",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 62,
+      "cik": "0001297989",
+      "canonical_ticker": "EXLS",
+      "legal_entity_name": "ExlService Holdings, Inc.",
+      "sic": "7389",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001297989-26-000008",
+      "filing_date": "2026-02-24",
+      "auditor_name": "Deloitte & Touche LLP",
+      "pcaob_id": "34",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "e2dd9c41681cb7145c06c6fef81f0107d2f205a7639cc1739cec36e048406aa6",
+      "evidence_sha256": "0b591e097aa8df41caae8d13fe141d28d08ea8a95c5dc9dcb72a31ef5837d6cd",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 63,
+      "cik": "0000100591",
+      "canonical_ticker": "AGX",
+      "legal_entity_name": "ARGAN INC",
+      "sic": "1700",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001104659-26-035216",
+      "filing_date": "2026-03-26",
+      "auditor_name": "GRANT THORNTON LLP",
+      "pcaob_id": "248",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "3349b743e51908bf1d70372cc1b8e2011e1075bcf8a39d674b1ffed2fff7d7e9",
+      "evidence_sha256": "03def47223f2602d6be4921e99fdb0ca6beb23dff5b0463831f240c7275f70aa",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 64,
+      "cik": "0001516513",
+      "canonical_ticker": "DOCS",
+      "legal_entity_name": "Doximity, Inc.",
+      "sic": "7371",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001516513-26-000025",
+      "filing_date": "2026-05-19",
+      "auditor_name": "Deloitte & Touche LLP",
+      "pcaob_id": "34",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "cf716ccedc6026e0acbed5d40b48d69735fd1dd57fc54dbced45fa13597051c7",
+      "evidence_sha256": "5ac5e21f9e4aa68dbda763a6267a3ae12f3c22fa0f5ce49f38b179c4aa94334f",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 65,
+      "cik": "0001529864",
+      "canonical_ticker": "ENVA",
+      "legal_entity_name": "Enova International, Inc.",
+      "sic": "6141",
+      "profile_applicability_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+      "form": "10-K",
+      "accession": "0001193125-26-060461",
+      "filing_date": "2026-02-20",
+      "auditor_name": "Deloitte & Touche LLP",
+      "pcaob_id": "34",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "1cd3c9d3eccdd2994c9ce499af51eade13f28235e49affb408140189bf3d7839",
+      "evidence_sha256": "4883b537a4f33a5a9c8da8aaea5dac864939f6b7314b733ef7be5f69bbf7189d",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 66,
+      "cik": "0001660280",
+      "canonical_ticker": "TENB",
+      "legal_entity_name": "Tenable Holdings, Inc.",
+      "sic": "7372",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001660280-26-000005",
+      "filing_date": "2026-02-27",
+      "auditor_name": "Ernst & Young LLP",
+      "pcaob_id": "42",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": false,
+      "document_sha256": "5123a2c9c927c06a9deab731e354964b3342f6db601711ab3696d37ca0a6aab2",
+      "evidence_sha256": "8f4fc8b04b12340138761d8ac52cc0e7fb8619ce35a738ded8f488c60517059c",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": 0.0,
+      "final_score": 90.0
+    },
+    {
+      "selection_rank_market_cap_desc_cik_asc": 67,
+      "cik": "0001786352",
+      "canonical_ticker": "BILL",
+      "legal_entity_name": "BILL Holdings, Inc.",
+      "sic": "7372",
+      "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+      "form": "10-K",
+      "accession": "0001628280-26-058238",
+      "filing_date": "2026-08-20",
+      "auditor_name": "PricewaterhouseCoopers LLP",
+      "pcaob_id": "238",
+      "opinion_type": "UNQUALIFIED",
+      "icfr_status": "EFFECTIVE",
+      "going_concern": false,
+      "restatement_5y": false,
+      "late_filing_5y": true,
+      "document_sha256": "309eb0c1e79fa3bbccc296172e63440f9f8b2feb58cd0312927c0593116a94b9",
+      "evidence_sha256": "e710bfc360729ab5a6354cfa35da9d33f3807e72c405546b0970c8df0e41eb85",
+      "category": "CLEAN",
+      "base_score": 90.0,
+      "late_penalty": -20.0,
+      "final_score": 70.0
     }
   ]
 }

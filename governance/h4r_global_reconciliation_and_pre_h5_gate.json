@@ -13,7 +13,8 @@
     "fast_v2_frozen_policy_hash": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
     "baseline_commit_sha_before_h4r": "e66af2d02baf1a60b294fa7159a9aff1cf8f4127",
     "final_h4r_commit_sha": "df4a0b766c6481115ad5848c18d0af0384373ccb",
-    "source_cohort_artifact": "outputs/candidates_enriched_mid-large.parquet"
+    "source_cohort_artifact": "outputs/candidates_enriched_mid-large.parquet",
+    "h5_initial_commit_sha": "ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3"
   },
   "variance_reconciliation": {
     "cohort_entities_evaluated": 50,
@@ -137,10 +138,11 @@
     "H1_monorepo_isolation": "ACCEPTED_AND_CLOSED",
     "H2_preliminary_pipeline_remediation": "ACCEPTED_AND_CLOSED",
     "H3_multiagent_infrastructure": "ACCEPTED_AND_CLOSED",
-    "H4_fast_scoring_and_gate_remediation": "REMEDIATED_AND_DOCUMENTARY_COMPLETE_UNDER_H4R",
-    "H5_top_50_cutoff_elimination": "AUTHORIZED",
-    "H6_to_H9_downstream_phases": "STRICTLY_BLOCKED",
-    "DEEP_company_execution_and_routing": "STRICTLY_BLOCKED"
+    "H4_fast_scoring_and_gate_remediation": "ACCEPTED_AND_CLOSED",
+    "H5_top_50_cutoff_elimination": "ACCEPTED_AND_CLOSED_AT_ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3",
+    "DEEP_company_execution_and_routing": "STRICTLY_BLOCKED",
+    "H6_foreign_private_issuers_and_interim_reporting": "AUTHORIZED_UNDER_DEC_20261109_045",
+    "H7_to_H9_downstream_phases": "STRICTLY_BLOCKED"
   },
   "technical_hygiene_and_invariants": {
     "forbid_company_specific_rules": true,

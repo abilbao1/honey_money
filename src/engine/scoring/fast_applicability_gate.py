@@ -114,7 +114,7 @@ class FastApplicabilityGate:
             return ApplicabilityGateResult(
                 is_eligible=False,
                 result_status="OUT_OF_SCOPE_COMMERCIAL_BANK",
-                blocking_reason="Commercial bank / depository institution requires specialized financial equity valuation (P-TBV); unsupported by FAST operating model",
+                blocking_reason="Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
                 resolved_profile="COMMERCIAL_BANK",
                 warnings=warnings,
                 evidence_trail=evidence,

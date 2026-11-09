@@ -288,16 +288,31 @@ def test_end_to_end_scoring_67_survivors(
 
     counts = recon.get("counts", {})
     assert counts.get("selected_count") == 67
-    assert counts.get("scored_count") == 66
+    assert counts.get("scored_count") == 65
     assert counts.get("gate_blocked_count") == 0
-    assert counts.get("out_of_scope_count") == 0
+    assert counts.get("out_of_scope_count") == 1
     assert counts.get("input_failed_count") == 1
     assert counts.get("system_failed_count") == 0
     assert counts.get("unscored_eligible_count") == 0
 
-    # 2. Blocked entity identity check: HEI-A (CIK 0000046619)
+    # 2. Blocked and out-of-scope entity identity checks
     input_failed_ciks = recon.get("input_failed_ciks", [])
     assert input_failed_ciks == ["0000046619"]
+    out_of_scope_ciks = recon.get("out_of_scope_ciks", [])
+    assert out_of_scope_ciks == ["0001529864"]
+
+    # Check authoritative runtime hashes in execution manifest and run manifest
+    with open(os.path.join(out_dir, "screen_and_score_execution_manifest.json"), "r", encoding="utf-8") as f:
+        exec_mf = json.load(f)
+    assert "authoritative_runtime_source_tree_sha256" in exec_mf
+    assert "authoritative_runtime_source_tree_lf_sha256" in exec_mf
+    assert exec_mf.get("runtime_bundle_hash_role") == "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033"
+
+    with open(os.path.join(out_dir, "run_manifest.json"), "r", encoding="utf-8") as f:
+        run_mf = json.load(f)
+    assert "authoritative_runtime_source_tree_sha256" in run_mf
+    assert "authoritative_runtime_source_tree_lf_sha256" in run_mf
+    assert run_mf.get("runtime_bundle_hash_role") == "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033"
 
     # 3. Check 0.00 delta on all 50 prior entities against sealed H5 reconciliation artifact
     with open(h5_recon_artifact_path, "r", encoding="utf-8") as f:
@@ -413,11 +428,53 @@ def test_governance_reconciliation_artifacts_integrity():
         assert c_sha in commit_shas_in_summary, f"Commit SHA {c_sha} missing in work_packages_summary"
 
     # 2. Check gate key in art2
-    assert art2.get("project_phase_gates", {}).get("H5_top_50_cutoff_elimination") == "AUTHORIZED"
+    assert art2.get("project_phase_gates", {}).get("H5_top_50_cutoff_elimination") in (
+        "AUTHORIZED",
+        "ACCEPTED_AND_CLOSED_AT_ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3",
+    )
+    assert art2.get("temporal_and_policy_lineage", {}).get("h5_initial_commit_sha") == "ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3"
 
     # 3. Check conservation reconciliation in art3
     pop_recon = art3.get("population_conservation_reconciliation", {})
     assert pop_recon.get("selected_count") == 67
-    assert pop_recon.get("scored_count") == 66
+    assert pop_recon.get("scored_count") == 65
+    assert pop_recon.get("out_of_scope_count") == 1
+    assert pop_recon.get("input_failed_count") == 1
     assert pop_recon.get("conservation_invariant_passed") is True
     assert pop_recon.get("zero_substitutions_verified") is True
+
+    # 4. Check primary 10-K documentary evidence for all 17 newly included survivors
+    ev_17 = art3.get("primary_10k_documentary_evidence_17_new_survivors", [])
+    assert len(ev_17) == 17
+    for ev in ev_17:
+        assert ev.get("cik")
+        assert ev.get("canonical_ticker")
+        assert ev.get("sic") is not None and len(str(ev.get("sic"))) == 4
+        assert ev.get("accession")
+        assert ev.get("filing_date")
+        assert ev.get("auditor_name")
+        assert ev.get("pcaob_id")
+        assert ev.get("opinion_type") == "UNQUALIFIED"
+        assert ev.get("icfr_status") == "EFFECTIVE"
+        assert ev.get("going_concern") is False
+        assert ev.get("restatement_5y") is False
+        if ev.get("canonical_ticker") == "BILL":
+            assert ev.get("late_filing_5y") is True
+            assert ev.get("late_penalty") == -20.0
+            assert ev.get("final_score") == 70.0
+        else:
+            assert ev.get("late_filing_5y") is False
+            assert ev.get("late_penalty") == 0.0
+            assert ev.get("final_score") == 90.0
+        assert ev.get("document_sha256")
+        assert ev.get("evidence_sha256")
+        if ev.get("canonical_ticker") == "ENVA":
+            assert ev.get("sic") == "6141"
+            assert ev.get("profile_applicability_status") == "OUT_OF_SCOPE_COMMERCIAL_BANK"
+        else:
+            assert ev.get("profile_applicability_status") == "ELIGIBLE_FAST_STANDARD"
+
+    # 5. Check all 67 survivors in parquet fixture have non-null SIC
+    fixture_tbl = pq.read_table(FEDERALES_DIR / "tests" / "fixtures" / "fast_input_67_survivors.parquet")
+    assert fixture_tbl.num_rows == 67
+    assert fixture_tbl.column("sic").null_count == 0

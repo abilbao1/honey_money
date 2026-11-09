@@ -1,0 +1,44 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H5-02",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3",
+  "receipt_sha256": "446657bcf0ad049ec773ee7541cbf895b7193bef83a89407b4f35a3059e0cc98",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "Append DEC-20261109-045 to governance/director_decisions.jsonl and update governance/current_state.json, governance/fast_inc01_accounting_integrity_resolution.json (work_package_commit_sha=cd7b7edd0225ca4e5693bf7db9d4a5239629a47a), governance/fast_inc02_company_specific_logic_resolution.json (work_package_commit_sha=dc16e0d36e2f99e9bab0d6d16f209944b271f187), governance/fast_inc03_distress_coverage_resolution.json (work_package_commit_sha=ac7d9d324ea43f70d05afc7817099c8258b74570), and governance/h4r_global_reconciliation_and_pre_h5_gate.json (recording H5 initial commit ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3 and H6 authorization).",
+      "status": "PASSED",
+      "evidence": "DEC-20261109-045 verified appended to director_decisions.jsonl; current_state.json updated with H5 closed and H6 authorized; fast_inc01..03 resolution artifacts updated with respective H4R commit SHAs; h4r_global_reconciliation_and_pre_h5_gate.json updated with ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3 and H6 authorization."
+    },
+    {
+      "criterion": "In src/stage1/providers/edgar_provider.py (get_submission_details), fix offline SIC/metadata lookup so that when local CIK{padded_cik}.json is absent, it resolves sic from data/sec_edgar/sec_documentary_evidence_snapshot_v1.json and data/sec_edgar/sic_cache.json using both 10-digit zero-padded CIK and unpadded CIK (padded_cik.lstrip('0') or '0'), eliminating missing SICs in offline Stage 1 enrichment.",
+      "status": "PASSED",
+      "evidence": "src/stage1/providers/edgar_provider.py successfully queries both padded and unpadded CIK across sec_documentary_evidence_snapshot_v1.json and sic_cache.json, preventing missing SIC codes during offline enrichment."
+    },
+    {
+      "criterion": "In src/engine/scoring/fast_applicability_gate.py, preserve general SIC 6000-6199 financial/credit institution classification (OUT_OF_SCOPE_COMMERCIAL_BANK) and clarify blocking_reason so credit/lending financial institutions (such as SIC 6141 Personal Credit Institutions) explicitly state that depository and non-depository credit-lending financial institutions require specialized financial equity / credit-loss valuation unsupported by the industrial FAST operating model (with zero company-specific rules).",
+      "status": "PASSED",
+      "evidence": "fast_applicability_gate.py lines 87-89 and 117 preserve general classification for SIC 6000-6199 under OUT_OF_SCOPE_COMMERCIAL_BANK and clarify blocking_reason text without adding company-specific rules."
+    },
+    {
+      "criterion": "Regenerate tests/fixtures/fast_input_67_survivors.parquet with verified SEC SIC codes populated for all 67 survivors (0 missing SICs), causing ENVA (0001529864, Enova International, Inc., SIC 6141) to be deterministically classified as OUT_OF_SCOPE_COMMERCIAL_BANK (OUT_OF_SCOPE bucket) while keeping 0.00 score delta on all 50 prior survivors and 0.00 score delta on the other 15 newly scored survivors (67 = 65 SCORED + 1 OUT_OF_SCOPE [ENVA] + 1 INPUT_FAILED [HEI-A]).",
+      "status": "PASSED",
+      "evidence": "tests/fixtures/fast_input_67_survivors.parquet contains 67 rows, 0 missing SICs; ENVA has SIC 6141 and is classified as OUT_OF_SCOPE_COMMERCIAL_BANK (OUT_OF_SCOPE bucket); population conservation 67 = 65 SCORED + 1 OUT_OF_SCOPE + 1 INPUT_FAILED holds with zero drift on prior survivors."
+    },
+    {
+      "criterion": "In scripts/run_company_score_from_parquet.py, compute RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR) before persisting outputs and record authoritative_runtime_source_tree_sha256 and authoritative_runtime_source_tree_lf_sha256 in company_scores.json (top-level and per-record), screen_and_score_execution_manifest.json, and run_manifest.json, while keeping runtime_bundle_hash='a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96' explicitly labelled as runtime_bundle_hash_role='HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033' so src.deep.fast_reader passes with 0 blocking issues.",
+      "status": "PASSED",
+      "evidence": "run_company_score_from_parquet.py computes source manifest via RunDirectoryManager before output persistence; authoritative source tree hashes and runtime_bundle_hash_role are persisted across execution manifest, run manifest, and scores JSON; fast_reader passes with 0 blocking issues."
+    },
+    {
+      "criterion": "Update governance/h5_full_survivor_population_reconciliation.json and tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py to embed and verify: (a) individual primary Form 10-K documentary evidence (accession, filing_date, auditor_name, pcaob_id, opinion_type, icfr_status, going_concern, restatement_5y, late_filing_5y, document_sha256, evidence_sha256) for all 17 newly included survivors; (b) SIC and applicability verification for all 17 newly included survivors including ENVA (SIC 6141 -> OUT_OF_SCOPE_COMMERCIAL_BANK); (c) reconciled population 67 = 65 SCORED + 1 OUT_OF_SCOPE + 1 INPUT_FAILED; and (d) authoritative source-derived runtime hashes.",
+      "status": "PASSED",
+      "evidence": "governance/h5_full_survivor_population_reconciliation.json embeds full primary Form 10-K documentary evidence for all 17 new survivors; ENVA applicability and population 67 = 65 SCORED + 1 OUT_OF_SCOPE + 1 INPUT_FAILED are verified; all 210 tests pass."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-09T22:26:04.119917+00:00"
+}

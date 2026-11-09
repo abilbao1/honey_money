@@ -780,5 +780,6 @@
       "score_delta": 0.0,
       "variance_attribution": "NO_VARIANCE: Score invariant (0.00). Unaffected by removal of company-specific overrides."
     }
-  ]
+  ],
+  "work_package_commit_sha": "dc16e0d36e2f99e9bab0d6d16f209944b271f187"
 }

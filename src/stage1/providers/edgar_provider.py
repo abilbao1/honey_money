@@ -1052,12 +1052,41 @@ class EdgarProvider:
                 except Exception:
                     pass
 
-            # 2. Check local sic_cache
+            # 2. Check documentary snapshot
+            if not hasattr(self, "_doc_snap_entities_cache"):
+                self._doc_snap_entities_cache = None
+                doc_snap_path = settings.SEC_DIR / "sec_documentary_evidence_snapshot_v1.json"
+                if doc_snap_path.exists():
+                    try:
+                        with open(doc_snap_path, "r", encoding="utf-8") as f:
+                            snap_data = json.load(f)
+                            self._doc_snap_entities_cache = snap_data.get("entities", {})
+                    except Exception:
+                        self._doc_snap_entities_cache = {}
+                else:
+                    self._doc_snap_entities_cache = {}
+
+            if self._doc_snap_entities_cache:
+                unpadded_cik = padded_cik.lstrip("0") or "0"
+                ent = self._doc_snap_entities_cache.get(padded_cik) or self._doc_snap_entities_cache.get(str(cik)) or self._doc_snap_entities_cache.get(unpadded_cik)
+                if ent and ent.get("sic"):
+                    return {
+                        "sic": str(ent.get("sic")),
+                        "sic_description": None,
+                        "primary_exchange": None,
+                        "entity_type": None,
+                        "last_10k_accession": None,
+                        "last_10q_accession": None,
+                        "last_8k_accession": None
+                    }
+
+            # 3. Check local sic_cache
             if self.sic_cache_path.exists():
                 try:
                     with open(self.sic_cache_path, "r", encoding="utf-8") as f:
                         sic_cache = json.load(f)
-                    sic_val = sic_cache.get(str(cik)) or sic_cache.get(padded_cik)
+                    unpadded_cik = padded_cik.lstrip("0") or "0"
+                    sic_val = sic_cache.get(str(cik)) or sic_cache.get(padded_cik) or sic_cache.get(unpadded_cik)
                     if sic_val:
                         return {
                             "sic": str(sic_val),

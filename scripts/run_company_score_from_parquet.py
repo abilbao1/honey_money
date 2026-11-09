@@ -363,6 +363,10 @@ def run_company_score_from_parquet(
     req_version = meta.get("requested_policy_version", "2.0.0")
     policy_hash = meta.get("policy_payload_hash", CANONICAL_POLICY_HASH)
     runtime_hash = meta.get("runtime_bundle_hash", ACTIVE_RUNTIME_BUNDLE_HASH)
+    runtime_prov = RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR)
+    auth_runtime_source_tree_sha256 = runtime_prov["runtime_source_tree_sha256"]
+    auth_runtime_source_tree_lf_sha256 = runtime_prov["runtime_source_tree_lf_sha256"]
+    runtime_bundle_hash_role = "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033"
     run_id_val = os.path.basename(output_dir)
 
     # Step 3: Initialize Security Master (before building fast_input to avoid fallback to test fixture)
@@ -587,6 +591,9 @@ def run_company_score_from_parquet(
                         "policy_hash": policy_hash,
                         "policy_payload_hash": policy_hash,
                         "runtime_bundle_hash": runtime_hash,
+                        "runtime_bundle_hash_role": runtime_bundle_hash_role,
+                        "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
+                        "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
                         "weight_set": primary_weight_set,
                         "adapter_version": adapter.ADAPTER_VERSION,
                         "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -679,6 +686,9 @@ def run_company_score_from_parquet(
                     "policy_hash": policy_hash,
                     "policy_payload_hash": policy_hash,
                     "runtime_bundle_hash": runtime_hash,
+                    "runtime_bundle_hash_role": runtime_bundle_hash_role,
+                    "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
+                    "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
                     "weight_set": primary_weight_set,
                     "adapter_version": adapter.ADAPTER_VERSION,
                     "profile_applicability_status": prof_app_status,
@@ -851,6 +861,12 @@ def run_company_score_from_parquet(
             "artifact_id": "company_scores_v2_evaluation",
             "version": "1.0.0",
             "generated_at": datetime.now(timezone.utc).isoformat(),
+            "policy_version": req_version,
+            "policy_hash": policy_hash,
+            "runtime_bundle_hash": runtime_hash,
+            "runtime_bundle_hash_role": runtime_bundle_hash_role,
+            "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
+            "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
             "execution_classification": execution_classification,
             "population_reconciliation": {
                 "selected_count": selected_count,
@@ -933,6 +949,10 @@ def run_company_score_from_parquet(
         "strategy_id": strategy_id,
         "primary_weight_set": primary_weight_set,
         "execution_classification": execution_classification,
+        "runtime_bundle_hash": runtime_hash,
+        "runtime_bundle_hash_role": runtime_bundle_hash_role,
+        "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
+        "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
         "input_hashes": {
             "preliminary_parquet_sha256": preliminary_output_hash,
             "candidates_enriched_parquet_sha256": candidates_enriched_hash,
@@ -945,6 +965,9 @@ def run_company_score_from_parquet(
             "policy_payload_sha256": policy_hash,
             "policy_payload_hash": policy_hash,
             "runtime_bundle_sha256": runtime_hash,
+            "runtime_bundle_hash_role": runtime_bundle_hash_role,
+            "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
+            "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
             **({
                 "distress_snapshot_sha256": hashlib.sha256(
                     open(
@@ -1010,7 +1033,6 @@ def run_company_score_from_parquet(
     exec_manifest_file_hash = compute_file_sha256(manifest_file)
     val_report_file_hash = compute_file_sha256(val_report_file)
 
-    runtime_prov = RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR)
     effective_market_cutoff = RunDirectoryManager.resolve_effective_market_cutoff(FEDERALES_DIR)
     max_effective_input_date = min(data_cutoff[:10], effective_market_cutoff) if effective_market_cutoff else data_cutoff[:10]
 
@@ -1067,6 +1089,9 @@ def run_company_score_from_parquet(
         known_methodological_limitations=known_limitations,
         extra_metadata={
             "market_snapshot_effective_cutoff": effective_market_cutoff,
+            "runtime_bundle_hash_role": runtime_bundle_hash_role,
+            "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
+            "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
         },
     )
     run_manifest_file = os.path.join(staging_dir, "run_manifest.json")

@@ -1,0 +1,101 @@
+{
+  "contract_version": "1.0.0",
+  "work_package_id": "WP-H5-02",
+  "hito_id": "H5",
+  "title": "Pre-H6 closure adjustments: finalize reconciliation commit SHAs, embed primary 10-K documentary evidence for all 17 new survivors, remediate offline SIC resolution and ENVA (SIC 6141) applicability, enforce authoritative source-derived runtime hashes, and record DEC-20261109-045",
+  "baseline_commit_sha": "ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3",
+  "allowed_files": [
+    "governance/director_decisions.jsonl",
+    "governance/current_state.json",
+    "governance/fast_inc01_accounting_integrity_resolution.json",
+    "governance/fast_inc02_company_specific_logic_resolution.json",
+    "governance/fast_inc03_distress_coverage_resolution.json",
+    "governance/h4r_global_reconciliation_and_pre_h5_gate.json",
+    "governance/h5_full_survivor_population_reconciliation.json",
+    "src/stage1/providers/edgar_provider.py",
+    "src/engine/scoring/fast_applicability_gate.py",
+    "scripts/run_company_score_from_parquet.py",
+    "tests/fixtures/fast_input_67_survivors.parquet",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+    "governance/h4a_distress_snapshot_manifest.json",
+    "governance/h4r02_sec_documentary_and_distress_snapshot_manifest.json",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "scripts/acquire_sec_documentary_snapshot.py",
+    "src/reporting/status_display_dictionary.json",
+    "src/deep/",
+    "config/deep/",
+    "tests/deep/",
+    "docs/deep/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    },
+    "data/sec_edgar/distress_evidence_snapshot.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928"
+    },
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18"
+    },
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9"
+    }
+  },
+  "required_artifacts": [
+    "governance/director_decisions.jsonl",
+    "governance/current_state.json",
+    "governance/fast_inc01_accounting_integrity_resolution.json",
+    "governance/fast_inc02_company_specific_logic_resolution.json",
+    "governance/fast_inc03_distress_coverage_resolution.json",
+    "governance/h4r_global_reconciliation_and_pre_h5_gate.json",
+    "governance/h5_full_survivor_population_reconciliation.json",
+    "tests/fixtures/fast_input_67_survivors.parquet"
+  ],
+  "required_tests": [
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py",
+    "tests/unit/test_fast_inc04b_missing_not_zero_remaining_fields.py",
+    "tests/unit/test_fast_inc01_accounting_integrity_not_constant.py",
+    "tests/unit/test_fast_inc03_distress_coverage_semantics.py",
+    "tests/unit/test_fast_inc02_no_company_specific_logic.py",
+    "tests/unit/test_h4r_technical_hygiene_and_output_contract.py",
+    "tests/governance/test_preliminary_pipeline_contracts.py",
+    "tests/governance/test_company_score_from_parquet_cli.py",
+    "tests/reporting/test_fast_results_reporter.py",
+    "tests/deep/test_fast_reader.py"
+  ],
+  "acceptance_criteria": [
+    "Append DEC-20261109-045 to governance/director_decisions.jsonl and update governance/current_state.json, governance/fast_inc01_accounting_integrity_resolution.json (work_package_commit_sha=cd7b7edd0225ca4e5693bf7db9d4a5239629a47a), governance/fast_inc02_company_specific_logic_resolution.json (work_package_commit_sha=dc16e0d36e2f99e9bab0d6d16f209944b271f187), governance/fast_inc03_distress_coverage_resolution.json (work_package_commit_sha=ac7d9d324ea43f70d05afc7817099c8258b74570), and governance/h4r_global_reconciliation_and_pre_h5_gate.json (recording H5 initial commit ef8b547f22d0ca8ea1f1ba09ab76c87029e980c3 and H6 authorization).",
+    "In src/stage1/providers/edgar_provider.py (get_submission_details), fix offline SIC/metadata lookup so that when local CIK{padded_cik}.json is absent, it resolves sic from data/sec_edgar/sec_documentary_evidence_snapshot_v1.json and data/sec_edgar/sic_cache.json using both 10-digit zero-padded CIK and unpadded CIK (padded_cik.lstrip('0') or '0'), eliminating missing SICs in offline Stage 1 enrichment.",
+    "In src/engine/scoring/fast_applicability_gate.py, preserve general SIC 6000-6199 financial/credit institution classification (OUT_OF_SCOPE_COMMERCIAL_BANK) and clarify blocking_reason so credit/lending financial institutions (such as SIC 6141 Personal Credit Institutions) explicitly state that depository and non-depository credit-lending financial institutions require specialized financial equity / credit-loss valuation unsupported by the industrial FAST operating model (with zero company-specific rules).",
+    "Regenerate tests/fixtures/fast_input_67_survivors.parquet with verified SEC SIC codes populated for all 67 survivors (0 missing SICs), causing ENVA (0001529864, Enova International, Inc., SIC 6141) to be deterministically classified as OUT_OF_SCOPE_COMMERCIAL_BANK (OUT_OF_SCOPE bucket) while keeping 0.00 score delta on all 50 prior survivors and 0.00 score delta on the other 15 newly scored survivors (67 = 65 SCORED + 1 OUT_OF_SCOPE [ENVA] + 1 INPUT_FAILED [HEI-A]).",
+    "In scripts/run_company_score_from_parquet.py, compute RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR) before persisting outputs and record authoritative_runtime_source_tree_sha256 and authoritative_runtime_source_tree_lf_sha256 in company_scores.json (top-level and per-record), screen_and_score_execution_manifest.json, and run_manifest.json, while keeping runtime_bundle_hash='a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96' explicitly labelled as runtime_bundle_hash_role='HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033' so src.deep.fast_reader passes with 0 blocking issues.",
+    "Update governance/h5_full_survivor_population_reconciliation.json and tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py to embed and verify: (a) individual primary Form 10-K documentary evidence (accession, filing_date, auditor_name, pcaob_id, opinion_type, icfr_status, going_concern, restatement_5y, late_filing_5y, document_sha256, evidence_sha256) for all 17 newly included survivors; (b) SIC and applicability verification for all 17 newly included survivors including ENVA (SIC 6141 -> OUT_OF_SCOPE_COMMERCIAL_BANK); (c) reconciled population 67 = 65 SCORED + 1 OUT_OF_SCOPE + 1 INPUT_FAILED; and (d) authoritative source-derived runtime hashes."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true,
+    "forbid_missing_as_zero": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}

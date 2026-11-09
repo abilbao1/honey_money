@@ -4872,5 +4872,6 @@
       "active_blocking_signals_count": 0,
       "active_warning_signals_count": 0
     }
-  ]
+  ],
+  "work_package_commit_sha": "ac7d9d324ea43f70d05afc7817099c8258b74570"
 }
