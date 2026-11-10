@@ -7,15 +7,15 @@
   "policy_version": "2.1.1",
   "policy_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
   "foreign_documentary_snapshot_path": "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json",
-  "foreign_documentary_snapshot_sha256": "c5c9849614d3d0fee855de9eaf38fa5b516cdc0a859587589c684bf94c2e87ac",
+  "foreign_documentary_snapshot_sha256": "7cac9de8100ce82fb41ef787d1105845b19c4086098b47021d36b2885385e072",
   "foreign_validation_fixture_path": "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet",
-  "foreign_validation_fixture_sha256": "bc4120b73948f51eb046b31d89e48bdd5389cde85789b408ec4e13bbdad67873",
+  "foreign_validation_fixture_sha256": "63db855cf1e04e2bf0e5ad492944242baf3145469010fef3373b70bb9bba4b04",
   "foreign_validation_scoring_hashes": {
-    "input_bundle_hash": "bc4120b73948f51eb046b31d89e48bdd5389cde85789b408ec4e13bbdad67873",
-    "output_payload_hash": "6d580fe4ab80cab10a71ae8e23f9cceb659ab0810b1f90fd5fe5ad93b251c287",
-    "company_scores_parquet_sha256": "28549f4d86f28a596c8c5b777904342de819c8d8bd40880e0de2dd736998d332",
-    "company_scores_json_sha256": "6d580fe4ab80cab10a71ae8e23f9cceb659ab0810b1f90fd5fe5ad93b251c287",
-    "screen_and_score_population_reconciliation_sha256": "743898fa4e00e7a381c30d37a81ae4ae2daf15d0dfde2183eaa5708d3bf92f71"
+    "input_bundle_hash": "63db855cf1e04e2bf0e5ad492944242baf3145469010fef3373b70bb9bba4b04",
+    "output_payload_hash": "8c33c5df86facaf48e85e1eb4b20cb6d96678cc4a2a9bd1835062bee02b0d2df",
+    "company_scores_parquet_sha256": "99eb0390799a4e1b55e7f459e54b1d40fd18700b1aa685895ff43a59fe1f137e",
+    "company_scores_json_sha256": "8c33c5df86facaf48e85e1eb4b20cb6d96678cc4a2a9bd1835062bee02b0d2df",
+    "screen_and_score_population_reconciliation_sha256": "a6d1c26bbb7c1c8703bdb13eb74eb06c94e9d4391dcf8a670d7b752e3646bccc"
   },
   "ifrs_to_fast_concept_registry": {
     "total_concepts": 67,
@@ -977,7 +977,7 @@
       "legal_name": "Above Food Ingredients Inc.",
       "sic": "2000",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
-      "accounting_taxonomy": "IFRS",
+      "accounting_taxonomy": "US_GAAP",
       "reporting_currency": "USD",
       "result_status": "BLOCKED_INPUT_FAILED",
       "score_primary": null,
@@ -986,7 +986,7 @@
       "blocking_reason": "DISTRESS_EVIDENCE_INCOMPLETE",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "c8df8eeaf861efb553c0efb9258272ac151b5f2c879b8918c33997dc5af7304e",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "c12a656ebb2a4a6e91e4683d7e5704f17f9123e94d93131f7f379405df5e625b"
     },
     {
@@ -1004,7 +1004,7 @@
       "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "557073497dae481b9b4db09867cd6415059bfe48ef489e5da83520786809008e",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "afcfa97e374ceb2629e62680c2178a59bd38b731e6994a27ccece718f11bec9b"
     },
     {
@@ -1022,7 +1022,7 @@
       "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "4e6d7230831e5f4b0931add2b9f4ab4519ad92611604a533b0603abf9b27bfd9",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "16e13bb0063aa454f1a9685fc7da363f205d97b7d64433014c7fd8ee733719db"
     },
     {
@@ -1031,17 +1031,17 @@
       "legal_name": "ASML HOLDING NV",
       "sic": "3559",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
-      "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "accounting_taxonomy": "US_GAAP",
+      "reporting_currency": "EUR",
       "result_status": "SCORED",
-      "score_primary": 10.49,
-      "coverage_tier": "INSUFFICIENT",
+      "score_primary": 78.11,
+      "coverage_tier": "HIGH",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "0cd01e82c3dbf975b45bf32fa1fa0111df4a5bd460a9c5b222fbe91780a50087",
-      "output_payload_hash": "ef7c0d3fc8a3e8d504ab94b5a26eda41ba3fcdaef7931a9ea1958f795977b926"
+      "input_bundle_hash": "a543718bf0a80408718ebb9b76ca2d267230ba5806c741a032caac826d0f2928",
+      "output_payload_hash": "781a503c7224b918f703e5e44087d2711f9876bc54a3bfea598b6612e3cfe5bb"
     },
     {
       "ticker": "AZN",
@@ -1052,14 +1052,14 @@
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
       "result_status": "SCORED",
-      "score_primary": 15.0,
+      "score_primary": 53.55,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "8e2e78c4c9f2dcf4c8f7ce6e00b4c2b7c6dbd873d646b9ec19b569d116273d7d",
-      "output_payload_hash": "4e3301bcdedd1c3499f26c284fcf1468bbf427b161e3143d43f83df547258257"
+      "input_bundle_hash": "bf957fea3d45e11c38fb334ebfb778216c11fb155c3e4d72c02094063f0d0316",
+      "output_payload_hash": "9c9886d0e3d6c1c7de805481799d947200a9dccbd1d4dcc507199c10b4037b12"
     },
     {
       "ticker": "B",
@@ -1076,7 +1076,7 @@
       "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "60d365f6dc7ca7267e762a9981ea707572b174b491f80183a50a938cf0997175",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "a9037f3aa11d959f67b6ae9e1bf1217abb7d30b542e80235727bf416791c9c19"
     },
     {
@@ -1085,17 +1085,17 @@
       "legal_name": "Alibaba Group Holding Ltd",
       "sic": "7389",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
-      "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "accounting_taxonomy": "US_GAAP",
+      "reporting_currency": "CNY",
       "result_status": "SCORED",
-      "score_primary": 12.3,
+      "score_primary": 58.9,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "f5db8697ff4938b64f1d6c7498928c76afb763516b6074c42a7e5fbc708ab00a",
-      "output_payload_hash": "1551f83eb41cd8658c009cc792eca2d86e3e2ecbd274e28d763239ebdd814bc0"
+      "input_bundle_hash": "5194eceb54e4f6bbd0fe04e60d3c6aaf35524b85058977641c6fe46f7f2cbc36",
+      "output_payload_hash": "f6e30662a658953579c96ee4d4d6d68a413320106e47702c4613d9c6e74a224b"
     },
     {
       "ticker": "BCS",
@@ -1104,7 +1104,7 @@
       "sic": "6029",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "GBP",
       "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
@@ -1112,7 +1112,7 @@
       "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "cff03fc8650ae7f88a147f04598c5a41760cb4862361ddff0eb26baeef4f7feb",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "dd916af9c170e2bb4082658fd9dceacf56cb79caaf9a80943c7176bd2b69fc19"
     },
     {
@@ -1124,14 +1124,14 @@
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
       "result_status": "SCORED",
-      "score_primary": 13.58,
+      "score_primary": 34.44,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "b84fa984097b0871314368d1c97462c9a64b3311b1e381032328611e29a581aa",
-      "output_payload_hash": "1d7e1b728ec7a5f4f213a13a9c76c0c681611fc0e7abf1da72da0bce6ac7bbfe"
+      "input_bundle_hash": "05730988a1a353e59d4da5a58f96b0dbe6fce653facb03c9c3a7aab0a7a6c501",
+      "output_payload_hash": "41182a1b56ec43f9c30e9d3fd267cb69afab3d9c34b2967f504a80300fb06198"
     },
     {
       "ticker": "BNS",
@@ -1140,7 +1140,7 @@
       "sic": "6022",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "CAD",
       "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
@@ -1148,7 +1148,7 @@
       "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "c20366851ead178fecf7bd6c9700d8cdc9b0aa76170dd30ebcc770d02cd7756c",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "98bb97b04cc8bf7ba4d4da409dcf27876cbd928d2094c9c6e5591235cada7d1c"
     },
     {
@@ -1158,16 +1158,16 @@
       "sic": "3690",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "CAD",
       "result_status": "SCORED",
-      "score_primary": 15.27,
+      "score_primary": 32.26,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "5734caff181311150b7d48941740272f03280eacd504130b7c65c36d8d1c3151",
-      "output_payload_hash": "cc10b435929b3e393c886b6c56dd47d55b231d34073e46799971db7150d158a3"
+      "input_bundle_hash": "6b3936dad3a1cfe8bb525c7270bc516adbf583740769ec7c109107e34d681130",
+      "output_payload_hash": "2a98ab0d8ee0fe88eb6abb9f385018d9a7b01be0b4b00b5f071cf848e3762cab"
     },
     {
       "ticker": "CRH",
@@ -1175,7 +1175,7 @@
       "legal_name": "CRH public limited company",
       "sic": "3241",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
-      "accounting_taxonomy": "IFRS",
+      "accounting_taxonomy": "US_GAAP",
       "reporting_currency": "USD",
       "result_status": "BLOCKED_INPUT_FAILED",
       "score_primary": null,
@@ -1184,7 +1184,7 @@
       "blocking_reason": "INSUFFICIENT_HISTORY: 5 periods (< 6 required for foreign private issuer)",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "340bc9e378f5496ae4ea0108ab08cd55f8b1e537014ed49ea4d6852a5f94c2fe",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "f0a98c94575f1347a20573dbac7d68738eda1258838f4088066c0b18955b42a8"
     },
     {
@@ -1196,14 +1196,14 @@
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
       "result_status": "SCORED",
-      "score_primary": 12.3,
+      "score_primary": 27.77,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "2a6cd510e90c4cb021832b30d9b29925d6996760207533d4b3f77b5960b65571",
-      "output_payload_hash": "b22dfea23dfd764144517eddc184843b0b69b1d3e8bdcae25fd934987c451ad0"
+      "input_bundle_hash": "c80b8f7946ece67bff7c8547ff2320321fb5e6f79cd458da6b1b450f2424e2f7",
+      "output_payload_hash": "3d2b57d3fc7a99d69d52e5fd261ccef722cf3cedb6206bd3b1e529d56bd50a6c"
     },
     {
       "ticker": "FRFHF",
@@ -1220,7 +1220,7 @@
       "blocking_reason": "Insurance carrier requires underwriting profitability (Combined Ratio, float); unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "74ab7b275bf18f5e966f8bad6bde0743d18bda3f74363d5afa9630435fc87d08",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "6821b6f0116202f2f62891889eb6ed9ebc056f48773ada4cfdfe0da279f39d80"
     },
     {
@@ -1230,16 +1230,16 @@
       "sic": "2834",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "DKK",
       "result_status": "SCORED",
-      "score_primary": 14.4,
+      "score_primary": 67.02,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "aefb947012b660cc464bc09e8296fc6e1179deedb052856e7b9823605af85526",
-      "output_payload_hash": "68b6c65206fd7e698fd32cf8e547572b14c8d2fadebb8df1ff4b1812a9d10234"
+      "input_bundle_hash": "be311d14c9aa42e4504803df7e9feb39859afa95ad1b45f804683f4b29f9e851",
+      "output_payload_hash": "f6c703c7844628c34c2bca038f376141a150186caeeee027a5d8be31a9792e2d"
     },
     {
       "ticker": "PAYP",
@@ -1248,7 +1248,7 @@
       "sic": "7389",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "JPY",
       "result_status": "BLOCKED_INPUT_FAILED",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
@@ -1256,7 +1256,7 @@
       "blocking_reason": "DISTRESS_EVIDENCE_INCOMPLETE",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "5cc907176fe59dca2a5fdd56884a378b752f5c73a66185c1230a8cedc513056f",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "b47c2be4cc2bc699e0111e97b61d432a4186272c3019fd21e77b87e90daa8643"
     },
     {
@@ -1266,7 +1266,7 @@
       "sic": "3651",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "JPY",
       "result_status": "BLOCKED_INPUT_FAILED",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
@@ -1274,7 +1274,7 @@
       "blocking_reason": "INSUFFICIENT_HISTORY: 5 periods (< 6 required for foreign private issuer)",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "878641dfe19dc5dc8510e24b148251950b24edb8ab1f49234bb6750d6559749a",
+      "input_bundle_hash": "N/A",
       "output_payload_hash": "4c8410d03e0ca87fb7c0722277ec8068681dd3085c2f484ed1ab56cb203efbc4"
     },
     {
@@ -1286,14 +1286,14 @@
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
       "result_status": "SCORED",
-      "score_primary": 17.0,
+      "score_primary": 51.19,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "fa9ed2f87cf822570b3c60e61bbb7e71eb84500dff9487b03590b6de28d1fc68",
-      "output_payload_hash": "f6ccba6e6757c52c7bf75ef210a3f3bb51b4e5c80eafbc561e7a88578fe613eb"
+      "input_bundle_hash": "40e65250fa178016bd74a5b9d12dd9c43a08dc255e4026d886986ce3e3239e3c",
+      "output_payload_hash": "b5ee52334324ac082368760bd7a98dca0169fa9bb9da4ed7362ecc879aae14f3"
     },
     {
       "ticker": "TU",
@@ -1302,16 +1302,16 @@
       "sic": "4813",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "CAD",
       "result_status": "SCORED",
-      "score_primary": 12.3,
+      "score_primary": 48.76,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "ec04b934d69537239192e156b9ec9a2fdb903cda9eb196d689232d32ca37659b",
-      "output_payload_hash": "56309a015c327bc498621b6193e930dc2daa6b0ce07db9573775d513893836c5"
+      "input_bundle_hash": "ef623cf05ee97372be180e1ae18797e7b9c90a436b4d26982f067caa94aac239",
+      "output_payload_hash": "5a7cce61313faab1bf9cf6c10141ba26fe3f65a5af65eaad68ae752698b5898e"
     },
     {
       "ticker": "UL",
@@ -1320,16 +1320,16 @@
       "sic": "2840",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
-      "reporting_currency": "USD",
+      "reporting_currency": "EUR",
       "result_status": "SCORED",
-      "score_primary": 11.01,
+      "score_primary": 41.14,
       "coverage_tier": "INSUFFICIENT",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "4a1c3084e7fcee644c19176bae92430d041afbd14f08eecba6c2316f2ca299ad",
-      "output_payload_hash": "a8b93d6534a590bf9872b33be636f359c389d828214bcf05b69566d11a27e1a4"
+      "input_bundle_hash": "188423266a627d53c694a5d978b37f38d21610f1c649891eb3dae4cb33e47cc4",
+      "output_payload_hash": "c848b96150c06b4e461a877c2202577f4a18b70854ef3d0d2a1a1d8535677440"
     },
     {
       "ticker": "WIX",
@@ -1337,17 +1337,17 @@
       "legal_name": "Wix.com Ltd.",
       "sic": "7370",
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
-      "accounting_taxonomy": "IFRS",
+      "accounting_taxonomy": "US_GAAP",
       "reporting_currency": "USD",
       "result_status": "SCORED",
-      "score_primary": 16.21,
-      "coverage_tier": "INSUFFICIENT",
+      "score_primary": 56.46,
+      "coverage_tier": "LIMITED",
       "population_bucket": "SCORED",
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "cbc0cc94949b95ac35ffcaf7a4c4a45c3a6ec9efe0e596077a5d6e5894745f8e",
-      "output_payload_hash": "0ae723281fccf297cc0f25c2b81134cfccf55bf4aa9c105273aa6f92c169ba85"
+      "input_bundle_hash": "78e955804969431e72bf47433cfd10822da33d3509197fc34f4cd50615a36f26",
+      "output_payload_hash": "7ab7a5ab514334547962f3a62cd4bd4695419a35b45b28b04e671e36a7546ade"
     }
   ],
   "domestic_67_survivors_invariance": {

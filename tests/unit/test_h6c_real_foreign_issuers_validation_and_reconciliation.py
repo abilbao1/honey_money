@@ -225,6 +225,26 @@ def test_h6c_ac2_foreign_cohort_end_to_end_scoring_reconciliation(
     assert "INSUFFICIENT_HISTORY" in scores_by_cik["0000849395"]["blocking_reason"]
     assert "INSUFFICIENT_HISTORY" in scores_by_cik["0000313838"]["blocking_reason"]
 
+    # Verify scores and tiers for the 11 scored entities
+    expected_scores = {
+        "0000937966": (78.11, "HIGH"),
+        "0000901832": (53.55, "INSUFFICIENT"),
+        "0001577552": (58.90, "INSUFFICIENT"),
+        "0000811809": (34.44, "INSUFFICIENT"),
+        "0001173382": (32.26, "INSUFFICIENT"),
+        "0001277866": (27.77, "INSUFFICIENT"),
+        "0000353278": (67.02, "INSUFFICIENT"),
+        "0001340677": (51.19, "INSUFFICIENT"),
+        "0000868675": (48.76, "INSUFFICIENT"),
+        "0000217410": (41.14, "INSUFFICIENT"),
+        "0001576789": (56.46, "LIMITED"),
+    }
+    for cik, (exp_score, exp_tier) in expected_scores.items():
+        s = scores_by_cik[cik]
+        assert s["result_status"] == "SCORED"
+        assert abs(s["score_primary"] - exp_score) < 0.01, f"Score mismatch for {cik}: expected {exp_score}, got {s['score_primary']}"
+        assert s["coverage_tier"] == exp_tier, f"Tier mismatch for {cik}: expected {exp_tier}, got {s['coverage_tier']}"
+
 
 # -----------------------------------------------------------------------------
 # Test 3: H6C-AC3 Downstream Reporter & Passive DEEP Reader Compatibility
@@ -265,7 +285,12 @@ def test_h6c_ac3_downstream_reporter_and_reader(
     asml_report_path = os.path.join(out_dir, "FAST_REPORT_ASML_0000937966.md")
     assert os.path.exists(asml_report_path)
     asml_content = Path(asml_report_path).read_text(encoding="utf-8")
-    assert "Perfil de Reporte" in asml_content or "Reporting Profile" in asml_content
+    assert "Perfil de Emisor" in asml_content
+    assert "Taxonomía Contable" in asml_content
+    assert "Moneda de Reporte" in asml_content
+    assert "FOREIGN_PRIVATE_ISSUER" in asml_content
+    assert "US_GAAP" in asml_content
+    assert "EUR" in asml_content
 
     # 2. Deep Fast Reader
     authority, auth_rep = fast_reader.load_policy_authority(
@@ -375,11 +400,11 @@ def test_h6c_ac5_governance_reconciliation_artifacts(
     assert snap_path.exists()
     snap_hash = hashlib.sha256(snap_path.read_bytes()).hexdigest()
     assert recon.get("foreign_documentary_snapshot_sha256") == snap_hash
-    assert snap_hash == "c5c9849614d3d0fee855de9eaf38fa5b516cdc0a859587589c684bf94c2e87ac"
+    assert snap_hash == "7cac9de8100ce82fb41ef787d1105845b19c4086098b47021d36b2885385e072"
 
     fixture_hash = hashlib.sha256(foreign_fixture_path.read_bytes()).hexdigest()
     assert recon.get("foreign_validation_fixture_sha256") == fixture_hash
-    assert fixture_hash == "bc4120b73948f51eb046b31d89e48bdd5389cde85789b408ec4e13bbdad67873"
+    assert fixture_hash == "63db855cf1e04e2bf0e5ad492944242baf3145469010fef3373b70bb9bba4b04"
 
     # 3. Check foreign validation cohort summary
     summary = recon.get("foreign_validation_cohort_summary", {})

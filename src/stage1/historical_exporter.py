@@ -693,11 +693,16 @@ class HistoricalExporter:
 
         annual_bucket = sec_raw_facts.get("annual", {})
 
-        # Collect all annual facts across all concepts to determine homogeneous standard and currency
+        # Collect all annual monetary accounting facts across all concepts to determine homogeneous standard and currency
         all_annual_facts = []
         for c_list in annual_bucket.values():
             if isinstance(c_list, list):
-                all_annual_facts.extend(c_list)
+                for f in c_list:
+                    if isinstance(f, dict):
+                        tax = str(f.get("taxonomy") or "").upper()
+                        unit = str(f.get("unit") or "")
+                        if ("IFRS" in tax or "GAAP" in tax) and is_monetary_currency_unit(unit):
+                            all_annual_facts.append(f)
 
         requested_roic_years = requested_years
         required_balance_periods = requested_roic_years + 1
@@ -1976,6 +1981,7 @@ class HistoricalExporter:
             "series_path": series_path,
             "audit_path": audit_path,
             "artifact_content_hash": content_hash,
+            "homogeneity_profile": homog_profile,
         }
 
     def generate_coverage_report(

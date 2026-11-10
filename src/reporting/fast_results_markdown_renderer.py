@@ -289,9 +289,21 @@ class FastResultsMarkdownRenderer:
             context["warnings_list"] = warns_list
             context["warning_summary_fmt"] = record.get("warning_summary") or "Sin advertencias registradas"
 
-            return self.scored_template.render(context)
+            rendered = self.scored_template.render(context)
         else:
-            return self.blocked_template.render(context)
+            rendered = self.blocked_template.render(context)
+
+        if context.get("reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
+            fpi_meta_rows = (
+                f"\n| **Perfil de Emisor** | `{context['reporting_profile']}` |"
+                f"\n| **Taxonomía Contable** | `{context['accounting_taxonomy']}` |"
+                f"\n| **Moneda de Reporte** | `{context['reporting_currency']}` |"
+            )
+            target = f"| **Conjunto de Ponderación** | `{context['weight_set']}` |"
+            if target in rendered:
+                rendered = rendered.replace(target, target + fpi_meta_rows, 1)
+
+        return rendered
 
     def render_run_summary(
         self,
@@ -432,11 +444,41 @@ class FastResultsMarkdownRenderer:
 
         manifest_reports: List[Dict[str, Any]] = []
 
+        # Enrich records with foreign metadata if fast_input.parquet exists
+        fast_input_p = os.path.join(validator.run_dir, "fast_input.parquet")
+        fast_input_meta: Dict[str, Dict[str, Any]] = {}
+        if os.path.exists(fast_input_p):
+            try:
+                import pyarrow.parquet as pq
+                fi_tbl = pq.read_table(fast_input_p)
+                for r in fi_tbl.to_pylist():
+                    c = str(r.get("cik") or "").zfill(10)
+                    meta_d = {}
+                    raw_meta = r.get("precomputed_meta_json")
+                    if raw_meta:
+                        try:
+                            meta_d = json.loads(raw_meta) if isinstance(raw_meta, str) else raw_meta
+                        except Exception:
+                            meta_d = {}
+                    fast_input_meta[c] = {
+                        "reporting_profile": r.get("reporting_profile") or meta_d.get("reporting_profile"),
+                        "accounting_taxonomy": r.get("accounting_taxonomy") or meta_d.get("accounting_taxonomy"),
+                        "reporting_currency": r.get("reporting_currency") or meta_d.get("reporting_currency"),
+                    }
+            except Exception:
+                pass
+
         # 1. Render entity reports
         for rec in val_res.scores_data:
             ticker = rec.get("canonical_ticker") or "UNKNOWN"
             cik = rec.get("cik") or "0000000000"
             res_status = rec.get("result_status", "UNKNOWN")
+
+            if cik in fast_input_meta:
+                f_m = fast_input_meta[cik]
+                for k in ("reporting_profile", "accounting_taxonomy", "reporting_currency"):
+                    if not rec.get(k) and f_m.get(k):
+                        rec[k] = f_m[k]
 
             md_content = self.render_entity_report(rec, val_res)
             filename = f"FAST_REPORT_{ticker}_{cik}.md"

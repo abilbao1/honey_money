@@ -491,13 +491,30 @@ class PreliminaryParquetToFastInputAdapter:
                 "reporting_currency",
             ):
                 val = c_dict.get(fld)
-                if val is not None and not (isinstance(val, float) and val != val):
+                if val is not None and not (isinstance(val, float) and val != val) and val != "":
                     meta[fld] = val
-                elif fld not in meta and raw_meta_json and isinstance(raw_meta_json, dict) and fld in raw_meta_json:
-                    rval = raw_meta_json[fld]
-                    meta[fld] = rval if (rval is not None and not (isinstance(rval, float) and rval != rval)) else None
+                elif raw_meta_json and isinstance(raw_meta_json, dict) and raw_meta_json.get(fld):
+                    meta[fld] = raw_meta_json[fld]
                 elif fld not in meta:
                     meta[fld] = "DOMESTIC_SEC_FILER" if fld == "reporting_profile" else ("US_GAAP" if fld == "accounting_taxonomy" else "USD")
+
+            if meta.get("reporting_profile") == "DOMESTIC_SEC_FILER" or not meta.get("reporting_profile"):
+                if not hasattr(self, "_foreign_snapshot_cache"):
+                    foreign_snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
+                    if os.path.exists(foreign_snap_path):
+                        try:
+                            with open(foreign_snap_path, "r", encoding="utf-8") as f:
+                                self._foreign_snapshot_cache = json.load(f).get("entities", {})
+                        except Exception:
+                            self._foreign_snapshot_cache = {}
+                    else:
+                        self._foreign_snapshot_cache = {}
+                raw_cik_sc = str(c_dict.get("cik", meta.get("cik", ""))).strip()
+                f_ent_sc = self._foreign_snapshot_cache.get(raw_cik_sc) or self._foreign_snapshot_cache.get(raw_cik_sc.zfill(10)) or self._foreign_snapshot_cache.get(raw_cik_sc.lstrip("0"))
+                if f_ent_sc and f_ent_sc.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
+                    meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
+                    meta["accounting_taxonomy"] = f_ent_sc.get("primary_accounting_standard") or "IFRS"
+                    meta["reporting_currency"] = f_ent_sc.get("primary_reporting_currency") or "USD"
 
             if precomputed_status != "SCORED" or not fin_series_json:
                 return None, meta
@@ -587,6 +604,40 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Invalid CIK format '{raw_cik}': must be exactly 10 digits"
             return None, meta
 
+        # Look up submission details from provider or foreign documentary snapshot
+        sub_details = self.provider.get_submission_details(cik) if hasattr(self, "provider") and self.provider else {}
+        if not sub_details.get("issuer_reporting_profile"):
+            if not hasattr(self, "_foreign_snapshot_cache"):
+                foreign_snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
+                if os.path.exists(foreign_snap_path):
+                    try:
+                        with open(foreign_snap_path, "r", encoding="utf-8") as f:
+                            self._foreign_snapshot_cache = json.load(f).get("entities", {})
+                    except Exception:
+                        self._foreign_snapshot_cache = {}
+                else:
+                    self._foreign_snapshot_cache = {}
+            f_ent = self._foreign_snapshot_cache.get(cik) or self._foreign_snapshot_cache.get(raw_cik) or self._foreign_snapshot_cache.get(cik.lstrip("0"))
+            if f_ent:
+                sub_details = dict(sub_details)
+                sub_details.update(f_ent)
+
+        if not c_dict.get("reporting_profile") and not c_dict.get("issuer_reporting_profile"):
+            if sub_details and sub_details.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
+                c_dict["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
+                meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
+                meta["accounting_taxonomy"] = sub_details.get("primary_accounting_standard") or "IFRS"
+                meta["reporting_currency"] = sub_details.get("primary_reporting_currency") or "USD"
+            else:
+                meta["reporting_profile"] = "DOMESTIC_SEC_FILER"
+                meta["accounting_taxonomy"] = "US_GAAP"
+                meta["reporting_currency"] = "USD"
+        else:
+            prof = c_dict.get("reporting_profile") or c_dict.get("issuer_reporting_profile")
+            meta["reporting_profile"] = prof
+            meta["accounting_taxonomy"] = c_dict.get("accounting_taxonomy") or (sub_details.get("primary_accounting_standard") if sub_details else None) or ("US_GAAP" if prof == "DOMESTIC_SEC_FILER" else "IFRS")
+            meta["reporting_currency"] = c_dict.get("reporting_currency") or (sub_details.get("primary_reporting_currency") if sub_details else None) or "USD"
+
         # Stage 1 Input Validity Pre-Gate (BEFORE FastGatePrecedenceResolver and EntityIdentityGate)
         is_input_valid, input_fail_reason = self._evaluate_stage1_input_validity(c_dict, cik=cik, ticker=ticker)
         if not is_input_valid:
@@ -600,7 +651,7 @@ class PreliminaryParquetToFastInputAdapter:
             meta["secondary_statuses"] = []
             return None, meta
 
-        candidate_dict = candidate_row.to_dict() if hasattr(candidate_row, "to_dict") else dict(candidate_row)
+        candidate_dict = dict(c_dict)
 
         def _has_valid_num(val: Any) -> bool:
             if val is None or isinstance(val, bool):
