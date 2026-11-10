@@ -622,9 +622,17 @@ class PreliminaryParquetToFastInputAdapter:
                 sub_details = dict(sub_details)
                 sub_details.update(f_ent)
 
+        explicit_fpi_cand = (
+            str(c_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
+            or str(c_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
+            or str(c_dict.get("industry", "")).strip() == "Foreign Private Issuer"
+            or str(c_dict.get("sic_description", "")).strip() == "Foreign Private Issuer"
+        )
+
         if not c_dict.get("reporting_profile") and not c_dict.get("issuer_reporting_profile"):
             if sub_details and sub_details.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
-                c_dict["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
+                if explicit_fpi_cand:
+                    c_dict["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
                 meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
                 meta["accounting_taxonomy"] = sub_details.get("primary_accounting_standard") or "IFRS"
                 meta["reporting_currency"] = sub_details.get("primary_reporting_currency") or "USD"
@@ -785,14 +793,10 @@ class PreliminaryParquetToFastInputAdapter:
             meta["resolved_operating_income_latest_annual_status"] = candidate_dict.get("operating_income_latest_annual_status")
 
         # 2. Combined Gate Resolution with Deterministic Precedence (DEC-20260925-031, DEC-20261026-038)
-        is_fpi_cand = (
-            str(candidate_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
-            or str(candidate_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
-        )
         gate_res = FastGatePrecedenceResolver.resolve(
             candidate_dict,
             data_cutoff=self.data_cutoff,
-            enforce_complete_distress_evidence=is_fpi_cand,
+            enforce_complete_distress_evidence=explicit_fpi_cand,
         )
         meta["profile_applicability_status"] = gate_res.profile_applicability_status
         meta["distress_status"] = gate_res.distress_status

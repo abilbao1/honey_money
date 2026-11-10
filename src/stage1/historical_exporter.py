@@ -612,7 +612,9 @@ class HistoricalExporter:
         winner_frame = chosen_fact.get("frame")
 
         restatement_status = "ORIGINAL"
-        if any(amend_form in winner_form for amend_form in ("10-K/A", "20-F/A", "40-F/A", "6-K/A")):
+        if "10-K/A" in winner_form:
+            restatement_status = "RESTATED_10KA"
+        elif any(amend_form in winner_form for amend_form in ("20-F/A", "40-F/A", "6-K/A")):
             restatement_status = "RESTATED_AMENDMENT"
 
         obs = MetricObservation(
@@ -1033,7 +1035,11 @@ class HistoricalExporter:
                     winner_frame = best_cand.get("frame")
 
                     restatement_status = "ORIGINAL"
-                    if any(amend_form in winner_form for amend_form in ("10-K/A", "20-F/A", "40-F/A", "6-K/A")):
+                    if "10-K/A" in winner_form:
+                        restatement_status = "RESTATED_10KA"
+                        restatements_count += 1
+                        audit_findings.append(f"{ticker} FY{fy} {metric_name}: restated via {winner_form} ({winner_accn}).")
+                    elif any(amend_form in winner_form for amend_form in ("20-F/A", "40-F/A", "6-K/A")):
                         restatement_status = "RESTATED_AMENDMENT"
                         restatements_count += 1
                         audit_findings.append(f"{ticker} FY{fy} {metric_name}: restated via {winner_form} ({winner_accn}).")

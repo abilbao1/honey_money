@@ -255,26 +255,32 @@ def resolve_ttm_and_annual_flow(
     prim_curr = None
     prim_std = None
 
-    if len(all_units) > 1 or len(all_taxonomies) > 1:
+    has_foreign_form_or_tax = any(
+        str(f.get("form") or "").upper() in ("20-F", "20-F/A", "40-F", "40-F/A", "6-K", "6-K/A")
+        or str(f.get("taxonomy") or "").upper() == "IFRS"
+        for f in all_flow_facts
+    )
+    if (len(all_units) > 1 or len(all_taxonomies) > 1) and has_foreign_form_or_tax:
         homo_res = resolve_homogeneous_standard_and_currency(all_flow_facts, data_cutoff=data_cutoff)
-        prim_curr = homo_res["primary_currency"]
-        prim_std = homo_res["primary_standard"]
+        if not homo_res.get("currency_break"):
+            prim_curr = homo_res["primary_currency"]
+            prim_std = homo_res["primary_standard"]
 
-        def _is_matching_homo(f):
-            tax = str(f.get("taxonomy") or "US_GAAP").upper().strip()
-            if tax != prim_std:
-                return False
-            unit = str(f.get("unit") or "").upper().strip()
-            if is_monetary_currency_unit(unit) and unit != prim_curr:
-                return False
-            return True
+            def _is_matching_homo(f):
+                tax = str(f.get("taxonomy") or "US_GAAP").upper().strip()
+                if tax != prim_std:
+                    return False
+                unit = str(f.get("unit") or "").upper().strip()
+                if is_monetary_currency_unit(unit) and unit != prim_curr:
+                    return False
+                return True
 
-        h_a = [f for f in a_facts if _is_matching_homo(f)]
-        h_q = [f for f in q_facts if _is_matching_homo(f)]
-        if h_a:
-            a_facts = h_a
-        if h_q:
-            q_facts = h_q
+            h_a = [f for f in a_facts if _is_matching_homo(f)]
+            h_q = [f for f in q_facts if _is_matching_homo(f)]
+            if h_a:
+                a_facts = h_a
+            if h_q:
+                q_facts = h_q
 
     # 2. Unit conflict check
     annual_units = {str(f.get("unit")).upper() for f in a_facts if f.get("unit")}
