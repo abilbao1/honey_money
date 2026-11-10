@@ -1007,7 +1007,13 @@ def resolve_homogeneous_standard_and_currency(
         p_curr: Dict[str, int] = {}
 
         for f in p_facts:
-            tax = str(f.get("taxonomy") or "US_GAAP").upper()
+            raw_tax = str(f.get("taxonomy") or "US_GAAP").upper()
+            if "IFRS" in raw_tax:
+                tax = "IFRS"
+            elif "GAAP" in raw_tax:
+                tax = "US_GAAP"
+            else:
+                continue  # DEI, SEC, and other metadata taxonomies are not accounting standards
             unit = str(f.get("unit") or "").upper().strip()
             p_tax[tax] = p_tax.get(tax, 0) + 1
             if is_monetary_currency_unit(unit):

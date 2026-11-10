@@ -1123,7 +1123,7 @@ class EdgarProvider:
                 except Exception:
                     pass
 
-            # 2. Check documentary snapshot
+            # 2. Check documentary snapshot and foreign documentary snapshot
             if not hasattr(self, "_doc_snap_entities_cache"):
                 self._doc_snap_entities_cache = None
                 doc_snap_path = settings.SEC_DIR / "sec_documentary_evidence_snapshot_v1.json"
@@ -1137,19 +1137,33 @@ class EdgarProvider:
                 else:
                     self._doc_snap_entities_cache = {}
 
-            if self._doc_snap_entities_cache:
-                unpadded_cik = padded_cik.lstrip("0") or "0"
-                ent = self._doc_snap_entities_cache.get(padded_cik) or self._doc_snap_entities_cache.get(str(cik)) or self._doc_snap_entities_cache.get(unpadded_cik)
-                if ent and ent.get("sic"):
-                    return {
-                        "sic": str(ent.get("sic")),
-                        "sic_description": None,
-                        "primary_exchange": None,
-                        "entity_type": None,
-                        "last_10k_accession": None,
-                        "last_10q_accession": None,
-                        "last_8k_accession": None
-                    }
+            if not hasattr(self, "_foreign_doc_snap_entities_cache"):
+                self._foreign_doc_snap_entities_cache = None
+                foreign_snap_path = settings.SEC_DIR / "foreign_issuer_documentary_snapshot_v1.json"
+                if foreign_snap_path.exists():
+                    try:
+                        with open(foreign_snap_path, "r", encoding="utf-8") as f:
+                            fsnap_data = json.load(f)
+                            self._foreign_doc_snap_entities_cache = fsnap_data.get("entities", {})
+                    except Exception:
+                        self._foreign_doc_snap_entities_cache = {}
+                else:
+                    self._foreign_doc_snap_entities_cache = {}
+
+            unpadded_cik = padded_cik.lstrip("0") or "0"
+            for cache in (self._doc_snap_entities_cache, self._foreign_doc_snap_entities_cache):
+                if cache:
+                    ent = cache.get(padded_cik) or cache.get(str(cik)) or cache.get(unpadded_cik)
+                    if ent and ent.get("sic"):
+                        return {
+                            "sic": str(ent.get("sic")),
+                            "sic_description": None,
+                            "primary_exchange": None,
+                            "entity_type": None,
+                            "last_10k_accession": None,
+                            "last_10q_accession": None,
+                            "last_8k_accession": None
+                        }
 
             # 3. Check local sic_cache
             if self.sic_cache_path.exists():

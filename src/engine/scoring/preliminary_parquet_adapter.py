@@ -42,6 +42,7 @@ from src.engine.scoring.fast_distress_gate import FastDistressGate
 from src.engine.scoring.fast_applicability_gate import FastApplicabilityGate
 from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
 from src.stage1.accounting_integrity_extractor import SecAccountingIntegrityExtractor
+from src.stage1.foreign_issuer_support import SUPPORTED_REPORTING_CURRENCIES
 
 
 class PreliminaryParquetToFastInputAdapter:
@@ -77,6 +78,32 @@ class PreliminaryParquetToFastInputAdapter:
     @staticmethod
     def verify_six_period_series(annual_periods: List[Any], data_cutoff: str) -> Dict[str, Any]:
         """Validates 6-period historical series against canonical contract invariants."""
+        def _get_field(obj: Any, key: str, default: Any = None) -> Any:
+            if isinstance(obj, dict):
+                return obj.get(key, default)
+            return getattr(obj, key, default)
+
+        # Invariant 0: Check for structural accounting standard and currency breaks across all periods received
+        for p in annual_periods or []:
+            break_flags = _get_field(p, "structural_break_flags", []) or []
+            comp_stat = str(_get_field(p, "comparability_status", "") or "")
+            if "ACCOUNTING_STANDARD_CHANGE_BREAK" in break_flags or comp_stat == "ACCOUNTING_STANDARD_CHANGE_BREAK":
+                return {
+                    "status": "ACCOUNTING_STANDARD_CHANGE_BREAK",
+                    "observations_count": len(annual_periods),
+                    "fiscal_years": [int(_get_field(x, "fiscal_year", 0) or 0) for x in annual_periods],
+                    "invariants_passed": False,
+                    "violations": ["Accounting standard changed within 6-period historical series"],
+                }
+            if "CURRENCY_CHANGE_BREAK" in break_flags or comp_stat == "CURRENCY_CHANGE_BREAK":
+                return {
+                    "status": "CURRENCY_CHANGE_BREAK",
+                    "observations_count": len(annual_periods),
+                    "fiscal_years": [int(_get_field(x, "fiscal_year", 0) or 0) for x in annual_periods],
+                    "invariants_passed": False,
+                    "violations": ["Reporting currency changed within 6-period historical series"],
+                }
+
         if not annual_periods or len(annual_periods) < 6:
             return {
                 "status": "INSUFFICIENT_HISTORY",
@@ -87,11 +114,6 @@ class PreliminaryParquetToFastInputAdapter:
                 "invariants_passed": False,
                 "violations": ["Observations count < 6"],
             }
-
-        def _get_field(obj: Any, key: str, default: Any = None) -> Any:
-            if isinstance(obj, dict):
-                return obj.get(key, default)
-            return getattr(obj, key, default)
 
         sorted_periods = sorted(
             annual_periods,
@@ -113,7 +135,7 @@ class PreliminaryParquetToFastInputAdapter:
                 }
 
         # Invariant 2: Period length 330 to 400 days
-        # Invariant 3: Identical units USD
+        # Invariant 3: Identical units across all periods
         # Invariant 4: No overlapping periods
         # Invariant 5: Filed at <= data_cutoff
         norm_cutoff = data_cutoff[:10]
@@ -146,7 +168,7 @@ class PreliminaryParquetToFastInputAdapter:
             if end_str:
                 prev_end = end_str
 
-            # Check units: allow USD and major reporting currencies (EUR, CAD, etc.) with strict homogeneity
+            # Check units: allow SUPPORTED_REPORTING_CURRENCIES with strict homogeneity
             primary_currency = None
             if isinstance(metrics, dict):
                 for m_key, m_val in metrics.items():
@@ -155,7 +177,7 @@ class PreliminaryParquetToFastInputAdapter:
                     if val is not None and unit:
                         if unit in ["shares", "PURE", "ratio", "pure"]:
                             continue
-                        if unit not in ["USD", "EUR", "CAD", "GBP", "CHF", "JPY", "CNY", "SEK", "AUD"]:
+                        if unit not in SUPPORTED_REPORTING_CURRENCIES:
                             return {
                                 "status": "UNIT_MISMATCH",
                                 "observations_count": len(sorted_periods),
@@ -462,6 +484,21 @@ class PreliminaryParquetToFastInputAdapter:
                 else:
                     meta[fld] = None
 
+            # Preserve H6 reporting profile, taxonomy, currency from self-contained row
+            for fld in (
+                "reporting_profile",
+                "accounting_taxonomy",
+                "reporting_currency",
+            ):
+                val = c_dict.get(fld)
+                if val is not None and not (isinstance(val, float) and val != val):
+                    meta[fld] = val
+                elif fld not in meta and raw_meta_json and isinstance(raw_meta_json, dict) and fld in raw_meta_json:
+                    rval = raw_meta_json[fld]
+                    meta[fld] = rval if (rval is not None and not (isinstance(rval, float) and rval != rval)) else None
+                elif fld not in meta:
+                    meta[fld] = "DOMESTIC_SEC_FILER" if fld == "reporting_profile" else ("US_GAAP" if fld == "accounting_taxonomy" else "USD")
+
             if precomputed_status != "SCORED" or not fin_series_json:
                 return None, meta
 
@@ -596,30 +633,39 @@ class PreliminaryParquetToFastInputAdapter:
                     return None, None
 
                 mapped: Dict[str, Dict[str, List[Dict[str, Any]]]] = {"annual": {}, "quarterly": {}}
-                us_gaap = raw_data.get("facts", {}).get("us-gaap", {})
+                facts_all = raw_data.get("facts", {})
+                us_gaap = facts_all.get("us-gaap", {})
+                ifrs_full = facts_all.get("ifrs-full", {})
+                dei = facts_all.get("dei", {})
                 cutoff_date_str = self.data_cutoff[:10]
-                for tag, node in us_gaap.items():
-                    concept = self.provider.tag_to_concept.get(tag.lower()) or self.BALANCE_SHEET_TAG_TO_CONCEPT.get(tag.lower())
-                    if concept:
-                        ann = self.provider._extract_annual_fact(
-                            node,
-                            source_tag=tag,
-                            concept=concept,
-                            data_cutoff=cutoff_date_str,
-                            limit_years=None,
-                        )
-                        if ann:
-                            mapped["annual"].setdefault(concept, []).extend(ann)
-                            mapped["annual"].setdefault(tag.lower(), []).extend(ann)
-                        qtr = self.provider._extract_quarterly_fact(
-                            node,
-                            source_tag=tag,
-                            concept=concept,
-                            data_cutoff=cutoff_date_str,
-                        )
-                        if qtr:
-                            mapped["quarterly"].setdefault(concept, []).extend(qtr)
-                            mapped["quarterly"].setdefault(tag.lower(), []).extend(qtr)
+
+                taxonomies = [("us-gaap", us_gaap), ("ifrs-full", ifrs_full), ("dei", dei)]
+                for tax_name, tax_dict in taxonomies:
+                    for tag, node in tax_dict.items():
+                        concept = self.provider.tag_to_concept.get(tag.lower()) or self.BALANCE_SHEET_TAG_TO_CONCEPT.get(tag.lower())
+                        if not concept:
+                            concept = getattr(self.exporter, "TAG_TO_METRIC", {}).get(tag.lower()) or getattr(self.exporter, "TAG_TO_METRIC", {}).get(tag)
+                        if concept:
+                            ann = self.provider._extract_annual_fact(
+                                node,
+                                source_tag=tag,
+                                concept=concept,
+                                data_cutoff=cutoff_date_str,
+                                limit_years=None,
+                                taxonomy=tax_name.upper().replace("-", "_"),
+                            )
+                            if ann:
+                                mapped["annual"].setdefault(concept, []).extend(ann)
+                                mapped["annual"].setdefault(tag.lower(), []).extend(ann)
+                            qtr = self.provider._extract_quarterly_fact(
+                                node,
+                                source_tag=tag,
+                                concept=concept,
+                                data_cutoff=cutoff_date_str,
+                            )
+                            if qtr:
+                                mapped["quarterly"].setdefault(concept, []).extend(qtr)
+                                mapped["quarterly"].setdefault(tag.lower(), []).extend(qtr)
                 return mapped, None
             except Exception as exc:
                 return None, str(exc)
@@ -688,7 +734,15 @@ class PreliminaryParquetToFastInputAdapter:
             meta["resolved_operating_income_latest_annual_status"] = candidate_dict.get("operating_income_latest_annual_status")
 
         # 2. Combined Gate Resolution with Deterministic Precedence (DEC-20260925-031, DEC-20261026-038)
-        gate_res = FastGatePrecedenceResolver.resolve(candidate_dict, data_cutoff=self.data_cutoff)
+        is_fpi_cand = (
+            str(candidate_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
+            or str(candidate_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
+        )
+        gate_res = FastGatePrecedenceResolver.resolve(
+            candidate_dict,
+            data_cutoff=self.data_cutoff,
+            enforce_complete_distress_evidence=is_fpi_cand,
+        )
         meta["profile_applicability_status"] = gate_res.profile_applicability_status
         meta["distress_status"] = gate_res.distress_status
         meta["final_gate_status"] = gate_res.final_gate_status
@@ -809,12 +863,48 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Insufficient annual history: {len(annual_periods)} periods (minimum 3 required)"
             return None, meta
 
+        homog_profile = details.get("homogeneity_profile", {}) if details else {}
+        primary_standard = homog_profile.get("primary_standard", "US_GAAP")
+        primary_currency = homog_profile.get("primary_currency", "USD")
+
+        resolved_reporting_profile = (
+            c_dict.get("reporting_profile")
+            or c_dict.get("issuer_reporting_profile")
+            or meta.get("resolved_profile")
+            or ("FOREIGN_PRIVATE_ISSUER" if primary_standard == "IFRS" else "DOMESTIC_SEC_FILER")
+        )
+
+        meta["reporting_profile"] = resolved_reporting_profile
+        meta["accounting_taxonomy"] = primary_standard
+        meta["reporting_currency"] = primary_currency
+
         # Validate 6-period historical series and calculate working capital deltas
         series_verification = self.verify_six_period_series(annual_periods, self.data_cutoff)
         wc_analysis = self.calculate_working_capital_cash_inflow(annual_periods)
         meta["series_continuity_status"] = series_verification["status"]
         meta["series_verification"] = series_verification
         meta["working_capital_analysis"] = wc_analysis
+
+        # Check fail-closed invariants for FOREIGN_PRIVATE_ISSUER (DEC-20261026-038 & WP-H6B)
+        if resolved_reporting_profile == "FOREIGN_PRIVATE_ISSUER":
+            if meta.get("distress_evidence_coverage") in ("PARTIAL", "UNAVAILABLE"):
+                meta["result_status"] = "BLOCKED_INPUT_FAILED"
+                meta["population_bucket"] = "INPUT_FAILED"
+                meta["blocking_reason"] = "DISTRESS_EVIDENCE_INCOMPLETE"
+                return None, meta
+
+            if len(annual_periods) < 6:
+                meta["result_status"] = "BLOCKED_INPUT_FAILED"
+                meta["population_bucket"] = "INPUT_FAILED"
+                meta["blocking_reason"] = f"INSUFFICIENT_HISTORY: {len(annual_periods)} periods (< 6 required for foreign private issuer)"
+                return None, meta
+
+            series_stat = series_verification.get("status")
+            if series_stat in ("ACCOUNTING_STANDARD_CHANGE_BREAK", "CURRENCY_CHANGE_BREAK", "UNIT_MISMATCH", "NONCONTIGUOUS_HISTORY"):
+                meta["result_status"] = "BLOCKED_INPUT_FAILED"
+                meta["population_bucket"] = "INPUT_FAILED"
+                meta["blocking_reason"] = f"NON_COMPARABLE_SERIES: {series_stat}"
+                return None, meta
 
         # Collect source accessions
         accessions = set()
@@ -853,6 +943,15 @@ class PreliminaryParquetToFastInputAdapter:
             meta["accounting_integrity_evidence_sha256"] = acct_ev.get("evidence_sha256")
             meta["accounting_integrity_status"] = acct_ev.get("evidence_status")
             meta["accounting_integrity_category"] = acct_ev.get("accounting_integrity_category")
+
+        # Incomplete accounting integrity evidence fail-closed for FOREIGN_PRIVATE_ISSUER
+        if resolved_reporting_profile == "FOREIGN_PRIVATE_ISSUER":
+            if acct_ev is None or acct_ev.get("is_complete") is not True or acct_ev.get("evidence_score") is None:
+                meta["result_status"] = "BLOCKED_INPUT_FAILED"
+                meta["population_bucket"] = "INPUT_FAILED"
+                reason_detail = acct_ev.get("evidence_status_reason") if acct_ev else "NO_ACCOUNTING_INTEGRITY_EVIDENCE"
+                meta["blocking_reason"] = f"ACCOUNTING_INTEGRITY_INCOMPLETE: {reason_detail}"
+                return None, meta
 
         # 7. Compute deterministic input_bundle_hash
         series_dump = series_contract.model_dump(mode="json") if hasattr(series_contract, "model_dump") else {}

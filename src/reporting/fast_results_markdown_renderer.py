@@ -146,6 +146,9 @@ class FastResultsMarkdownRenderer:
             "final_gate_status_fmt": final_gate_fmt,
             "final_status_authority_fmt": authority_fmt,
             "secondary_statuses_fmt": sec_statuses_fmt,
+            "reporting_profile": record.get("reporting_profile") or "DOMESTIC_SEC_FILER",
+            "accounting_taxonomy": record.get("accounting_taxonomy") or "US_GAAP",
+            "reporting_currency": record.get("reporting_currency") or "USD",
         }
 
         if is_scored:

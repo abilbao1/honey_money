@@ -41,10 +41,15 @@ class SecAccountingIntegrityExtractor:
     }
     DEFAULT_LATE_FILING_PENALTY = -20.0
 
+    DEFAULT_FOREIGN_SNAPSHOT_PATH = os.path.join(
+        FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json"
+    )
+
     def __init__(
         self,
         documentary_snapshot_path: Optional[str] = None,
         snapshot_data: Optional[Dict[str, Any]] = None,
+        foreign_snapshot_path: Optional[str] = None,
     ):
         if snapshot_data is not None:
             self._snapshot_path = None
@@ -54,6 +59,14 @@ class SecAccountingIntegrityExtractor:
                 FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json"
             )
             self._snapshot = None
+
+        if foreign_snapshot_path is not None:
+            self._foreign_snapshot_path = foreign_snapshot_path if foreign_snapshot_path else None
+        elif os.path.exists(self.DEFAULT_FOREIGN_SNAPSHOT_PATH):
+            self._foreign_snapshot_path = self.DEFAULT_FOREIGN_SNAPSHOT_PATH
+        else:
+            self._foreign_snapshot_path = None
+        self._foreign_snapshot: Optional[Dict[str, Any]] = None
 
     def _get_snapshot(self) -> Optional[Dict[str, Any]]:
         """Loads and caches documentary snapshot in memory."""
@@ -69,6 +82,21 @@ class SecAccountingIntegrityExtractor:
 
         self._snapshot = _DOCUMENTARY_SNAPSHOT_CACHE[self._snapshot_path]
         return self._snapshot
+
+    def _get_foreign_snapshot(self) -> Optional[Dict[str, Any]]:
+        """Loads and caches foreign documentary snapshot in memory."""
+        if self._foreign_snapshot is not None:
+            return self._foreign_snapshot
+
+        if not self._foreign_snapshot_path or not os.path.exists(self._foreign_snapshot_path):
+            return None
+
+        if self._foreign_snapshot_path not in _DOCUMENTARY_SNAPSHOT_CACHE:
+            with open(self._foreign_snapshot_path, "r", encoding="utf-8") as f:
+                _DOCUMENTARY_SNAPSHOT_CACHE[self._foreign_snapshot_path] = json.load(f)
+
+        self._foreign_snapshot = _DOCUMENTARY_SNAPSHOT_CACHE[self._foreign_snapshot_path]
+        return self._foreign_snapshot
 
     @staticmethod
     def _compute_evidence_sha256(payload: Dict[str, Any]) -> str:
@@ -136,24 +164,49 @@ class SecAccountingIntegrityExtractor:
             )
 
         entities = snapshot.get("entities", {})
-        if cik_norm not in entities:
+        ent = entities.get(cik_norm)
+
+        # Check if CIK is foreign or not in domestic snapshot
+        if ent is None or ent.get("issuer_reporting_profile") != "DOMESTIC_SEC_FILER":
+            foreign_snap = self._get_foreign_snapshot()
+            if foreign_snap and cik_norm in foreign_snap.get("entities", {}):
+                ent = foreign_snap["entities"][cik_norm]
+
+        if ent is None:
+            if snapshot is None:
+                return _make_incomplete(
+                    "MISSING_DOCUMENTARY_EVIDENCE",
+                    "SNAPSHOT_FILE_NOT_FOUND_OR_UNAVAILABLE",
+                )
             return _make_incomplete(
                 "MISSING_DOCUMENTARY_EVIDENCE",
                 "CIK_NOT_IN_DOCUMENTARY_SNAPSHOT",
             )
 
-        ent = entities[cik_norm]
         ticker = ent.get("ticker")
+        reporting_profile = ent.get("issuer_reporting_profile") or ent.get("reporting_profile")
 
-        if ent.get("submissions_available") is not True:
-            return _make_incomplete(
-                "MISSING_DOCUMENTARY_EVIDENCE",
-                "SUBMISSIONS_OR_SNAPSHOT_UNAVAILABLE",
-                ticker_hint=ticker,
-            )
-
-        reporting_profile = ent.get("issuer_reporting_profile")
-        if reporting_profile != "DOMESTIC_SEC_FILER":
+        if reporting_profile == "DOMESTIC_SEC_FILER":
+            if ent.get("submissions_available") is not True:
+                return _make_incomplete(
+                    "MISSING_DOCUMENTARY_EVIDENCE",
+                    "SUBMISSIONS_OR_SNAPSHOT_UNAVAILABLE",
+                    ticker_hint=ticker,
+                )
+        elif reporting_profile == "FOREIGN_PRIVATE_ISSUER":
+            if self._foreign_snapshot_path is None or self._get_foreign_snapshot() is None:
+                return _make_incomplete(
+                    "INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE",
+                    f"FOREIGN_SNAPSHOT_DISABLED_OR_UNAVAILABLE_{reporting_profile}",
+                    ticker_hint=ticker,
+                )
+            if ent.get("foreign_6k_current_reports_inspected") is not True:
+                return _make_incomplete(
+                    "INCOMPLETE_DOCUMENTARY_EVIDENCE",
+                    "UNINSPECTED_FOREIGN_6K_CURRENT_REPORTS",
+                    ticker_hint=ticker,
+                )
+        else:
             return _make_incomplete(
                 "INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE",
                 f"NON_DOMESTIC_PROFILE_{reporting_profile}",
@@ -168,13 +221,16 @@ class SecAccountingIntegrityExtractor:
 
         annual_reports = [
             p for p in periodic_cutoff
-            if str(p.get("form", "")).upper() in ("10-K", "10-K/A", "10-KT", "10-KT/A")
+            if str(p.get("form", "")).upper() in (
+                "10-K", "10-K/A", "10-KT", "10-KT/A",
+                "20-F", "20-F/A", "40-F", "40-F/A",
+            )
         ]
 
         if not annual_reports:
             return _make_incomplete(
                 "INCOMPLETE_DOCUMENTARY_EVIDENCE",
-                "NO_ANNUAL_10K_ON_OR_BEFORE_CUTOFF",
+                "NO_ANNUAL_REPORT_ON_OR_BEFORE_CUTOFF",
                 ticker_hint=ticker,
             )
 
@@ -188,7 +244,7 @@ class SecAccountingIntegrityExtractor:
         opinion_type = str(latest_annual.get("opinion_type", "")).upper()
         icfr_status = str(latest_annual.get("icfr_status", "")).upper()
 
-        if opinion_type == "UNINSPECTED" or icfr_status == "UNINSPECTED":
+        if opinion_type in ("UNINSPECTED", "", "NONE") or icfr_status in ("UNINSPECTED", "", "NONE"):
             return _make_incomplete(
                 "INCOMPLETE_DOCUMENTARY_EVIDENCE",
                 f"UNINSPECTED_PRIMARY_SECTIONS_OPINION_{opinion_type}_ICFR_{icfr_status}",
@@ -198,10 +254,10 @@ class SecAccountingIntegrityExtractor:
         # Completeness gate PASSED
         latest_annual_filed_at = str(latest_annual.get("filed_at", ""))
 
-        # Subsequent interim reports (10-Q, 10-Q/A) between latest annual filed_at and data_cutoff
+        # Subsequent interim reports (10-Q, 10-Q/A, 6-K, 6-K/A) between latest annual filed_at and data_cutoff
         interim_reports_raw = [
             p for p in periodic_cutoff
-            if str(p.get("form", "")).upper() in ("10-Q", "10-Q/A")
+            if str(p.get("form", "")).upper() in ("10-Q", "10-Q/A", "6-K", "6-K/A")
             and latest_annual_filed_at < str(p.get("filed_at", "")) <= cutoff_str
         ]
         interim_reports_raw.sort(

@@ -47,6 +47,7 @@ DEFAULT_COMPANYFACTS_ZIP = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "com
 LEGACY_H4A_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
 DEFAULT_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
 DEFAULT_DOCUMENTARY_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json")
+DEFAULT_FOREIGN_DOCUMENTARY_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
 
 # Governed Rule IDs
 RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11 = "RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11"
@@ -103,6 +104,7 @@ class SecDistressEvidenceExtractor:
         companyfacts_zip_path: Optional[str] = None,
         distress_snapshot_path: Optional[str] = None,
         documentary_snapshot_path: Optional[str] = None,
+        foreign_documentary_snapshot_path: Optional[str] = None,
     ) -> None:
         self.companyfacts_zip_path = companyfacts_zip_path or DEFAULT_COMPANYFACTS_ZIP
 
@@ -132,6 +134,14 @@ class SecDistressEvidenceExtractor:
         else:
             self.documentary_snapshot_path = None
 
+        # Foreign documentary snapshot path resolution:
+        if foreign_documentary_snapshot_path is not None:
+            self.foreign_documentary_snapshot_path = foreign_documentary_snapshot_path if foreign_documentary_snapshot_path else None
+        elif os.path.exists(DEFAULT_FOREIGN_DOCUMENTARY_SNAPSHOT_PATH):
+            self.foreign_documentary_snapshot_path = DEFAULT_FOREIGN_DOCUMENTARY_SNAPSHOT_PATH
+        else:
+            self.foreign_documentary_snapshot_path = None
+
         self._snapshot_cache: Optional[Dict[str, Any]] = None
         if os.path.exists(self.distress_snapshot_path):
             try:
@@ -147,6 +157,14 @@ class SecDistressEvidenceExtractor:
                     self._doc_snapshot_cache = json.load(f)
             except Exception as e:
                 logger.warning(f"Could not load documentary snapshot from {self.documentary_snapshot_path}: {e}")
+
+        self._foreign_doc_snapshot_cache: Optional[Dict[str, Any]] = None
+        if self.foreign_documentary_snapshot_path and os.path.exists(self.foreign_documentary_snapshot_path):
+            try:
+                with open(self.foreign_documentary_snapshot_path, "r", encoding="utf-8") as f:
+                    self._foreign_doc_snapshot_cache = json.load(f)
+            except Exception as e:
+                logger.warning(f"Could not load foreign documentary snapshot from {self.foreign_documentary_snapshot_path}: {e}")
 
     def extract_distress_ledger(
         self,
@@ -205,9 +223,13 @@ class SecDistressEvidenceExtractor:
         doc_ent: Optional[Dict[str, Any]] = None
         if self._doc_snapshot_cache and "entities" in self._doc_snapshot_cache:
             doc_ent = self._doc_snapshot_cache["entities"].get(norm_cik)
+        if (doc_ent is None or doc_ent.get("issuer_reporting_profile") != "DOMESTIC_SEC_FILER") and self._foreign_doc_snapshot_cache and "entities" in self._foreign_doc_snapshot_cache:
+            foreign_ent = self._foreign_doc_snapshot_cache["entities"].get(norm_cik)
+            if foreign_ent:
+                doc_ent = foreign_ent
 
         if doc_ent:
-            issuer_profile = str(doc_ent.get("issuer_reporting_profile") or IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value)
+            issuer_profile = str(doc_ent.get("issuer_reporting_profile") or doc_ent.get("reporting_profile") or IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value)
         else:
             issuer_profile = IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value
 
@@ -555,17 +577,28 @@ class SecDistressEvidenceExtractor:
                             )
 
             # 3d. Negative stockholders equity at latest balance sheet <= data_cutoff
-            equity_tags = ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest")
+            equity_tags = (
+                "StockholdersEquity",
+                "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+                "Equity",
+                "EquityAttributableToOwnersOfParent",
+            )
             latest_equity: Optional[Dict[str, Any]] = None
-            for tag in equity_tags:
-                if tag in us_gaap:
-                    for f in us_gaap[tag].get("units", {}).get("USD", []):
-                        f_filed = str(f.get("filed", ""))
-                        f_end = str(f.get("end", ""))
-                        if f_filed <= data_cutoff:
-                            if latest_equity is None or (f_end, f_filed) > (str(latest_equity.get("end", "")), str(latest_equity.get("filed", ""))):
-                                latest_equity = dict(f)
-                                latest_equity["tag"] = tag
+            latest_equity_unit: str = "USD"
+            latest_equity_tax: str = "us-gaap"
+            for tax_prefix, tax_dict in (("us-gaap", us_gaap), ("ifrs-full", company_facts.get("facts", {}).get("ifrs-full", {}))):
+                for tag in equity_tags:
+                    if tag in tax_dict:
+                        for unit, flist in tax_dict[tag].get("units", {}).items():
+                            for f in flist:
+                                f_filed = str(f.get("filed", ""))
+                                f_end = str(f.get("end", ""))
+                                if f_filed <= data_cutoff:
+                                    if latest_equity is None or (f_end, f_filed) > (str(latest_equity.get("end", "")), str(latest_equity.get("filed", ""))):
+                                        latest_equity = dict(f)
+                                        latest_equity["tag"] = tag
+                                        latest_equity_unit = unit
+                                        latest_equity_tax = tax_prefix
 
             if latest_equity and latest_equity.get("val") is not None and latest_equity["val"] < 0:
                 signals.append(
@@ -580,15 +613,15 @@ class SecDistressEvidenceExtractor:
                             str(latest_equity.get("accn", "")), latest_equity["tag"], str(latest_equity.get("end", ""))
                         ),
                         source_section="XBRL_FACTS",
-                        source_locator=f"us-gaap:{latest_equity['tag']}",
+                        source_locator=f"{latest_equity_tax}:{latest_equity['tag']}",
                         extraction_method="XBRL_COMPANYFACTS",
                         cutoff_eligibility=True,
                         lifecycle_status=DistressLifecycleStatusEnum.ACTIVE,
                         rule_triggered=RULE_WARN_NEGATIVE_STOCKHOLDERS_EQUITY,
                         numeric_value=float(latest_equity["val"]),
-                        unit="USD",
+                        unit=latest_equity_unit,
                         severity_class="WARNING_NON_BLOCKING",
-                        description=f"Negative stockholders equity ({latest_equity['val']} USD) at latest balance sheet",
+                        description=f"Negative stockholders equity ({latest_equity['val']} {latest_equity_unit}) at latest balance sheet",
                     )
                 )
 
@@ -596,10 +629,12 @@ class SecDistressEvidenceExtractor:
         if doc_ent:
             if doc_ent.get("submissions_available") and issuer_profile == IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value:
                 inspected_sources.append("SEC_SUBMISSIONS_8K_ITEMS")
+            if doc_ent.get("foreign_6k_current_reports_inspected") and issuer_profile == IssuerReportingProfileEnum.FOREIGN_PRIVATE_ISSUER.value:
+                inspected_sources.append("SEC_FOREIGN_6K_CURRENT_REPORTS")
 
             periodic_list = doc_ent.get("periodic_filings_inspected", [])
             has_auditor_opinion = any(
-                p.get("form") in ("10-K", "10-KT", "20-F", "40-F") and p.get("opinion_type") not in (None, "UNINSPECTED")
+                p.get("form") in ("10-K", "10-KT", "20-F", "20-F/A", "40-F", "40-F/A") and p.get("opinion_type") not in (None, "UNINSPECTED")
                 for p in periodic_list
             )
             if has_auditor_opinion:
@@ -638,7 +673,7 @@ class SecDistressEvidenceExtractor:
                             sub_acc_dt = str(p_sub.get("acceptance_datetime", ""))
                             sub_form = str(p_sub.get("form", ""))
                             sub_eligible = (sub_filed <= data_cutoff) and (sub_acc_dt[:10] <= data_cutoff if sub_acc_dt else True)
-                            if sub_eligible and sub_filed > p_filed and sub_form in ("10-K", "10-KT", "20-F", "40-F"):
+                            if sub_eligible and sub_filed > p_filed and sub_form in ("10-K", "10-KT", "20-F", "20-F/A", "40-F", "40-F/A"):
                                 if p_sub.get("opinion_type") == "UNQUALIFIED" and not p_sub.get("auditor_going_concern"):
                                     res_evidence = f"Resolved by subsequent clean audited {sub_form} (accession {p_sub.get('accession')} filed {sub_filed}) with UNQUALIFIED opinion."
                                     break
@@ -816,7 +851,7 @@ class SecDistressEvidenceExtractor:
                             p_acc_dt = str(p.get("acceptance_datetime", ""))
                             p_form = str(p.get("form", ""))
                             p_eligible = (p_filed <= data_cutoff) and (p_acc_dt[:10] <= data_cutoff if p_acc_dt else True)
-                            if p_eligible and p_filed > r_filed and p_form in ("10-K", "10-KT", "20-F", "40-F"):
+                            if p_eligible and p_filed > r_filed and p_form in ("10-K", "10-KT", "20-F", "20-F/A", "40-F", "40-F/A"):
                                 if p.get("opinion_type") == "UNQUALIFIED":
                                     res_text = f"Resolved by subsequent clean audited {p_form} (accession {p.get('accession')} filed {p_filed}) with UNQUALIFIED opinion."
                                     break
@@ -1018,7 +1053,13 @@ class SecDistressEvidenceExtractor:
         ledger: DistressEvidenceLedger,
     ) -> Tuple[DistressGateResultEnum, Optional[str], List[str]]:
         """Evaluates gate result from evidence ledger."""
-        if ledger.distress_evidence_coverage == DistressCoverageEnum.UNAVAILABLE:
+        if (
+            ledger.distress_evidence_coverage == DistressCoverageEnum.UNAVAILABLE
+            or (
+                ledger.issuer_reporting_profile == IssuerReportingProfileEnum.FOREIGN_PRIVATE_ISSUER.value
+                and ledger.distress_evidence_coverage != DistressCoverageEnum.COMPLETE
+            )
+        ):
             return (
                 DistressGateResultEnum.DISTRESS_EVIDENCE_INCOMPLETE,
                 "DISTRESS_EVIDENCE_INCOMPLETE",

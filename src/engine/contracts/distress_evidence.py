@@ -66,6 +66,7 @@ PRIMARY_SEC_DISTRESS_SOURCES: Tuple[str, ...] = (
     "SEC_SUBMISSIONS_8K_ITEMS",
     "SEC_PERIODIC_AUDITOR_OPINION",
     "SEC_PERIODIC_NOTES_DEBT_GC",
+    "SEC_FOREIGN_6K_CURRENT_REPORTS",
 )
 
 
@@ -77,8 +78,10 @@ def resolve_distress_coverage_for_profile(
 
     Rules:
     1. If no primary SEC source (XBRL or documentary) is inspected, coverage is UNAVAILABLE.
-    2. FOREIGN_PRIVATE_ISSUER always lacks UNRATIFIED_FOREIGN_6K_CURRENT_REPORT_EQUIVALENCE,
-       so coverage is capped at PARTIAL (never COMPLETE).
+    2. When FOREIGN_PRIVATE_ISSUER has verified documentary inspection of 6-K current reports
+       ('SEC_FOREIGN_6K_CURRENT_REPORTS'), the foreign 6-K equivalence requirement is satisfied.
+       If all mandatory sources are present, coverage resolves to COMPLETE; otherwise PARTIAL
+       with 'UNRATIFIED_FOREIGN_6K_CURRENT_REPORT_EQUIVALENCE' (and any missing periodic items).
     3. DOMESTIC_SEC_FILER requires all 6 mandatory sources. If DOCUMENTARY_SIGNALS_INJECTED
        is in inspected_sources, documentary sources are satisfied. If all are present,
        coverage is COMPLETE; otherwise PARTIAL with missing mandatory list.
@@ -100,6 +103,10 @@ def resolve_distress_coverage_for_profile(
     if "DOCUMENTARY_SIGNALS_INJECTED" in sources_set:
         effective_sources.update(DOCUMENTARY_MANDATORY_SOURCES)
 
+    if profile_str == IssuerReportingProfileEnum.FOREIGN_PRIVATE_ISSUER.value:
+        if "SEC_FOREIGN_6K_CURRENT_REPORTS" in effective_sources:
+            effective_sources.add("UNRATIFIED_FOREIGN_6K_CURRENT_REPORT_EQUIVALENCE")
+
     missing = [s for s in mandatory if s not in effective_sources]
 
     # Check whether any substantive SEC source was inspected at all
@@ -108,9 +115,8 @@ def resolve_distress_coverage_for_profile(
         return DistressCoverageEnum.UNAVAILABLE, missing
 
     if profile_str == IssuerReportingProfileEnum.FOREIGN_PRIVATE_ISSUER.value:
-        # Mandatory foreign 6-K equivalence is explicitly unratified; coverage is PARTIAL
-        if "UNRATIFIED_FOREIGN_6K_CURRENT_REPORT_EQUIVALENCE" not in missing:
-            missing.append("UNRATIFIED_FOREIGN_6K_CURRENT_REPORT_EQUIVALENCE")
+        if len(missing) == 0:
+            return DistressCoverageEnum.COMPLETE, []
         return DistressCoverageEnum.PARTIAL, missing
 
     if len(missing) == 0:

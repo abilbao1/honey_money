@@ -153,11 +153,12 @@ def test_fail_closed_completeness_gate(extractor, engine):
     assert m_ibm.coverage_contribution == 0.0
     assert m_ibm.confidence == ConfidenceEnum.INSUFFICIENT
 
-    # 2. ASML: Foreign Private Issuer
+    # 2. ASML: Foreign Private Issuer with complete documentary inspection
     ev_asml = extractor.extract_accounting_integrity_evidence(cik="0000937966", data_cutoff=cutoff)
-    assert ev_asml["is_complete"] is False
-    assert ev_asml["evidence_status"] == "INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE"
-    assert "FOREIGN_PRIVATE_ISSUER" in ev_asml["evidence_status_reason"]
+    assert ev_asml["is_complete"] is True
+    assert ev_asml["evidence_status"] == "COMPLETE"
+    assert ev_asml["evidence_score"] == 90.0
+    assert ev_asml["accounting_integrity_category"] == "CLEAN"
 
     inp_asml = FastScoringEntityInput(
         ticker="ASML",
@@ -168,9 +169,35 @@ def test_fail_closed_completeness_gate(extractor, engine):
     )
     score_asml = engine.evaluate_company_score_v2(inp_asml)
     m_asml = score_asml.dimensions["GOVERNANCE_EXECUTION_AND_RISK"].metrics["accounting_and_disclosure_integrity"]
-    assert m_asml.status == ComponentStatusEnum.INSUFFICIENT_DATA
-    assert m_asml.component_score is None
-    assert m_asml.weighted_contribution == 0.0
+    assert m_asml.status == ComponentStatusEnum.IMPLEMENTED_VALID
+    assert m_asml.component_score == 90.0
+    assert m_asml.confidence == ConfidenceEnum.HIGH
+
+    # 2b. ASML when foreign snapshot path is explicitly disabled fails closed
+    extractor_no_foreign = SecAccountingIntegrityExtractor(foreign_snapshot_path="")
+    ev_asml_dis = extractor_no_foreign.extract_accounting_integrity_evidence(cik="0000937966", data_cutoff=cutoff)
+    assert ev_asml_dis["is_complete"] is False
+    assert ev_asml_dis["evidence_status"] == "INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE"
+    assert ev_asml_dis["evidence_score"] is None
+
+    # 2c. Incomplete FPI (ABVEF): uninspected 6-K and opinion fails closed
+    ev_abvef = extractor.extract_accounting_integrity_evidence(cik="0001979484", data_cutoff=cutoff)
+    assert ev_abvef["is_complete"] is False
+    assert ev_abvef["evidence_status"] == "INCOMPLETE_DOCUMENTARY_EVIDENCE"
+    assert ev_abvef["evidence_score"] is None
+
+    inp_abvef = FastScoringEntityInput(
+        ticker="ABVEF",
+        cik="0001979484",
+        legal_name="ABSOLUTE SOFTWARE CORP",
+        strategy_classification="MID_LARGE_CAP_V1",
+        accounting_integrity_evidence=ev_abvef,
+    )
+    score_abvef = engine.evaluate_company_score_v2(inp_abvef)
+    m_abvef = score_abvef.dimensions["GOVERNANCE_EXECUTION_AND_RISK"].metrics["accounting_and_disclosure_integrity"]
+    assert m_abvef.status == ComponentStatusEnum.INSUFFICIENT_DATA
+    assert m_abvef.component_score is None
+    assert m_abvef.weighted_contribution == 0.0
 
     # 3. Synthetic Mock without accounting_integrity_evidence
     inp_mock = FastScoringEntityInput(

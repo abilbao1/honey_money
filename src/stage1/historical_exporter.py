@@ -17,6 +17,12 @@ from src.stage1.historical_contracts import (
     HistoricalCoverageItem,
     HistoricalCoverageReport,
 )
+from src.stage1.foreign_issuer_support import (
+    IFRS_TAG_PRECEDENCE,
+    resolve_homogeneous_standard_and_currency,
+    is_monetary_currency_unit,
+    SUPPORTED_REPORTING_CURRENCIES,
+)
 
 # Canonical Historical Exporter Authority (DEC-20261017-036 / WP-H2A)
 IS_CANONICAL_EXPORTER = True
@@ -38,9 +44,21 @@ TAG_PRECEDENCE = {
         'revenuewithcontractwithcustomerexcludingassessedtax',
         'revenuemineralsales',
         'oilandgasrevenue',
+        'revenuefromcontractswithcustomers',
+        'revenue',
+        'grossrevenue',
+    ],
+    'cost_of_revenue': [
+        'costofsales',
+        'costofgoodsandservicessold',
+        'costofgoodssold',
+        'costofservices',
+        'costofrevenue',
     ],
     'operating_income': [
         'operatingincomeloss',
+        'profitlossfromoperatingactivities',
+        'operatingprofit',
     ],
     'gross_profit': [
         'grossprofit',
@@ -52,6 +70,7 @@ TAG_PRECEDENCE = {
     'cfo': [
         'netcashprovidedbyusedinoperatingactivities',
         'netcashprovidedbyusedinoperatingactivitiescontinuingoperations',
+        'cashflowsfromusedinoperatingactivities',
     ],
     'capex': [
         'paymentstoacquirepropertyplantandequipment',
@@ -60,12 +79,18 @@ TAG_PRECEDENCE = {
         'purchaseofpropertyplantandequipment',
         'paymentstoexploreanddevelopoilandgasproperties',
         'additionstooilandgasproperties',
+        'purchaseofpropertyplantandequipmentclassifiedasinvestingactivities',
+        'purchaseofpropertyplantandequipmentandintangibleassets',
+        'paymentsforpropertyplantandequipmentclassifiedasinvestingactivities',
     ],
     'depreciation_amortization': [
         'depreciationdepletionandamortization',
         'depreciationandamortization',
         'depreciation',
         'amortizationofintangibleassets',
+        'depreciationandamortisationexpense',
+        'depreciationexpense',
+        'amortisationexpense',
     ],
     'interest_expense': [
         'interestexpense',
@@ -74,31 +99,40 @@ TAG_PRECEDENCE = {
         'interestanddebtexpense',
         'interestincomeexpensenet',
         'interestexpenseoperating',
+        'financecosts',
+        'interestexpenseborrowings',
     ],
     'interest_paid': [
         'interestpaidnet',
         'interestpaid',
         'interestpaidduringperiod',
         'cashinterestpaid',
+        'interestpaidclassifiedasoperatingactivities',
+        'interestpaidclassifiedasfinancingactivities',
     ],
     'income_tax_expense': [
         'incometaxexpensebenefit',
         'incometaxexpensecontinuingoperations',
+        'incometaxexpense',
     ],
     'cash_taxes_paid': [
         'incometaxespaidnet',
         'incometaxespaid',
         'cashtaxespaid',
+        'incometaxespaidrefundclassifiedasoperatingactivities',
     ],
     'pretax_income': [
         'incomelossfromcontinuingoperationsbeforeincometaxesminorityinterestandincomelossfromequitymethodinvestments',
         'incomelossfromcontinuingoperationsbeforeincometaxesextraordinaryitemsnoncontrollinginterest',
         'incomelossfromcontinuingoperationsbeforeincometaxes',
         'incomelossfromcontinuingoperationsbeforeincometaxesdomestic',
+        'profitlossbeforetax',
     ],
     'diluted_shares': [
         'weightedaveragenumberofdilutedsharesoutstanding',
         'weightedaveragenumberofsharesoutstandingdiluted',
+        'adjustedweightedaverageshares',
+        'dilutedweightedaverageshares',
     ],
     'cash_and_equivalents': [
         'cashandcashequivalentsatcarryingvalue',
@@ -109,12 +143,20 @@ TAG_PRECEDENCE = {
         'debtlongtermandshorttermcombinedamount',
         'longtermdebtandcapitalleaseobligations',
         'longtermdebt',
+        'borrowings',
+        'longtermborrowings',
+        'currentportionoflongtermborrowings',
+        'currentfinancialliabilities',
+        'noncurrentborrowings',
+        'noncurrentfinancialliabilities',
     ],
     'short_term_debt': [
         'longtermdebtcurrent',
         'debtcurrent',
         'shorttermborrowings',
         'notespayablecurrent',
+        'currentportionoflongtermborrowings',
+        'currentfinancialliabilities',
     ],
     'long_term_debt': [
         'longtermdebtnoncurrent',
@@ -122,6 +164,8 @@ TAG_PRECEDENCE = {
         'longtermdebtandcapitalleaseobligations',
         'longtermborrowings',
         'longtermnotesandloans',
+        'noncurrentborrowings',
+        'noncurrentfinancialliabilities',
     ],
     'finance_lease_liability': [
         'financeleaseliability',
@@ -129,6 +173,9 @@ TAG_PRECEDENCE = {
         'financeleaseliabilitynoncurrent',
         'capitalleaseobligations',
         'capitalleaseslessee',
+        'leaseliabilities',
+        'leaseliabilitiescurrent',
+        'leaseliabilitiesnoncurrent',
     ],
     'total_assets': [
         'assets',
@@ -136,14 +183,18 @@ TAG_PRECEDENCE = {
     ],
     'current_assets': [
         'assetscurrent',
+        'currentassets',
     ],
     'current_liabilities': [
         'liabilitiescurrent',
+        'currentliabilities',
     ],
     'sbc': [
         'sharebasedcompensation',
         'stockbasedcompensation',
         'allocatedsharebasedcompensationexpense',
+        'sharebasedpayments',
+        'expensefromsharebasedpaymenttransactions',
     ],
     'short_term_investments': [
         'shortterminvestments',
@@ -153,11 +204,13 @@ TAG_PRECEDENCE = {
         'availablesalesecuritiescurrent',
         'availablesaleresecuritiescurrent',
         'tradingsecuritiescurrent',
+        'othercurrentfinancialassets',
     ],
     'current_finance_lease_liabilities': [
         'financeleaseliabilitycurrent',
         'capitalleaseliabilitiescurrent',
         'capitalleaseobligationscurrent',
+        'leaseliabilitiescurrent',
     ],
     'goodwill': [
         'goodwill',
@@ -165,15 +218,19 @@ TAG_PRECEDENCE = {
     'intangibles': [
         'intangibleassetsnetexcludinggoodwill',
         'finitelivedintangibleassetsnet',
+        'intangibleassetsotherthangoodwill',
     ],
     'stockholders_equity': [
         'stockholdersequity',
         'stockholdersequityincludingportionattributabletononcontrollinginterest',
+        'equity',
+        'equityattributabletoownersofparent',
     ],
     'noncurrent_finance_lease_liabilities': [
         'financeleaseliabilitynoncurrent',
         'capitalleaseliabilitiesnoncurrent',
         'capitalleaseobligationsnoncurrent',
+        'leaseliabilitiesnoncurrent',
     ],
     'current_operating_lease_liabilities': [
         'operatingleaseliabilitycurrent',
@@ -183,6 +240,7 @@ TAG_PRECEDENCE = {
     ],
     'total_noncurrent_liabilities': [
         'liabilitiesnoncurrent',
+        'noncurrentliabilities',
     ],
     'total_liabilities': [
         'liabilities',
@@ -191,6 +249,7 @@ TAG_PRECEDENCE = {
     'deferred_revenue_current': [
         'contractwithcustomerliabilitycurrent',
         'deferredrevenuecurrent',
+        'currentcontractliabilities',
     ],
     'noncurrent_deferred_revenue': [
         'contractwithcustomerliabilitynoncurrent',
@@ -211,22 +270,30 @@ TAG_PRECEDENCE = {
     'retained_earnings': [
         'retainedearningsaccumulateddeficit',
         'retainedearningsunappropriated',
+        'retainedearnings',
     ],
     'accounts_receivable': [
         'accountsreceivablenetcurrent',
         'receivablesnetcurrent',
+        'tradeandothercurrentreceivables',
+        'tradereceivables',
     ],
     'inventory': [
         'inventorynet',
         'inventorygross',
+        'inventories',
     ],
     'accounts_payable': [
         'accountspayablecurrent',
         'accountspayableandaccruedliabilitiescurrent',
+        'tradeandothercurrentpayables',
+        'tradepayables',
     ],
     'contract_liabilities': [
         'contractwithcustomerliabilitycurrent',
         'deferredrevenuecurrent',
+        'currentcontractliabilities',
+        'contractliabilities',
     ],
     'accrued_operating_liabilities': [
         'accruedliabilitiescurrent',
@@ -242,6 +309,7 @@ TAG_PRECEDENCE = {
 
 METRIC_TO_CONCEPT = {
     'revenue': 'revenue',
+    'cost_of_revenue': 'cost_of_revenue',
     'operating_income': 'operating_income',
     'gross_profit': 'gross_profit',
     'net_income': 'net_income',
@@ -343,22 +411,44 @@ class HistoricalExporter:
             return matches[0]
 
         # Component facts
-        f_comb = _get_best_fact("debtlongtermandshorttermcombinedamount")
+        f_comb = (
+            _get_best_fact("debtlongtermandshorttermcombinedamount")
+            or _get_best_fact("borrowings")
+        )
         f_ltd_cap = _get_best_fact("longtermdebtandcapitalleaseobligations")
         f_ltd = _get_best_fact("longtermdebt")
         f_debt_inst = _get_best_fact("debtinstrumentcarryingamount")
 
-        f_ltd_cur = _get_best_fact("longtermdebtcurrent")
+        f_ltd_cur = (
+            _get_best_fact("longtermdebtcurrent")
+            or _get_best_fact("currentportionoflongtermborrowings")
+            or _get_best_fact("currentfinancialliabilities")
+        )
         f_debt_cur = _get_best_fact("debtcurrent")
         f_st_borrow = _get_best_fact("shorttermborrowings")
         f_notes_cur = _get_best_fact("notespayablecurrent")
 
-        f_ltd_noncur = _get_best_fact("longtermdebtnoncurrent")
+        f_ltd_noncur = (
+            _get_best_fact("longtermdebtnoncurrent")
+            or _get_best_fact("noncurrentborrowings")
+            or _get_best_fact("longtermborrowings")
+            or _get_best_fact("noncurrentfinancialliabilities")
+        )
         f_notes_noncur = _get_best_fact("notesandloanspayablenoncurrent")
 
-        f_fl_agg = _get_best_fact("financeleaseliability") or _get_best_fact("capitalleaseobligations")
-        f_fl_cur = _get_best_fact("financeleaseliabilitycurrent")
-        f_fl_noncur = _get_best_fact("financeleaseliabilitynoncurrent")
+        f_fl_agg = (
+            _get_best_fact("financeleaseliability")
+            or _get_best_fact("capitalleaseobligations")
+            or _get_best_fact("leaseliabilities")
+        )
+        f_fl_cur = (
+            _get_best_fact("financeleaseliabilitycurrent")
+            or _get_best_fact("leaseliabilitiescurrent")
+        )
+        f_fl_noncur = (
+            _get_best_fact("financeleaseliabilitynoncurrent")
+            or _get_best_fact("leaseliabilitiesnoncurrent")
+        )
 
         # Step 1: Disambiguation of LongTermDebt
         ltd_is_total_aggregate = False
@@ -522,8 +612,8 @@ class HistoricalExporter:
         winner_frame = chosen_fact.get("frame")
 
         restatement_status = "ORIGINAL"
-        if "10-K/A" in winner_form:
-            restatement_status = "RESTATED_10KA"
+        if any(amend_form in winner_form for amend_form in ("10-K/A", "20-F/A", "40-F/A", "6-K/A")):
+            restatement_status = "RESTATED_AMENDMENT"
 
         obs = MetricObservation(
             value=tot_ex_leases,
@@ -603,6 +693,25 @@ class HistoricalExporter:
 
         annual_bucket = sec_raw_facts.get("annual", {})
 
+        # Collect all annual facts across all concepts to determine homogeneous standard and currency
+        all_annual_facts = []
+        for c_list in annual_bucket.values():
+            if isinstance(c_list, list):
+                all_annual_facts.extend(c_list)
+
+        requested_roic_years = requested_years
+        required_balance_periods = requested_roic_years + 1
+
+        homog_profile = resolve_homogeneous_standard_and_currency(
+            annual_facts_pool=all_annual_facts,
+            data_cutoff=data_cutoff,
+            required_periods=required_balance_periods,
+        )
+        primary_standard = homog_profile.get("primary_standard", "US_GAAP")
+        primary_currency = homog_profile.get("primary_currency", "USD")
+        has_std_break = homog_profile.get("accounting_standard_break", False)
+        has_curr_break = homog_profile.get("currency_break", False)
+
         INSTANT_METRICS = {
             'total_debt',
             'short_term_debt',
@@ -656,6 +765,21 @@ class HistoricalExporter:
                 continue
             end_date = f.get("end") or ""
             if not end_date or len(end_date) < 4:
+                continue
+
+            # Standard and currency filter
+            f_tax = f.get("taxonomy")
+            if f_tax:
+                if "ifrs" in str(f_tax).lower():
+                    f_tax_norm = "IFRS"
+                elif "gaap" in str(f_tax).lower():
+                    f_tax_norm = "US_GAAP"
+                else:
+                    f_tax_norm = None
+                if f_tax_norm and f_tax_norm != primary_standard:
+                    continue
+            f_unit = str(f.get("unit") or "").upper().strip()
+            if is_monetary_currency_unit(f_unit) and f_unit != primary_currency:
                 continue
 
             # Check annual duration if start is present
@@ -727,6 +851,24 @@ class HistoricalExporter:
                 end_str = f.get("end") or ""
                 if not end_str:
                     continue
+
+                # Accounting standard filter
+                f_tax = f.get("taxonomy")
+                if f_tax:
+                    if "ifrs" in str(f_tax).lower():
+                        f_tax_norm = "IFRS"
+                    elif "gaap" in str(f_tax).lower():
+                        f_tax_norm = "US_GAAP"
+                    else:
+                        f_tax_norm = None
+                    if f_tax_norm and f_tax_norm != primary_standard:
+                        continue
+
+                # Filter monetary currency to primary currency (filters out convenience translations)
+                f_unit = str(f.get("unit") or "").upper().strip()
+                if metric_name != "diluted_shares" and is_monetary_currency_unit(f_unit):
+                    if f_unit != primary_currency:
+                        continue
 
                 # Match fact to target fiscal year
                 matched_fy = None
@@ -842,7 +984,7 @@ class HistoricalExporter:
                             rank = r_idx
                             break
 
-                    is_amendment = "10-K/A" in form
+                    is_amendment = any(amend_form in form for amend_form in ("10-K/A", "20-F/A", "40-F/A", "6-K/A"))
                     if is_amendment:
                         amendments_count += 1
 
@@ -886,10 +1028,10 @@ class HistoricalExporter:
                     winner_frame = best_cand.get("frame")
 
                     restatement_status = "ORIGINAL"
-                    if "10-K/A" in winner_form:
-                        restatement_status = "RESTATED_10KA"
+                    if any(amend_form in winner_form for amend_form in ("10-K/A", "20-F/A", "40-F/A", "6-K/A")):
+                        restatement_status = "RESTATED_AMENDMENT"
                         restatements_count += 1
-                        audit_findings.append(f"{ticker} FY{fy} {metric_name}: restated via 10-K/A ({winner_accn}).")
+                        audit_findings.append(f"{ticker} FY{fy} {metric_name}: restated via {winner_form} ({winner_accn}).")
 
                     split_meta = get_split_audit_metadata(best_cand, share_basis="DILUTED_WEIGHTED_AVG") if metric_name == "diluted_shares" else None
                     if split_meta and split_meta.get("split_adjustment_factor", 1.0) != 1.0:
@@ -956,6 +1098,42 @@ class HistoricalExporter:
                         period_form = winner_form
                         period_accn = winner_accn
 
+            # IAS 1 Gross Profit Derivation: when IFRS and GrossProfit is missing but Revenue and CostOfSales exist
+            gp_obs = period_metrics.get("gross_profit")
+            if (gp_obs is None or gp_obs.value is None) and primary_standard == "IFRS":
+                rev_obs = period_metrics.get("revenue")
+                cor_obs = period_metrics.get("cost_of_revenue")
+                if rev_obs and rev_obs.value is not None and cor_obs and cor_obs.value is not None:
+                    rev_val_num = float(rev_obs.value)
+                    cor_val_num = float(cor_obs.value)
+                    derived_gp = rev_val_num - abs(cor_val_num)
+                    period_metrics["gross_profit"] = MetricObservation(
+                        value=derived_gp,
+                        unit=rev_obs.unit or primary_currency,
+                        scale=1.0,
+                        confidence="HIGH",
+                        source_concept="gross_profit",
+                        source_tag="derived:revenue_minus_cost_of_sales",
+                        form=rev_obs.form or "20-F",
+                        filed_date=rev_obs.filed_date or period_filed,
+                        accession_number=rev_obs.accession_number or period_accn,
+                        frame=rev_obs.frame,
+                        candidate_count=1,
+                        selection_reason="DERIVED_FROM_REVENUE_MINUS_COST_OF_SALES_IAS1",
+                        restatement_status=rev_obs.restatement_status,
+                        observation_ref=FactObservationRef(
+                            source_tag="derived:revenue_minus_cost_of_sales",
+                            concept="gross_profit",
+                            accession_number=rev_obs.accession_number or period_accn,
+                            filed_date=rev_obs.filed_date or period_filed,
+                            form=rev_obs.form or "20-F",
+                            frame=rev_obs.frame,
+                        ),
+                    )
+                    audit_findings.append(
+                        f"{ticker} FY{fy} gross_profit: Derived deterministically under IAS 1 (revenue {rev_val_num} - cost_of_sales {abs(cor_val_num)} = {derived_gp})."
+                    )
+
             # Hierarchical canonical debt resolution with component cross-reconciliation
             period_metrics["total_debt"] = self._resolve_debt_for_year(
                 ticker=ticker,
@@ -991,6 +1169,15 @@ class HistoricalExporter:
             comp_status = "COMPARABLE"
             if cal_status == "NON_STANDARD":
                 comp_status = "NON_COMPARABLE_PERIOD_LENGTH"
+
+            period_structural_breaks = []
+            if has_std_break:
+                period_structural_breaks.append("ACCOUNTING_STANDARD_CHANGE_BREAK")
+                comp_status = "ACCOUNTING_STANDARD_CHANGE_BREAK"
+            if has_curr_break:
+                period_structural_breaks.append("CURRENCY_CHANGE_BREAK")
+                if comp_status == "COMPARABLE":
+                    comp_status = "CURRENCY_CHANGE_BREAK"
 
             # 4. Upstream Derived Metrics
             derived: Dict[str, DerivedFinancialMetric] = {}
@@ -1389,7 +1576,7 @@ class HistoricalExporter:
                 period_length_days=period_days,
                 fiscal_calendar_status=cal_status,
                 comparability_status=comp_status,
-                structural_break_flags=[],
+                structural_break_flags=period_structural_breaks,
                 restatement_status="RESTATED" if "RESTATED" in [m.restatement_status for m in period_metrics.values()] else "ORIGINAL",
                 observation_status="COMPLETE" if all(period_metrics.get(k, MetricObservation(source_concept=k)).value is not None for k in ['revenue', 'cfo', 'capex', 'operating_income']) else "PARTIAL",
                 quality_flags=[],

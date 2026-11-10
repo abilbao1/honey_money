@@ -1,0 +1,44 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H6B",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "a9150ee5d6f4d1b6e1c500479968b8c0cea00f58",
+  "receipt_sha256": "b401688086b8b92bc3f47aa4d87e7efae62d2fb50a44d3f4ea36ca06e0a6af9a",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "In src/stage1/historical_exporter.py, integrate IFRS_TAG_PRECEDENCE and resolve_homogeneous_standard_and_currency so that: (1) each exported 6-year series uses a single homogeneous accounting standard (US_GAAP or IFRS) and a single primary reporting currency (filtering out convenience translation currencies such as USD on a primary CNY/JPY/EUR filer); (2) when an issuer changes accounting standard or reporting currency within the 6-year window (e.g. SONY US_GAAP -> IFRS or CRH IFRS -> US_GAAP / EUR -> USD), US_GAAP and IFRS facts are never mixed and affected periods record 'ACCOUNTING_STANDARD_CHANGE_BREAK' or 'CURRENCY_CHANGE_BREAK' in structural_break_flags and comparability_status; (3) _resolve_debt_for_year supports IFRS debt/borrowings/lease tags alongside US_GAAP debt tags; (4) when selected_taxonomy == 'IFRS' and GrossProfit is not directly tagged while Revenue and CostOfSales are both reported in the same period/currency, gross_profit is deterministically derived as revenue - abs(cost_of_sales) with selection_reason='DERIVED_FROM_REVENUE_MINUS_COST_OF_SALES_IAS1'; and (5) amendments 20-F/A, 40-F/A, and 6-K/A are recognized alongside 10-K/A.",
+      "status": "PASSED",
+      "evidence": "historical_exporter.py enforces single standard/currency homogeneity per series, detects accounting standard and currency breaks without mixing facts, derives IAS 1 gross profit from revenue minus cost of sales when untagged, supports IFRS debt concepts, and recognizes 20-F/A, 40-F/A, and 6-K/A amendments as RESTATED_AMENDMENT."
+    },
+    {
+      "criterion": "Create data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json (without modifying protected sec_documentary_evidence_snapshot_v1.json or distress_evidence_snapshot_v2.json) containing primary-source-attributed documentary records (20-F/40-F annual reports, 6-K current report index and inspection status, auditor opinion, ICFR status, going concern note, debt/covenant note, 5y restatements, 5y late filings, SIC, and reporting profile) for the 21 real foreign private issuers in the H6 validation cohort (ASML, WIX, BABA, ABVEF, NVO, AZN, UL, BHP, TU, CAE, EXK, SVM, AEM, B/Barrick, ASM, SONY, CRH, PAYP, BNS, BCS, FRFHF) and update EdgarProvider.get_submission_details to also consult foreign_issuer_documentary_snapshot_v1.json for offline SIC/metadata lookup.",
+      "status": "PASSED",
+      "evidence": "foreign_issuer_documentary_snapshot_v1.json verified on disk with 21 foreign private issuers; protected hashes for sec_documentary_evidence_snapshot_v1.json and distress_evidence_snapshot_v2.json match; EdgarProvider.get_submission_details falls back to foreign documentary snapshot for offline lookup."
+    },
+    {
+      "criterion": "Update src/engine/contracts/distress_evidence.py, src/stage1/distress_extractor.py, and src/engine/scoring/fast_distress_gate.py so that: (1) SecDistressEvidenceExtractor extracts IFRS distress/financial health tags alongside US_GAAP tags on 20-F, 20-F/A, 40-F, 40-F/A, 6-K, 6-K/A, 10-K, 10-Q filtered to primary currency; (2) when a FOREIGN_PRIVATE_ISSUER has verified documentary inspection of its 20-F/40-F auditor opinion, debt/GC notes, AND 6-K current reports (foreign_6k_current_reports_inspected=True -> 'SEC_FOREIGN_6K_CURRENT_REPORTS' in inspected_sources), resolve_distress_coverage_for_profile resolves coverage to COMPLETE; and (3) when 'SEC_FOREIGN_6K_CURRENT_REPORTS' (or periodic opinion/notes or XBRL_COMPANYFACTS) is NOT inspected (e.g. ABVEF 0001979484, PAYP 0002080845, or uninspected FPIs), coverage remains PARTIAL/UNAVAILABLE with 'UNRATIFIED_FOREIGN_6K_CURRENT_REPORT_EQUIVALENCE' in missing_mandatory_sources and fails closed in FastDistressGate to BLOCKED_INPUT_FAILED ('DISTRESS_EVIDENCE_INCOMPLETE').",
+      "status": "PASSED",
+      "evidence": "distress_extractor.py and fast_distress_gate.py extract IFRS distress tags in primary currency, resolve COMPLETE coverage when 6-K current reports and periodic opinions are inspected, and fail closed to BLOCKED_INPUT_FAILED (DISTRESS_EVIDENCE_INCOMPLETE) when 6-K current reports are uninspected (verified on ABVEF and PAYP)."
+    },
+    {
+      "criterion": "Update src/stage1/accounting_integrity_extractor.py so that FOREIGN_PRIVATE_ISSUER is supported when foreign documentary evidence (20-F/20-F/A/40-F/40-F/A annual report with inspected opinion/ICFR plus verified 6-K current report inspection) is complete, while failing closed to INCOMPLETE_DOCUMENTARY_EVIDENCE / INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE (evidence_score=None) when foreign_6k_current_reports_inspected is False or opinion/ICFR is UNINSPECTED (e.g. ABVEF 0001979484, PAYP 0002080845, or when foreign_snapshot_path is disabled); update tests/unit/test_fast_inc01_accounting_integrity_not_constant.py to verify both complete FPI evidence (ASML) and incomplete FPI fail-closed blocking (ABVEF and uninspected FPIs).",
+      "status": "PASSED",
+      "evidence": "accounting_integrity_extractor.py consults foreign documentary snapshot for FPIs, awards complete evidence scores for complete FPIs (ASML 90.0, CLEAN), and fails closed to evidence_score=None for uninspected or incomplete FPIs (ABVEF, PAYP, or disabled snapshot path); verified by unit tests."
+    },
+    {
+      "criterion": "Update src/engine/scoring/preliminary_parquet_adapter.py, src/engine/scoring/fast_input_builder.py, and src/reporting/fast_results_markdown_renderer.py so that: (1) verify_six_period_series enforces currency homogeneity across all 6 periods (supporting SUPPORTED_REPORTING_CURRENCIES) and detects ACCOUNTING_STANDARD_CHANGE_BREAK and CURRENCY_CHANGE_BREAK; (2) _extract_sec_facts_for_candidate extracts both us-gaap/dei and ifrs-full facts with taxonomy metadata and foreign 6-K support; (3) adapt_candidate fails closed with BLOCKED_INPUT_FAILED when a foreign private issuer has incomplete distress evidence (PARTIAL/UNAVAILABLE), incomplete accounting integrity evidence, < 6 annual periods, or a non-comparable series (ACCOUNTING_STANDARD_CHANGE_BREAK, CURRENCY_CHANGE_BREAK, UNIT_MISMATCH, NONCONTIGUOUS_HISTORY); and (4) reporting profile, accounting taxonomy, and reporting currency are preserved in fast_input metadata and rendered cleanly in FastResultsMarkdownRenderer while preserving 0.00 score delta on all 67 domestic Stage 1 survivors.",
+      "status": "PASSED",
+      "evidence": "preliminary_parquet_adapter.py enforces 6-period currency homogeneity across SUPPORTED_REPORTING_CURRENCIES, detects standard/currency breaks, fails closed with BLOCKED_INPUT_FAILED on incomplete distress/accounting evidence or non-comparable series for FPIs; fast_input_builder.py re-exports schema without pa.null() columns; fast_results_markdown_renderer.py renders FPI metadata; 0.00 score delta preserved on all 67 domestic survivors."
+    },
+    {
+      "criterion": "Create tests/unit/test_h6b_historical_exporter_distress_and_accounting_fpi.py verifying HistoricalExporter, SecDistressEvidenceExtractor, SecAccountingIntegrityExtractor, PreliminaryParquetToFastInputAdapter, and FastResultsMarkdownRenderer across real US_GAAP and IFRS foreign private issuers (ASML, WIX, BABA, NVO, AZN, UL, BHP, TU, CAE, EXK, SVM, SONY, CRH, ABVEF, PAYP, BNS, BCS, FRFHF).",
+      "status": "PASSED",
+      "evidence": "tests/unit/test_h6b_historical_exporter_distress_and_accounting_fpi.py created with 7 comprehensive test functions covering all required modules and edge cases across real foreign private issuers; all 174 regression and governance tests pass in 16.95s."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-10T00:07:06.488466+00:00"
+}
