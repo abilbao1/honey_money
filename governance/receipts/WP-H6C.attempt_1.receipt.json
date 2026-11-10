@@ -1,0 +1,25 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H6C",
+  "hito_id": null,
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H6C.contract.json",
+  "contract_sha256": "e8e931e41e0889a416162b95379474cf5f3d891d635d23632c809802a627c293",
+  "baseline_commit_sha": "7546dd5fa1df252e41ff37eddd12c2d750a0a95c",
+  "head_commit_sha": "7546dd5fa1df252e41ff37eddd12c2d750a0a95c",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/current_state.json": "0f9944822991b91467ad5d883ab4fe72ac70e208832ee74efbe56d7a4a82b9b2"
+  },
+  "created_files": {
+    "governance/h6_foreign_issuer_support_reconciliation.json": "abe2297f399adec03dd1749f5bba40cfd041a0a4e34c36f05416f30b3ce67cab",
+    "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet": "bc4120b73948f51eb046b31d89e48bdd5389cde85789b408ec4e13bbdad67873",
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py": "15a17a2d21ac4364f2727e3c21351915e5c4f8170eb4714d84d8f69afc62f647"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py tests/unit/test_h6b_historical_exporter_distress_and_accounting_fpi.py tests/unit/test_h6a_foreign_issuer_taxonomy_and_6k_classifier.py tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py tests/unit/test_fast_inc01_accounting_integrity_not_constant.py tests/unit/test_fast_inc02_no_company_specific_logic.py tests/unit/test_fast_inc03_distress_coverage_semantics.py tests/unit/test_fast_inc04b_missing_not_zero_remaining_fields.py tests/reporting/test_fast_results_reporter.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 40%]\n........................................................................ [ 80%]\n...................................                                      [100%]\n179 passed in 17.97s",
+  "generated_at_utc": "2026-11-10T00:49:12.260871+00:00",
+  "receipt_sha256": "80e5499e50d38cc7a16b6771b414d056e0ee6577081005d1bde0bb46086dbaa1"
+}

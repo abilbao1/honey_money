@@ -1,0 +1,84 @@
+{
+  "contract_schema_version": "1.0.0",
+  "work_package_id": "WP-H6C",
+  "wp_id": "WP-H6C",
+  "title": "End-to-End Empirical Validation of 21 Real Foreign Private Issuers, Domestic 67-Survivor Invariance, Reporter & DEEP Reader Compatibility, and H6 Governance Reconciliation",
+  "phase": "H6",
+  "authority_decision_ids": [
+    "DEC-20261025-037",
+    "DEC-20261109-045"
+  ],
+  "target_branch": "feat/h6-foreign-issuers-and-interim-reporting",
+  "baseline_commit_sha": "7546dd5fa1df252e41ff37eddd12c2d750a0a95c",
+  "objective": "Build the deterministic 21-entity Foreign Private Issuer validation fixture (tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet) from offline SEC snapshots, execute end-to-end FAST 2.1.1 scoring, FastResultsMarkdownRenderer, and src.deep.fast_reader.read_fast_run in isolated temporary directories without touching data/runs/*, verify 21 = 11 SCORED + 3 OUT_OF_SCOPE + 7 INPUT_FAILED with 0 unexplained exclusions, verify 100% economic invariance (0.00 score delta) across all 67 domestic Stage 1 survivors, persist governance/h6_foreign_issuer_support_reconciliation.json, and update governance/current_state.json.",
+  "allowed_files": [
+    "governance/contracts/WP-H6C.contract.json",
+    "governance/h6_foreign_issuer_support_reconciliation.json",
+    "governance/current_state.json",
+    "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet",
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py"
+  ],
+  "prohibited_paths": [
+    "config/policies/*",
+    "data/runs/*",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json",
+    "src/deep/*",
+    "config/deep/*",
+    "tests/deep/*",
+    "docs/deep/*",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "governance/schemas/*"
+  ],
+  "protected_policy_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+    "data/sec_edgar/distress_evidence_snapshot.json": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "H6C-AC1",
+      "description": "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet is deterministically built offline using PreliminaryParquetToFastInputAdapter from data/sec_edgar/companyfacts.zip, data/sec_edgar/sec_documentary_evidence_snapshot_v1.json, and data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json (with cutoff_date='2026-03-27') for the 21 real Foreign Private Issuers (sorted by ticker ASC, cik ASC): ABVEF (0001979484), AEM (0000002809), ASM (0000316888), ASML (0000937966), AZN (0000901832), B (0000756894), BABA (0001577552), BCS (0000312069), BHP (0000811809), BNS (0000009631), CAE (0001173382), CRH (0000849395), EXK (0001277866), FRFHF (0000915191), NVO (0000353278), PAYP (0002080845), SONY (0000313838), SVM (0001340677), TU (0000868675), UL (0000217410), and WIX (0001576789). Zero columns have PyArrow type pa.null()."
+    },
+    {
+      "id": "H6C-AC2",
+      "description": "End-to-end FAST 2.1.1 scoring (run_company_score_from_parquet.py) on tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet in an isolated temporary directory reconciles 100% of the 21 entities: 21 = 11 SCORED (ASML, AZN, BABA, BHP, CAE, EXK, NVO, SVM, TU, UL, WIX) + 3 OUT_OF_SCOPE (BCS -> OUT_OF_SCOPE_COMMERCIAL_BANK, BNS -> OUT_OF_SCOPE_COMMERCIAL_BANK, FRFHF -> OUT_OF_SCOPE_INSURER) + 7 INPUT_FAILED (ABVEF, AEM, ASM, B, CRH, PAYP, SONY), with 0 unexplained exclusions and 0 silent drops."
+    },
+    {
+      "id": "H6C-AC3",
+      "description": "FastResultsMarkdownRenderer and src.deep.fast_reader.read_fast_run execute cleanly on the isolated 21-entity foreign cohort scoring output (read_fast_run returns ok=True, 0 blocking issues, 21 entities read, and rendered Markdown reports include reporting_profile, accounting_taxonomy, and reporting_currency)."
+    },
+    {
+      "id": "H6C-AC4",
+      "description": "End-to-end FAST 2.1.1 scoring on tests/fixtures/fast_input_67_survivors.parquet preserves 100% economic invariance across all 67 domestic Stage 1 survivors: 67 = 65 SCORED + 1 OUT_OF_SCOPE (ENVA) + 1 INPUT_FAILED (HEI-A), max_abs_score_delta == 0.0, input_bundle_hash == 'd135b8bc55ff9617096e35c690e7e5d2ab5c8a00cf7714969fc0bfeb6010ff14', and output_payload_hash == '707780f0745d8b2a6bd3f16de924259c8aa24c686b0d5a42913da54ef3e507cb'."
+    },
+    {
+      "id": "H6C-AC5",
+      "description": "governance/h6_foreign_issuer_support_reconciliation.json and governance/current_state.json are persisted with complete, reconciled machine-readable evidence of H6 (curated IFRS concept registry, 6-K content classifications, interim derivation cases, cross-currency controls, full 21-entity cohort table, 67-survivor domestic invariance, and downstream compatibility)."
+    }
+  ],
+  "required_tests": [
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py",
+    "tests/unit/test_h6b_historical_exporter_distress_and_accounting_fpi.py",
+    "tests/unit/test_h6a_foreign_issuer_taxonomy_and_6k_classifier.py",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py",
+    "tests/unit/test_fast_inc01_accounting_integrity_not_constant.py",
+    "tests/unit/test_fast_inc02_no_company_specific_logic.py",
+    "tests/unit/test_fast_inc03_distress_coverage_semantics.py",
+    "tests/unit/test_fast_inc04b_missing_not_zero_remaining_fields.py",
+    "tests/reporting/test_fast_results_reporter.py",
+    "tests/deep/test_fast_reader.py"
+  ],
+  "economic_invariants": {
+    "no_new_canonical_scoring_run": true,
+    "historical_runs_immutable": true,
+    "missing_is_not_zero": true,
+    "no_company_specific_code_rules": true,
+    "routing_remains_disabled": true
+  }
+}
