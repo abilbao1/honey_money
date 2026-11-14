@@ -165,9 +165,9 @@ def test_h6c_ac2_foreign_cohort_end_to_end_scoring_reconciliation(
 
     counts = recon.get("counts", {})
     assert counts.get("selected_count") == 21
-    assert counts.get("scored_count") == 11
-    assert counts.get("out_of_scope_count") == 3
-    assert counts.get("input_failed_count") == 7
+    assert counts.get("scored_count") == 8
+    assert counts.get("out_of_scope_count") == 9
+    assert counts.get("input_failed_count") == 4
     assert counts.get("gate_blocked_count") == 0
     assert counts.get("system_failed_count") == 0
     assert counts.get("unscored_eligible_count") == 0
@@ -178,11 +178,8 @@ def test_h6c_ac2_foreign_cohort_end_to_end_scoring_reconciliation(
         "0000937966",  # ASML
         "0000901832",  # AZN
         "0001577552",  # BABA
-        "0000811809",  # BHP
         "0001173382",  # CAE
-        "0001277866",  # EXK
         "0000353278",  # NVO
-        "0001340677",  # SVM
         "0000868675",  # TU
         "0000217410",  # UL
         "0001576789",  # WIX
@@ -193,14 +190,17 @@ def test_h6c_ac2_foreign_cohort_end_to_end_scoring_reconciliation(
         "0000312069",  # BCS (Commercial Bank, SIC 6029)
         "0000009631",  # BNS (Commercial Bank, SIC 6022)
         "0000915191",  # FRFHF (Insurer, SIC 6331)
+        "0000002809",  # AEM (Commodity Producer, SIC 1040)
+        "0000316888",  # ASM (Commodity Producer, SIC 1040)
+        "0000756894",  # B (Commodity Producer, SIC 1040)
+        "0000811809",  # BHP (Commodity Producer, SIC 1000)
+        "0001277866",  # EXK (Commodity Producer, SIC 1040)
+        "0001340677",  # SVM (Commodity Producer, SIC 1040)
     }
     assert set(recon.get("out_of_scope_ciks", [])) == expected_out_of_scope
 
     expected_input_failed = {
         "0001979484",  # ABVEF
-        "0000002809",  # AEM
-        "0000316888",  # ASM
-        "0000756894",  # B
         "0000849395",  # CRH
         "0002080845",  # PAYP
         "0000313838",  # SONY
@@ -219,22 +219,22 @@ def test_h6c_ac2_foreign_cohort_end_to_end_scoring_reconciliation(
     assert scores_by_cik["0000312069"]["result_status"] == "OUT_OF_SCOPE_COMMERCIAL_BANK"
     assert scores_by_cik["0000009631"]["result_status"] == "OUT_OF_SCOPE_COMMERCIAL_BANK"
     assert scores_by_cik["0000915191"]["result_status"] == "OUT_OF_SCOPE_INSURER"
+    for commodity_cik in ["0000002809", "0000316888", "0000756894", "0000811809", "0001277866", "0001340677"]:
+        assert scores_by_cik[commodity_cik]["result_status"] == "BLOCKED_UNSUPPORTED_PROFILE"
+        assert "commodity producer" in scores_by_cik[commodity_cik]["blocking_reason"].lower()
 
     assert scores_by_cik["0001979484"]["blocking_reason"] == "DISTRESS_EVIDENCE_INCOMPLETE"
     assert scores_by_cik["0002080845"]["blocking_reason"] == "DISTRESS_EVIDENCE_INCOMPLETE"
     assert "INSUFFICIENT_HISTORY" in scores_by_cik["0000849395"]["blocking_reason"]
     assert "INSUFFICIENT_HISTORY" in scores_by_cik["0000313838"]["blocking_reason"]
 
-    # Verify scores and tiers for the 11 scored entities
+    # Verify scores and tiers for the 8 scored entities
     expected_scores = {
         "0000937966": (78.11, "HIGH"),
         "0000901832": (53.55, "INSUFFICIENT"),
         "0001577552": (58.90, "INSUFFICIENT"),
-        "0000811809": (34.44, "INSUFFICIENT"),
         "0001173382": (32.26, "INSUFFICIENT"),
-        "0001277866": (27.77, "INSUFFICIENT"),
         "0000353278": (67.02, "INSUFFICIENT"),
-        "0001340677": (51.19, "INSUFFICIENT"),
         "0000868675": (48.76, "INSUFFICIENT"),
         "0000217410": (41.14, "INSUFFICIENT"),
         "0001576789": (56.46, "LIMITED"),
@@ -345,13 +345,13 @@ def test_h6c_ac4_domestic_67_survivors_invariance(
 
     counts = recon.get("counts", {})
     assert counts.get("selected_count") == 67
-    assert counts.get("scored_count") == 65
-    assert counts.get("out_of_scope_count") == 1  # ENVA (0001529864)
+    assert counts.get("scored_count") == 64
+    assert counts.get("out_of_scope_count") == 2  # ENVA (0001529864), NEM (0001164727)
     assert counts.get("input_failed_count") == 1  # HEI-A (0000046619)
     assert counts.get("gate_blocked_count") == 0
     assert counts.get("system_failed_count") == 0
-    assert recon.get("out_of_scope_ciks") == ["0001529864"]
-    assert recon.get("input_failed_ciks") == ["0000046619"]
+    assert set(recon.get("out_of_scope_ciks", [])) == {"0001529864", "0001164727"}
+    assert set(recon.get("input_failed_ciks", [])) == {"0000046619"}
 
     # Verify 0.00 score delta against H5 reconciliation artifact
     h5_recon_path = FEDERALES_DIR / "governance" / "h5_full_survivor_population_reconciliation.json"
@@ -364,7 +364,7 @@ def test_h6c_ac4_domestic_67_survivors_invariance(
         cur_scores_data = json.load(f)
     cur_scores = {s["cik"]: s.get("score_primary") for s in cur_scores_data.get("scores", []) if s.get("score_primary") is not None}
 
-    assert len(cur_scores) == 65
+    assert len(cur_scores) == 64
     max_delta = 0.0
     for cik, h5_val in h5_scores.items():
         if cik in cur_scores:
@@ -404,14 +404,14 @@ def test_h6c_ac5_governance_reconciliation_artifacts(
 
     fixture_hash = hashlib.sha256(foreign_fixture_path.read_bytes()).hexdigest()
     assert recon.get("foreign_validation_fixture_sha256") == fixture_hash
-    assert fixture_hash == "63db855cf1e04e2bf0e5ad492944242baf3145469010fef3373b70bb9bba4b04"
+    assert fixture_hash == "9513bb1c7e340cab4f5cc5d4b3216f79ac4f03b665c131e523c335a2a3f44961"
 
     # 3. Check foreign validation cohort summary
     summary = recon.get("foreign_validation_cohort_summary", {})
     assert summary.get("total_cohort") == 21
-    assert summary.get("scored_count") == 11
-    assert summary.get("out_of_scope_count") == 3
-    assert summary.get("input_failed_count") == 7
+    assert summary.get("scored_count") == 8
+    assert summary.get("out_of_scope_count") == 9
+    assert summary.get("input_failed_count") == 4
     assert summary.get("unexplained_exclusions") == 0
     assert summary.get("silent_drops") == 0
 
@@ -429,8 +429,8 @@ def test_h6c_ac5_governance_reconciliation_artifacts(
     # 5. Check domestic invariance block
     dom = recon.get("domestic_67_survivors_invariance", {})
     assert dom.get("total_survivors") == 67
-    assert dom.get("scored_count") == 65
-    assert dom.get("out_of_scope_count") == 1
+    assert dom.get("scored_count") == 64
+    assert dom.get("out_of_scope_count") == 2
     assert dom.get("input_failed_count") == 1
     assert dom.get("max_abs_score_delta") == 0.0
 
@@ -441,14 +441,46 @@ def test_h6c_ac5_governance_reconciliation_artifacts(
     assert downstream.get("deep_fast_reader_blocking_issues") == 0
     assert downstream.get("deep_fast_reader_entities_read") == 21
 
-    # 7. Check current_state.json
+    # 7. Check 4 new mandatory H6D sections
+    assert "commodity_producer_applicability_reconciliation" in recon
+    cpar = recon["commodity_producer_applicability_reconciliation"]
+    assert cpar.get("mandate") == "DEC-20261114-046"
+    assert cpar["foreign_cohort_reconciliation"]["scored_count"] == 8
+    assert cpar["foreign_cohort_reconciliation"]["out_of_scope_count"] == 9
+    assert cpar["foreign_cohort_reconciliation"]["input_failed_count"] == 4
+    assert cpar["domestic_cohort_reconciliation"]["scored_count"] == 64
+    assert cpar["domestic_cohort_reconciliation"]["out_of_scope_count"] == 2
+    assert cpar["domestic_cohort_reconciliation"]["input_failed_count"] == 1
+
+    assert "six_k_coverage_semantics_matrix" in recon
+    skm = recon["six_k_coverage_semantics_matrix"]
+    assert skm.get("mandate") == "DEC-20261114-046"
+    assert skm["level_2_effective_documentary_availability_per_issuer"]["complete_coverage_count"] == 19
+    assert skm["level_2_effective_documentary_availability_per_issuer"]["partial_coverage_count"] == 2
+    assert skm["level_3_complete_entity_scoring_coverage"]["scored_count"] == 8
+
+    assert "focused_ifrs_11_critical_magnitudes_validation" in recon
+    fimv = recon["focused_ifrs_11_critical_magnitudes_validation"]
+    assert fimv.get("mandate") == "DEC-20261114-046"
+    assert fimv.get("registry_status") == "FROZEN"
+    assert fimv.get("total_concept_entries") == 67
+    assert len(fimv.get("critical_magnitudes", [])) == 11
+
+    assert "temporal_cutoff_semantics" in recon
+    tcs = recon["temporal_cutoff_semantics"]
+    assert tcs.get("mandate") == "DEC-20261114-046"
+    assert tcs.get("diagnostic_cutoff_date") == "2026-03-27"
+    assert len(tcs.get("immutable_historical_runs", [])) == 5
+
+    # 8. Check current_state.json
     current_state_path = FEDERALES_DIR / "governance" / "current_state.json"
     with open(current_state_path, "r", encoding="utf-8") as f:
         cs = json.load(f)
 
     coord = cs.get("consolidation_and_deep_coordination", {})
-    assert coord.get("H6") == "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
-    assert coord.get("H7_to_H9") == "PLANNING_ONLY"
+    assert coord.get("H6") == "ACCEPTED_AND_CLOSED_WITH_DOCUMENTED_LIMITATIONS"
+    assert coord.get("H7") == "AUTHORIZED_IN_PROGRESS"
+    assert "PRE_H5_GATES_PASSED_H5_AUTHORIZED" in coord.get("H5_to_H9", "")
     assert coord.get("routing_status") == "DISABLED"
     assert coord.get("open_fast_incidents") == []
     assert len(coord.get("closed_fast_incidents", [])) == 4

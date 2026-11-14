@@ -1,0 +1,94 @@
+{
+  "contract_schema_version": "1.0.0",
+  "work_package_id": "WP-H6D",
+  "wp_id": "WP-H6D",
+  "title": "Mandatory Pre-H7 Closure Adjustments for H6: Commodity Producer Applicability, Real 6-K Coverage Semantics, Focused 11-Magnitude IFRS Validation, Temporal Semantics Clarification, and Governance Ledger",
+  "phase": "H6",
+  "authority_decision_ids": [
+    "DEC-20261025-037",
+    "DEC-20261109-045",
+    "DEC-20261114-046"
+  ],
+  "target_branch": "feat/h6d-pre-h7-closure-adjustments",
+  "baseline_commit_sha": "646c82efadbcabe36ec3358a20be04ee9821435a",
+  "objective": "Execute the 5 mandatory pre-H7 closure adjustments for H6: (1) coherently classify mining and commodity producers (SIC 1000-1499, 2911) in FastApplicabilityGate and PreliminaryParquetToFastInputAdapter as BLOCKED_UNSUPPORTED_PROFILE (resolved_profile=COMMODITY_PRODUCER, population_bucket=OUT_OF_SCOPE) without ticker-specific exceptions, reconciling 21 = 8 SCORED + 9 OUT_OF_SCOPE + 4 INPUT_FAILED on the foreign cohort and 67 = 64 SCORED + 2 OUT_OF_SCOPE (ENVA, NEM) + 1 INPUT_FAILED (HEI-A) on the domestic survivors cohort with 0.00 score delta on all 64 remaining scored entities; (2) explicitly distinguish technical 6-K capability, per-issuer documentary availability, and complete entity coverage in H6 reconciliation artifacts; (3) conduct and persist focused validation of the 67 IFRS concept mappings across the 11 economically critical magnitudes before freezing the registry; (4) clarify temporal semantics of the 2026-03-27 diagnostic cutoff vs historical run cutoffs; (5) record DEC-20261114-046 in director_decisions.jsonl and update current_state.json.",
+  "allowed_files": [
+    "governance/contracts/WP-H6D.contract.json",
+    "src/engine/scoring/fast_applicability_gate.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet",
+    "tests/fixtures/fast_input_67_survivors.parquet",
+    "governance/h6_foreign_issuer_support_reconciliation.json",
+    "governance/h5_full_survivor_population_reconciliation.json",
+    "governance/director_decisions.jsonl",
+    "governance/current_state.json",
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py",
+    "tests/unit/test_h3c_self_contained_fast_input.py"
+  ],
+  "prohibited_paths": [
+    "config/policies/*",
+    "data/runs/*",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json",
+    "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json",
+    "src/deep/*",
+    "config/deep/*",
+    "tests/deep/*",
+    "docs/deep/*",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "governance/schemas/*"
+  ],
+  "protected_policy_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+    "data/sec_edgar/distress_evidence_snapshot.json": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9",
+    "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json": "7cac9de8100ce82fb41ef787d1105845b19c4086098b47021d36b2885385e072"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "H6D-AC1",
+      "description": "FastApplicabilityGate.evaluate classifies mining and commodity producers ((sic_num is not None and 1000 <= sic_num <= 1499) or raw_sic == '2911') as is_eligible=False, result_status='BLOCKED_UNSUPPORTED_PROFILE', resolved_profile='COMMODITY_PRODUCER', matching RULE_PROFILE_COMMODITY_PRODUCER in ProfileSelector and the OUT_OF_SCOPE bucket in config/deep/fast_run_registry.json. PreliminaryParquetToFastInputAdapter ensures out-of-scope applicability takes precedence over Stage1InputValidityPreGate when SIC is present without invoking FastGatePrecedenceResolver.resolve on invalid rows. Both fast_input_h6_foreign_validation_cohort.parquet (21 = 8 SCORED [ASML, AZN, BABA, CAE, NVO, TU, UL, WIX] + 9 OUT_OF_SCOPE [BCS, BNS, FRFHF, AEM, ASM, B, BHP, EXK, SVM] + 4 INPUT_FAILED [ABVEF, CRH, PAYP, SONY]) and fast_input_67_survivors.parquet (67 = 64 SCORED + 2 OUT_OF_SCOPE [ENVA, NEM] + 1 INPUT_FAILED [HEI-A], with 0.00 score delta across all 64 remaining scored entities) are deterministically rebuilt."
+    },
+    {
+      "id": "H6D-AC2",
+      "description": "governance/h6_foreign_issuer_support_reconciliation.json includes six_k_coverage_semantics_matrix explicitly distinguishing between: (1) technical capability to classify and consume Form 6-K by content, (2) effective availability of primary documents per issuer in foreign_issuer_documentary_snapshot_v1.json, and (3) complete entity coverage (documenting why ABVEF and PAYP fail closed as DISTRESS_EVIDENCE_INCOMPLETE), plus explicit supported vs blocked profiles/documents."
+    },
+    {
+      "id": "H6D-AC3",
+      "description": "governance/h6_foreign_issuer_support_reconciliation.json includes focused_ifrs_11_critical_magnitudes_validation validating the 67 IFRS concept mappings across all 11 economically critical magnitudes (revenue, operating_income, cfo, capex, debt, cash, shares, sbc, tax, gross_profit, working_capital), confirming zero incompatible cross-issuer tag meanings, exact precedence ranks, period/consolidation/unit/sign preservation, and documenting why AEM, ASM, and B omit ProfitLossFromOperatingActivities and are excluded by industry scope rather than tag expansion."
+    },
+    {
+      "id": "H6D-AC4",
+      "description": "governance/h6_foreign_issuer_support_reconciliation.json includes temporal_cutoff_semantics explicitly documenting that 2026-03-27 is the data_cutoff of the H6 diagnostic validation cohort and does not replace or reinterpret historical run cutoffs (2026-09-08, 2026-09-23, 2026-09-27, 2026-09-29, 2026-10-08)."
+    },
+    {
+      "id": "H6D-AC5",
+      "description": "DEC-20261114-046 is appended to governance/director_decisions.jsonl, governance/current_state.json and governance/h5_full_survivor_population_reconciliation.json are updated and reconciled, and all unit, governance, reporting, and DEEP reader tests pass 100%."
+    }
+  ],
+  "required_tests": [
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py",
+    "tests/unit/test_h6b_historical_exporter_distress_and_accounting_fpi.py",
+    "tests/unit/test_h6a_foreign_issuer_taxonomy_and_6k_classifier.py",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py",
+    "tests/unit/test_h2e_input_validity_and_reconciliation.py",
+    "tests/unit/test_h3c_self_contained_fast_input.py",
+    "tests/governance/test_fast_special_semantics_and_applicability_gates.py",
+    "tests/governance/test_company_score_from_parquet_cli.py",
+    "tests/reporting/test_fast_results_reporter.py",
+    "tests/deep/test_fast_reader.py"
+  ],
+  "economic_invariants": {
+    "no_new_canonical_scoring_run": true,
+    "historical_runs_immutable": true,
+    "missing_is_not_zero": true,
+    "no_company_specific_code_rules": true,
+    "routing_remains_disabled": true
+  }
+}

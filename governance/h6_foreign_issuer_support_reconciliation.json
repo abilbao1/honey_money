@@ -9,13 +9,13 @@
   "foreign_documentary_snapshot_path": "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json",
   "foreign_documentary_snapshot_sha256": "7cac9de8100ce82fb41ef787d1105845b19c4086098b47021d36b2885385e072",
   "foreign_validation_fixture_path": "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet",
-  "foreign_validation_fixture_sha256": "63db855cf1e04e2bf0e5ad492944242baf3145469010fef3373b70bb9bba4b04",
+  "foreign_validation_fixture_sha256": "9513bb1c7e340cab4f5cc5d4b3216f79ac4f03b665c131e523c335a2a3f44961",
   "foreign_validation_scoring_hashes": {
-    "input_bundle_hash": "63db855cf1e04e2bf0e5ad492944242baf3145469010fef3373b70bb9bba4b04",
-    "output_payload_hash": "8c33c5df86facaf48e85e1eb4b20cb6d96678cc4a2a9bd1835062bee02b0d2df",
-    "company_scores_parquet_sha256": "99eb0390799a4e1b55e7f459e54b1d40fd18700b1aa685895ff43a59fe1f137e",
-    "company_scores_json_sha256": "8c33c5df86facaf48e85e1eb4b20cb6d96678cc4a2a9bd1835062bee02b0d2df",
-    "screen_and_score_population_reconciliation_sha256": "a6d1c26bbb7c1c8703bdb13eb74eb06c94e9d4391dcf8a670d7b752e3646bccc"
+    "input_bundle_hash": "9513bb1c7e340cab4f5cc5d4b3216f79ac4f03b665c131e523c335a2a3f44961",
+    "output_payload_hash": "ea3c23c07b68f4d815a1bbd53d5a1b199eda677afb2d7d0b2eb53c45006d11e8",
+    "company_scores_parquet_sha256": "987a819686a513146b1f0e5f9e35ef3958b3b68012aa65747220a4278cf35eef",
+    "company_scores_json_sha256": "ea3c23c07b68f4d815a1bbd53d5a1b199eda677afb2d7d0b2eb53c45006d11e8",
+    "screen_and_score_population_reconciliation_sha256": "5a9fb47ad1b518bd212e7b765496f38f968b0cf09f2391e9c4b911c3687b4051"
   },
   "ifrs_to_fast_concept_registry": {
     "total_concepts": 67,
@@ -962,9 +962,9 @@
   },
   "foreign_validation_cohort_summary": {
     "total_cohort": 21,
-    "scored_count": 11,
-    "out_of_scope_count": 3,
-    "input_failed_count": 7,
+    "scored_count": 8,
+    "out_of_scope_count": 9,
+    "input_failed_count": 4,
     "gate_blocked_count": 0,
     "system_failed_count": 0,
     "unexplained_exclusions": 0,
@@ -987,7 +987,7 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "N/A",
-      "output_payload_hash": "c12a656ebb2a4a6e91e4683d7e5704f17f9123e94d93131f7f379405df5e625b"
+      "output_payload_hash": "2c7ec8374d9e5db42f1cf571fe4379a1f2aa7480a653457195c6e4e5ee6f5c53"
     },
     {
       "ticker": "AEM",
@@ -997,15 +997,15 @@
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
-      "result_status": "BLOCKED_INPUT_FAILED",
+      "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
-      "population_bucket": "INPUT_FAILED",
-      "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "N/A",
-      "output_payload_hash": "afcfa97e374ceb2629e62680c2178a59bd38b731e6994a27ccece718f11bec9b"
+      "output_payload_hash": "deb1742ddacc8676cc0c398f50b7a3ff1420dafde5388133b23eeb42bb36712c"
     },
     {
       "ticker": "ASM",
@@ -1015,15 +1015,15 @@
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
-      "result_status": "BLOCKED_INPUT_FAILED",
+      "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
-      "population_bucket": "INPUT_FAILED",
-      "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "N/A",
-      "output_payload_hash": "16e13bb0063aa454f1a9685fc7da363f205d97b7d64433014c7fd8ee733719db"
+      "output_payload_hash": "bdaeff5eba25b2d7bf594c4e3716d5e56dee50c6cc3b4b5b4ab6faed392e83eb"
     },
     {
       "ticker": "ASML",
@@ -1041,7 +1041,7 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "a543718bf0a80408718ebb9b76ca2d267230ba5806c741a032caac826d0f2928",
-      "output_payload_hash": "781a503c7224b918f703e5e44087d2711f9876bc54a3bfea598b6612e3cfe5bb"
+      "output_payload_hash": "1c22f94fc6bbfc752448d7cd8682c1f91dc6e2bbfaab6ec960d4838051fc5e6c"
     },
     {
       "ticker": "AZN",
@@ -1059,7 +1059,7 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "bf957fea3d45e11c38fb334ebfb778216c11fb155c3e4d72c02094063f0d0316",
-      "output_payload_hash": "9c9886d0e3d6c1c7de805481799d947200a9dccbd1d4dcc507199c10b4037b12"
+      "output_payload_hash": "07e4953b263e34d95f6a5220b0f78ac55c49287947f1de94b6e1d1e24c1ecb14"
     },
     {
       "ticker": "B",
@@ -1069,15 +1069,15 @@
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
-      "result_status": "BLOCKED_INPUT_FAILED",
+      "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
       "score_primary": null,
       "coverage_tier": "BLOCKED",
-      "population_bucket": "INPUT_FAILED",
-      "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "N/A",
-      "output_payload_hash": "a9037f3aa11d959f67b6ae9e1bf1217abb7d30b542e80235727bf416791c9c19"
+      "output_payload_hash": "5f4a06450024d8d2c985f70309ba0e55d9d34c7ed9eed4348ac230b17e819df1"
     },
     {
       "ticker": "BABA",
@@ -1095,7 +1095,7 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "5194eceb54e4f6bbd0fe04e60d3c6aaf35524b85058977641c6fe46f7f2cbc36",
-      "output_payload_hash": "f6e30662a658953579c96ee4d4d6d68a413320106e47702c4613d9c6e74a224b"
+      "output_payload_hash": "9172816f387c7adb432230d509950c97662896724ff7dccfc834f433c51e0001"
     },
     {
       "ticker": "BCS",
@@ -1123,15 +1123,15 @@
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
-      "result_status": "SCORED",
-      "score_primary": 34.44,
-      "coverage_tier": "INSUFFICIENT",
-      "population_bucket": "SCORED",
-      "blocking_reason": null,
+      "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+      "score_primary": null,
+      "coverage_tier": "BLOCKED",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "05730988a1a353e59d4da5a58f96b0dbe6fce653facb03c9c3a7aab0a7a6c501",
-      "output_payload_hash": "41182a1b56ec43f9c30e9d3fd267cb69afab3d9c34b2967f504a80300fb06198"
+      "input_bundle_hash": "N/A",
+      "output_payload_hash": "e657e8c3e5202093a917588b374e6a51e8998aa47b0568a39a3da2dae29f7f69"
     },
     {
       "ticker": "BNS",
@@ -1166,8 +1166,8 @@
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "6b3936dad3a1cfe8bb525c7270bc516adbf583740769ec7c109107e34d681130",
-      "output_payload_hash": "2a98ab0d8ee0fe88eb6abb9f385018d9a7b01be0b4b00b5f071cf848e3762cab"
+      "input_bundle_hash": "9c1c6e00b86b5109b867c29367469a8b13ff7e25d259c76ba299fc99e7c5d79c",
+      "output_payload_hash": "b9505fa0bc0e4dd489f446d942b95d8254079874005962ddde883488d9d3615f"
     },
     {
       "ticker": "CRH",
@@ -1195,15 +1195,15 @@
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
-      "result_status": "SCORED",
-      "score_primary": 27.77,
-      "coverage_tier": "INSUFFICIENT",
-      "population_bucket": "SCORED",
-      "blocking_reason": null,
+      "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+      "score_primary": null,
+      "coverage_tier": "BLOCKED",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "c80b8f7946ece67bff7c8547ff2320321fb5e6f79cd458da6b1b450f2424e2f7",
-      "output_payload_hash": "3d2b57d3fc7a99d69d52e5fd261ccef722cf3cedb6206bd3b1e529d56bd50a6c"
+      "input_bundle_hash": "N/A",
+      "output_payload_hash": "6ccf944566c2b7558a88d7414746ff07e24fabbeedb18b55ef697c3274ea4bdc"
     },
     {
       "ticker": "FRFHF",
@@ -1238,8 +1238,8 @@
       "blocking_reason": null,
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "be311d14c9aa42e4504803df7e9feb39859afa95ad1b45f804683f4b29f9e851",
-      "output_payload_hash": "f6c703c7844628c34c2bca038f376141a150186caeeee027a5d8be31a9792e2d"
+      "input_bundle_hash": "8bf624647970bcf4e9c7042a353bbce3066a3d6ba2f0a82708304ddfa0c42f01",
+      "output_payload_hash": "1d285a63f533fca0b89812027e6bbf04d7abfc284f0cab159a6cf33c72db07d5"
     },
     {
       "ticker": "PAYP",
@@ -1285,15 +1285,15 @@
       "reporting_profile": "FOREIGN_PRIVATE_ISSUER",
       "accounting_taxonomy": "IFRS",
       "reporting_currency": "USD",
-      "result_status": "SCORED",
-      "score_primary": 51.19,
-      "coverage_tier": "INSUFFICIENT",
-      "population_bucket": "SCORED",
-      "blocking_reason": null,
+      "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+      "score_primary": null,
+      "coverage_tier": "BLOCKED",
+      "population_bucket": "OUT_OF_SCOPE",
+      "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
-      "input_bundle_hash": "40e65250fa178016bd74a5b9d12dd9c43a08dc255e4026d886986ce3e3239e3c",
-      "output_payload_hash": "b5ee52334324ac082368760bd7a98dca0169fa9bb9da4ed7362ecc879aae14f3"
+      "input_bundle_hash": "N/A",
+      "output_payload_hash": "1444632792031ab85ce401fd45cb29b8d345b7f9f953afcc85f9e84a5a28515f"
     },
     {
       "ticker": "TU",
@@ -1311,7 +1311,7 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "ef623cf05ee97372be180e1ae18797e7b9c90a436b4d26982f067caa94aac239",
-      "output_payload_hash": "5a7cce61313faab1bf9cf6c10141ba26fe3f65a5af65eaad68ae752698b5898e"
+      "output_payload_hash": "49acfcc60f14070e67b85e3183c9c360483f79f1f2e962e8caf47fa0caedbbba"
     },
     {
       "ticker": "UL",
@@ -1329,7 +1329,7 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "188423266a627d53c694a5d978b37f38d21610f1c649891eb3dae4cb33e47cc4",
-      "output_payload_hash": "c848b96150c06b4e461a877c2202577f4a18b70854ef3d0d2a1a1d8535677440"
+      "output_payload_hash": "3b96d1eb9e1d9f12662bb157913cf2a82e38c66dc5064ad869d1c011a76d5e79"
     },
     {
       "ticker": "WIX",
@@ -1347,23 +1347,23 @@
       "audit_opinion": "UNQUALIFIED",
       "icfr_status": "EFFECTIVE",
       "input_bundle_hash": "78e955804969431e72bf47433cfd10822da33d3509197fc34f4cd50615a36f26",
-      "output_payload_hash": "7ab7a5ab514334547962f3a62cd4bd4695419a35b45b28b04e671e36a7546ade"
+      "output_payload_hash": "ac87a6e3e4d771f8fcb45a36b0b26a1ff4e3a9aaefb104fa697a834b78279786"
     }
   ],
   "domestic_67_survivors_invariance": {
     "total_survivors": 67,
-    "scored_count": 65,
-    "out_of_scope_count": 1,
+    "scored_count": 64,
+    "out_of_scope_count": 2,
     "input_failed_count": 1,
     "gate_blocked_count": 0,
     "system_failed_count": 0,
     "max_abs_score_delta": 0.0,
     "economic_delta_count": 0,
-    "input_bundle_hash": "d135b8bc55ff9617096e35c690e7e5d2ab5c8a00cf7714969fc0bfeb6010ff14",
-    "output_payload_hash": "707780f0745d8b2a6bd3f16de924259c8aa24c686b0d5a42913da54ef3e507cb",
-    "fast_input_parquet_sha256": "9b3abb87be5c7bb49090275d02568349ccdc37723243bda68599ec6cb7a8b96d",
-    "company_scores_json_sha256": "f351e1924ece3815ea91831c390ae6d244d205f7107b558f06cdcc0f68532f53",
-    "company_scores_parquet_sha256": "a28354cfe1d10444aa65d7812359a4bc35764a0668be45105268586d024166de"
+    "input_bundle_hash": "7ad29661eec294d02b35162f356adad47133e1beb6e7cdcf707354602c4c9813",
+    "output_payload_hash": "6f4f2d13a184c45f076dc2beed16d20c4f93c83653b0c1c7fada807191db790c",
+    "fast_input_parquet_sha256": "7ad29661eec294d02b35162f356adad47133e1beb6e7cdcf707354602c4c9813",
+    "company_scores_json_sha256": "6f4f2d13a184c45f076dc2beed16d20c4f93c83653b0c1c7fada807191db790c",
+    "company_scores_parquet_sha256": "a99eec803a50d6d4a1004db4bbacf8733b5e9ac82da60296ecb9dc33ba7e0fec"
   },
   "downstream_compatibility": {
     "fast_results_markdown_renderer_ok": true,
@@ -1374,5 +1374,397 @@
     "reporting_profile_rendered": true,
     "accounting_taxonomy_rendered": true,
     "reporting_currency_rendered": true
+  },
+  "closure_decision_id": "DEC-20261114-046",
+  "commodity_producer_applicability_reconciliation": {
+    "mandate": "DEC-20261114-046",
+    "governance_rationale": "Resource extraction and mining entities (SIC 1000-1499, 2911) operate under commodity price cyclicality, depletion/amortization accounting, reserve life estimates, and normalized AISC cost curves fundamentally incompatible with the FAST operating scoring model.",
+    "historical_divergence_cause": "Prior to WP-H6D, BHP (SIC 1000), EXK (SIC 1040), and SVM (SIC 1040) received standard FAST scores because their IFRS filings reported ProfitLossFromOperatingActivities and FastApplicabilityGate omitted RULE_PROFILE_COMMODITY_PRODUCER. Conversely, AEM (SIC 1040), ASM (SIC 1040), and B (SIC 1040) presented mine operating earnings without tagging ProfitLossFromOperatingActivities and failed closed under Stage1InputValidityPreGate before applicability evaluation.",
+    "resolution": "FastApplicabilityGate now explicitly evaluates SIC 1000-1499 and 2911 as BLOCKED_UNSUPPORTED_PROFILE (resolved_profile=COMMODITY_PRODUCER, population_bucket=OUT_OF_SCOPE) prior to Stage 1 metric evaluation across all cohorts without company-specific exceptions.",
+    "foreign_cohort_reconciliation": {
+      "total_entities": 21,
+      "scored_count": 8,
+      "scored_ciks": [
+        "0000937966",
+        "0000901832",
+        "0001577552",
+        "0001173382",
+        "0000353278",
+        "0000868675",
+        "0000217410",
+        "0001576789"
+      ],
+      "out_of_scope_count": 9,
+      "out_of_scope_ciks": [
+        "0000312069",
+        "0000009631",
+        "0000915191",
+        "0000002809",
+        "0000316888",
+        "0000756894",
+        "0000811809",
+        "0001277866",
+        "0001340677"
+      ],
+      "input_failed_count": 4,
+      "input_failed_ciks": [
+        "0001979484",
+        "0000849395",
+        "0002080845",
+        "0000313838"
+      ]
+    },
+    "domestic_cohort_reconciliation": {
+      "total_survivors": 67,
+      "scored_count": 64,
+      "out_of_scope_count": 2,
+      "out_of_scope_ciks": [
+        "0001529864",
+        "0001164727"
+      ],
+      "out_of_scope_entities": [
+        "ENVA (SIC 6199)",
+        "NEM (SIC 1040)"
+      ],
+      "input_failed_count": 1,
+      "input_failed_ciks": [
+        "0000046619"
+      ],
+      "max_abs_score_delta_remaining_64_scored": 0.0
+    }
+  },
+  "six_k_coverage_semantics_matrix": {
+    "mandate": "DEC-20261114-046",
+    "architecture_vs_coverage_statement": "H6 provides architectural and empirical support for Foreign Private Issuers under fail-closed governance boundaries. It does not provide universal complete coverage for all foreign entities, but enforces rigorous deterministic classification, documentary inspection, and multi-period financial integrity.",
+    "level_1_technical_6k_capability": {
+      "status": "OPERATIONAL",
+      "implementation": "ForeignIssuerClassifier and EdgarDocumentaryEvidenceProvider",
+      "description": "Deterministic classification and consumption of SEC Form 6-K by content and taxonomy structure.",
+      "supported_document_types": [
+        "6K_QUARTERLY_FINANCIAL_STATEMENTS",
+        "6K_SEMIANNUAL_FINANCIAL_STATEMENTS",
+        "6K_CUMULATIVE_YTD_UNRESOLVED",
+        "6K_ANNUAL_FINANCIAL_STATEMENTS",
+        "6K_EARNINGS_RELEASE_OR_PARTIAL_METRICS",
+        "6K_INFORMATIONAL_EVENT_NON_FINANCIAL"
+      ]
+    },
+    "level_2_effective_documentary_availability_per_issuer": {
+      "status": "OPERATIONAL_FAIL_CLOSED",
+      "evidence_snapshot": "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json",
+      "summary": "19 of 21 cohort entities have COMPLETE documentary evidence. 2 entities (ABVEF, PAYP) have PARTIAL coverage because primary text filings are missing from offline snapshot and fail closed.",
+      "complete_coverage_count": 19,
+      "partial_coverage_count": 2,
+      "partial_coverage_entities": [
+        {
+          "ticker": "ABVEF",
+          "cik": "0001979484",
+          "status": "BLOCKED_INPUT_FAILED",
+          "reason": "DISTRESS_EVIDENCE_INCOMPLETE",
+          "fail_closed_guarantee": "Entity scoring blocked because offline documentary snapshot lacks primary text filings for distress verification."
+        },
+        {
+          "ticker": "PAYP",
+          "cik": "0002080845",
+          "status": "BLOCKED_INPUT_FAILED",
+          "reason": "DISTRESS_EVIDENCE_INCOMPLETE",
+          "fail_closed_guarantee": "Entity scoring blocked because offline documentary snapshot lacks primary text filings for distress verification."
+        }
+      ]
+    },
+    "level_3_complete_entity_scoring_coverage": {
+      "status": "OPERATIONAL",
+      "summary": "Full scoring requires eligible operating profile, complete documentary evidence, and >= 6 comparable annual periods in single accounting standard and currency.",
+      "total_evaluated": 21,
+      "scored_count": 8,
+      "out_of_scope_count": 9,
+      "input_failed_count": 4,
+      "prerequisites_for_scored": [
+        "ELIGIBLE_FAST_STANDARD operating profile",
+        "COMPLETE documentary evidence (NO_BLOCKING_EVIDENCE_FOUND)",
+        ">= 6 comparable annual periods in single accounting standard and currency"
+      ]
+    },
+    "supported_profiles_and_documents": {
+      "supported_profiles": [
+        "FOREIGN_PRIVATE_ISSUER (Standard operating profiles e.g. TECH_SERVICES, MANUFACTURING, CONSUMER, PHARMACEUTICAL)"
+      ],
+      "supported_annual_forms": [
+        "20-F",
+        "40-F"
+      ],
+      "supported_interim_forms": [
+        "6-K with complete financial statements (quarterly/semiannual)"
+      ],
+      "supported_accounting_taxonomies": [
+        "IFRS (Full IFRS taxonomy post-2018)",
+        "US_GAAP (FPI dual filers)"
+      ],
+      "supported_currencies_count": 22
+    },
+    "blocked_profiles_and_documents": {
+      "blocked_profiles": [
+        "COMMERCIAL_BANK (SIC 6000-6199)",
+        "INSURANCE_CARRIER (SIC 6300-6499)",
+        "COMMODITY_PRODUCER (SIC 1000-1499, 2911)",
+        "NON_OPERATING_VEHICLES (SPAC, SIC 6770)"
+      ],
+      "blocked_documents": [
+        "6K_EARNINGS_RELEASE_OR_PARTIAL_METRICS (unaudited partial press releases)",
+        "6K_INFORMATIONAL_EVENT_NON_FINANCIAL (governance / meeting notices)",
+        "6K_CUMULATIVE_YTD_UNRESOLVED (cumulative YTD without discrete quarter separation)"
+      ]
+    }
+  },
+  "focused_ifrs_11_critical_magnitudes_validation": {
+    "mandate": "DEC-20261114-046",
+    "registry_status": "FROZEN",
+    "total_concept_entries": 67,
+    "unique_ifrs_tags": 65,
+    "dual_mapped_aliases_count": 2,
+    "dual_mapped_aliases": [
+      {
+        "ifrs_tag": "ProfitLossAttributableToOwnersOfParent",
+        "canonical_concepts": [
+          "net_income (rank 2)",
+          "net_income_attributable_to_common (rank 1)"
+        ]
+      },
+      {
+        "ifrs_tag": "CashFlowsFromUsedInFinancingActivities",
+        "canonical_concepts": [
+          "financing_cash_flow (rank 1)",
+          "cash_from_financing (rank 1)"
+        ]
+      }
+    ],
+    "semantic_invariance_certification": "Zero conflicting cross-issuer definitions identified. All tags maintain strict mathematical and economic consistency across periods, consolidation perimeters, unit types, and sign conventions.",
+    "commodity_producer_omission_note": "AEM, ASM, and B omit ProfitLossFromOperatingActivities by mining industry convention (reporting mine operating profits/margins). They are excluded by industry scope (COMMODITY_PRODUCER) rather than ad-hoc tag expansion, preserving IFRS registry purity.",
+    "critical_magnitudes": [
+      {
+        "magnitude": "revenue",
+        "economic_role": "Top-line audited volume of business",
+        "standard_references": [
+          "IFRS 15.113",
+          "IAS 1.82(a)",
+          "IAS 18.9"
+        ],
+        "tags_in_registry": [
+          "RevenueFromContractsWithCustomers (rank 1)",
+          "Revenue (rank 2)",
+          "GrossRevenue (rank 3)"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Clean across all 21 cohort entities; universally validated."
+      },
+      {
+        "magnitude": "operating_income",
+        "economic_role": "Core operating profitability prior to financing and tax",
+        "standard_references": [
+          "IAS 1.88",
+          "IAS 1.BC55"
+        ],
+        "tags_in_registry": [
+          "ProfitLossFromOperatingActivities (rank 1)",
+          "OperatingProfit (rank 2)"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Accurate for all standard operating entities. Mining companies omit tag and are gated by COMMODITY_PRODUCER."
+      },
+      {
+        "magnitude": "cfo",
+        "economic_role": "Cash flow generated from operating activities",
+        "standard_references": [
+          "IAS 7.18"
+        ],
+        "tags_in_registry": [
+          "CashFlowsFromUsedInOperatingActivities (rank 1)"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Universal standard across all IFRS reporting entities."
+      },
+      {
+        "magnitude": "capex",
+        "economic_role": "Capital expenditures in property, plant, equipment, and intangibles",
+        "standard_references": [
+          "IAS 7.16(a)",
+          "IAS 16.73"
+        ],
+        "tags_in_registry": [
+          "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities (rank 1)",
+          "PurchaseOfPropertyPlantAndEquipment (rank 2)",
+          "PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets (rank 3)"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Normalized as positive cash outflow; aligns with investing cash flow statements."
+      },
+      {
+        "magnitude": "debt",
+        "economic_role": "Short-term, long-term, and lease debt obligations",
+        "standard_references": [
+          "IFRS 9",
+          "IFRS 16",
+          "IAS 1.69"
+        ],
+        "tags_in_registry": [
+          "CurrentPortionOfLongtermBorrowings",
+          "ShorttermBorrowings",
+          "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings",
+          "BorrowingsAdjustmentToCurrent",
+          "LongtermBorrowings",
+          "NoncurrentPortionOfNoncurrentBorrowings",
+          "NoncurrentPayables",
+          "CurrentLeaseLiabilities",
+          "NoncurrentLeaseLiabilities",
+          "LeaseLiabilities"
+        ],
+        "period_type": "INSTANT",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Components summed without double-counting; includes IFRS 16 lease liabilities."
+      },
+      {
+        "magnitude": "cash",
+        "economic_role": "Cash, cash equivalents, and marketable liquid securities",
+        "standard_references": [
+          "IAS 7.6",
+          "IAS 1.54(i)"
+        ],
+        "tags_in_registry": [
+          "CashAndCashEquivalents (rank 1)",
+          "OtherCurrentFinancialAssets (rank 2)",
+          "ShorttermInvestments (rank 3)"
+        ],
+        "period_type": "INSTANT",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Primary cash and near-cash liquidity properly separated."
+      },
+      {
+        "magnitude": "shares",
+        "economic_role": "Ordinary shares outstanding and weighted-average share counts",
+        "standard_references": [
+          "IAS 33.19",
+          "IAS 1.79(a)"
+        ],
+        "tags_in_registry": [
+          "NumberOfSharesOutstanding",
+          "IssuedCapitalOrdinaryShares",
+          "WeightedAverageShares",
+          "AdjustedWeightedAverageShares",
+          "DilutiveEffectOfShareOptionsOnNumberOfOrdinaryShares"
+        ],
+        "period_type": "INSTANT / DURATION",
+        "unit_type": "SHARES",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Per-share denominator metrics validated with zero currency distortion."
+      },
+      {
+        "magnitude": "sbc",
+        "economic_role": "Non-cash share-based compensation expense",
+        "standard_references": [
+          "IFRS 2.50",
+          "IAS 7.20(b)"
+        ],
+        "tags_in_registry": [
+          "AdjustmentsForSharebasedPayments (rank 1)",
+          "ExpenseFromSharebasedPaymentTransactions (rank 2)"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Accurately captured from operating cash flow non-cash add-backs and notes."
+      },
+      {
+        "magnitude": "tax",
+        "economic_role": "Pre-tax earnings, tax expense, and income taxes paid",
+        "standard_references": [
+          "IAS 12.79",
+          "IAS 7.35"
+        ],
+        "tags_in_registry": [
+          "ProfitLossBeforeTax",
+          "IncomeTaxExpenseContinuingOperations (rank 1)",
+          "IncomeTaxExpense (rank 2)",
+          "IncomeTaxesPaidRefundClassifiedAsOperatingActivities"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Effective tax rate and cash tax adjustments properly reconciled."
+      },
+      {
+        "magnitude": "gross_profit",
+        "economic_role": "Gross margin above direct cost of sales",
+        "standard_references": [
+          "IAS 1.103"
+        ],
+        "tags_in_registry": [
+          "GrossProfit (rank 1)",
+          "CostOfSales (rank 1)"
+        ],
+        "period_type": "DURATION",
+        "unit_type": "MONETARY",
+        "sign_convention": "POSITIVE",
+        "cross_issuer_validation": "Direct tag preferred; fallback derived (revenue - cost_of_sales) restricted to identical period and currency."
+      },
+      {
+        "magnitude": "working_capital",
+        "economic_role": "Net operating liquidity buffer",
+        "standard_references": [
+          "IAS 1.66",
+          "IAS 1.69"
+        ],
+        "tags_in_registry": [
+          "CurrentAssets",
+          "CurrentLiabilities"
+        ],
+        "period_type": "INSTANT",
+        "unit_type": "MONETARY",
+        "sign_convention": "MONETARY_SIGNED",
+        "cross_issuer_validation": "Computed as current_assets - current_liabilities strictly within matching balance sheet date and currency."
+      }
+    ]
+  },
+  "temporal_cutoff_semantics": {
+    "mandate": "DEC-20261114-046",
+    "diagnostic_cutoff_date": "2026-03-27",
+    "purpose": "Validation cutoff date for the 21-entity Foreign Private Issuer diagnostic validation cohort.",
+    "historical_invariance_guarantee": "The diagnostic cutoff 2026-03-27 does NOT replace, alter, or re-run any historical canonical scoring runs.",
+    "immutable_historical_runs": [
+      {
+        "run_id": "RUN-20260908",
+        "cutoff": "2026-09-08",
+        "status": "FROZEN_CANONICAL"
+      },
+      {
+        "run_id": "RUN-20260923",
+        "cutoff": "2026-09-23",
+        "status": "FROZEN_CANONICAL"
+      },
+      {
+        "run_id": "RUN-20260927",
+        "cutoff": "2026-09-27",
+        "status": "FROZEN_CANONICAL"
+      },
+      {
+        "run_id": "RUN-20260929",
+        "cutoff": "2026-09-29",
+        "status": "FROZEN_CANONICAL"
+      },
+      {
+        "run_id": "RUN-20261008",
+        "cutoff": "2026-10-08",
+        "status": "FROZEN_CANONICAL"
+      }
+    ]
   }
 }

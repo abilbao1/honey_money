@@ -649,6 +649,22 @@ class PreliminaryParquetToFastInputAdapter:
         # Stage 1 Input Validity Pre-Gate (BEFORE FastGatePrecedenceResolver and EntityIdentityGate)
         is_input_valid, input_fail_reason = self._evaluate_stage1_input_validity(c_dict, cik=cik, ticker=ticker)
         if not is_input_valid:
+            if c_dict.get("sic"):
+                app_res = FastApplicabilityGate.evaluate(c_dict)
+                if not app_res.is_eligible and (str(app_res.result_status).startswith("OUT_OF_SCOPE") or app_res.result_status in ("BLOCKED_UNSUPPORTED_PROFILE", "PROFILE_UNRESOLVED")):
+                    meta["result_status"] = app_res.result_status
+                    meta["population_bucket"] = "OUT_OF_SCOPE"
+                    meta["blocking_reason"] = app_res.blocking_reason
+                    meta["profile_applicability_status"] = app_res.result_status
+                    meta["distress_status"] = None
+                    meta["final_gate_status"] = app_res.result_status
+                    meta["final_status_authority"] = "FastApplicabilityGate"
+                    meta["secondary_statuses"] = ["BLOCKED_INPUT_FAILED"]
+                    meta["resolved_profile"] = app_res.resolved_profile
+                    meta["business_stage"] = app_res.business_stage
+                    meta["evidence_trail"] = app_res.evidence_trail
+                    return None, meta
+
             meta["result_status"] = "BLOCKED_INPUT_FAILED"
             meta["population_bucket"] = "INPUT_FAILED"
             meta["blocking_reason"] = input_fail_reason
@@ -848,7 +864,7 @@ class PreliminaryParquetToFastInputAdapter:
                 meta["result_status"] = gate_res.final_gate_status
                 meta["population_bucket"] = "GATE_BLOCKED"
                 meta["blocking_reason"] = gate_res.blocking_reason
-            elif str(gate_res.final_gate_status).startswith("OUT_OF_SCOPE"):
+            elif str(gate_res.final_gate_status).startswith("OUT_OF_SCOPE") or gate_res.final_gate_status in ("BLOCKED_UNSUPPORTED_PROFILE", "PROFILE_UNRESOLVED"):
                 meta["result_status"] = gate_res.final_gate_status
                 meta["population_bucket"] = "OUT_OF_SCOPE"
                 meta["blocking_reason"] = gate_res.blocking_reason

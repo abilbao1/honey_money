@@ -148,6 +148,21 @@ class FastApplicabilityGate:
             )
 
         # -------------------------------------------------------------
+        # 3b. Mining and Commodity Producers (SIC 1000-1499, 2911)
+        # -------------------------------------------------------------
+        is_commodity_producer = (sic_num is not None and 1000 <= sic_num <= 1499) or raw_sic == "2911"
+        if is_commodity_producer:
+            evidence["commodity_producer_trigger"] = f"SIC {raw_sic} (Mining / Commodity Producer)"
+            return ApplicabilityGateResult(
+                is_eligible=False,
+                result_status="BLOCKED_UNSUPPORTED_PROFILE",
+                blocking_reason="Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
+                resolved_profile="COMMODITY_PRODUCER",
+                warnings=warnings,
+                evidence_trail=evidence,
+            )
+
+        # -------------------------------------------------------------
         # 4. Biotech / Biopharma Stage Evaluation
         # -------------------------------------------------------------
         is_biotech_or_pharma = (

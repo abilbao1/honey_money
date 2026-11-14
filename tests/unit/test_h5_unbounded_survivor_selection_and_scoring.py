@@ -288,9 +288,9 @@ def test_end_to_end_scoring_67_survivors(
 
     counts = recon.get("counts", {})
     assert counts.get("selected_count") == 67
-    assert counts.get("scored_count") == 65
+    assert counts.get("scored_count") == 64
     assert counts.get("gate_blocked_count") == 0
-    assert counts.get("out_of_scope_count") == 1
+    assert counts.get("out_of_scope_count") == 2
     assert counts.get("input_failed_count") == 1
     assert counts.get("system_failed_count") == 0
     assert counts.get("unscored_eligible_count") == 0
@@ -299,7 +299,7 @@ def test_end_to_end_scoring_67_survivors(
     input_failed_ciks = recon.get("input_failed_ciks", [])
     assert input_failed_ciks == ["0000046619"]
     out_of_scope_ciks = recon.get("out_of_scope_ciks", [])
-    assert out_of_scope_ciks == ["0001529864"]
+    assert sorted(out_of_scope_ciks) == ["0001164727", "0001529864"]
 
     # Check authoritative runtime hashes in execution manifest and run manifest
     with open(os.path.join(out_dir, "screen_and_score_execution_manifest.json"), "r", encoding="utf-8") as f:
@@ -437,8 +437,8 @@ def test_governance_reconciliation_artifacts_integrity():
     # 3. Check conservation reconciliation in art3
     pop_recon = art3.get("population_conservation_reconciliation", {})
     assert pop_recon.get("selected_count") == 67
-    assert pop_recon.get("scored_count") == 65
-    assert pop_recon.get("out_of_scope_count") == 1
+    assert pop_recon.get("scored_count") == 64
+    assert pop_recon.get("out_of_scope_count") == 2
     assert pop_recon.get("input_failed_count") == 1
     assert pop_recon.get("conservation_invariant_passed") is True
     assert pop_recon.get("zero_substitutions_verified") is True

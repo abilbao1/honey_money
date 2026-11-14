@@ -101,8 +101,8 @@ def test_fast_input_builder_builds_valid_parquet():
         )
 
         assert manifest["rows_count"] == 50
-        assert manifest["eligible_rows_count"] == 49
-        assert manifest["blocked_rows_count"] == 1
+        assert manifest["eligible_rows_count"] == 48
+        assert manifest["blocked_rows_count"] == 2
         assert manifest["schema_columns_count"] == 90
         assert manifest["compression"] == "SNAPPY"
         assert os.path.exists(out_pq)

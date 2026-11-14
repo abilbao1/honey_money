@@ -1,0 +1,30 @@
+{
+  "verification_version": "1.0.0",
+  "work_package_id": "WP-H6D",
+  "attempt": 1,
+  "passed": true,
+  "errors": [],
+  "head_commit_sha": "646c82efadbcabe36ec3358a20be04ee9821435a",
+  "baseline_commit_sha": "646c82efadbcabe36ec3358a20be04ee9821435a",
+  "touched_files_count": 11,
+  "touched_files": [
+    "governance/current_state.json",
+    "governance/director_decisions.jsonl",
+    "governance/h5_full_survivor_population_reconciliation.json",
+    "governance/h6_foreign_issuer_support_reconciliation.json",
+    "src/engine/scoring/fast_applicability_gate.py",
+    "src/engine/scoring/preliminary_parquet_adapter.py",
+    "tests/fixtures/fast_input_67_survivors.parquet",
+    "tests/fixtures/fast_input_h6_foreign_validation_cohort.parquet",
+    "tests/unit/test_h3c_self_contained_fast_input.py",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py",
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py"
+  ],
+  "verified_protected_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+  },
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 31%]\n........................................................................ [ 63%]\n........................................................................ [ 95%]\n..........                                                               [100%]\n226 passed in 101.57s (0:01:41)",
+  "verified_at_utc": "2026-11-14T13:52:45.564629+00:00"
+}

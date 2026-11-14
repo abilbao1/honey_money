@@ -1,0 +1,66 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H6D",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "646c82efadbcabe36ec3358a20be04ee9821435a",
+  "receipt_sha256": "7e699c27668dba97d652de6fb9e7e7dd2d90d60395afaa4b3cff5fd25cd371dd",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "H6D-AC1: FastApplicabilityGate.evaluate classifies mining and commodity producers ((sic_num is not None and 1000 <= sic_num <= 1499) or raw_sic == '2911') as is_eligible=False, result_status='BLOCKED_UNSUPPORTED_PROFILE', resolved_profile='COMMODITY_PRODUCER', matching RULE_PROFILE_COMMODITY_PRODUCER in ProfileSelector and the OUT_OF_SCOPE bucket in config/deep/fast_run_registry.json. PreliminaryParquetToFastInputAdapter ensures out-of-scope applicability takes precedence over Stage1InputValidityPreGate when SIC is present without invoking FastGatePrecedenceResolver.resolve on invalid rows. Both fast_input_h6_foreign_validation_cohort.parquet (21 = 8 SCORED [ASML, AZN, BABA, CAE, NVO, TU, UL, WIX] + 9 OUT_OF_SCOPE [BCS, BNS, FRFHF, AEM, ASM, B, BHP, EXK, SVM] + 4 INPUT_FAILED [ABVEF, CRH, PAYP, SONY]) and fast_input_67_survivors.parquet (67 = 64 SCORED + 2 OUT_OF_SCOPE [ENVA, NEM] + 1 INPUT_FAILED [HEI-A], with 0.00 score delta across all 64 remaining scored entities) are deterministically rebuilt.",
+      "status": "PASSED",
+      "evidence": "FastApplicabilityGate.evaluate implements generic commodity producer applicability rule (SIC 1000-1499, 2911) with zero ticker/CIK conditionals. PreliminaryParquetToFastInputAdapter prioritizes out-of-scope status over Stage1InputValidityPreGate. Foreign cohort reconciles 21 = 8 SCORED + 9 OUT_OF_SCOPE + 4 INPUT_FAILED (AEM, ASM, B, BHP, EXK, SVM classified OUT_OF_SCOPE). Domestic cohort reconciles 67 = 64 SCORED + 2 OUT_OF_SCOPE (ENVA, NEM) + 1 INPUT_FAILED (HEI-A) with 0.00 score delta across all 64 remaining scored entities."
+    },
+    {
+      "criterion": "H6D-AC2: governance/h6_foreign_issuer_support_reconciliation.json includes six_k_coverage_semantics_matrix explicitly distinguishing between: (1) technical capability to classify and consume Form 6-K by content, (2) effective availability of primary documents per issuer in foreign_issuer_documentary_snapshot_v1.json, and (3) complete entity coverage (documenting why ABVEF and PAYP fail closed as DISTRESS_EVIDENCE_INCOMPLETE), plus explicit supported vs blocked profiles/documents.",
+      "status": "PASSED",
+      "evidence": "six_k_coverage_semantics_matrix verified in governance/h6_foreign_issuer_support_reconciliation.json with 3 distinct levels (technical capability, effective availability [19 complete / 2 partial], complete entity scoring coverage [8 scored]). Documents fail-closed blocking for ABVEF and PAYP due to missing Form 6-K current report inspection, and details supported vs blocked profiles/documents."
+    },
+    {
+      "criterion": "H6D-AC3: governance/h6_foreign_issuer_support_reconciliation.json includes focused_ifrs_11_critical_magnitudes_validation validating the 67 IFRS concept mappings across all 11 economically critical magnitudes (revenue, operating_income, cfo, capex, debt, cash, shares, sbc, tax, gross_profit, working_capital), confirming zero incompatible cross-issuer tag meanings, exact precedence ranks, period/consolidation/unit/sign preservation, and documenting why AEM, ASM, and B omit ProfitLossFromOperatingActivities and are excluded by industry scope rather than tag expansion.",
+      "status": "PASSED",
+      "evidence": "focused_ifrs_11_critical_magnitudes_validation verified in governance/h6_foreign_issuer_support_reconciliation.json across all 11 critical magnitudes. Confirms 67 concept mappings with exact precedence ranks, zero semantic collisions, registry frozen status (FROZEN), and documents exclusion of AEM, ASM, and B by industry scope rather than tag pollution."
+    },
+    {
+      "criterion": "H6D-AC4: governance/h6_foreign_issuer_support_reconciliation.json includes temporal_cutoff_semantics explicitly documenting that 2026-03-27 is the data_cutoff of the H6 diagnostic validation cohort and does not replace or reinterpret historical run cutoffs (2026-09-08, 2026-09-23, 2026-09-27, 2026-09-29, 2026-10-08).",
+      "status": "PASSED",
+      "evidence": "temporal_cutoff_semantics verified in governance/h6_foreign_issuer_support_reconciliation.json confirming 2026-03-27 is exclusively a diagnostic validation cutoff for H6 and explicitly preserves all 5 immutable historical canonical runs."
+    },
+    {
+      "criterion": "H6D-AC5: DEC-20261114-046 is appended to governance/director_decisions.jsonl, governance/current_state.json and governance/h5_full_survivor_population_reconciliation.json are updated and reconciled, and all unit, governance, reporting, and DEEP reader tests pass 100%.",
+      "status": "PASSED",
+      "evidence": "DEC-20261114-046 verified appended in director_decisions.jsonl. current_state.json updated with H6=ACCEPTED_AND_CLOSED_WITH_DOCUMENTED_LIMITATIONS and H7=AUTHORIZED_IN_PROGRESS. h5_full_survivor_population_reconciliation.json updated with NEM out-of-scope. All 10 required test suites pass 100% (226 passed in 101.47s)."
+    }
+  ],
+  "invariants_results": [
+    {
+      "invariant": "no_new_canonical_scoring_run",
+      "status": "PASSED",
+      "evidence": "data/runs/* untouched; zero production scoring runs executed or authorized."
+    },
+    {
+      "invariant": "historical_runs_immutable",
+      "status": "PASSED",
+      "evidence": "All historical runs and protected policy hashes remain strictly unchanged."
+    },
+    {
+      "invariant": "missing_is_not_zero",
+      "status": "PASSED",
+      "evidence": "Missing fields handled as missing/NaN; zero substitutions enforced."
+    },
+    {
+      "invariant": "no_company_specific_code_rules",
+      "status": "PASSED",
+      "evidence": "FastApplicabilityGate.evaluate and PreliminaryParquetToFastInputAdapter use generic SIC range checks (1000-1499, 2911); zero hardcoded company-specific branching."
+    },
+    {
+      "invariant": "routing_remains_disabled",
+      "status": "PASSED",
+      "evidence": "routing_status remains DISABLED and downstream consumers remain strictly BLOCKED in current_state.json."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-14T13:56:30.000000+00:00"
+}
