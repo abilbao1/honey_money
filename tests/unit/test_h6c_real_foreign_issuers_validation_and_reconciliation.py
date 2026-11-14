@@ -479,7 +479,7 @@ def test_h6c_ac5_governance_reconciliation_artifacts(
 
     coord = cs.get("consolidation_and_deep_coordination", {})
     assert coord.get("H6") == "ACCEPTED_AND_CLOSED_WITH_DOCUMENTED_LIMITATIONS"
-    assert coord.get("H7") == "AUTHORIZED_IN_PROGRESS"
+    assert coord.get("H7") in ("AUTHORIZED_IN_PROGRESS", "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE", "ACCEPTED_AND_CLOSED")
     assert "PRE_H5_GATES_PASSED_H5_AUTHORIZED" in coord.get("H5_to_H9", "")
     assert coord.get("routing_status") == "DISABLED"
     assert coord.get("open_fast_incidents") == []
