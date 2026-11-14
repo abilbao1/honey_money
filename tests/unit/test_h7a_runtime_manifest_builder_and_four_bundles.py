@@ -125,14 +125,14 @@ def test_h7a_ac2_relative_posix_paths_and_git_blob_parity(real_manifest: Dict[st
 
             if rel_p in committed_sample_files:
                 seen_committed.add(rel_p)
-                # Verify git blob sha matches git hash-object --no-filters (raw on-disk bytes)
+                # Verify git blob sha matches canonical git rev-parse HEAD:<rel_p> and git hash-object
                 git_blob = subprocess.check_output(
-                    ["git", "hash-object", "--no-filters", rel_p],
+                    ["git", "rev-parse", f"HEAD:{rel_p}"],
                     cwd=FEDERALES_DIR,
                     text=True,
                 ).strip()
                 assert f_entry["git_blob_sha"] == git_blob, (
-                    f"Git blob SHA mismatch for {rel_p}: manifest has {f_entry['git_blob_sha']}, git has {git_blob}"
+                    f"Git blob SHA mismatch for {rel_p}: manifest has {f_entry['git_blob_sha']}, git HEAD has {git_blob}"
                 )
 
     assert seen_committed == set(committed_sample_files), (
@@ -141,11 +141,11 @@ def test_h7a_ac2_relative_posix_paths_and_git_blob_parity(real_manifest: Dict[st
 
 
 # -----------------------------------------------------------------------------
-# Test 3: Raw-Byte Fidelity (CRLF vs LF changes hash without normalization)
+# Test 3: Contractual Byte Fidelity (CRLF invariance by default + raw option)
 # -----------------------------------------------------------------------------
 
 def test_h7a_ac2_raw_byte_fidelity_crlf_vs_lf(tmp_path: Path):
-    """Verify raw bytes are hashed without CRLF normalization."""
+    """Verify default contractual LF normalization makes hashes invariant to CRLF filters, while normalize_text_eol=False distinguishes raw bytes."""
     file_lf = tmp_path / "sample_lf.py"
     file_crlf = tmp_path / "sample_crlf.py"
 
@@ -155,16 +155,19 @@ def test_h7a_ac2_raw_byte_fidelity_crlf_vs_lf(tmp_path: Path):
     file_lf.write_bytes(content_lf)
     file_crlf.write_bytes(content_crlf)
 
-    hashes_lf = compute_raw_file_hashes(file_lf, tmp_path)
-    hashes_crlf = compute_raw_file_hashes(file_crlf, tmp_path)
+    # Default contractual mode: CRLF and LF produce identical hashes matching Git canonical blobs
+    hashes_lf_canon = compute_raw_file_hashes(file_lf, tmp_path)
+    hashes_crlf_canon = compute_raw_file_hashes(file_crlf, tmp_path)
+    assert hashes_lf_canon["source_file_sha256"] == hashes_crlf_canon["source_file_sha256"]
+    assert hashes_lf_canon["git_blob_sha"] == hashes_crlf_canon["git_blob_sha"]
+    assert hashes_lf_canon["size_bytes"] == hashes_crlf_canon["size_bytes"]
 
-    assert hashes_lf["source_file_sha256"] != hashes_crlf["source_file_sha256"], (
-        "SHA-256 must differ between LF and CRLF line endings"
-    )
-    assert hashes_lf["git_blob_sha"] != hashes_crlf["git_blob_sha"], (
-        "Git blob SHA must differ between LF and CRLF line endings"
-    )
-    assert hashes_lf["size_bytes"] != hashes_crlf["size_bytes"]
+    # Raw unnormalized mode: distinguishes LF vs CRLF
+    hashes_lf_raw = compute_raw_file_hashes(file_lf, tmp_path, normalize_text_eol=False)
+    hashes_crlf_raw = compute_raw_file_hashes(file_crlf, tmp_path, normalize_text_eol=False)
+    assert hashes_lf_raw["source_file_sha256"] != hashes_crlf_raw["source_file_sha256"]
+    assert hashes_lf_raw["git_blob_sha"] != hashes_crlf_raw["git_blob_sha"]
+    assert hashes_lf_raw["size_bytes"] != hashes_crlf_raw["size_bytes"]
 
 
 # -----------------------------------------------------------------------------
@@ -263,6 +266,49 @@ def test_h7a_ac3_bundle_isolation(tmp_path: Path):
     assert m_mut3["data_fast_release_hash"] != h_rel_base, "data_fast_release_hash must change"
     assert m_mut3["stage1_runtime_hash"] == h_s1_base, "stage1_runtime_hash must be 100% invariant"
     assert m_mut3["reporter_runtime_hash"] == h_rep_base, "reporter_runtime_hash must be 100% invariant"
+
+    # Restore FAST file
+    shutil.copy2(FEDERALES_DIR / target_fast.relative_to(mock_root), target_fast)
+    assert mock_builder.build_full_runtime_manifest()["fast_runtime_hash"] == h_fast_base
+
+    # -------------------------------------------------------------------------
+    # Mutation 4: Modify policy JSON (config/policies/fast_scoring_v2_1_1.json)
+    # -------------------------------------------------------------------------
+    target_policy = mock_root / "config" / "policies" / "fast_scoring_v2_1_1.json"
+    pol_data = json.loads(target_policy.read_text(encoding="utf-8"))
+    pol_data["_test_sensitivity_probe"] = "POLICY_MUTATION_TEST"
+    target_policy.write_text(json.dumps(pol_data, indent=2), encoding="utf-8")
+
+    m_mut4 = mock_builder.build_full_runtime_manifest()
+    assert m_mut4["fast_runtime_hash"] != h_fast_base, "fast_runtime_hash must change on policy edit"
+    assert m_mut4["data_fast_release_hash"] != h_rel_base, "data_fast_release_hash must change on policy edit"
+    assert m_mut4["stage1_runtime_hash"] == h_s1_base, "stage1_runtime_hash must be 100% invariant"
+    assert m_mut4["reporter_runtime_hash"] == h_rep_base, "reporter_runtime_hash must be 100% invariant"
+
+    shutil.copy2(FEDERALES_DIR / target_policy.relative_to(mock_root), target_policy)
+    assert mock_builder.build_full_runtime_manifest()["data_fast_release_hash"] == h_rel_base
+
+    # -------------------------------------------------------------------------
+    # Mutation 5: Modify requirements.lock
+    # -------------------------------------------------------------------------
+    target_lock = mock_root / "requirements.lock"
+    target_lock.write_bytes(target_lock.read_bytes() + b"\n# LOCKFILE_MUTATION_TEST\n")
+
+    m_mut5 = mock_builder.build_full_runtime_manifest()
+    assert m_mut5["data_fast_release_hash"] != h_rel_base, "data_fast_release_hash must change on lockfile edit"
+    assert m_mut5["stage1_runtime_hash"] == h_s1_base, "stage1_runtime_hash must be 100% invariant"
+    assert m_mut5["fast_runtime_hash"] == h_fast_base, "fast_runtime_hash must be 100% invariant"
+    assert m_mut5["reporter_runtime_hash"] == h_rep_base, "reporter_runtime_hash must be 100% invariant"
+
+    # -------------------------------------------------------------------------
+    # Strict AST Boundary Check: stage1_runtime has no unreferenced DCF barrel files
+    # -------------------------------------------------------------------------
+    s1_files = {f["relative_posix_path"] for f in m_base["bundles"]["stage1_runtime"]["files"]}
+    s1_engine_files = {p for p in s1_files if p.startswith("src/engine/")}
+    assert s1_engine_files == {
+        "src/engine/runtime_manifest_builder.py",
+        "src/engine/strategy_loader.py",
+    }, f"Unexpected src/engine files in stage1_runtime: {s1_engine_files}"
 
 
 # -----------------------------------------------------------------------------

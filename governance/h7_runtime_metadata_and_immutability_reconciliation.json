@@ -2,28 +2,166 @@
   "artifact_id": "h7_runtime_metadata_and_immutability_reconciliation",
   "schema_version": "1.0.0",
   "phase": "H7",
-  "title": "H7 Runtime Metadata, 4-Bundle Cryptographic Hashes, Three-Tier Reproducibility, and Historical Immutability Reconciliation",
+  "title": "H7 Runtime Metadata, 4-Bundle Cryptographic Hashes, Strict AST Dependency Boundaries, Sensitivity Matrix, Three-Tier Reproducibility, and Historical Immutability Reconciliation",
   "authority_decision_ids": [
     "DEC-20261017-034",
     "DEC-20261025-037",
     "DEC-20261114-046"
   ],
   "status": "VERIFIED_COMPLETE",
-  "created_at_utc": "2026-11-14T15:20:00Z",
+  "created_at_utc": "2026-11-14T17:15:00Z",
   "commit_traceability": {
     "h6_closure_wp_h6d_commit": "ef6d39c225e3e9a544f253b8ed794638a08fd339",
     "wp_h7a_commit": "b0f64cf3b40c568036b4cf2197b5a3c0b7076339",
     "wp_h7b_commit": "96b20df1b6080d4b1529962c81d73a155c98eb51",
+    "wp_h7c_commit": "06d1d3922ca90c598b35194ee694e0f8b1c8e4ec",
     "baseline_commit_sha": "96b20df1b6080d4b1529962c81d73a155c98eb51"
   },
   "four_separated_runtime_bundles": {
-    "stage1_runtime_hash": "d3d654eee5524ed9f9b01339ad5ff2034813a78d3914d0ce6cf35481450ffc51",
-    "fast_runtime_hash": "23f04ab08a09e0868d22ce5340f180bf389be1cdd207f95422fe597dc35f6014",
-    "reporter_runtime_hash": "27e3bdeef61f10e31d0dfd1889b14f07df851a960fe66dcaf975efbf3e9e4a07",
-    "data_fast_release_hash": "011af56f7395931ea1645d1db505c0ecb168d9509ed77190907b1cef4aab5cb5",
+    "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+    "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+    "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+    "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc",
     "environment_lock_sha256": "0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831",
     "historical_runtime_bundle_hash_anchor": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
-    "historical_runtime_bundle_hash_role": "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033"
+    "historical_runtime_bundle_hash_role": "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033",
+    "bundle_file_counts": {
+      "stage1_runtime": 24,
+      "fast_runtime": 42,
+      "reporter_runtime": 7
+    }
+  },
+  "ast_boundary_and_overlap_audit": {
+    "barrel_init_inflation_remediated": true,
+    "explanation_of_stage1_engine_files": "stage1_runtime includes ONLY 2 files from src/engine/ (down from 26 after removing barrel __init__.py traversal): src/engine/strategy_loader.py (directly imported at scripts/run_stage1_pipeline.py:95 to parse declarative strategy JSONs) and src/engine/runtime_manifest_builder.py (directly imported at scripts/run_stage1_pipeline.py:54 for runtime provenance). Zero legacy DCF/valuation or FAST scoring modules from src/engine/ are included in stage1_runtime.",
+    "explanation_of_fast_stage1_files": "fast_runtime includes 16 files from src/stage1/ (4 FAST-exclusive extractors/managers and 12 shared with Stage 1) because scripts/run_company_score_from_parquet.py directly imports RunDirectoryManager, FastInputBuilder, and OfflineNetworkGuard, and PreliminaryParquetToFastInputAdapter imports HistoricalExporter, calculate_fast_metrics, SecAccountingIntegrityExtractor, SecDistressEvidenceExtractor, and EdgarProvider for offline adaptation and validation.",
+    "shared_files_between_stage1_and_fast_documented_file_by_file": [
+      {
+        "file": "src/engine/runtime_manifest_builder.py",
+        "stage1_import_edge": "scripts/run_stage1_pipeline.py:54",
+        "fast_import_edge": "scripts/run_company_score_from_parquet.py:48"
+      },
+      {
+        "file": "src/stage1/candidate_loader.py",
+        "stage1_import_edge": "scripts/run_stage1_pipeline.py:20",
+        "fast_import_edge": "src/stage1/fast_input_builder.py:21 (ENRICHED_CANDIDATE_SCHEMA)"
+      },
+      {
+        "file": "src/stage1/config/settings.py",
+        "stage1_import_edge": "scripts/run_stage1_pipeline.py:22",
+        "fast_import_edge": "src/stage1/providers/edgar_provider.py:11"
+      },
+      {
+        "file": "src/stage1/fast_metrics.py",
+        "stage1_import_edge": "src/stage1/enrichment.py:13",
+        "fast_import_edge": "src/engine/scoring/preliminary_parquet_adapter.py:37"
+      },
+      {
+        "file": "src/stage1/foreign_issuer_support.py",
+        "stage1_import_edge": "src/stage1/historical_exporter.py:32",
+        "fast_import_edge": "src/engine/scoring/preliminary_parquet_adapter.py:45"
+      },
+      {
+        "file": "src/stage1/historical_contracts.py",
+        "stage1_import_edge": "src/stage1/historical_exporter.py:24",
+        "fast_import_edge": "src/stage1/historical_exporter.py:24"
+      },
+      {
+        "file": "src/stage1/historical_exporter.py",
+        "stage1_import_edge": "src/stage1/enrichment.py:12",
+        "fast_import_edge": "src/engine/scoring/preliminary_parquet_adapter.py:36"
+      },
+      {
+        "file": "src/stage1/metrics.py",
+        "stage1_import_edge": "scripts/run_stage1_pipeline.py:16",
+        "fast_import_edge": "src/engine/scoring/preliminary_parquet_adapter.py:48"
+      },
+      {
+        "file": "src/stage1/models.py",
+        "stage1_import_edge": "scripts/run_stage1_pipeline.py:21",
+        "fast_import_edge": "src/stage1/metrics.py:10"
+      },
+      {
+        "file": "src/stage1/multiclass_capitalization.py",
+        "stage1_import_edge": "src/stage1/metrics.py:13",
+        "fast_import_edge": "src/stage1/metrics.py:13"
+      },
+      {
+        "file": "src/stage1/providers/edgar_provider.py",
+        "stage1_import_edge": "scripts/run_stage1_pipeline.py:14",
+        "fast_import_edge": "src/engine/scoring/preliminary_parquet_adapter.py:38"
+      },
+      {
+        "file": "src/stage1/snapshot_manager.py",
+        "stage1_import_edge": "src/stage1/providers/edgar_provider.py:12",
+        "fast_import_edge": "scripts/run_company_score_from_parquet.py:53 (OfflineNetworkGuard)"
+      },
+      {
+        "file": "src/stage1/split_normalizer.py",
+        "stage1_import_edge": "src/stage1/historical_exporter.py:29",
+        "fast_import_edge": "src/stage1/historical_exporter.py:29"
+      }
+    ],
+    "overlap_stage1_and_reporter_count": 0,
+    "overlap_fast_and_reporter_count": 0,
+    "explicit_non_ast_dynamic_files_by_bundle": {
+      "stage1_runtime": [
+        "config/strategies/mid_large.json",
+        "config/strategies/small_cap.json"
+      ],
+      "fast_runtime": [
+        "config/policies/fast_scoring_v2_1_1.json"
+      ],
+      "reporter_runtime": [
+        "src/reporting/status_display_dictionary.json",
+        "src/reporting/templates/blocked_entity_template.md.j2",
+        "src/reporting/templates/run_summary_template.md.j2",
+        "src/reporting/templates/scored_entity_template.md.j2"
+      ]
+    }
+  },
+  "sensitivity_matrix_verification": {
+    "stage1_exclusive_change": {
+      "target_probed": "src/stage1/screener.py",
+      "stage1_runtime_hash_changed": true,
+      "fast_runtime_hash_changed": false,
+      "reporter_runtime_hash_changed": false,
+      "data_fast_release_hash_changed": true
+    },
+    "fast_exclusive_change": {
+      "target_probed": "src/engine/scoring/fast_scoring_engine_v2.py",
+      "stage1_runtime_hash_changed": false,
+      "fast_runtime_hash_changed": true,
+      "reporter_runtime_hash_changed": false,
+      "data_fast_release_hash_changed": true
+    },
+    "reporter_exclusive_change": {
+      "target_probed": "src/reporting/templates/scored_entity_template.md.j2",
+      "stage1_runtime_hash_changed": false,
+      "fast_runtime_hash_changed": false,
+      "reporter_runtime_hash_changed": true,
+      "data_fast_release_hash_changed": true
+    },
+    "policy_change": {
+      "target_probed": "config/policies/fast_scoring_v2_1_1.json",
+      "stage1_runtime_hash_changed": false,
+      "fast_runtime_hash_changed": true,
+      "reporter_runtime_hash_changed": false,
+      "data_fast_release_hash_changed": true
+    },
+    "requirements_lock_change": {
+      "target_probed": "requirements.lock",
+      "stage1_runtime_hash_changed": false,
+      "fast_runtime_hash_changed": false,
+      "reporter_runtime_hash_changed": false,
+      "data_fast_release_hash_changed": true
+    }
+  },
+  "clean_checkout_and_contractual_bytes_invariance": {
+    "contractual_byte_definition": "Canonical LF-normalized UTF-8 byte stream (raw_bytes.replace(b'\\r\\n', b'\\n')) matching Git's internal object database representation (git rev-parse HEAD:<path>).",
+    "verified_files_matching_git_head_blob": "60/60 (100% of unique tracked files across all 3 bundles)",
+    "crlf_and_autocrlf_filter_invariant": true,
+    "filesystem_metadata_excluded": true
   },
   "dynamic_provenance_remediation": {
     "findings_remediated": [

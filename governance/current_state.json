@@ -173,7 +173,7 @@
     }
   },
   "consolidation_and_deep_coordination": {
-    "mandate": "DEC-20261114-046",
+    "mandate": "DEC-20261114-047",
     "as_of_date": "2026-11-14",
     "active_scoring_policy": "2.1.1",
     "active_scoring_policy_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
@@ -183,7 +183,7 @@
     "H3": "ACCEPTED_AND_CLOSED",
     "H4": "ACCEPTED_AND_CLOSED_REMEDIATED_AND_DOCUMENTARY_COMPLETE_UNDER_H4R",
     "H5": "ACCEPTED_AND_CLOSED",
-    "H5_to_H9": "PRE_H5_GATES_PASSED_H5_AUTHORIZED_H5_AND_H6_ACCEPTED_AND_CLOSED_H7_AUTHORIZED_H8_TO_H9_PLANNING_ONLY",
+    "H5_to_H9": "PRE_H5_GATES_PASSED_H5_H6_H7_ACCEPTED_AND_CLOSED_H8_CONDITIONAL_PRE_EXECUTION_VERIFICATION_H9_PLANNING_ONLY",
     "INC_04": "RATIFIED_AND_INTEGRATED_32463ca",
     "open_fast_incidents": [],
     "routing_status": "DISABLED",
@@ -196,9 +196,16 @@
       "FAST-INC-04b"
     ],
     "H6": "ACCEPTED_AND_CLOSED_WITH_DOCUMENTED_LIMITATIONS",
-    "H7": "AUTHORIZED_IN_PROGRESS",
-    "active_phase": "H7_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
-    "H7_to_H9": "H7_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE_H8_TO_H9_PLANNING_ONLY",
+    "H7": "ACCEPTED_AND_CLOSED",
+    "H8": "CONDITIONAL_PRE_EXECUTION_VERIFICATION",
+    "active_phase": "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION",
+    "H7_to_H9": "H7_ACCEPTED_AND_CLOSED_H8_PRE_EXECUTION_VERIFICATION_H9_PLANNING_ONLY",
+    "subagent_architecture": {
+      "orchestrator": "Argon 4.0",
+      "wp_implementer": "gemini-4-hydrogen-high",
+      "wp_auditor": "gemini-4-hydrogen-xhigh",
+      "fallback_policy": "FAIL_CLOSED_NO_SILENT_FALLBACK"
+    },
     "canonical_artifacts": {
       "h7_runtime_metadata_and_immutability_reconciliation": "governance/h7_runtime_metadata_and_immutability_reconciliation.json"
     },
@@ -211,12 +218,12 @@
         "H4": "ACCEPTED_AND_CLOSED",
         "H5": "ACCEPTED_AND_CLOSED",
         "H6": "ACCEPTED_AND_CLOSED",
-        "H7": "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
-        "H8": "PLANNING_ONLY"
+        "H7": "ACCEPTED_AND_CLOSED",
+        "H8": "CONDITIONAL_PRE_EXECUTION_VERIFICATION"
       }
     },
-    "new_canonical_scoring_run": "NOT_AUTHORIZED",
+    "new_canonical_scoring_run": "CONDITIONAL_ON_H8_EXECUTION_PACKAGES",
     "deep_company_execution": "BLOCKED",
-    "last_updated_utc": "2026-11-14T15:20:00Z"
+    "last_updated_utc": "2026-11-14T17:15:00Z"
   }
 }

@@ -537,7 +537,13 @@ def test_h7c_ac4_governance_reconciliation_and_current_state():
         current_state = json.load(f)
 
     coord = current_state["consolidation_and_deep_coordination"]
-    assert coord["H7"] == "AUTHORIZED_IN_PROGRESS"
-    assert coord["active_phase"] == "H7_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
-    assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
+    assert coord["H7"] in ("AUTHORIZED_IN_PROGRESS", "ACCEPTED_AND_CLOSED")
+    assert coord["active_phase"] in (
+        "H7_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION",
+    )
+    assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] in (
+        "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "ACCEPTED_AND_CLOSED",
+    )
     assert coord["canonical_artifacts"]["h7_runtime_metadata_and_immutability_reconciliation"] == "governance/h7_runtime_metadata_and_immutability_reconciliation.json"

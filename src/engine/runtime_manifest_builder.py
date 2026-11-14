@@ -74,8 +74,19 @@ class RuntimeManifestIntegrityError(RuntimeManifestError):
 # Raw-Byte and Git-Blob Cryptographic Hashing
 # =============================================================================
 
-def compute_raw_file_hashes(file_path: Path | str, repo_root: Path | str) -> dict[str, Any]:
-    """Computes exact raw-byte SHA-256 and Git-blob SHA-1 for a repository file.
+def compute_raw_file_hashes(
+    file_path: Path | str,
+    repo_root: Path | str,
+    *,
+    normalize_text_eol: bool = True,
+) -> dict[str, Any]:
+    """Computes contractual byte SHA-256 and Git-blob SHA-1 for a repository file.
+
+    By default (`normalize_text_eol=True`), text source/configuration files normalize
+    CRLF (``\\r\\n``) to canonical LF (``\\n``) bytes before hashing, matching Git's
+    canonical object database representation (`git rev-parse HEAD:<path>`) and
+    guaranteeing 100% hash invariance across clean checkouts regardless of OS or
+    `core.autocrlf` Git filters.
 
     Parameters
     ----------
@@ -83,6 +94,9 @@ def compute_raw_file_hashes(file_path: Path | str, repo_root: Path | str) -> dic
         Path to the file (absolute or relative to repo_root).
     repo_root : Path | str
         Root path of the repository.
+    normalize_text_eol : bool
+        If True (default), normalizes ``\\r\\n`` to ``\\n`` on text files so CRLF
+        working-tree filters never alter the contractual file hash.
 
     Returns
     -------
@@ -92,11 +106,6 @@ def compute_raw_file_hashes(file_path: Path | str, repo_root: Path | str) -> dic
         - source_file_sha256: str (lowercase 64-char hex)
         - git_blob_sha: str (lowercase 40-char hex, matching git rev-parse HEAD:<path>)
         - size_bytes: int
-
-    Raises
-    ------
-    ValueError: If path is outside repo_root or has invalid characters.
-    FileNotFoundError: If the file does not exist on disk.
     """
     abs_root = Path(repo_root).resolve()
     target_p = Path(file_path)
@@ -115,11 +124,12 @@ def compute_raw_file_hashes(file_path: Path | str, repo_root: Path | str) -> dic
         raise FileNotFoundError(f"File not found on disk: {abs_file}")
 
     raw_bytes = abs_file.read_bytes()
-    source_file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    contractual_bytes = raw_bytes.replace(b"\r\n", b"\n") if normalize_text_eol else raw_bytes
+    source_file_sha256 = hashlib.sha256(contractual_bytes).hexdigest()
 
-    git_blob_header = f"blob {len(raw_bytes)}\0".encode("ascii")
-    git_blob_sha = hashlib.sha1(git_blob_header + raw_bytes).hexdigest()
-    size_bytes = len(raw_bytes)
+    git_blob_header = f"blob {len(contractual_bytes)}\0".encode("ascii")
+    git_blob_sha = hashlib.sha1(git_blob_header + contractual_bytes).hexdigest()
+    size_bytes = len(contractual_bytes)
 
     return {
         "relative_posix_path": relative_posix_path,
@@ -172,7 +182,14 @@ def resolve_transitive_python_imports(
     allowed_package_prefixes: Tuple[str, ...],
     excluded_package_prefixes: Tuple[str, ...] = (),
 ) -> List[Path]:
-    """Performs static AST analysis to trace transitive internal Python module dependencies.
+    """Performs strict static AST analysis to trace transitive internal Python module dependencies.
+
+    Unlike directory globbing or barrel ``__init__.py`` traversal, this resolver traverses
+    only modules that are genuinely reachable via ``import`` / ``from ... import ...``
+    statements from ``root_files``. When ``from pkg.sub import sym`` is encountered, if
+    ``pkg.sub.sym`` exists as a submodule on disk, that submodule is resolved; otherwise
+    ``pkg.sub`` is resolved without inflating unrelated sibling modules re-exported in
+    parent package ``__init__.py`` barrel files.
 
     Parameters
     ----------
@@ -206,14 +223,9 @@ def resolve_transitive_python_imports(
     for rf in root_files:
         p = Path(rf)
         abs_p = p.resolve() if p.is_absolute() else (abs_root / p).resolve()
-        if abs_p.is_file():
-            if abs_p not in visited:
-                visited.add(abs_p)
-                queue.append(abs_p)
-            for init_p in _find_package_inits(abs_p, abs_root):
-                if init_p not in visited:
-                    visited.add(init_p)
-                    queue.append(init_p)
+        if abs_p.is_file() and abs_p not in visited:
+            visited.add(abs_p)
+            queue.append(abs_p)
 
     while queue:
         cur_file = queue.pop(0)
@@ -234,6 +246,7 @@ def resolve_transitive_python_imports(
                 for alias in node.names:
                     candidates.append(alias.name)
             elif isinstance(node, ast.ImportFrom):
+                target_mod = ""
                 if node.level > 0:
                     if node.level <= len(pkg_parts) + 1:
                         base_parts = pkg_parts[: len(pkg_parts) - (node.level - 1)]
@@ -243,16 +256,16 @@ def resolve_transitive_python_imports(
                             if (base_pkg and node.module)
                             else (base_pkg or node.module or "")
                         )
-                        if target_mod:
-                            candidates.append(target_mod)
-                            for alias in node.names:
-                                candidates.append(f"{target_mod}.{alias.name}")
                 else:
-                    mod = node.module or ""
-                    if mod:
-                        candidates.append(mod)
-                        for alias in node.names:
-                            candidates.append(f"{mod}.{alias.name}")
+                    target_mod = node.module or ""
+
+                if target_mod:
+                    for alias in node.names:
+                        sub_cand = f"{target_mod}.{alias.name}"
+                        if _resolve_module_on_disk(sub_cand, abs_root) is not None:
+                            candidates.append(sub_cand)
+                        else:
+                            candidates.append(target_mod)
 
             for cand in candidates:
                 if is_excluded(cand):
@@ -264,10 +277,6 @@ def resolve_transitive_python_imports(
                 if resolved and resolved not in visited:
                     visited.add(resolved)
                     queue.append(resolved)
-                    for init_p in _find_package_inits(resolved, abs_root):
-                        if init_p not in visited:
-                            visited.add(init_p)
-                            queue.append(init_p)
 
     return sorted(list(visited), key=lambda p: p.relative_to(abs_root).as_posix())
 
@@ -438,7 +447,7 @@ class RuntimeManifestBuilder:
         if not lock_file.is_file():
             raise FileNotFoundError(f"requirements.lock not found in {self.repo_root}")
 
-        raw_lock = lock_file.read_bytes()
+        raw_lock = lock_file.read_bytes().replace(b"\r\n", b"\n")
         env_lock_sha = hashlib.sha256(raw_lock).hexdigest()
 
         py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
@@ -556,7 +565,7 @@ class RuntimeManifestBuilder:
         lock_file = self.repo_root / env_contract.get("environment_lock_path", "requirements.lock")
         if not lock_file.is_file():
             raise RuntimeManifestIntegrityError(f"Environment lockfile missing: {lock_file}")
-        cur_lock_sha = hashlib.sha256(lock_file.read_bytes()).hexdigest()
+        cur_lock_sha = hashlib.sha256(lock_file.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         if cur_lock_sha != env_contract.get("environment_lock_sha256"):
             raise RuntimeManifestIntegrityError(
                 f"Environment lockfile SHA-256 mismatch: recorded {env_contract.get('environment_lock_sha256')}, actual {cur_lock_sha}"
