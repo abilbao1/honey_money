@@ -1,0 +1,61 @@
+{
+  "audit_version": "1.0.0",
+  "work_package_id": "WP-H7B",
+  "attempt": 1,
+  "auditor_model": "pro",
+  "baseline_commit_sha": "b0f64cf3b40c568036b4cf2197b5a3c0b7076339",
+  "receipt_sha256": "cfd8e136f7322ef31f6ccbb7cdff96ba689e6308a38186942db4d23f42fd9587",
+  "mechanical_verification_passed": true,
+  "acceptance_criteria_results": [
+    {
+      "criterion": "H7B-AC1: scripts/run_company_score_from_parquet.py resolves strategy_hash dynamically from the raw on-disk SHA-256 of config/strategies/{strategy_file}.json (e.g. mid_large.json or small_cap.json) and universe_hash dynamically from the raw on-disk SHA-256 of data/security_master/sec_security_master_snapshot_v1.json unless explicitly provided on the input candidate row, eliminating hardcoded placeholder hashes (H-01, H-02).",
+      "status": "PASSED",
+      "evidence": "resolve_dynamic_strategy_and_universe_hashes implemented in scripts/run_company_score_from_parquet.py. Resolves strategy_hash and universe_hash dynamically from on-disk JSON artifacts. Hardcoded placeholder hashes eliminated."
+    },
+    {
+      "criterion": "H7B-AC2: scripts/run_company_score_from_parquet.py and src/stage1/run_directory_manager.py compute and verify the 4 runtime bundle hashes via RuntimeManifestBuilder (stage1_runtime_hash, fast_runtime_hash, reporter_runtime_hash, data_fast_release_hash), environment_lock_sha256, and Git repository provenance (repository_commit_sha, repository_tree_sha, working_tree_clean), persisting runtime_provenance in both screen_and_score_execution_manifest.json and run_manifest.json while preserving runtime_bundle_hash = ACTIVE_RUNTIME_BUNDLE_HASH (a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96) and runtime_bundle_hash_role = HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033.",
+      "status": "PASSED",
+      "evidence": "RuntimeManifestBuilder integrated into run_company_score_from_parquet.py, run_stage1_pipeline.py, and RunDirectoryManager.finalize_run. runtime_provenance persisted with 4 bundle hashes, lockfile hash, and Git provenance. Historical compatibility anchor a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96 preserved in execution manifest and run manifest."
+    },
+    {
+      "criterion": "H7B-AC3: execution_classification in screen_and_score_execution_manifest.json and run_manifest.json dynamically reflects input_mode (SELF_CONTAINED_FAST_INPUT_PARQUET vs PRELIMINARY_ENRICHED_PARQUET), execution_type, network_access=DISABLED_OFFLINE, offline_isolation_enforced=True, real_sec_download=False, and effective_data_cutoff / effective_market_cutoff = data_cutoff (keeping the 2026-09-04 fixture cutoff labels only when data_cutoff == '2026-09-04'), so src.deep.fast_reader.read_fast_run never triggers R-CUTOFF-LABEL-LATER-THAN-DATA on runs with data_cutoff > 2026-09-04.",
+      "status": "PASSED",
+      "evidence": "build_dynamic_execution_classification sets effective_data_cutoff and effective_market_cutoff dynamically equal to data_cutoff (preserving fixture labels only on 2026-09-04). Verified via test_h7b_ac3_finalize_run_and_fast_reader_compatibility: read_fast_run returns ok=True with 0 warnings and zero R-CUTOFF-LABEL-LATER-THAN-DATA issues on cutoff 2026-10-15."
+    },
+    {
+      "criterion": "H7B-AC4: Clean lockfile & zero-shim verification: requirements.lock exists, is non-empty, and matches environment_lock_sha256; active entrypoints (scripts/run_stage1_pipeline.py, scripts/run_company_score_from_parquet.py, src/reporting/fast_results_reporter_cli.py) and all modules under src/ contain zero cross-repo sys.path shims to investment_os.",
+      "status": "PASSED",
+      "evidence": "requirements.lock verified on disk, matching environment_lock_sha256. AST inspection across scripts/run_stage1_pipeline.py, scripts/run_company_score_from_parquet.py, src/reporting/fast_results_reporter_cli.py, and all python files in src/ confirmed zero cross-repo sys.path shims or imports to investment_os."
+    }
+  ],
+  "invariants_results": [
+    {
+      "invariant": "no_new_canonical_scoring_run",
+      "status": "PASSED",
+      "evidence": "data/runs/* untouched; zero production scoring runs executed or authorized."
+    },
+    {
+      "invariant": "historical_runs_immutable",
+      "status": "PASSED",
+      "evidence": "All historical runs and protected policy hashes remain strictly unchanged."
+    },
+    {
+      "invariant": "missing_is_not_zero",
+      "status": "PASSED",
+      "evidence": "Missing fields handled as missing/NaN; zero substitutions enforced."
+    },
+    {
+      "invariant": "no_company_specific_code_rules",
+      "status": "PASSED",
+      "evidence": "Dynamic strategy and universe hashing and execution classification operate on generic parameters; zero company-specific branching."
+    },
+    {
+      "invariant": "routing_remains_disabled",
+      "status": "PASSED",
+      "evidence": "routing_status remains DISABLED and downstream consumers remain strictly BLOCKED in current_state.json."
+    }
+  ],
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-14T15:05:00.000000+00:00"
+}

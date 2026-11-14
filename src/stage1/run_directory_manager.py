@@ -303,8 +303,14 @@ class RunDirectoryManager:
         runtime_provenance: Optional[Dict[str, Any]] = None,
         known_methodological_limitations: Optional[Any] = None,
         extra_metadata: Optional[Dict[str, Any]] = None,
+        execution_classification: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Builds canonical run_manifest.json dictionary."""
+        from src.engine.runtime_manifest_builder import (
+            HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH,
+            HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
+        )
+
         manifest = {
             "artifact_id": "fast_run_isolation_manifest",
             "manifest_version": "1.0.0",
@@ -324,10 +330,138 @@ class RunDirectoryManager:
             "population_reconciliation": population_reconciliation,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
         }
+
+        # Historical declarative bundle compatibility anchor
+        manifest["runtime_bundle_hash"] = (
+            (runtime_provenance or {}).get("runtime_bundle_hash")
+            or HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH
+        )
+        manifest["runtime_bundle_hash_role"] = (
+            (runtime_provenance or {}).get("runtime_bundle_hash_role")
+            or HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE
+        )
+
         if runtime_provenance is not None:
             manifest["runtime_provenance"] = runtime_provenance
+            # Propagate 4 bundle hashes and lockfile into input_hashes
+            for b_key in (
+                "stage1_runtime_hash",
+                "fast_runtime_hash",
+                "reporter_runtime_hash",
+                "data_fast_release_hash",
+                "environment_lock_sha256",
+            ):
+                if b_key in runtime_provenance and b_key not in input_hashes:
+                    input_hashes[b_key] = runtime_provenance[b_key]
+            if "runtime_bundle_sha256" not in input_hashes:
+                input_hashes["runtime_bundle_sha256"] = runtime_provenance.get(
+                    "runtime_bundle_hash", HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH
+                )
+
+        if execution_classification is not None:
+            manifest["execution_classification"] = execution_classification
         if known_methodological_limitations is not None:
             manifest["known_methodological_limitations"] = known_methodological_limitations
         if extra_metadata:
             manifest.update(extra_metadata)
         return manifest
+
+    @classmethod
+    def finalize_run(
+        cls,
+        staging_dir: str,
+        output_dir: str,
+        run_id: str,
+        data_cutoff: str,
+        policy_version: str,
+        strategy_id: str,
+        primary_weight_set: str,
+        snapshot_hashes: Dict[str, Optional[str]],
+        input_hashes: Dict[str, Optional[str]],
+        output_hashes: Dict[str, Optional[str]],
+        population_reconciliation: Dict[str, Any],
+        offline_isolation_enforced: bool = True,
+        raw_sec_access_during_fast_scoring: bool = False,
+        run_class: str = "DIAGNOSTIC",
+        max_effective_input_date: Optional[str] = None,
+        runtime_provenance: Optional[Dict[str, Any]] = None,
+        execution_classification: Optional[Dict[str, Any]] = None,
+        known_methodological_limitations: Optional[Any] = None,
+        extra_metadata: Optional[Dict[str, Any]] = None,
+        allow_overwrite: bool = False,
+        dry_run: bool = False,
+    ) -> Dict[str, Any]:
+        """Finalizes run directory by assembling run_manifest.json, cleaning staging, and promoting."""
+        from pathlib import Path
+        from src.engine.runtime_manifest_builder import (
+            RuntimeManifestBuilder,
+            HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH,
+            HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
+        )
+
+        if runtime_provenance is None:
+            federales_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            rt_builder = RuntimeManifestBuilder(Path(federales_dir))
+            full_rt = rt_builder.build_full_runtime_manifest()
+            rt_builder.verify_runtime_manifest_integrity(full_rt)
+            runtime_provenance = {
+                "schema_version": full_rt["schema_version"],
+                "stage1_runtime_hash": full_rt["stage1_runtime_hash"],
+                "fast_runtime_hash": full_rt["fast_runtime_hash"],
+                "reporter_runtime_hash": full_rt["reporter_runtime_hash"],
+                "data_fast_release_hash": full_rt["data_fast_release_hash"],
+                "environment_lock_sha256": full_rt["environment_contract"]["environment_lock_sha256"],
+                "python_version": full_rt["environment_contract"]["python_version"],
+                "platform_contract": full_rt["environment_contract"]["platform_contract"],
+                "repository_commit_sha": full_rt["git_provenance"]["repository_commit_sha"],
+                "repository_tree_sha": full_rt["git_provenance"]["repository_tree_sha"],
+                "working_tree_clean": full_rt["git_provenance"]["working_tree_clean"],
+                "runtime_bundle_hash": HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH,
+                "runtime_bundle_hash_role": HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
+            }
+
+        if execution_classification is None:
+            execution_classification = {
+                "execution_type": "OFFLINE_SELF_CONTAINED_FAST_SCORING",
+                "input_mode": "SELF_CONTAINED_FAST_INPUT_PARQUET",
+                "network_access": "DISABLED_OFFLINE",
+                "offline_isolation_enforced": bool(offline_isolation_enforced),
+                "real_sec_download": False,
+                "effective_data_cutoff": data_cutoff[:10],
+                "effective_market_cutoff": data_cutoff[:10],
+            }
+
+        manifest_data = cls.build_run_manifest(
+            run_id=run_id,
+            data_cutoff=data_cutoff,
+            policy_version=policy_version,
+            strategy_id=strategy_id,
+            primary_weight_set=primary_weight_set,
+            snapshot_hashes=snapshot_hashes,
+            input_hashes=input_hashes,
+            output_hashes=output_hashes,
+            population_reconciliation=population_reconciliation,
+            offline_isolation_enforced=offline_isolation_enforced,
+            raw_sec_access_during_fast_scoring=raw_sec_access_during_fast_scoring,
+            run_class=run_class,
+            max_effective_input_date=max_effective_input_date,
+            runtime_provenance=runtime_provenance,
+            known_methodological_limitations=known_methodological_limitations,
+            extra_metadata=extra_metadata,
+            execution_classification=execution_classification,
+        )
+
+        run_manifest_file = os.path.join(staging_dir, "run_manifest.json")
+        with open(run_manifest_file, "w", encoding="utf-8") as f:
+            json.dump(manifest_data, f, indent=2)
+        logger.info(f"Persisted Run Manifest: {run_manifest_file}")
+
+        cls.cleanup_internal_staging(staging_dir)
+
+        if not dry_run:
+            if os.path.abspath(staging_dir) != os.path.abspath(output_dir):
+                cls.promote_staging_to_output(
+                    staging_dir=staging_dir, output_dir=output_dir, allow_overwrite=allow_overwrite
+                )
+
+        return manifest_data

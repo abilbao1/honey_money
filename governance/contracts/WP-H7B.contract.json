@@ -1,0 +1,79 @@
+{
+  "contract_schema_version": "1.0.0",
+  "work_package_id": "WP-H7B",
+  "wp_id": "WP-H7B",
+  "title": "H7B: Dynamic Provenance Metadata (H-01, H-02, H-07), 4-Bundle Runtime Provenance Integration, and Lockfile & Shim Hygiene",
+  "phase": "H7",
+  "authority_decision_ids": [
+    "DEC-20261017-034",
+    "DEC-20261025-037",
+    "DEC-20261114-046"
+  ],
+  "target_branch": "feat/h7-runtime-manifests-metadata-immutability",
+  "baseline_commit_sha": "b0f64cf3b40c568036b4cf2197b5a3c0b7076339",
+  "objective": "Wire RuntimeManifestBuilder and dynamic provenance metadata into src/stage1/run_directory_manager.py, scripts/run_company_score_from_parquet.py, and scripts/run_stage1_pipeline.py, eliminating hardcoded strategy/universe hashes and static execution_classification cutoffs (H-01, H-02, H-07) while preserving 100% backward compatibility with FastResultContractValidator, FastResultsMarkdownRenderer, and src.deep.fast_reader.",
+  "allowed_files": [
+    "governance/contracts/WP-H7B.contract.json",
+    "src/stage1/run_directory_manager.py",
+    "scripts/run_company_score_from_parquet.py",
+    "scripts/run_stage1_pipeline.py",
+    "tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py",
+    "tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py"
+  ],
+  "prohibited_paths": [
+    "config/policies/*",
+    "data/runs/*",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json",
+    "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json",
+    "src/deep/*",
+    "config/deep/*",
+    "tests/deep/*",
+    "docs/deep/*",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "governance/schemas/*"
+  ],
+  "protected_policy_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+    "config/policies/fast_scoring_v2.json": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b",
+    "data/sec_edgar/distress_evidence_snapshot.json": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9",
+    "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json": "7cac9de8100ce82fb41ef787d1105845b19c4086098b47021d36b2885385e072"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "H7B-AC1",
+      "description": "scripts/run_company_score_from_parquet.py resolves strategy_hash dynamically from the raw on-disk SHA-256 of config/strategies/{strategy_file}.json (e.g. mid_large.json or small_cap.json) and universe_hash dynamically from the raw on-disk SHA-256 of data/security_master/sec_security_master_snapshot_v1.json unless explicitly provided on the input candidate row, eliminating hardcoded placeholder hashes (H-01, H-02)."
+    },
+    {
+      "id": "H7B-AC2",
+      "description": "scripts/run_company_score_from_parquet.py and src/stage1/run_directory_manager.py compute and verify the 4 runtime bundle hashes via RuntimeManifestBuilder (stage1_runtime_hash, fast_runtime_hash, reporter_runtime_hash, data_fast_release_hash), environment_lock_sha256, and Git repository provenance (repository_commit_sha, repository_tree_sha, working_tree_clean), persisting runtime_provenance in both screen_and_score_execution_manifest.json and run_manifest.json while preserving runtime_bundle_hash = ACTIVE_RUNTIME_BUNDLE_HASH (a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96) and runtime_bundle_hash_role = HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033."
+    },
+    {
+      "id": "H7B-AC3",
+      "description": "execution_classification in screen_and_score_execution_manifest.json and run_manifest.json dynamically reflects input_mode (SELF_CONTAINED_FAST_INPUT_PARQUET vs PRELIMINARY_ENRICHED_PARQUET), execution_type, network_access=DISABLED_OFFLINE, offline_isolation_enforced=True, real_sec_download=False, and effective_data_cutoff / effective_market_cutoff = data_cutoff (keeping the 2026-09-04 fixture cutoff labels only when data_cutoff == '2026-09-04'), so src.deep.fast_reader.read_fast_run never triggers R-CUTOFF-LABEL-LATER-THAN-DATA on runs with data_cutoff > 2026-09-04."
+    },
+    {
+      "id": "H7B-AC4",
+      "description": "Clean lockfile & zero-shim verification: requirements.lock exists, is non-empty, and matches environment_lock_sha256; active entrypoints (scripts/run_stage1_pipeline.py, scripts/run_company_score_from_parquet.py, src/reporting/fast_results_reporter_cli.py) and all modules under src/ contain zero cross-repo sys.path shims to investment_os."
+    }
+  ],
+  "required_tests": [
+    "tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py",
+    "tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py",
+    "tests/governance/test_company_score_from_parquet_cli.py",
+    "tests/reporting/test_fast_results_reporter.py",
+    "tests/deep/test_fast_reader.py"
+  ],
+  "economic_invariants": {
+    "no_new_canonical_scoring_run": true,
+    "historical_runs_immutable": true,
+    "missing_is_not_zero": true,
+    "no_company_specific_code_rules": true,
+    "routing_remains_disabled": true
+  }
+}

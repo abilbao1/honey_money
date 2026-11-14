@@ -1,0 +1,26 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H7B",
+  "hito_id": null,
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H7B.contract.json",
+  "contract_sha256": "5687cb9cddb1d2a10eccc1fa650ea3643a84f3fa7976c8983a66f99c40a57777",
+  "baseline_commit_sha": "b0f64cf3b40c568036b4cf2197b5a3c0b7076339",
+  "head_commit_sha": "b0f64cf3b40c568036b4cf2197b5a3c0b7076339",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "scripts/run_company_score_from_parquet.py": "9162a69cf2ca40f95e4f74c89fb2436f510610d5d1b0abca3ef7fde0781bb4ed",
+    "scripts/run_stage1_pipeline.py": "dbee0e2b3ca102def35bffb21650a620e4197d655776acb9464dc1d031a3c8c0",
+    "src/stage1/run_directory_manager.py": "f6c704cc49eb2a0b173a0c7c982a13e30221413c88c652dc5ce912cadd23e185",
+    "tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py": "4b09f133fead1ec936b008ff902cd2dca63558e6520c87a1b3bad130b72a3723"
+  },
+  "created_files": {
+    "tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py": "34f5f9ecf942f35e719ac9dfa0793b04ab164fdbccfce2de0b0cd15f22a9dcc0"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py tests/governance/test_company_score_from_parquet_cli.py tests/reporting/test_fast_results_reporter.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 52%]\n................................................................         [100%]\n136 passed in 63.79s (0:01:03)",
+  "generated_at_utc": "2026-11-14T14:58:32.327206+00:00",
+  "receipt_sha256": "cfd8e136f7322ef31f6ccbb7cdff96ba689e6308a38186942db4d23f42fd9587"
+}

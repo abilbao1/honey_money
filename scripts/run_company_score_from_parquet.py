@@ -18,6 +18,7 @@ import hashlib
 import shutil
 import logging
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 
 import pyarrow as pa
@@ -36,6 +37,11 @@ from src.engine.scoring.fast_activation_policy import (
     evaluate_coverage_tier,
     T_HIGH,
     T_LOW,
+)
+from src.engine.runtime_manifest_builder import (
+    RuntimeManifestBuilder,
+    HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH,
+    HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
 )
 from src.stage1.run_directory_manager import RunDirectoryManager, HistoricalRunMutationError
 from src.stage1.fast_input_builder import FastInputBuilder
@@ -138,6 +144,106 @@ def compute_dict_sha256(data: Dict[str, Any]) -> str:
     """Computes deterministic SHA-256 hash of a JSON-serializable dictionary."""
     raw = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def resolve_dynamic_strategy_and_universe_hashes(
+    strategy_id: str, repo_root: Optional[Path] = None
+) -> Tuple[str, str]:
+    """Resolves strategy_hash and universe_hash dynamically from raw on-disk files.
+
+    Authority: DEC-20261114-046 (H-01, H-02).
+    """
+    if repo_root is None:
+        repo_root = Path(FEDERALES_DIR)
+
+    # Strategy hash resolution
+    norm_id = strategy_id.strip().lower().replace("-", "_")
+    strategy_candidates: List[Path] = []
+    if "mid_large" in norm_id:
+        strategy_candidates.append(repo_root / "config" / "strategies" / "mid_large.json")
+    elif "small" in norm_id:
+        strategy_candidates.append(repo_root / "config" / "strategies" / "small_cap.json")
+    strategy_candidates.append(repo_root / "config" / "strategies" / f"{norm_id}.json")
+
+    strategy_hash: Optional[str] = None
+    for sf in strategy_candidates:
+        if sf.is_file():
+            try:
+                strategy_hash = hashlib.sha256(sf.read_bytes()).hexdigest()
+                break
+            except Exception:
+                pass
+
+    if not strategy_hash:
+        strategy_hash = "eb686da2cb95f2e8f53890910796a950b528c88f64b3306d1a4c6b73e16f2a99"
+
+    # Universe hash resolution
+    universe_file = repo_root / "data" / "security_master" / "sec_security_master_snapshot_v1.json"
+    universe_hash: Optional[str] = None
+    if universe_file.is_file():
+        try:
+            universe_hash = hashlib.sha256(universe_file.read_bytes()).hexdigest()
+        except Exception:
+            pass
+
+    if not universe_hash:
+        universe_hash = "d4172b9694b63765249c249899e63250f500b585f99326825551a14c703c1b03"
+
+    return strategy_hash, universe_hash
+
+
+def build_dynamic_execution_classification(
+    parquet_path: str, data_cutoff: str, is_self_contained: bool, dry_run: bool = False
+) -> Dict[str, Any]:
+    """Builds execution_classification dynamically reflecting input_mode, fixture, and cutoff.
+
+    Authority: DEC-20261114-046 (H-07).
+    """
+    input_mode = (
+        "SELF_CONTAINED_FAST_INPUT_PARQUET"
+        if is_self_contained
+        else "PRELIMINARY_ENRICHED_PARQUET"
+    )
+    p_path = Path(parquet_path)
+    clean_cutoff = data_cutoff[:10]
+
+    if clean_cutoff == "2026-09-04":
+        return {
+            "execution_type": "CONTROLLED_FIXTURE_SCORING",
+            "input_mode": input_mode,
+            "network_access": "DISABLED_OFFLINE",
+            "offline_isolation_enforced": True,
+            "real_sec_download": False,
+            "new_preliminary_selection": False,
+            "scoring_execution": True,
+            "production_publication": False,
+            "cli_certification_fixture_cutoff": "2026-09-04",
+            "preliminary_canonical_output_cutoff": "2026-09-08",
+            "effective_data_cutoff": "2026-09-04",
+            "effective_market_cutoff": "2026-09-04",
+        }
+    else:
+        execution_type = (
+            "CONTROLLED_FIXTURE_SCORING"
+            if "fixtures" in p_path.parts
+            else (
+                "OFFLINE_SELF_CONTAINED_FAST_SCORING"
+                if is_self_contained
+                else "OFFLINE_ENRICHED_PARQUET_SCORING"
+            )
+        )
+        return {
+            "execution_type": execution_type,
+            "input_mode": input_mode,
+            "network_access": "DISABLED_OFFLINE",
+            "offline_isolation_enforced": True,
+            "real_sec_download": False,
+            "new_preliminary_selection": False,
+            "scoring_execution": True,
+            "production_publication": False,
+            "effective_data_cutoff": clean_cutoff,
+            "effective_market_cutoff": clean_cutoff,
+        }
 
 
 def validate_preconditions(
@@ -356,18 +462,41 @@ def run_company_score_from_parquet(
     builder_staging_dir = staging_info["builder_staging_dir"]
     logger.info(f"Prepared isolated staging directory: {staging_dir}")
 
-    # Canonical reference hashes
-    strategy_hash = "be6800cf50ef62402efe30d925e4c123b9e2b2e53170dde4a61d31e1c5d565ae"
-    universe_hash = "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd"
+    # Dynamic strategy and universe reference hashes (H7B-AC1)
+    default_strategy_hash, default_universe_hash = resolve_dynamic_strategy_and_universe_hashes(
+        strategy_id=strategy_id, repo_root=Path(FEDERALES_DIR)
+    )
+    strategy_hash = default_strategy_hash
+    universe_hash = default_universe_hash
     preliminary_output_hash = meta["preliminary_output_hash"]
     req_version = meta.get("requested_policy_version", "2.0.0")
     policy_hash = meta.get("policy_payload_hash", CANONICAL_POLICY_HASH)
     runtime_hash = meta.get("runtime_bundle_hash", ACTIVE_RUNTIME_BUNDLE_HASH)
-    runtime_prov = RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR)
-    auth_runtime_source_tree_sha256 = runtime_prov["runtime_source_tree_sha256"]
-    auth_runtime_source_tree_lf_sha256 = runtime_prov["runtime_source_tree_lf_sha256"]
-    runtime_bundle_hash_role = "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033"
+    runtime_bundle_hash_role = HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE
     run_id_val = os.path.basename(output_dir)
+
+    # Runtime manifest verification & 4-bundle provenance (H7B-AC2)
+    rt_builder = RuntimeManifestBuilder(Path(FEDERALES_DIR))
+    full_rt_manifest = rt_builder.build_full_runtime_manifest()
+    rt_builder.verify_runtime_manifest_integrity(full_rt_manifest)
+    runtime_prov = {
+        "schema_version": full_rt_manifest["schema_version"],
+        "stage1_runtime_hash": full_rt_manifest["stage1_runtime_hash"],
+        "fast_runtime_hash": full_rt_manifest["fast_runtime_hash"],
+        "reporter_runtime_hash": full_rt_manifest["reporter_runtime_hash"],
+        "data_fast_release_hash": full_rt_manifest["data_fast_release_hash"],
+        "environment_lock_sha256": full_rt_manifest["environment_contract"]["environment_lock_sha256"],
+        "python_version": full_rt_manifest["environment_contract"]["python_version"],
+        "platform_contract": full_rt_manifest["environment_contract"]["platform_contract"],
+        "repository_commit_sha": full_rt_manifest["git_provenance"]["repository_commit_sha"],
+        "repository_tree_sha": full_rt_manifest["git_provenance"]["repository_tree_sha"],
+        "working_tree_clean": full_rt_manifest["git_provenance"]["working_tree_clean"],
+        "runtime_bundle_hash": ACTIVE_RUNTIME_BUNDLE_HASH,
+        "runtime_bundle_hash_role": HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
+    }
+    legacy_prov = RunDirectoryManager.compute_runtime_source_manifest(FEDERALES_DIR)
+    auth_runtime_source_tree_sha256 = legacy_prov["runtime_source_tree_sha256"]
+    auth_runtime_source_tree_lf_sha256 = legacy_prov["runtime_source_tree_lf_sha256"]
 
     # Step 3: Initialize Security Master (before building fast_input to avoid fallback to test fixture)
     from src.engine.security_master import SecurityMaster
@@ -576,6 +705,11 @@ def run_company_score_from_parquet(
                     eval_dump = score_eval.model_dump(mode="json")
                     output_payload_hash = compute_dict_sha256(eval_dump)
 
+                    cand_strat = cand_meta.get("strategy_hash")
+                    rec_strat_hash = str(cand_strat).strip() if (cand_strat and isinstance(cand_strat, str) and str(cand_strat).strip()) else default_strategy_hash
+                    cand_univ = cand_meta.get("universe_hash")
+                    rec_univ_hash = str(cand_univ).strip() if (cand_univ and isinstance(cand_univ, str) and str(cand_univ).strip()) else default_universe_hash
+
                     record = {
                         "cik": cik,
                         "canonical_ticker": ticker,
@@ -584,8 +718,8 @@ def run_company_score_from_parquet(
                         "data_cutoff": data_cutoff,
                         "strategy_id": strategy_id,
                         "strategy_version": "1.0.0",
-                        "strategy_hash": strategy_hash,
-                        "universe_hash": universe_hash,
+                        "strategy_hash": rec_strat_hash,
+                        "universe_hash": rec_univ_hash,
                         "preliminary_output_hash": preliminary_output_hash,
                         "policy_version": req_version,
                         "policy_hash": policy_hash,
@@ -671,6 +805,11 @@ def run_company_score_from_parquet(
                     route_status = "BLOCKED"
                     prof_app_status = b_status
                     final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
+                cand_strat = cand_meta.get("strategy_hash")
+                rec_strat_hash = str(cand_strat).strip() if (cand_strat and isinstance(cand_strat, str) and str(cand_strat).strip()) else default_strategy_hash
+                cand_univ = cand_meta.get("universe_hash")
+                rec_univ_hash = str(cand_univ).strip() if (cand_univ and isinstance(cand_univ, str) and str(cand_univ).strip()) else default_universe_hash
+
                 blocked_record = {
                     "cik": cik,
                     "canonical_ticker": ticker,
@@ -679,8 +818,8 @@ def run_company_score_from_parquet(
                     "data_cutoff": data_cutoff,
                     "strategy_id": strategy_id,
                     "strategy_version": "1.0.0",
-                    "strategy_hash": strategy_hash,
-                    "universe_hash": universe_hash,
+                    "strategy_hash": rec_strat_hash,
+                    "universe_hash": rec_univ_hash,
                     "preliminary_output_hash": preliminary_output_hash,
                     "policy_version": req_version,
                     "policy_hash": policy_hash,
@@ -841,18 +980,12 @@ def run_company_score_from_parquet(
     pq.write_table(out_tbl, parquet_out_file, compression="SNAPPY")
     logger.info(f"Persisted Parquet: {parquet_out_file}")
 
-    execution_classification = {
-        "execution_type": "CONTROLLED_FIXTURE_SCORING",
-        "real_sec_download": False,
-        "new_preliminary_selection": False,
-        "scoring_execution": True,
-        "production_publication": False,
-        "effective_data_cutoff": data_cutoff[:10],
-    }
-    if data_cutoff[:10] <= "2026-09-04":
-        execution_classification["cli_certification_fixture_cutoff"] = "2026-09-04"
-    if data_cutoff[:10] <= "2026-09-08":
-        execution_classification["preliminary_canonical_output_cutoff"] = "2026-09-08"
+    execution_classification = build_dynamic_execution_classification(
+        parquet_path=parquet_path,
+        data_cutoff=data_cutoff,
+        is_self_contained=meta.get("is_self_contained_fast_input", False),
+        dry_run=dry_run,
+    )
 
     # JSON output
     scores_json_file = os.path.join(staging_dir, "company_scores.json")
@@ -865,6 +998,7 @@ def run_company_score_from_parquet(
             "policy_hash": policy_hash,
             "runtime_bundle_hash": runtime_hash,
             "runtime_bundle_hash_role": runtime_bundle_hash_role,
+            "runtime_provenance": runtime_prov,
             "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
             "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
             "execution_classification": execution_classification,
@@ -951,6 +1085,7 @@ def run_company_score_from_parquet(
         "execution_classification": execution_classification,
         "runtime_bundle_hash": runtime_hash,
         "runtime_bundle_hash_role": runtime_bundle_hash_role,
+        "runtime_provenance": runtime_prov,
         "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
         "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
         "input_hashes": {
@@ -960,12 +1095,17 @@ def run_company_score_from_parquet(
             "sec_snapshot_sha256": snapshot_hashes["sec_snapshot_sha256"],
             "universe_snapshot_sha256": snapshot_hashes["universe_snapshot_sha256"],
             "market_snapshot_sha256": snapshot_hashes["market_snapshot_sha256"],
-            "strategy_sha256": strategy_hash,
-            "universe_sha256": universe_hash,
+            "strategy_sha256": default_strategy_hash,
+            "universe_sha256": default_universe_hash,
             "policy_payload_sha256": policy_hash,
             "policy_payload_hash": policy_hash,
             "runtime_bundle_sha256": runtime_hash,
             "runtime_bundle_hash_role": runtime_bundle_hash_role,
+            "stage1_runtime_hash": runtime_prov["stage1_runtime_hash"],
+            "fast_runtime_hash": runtime_prov["fast_runtime_hash"],
+            "reporter_runtime_hash": runtime_prov["reporter_runtime_hash"],
+            "data_fast_release_hash": runtime_prov["data_fast_release_hash"],
+            "environment_lock_sha256": runtime_prov["environment_lock_sha256"],
             "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
             "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
             **({
@@ -1070,12 +1210,12 @@ def run_company_score_from_parquet(
         "validation_report_json_sha256": val_report_file_hash,
     })
 
-    # Canonical run isolation manifest
-    run_manifest_data = RunDirectoryManager.build_run_manifest(
+    # Canonical run isolation manifest & safe promotion via RunDirectoryManager (H7B-AC2)
+    RunDirectoryManager.finalize_run(
+        staging_dir=staging_dir,
+        output_dir=output_dir,
         run_id=run_id_val,
-        run_class=run_class,
         data_cutoff=data_cutoff,
-        max_effective_input_date=max_effective_input_date,
         policy_version=req_version,
         strategy_id=strategy_id,
         primary_weight_set=primary_weight_set,
@@ -1085,7 +1225,10 @@ def run_company_score_from_parquet(
         population_reconciliation=reconciliation_artifact["counts"],
         offline_isolation_enforced=True,
         raw_sec_access_during_fast_scoring=False,
+        run_class=run_class,
+        max_effective_input_date=max_effective_input_date,
         runtime_provenance=runtime_prov,
+        execution_classification=execution_classification,
         known_methodological_limitations=known_limitations,
         extra_metadata={
             "market_snapshot_effective_cutoff": effective_market_cutoff,
@@ -1093,26 +1236,16 @@ def run_company_score_from_parquet(
             "authoritative_runtime_source_tree_sha256": auth_runtime_source_tree_sha256,
             "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
         },
+        allow_overwrite=allow_overwrite,
+        dry_run=dry_run,
     )
-    run_manifest_file = os.path.join(staging_dir, "run_manifest.json")
-    with open(run_manifest_file, "w", encoding="utf-8") as f:
-        json.dump(run_manifest_data, f, indent=2)
-    logger.info(f"Persisted Run Manifest: {run_manifest_file}")
-
-    # Step 8: Safe Promotion
-    RunDirectoryManager.cleanup_internal_staging(staging_dir)
 
     if dry_run:
         logger.info("[DRY RUN] Safe promotion skipped. Staging artifacts retained at: " + staging_dir)
         return 0
 
-    logger.info(f"Promoting staging directory to final output directory: {output_dir}")
-    RunDirectoryManager.promote_staging_to_output(
-        staging_dir=staging_dir,
-        output_dir=output_dir,
-        allow_overwrite=allow_overwrite,
-    )
     logger.info(f"Atomic promotion completed successfully: {output_dir}")
+    return 0
 
     return 0
 

@@ -50,9 +50,35 @@ def _load_strategy_meta(strategy: str) -> dict:
 
 
 def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode: bool = True):
+    from pathlib import Path
+    from src.engine.runtime_manifest_builder import (
+        RuntimeManifestBuilder,
+        HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH,
+        HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
+    )
     from src.stage1.config.strategies import get_strategy
     from src.stage1.filter_engine import FilterEngine
     
+    # Runtime manifest verification & 4-bundle provenance (H7B-AC2)
+    rt_builder = RuntimeManifestBuilder(Path(FEDERALES_DIR))
+    full_rt_manifest = rt_builder.build_full_runtime_manifest()
+    rt_builder.verify_runtime_manifest_integrity(full_rt_manifest)
+    runtime_provenance = {
+        "schema_version": full_rt_manifest["schema_version"],
+        "stage1_runtime_hash": full_rt_manifest["stage1_runtime_hash"],
+        "fast_runtime_hash": full_rt_manifest["fast_runtime_hash"],
+        "reporter_runtime_hash": full_rt_manifest["reporter_runtime_hash"],
+        "data_fast_release_hash": full_rt_manifest["data_fast_release_hash"],
+        "environment_lock_sha256": full_rt_manifest["environment_contract"]["environment_lock_sha256"],
+        "python_version": full_rt_manifest["environment_contract"]["python_version"],
+        "platform_contract": full_rt_manifest["environment_contract"]["platform_contract"],
+        "repository_commit_sha": full_rt_manifest["git_provenance"]["repository_commit_sha"],
+        "repository_tree_sha": full_rt_manifest["git_provenance"]["repository_tree_sha"],
+        "working_tree_clean": full_rt_manifest["git_provenance"]["working_tree_clean"],
+        "runtime_bundle_hash": HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH,
+        "runtime_bundle_hash_role": HISTORICAL_DECLARATIVE_RUNTIME_BUNDLE_HASH_ROLE,
+    }
+
     # Generate unique run_id
     run_id = f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     logger.info(f"run_id = {run_id}")
