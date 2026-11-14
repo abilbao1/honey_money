@@ -125,9 +125,9 @@ def test_h7a_ac2_relative_posix_paths_and_git_blob_parity(real_manifest: Dict[st
 
             if rel_p in committed_sample_files:
                 seen_committed.add(rel_p)
-                # Verify git blob sha matches git hash-object / git rev-parse
+                # Verify git blob sha matches git hash-object --no-filters (raw on-disk bytes)
                 git_blob = subprocess.check_output(
-                    ["git", "hash-object", rel_p],
+                    ["git", "hash-object", "--no-filters", rel_p],
                     cwd=FEDERALES_DIR,
                     text=True,
                 ).strip()
