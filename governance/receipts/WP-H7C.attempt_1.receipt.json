@@ -1,0 +1,24 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H7C",
+  "hito_id": null,
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H7C.contract.json",
+  "contract_sha256": "77196672034236dd8b80176b2d66bf29549f9f14cc9549b6afa2ad28ae3a6647",
+  "baseline_commit_sha": "96b20df1b6080d4b1529962c81d73a155c98eb51",
+  "head_commit_sha": "96b20df1b6080d4b1529962c81d73a155c98eb51",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/current_state.json": "c7041b9fedb82586ba6f3bc1ec9f84e950397597f2d16aeaa2c47d3e5a7b667f"
+  },
+  "created_files": {
+    "governance/h7_runtime_metadata_and_immutability_reconciliation.json": "cd04e53a6198c8f7700c82c060a52c6511f4ea7bbf9b7b9bd736c07e48c258fb",
+    "tests/unit/test_h7c_semantic_reproducibility_and_historical_immutability.py": "312d0c42259651eec6afbac1b7984c47ec140494f84178319e58d511ccb71961"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h7c_semantic_reproducibility_and_historical_immutability.py tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py tests/governance/test_company_score_from_parquet_cli.py tests/reporting/test_fast_results_reporter.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 45%]\n........................................................................ [ 90%]\n................                                                         [100%]\n160 passed in 75.53s (0:01:15)",
+  "generated_at_utc": "2026-11-14T15:23:10.041742+00:00",
+  "receipt_sha256": "9a4cb68425f0d53c06b833f822cad07da4c5bb4d495f206992a9661e848574d8"
+}

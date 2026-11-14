@@ -1,0 +1,119 @@
+{
+  "artifact_id": "h7_runtime_metadata_and_immutability_reconciliation",
+  "schema_version": "1.0.0",
+  "phase": "H7",
+  "title": "H7 Runtime Metadata, 4-Bundle Cryptographic Hashes, Three-Tier Reproducibility, and Historical Immutability Reconciliation",
+  "authority_decision_ids": [
+    "DEC-20261017-034",
+    "DEC-20261025-037",
+    "DEC-20261114-046"
+  ],
+  "status": "VERIFIED_COMPLETE",
+  "created_at_utc": "2026-11-14T15:20:00Z",
+  "commit_traceability": {
+    "h6_closure_wp_h6d_commit": "ef6d39c225e3e9a544f253b8ed794638a08fd339",
+    "wp_h7a_commit": "b0f64cf3b40c568036b4cf2197b5a3c0b7076339",
+    "wp_h7b_commit": "96b20df1b6080d4b1529962c81d73a155c98eb51",
+    "baseline_commit_sha": "96b20df1b6080d4b1529962c81d73a155c98eb51"
+  },
+  "four_separated_runtime_bundles": {
+    "stage1_runtime_hash": "65eeb35e24a81158639066fdd7cb5ed14c6ee09aea2bd50748da7756bca4fc3b",
+    "fast_runtime_hash": "c352200761bbb99c13afa7e75539ffee7def789befc2e5c2d48ea84f16bfa78a",
+    "reporter_runtime_hash": "27e3bdeef61f10e31d0dfd1889b14f07df851a960fe66dcaf975efbf3e9e4a07",
+    "data_fast_release_hash": "153c9e0bd0328d1da8ed193c3f5d4fd5e95610da5e8d6a5f747956487a4235b4",
+    "environment_lock_sha256": "0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831",
+    "historical_runtime_bundle_hash_anchor": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+    "historical_runtime_bundle_hash_role": "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033"
+  },
+  "dynamic_provenance_remediation": {
+    "findings_remediated": [
+      "H-01",
+      "H-02",
+      "H-07"
+    ],
+    "strategy_hashes": {
+      "mid-large": "6a73463dc5b09fffc98b9e060a0d2262137dfef9cd0f8a15d8af8ec0867c7e58",
+      "small-cap": "1bc17e5267574b1325879f2d150f81c62a3d6ee8752dd958303050d0cf9c1604"
+    },
+    "security_master_universe_sha256": "3315c6092746e9d123161b92ffb923d8dcbaa6fb5e78aa25a2219e2df7b1b439",
+    "lockfile_hygiene": {
+      "requirements_lock_path": "requirements.lock",
+      "requirements_lock_sha256": "0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831",
+      "zero_unpinned_dependencies": true
+    }
+  },
+  "three_tier_reproducibility_verification": {
+    "level_1_economic": {
+      "status": "VERIFIED_EXACT_MATCH",
+      "max_absolute_score_delta": 0.0,
+      "identical_gate_classifications": true,
+      "identical_coverage_tiers": true,
+      "entities_evaluated_count": 5
+    },
+    "level_2_cryptographic_semantic": {
+      "status": "VERIFIED_IDENTICAL_SEMANTIC_HASHES",
+      "canonical_hashing_function": "compute_canonical_semantic_hash",
+      "artifacts_verified": [
+        "company_scores.json",
+        "screen_and_score_population_reconciliation.json",
+        "run_manifest.json"
+      ],
+      "ephemeral_fields_isolated": [
+        "created_at_utc",
+        "generated_at_utc",
+        "calculated_at",
+        "execution_timestamp_utc",
+        "execution_duration_ms",
+        "run_id",
+        "output_dir",
+        "manifest_path",
+        "source_run_dir",
+        "report_dir",
+        "updated_at_utc",
+        "output_hashes"
+      ]
+    },
+    "level_3_deterministic_physical": {
+      "status": "VERIFIED_DETERMINISTIC_SERIALIZATION",
+      "parquet_schema": "COMPANY_SCORES_PARQUET_SCHEMA (40 explicit PyArrow typed fields, 0 pa.null() columns)",
+      "parquet_compression": "SNAPPY",
+      "row_ordering": "cik ASC",
+      "byte_identical_with_constant_execution_metadata": true
+    }
+  },
+  "historical_runs_immutability_verification": {
+    "data_runs_status": "CLEAN_ZERO_UNTRACKED_OR_MODIFIED_FILES",
+    "historical_directories_protected_count": 6,
+    "historical_directories_audited": [
+      "data/runs/FAST_COVERAGE_RECOVERY_20260924_001",
+      "data/runs/SCREEN_AND_SCORE_MANUAL_20260923_001",
+      "data/runs/SCREEN_AND_SCORE_MANUAL_20260927_001",
+      "data/runs/SCREEN_AND_SCORE_MANUAL_20260929_001",
+      "data/runs/SCREEN_AND_SCORE_MANUAL_20261008_001",
+      "data/runs/fast_run_001"
+    ],
+    "fail_closed_guard": "HistoricalRunMutationError raised on any targeting of data/runs/* or finalized directory",
+    "mutation_attempts_blocked": true,
+    "zero_bytes_altered": true
+  },
+  "downstream_consumer_compatibility": {
+    "fast_results_markdown_renderer": {
+      "status": "SUCCESS",
+      "total_reports_generated": 6,
+      "report_generation_manifest_verified": true
+    },
+    "deep_fast_reader": {
+      "status": "VERIFIED_OK_TRUE",
+      "blocking_issues_count": 0,
+      "warnings_count": 0,
+      "all_ciks_resolvable": true
+    }
+  },
+  "economic_invariants": {
+    "no_new_canonical_scoring_run": true,
+    "historical_runs_immutable": true,
+    "missing_is_not_zero": true,
+    "no_company_specific_code_rules": true,
+    "routing_remains_disabled": true
+  }
+}
