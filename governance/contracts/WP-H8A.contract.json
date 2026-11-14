@@ -1,0 +1,103 @@
+{
+  "contract_version": "1.0.0",
+  "contract_schema_version": "1.0.0",
+  "work_package_id": "WP-H8A",
+  "wp_id": "WP-H8A",
+  "hito_id": "H8",
+  "phase": "H8",
+  "title": "H8A: Static AST Zero-Overrides Audit (D-04), Real On-Disk Population & Funnel Reconstruction, 4-Bundle Hash Reconciliation, Policy Authority Check, and Fail-Closed Pre-Execution Gate",
+  "authority_decision_ids": [
+    "DEC-20261017-034",
+    "DEC-20261025-037",
+    "DEC-20261114-047",
+    "DEC-20261114-048"
+  ],
+  "target_branch": "main",
+  "baseline_commit_sha": "65432ed2d6746c0afaefbf357fff5b6fe5928adf",
+  "objective": "Execute the static AST zero-overrides audit (D-04) across all 60 files of the 3 runtime bundles, resolve all 5 H8 preflight contradictions directly from on-disk inputs without fixture assumptions, reconstruct the real Stage 1 -> FAST funnel and terminal buckets (67 = 64 SCORED + 2 OUT_OF_SCOPE [ENVA, NEM] + 1 INPUT_FAILED [HEI-A]), evaluate the fail-closed pre-execution gate for SCREEN_AND_SCORE_CANONICAL_20260327_H8_001, and halt before opening WP-H8B because (1) on-disk domestic snapshots have effective cutoffs in 2026-09-04..2026-10-30 exceeding 2026-03-27 and (2) data/market_data/ only contains a 23-entity snapshot causing full-universe offline Stage 1 to fail closed at Step 4 with OfflineIsolationError.",
+  "allowed_files": [
+    "governance/contracts/WP-H8A.contract.json",
+    "governance/director_decisions.jsonl",
+    "governance/current_state.json",
+    "src/stage1/h8_pre_execution_gate.py",
+    "governance/h8a_zero_overrides_and_pre_execution_gate.json",
+    "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py"
+  ],
+  "prohibited_files": [
+    "config/policies/",
+    "data/runs/",
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+    "data/sec_edgar/distress_evidence_snapshot.json",
+    "data/sec_edgar/distress_evidence_snapshot_v2.json",
+    "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json",
+    "src/deep/",
+    "config/deep/",
+    "tests/deep/",
+    "docs/deep/",
+    "scripts/verify_wp_delivery.py",
+    "scripts/generate_wp_receipt.py",
+    "scripts/wp_mutex.py",
+    "src/engine/runtime_manifest_builder.py",
+    "scripts/run_stage1_pipeline.py",
+    "scripts/run_company_score_from_parquet.py",
+    "src/reporting/"
+  ],
+  "protected_file_hashes": {
+    "config/policies/fast_scoring_v2_1_1.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
+    },
+    "config/policies/fast_scoring_v2.json": {
+      "hash_mode": "canonical_json_sha256",
+      "expected_sha256": "7a2b05363e659510e9f3fb0203529997e1dc80bcf12b7c840fb81672c5790e9b"
+    },
+    "data/sec_edgar/distress_evidence_snapshot.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928"
+    },
+    "data/sec_edgar/distress_evidence_snapshot_v2.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18"
+    },
+    "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9"
+    },
+    "data/sec_edgar/foreign_issuer_documentary_snapshot_v1.json": {
+      "hash_mode": "raw_file_sha256",
+      "expected_sha256": "7cac9de8100ce82fb41ef787d1105845b19c4086098b47021d36b2885385e072"
+    }
+  },
+  "required_artifacts": [
+    "governance/director_decisions.jsonl",
+    "governance/current_state.json",
+    "src/stage1/h8_pre_execution_gate.py",
+    "governance/h8a_zero_overrides_and_pre_execution_gate.json",
+    "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py"
+  ],
+  "required_tests": [
+    "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py",
+    "tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py",
+    "tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py",
+    "tests/unit/test_h7c_semantic_reproducibility_and_historical_immutability.py",
+    "tests/unit/test_h6c_real_foreign_issuers_validation_and_reconciliation.py",
+    "tests/unit/test_h5_unbounded_survivor_selection_and_scoring.py",
+    "tests/unit/test_h4r_technical_hygiene_and_output_contract.py"
+  ],
+  "acceptance_criteria": [
+    "Append DEC-20261114-048 to governance/director_decisions.jsonl and update governance/current_state.json recording the formal acceptance of H7 on 65432ed2d6746c0afaefbf357fff5b6fe5928adf, the Gemini 4 Hydrogen swarm workflow, and the WP-H8A pre-execution gate execution and fail-closed hold before WP-H8B.",
+    "Implement src/stage1/h8_pre_execution_gate.py (without using any company-specific ticker or CIK literals compared against identifier variables so scan_python_ast_invariants passes with 0 violations, and without altering any of the 4 runtime bundle hashes) to: (1) execute static AST zero-overrides verification (D-04) across all 60 unique files of stage1_runtime (24), fast_runtime (42), and reporter_runtime (7), proving PRODUCTION_OVERRIDE == 0; (2) reconstruct the real on-disk funnel from data/universe/universe_snapshot_*.json, outputs/excluded_by_sic.csv, data/sec_edgar/companyfacts.zip, data/market_data/preliminary_market_data_snapshot_*.parquet, and outputs/candidates_mid-large.parquet; (3) reconstruct the real FAST 2.1.1 terminal population from the 67 persisted Stage 1 survivors (67 = 64 SCORED + 2 OUT_OF_SCOPE + 1 INPUT_FAILED) and prove that SIRI is absent while HEI-A is the 1 INPUT_FAILED entity; (4) verify the 4 definitive runtime hashes and explain the data_fast_release_hash change from 35c46542... (WP-H7C pre-AST-tightening) to f059b4f4... (final H7 closure 65432ed); (5) verify config/policies/fast_scoring_v2_1_1.json (1bc89367...) as sole policy authority; and (6) evaluate the fail-closed pre-execution gate for SCREEN_AND_SCORE_CANONICAL_20260327_H8_001.",
+    "Persist governance/h8a_zero_overrides_and_pre_execution_gate.json containing complete, verifiable evidence for all 5 Director preflight corrections, the 8 stopping conditions, and the two fail-closed blockers preventing WP-H8B from opening automatically: (a) CUTOFF_INCOMPATIBILITY_WITH_2026_03_27 (all domestic universe, market data, security master, documentary, distress, and Stage 1 candidate snapshots on disk have effective cutoffs in 2026-09-04..2026-10-30 exceeding 2026-03-27, which was only the H6 foreign diagnostic cutoff), and (b) STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP (data/market_data/ only contains a 23-entity snapshot, so running Stage 1 Step 4 offline from the 5,890-issuer universe raises OfflineIsolationError).",
+    "Implement tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py verifying all functions of src/stage1/h8_pre_execution_gate.py, the 0-override AST invariant across all 3 runtime bundles, the invariance of the 4 runtime bundle hashes, the real population and funnel reconciliation, and the fail-closed pre-execution gate verdict."
+  ],
+  "invariants": {
+    "forbid_company_specific_rules": true,
+    "forbid_pyarrow_null_columns": true,
+    "forbid_historical_run_mutation": true,
+    "forbid_network_in_analytical_runtime": true,
+    "forbid_missing_as_zero": true
+  },
+  "max_attempts": 3,
+  "max_rejections_before_escalation": 2,
+  "escalation_target": "ARGON_4_0"
+}

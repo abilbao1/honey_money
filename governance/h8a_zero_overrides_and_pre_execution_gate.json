@@ -1,0 +1,1349 @@
+{
+  "artifact_id": "h8a_zero_overrides_and_pre_execution_gate",
+  "schema_version": "1.0.0",
+  "work_package_id": "WP-H8A",
+  "mandate": "DEC-20261114-048",
+  "evaluated_at_utc": "2026-11-14T18:41:55.427991+00:00",
+  "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20260327_H8_001",
+  "target_cutoff": "2026-03-27",
+  "target_run_exists_on_disk": false,
+  "gate_passed": false,
+  "wp_h8b_authorized_to_open": false,
+  "gate_verdict": "HOLD_FAIL_CLOSED_BEFORE_WP_H8B",
+  "stopping_conditions": {
+    "population_reconciled": true,
+    "all_inputs_within_cutoff": false,
+    "policy_unchanged": true,
+    "zero_open_incidents": true,
+    "target_run_does_not_exist": true,
+    "offline_execution_without_network": false,
+    "zero_unexplained_drift": true,
+    "deep_reader_compatible_without_modification": true
+  },
+  "blockers": [
+    {
+      "blocker_code": "CUTOFF_INCOMPATIBILITY_WITH_2026_03_27",
+      "severity": "BLOCKER",
+      "summary": "Target cutoff '2026-03-27' is incompatible with all domestic on-disk snapshots, whose effective cutoffs fall in 2026-09-04..2026-10-30. 2026-03-27 was only the H6 foreign issuer diagnostic validation cutoff.",
+      "out_of_cutoff_artifacts": [
+        "data/universe/universe_snapshot_2026-09-08.json",
+        "data/universe/universe_snapshot_2026-09-23.json",
+        "data/universe/universe_snapshot_2026-09-27.json",
+        "data/universe/universe_snapshot_2026-09-29.json",
+        "data/universe/universe_snapshot_2026-10-08.json",
+        "data/security_master/sec_security_master_snapshot_v1.json",
+        "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+        "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
+        "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+        "data/sec_edgar/distress_evidence_snapshot_v2.json",
+        "outputs/candidates_mid-large.parquet"
+      ]
+    },
+    {
+      "blocker_code": "STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP",
+      "severity": "BLOCKER",
+      "summary": "data/market_data/ contains only 23 entities vs 5890 canonical universe issuers. Running Stage 1 Step 4 offline from the full universe raises OfflineIsolationError.",
+      "probe_error": "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Market data snapshot missing or incomplete in offline mode (silent fallback to live yfinance is prohibited)"
+    }
+  ],
+  "blocker_codes": [
+    "CUTOFF_INCOMPATIBILITY_WITH_2026_03_27",
+    "STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP"
+  ],
+  "zero_overrides_audit": {
+    "audit_id": "D04_STATIC_AST_ZERO_OVERRIDES_AUDIT",
+    "d04_invariant_passed": true,
+    "production_overrides_count": 0,
+    "bundles_file_counts": {
+      "stage1_runtime": 24,
+      "fast_runtime": 42,
+      "reporter_runtime": 7
+    },
+    "unique_bundle_files_count": 60,
+    "unique_bundle_py_files_count": 53,
+    "unique_bundle_non_py_files_count": 7,
+    "non_py_bundle_files": [
+      "config/policies/fast_scoring_v2_1_1.json",
+      "config/strategies/mid_large.json",
+      "config/strategies/small_cap.json",
+      "src/reporting/status_display_dictionary.json",
+      "src/reporting/templates/blocked_entity_template.md.j2",
+      "src/reporting/templates/run_summary_template.md.j2",
+      "src/reporting/templates/scored_entity_template.md.j2"
+    ],
+    "ast_scanned_py_files_count": 54,
+    "ast_scanned_py_files": [
+      "scripts/run_company_score_from_parquet.py",
+      "scripts/run_stage1_pipeline.py",
+      "src/engine/contracts/distress_evidence.py",
+      "src/engine/contracts/enums.py",
+      "src/engine/contracts/fast_projection_terminal.py",
+      "src/engine/contracts/fast_scoring.py",
+      "src/engine/contracts/fast_valuation_authorization.py",
+      "src/engine/contracts/fast_valuation_foundation.py",
+      "src/engine/contracts/fcff_assessment.py",
+      "src/engine/contracts/fcff_methodological_certification_v2.py",
+      "src/engine/contracts/fcff_normalization_assessment.py",
+      "src/engine/contracts/historical_consumption.py",
+      "src/engine/contracts/historical_fcff.py",
+      "src/engine/contracts/productive_fcff_normalization.py",
+      "src/engine/contracts/valuation_fcff_input_candidate.py",
+      "src/engine/identity_gate.py",
+      "src/engine/loaders/fast_scoring_loader.py",
+      "src/engine/runtime_manifest_builder.py",
+      "src/engine/scoring/fast_activation_policy.py",
+      "src/engine/scoring/fast_applicability_gate.py",
+      "src/engine/scoring/fast_distress_gate.py",
+      "src/engine/scoring/fast_gate_precedence.py",
+      "src/engine/scoring/fast_scoring_engine_v2.py",
+      "src/engine/scoring/preliminary_parquet_adapter.py",
+      "src/engine/security_master.py",
+      "src/engine/security_selector.py",
+      "src/engine/strategy_loader.py",
+      "src/reporting/fast_result_contract_validator.py",
+      "src/reporting/fast_results_markdown_renderer.py",
+      "src/reporting/fast_results_reporter_cli.py",
+      "src/stage1/accounting_integrity_extractor.py",
+      "src/stage1/candidate_loader.py",
+      "src/stage1/config/settings.py",
+      "src/stage1/config/strategies.py",
+      "src/stage1/distress_extractor.py",
+      "src/stage1/enrichment.py",
+      "src/stage1/fast_input_builder.py",
+      "src/stage1/fast_metrics.py",
+      "src/stage1/filter_engine.py",
+      "src/stage1/foreign_issuer_support.py",
+      "src/stage1/h8_pre_execution_gate.py",
+      "src/stage1/historical_contracts.py",
+      "src/stage1/historical_exporter.py",
+      "src/stage1/metrics.py",
+      "src/stage1/models.py",
+      "src/stage1/multiclass_capitalization.py",
+      "src/stage1/providers/edgar_provider.py",
+      "src/stage1/providers/macro_provider.py",
+      "src/stage1/providers/yfinance_provider.py",
+      "src/stage1/run_directory_manager.py",
+      "src/stage1/screener.py",
+      "src/stage1/snapshot_manager.py",
+      "src/stage1/split_normalizer.py",
+      "src/stage1/validator.py"
+    ],
+    "ast_violations_count": 0,
+    "ast_violations": [],
+    "declarative_metadata_checks": [
+      {
+        "path": "config/auditor_tier_dictionary.json",
+        "exists_on_disk": false,
+        "classification": "DECLARATIVE_METADATA_NOT_PRESENT_ON_DISK",
+        "is_production_company_rule": false
+      },
+      {
+        "path": "src/reporting/status_display_dictionary.json",
+        "exists_on_disk": true,
+        "classification": "DECLARATIVE_METADATA",
+        "sha256": "2865a1dddb38eb52dc020f9379426566094846674a7d101776514e815678ef64",
+        "is_production_company_rule": false
+      },
+      {
+        "path": "config/policies/fast_scoring_v2_1_1.json",
+        "exists_on_disk": true,
+        "classification": "DECLARATIVE_POLICY_CONTRACT",
+        "is_production_company_rule": false
+      }
+    ]
+  },
+  "funnel_and_population": {
+    "universe_funnel": {
+      "snapshots": [
+        {
+          "file": "data/universe/universe_snapshot_2026-09-08.json",
+          "raw_file_sha256": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
+          "lf_file_sha256": "22714c2fae04c2364d032548e94329f001b8c1fc94fd1b8ebb36ca4db1fb5bd5",
+          "metadata_snapshot_sha256": "66ba35b8fc5ff569e5eade1edad45825c7dee08c888f626a76f143ede0214c77",
+          "data_cutoff": "2026-09-08",
+          "created_at_utc": "2026-09-22T21:57:49.072212+00:00",
+          "total_raw_securities": 7658,
+          "excluded_derivatives_count": 164,
+          "canonical_issuers_count": 5887,
+          "rebuilt_non_persisted_count": 5874,
+          "second_pass_rebuilt_delta": -13,
+          "second_pass_dropped_symbols": [
+            "AVR",
+            "CVR",
+            "ELVR",
+            "EVR",
+            "FVR",
+            "HNVR",
+            "HOVR",
+            "IVR",
+            "JRVR",
+            "NVR",
+            "RSVR",
+            "SIVR",
+            "VVR"
+          ],
+          "rebuilt_non_persisted_sha256": "b7c7c80244f8c5fefd22aff4e32709153d7f6ebd801ef7495c47eb5c6e91fca0",
+          "issuers_present_in_companyfacts_zip": 5727
+        },
+        {
+          "file": "data/universe/universe_snapshot_2026-09-23.json",
+          "raw_file_sha256": "8ea3a8be99cb10be4fdcc418d794f94d7403ba1a2cdd4478c7dd60606f8f1e4b",
+          "lf_file_sha256": "4cb06fac9bb5cc510283c1dfcaf62e7873035318b2bd0291273b8c9261aefc1c",
+          "metadata_snapshot_sha256": "051ca13969b102013cd90bb13142b2a58fe2df4b5e2da2e73648d8ddd6abb78c",
+          "data_cutoff": "2026-09-23",
+          "created_at_utc": "2026-09-23T21:14:24.453178+00:00",
+          "total_raw_securities": 7659,
+          "excluded_derivatives_count": 164,
+          "canonical_issuers_count": 5889,
+          "rebuilt_non_persisted_count": 5876,
+          "second_pass_rebuilt_delta": -13,
+          "second_pass_dropped_symbols": [
+            "AVR",
+            "CVR",
+            "ELVR",
+            "EVR",
+            "FVR",
+            "HNVR",
+            "HOVR",
+            "IVR",
+            "JRVR",
+            "NVR",
+            "RSVR",
+            "SIVR",
+            "VVR"
+          ],
+          "rebuilt_non_persisted_sha256": "fe7e2560dc4572a18b5f26bf37b07d913ca9834b5685c7aee32584fb0ee8e97f",
+          "issuers_present_in_companyfacts_zip": 5729
+        },
+        {
+          "file": "data/universe/universe_snapshot_2026-09-27.json",
+          "raw_file_sha256": "a9068c6e06047c25f935dd149c312869d4ce416529a990d6c7ba3f70810bd05f",
+          "lf_file_sha256": "3fac1d7a5ea2faf9d84c34e1ab074d6db339246fbc206d3d348c63333bf84308",
+          "metadata_snapshot_sha256": "15b9ffef7be8b1d604fe0cb272caee081a85a8e6c3ed2620039a08acc889cc0d",
+          "data_cutoff": "2026-09-27",
+          "created_at_utc": "2026-09-26T23:16:41.800579+00:00",
+          "total_raw_securities": 7659,
+          "excluded_derivatives_count": 164,
+          "canonical_issuers_count": 5889,
+          "rebuilt_non_persisted_count": 5876,
+          "second_pass_rebuilt_delta": -13,
+          "second_pass_dropped_symbols": [
+            "AVR",
+            "CVR",
+            "ELVR",
+            "EVR",
+            "FVR",
+            "HNVR",
+            "HOVR",
+            "IVR",
+            "JRVR",
+            "NVR",
+            "RSVR",
+            "SIVR",
+            "VVR"
+          ],
+          "rebuilt_non_persisted_sha256": "064437b57b6567816ec192bb11f618924a0e5ad23d5117236bb42fc08ffec790",
+          "issuers_present_in_companyfacts_zip": 5729
+        },
+        {
+          "file": "data/universe/universe_snapshot_2026-09-29.json",
+          "raw_file_sha256": "427354ae0c2fce88d25db752479a655ed8932e63e9d5c3a0354f8f419d30e387",
+          "lf_file_sha256": "e7876eea82c32966db293123bd082bccaa510a3c278c621325e0bd0e455d0e03",
+          "metadata_snapshot_sha256": "f185e490bb48ff9b48806c5e64edb6a6f33c6f5107b7bc5f99d8bf8c8ec29cf9",
+          "data_cutoff": "2026-09-29",
+          "created_at_utc": "2026-09-29T16:37:24.447065+00:00",
+          "total_raw_securities": 7669,
+          "excluded_derivatives_count": 161,
+          "canonical_issuers_count": 5891,
+          "rebuilt_non_persisted_count": 5878,
+          "second_pass_rebuilt_delta": -13,
+          "second_pass_dropped_symbols": [
+            "AVR",
+            "CVR",
+            "ELVR",
+            "EVR",
+            "FVR",
+            "HNVR",
+            "HOVR",
+            "IVR",
+            "JRVR",
+            "NVR",
+            "RSVR",
+            "SIVR",
+            "VVR"
+          ],
+          "rebuilt_non_persisted_sha256": "65e655235aee815f3598fc963e3d884989146af08d43d7926812d18625380a72",
+          "issuers_present_in_companyfacts_zip": 5731
+        },
+        {
+          "file": "data/universe/universe_snapshot_2026-10-08.json",
+          "raw_file_sha256": "6f8152327686683e5bc6b3d16f65bd8d8bfc670677503154941d385d9402b035",
+          "lf_file_sha256": "3e850ca2700ebce24daf638960a6b0955e55c67de84617f0cf4ef0583b22d755",
+          "metadata_snapshot_sha256": "7dca9e1d193f76c39a6a1fc99cfee8af1eec4adcb1f2e601c6248e4aff704ff1",
+          "data_cutoff": "2026-10-08",
+          "created_at_utc": "2026-10-09T13:49:07.037867+00:00",
+          "total_raw_securities": 7663,
+          "excluded_derivatives_count": 161,
+          "canonical_issuers_count": 5890,
+          "rebuilt_non_persisted_count": 5877,
+          "second_pass_rebuilt_delta": -13,
+          "second_pass_dropped_symbols": [
+            "AVR",
+            "CVR",
+            "ELVR",
+            "EVR",
+            "FVR",
+            "HNVR",
+            "HOVR",
+            "IVR",
+            "JRVR",
+            "NVR",
+            "RSVR",
+            "SIVR",
+            "VVR"
+          ],
+          "rebuilt_non_persisted_sha256": "fd1a01abd02fd1afdf4460b1a76ff53b968c29bb92b06c58ed99ab5e5cbd1716",
+          "issuers_present_in_companyfacts_zip": 5729
+        }
+      ],
+      "excluded_by_sic_csv_rows": 41,
+      "companyfacts_zip_total_entries": 20501,
+      "cik_quarantine_exists_on_disk": false,
+      "quarantined_ciks_count": 0,
+      "second_pass_idempotency_explanation": "Re-running EdgarProvider.build_canonical_universe on already-canonicalized issuers drops 13 legitimate *VR common equity symbols (5,887->5,874 for 2026-09-08 and 5,890->5,877 for 2026-10-08) because src/stage1/multiclass_capitalization.py:31 applies sym.endswith(('-RT', '.RT', 'VR')). Persisted universe_snapshot_*.json files record the authoritative first-pass canonicalization from raw SEC entries (7,658->164 excluded->5,887 and 7,663->161 excluded->5,890).",
+      "narrative_5401_exists_in_any_universe_snapshot": false,
+      "narrative_5401_exists_in_adapter_recovery_doc": false,
+      "adapter_recovery_doc_inspected": "governance/fast_coverage_adapter_recovery_results.json",
+      "adapter_recovery_doc_bare_substring_hits": [
+        "entities.NVDA.working_capital_analysis[4].components.delta_receivables=15401000000.0"
+      ],
+      "narrative_5401_present_in_git_history": false,
+      "narrative_5401_classification": "REPORTING_ERROR_ONLY",
+      "narrative_5401_inspection_note": "Neither '5,401' nor a 5401-issuer universe count exists in any data/universe/universe_snapshot_*.json (canonical counts are 5,887-5,891), in governance/fast_coverage_adapter_recovery_results.json (where '5401' appears solely as a substring in delta_receivables=15401000000.0), or in federales git history."
+    },
+    "market_data_snapshots": [
+      {
+        "file": "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+        "raw_file_sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+        "rows_count": 230,
+        "unique_entities_count": 23,
+        "data_cutoff": "2026-09-08",
+        "min_effective_at": "2013-06-30",
+        "max_effective_at": "2026-09-22"
+      },
+      {
+        "file": "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
+        "raw_file_sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+        "rows_count": 230,
+        "unique_entities_count": 23,
+        "data_cutoff": "2026-09-08",
+        "min_effective_at": "2013-06-30",
+        "max_effective_at": "2026-09-22"
+      }
+    ],
+    "market_data_unique_ciks_total": 23,
+    "stage1_persisted_survivors": {
+      "outputs_candidates_mid_large_file": "outputs/candidates_mid-large.parquet",
+      "outputs_candidates_mid_large_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
+      "outputs_candidates_mid_large_rows": 67,
+      "outputs_candidates_mid_large_columns_count": 34,
+      "outputs_candidates_mid_large_run_ids": [
+        "run_20261009_134906_0320ba"
+      ],
+      "outputs_candidates_mid_large_price_effective_at": [
+        "2026-10-08"
+      ],
+      "operational_sec_enrichment_sources": [
+        "data/sec_edgar/companyfacts.zip",
+        "data/sec_edgar/sic_cache.json",
+        "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+        "data/sec_edgar/distress_evidence_snapshot_v2.json"
+      ],
+      "fixture_reference_file": "tests/fixtures/fast_input_67_survivors.parquet",
+      "fixture_reference_sha256": "7ad29661eec294d02b35162f356adad47133e1beb6e7cdcf707354602c4c9813",
+      "fixture_reference_rows": 67,
+      "cik_sets_identical": true,
+      "valid_for_analysis_true_count": 66,
+      "valid_for_analysis_false_count": 1,
+      "invalid_stage1_entities": [
+        {
+          "cik": "0000046619",
+          "canonical_ticker": "HEI-A",
+          "legal_entity_name": "HEICO CORP",
+          "market_cap_reconciliation_status": "INSUFFICIENT_MULTI_CLASS_DATA"
+        }
+      ]
+    },
+    "fast_211_terminal_reconciliation": {
+      "primary_stage1_source_parquet": "outputs/candidates_mid-large.parquet",
+      "primary_stage1_source_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
+      "operational_sec_inputs_used": [
+        "data/sec_edgar/companyfacts.zip",
+        "data/sec_edgar/sic_cache.json",
+        "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+        "data/sec_edgar/distress_evidence_snapshot_v2.json"
+      ],
+      "used_fixture_for_primary_reconciliation": false,
+      "selected_count": 67,
+      "scored_count": 64,
+      "out_of_scope_count": 2,
+      "input_failed_count": 1,
+      "gate_blocked_count": 0,
+      "system_failed_count": 0,
+      "unscored_eligible_count": 0,
+      "population_reconciled": true,
+      "non_scored_entities": [
+        {
+          "cik": "0001529864",
+          "canonical_ticker": "ENVA",
+          "legal_entity_name": "Enova International, Inc.",
+          "sic": "6141",
+          "population_bucket": "OUT_OF_SCOPE",
+          "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+          "score_primary": null,
+          "coverage_tier": "BLOCKED",
+          "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model"
+        },
+        {
+          "cik": "0000046619",
+          "canonical_ticker": "HEI-A",
+          "legal_entity_name": "HEICO CORP",
+          "sic": "3724",
+          "population_bucket": "INPUT_FAILED",
+          "result_status": "BLOCKED_INPUT_FAILED",
+          "score_primary": null,
+          "coverage_tier": "BLOCKED",
+          "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS: INSUFFICIENT_MULTI_CLASS_DATA"
+        },
+        {
+          "cik": "0001164727",
+          "canonical_ticker": "NEM",
+          "legal_entity_name": "NEWMONT Corp /DE/",
+          "sic": "1040",
+          "population_bucket": "OUT_OF_SCOPE",
+          "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+          "score_primary": null,
+          "coverage_tier": "BLOCKED",
+          "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model"
+        }
+      ],
+      "entities_table": [
+        {
+          "cik": "0000796343",
+          "canonical_ticker": "ADBE",
+          "legal_entity_name": "ADOBE INC.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 82.49,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000006281",
+          "canonical_ticker": "ADI",
+          "legal_entity_name": "ANALOG DEVICES INC",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 66.62,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000769397",
+          "canonical_ticker": "ADSK",
+          "legal_entity_name": "Autodesk, Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 76.78,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000100591",
+          "canonical_ticker": "AGX",
+          "legal_entity_name": "ARGAN INC",
+          "sic": "1700",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 62.81,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001411207",
+          "canonical_ticker": "ALSN",
+          "legal_entity_name": "Allison Transmission Holdings Inc",
+          "sic": "3714",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 67.66,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000002488",
+          "canonical_ticker": "AMD",
+          "legal_entity_name": "ADVANCED MICRO DEVICES INC",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 64.7,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000318154",
+          "canonical_ticker": "AMGN",
+          "legal_entity_name": "AMGEN INC",
+          "sic": "2836",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 58.0,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001596532",
+          "canonical_ticker": "ANET",
+          "legal_entity_name": "Arista Networks, Inc.",
+          "sic": "3576",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 76.27,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000820313",
+          "canonical_ticker": "APH",
+          "legal_entity_name": "AMPHENOL CORP /DE/",
+          "sic": "3678",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 74.27,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001730168",
+          "canonical_ticker": "AVGO",
+          "legal_entity_name": "Broadcom Inc.",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 76.77,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000007431",
+          "canonical_ticker": "AWI",
+          "legal_entity_name": "ARMSTRONG WORLD INDUSTRIES INC",
+          "sic": "3089",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 74.11,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001786352",
+          "canonical_ticker": "BILL",
+          "legal_entity_name": "BILL Holdings, Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 50.62,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000885725",
+          "canonical_ticker": "BSX",
+          "legal_entity_name": "BOSTON SCIENTIFIC CORP",
+          "sic": "3841",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 72.34,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000851205",
+          "canonical_ticker": "CGNX",
+          "legal_entity_name": "COGNEX CORP",
+          "sic": "3823",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 54.07,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000936395",
+          "canonical_ticker": "CIEN",
+          "legal_entity_name": "CIENA CORP",
+          "sic": "3661",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 53.19,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001088856",
+          "canonical_ticker": "CORT",
+          "legal_entity_name": "CORCEPT THERAPEUTICS INC",
+          "sic": "2834",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 54.23,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001169561",
+          "canonical_ticker": "CVLT",
+          "legal_entity_name": "COMMVAULT SYSTEMS INC",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 64.3,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000026324",
+          "canonical_ticker": "CW",
+          "legal_entity_name": "CURTISS WRIGHT CORP",
+          "sic": "3590",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 70.64,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000910521",
+          "canonical_ticker": "DECK",
+          "legal_entity_name": "DECKERS OUTDOOR CORP",
+          "sic": "3021",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 80.2,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001516513",
+          "canonical_ticker": "DOCS",
+          "legal_entity_name": "Doximity, Inc.",
+          "sic": "7371",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 72.36,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001773383",
+          "canonical_ticker": "DT",
+          "legal_entity_name": "Dynatrace, Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 69.68,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001093557",
+          "canonical_ticker": "DXCM",
+          "legal_entity_name": "DEXCOM INC",
+          "sic": "3841",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 81.63,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001529864",
+          "canonical_ticker": "ENVA",
+          "legal_entity_name": "Enova International, Inc.",
+          "sic": "6141",
+          "population_bucket": "OUT_OF_SCOPE",
+          "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+          "score_primary": null,
+          "coverage_tier": "BLOCKED",
+          "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model"
+        },
+        {
+          "cik": "0001099800",
+          "canonical_ticker": "EW",
+          "legal_entity_name": "Edwards Lifesciences Corp",
+          "sic": "3842",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 73.02,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000939767",
+          "canonical_ticker": "EXEL",
+          "legal_entity_name": "EXELIXIS, INC.",
+          "sic": "2836",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 59.87,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001297989",
+          "canonical_ticker": "EXLS",
+          "legal_entity_name": "ExlService Holdings, Inc.",
+          "sic": "7389",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 75.5,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000840489",
+          "canonical_ticker": "FCFS",
+          "legal_entity_name": "FirstCash Holdings, Inc.",
+          "sic": "5900",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 51.4,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000814547",
+          "canonical_ticker": "FICO",
+          "legal_entity_name": "FAIR ISAAC CORP",
+          "sic": "7389",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 63.71,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001039399",
+          "canonical_ticker": "FORM",
+          "legal_entity_name": "FORMFACTOR INC",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 55.63,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001274494",
+          "canonical_ticker": "FSLR",
+          "legal_entity_name": "FIRST SOLAR, INC.",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 68.31,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000277509",
+          "canonical_ticker": "FSS",
+          "legal_entity_name": "FEDERAL SIGNAL CORP /DE/",
+          "sic": "3711",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 69.35,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001262039",
+          "canonical_ticker": "FTNT",
+          "legal_entity_name": "Fortinet, Inc.",
+          "sic": "3577",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 79.34,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000849399",
+          "canonical_ticker": "GEN",
+          "legal_entity_name": "Gen Digital Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 67.1,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001237831",
+          "canonical_ticker": "GMED",
+          "legal_entity_name": "GLOBUS MEDICAL INC",
+          "sic": "3841",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 50.47,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001121788",
+          "canonical_ticker": "GRMN",
+          "legal_entity_name": "GARMIN LTD",
+          "sic": "3812",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 64.82,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001528396",
+          "canonical_ticker": "GWRE",
+          "legal_entity_name": "Guidewire Software, Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 59.93,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000046619",
+          "canonical_ticker": "HEI-A",
+          "legal_entity_name": "HEICO CORP",
+          "sic": "3724",
+          "population_bucket": "INPUT_FAILED",
+          "result_status": "BLOCKED_INPUT_FAILED",
+          "score_primary": null,
+          "coverage_tier": "BLOCKED",
+          "blocking_reason": "STAGE1_INVALID_FOR_ANALYSIS: INSUFFICIENT_MULTI_CLASS_DATA"
+        },
+        {
+          "cik": "0001428336",
+          "canonical_ticker": "HQY",
+          "legal_entity_name": "HEALTHEQUITY, INC.",
+          "sic": "7389",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 68.79,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001404655",
+          "canonical_ticker": "HUBS",
+          "legal_entity_name": "HUBSPOT INC",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 52.32,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001035267",
+          "canonical_ticker": "ISRG",
+          "legal_entity_name": "INTUITIVE SURGICAL INC",
+          "sic": "3842",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 74.14,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000707549",
+          "canonical_ticker": "LRCX",
+          "legal_entity_name": "LAM RESEARCH CORP",
+          "sic": "3559",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 75.41,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001099590",
+          "canonical_ticker": "MELI",
+          "legal_entity_name": "MERCADOLIBRE INC",
+          "sic": "7389",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 74.84,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000865752",
+          "canonical_ticker": "MNST",
+          "legal_entity_name": "Monster Beverage Corp",
+          "sic": "2086",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 73.28,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001280452",
+          "canonical_ticker": "MPWR",
+          "legal_entity_name": "MONOLITHIC POWER SYSTEMS, INC.",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 69.52,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000789019",
+          "canonical_ticker": "MSFT",
+          "legal_entity_name": "MICROSOFT CORP",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 83.72,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000723125",
+          "canonical_ticker": "MU",
+          "legal_entity_name": "MICRON TECHNOLOGY INC",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 66.37,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001120193",
+          "canonical_ticker": "NDAQ",
+          "legal_entity_name": "NASDAQ, INC.",
+          "sic": "6200",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 69.17,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001164727",
+          "canonical_ticker": "NEM",
+          "legal_entity_name": "NEWMONT Corp /DE/",
+          "sic": "1040",
+          "population_bucket": "OUT_OF_SCOPE",
+          "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+          "score_primary": null,
+          "coverage_tier": "BLOCKED",
+          "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model"
+        },
+        {
+          "cik": "0001045810",
+          "canonical_ticker": "NVDA",
+          "legal_entity_name": "NVIDIA CORP",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 81.23,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001611052",
+          "canonical_ticker": "PCOR",
+          "legal_entity_name": "PROCORE TECHNOLOGIES, INC.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 48.33,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001591698",
+          "canonical_ticker": "PCTY",
+          "legal_entity_name": "Paylocity Holding Corp",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 74.37,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001321732",
+          "canonical_ticker": "PEN",
+          "legal_entity_name": "Penumbra Inc",
+          "sic": "3841",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 69.34,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001321655",
+          "canonical_ticker": "PLTR",
+          "legal_entity_name": "Palantir Technologies Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 70.91,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000857005",
+          "canonical_ticker": "PTC",
+          "legal_entity_name": "PTC INC.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 76.49,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001107843",
+          "canonical_ticker": "QLYS",
+          "legal_entity_name": "QUALYS, INC.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 78.37,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000917273",
+          "canonical_ticker": "RMBS",
+          "legal_entity_name": "RAMBUS INC",
+          "sic": "3674",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 78.99,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000943819",
+          "canonical_ticker": "RMD",
+          "legal_entity_name": "RESMED INC",
+          "sic": "3841",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 74.6,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000084839",
+          "canonical_ticker": "ROL",
+          "legal_entity_name": "ROLLINS INC",
+          "sic": "7340",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 60.3,
+          "coverage_tier": "INSUFFICIENT",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000882835",
+          "canonical_ticker": "ROP",
+          "legal_entity_name": "ROPER TECHNOLOGIES INC",
+          "sic": "3823",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 70.19,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000874238",
+          "canonical_ticker": "STRL",
+          "legal_entity_name": "STERLING INFRASTRUCTURE, INC.",
+          "sic": "1600",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 56.84,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001260221",
+          "canonical_ticker": "TDG",
+          "legal_entity_name": "TransDigm Group INC",
+          "sic": "3728",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 67.28,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001660280",
+          "canonical_ticker": "TENB",
+          "legal_entity_name": "Tenable Holdings, Inc.",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 46.49,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000097210",
+          "canonical_ticker": "TER",
+          "legal_entity_name": "TERADYNE, INC",
+          "sic": "3825",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 61.15,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001447669",
+          "canonical_ticker": "TWLO",
+          "legal_entity_name": "TWILIO INC",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 56.32,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001511737",
+          "canonical_ticker": "UI",
+          "legal_entity_name": "Ubiquiti Inc.",
+          "sic": "3663",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 68.41,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0001393052",
+          "canonical_ticker": "VEEV",
+          "legal_entity_name": "VEEVA SYSTEMS INC",
+          "sic": "7372",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 76.97,
+          "coverage_tier": "LIMITED",
+          "blocking_reason": null
+        },
+        {
+          "cik": "0000943452",
+          "canonical_ticker": "WAB",
+          "legal_entity_name": "WESTINGHOUSE AIR BRAKE TECHNOLOGIES CORP",
+          "sic": "3743",
+          "population_bucket": "SCORED",
+          "result_status": "SCORED",
+          "score_primary": 65.81,
+          "coverage_tier": "HIGH",
+          "blocking_reason": null
+        }
+      ],
+      "expected_absent_cik_checks": {
+        "0000908937": {
+          "present_in_outputs_candidates_mid_large": false,
+          "present_in_fast_input_67_survivors": false
+        }
+      },
+      "fixture_cross_check_parity": {
+        "fixture_path": "tests/fixtures/fast_input_67_survivors.parquet",
+        "fixture_sha256": "7ad29661eec294d02b35162f356adad47133e1beb6e7cdcf707354602c4c9813",
+        "scored_count": 64,
+        "out_of_scope_count": 2,
+        "input_failed_count": 1,
+        "status_mismatches_count": 0,
+        "score_diffs_count": 0,
+        "parity_verified": true
+      }
+    },
+    "deep_reader_compatibility": {
+      "authority_ok": true,
+      "read_fast_run_ok": true,
+      "blocking_issues_count": 0,
+      "warnings_count": 0,
+      "resolved_ciks_count": 67
+    }
+  },
+  "runtime_hashes_and_policy_authority": {
+    "hashes_match_ratified_h7_closure": true,
+    "manifest_integrity_verified": true,
+    "runtime_hashes": {
+      "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+      "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+      "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+      "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+    },
+    "expected_h7_closure_hashes": {
+      "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+      "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+      "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+      "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+    },
+    "bundle_file_counts": {
+      "stage1_runtime": 24,
+      "fast_runtime": 42,
+      "reporter_runtime": 7
+    },
+    "environment_lock_sha256": "0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831",
+    "historical_runtime_bundle_hash_anchor": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
+    "historical_runtime_bundle_hash_role": "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033",
+    "hash_evolution_history": {
+      "unpersisted_preflight_hash": {
+        "hash": "35c4654231ca46082ebcc8bb42c72c567477558fd87777b3982909d55635bf42",
+        "present_in_git_history": false,
+        "classification": "REPORTING_ERROR_ONLY_UNPERSISTED_PRE_CLOSURE_VALUE"
+      },
+      "git_commit_history": [
+        {
+          "commit": "06d1d39",
+          "stage1_runtime_hash": "65eeb35e24a81158639066fdd7cb5ed14c6ee09aea2bd50748da7756bca4fc3b",
+          "fast_runtime_hash": "c352200761bbb99c13afa7e75539ffee7def789befc2e5c2d48ea84f16bfa78a",
+          "reporter_runtime_hash": "27e3bdeef61f10e31d0dfd1889b14f07df851a960fe66dcaf975efbf3e9e4a07",
+          "data_fast_release_hash": "153c9e0bd0328d1da8ed193c3f5d4fd5e95610da5e8d6a5f747956487a4235b4"
+        },
+        {
+          "commit": "cba197b",
+          "stage1_runtime_hash": "d3d654eee5524ed9f9b01339ad5ff2034813a78d3914d0ce6cf35481450ffc51",
+          "fast_runtime_hash": "23f04ab08a09e0868d22ce5340f180bf389be1cdd207f95422fe597dc35f6014",
+          "reporter_runtime_hash": "27e3bdeef61f10e31d0dfd1889b14f07df851a960fe66dcaf975efbf3e9e4a07",
+          "data_fast_release_hash": "011af56f7395931ea1645d1db505c0ecb168d9509ed77190907b1cef4aab5cb5"
+        },
+        {
+          "commit": "60e270f",
+          "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+          "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+          "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+          "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+        },
+        {
+          "commit": "65432ed",
+          "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+          "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+          "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+          "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+        }
+      ]
+    },
+    "hash_evolution_explanation": "The preflight hash 35c4654231ca46082ebcc8bb42c72c567477558fd87777b3982909d55635bf42 does NOT exist anywhere in federales git commit history (present_in_git_history=False; an unpersisted intermediate value prior to cba197b). In git history, WP-H7A commit 06d1d39 recorded data_fast_release_hash=153c9e0bd0328d1da8ed193c3f5d4fd5e95610da5e8d6a5f747956487a4235b4; WP-H7C provisional commit cba197b (52/68/7 files including _find_package_inits barrel __init__.py traversal) recorded data_fast_release_hash=011af56f7395931ea1645d1db505c0ecb168d9509ed77190907b1cef4aab5cb5; and final H7 closure commits 60e270f / 65432ed (removing barrel __init__.py traversal and enforcing canonical LF byte normalization, yielding strict 24/42/7 bundle counts) produced the definitive data_fast_release_hash=f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc.",
+    "policy_authority": {
+      "authoritative_policy_file": "config/policies/fast_scoring_v2_1_1.json",
+      "authoritative_policy_exists": true,
+      "canonical_json_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "raw_file_sha256": "070e6851cd931a11d0b6e666b01bbc3f456c4a673c6b181876ff06af80003def",
+      "lf_file_sha256": "070e6851cd931a11d0b6e666b01bbc3f456c4a673c6b181876ff06af80003def",
+      "policy_manifest_file": "governance/fast_211_production_policy_manifest.json",
+      "policy_manifest_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "legacy_misnamed_policy_file": "config/company_score_policy_v2_1_1.json",
+      "legacy_misnamed_policy_exists": false,
+      "policy_authority_verified": true
+    }
+  },
+  "domestic_snapshot_cutoffs": [
+    {
+      "artifact": "data/universe/universe_snapshot_2026-09-08.json",
+      "raw_file_sha256": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
+      "effective_cutoff": "2026-09-08",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/universe/universe_snapshot_2026-09-23.json",
+      "raw_file_sha256": "8ea3a8be99cb10be4fdcc418d794f94d7403ba1a2cdd4478c7dd60606f8f1e4b",
+      "effective_cutoff": "2026-09-23",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/universe/universe_snapshot_2026-09-27.json",
+      "raw_file_sha256": "a9068c6e06047c25f935dd149c312869d4ce416529a990d6c7ba3f70810bd05f",
+      "effective_cutoff": "2026-09-27",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/universe/universe_snapshot_2026-09-29.json",
+      "raw_file_sha256": "427354ae0c2fce88d25db752479a655ed8932e63e9d5c3a0354f8f419d30e387",
+      "effective_cutoff": "2026-09-29",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/universe/universe_snapshot_2026-10-08.json",
+      "raw_file_sha256": "6f8152327686683e5bc6b3d16f65bd8d8bfc670677503154941d385d9402b035",
+      "effective_cutoff": "2026-10-08",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/security_master/sec_security_master_snapshot_v1.json",
+      "raw_file_sha256": "3315c6092746e9d123161b92ffb923d8dcbaa6fb5e78aa25a2219e2df7b1b439",
+      "effective_cutoff": "2026-09-04T00:00:00Z",
+      "effective_date": "2026-09-04",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+      "raw_file_sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+      "effective_cutoff": "2026-09-08",
+      "max_effective_at": "2026-09-22",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
+      "raw_file_sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
+      "effective_cutoff": "2026-09-08",
+      "max_effective_at": "2026-09-22",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
+      "raw_file_sha256": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9",
+      "effective_cutoff": "2026-09-23",
+      "max_filing_date": "2026-10-30",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "data/sec_edgar/distress_evidence_snapshot_v2.json",
+      "raw_file_sha256": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
+      "effective_cutoff": "2026-09-23",
+      "within_target_cutoff": false
+    },
+    {
+      "artifact": "outputs/candidates_mid-large.parquet",
+      "raw_file_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
+      "effective_cutoff": "2026-10-08",
+      "within_target_cutoff": false
+    }
+  ],
+  "offline_market_data_gap_probe": {
+    "canonical_universe_issuers_count": 5890,
+    "market_snapshot_covered_ciks_count": 23,
+    "uncovered_issuers_count": 5867,
+    "offline_probe_triggered_isolation_error": true,
+    "offline_probe_error_message": "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Market data snapshot missing or incomplete in offline mode (silent fallback to live yfinance is prohibited)",
+    "full_universe_stage1_offline_possible": false,
+    "stage2_fast_offline_from_67_survivors_possible": true
+  }
+}

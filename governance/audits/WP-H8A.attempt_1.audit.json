@@ -1,0 +1,176 @@
+{
+  "audit_version": "1.0.0",
+  "wp_id": "WP-H8A",
+  "work_package_id": "WP-H8A",
+  "attempt": 1,
+  "auditor_model": "gemini-4-hydrogen-xhigh",
+  "mandate": "DEC-20261114-048",
+  "baseline_commit_sha": "65432ed2d6746c0afaefbf357fff5b6fe5928adf",
+  "receipt_sha256": "6ddb13289f9a558f62e8c1e277febad626d2c49a8563f991c9d78ae812d0af7e",
+  "verification_artifact": "governance/audits/WP-H8A.attempt_1.verification.json",
+  "mechanical_verification_passed": true,
+  "mechanical_verification_summary": {
+    "passed": true,
+    "touched_files_count": 5,
+    "touched_files": [
+      "governance/current_state.json",
+      "governance/director_decisions.jsonl",
+      "governance/h8a_zero_overrides_and_pre_execution_gate.json",
+      "src/stage1/h8_pre_execution_gate.py",
+      "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py"
+    ],
+    "pytest_exit_code": 0,
+    "pytest_output_tail": "...................................................                      [100%]\n51 passed in 59.52s",
+    "verified_at_utc": "2026-11-14T18:31:54.734093+00:00"
+  },
+  "acceptance_criteria_results": [
+    {
+      "criterion_id": "H8A-AC1",
+      "criterion": "Append DEC-20261114-048 to governance/director_decisions.jsonl and update governance/current_state.json recording the formal acceptance of H7 on 65432ed2d6746c0afaefbf357fff5b6fe5928adf, the Gemini 4 Hydrogen swarm workflow, and the WP-H8A pre-execution gate execution and fail-closed hold before WP-H8B.",
+      "status": "PASSED",
+      "details": "DEC-20261114-048 is appended to governance/director_decisions.jsonl and governance/current_state.json records H7 closure (ACCEPTED_AND_CLOSED) at 65432ed2d6746c0afaefbf357fff5b6fe5928adf, WP_H8A_COMPLETED_HOLD_BEFORE_WP_H8B_CUTOFF_AND_OFFLINE_MARKET_DATA_BLOCKERS, routing_status=DISABLED, and deep_company_execution=BLOCKED."
+    },
+    {
+      "criterion_id": "H8A-AC2",
+      "criterion": "Implement src/stage1/h8_pre_execution_gate.py (without using any company-specific ticker or CIK literals compared against identifier variables so scan_python_ast_invariants passes with 0 violations, and without altering any of the 4 runtime bundle hashes) to verify D-04 zero overrides, reconstruct the real on-disk funnel and FAST 2.1.1 terminal population from persisted Stage 1 survivors without fixture assumptions, verify the 4 runtime hashes and data_fast_release_hash delta, verify config/policies/fast_scoring_v2_1_1.json as sole policy authority, and evaluate the fail-closed gate.",
+      "status": "FAILED",
+      "details": "Static AST zero-overrides check passes (0 violations across all 60 unique bundle files [24 stage1_runtime, 42 fast_runtime, 7 reporter_runtime] plus src/stage1/h8_pre_execution_gate.py = 54 Python files + 7 non-Python files), the 4 H7 runtime hashes and config/policies/fast_scoring_v2_1_1.json (canonical_json_sha256=1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5) verify cleanly, SIRI (0000908937) and legacy/target files (config/cik_quarantine.json, config/company_score_policy_v2_1_1.json, data/runs/SCREEN_AND_SCORE_CANONICAL_20260327_H8_001) are confirmed absent, and the offline Stage 1 Step 4 probe raises OfflineIsolationError. However, AC2 fails due to two BLOCKER defects: (1) DEFECT-H8A-001 makes a false factual assertion legacy_5401_traceable_to_adapter_recovery_doc=true by only calling .is_file() on governance/fast_coverage_adapter_recovery_results.json without checking its contents (0 occurrences of '5,401' or any 5,401-issuer universe); (2) DEFECT-H8A-002 violates 'without fixture assumptions' by scoring tests/fixtures/fast_input_67_survivors.parquet (is_self_contained_fast_input=True, replaying precomputed_result_status) instead of reconstructing/enriching the 67 rows in outputs/candidates_mid-large.parquet from operational on-disk SEC artifacts (sic_cache.json, sec_documentary_evidence_snapshot_v1.json, distress_evidence_snapshot_v2.json, companyfacts.zip) into a non-fixture temporary parquet. Two MATERIAL_NON_BLOCKER defects (DEFECT-H8A-003, DEFECT-H8A-004) are also recorded."
+    },
+    {
+      "criterion_id": "H8A-AC3",
+      "criterion": "Persist governance/h8a_zero_overrides_and_pre_execution_gate.json containing complete, verifiable evidence for all 5 Director preflight corrections, the 8 stopping conditions, and the two fail-closed blockers preventing WP-H8B from opening automatically.",
+      "status": "FAILED",
+      "details": "governance/h8a_zero_overrides_and_pre_execution_gate.json accurately persists gate_passed=false, wp_h8b_authorized_to_open=false, the 8 stopping_conditions, both fail-closed blockers (CUTOFF_INCOMPATIBILITY_WITH_2026_03_27 and STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP), and numerical counts (67 = 64 SCORED + 2 OUT_OF_SCOPE [ENVA 0001529864 SIC 6141, NEM 0001164727 SIC 1040] + 1 INPUT_FAILED [HEI-A 0000046619 SIC 3724] + 0 GATE_BLOCKED + 0 SYSTEM_FAILED) that independently reconcile against operational on-disk enrichment. However, line 234 persists the factually false boolean legacy_5401_traceable_to_adapter_recovery_doc=true (DEFECT-H8A-001), and fast_211_terminal_reconciliation (lines 283-1072) was generated from fixture file tests/fixtures/fast_input_67_survivors.parquet (line 268) without recording the input parquet path inside fast_211_terminal_reconciliation (DEFECT-H8A-002 / 06_reporting_contract.md)."
+    },
+    {
+      "criterion_id": "H8A-AC4",
+      "criterion": "Implement tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py verifying all functions of src/stage1/h8_pre_execution_gate.py, the 0-override AST invariant across all 3 runtime bundles, the invariance of the 4 runtime bundle hashes, the real population and funnel reconciliation, and the fail-closed pre-execution gate verdict.",
+      "status": "FAILED",
+      "details": "While all 7 required pytest suites pass mechanically (51 passed in 59.52s, exit code 0) and cover AST invariants, bundle hashes, and gate refusal, tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py:93 explicitly asserts uf['legacy_5401_traceable_to_adapter_recovery_doc'] is True, encoding the factually false claim in DEFECT-H8A-001, and tests fixture-backed terminal reconciliation rather than operational SEC enrichment of outputs/candidates_mid-large.parquet (DEFECT-H8A-002)."
+    }
+  ],
+  "independent_verification_findings": {
+    "d04_zero_overrides": {
+      "status": "VERIFIED",
+      "stage1_runtime_files": 24,
+      "fast_runtime_files": 42,
+      "reporter_runtime_files": 7,
+      "unique_bundle_files": 60,
+      "py_files_scanned_including_h8_gate": 54,
+      "ast_violations": 0
+    },
+    "contradiction_1_population_and_operational_reconciliation": {
+      "status": "NUMBERS_RECONCILED_METHODOLOGY_FAILED_FIXTURE_REPLAY",
+      "outputs_candidates_mid_large_rows": 67,
+      "outputs_candidates_mid_large_cols": 34,
+      "outputs_candidates_mid_large_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
+      "siri_0000908937_present_in_candidates_mid_large": false,
+      "siri_only_in_legacy_20_fixture": true,
+      "raw_candidates_scoring_without_enrichment": {
+        "selected": 67,
+        "scored": 67,
+        "out_of_scope": 0,
+        "input_failed": 0
+      },
+      "operational_sec_enrichment_check": {
+        "sic_coverage_from_sic_cache_and_doc_snapshot_v1": "67/67 (0 missing; ENVA 0001529864 SIC=6141, NEM 0001164727 SIC=1040; HEI-A 0000046619 None in sic_cache alone)",
+        "edgar_metrics_against_companyfacts_zip_cutoff_2026_09_08": "66 valid; sole non-reconciled failure is HEI-A (0000046619) with INSUFFICIENT_MULTI_CLASS_DATA",
+        "score_comparison_against_all_64_scored_entities": "100% identical across all 64 SCORED entities; diffs isolated to ENVA, NEM, and HEI-A"
+      }
+    },
+    "contradiction_2_universe_funnel_and_offline_gap": {
+      "status": "FUNNEL_COUNTS_VERIFIED_5401_CLAIM_FALSE",
+      "snapshot_2026_09_08": {
+        "sha256": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
+        "raw_securities": 7658,
+        "excluded_derivatives": 164,
+        "canonical_issuers": 5887,
+        "present_in_companyfacts_zip": 5727
+      },
+      "snapshot_2026_10_08": {
+        "sha256": "6f8152327686683e5bc6b3d16f65bd8d8bfc670677503154941d385d9402b035",
+        "raw_securities": 7663,
+        "excluded_derivatives": 161,
+        "canonical_issuers": 5890,
+        "present_in_companyfacts_zip": 5729
+      },
+      "cik_quarantine_exists": false,
+      "market_data_snapshot_unique_ciks": 23,
+      "offline_step4_raises_offline_isolation_error": true,
+      "legacy_5401_present_in_universe_or_git_or_adapter_recovery_doc": false
+    },
+    "contradiction_3_runtime_hashes": {
+      "status": "HASHES_VERIFIED_35C46542_GIT_ABSENCE_UNEXPLAINED",
+      "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+      "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+      "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+      "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+    },
+    "contradiction_4_policy_authority": {
+      "status": "VERIFIED",
+      "canonical_policy_file": "config/policies/fast_scoring_v2_1_1.json",
+      "canonical_json_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "misnamed_policy_file_exists": false
+    },
+    "contradiction_5_fail_closed_gate": {
+      "status": "VERIFIED",
+      "target_run_exists": false,
+      "domestic_snapshot_cutoff_range": "2026-09-04 to 2026-10-30",
+      "gate_passed": false,
+      "wp_h8b_authorized_to_open": false,
+      "blocker_codes": [
+        "CUTOFF_INCOMPATIBILITY_WITH_2026_03_27",
+        "STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP"
+      ]
+    }
+  },
+  "defects": [
+    {
+      "defect_id": "DEFECT-H8A-001",
+      "severity": "BLOCKER",
+      "file": "src/stage1/h8_pre_execution_gate.py",
+      "lines": "283, 431",
+      "related_files": [
+        "governance/h8a_zero_overrides_and_pre_execution_gate.json (line 234)",
+        "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py (line 93)"
+      ],
+      "description": "Factually false verification claim 'legacy_5401_traceable_to_adapter_recovery_doc': true. In src/stage1/h8_pre_execution_gate.py:283,431, the implementation assigns legacy_adapter_recovery_path.is_file() without parsing or searching the file. Independent inspection confirms governance/fast_coverage_adapter_recovery_results.json has zero occurrences of '5,401' and zero references to a 5,401-issuer universe (the substring '5401' occurs once at line 95 inside '\"delta_receivables\": 15401000000.0'), and neither '5,401' nor '5401' issuer-universe appears anywhere in federales git history or current repository files outside h8_pre_execution_gate.py. tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py:93 asserts this false boolean is True, violating 06_reporting_contract.md and H8A-AC3.",
+      "remediation": "Inspect the text/JSON of governance/fast_coverage_adapter_recovery_results.json and repo/git history directly rather than checking .is_file(), report factually that '5,401' is not present in governance/fast_coverage_adapter_recovery_results.json (nor in any universe_snapshot_*.json or federales repository artifact), update h8a_zero_overrides_and_pre_execution_gate.json accordingly, and align tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py:93 with the factual result."
+    },
+    {
+      "defect_id": "DEFECT-H8A-002",
+      "severity": "BLOCKER",
+      "file": "src/stage1/h8_pre_execution_gate.py",
+      "lines": "306, 340-350, 435-462",
+      "related_files": [
+        "governance/h8a_zero_overrides_and_pre_execution_gate.json (lines 268-291)"
+      ],
+      "description": "Fixture replay instead of operational on-disk input reconstruction. WP-H8A.contract.json mandates resolving all contradictions 'directly from on-disk inputs without fixture assumptions' and reconstructing the terminal population 'from the 67 persisted Stage 1 survivors'. Instead of taking outputs/candidates_mid-large.parquet (67 rows, 34 columns lacking 'sic' and 'is_valid_for_analysis'; raw unscored pass produces 67 SCORED, 0 OUT_OF_SCOPE, 0 INPUT_FAILED) and enriching it from operational on-disk SEC caches (sic_cache.json, data/sec_edgar/sec_documentary_evidence_snapshot_v1.json, data/sec_edgar/distress_evidence_snapshot_v2.json, and calculate_edgar_metrics over data/sec_edgar/companyfacts.zip) into a temporary non-fixture parquet, src/stage1/h8_pre_execution_gate.py:306,343 passes tests/fixtures/fast_input_67_survivors.parquet (is_self_contained_fast_input=True) directly to run_company_score_from_parquet. Per scripts/run_company_score_from_parquet.py:515-516 and src/engine/scoring/preliminary_parquet_adapter.py:444-563, this short-circuits to copying precomputed_result_status from the test fixture rather than executing real FAST applicability/SEC evaluation. Additionally, fast_211_terminal_reconciliation omits source parquet path attribution (06_reporting_contract.md).",
+      "remediation": "Reconstruct a temporary enriched 67-row FAST input parquet strictly from outputs/candidates_mid-large.parquet and operational on-disk SEC artifacts (sic_cache.json, sec_documentary_evidence_snapshot_v1.json, distress_evidence_snapshot_v2.json, companyfacts.zip) without referencing tests/fixtures/fast_input_67_survivors.parquet in the primary reconciliation run, score that operationally enriched temporary parquet with run_company_score_from_parquet, explicitly record the input source parquet path/sha256 in fast_211_terminal_reconciliation, and optionally report cross-check parity against tests/fixtures/fast_input_67_survivors.parquet separately as an auxiliary diagnostic."
+    },
+    {
+      "defect_id": "DEFECT-H8A-003",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "file": "src/stage1/h8_pre_execution_gate.py",
+      "lines": "517-524",
+      "related_files": [
+        "governance/h8a_zero_overrides_and_pre_execution_gate.json (line 1104)"
+      ],
+      "description": "Incomplete provenance explanation for preflight hash 35c46542.... H8A-AC2 clause (4) requests explaining the data_fast_release_hash delta from 35c46542... to f059b4f4.... While hash_evolution_explanation accurately notes prior H7 commits (06d1d39 -> 153c9e0b... and cba197b -> 011af56f...) and the 52/68/7 -> 24/42/7 bundle tightening to 60e270f/65432ed (f059b4f4...), it fails to verify and state explicitly that 35c46542... does not exist anywhere in federales git history (git log --all -S 35c46542 returns empty).",
+      "remediation": "Verify in runtime/git provenance whether 35c46542... appears in federales git history and explicitly document its absence alongside 06d1d39 (153c9e0b...) and cba197b (011af56f...) in hash_evolution_explanation."
+    },
+    {
+      "defect_id": "DEFECT-H8A-004",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "file": "src/stage1/h8_pre_execution_gate.py",
+      "lines": "253-271",
+      "related_files": [
+        "governance/h8a_zero_overrides_and_pre_execution_gate.json (lines 167-225)"
+      ],
+      "description": "Undocumented -13 issuer delta between canonical_issuers_count (e.g. 5887 in 2026-09-08, 5890 in 2026-10-08) and rebuilt_non_persisted_count (5874 and 5877 respectively). Calling build_canonical_universe(issuers) on already-canonical issuers silently drops 13 '*VR' common equity symbols (e.g. CVR, NVR, EVR) via the pre-existing endswith('VR') suffix rule in src/stage1/multiclass_capitalization.py:31 without noting or explaining the delta in universe_funnel.",
+      "remediation": "Document why rebuilt_non_persisted_count is 13 lower than persisted canonical_issuers_count (idempotency drop on already-canonical '*VR' symbols via multiclass_capitalization.py:31) or run build_canonical_universe on raw securities rather than pre-canonicalized issuers so the counts reconcile transparently."
+    }
+  ],
+  "verdict": "REJECTED",
+  "audited_at_utc": "2026-11-14T18:33:07.886165+00:00"
+}

@@ -1,0 +1,124 @@
+{
+  "audit_version": "1.0.0",
+  "wp_id": "WP-H8A",
+  "work_package_id": "WP-H8A",
+  "attempt": 2,
+  "auditor_model": "gemini-4-hydrogen-xhigh",
+  "mandate": "DEC-20261114-048",
+  "baseline_commit_sha": "65432ed2d6746c0afaefbf357fff5b6fe5928adf",
+  "receipt_sha256": "a90d84bc72d18652ffbb497b6cf7a2c886273c44628c58653cb0db0b5cfd7d3e",
+  "verification_artifact": "governance/audits/WP-H8A.attempt_2.verification.json",
+  "mechanical_verification_passed": true,
+  "mechanical_verification_summary": {
+    "passed": true,
+    "touched_files_count": 5,
+    "touched_files": [
+      "governance/current_state.json",
+      "governance/director_decisions.jsonl",
+      "governance/h8a_zero_overrides_and_pre_execution_gate.json",
+      "src/stage1/h8_pre_execution_gate.py",
+      "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py"
+    ],
+    "pytest_exit_code": 0,
+    "pytest_output_tail": "...................................................                      [100%]\n51 passed in 134.30s (0:02:14)",
+    "verified_at_utc": "2026-11-14T18:50:13.119370+00:00"
+  },
+  "remediation_of_attempt_1_defects": [
+    {
+      "defect_id": "DEFECT-H8A-001",
+      "severity": "BLOCKER",
+      "resolution_status": "RESOLVED_AND_VERIFIED",
+      "verification_details": "Removed legacy_5401_traceable_to_adapter_recovery_doc (legacy_key_present=False in persisted artifact). Added _inspect_narrative_5401() (src/stage1/h8_pre_execution_gate.py:163-217), inspecting raw text, recursive JSON structure of governance/fast_coverage_adapter_recovery_results.json, universe snapshot counts, and git history (git log -S '5,401'). Confirmed narrative_5401_exists_in_any_universe_snapshot=false, narrative_5401_exists_in_adapter_recovery_doc=false (with exact path hit entities.NVDA.working_capital_analysis[4].components.delta_receivables=15401000000.0), narrative_5401_present_in_git_history=false, and narrative_5401_classification='REPORTING_ERROR_ONLY'. Unit test tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py:108-111 matches factual verification."
+    },
+    {
+      "defect_id": "DEFECT-H8A-002",
+      "severity": "BLOCKER",
+      "resolution_status": "RESOLVED_AND_VERIFIED",
+      "verification_details": "Replaced fixture replay with true operational on-disk Stage 1 -> FAST 2.1.1 reconstruction (src/stage1/h8_pre_execution_gate.py:425-550). Reads outputs/candidates_mid-large.parquet (67 rows, 34 cols, sha256=ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1), resolves 67/67 SICs from sic_cache.json + sec_documentary_evidence_snapshot_v1.json (0 missing SICs independently verified), extracts SEC facts for all 67 entities offline via EdgarProvider.process_company_facts_bulk(data_cutoff='2026-09-08') over data/sec_edgar/companyfacts.zip, evaluates resolve_issuer_capitalization (66 RECONCILED_SINGLE_CLASS, sole failure HEI-A [0000046619] INSUFFICIENT_MULTI_CLASS_DATA), writes temporary non-fixture Stage 1 parquet, and scores via run_company_score_from_parquet (used_fixture_for_primary_reconciliation=false). Explicitly records primary_stage1_source_parquet, primary_stage1_source_sha256, and operational_sec_inputs_used in fast_211_terminal_reconciliation, with separate fixture_cross_check_parity showing status_mismatches_count=0, score_diffs_count=0, parity_verified=true."
+    },
+    {
+      "defect_id": "DEFECT-H8A-003",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "resolution_status": "RESOLVED_AND_VERIFIED",
+      "verification_details": "Added git-verified hash_evolution_history and updated hash_evolution_explanation (src/stage1/h8_pre_execution_gate.py:738-784). Independently verified against git history: 35c4654231ca46082ebcc8bb42c72c567477558fd87777b3982909d55635bf42 has present_in_git_history=false; commit 06d1d39 recorded data_fast_release_hash=153c9e0bd0328d1da8ed193c3f5d4fd5e95610da5e8d6a5f747956487a4235b4; provisional commit cba197b recorded 011af56f7395931ea1645d1db505c0ecb168d9509ed77190907b1cef4aab5cb5; and closure commits 60e270f/65432ed produced f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc."
+    },
+    {
+      "defect_id": "DEFECT-H8A-004",
+      "severity": "MATERIAL_NON_BLOCKER",
+      "resolution_status": "RESOLVED_AND_VERIFIED",
+      "verification_details": "Documented per-snapshot second_pass_rebuilt_delta=-13 (5887->5874 for 2026-09-08, 5890->5877 for 2026-10-08), explicit second_pass_dropped_symbols (13 *VR common equity symbols), and second_pass_idempotency_explanation citing src/stage1/multiclass_capitalization.py:31."
+    }
+  ],
+  "acceptance_criteria_results": [
+    {
+      "criterion_id": "H8A-AC1",
+      "criterion": "Append DEC-20261114-048 to governance/director_decisions.jsonl and update governance/current_state.json recording the formal acceptance of H7 on 65432ed2d6746c0afaefbf357fff5b6fe5928adf, the Gemini 4 Hydrogen swarm workflow, and the WP-H8A pre-execution gate execution and fail-closed hold before WP-H8B.",
+      "status": "PASSED",
+      "details": "Verified via whitespace-ignored git diff that governance/director_decisions.jsonl removed 2 blank lines without modifying any historical decision and appended DEC-20261114-048 cleanly; governance/current_state.json accurately updates consolidation_and_deep_coordination for WP-H8A fail-closed hold while preserving all H7 closure state."
+    },
+    {
+      "criterion_id": "H8A-AC2",
+      "criterion": "Implement src/stage1/h8_pre_execution_gate.py (with 0 scan_python_ast_invariants violations and preserving all 4 runtime bundle hashes) covering D-04 zero overrides, operational funnel and 67-survivor terminal reconstruction without fixture assumptions, 4 runtime hashes & data_fast_release_hash history, FAST 2.1.1 policy authority, and fail-closed gate evaluation.",
+      "status": "PASSED",
+      "details": "Verified 0 AST violations across all 54 Python files (53 unique bundle Python files across stage1_runtime [24], fast_runtime [42], reporter_runtime [7] = 60 unique files plus src/stage1/h8_pre_execution_gate.py); all 4 H7 runtime hashes intact (418d6305..., 2c5c152a..., 1fad8ed1..., f059b4f4...); primary terminal reconstruction runs strictly from outputs/candidates_mid-large.parquet enriched from operational on-disk SEC data (67 = 64 SCORED + 2 OUT_OF_SCOPE [ENVA 0001529864 SIC 6141, NEM 0001164727 SIC 1040] + 1 INPUT_FAILED [HEI-A 0000046619 SIC 3724] + 0 GATE_BLOCKED + 0 SYSTEM_FAILED); SIRI (0000908937), cik_quarantine.json, company_score_policy_v2_1_1.json, and SCREEN_AND_SCORE_CANONICAL_20260327_H8_001 confirmed absent; offline Stage 1 Step 4 probe raises OfflineIsolationError; config/policies/fast_scoring_v2_1_1.json (canonical_json_sha256=1bc89367...) confirmed as sole policy authority."
+    },
+    {
+      "criterion_id": "H8A-AC3",
+      "criterion": "Persist governance/h8a_zero_overrides_and_pre_execution_gate.json containing complete, verifiable evidence for all 5 Director preflight corrections, the 8 stopping conditions, and the two fail-closed blockers preventing WP-H8B from opening automatically.",
+      "status": "PASSED",
+      "details": "governance/h8a_zero_overrides_and_pre_execution_gate.json persists verified evidence for all 5 contradictions, all 8 stopping_conditions, gate_passed=false, wp_h8b_authorized_to_open=false, gate_verdict='HOLD_FAIL_CLOSED_BEFORE_WP_H8B', and both blockers (CUTOFF_INCOMPATIBILITY_WITH_2026_03_27 across domestic cutoffs 2026-09-04..2026-10-30 and STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP [23 covered vs 5890 canonical issuers]), plus full source attribution and Attempt 1 defect remediations."
+    },
+    {
+      "criterion_id": "H8A-AC4",
+      "criterion": "Implement tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py verifying all functions of src/stage1/h8_pre_execution_gate.py, the 0-override AST invariant across all 3 runtime bundles, the invariance of the 4 runtime bundle hashes, the real population and funnel reconciliation, and the fail-closed pre-execution gate verdict.",
+      "status": "PASSED",
+      "details": "All 5 tests in test_h8a_zero_overrides_and_pre_execution_gate.py and all 7 required contract suites pass (51 passed in 134.30s, exit code 0) against real operational evidence and factual assertions."
+    }
+  ],
+  "independent_verification_findings": {
+    "d04_zero_overrides": {
+      "stage1_runtime_files": 24,
+      "fast_runtime_files": 42,
+      "reporter_runtime_files": 7,
+      "unique_bundle_files": 60,
+      "py_files_scanned_including_h8_gate": 54,
+      "ast_violations": 0
+    },
+    "runtime_hashes": {
+      "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
+      "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+      "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+      "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+    },
+    "policy_authority": {
+      "canonical_policy_file": "config/policies/fast_scoring_v2_1_1.json",
+      "canonical_json_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "legacy_misnamed_policy_exists": false
+    },
+    "operational_terminal_reconciliation": {
+      "primary_stage1_source_parquet": "outputs/candidates_mid-large.parquet",
+      "primary_stage1_source_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
+      "used_fixture_for_primary_reconciliation": false,
+      "missing_sic_count": 0,
+      "companyfacts_extracted_count": 67,
+      "capitalization_reconciled_single_class": 66,
+      "capitalization_insufficient_multi_class": "HEI-A (0000046619)",
+      "selected": 67,
+      "scored": 64,
+      "out_of_scope": 2,
+      "input_failed": 1,
+      "gate_blocked": 0,
+      "system_failed": 0,
+      "unscored_eligible": 0,
+      "fixture_cross_check_parity_verified": true
+    },
+    "non_mutation_integrity": {
+      "universe_snapshot_2026_09_08_sha256": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
+      "sic_cache_sha256": "cb14e883d4d4bc5ba8333ce99464e6a32bc2428f29e86cf8211fcc9571b853ee",
+      "target_run_exists": false
+    }
+  },
+  "defects": [],
+  "verdict": "APPROVED",
+  "audited_at_utc": "2026-11-14T18:50:17.845275+00:00"
+}
