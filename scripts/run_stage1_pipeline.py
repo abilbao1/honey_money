@@ -49,7 +49,7 @@ def _load_strategy_meta(strategy: str) -> dict:
         return {"strategy_id": strategy.upper(), "strategy_version": "UNKNOWN"}
 
 
-def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode: bool = True):
+def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode: bool = True, output_dir: str = "outputs"):
     from pathlib import Path
     from src.engine.runtime_manifest_builder import (
         RuntimeManifestBuilder,
@@ -120,7 +120,8 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
     yf_provider = YFinanceProvider(offline_mode=offline_mode)
     q_screener = FilterEngine(strat_config)
     v_screener = ValuationScreener()
-    loader = CandidateLoader()
+    effective_output_dir = output_dir or "outputs"
+    loader = CandidateLoader(output_dir=effective_output_dir)
     
     logger.info("Paso 1: Descargando Universo y Filtro OTC...")
     universe = edgar.get_us_universe(data_cutoff=data_cutoff)
@@ -133,7 +134,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
         universe = universe[:limit]
         
     logger.info("Paso 1.5: Filtro Sectorial (Excluyendo REITs) y Resolución Canónica de Universo...")
-    os.makedirs("outputs", exist_ok=True)
+    os.makedirs(effective_output_dir, exist_ok=True)
     
     universe_filtered = []
     excluded_sic = []
@@ -264,7 +265,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
             t = res.candidate.ticker
             cik = res.candidate.cik
             s_data = full_sec_data.get(t)
-            sub_data = edgar.get_submission_details(cik)
+            sub_data = edgar.get_submission_details(cik, data_cutoff=data_cutoff)
             
             if not s_data or not (s_data.get("annual") or s_data.get("quarterly")):
                 enriched = build_failed_missing_full_sec_candidate(
@@ -309,10 +310,20 @@ if __name__ == "__main__":
         '--allow-network-acquisition', action='store_true', default=False,
         help='Allow live network acquisition (defaults to False for offline analytical runtime isolation).'
     )
+    parser.add_argument(
+        '--output-dir', type=str, default="outputs",
+        help='Directory where Stage 1 Parquet outputs are written (defaults to outputs).'
+    )
     args = parser.parse_args()
     
     if args.run_screener:
-        run_screener(args.strategy, args.limit, data_cutoff=args.data_cutoff, offline_mode=not args.allow_network_acquisition)
+        run_screener(
+            args.strategy,
+            args.limit,
+            data_cutoff=args.data_cutoff,
+            offline_mode=not args.allow_network_acquisition,
+            output_dir=args.output_dir,
+        )
     else:
         parser.print_help()
 

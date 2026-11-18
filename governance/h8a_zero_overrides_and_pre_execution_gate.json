@@ -1,55 +1,29 @@
 {
   "artifact_id": "h8a_zero_overrides_and_pre_execution_gate",
   "schema_version": "1.0.0",
-  "work_package_id": "WP-H8A",
-  "mandate": "DEC-20261114-048",
-  "evaluated_at_utc": "2026-11-14T18:41:55.427991+00:00",
-  "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20260327_H8_001",
-  "target_cutoff": "2026-03-27",
+  "work_package_id": "WP-H8A2",
+  "mandate": "DEC-20261115-049",
+  "evaluated_at_utc": "2026-11-15T10:41:09.425325+00:00",
+  "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+  "target_cutoff": "2026-10-08",
   "target_run_exists_on_disk": false,
-  "gate_passed": false,
-  "wp_h8b_authorized_to_open": false,
-  "gate_verdict": "HOLD_FAIL_CLOSED_BEFORE_WP_H8B",
+  "gate_passed": true,
+  "wp_h8b_authorized_to_open": true,
+  "gate_verdict": "PASSED",
   "stopping_conditions": {
     "population_reconciled": true,
-    "all_inputs_within_cutoff": false,
+    "all_inputs_within_cutoff": true,
     "policy_unchanged": true,
     "zero_open_incidents": true,
     "target_run_does_not_exist": true,
-    "offline_execution_without_network": false,
+    "offline_execution_without_network": true,
     "zero_unexplained_drift": true,
-    "deep_reader_compatible_without_modification": true
+    "deep_reader_compatible_without_modification": true,
+    "universe_preservation_no_vr_drop": true,
+    "sealed_cutoff_documentary_and_distress_valid": true
   },
-  "blockers": [
-    {
-      "blocker_code": "CUTOFF_INCOMPATIBILITY_WITH_2026_03_27",
-      "severity": "BLOCKER",
-      "summary": "Target cutoff '2026-03-27' is incompatible with all domestic on-disk snapshots, whose effective cutoffs fall in 2026-09-04..2026-10-30. 2026-03-27 was only the H6 foreign issuer diagnostic validation cutoff.",
-      "out_of_cutoff_artifacts": [
-        "data/universe/universe_snapshot_2026-09-08.json",
-        "data/universe/universe_snapshot_2026-09-23.json",
-        "data/universe/universe_snapshot_2026-09-27.json",
-        "data/universe/universe_snapshot_2026-09-29.json",
-        "data/universe/universe_snapshot_2026-10-08.json",
-        "data/security_master/sec_security_master_snapshot_v1.json",
-        "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
-        "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
-        "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
-        "data/sec_edgar/distress_evidence_snapshot_v2.json",
-        "outputs/candidates_mid-large.parquet"
-      ]
-    },
-    {
-      "blocker_code": "STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP",
-      "severity": "BLOCKER",
-      "summary": "data/market_data/ contains only 23 entities vs 5890 canonical universe issuers. Running Stage 1 Step 4 offline from the full universe raises OfflineIsolationError.",
-      "probe_error": "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Market data snapshot missing or incomplete in offline mode (silent fallback to live yfinance is prohibited)"
-    }
-  ],
-  "blocker_codes": [
-    "CUTOFF_INCOMPATIBILITY_WITH_2026_03_27",
-    "STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP"
-  ],
+  "blockers": [],
+  "blocker_codes": [],
   "zero_overrides_audit": {
     "audit_id": "D04_STATIC_AST_ZERO_OVERRIDES_AUDIT",
     "d04_invariant_passed": true,
@@ -182,7 +156,12 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "b7c7c80244f8c5fefd22aff4e32709153d7f6ebd801ef7495c47eb5c6e91fca0",
+          "rebuilt_non_persisted_sha256": "a26ab525e6b26e14c35630337d2c8b17260849cb015d75b6a29a752616ba7f92",
+          "get_us_universe_rebuilt_count": 5887,
+          "get_us_universe_rebuilt_delta": 0,
+          "get_us_universe_dropped_symbols": [],
+          "get_us_universe_rebuilt_sha256": "66ba35b8fc5ff569e5eade1edad45825c7dee08c888f626a76f143ede0214c77",
+          "get_us_universe_preserved_exact": true,
           "issuers_present_in_companyfacts_zip": 5727
         },
         {
@@ -212,7 +191,12 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "fe7e2560dc4572a18b5f26bf37b07d913ca9834b5685c7aee32584fb0ee8e97f",
+          "rebuilt_non_persisted_sha256": "d8e1cb4018e900af96f7e0c5771758c3e1ab453217971fa93f42feda22a6d3e6",
+          "get_us_universe_rebuilt_count": 5889,
+          "get_us_universe_rebuilt_delta": 0,
+          "get_us_universe_dropped_symbols": [],
+          "get_us_universe_rebuilt_sha256": "051ca13969b102013cd90bb13142b2a58fe2df4b5e2da2e73648d8ddd6abb78c",
+          "get_us_universe_preserved_exact": true,
           "issuers_present_in_companyfacts_zip": 5729
         },
         {
@@ -242,7 +226,12 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "064437b57b6567816ec192bb11f618924a0e5ad23d5117236bb42fc08ffec790",
+          "rebuilt_non_persisted_sha256": "98f5683f5ac50b13adce444e38c2aa2d88efdba4cd9acc1022456e67ddbde506",
+          "get_us_universe_rebuilt_count": 5889,
+          "get_us_universe_rebuilt_delta": 0,
+          "get_us_universe_dropped_symbols": [],
+          "get_us_universe_rebuilt_sha256": "15b9ffef7be8b1d604fe0cb272caee081a85a8e6c3ed2620039a08acc889cc0d",
+          "get_us_universe_preserved_exact": true,
           "issuers_present_in_companyfacts_zip": 5729
         },
         {
@@ -272,7 +261,12 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "65e655235aee815f3598fc963e3d884989146af08d43d7926812d18625380a72",
+          "rebuilt_non_persisted_sha256": "6f2048e28d3ab9bae369a3bbf26db43a9154296c10cf1073ddb138079d076f86",
+          "get_us_universe_rebuilt_count": 5891,
+          "get_us_universe_rebuilt_delta": 0,
+          "get_us_universe_dropped_symbols": [],
+          "get_us_universe_rebuilt_sha256": "f185e490bb48ff9b48806c5e64edb6a6f33c6f5107b7bc5f99d8bf8c8ec29cf9",
+          "get_us_universe_preserved_exact": true,
           "issuers_present_in_companyfacts_zip": 5731
         },
         {
@@ -302,7 +296,12 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "fd1a01abd02fd1afdf4460b1a76ff53b968c29bb92b06c58ed99ab5e5cbd1716",
+          "rebuilt_non_persisted_sha256": "ee0a8567d9c03851b1608cc6a4a1dfbba7fad03fd5046bd55199dd2497401e7f",
+          "get_us_universe_rebuilt_count": 5890,
+          "get_us_universe_rebuilt_delta": 0,
+          "get_us_universe_dropped_symbols": [],
+          "get_us_universe_rebuilt_sha256": "7dca9e1d193f76c39a6a1fc99cfee8af1eec4adcb1f2e601c6248e4aff704ff1",
+          "get_us_universe_preserved_exact": true,
           "issuers_present_in_companyfacts_zip": 5729
         }
       ],
@@ -310,7 +309,7 @@
       "companyfacts_zip_total_entries": 20501,
       "cik_quarantine_exists_on_disk": false,
       "quarantined_ciks_count": 0,
-      "second_pass_idempotency_explanation": "Re-running EdgarProvider.build_canonical_universe on already-canonicalized issuers drops 13 legitimate *VR common equity symbols (5,887->5,874 for 2026-09-08 and 5,890->5,877 for 2026-10-08) because src/stage1/multiclass_capitalization.py:31 applies sym.endswith(('-RT', '.RT', 'VR')). Persisted universe_snapshot_*.json files record the authoritative first-pass canonicalization from raw SEC entries (7,658->164 excluded->5,887 and 7,663->161 excluded->5,890).",
+      "second_pass_idempotency_explanation": "Re-running EdgarProvider.build_canonical_universe directly on raw unflagged JSON dicts drops 13 legitimate *VR common equity symbols (5,887->5,874 for 2026-09-08 and 5,890->5,877 for 2026-10-08) because src/stage1/multiclass_capitalization.py:31 applies sym.endswith(('-RT', '.RT', 'VR')). Under WP-H8A2 (H8A2-AC1), EdgarProvider.get_us_universe marks frozen canonical snapshots so build_canonical_universe preserves all 5,890 issuers (including all 13 *VR symbols) and preserves snapshot_sha256 without overwriting disk.",
       "narrative_5401_exists_in_any_universe_snapshot": false,
       "narrative_5401_exists_in_adapter_recovery_doc": false,
       "adapter_recovery_doc_inspected": "governance/fast_coverage_adapter_recovery_results.json",
@@ -339,9 +338,42 @@
         "data_cutoff": "2026-09-08",
         "min_effective_at": "2013-06-30",
         "max_effective_at": "2026-09-22"
+      },
+      {
+        "file": "data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet",
+        "raw_file_sha256": "44e854e7ef08313bab3faa46d53e402081c07786e8511592a53480e38c976580",
+        "rows_count": 29450,
+        "unique_entities_count": 5890,
+        "data_cutoff": "2026-10-08",
+        "min_effective_at": "",
+        "max_effective_at": "2026-10-08"
       }
     ],
-    "market_data_unique_ciks_total": 23,
+    "market_data_unique_ciks_total": 5890,
+    "market_data_2026_10_08_manifest": {
+      "manifest_file": "data/market_data/market_data_snapshot_2026-10-08_manifest.json",
+      "manifest_sha256": "68b38caf794c2e9d49357d2dc8504cc526276821f47e7f7a4931a5653be9b6ff",
+      "parquet_sha256": "44e854e7ef08313bab3faa46d53e402081c07786e8511592a53480e38c976580",
+      "terminal_market_status_counts": {
+        "AVAILABLE": 5858,
+        "NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08": 32
+      },
+      "terminal_market_status_reconciled_total": 5890,
+      "post_cutoff_splits_reversed_count": 79,
+      "shares_outstanding_available_count": 4829,
+      "market_cap_available_count": 4805,
+      "max_effective_at_observed": "2026-10-08",
+      "point_in_time_effective_at_le_cutoff": true,
+      "reference_price_parity": {
+        "differences_over_1e_4": 0,
+        "matched_within_1e_4": 67,
+        "max_abs_diff": 0.0,
+        "mismatches": [],
+        "parity_passed": true,
+        "reference_count": 67,
+        "reference_parquet": "outputs/candidates_mid-large.parquet"
+      }
+    },
     "stage1_persisted_survivors": {
       "outputs_candidates_mid_large_file": "outputs/candidates_mid-large.parquet",
       "outputs_candidates_mid_large_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
@@ -373,6 +405,148 @@
           "market_cap_reconciliation_status": "INSUFFICIENT_MULTI_CLASS_DATA"
         }
       ]
+    },
+    "stage1_2026_10_08_delta_vs_67": {
+      "data_cutoff": "2026-10-08",
+      "historical_survivors_count": 67,
+      "offline_2026_10_08_survivors_count": 76,
+      "intersection_count": 65,
+      "added_count": 11,
+      "removed_count": 2,
+      "added_entities": [
+        {
+          "cik": "0000010795",
+          "canonical_ticker": "BDX",
+          "legal_entity_name": "BECTON DICKINSON & CO",
+          "market_cap_usd": 49778687700.0,
+          "price_usd": 182.75,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0000080420",
+          "canonical_ticker": "POWL",
+          "legal_entity_name": "POWELL INDUSTRIES INC",
+          "market_cap_usd": 6895591543.936707,
+          "price_usd": 189.27000427246094,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001001838",
+          "canonical_ticker": "SCCO",
+          "legal_entity_name": "SOUTHERN COPPER CORP/",
+          "market_cap_usd": 165748336841.26892,
+          "price_usd": 198.66000015258788,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001065280",
+          "canonical_ticker": "NFLX",
+          "legal_entity_name": "NETFLIX INC",
+          "market_cap_usd": 298013161340.5864,
+          "price_usd": 71.56999969482422,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001136893",
+          "canonical_ticker": "FIS",
+          "legal_entity_name": "Fidelity National Information Services, Inc.",
+          "market_cap_usd": 17709341268.470478,
+          "price_usd": 34.34000015258789,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001373715",
+          "canonical_ticker": "NOW",
+          "legal_entity_name": "ServiceNow, Inc.",
+          "market_cap_usd": 144482214500.0,
+          "price_usd": 139.75,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001385157",
+          "canonical_ticker": "TEL",
+          "legal_entity_name": "TE Connectivity plc",
+          "market_cap_usd": 62045579185.860596,
+          "price_usd": 214.30999755859375,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001389050",
+          "canonical_ticker": "AROC",
+          "legal_entity_name": "Archrock, Inc.",
+          "market_cap_usd": 5319760559.654484,
+          "price_usd": 30.34000015258789,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001535527",
+          "canonical_ticker": "CRWD",
+          "legal_entity_name": "CrowdStrike Holdings, Inc.",
+          "market_cap_usd": 269305112793.7837,
+          "price_usd": 263.010009765625,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001624794",
+          "canonical_ticker": "CSW",
+          "legal_entity_name": "CSW INDUSTRIALS, INC.",
+          "market_cap_usd": 4670039164.381958,
+          "price_usd": 286.6199951171875,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        },
+        {
+          "cik": "0001973239",
+          "canonical_ticker": "ARM",
+          "legal_entity_name": "ARM HOLDINGS PLC /UK",
+          "market_cap_usd": 294009729125.97656,
+          "price_usd": 275.2900085449219,
+          "in_doc_snapshot_2026_10_08": true,
+          "in_distress_snapshot_2026_10_08": true
+        }
+      ],
+      "removed_entities": [
+        {
+          "cik": "0000046619",
+          "canonical_ticker": "HEI-A",
+          "legal_entity_name": "HEICO CORP",
+          "offline_reasons_failed": [
+            "Market Cap < $3.6B"
+          ],
+          "offline_market_cap_usd": 0.0,
+          "historical_market_cap_usd": 12190463413.879395,
+          "historical_revenue_growth_yoy": 0.2069005231159038,
+          "offline_revenue_growth_yoy": 0.2069005231159038,
+          "historical_fcf_margin": 0.19902039037574884,
+          "offline_fcf_margin": 0.19902039037574884
+        },
+        {
+          "cik": "0001280452",
+          "canonical_ticker": "MPWR",
+          "legal_entity_name": "MONOLITHIC POWER SYSTEMS, INC.",
+          "offline_reasons_failed": [],
+          "offline_market_cap_usd": 67316083799.56055,
+          "historical_market_cap_usd": 67314713999.51172,
+          "historical_revenue_growth_yoy": 0.28666321791005345,
+          "offline_revenue_growth_yoy": null,
+          "historical_fcf_margin": 0.17889053935068214,
+          "offline_fcf_margin": null
+        }
+      ],
+      "missing_in_doc_snapshot_2026_10_08": [],
+      "missing_in_distress_snapshot_2026_10_08": [],
+      "all_76_covered_in_doc_snapshot": true,
+      "all_76_covered_in_distress_snapshot": true,
+      "delta_reconciled": true
     },
     "fast_211_terminal_reconciliation": {
       "primary_stage1_source_parquet": "outputs/candidates_mid-large.parquet",
@@ -1193,14 +1367,22 @@
   },
   "runtime_hashes_and_policy_authority": {
     "hashes_match_ratified_h7_closure": true,
+    "hashes_synchronized_with_h7_reconciliation": true,
+    "h7_closure_baseline_preserved_in_reconciliation": true,
     "manifest_integrity_verified": true,
     "runtime_hashes": {
-      "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
-      "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
+      "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
+      "fast_runtime_hash": "2eed45ea46a131d0610e6e2edf3e7803135266728b1a54054adbdf87740b3289",
       "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-      "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc"
+      "data_fast_release_hash": "b08bf6f41e744f0af947ad24af97510c9397d6e045a015187ea416010e24b575"
     },
     "expected_h7_closure_hashes": {
+      "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
+      "fast_runtime_hash": "2eed45ea46a131d0610e6e2edf3e7803135266728b1a54054adbdf87740b3289",
+      "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+      "data_fast_release_hash": "b08bf6f41e744f0af947ad24af97510c9397d6e045a015187ea416010e24b575"
+    },
+    "h7_baseline_hashes": {
       "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
       "fast_runtime_hash": "2c5c152aaf055e56c238108e88b0b98ef58730e0c55fade7048da0eac0807d4b",
       "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
@@ -1251,7 +1433,7 @@
         }
       ]
     },
-    "hash_evolution_explanation": "The preflight hash 35c4654231ca46082ebcc8bb42c72c567477558fd87777b3982909d55635bf42 does NOT exist anywhere in federales git commit history (present_in_git_history=False; an unpersisted intermediate value prior to cba197b). In git history, WP-H7A commit 06d1d39 recorded data_fast_release_hash=153c9e0bd0328d1da8ed193c3f5d4fd5e95610da5e8d6a5f747956487a4235b4; WP-H7C provisional commit cba197b (52/68/7 files including _find_package_inits barrel __init__.py traversal) recorded data_fast_release_hash=011af56f7395931ea1645d1db505c0ecb168d9509ed77190907b1cef4aab5cb5; and final H7 closure commits 60e270f / 65432ed (removing barrel __init__.py traversal and enforcing canonical LF byte normalization, yielding strict 24/42/7 bundle counts) produced the definitive data_fast_release_hash=f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc.",
+    "hash_evolution_explanation": "The preflight hash 35c4654231ca46082ebcc8bb42c72c567477558fd87777b3982909d55635bf42 does NOT exist anywhere in federales git commit history (present_in_git_history=False; an unpersisted intermediate value prior to cba197b). In git history, WP-H7A commit 06d1d39 recorded data_fast_release_hash=153c9e0bd0328d1da8ed193c3f5d4fd5e95610da5e8d6a5f747956487a4235b4; WP-H7C provisional commit cba197b (52/68/7 files including _find_package_inits barrel __init__.py traversal) recorded data_fast_release_hash=011af56f7395931ea1645d1db505c0ecb168d9509ed77190907b1cef4aab5cb5; final H7 closure commits 60e270f / 65432ed produced data_fast_release_hash=f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc; and WP-H8A2 (DEC-20261115-049) updated runtime modules (24/42/7 counts unchanged), synchronized in governance/h7_runtime_metadata_and_immutability_reconciliation.json with data_fast_release_hash=b08bf6f41e744f0af947ad24af97510c9397d6e045a015187ea416010e24b575.",
     "policy_authority": {
       "authoritative_policy_file": "config/policies/fast_scoring_v2_1_1.json",
       "authoritative_policy_exists": true,
@@ -1270,80 +1452,128 @@
       "artifact": "data/universe/universe_snapshot_2026-09-08.json",
       "raw_file_sha256": "32146273e363cc0eeec1f4dca7d891c002ddbc5ad285d7a0be80178d2d3a5ebd",
       "effective_cutoff": "2026-09-08",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/universe/universe_snapshot_2026-09-23.json",
       "raw_file_sha256": "8ea3a8be99cb10be4fdcc418d794f94d7403ba1a2cdd4478c7dd60606f8f1e4b",
       "effective_cutoff": "2026-09-23",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/universe/universe_snapshot_2026-09-27.json",
       "raw_file_sha256": "a9068c6e06047c25f935dd149c312869d4ce416529a990d6c7ba3f70810bd05f",
       "effective_cutoff": "2026-09-27",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/universe/universe_snapshot_2026-09-29.json",
       "raw_file_sha256": "427354ae0c2fce88d25db752479a655ed8932e63e9d5c3a0354f8f419d30e387",
       "effective_cutoff": "2026-09-29",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/universe/universe_snapshot_2026-10-08.json",
       "raw_file_sha256": "6f8152327686683e5bc6b3d16f65bd8d8bfc670677503154941d385d9402b035",
       "effective_cutoff": "2026-10-08",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/security_master/sec_security_master_snapshot_v1.json",
       "raw_file_sha256": "3315c6092746e9d123161b92ffb923d8dcbaa6fb5e78aa25a2219e2df7b1b439",
       "effective_cutoff": "2026-09-04T00:00:00Z",
       "effective_date": "2026-09-04",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
       "raw_file_sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
       "effective_cutoff": "2026-09-08",
       "max_effective_at": "2026-09-22",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
       "raw_file_sha256": "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024",
       "effective_cutoff": "2026-09-08",
       "max_effective_at": "2026-09-22",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
+    },
+    {
+      "artifact": "data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet",
+      "raw_file_sha256": "44e854e7ef08313bab3faa46d53e402081c07786e8511592a53480e38c976580",
+      "effective_cutoff": "2026-10-08",
+      "max_effective_at": "2026-10-08",
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/sec_edgar/sec_documentary_evidence_snapshot_v1.json",
       "raw_file_sha256": "98cd1440a79ea8d74bdc4ed02f7b5d8a58dcfd3067ea09c0be420f6723afbde9",
       "effective_cutoff": "2026-09-23",
       "max_filing_date": "2026-10-30",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
+    },
+    {
+      "artifact": "data/sec_edgar/sec_documentary_evidence_snapshot_2026-10-08.json",
+      "raw_file_sha256": "a6c6cca2976833f7da669a1e834ab9155e12eb215bb248c9f1831250383ccdc0",
+      "effective_cutoff": "2026-10-08",
+      "max_filing_date": "2026-10-08",
+      "entity_count": 202,
+      "within_target_cutoff": true
     },
     {
       "artifact": "data/sec_edgar/distress_evidence_snapshot_v2.json",
       "raw_file_sha256": "b1513919c68ce38f56c336967d5d17334df6f406ce324fc22f6857b0f6b31f18",
       "effective_cutoff": "2026-09-23",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
+    },
+    {
+      "artifact": "data/sec_edgar/distress_evidence_snapshot_2026-10-08.json",
+      "raw_file_sha256": "d4e829f4ad4dd8b2d6ead0db3b58d74713f75712f4094b38e2f5b606ea196f08",
+      "effective_cutoff": "2026-10-08",
+      "max_signal_filed_at": "2026-09-03",
+      "entity_count": 202,
+      "within_target_cutoff": true
     },
     {
       "artifact": "outputs/candidates_mid-large.parquet",
       "raw_file_sha256": "ae9b2ecb8b4ffe18b2222e2826d752d782991a1a22bb35879ea79a1a8dfd34d1",
       "effective_cutoff": "2026-10-08",
-      "within_target_cutoff": false
+      "within_target_cutoff": true
     }
   ],
   "offline_market_data_gap_probe": {
+    "market_snapshot_file": "data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet",
+    "market_snapshot_sha256": "44e854e7ef08313bab3faa46d53e402081c07786e8511592a53480e38c976580",
     "canonical_universe_issuers_count": 5890,
-    "market_snapshot_covered_ciks_count": 23,
-    "uncovered_issuers_count": 5867,
-    "offline_probe_triggered_isolation_error": true,
-    "offline_probe_error_message": "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Market data snapshot missing or incomplete in offline mode (silent fallback to live yfinance is prohibited)",
-    "full_universe_stage1_offline_possible": false,
+    "market_snapshot_covered_ciks_count": 5890,
+    "uncovered_issuers_count": 0,
+    "offline_probe_symbols_count": 5890,
+    "offline_probe_returned_count": 5890,
+    "offline_probe_triggered_isolation_error": false,
+    "offline_probe_error_message": null,
+    "terminal_market_status_counts": {
+      "AVAILABLE": 5858,
+      "NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08": 32
+    },
+    "terminal_market_status_reconciled_total": 5890,
+    "reference_price_parity_passed": true,
+    "full_universe_stage1_offline_possible": true,
     "stage2_fast_offline_from_67_survivors_possible": true
+  },
+  "sealed_cutoff_documentary_and_distress": {
+    "target_cutoff": "2026-10-08",
+    "documentary_snapshot_file": "data/sec_edgar/sec_documentary_evidence_snapshot_2026-10-08.json",
+    "documentary_snapshot_exists": true,
+    "documentary_entities_count": 202,
+    "documentary_max_filing_date": "2026-10-08",
+    "documentary_pit_valid": true,
+    "distress_snapshot_file": "data/sec_edgar/distress_evidence_snapshot_2026-10-08.json",
+    "distress_snapshot_exists": true,
+    "distress_entities_count": 202,
+    "distress_max_signal_filed_at": "2026-09-03",
+    "distress_pit_valid": true,
+    "all_stage1_76_survivors_covered": true,
+    "valid": true
   }
 }

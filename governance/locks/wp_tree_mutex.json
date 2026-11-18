@@ -1,13 +1,64 @@
 {
-  "schema_version": "1.0.0",
-  "status": "IDLE",
+  "mutex_version": "1.0.0",
   "active_wp_id": null,
+  "hito_id": "H8",
+  "status": "IDLE",
+  "owner": null,
   "active_owner": null,
   "attempt": 0,
-  "baseline_commit_sha": null,
+  "max_attempts": 3,
   "contract_path": null,
-  "last_closed_wp_id": "WP-H8A",
-  "last_closed_attempt": 2,
+  "baseline_commit_sha": "3db024c124548dc2bde7a232776c683e2bb38be6",
+  "updated_at_utc": "2026-11-18T18:20:00Z",
   "escalation_reason": null,
-  "updated_at_utc": "2026-11-14T18:52:00Z"
+  "history": [
+    {
+      "event": "DISPATCH_ATTEMPT_1",
+      "wp_id": "WP-H8A2",
+      "owner": "wp_implementer",
+      "timestamp_utc": "2026-11-15T09:52:00Z"
+    },
+    {
+      "event": "READY_FOR_AUDIT",
+      "wp_id": "WP-H8A2",
+      "owner": "wp_auditor",
+      "receipt_path": "governance/receipts/WP-H8A2.attempt_1.receipt.json",
+      "receipt_sha256": "dc244197af388e2fb2180dc7eedd89d68d16e97bcf488e6b5283dd078f349b3d",
+      "timestamp_utc": "2026-11-15T10:45:00Z"
+    },
+    {
+      "event": "AUDIT_REJECTED",
+      "wp_id": "WP-H8A2",
+      "owner": "ARGON_4_0",
+      "auditor_model": "gemini-4-hydrogen-xhigh",
+      "audit_path": "governance/audits/WP-H8A2.attempt_1.audit.json",
+      "verification_path": "governance/audits/WP-H8A2.attempt_1.verification.json",
+      "verdict": "REJECTED",
+      "timestamp_utc": "2026-11-15T11:00:24Z"
+    },
+    {
+      "event": "CONTRACT_REMEDIATED_AND_READY_FOR_AUDIT_ATTEMPT_2",
+      "wp_id": "WP-H8A2",
+      "owner": "wp_auditor",
+      "attempt": 2,
+      "timestamp_utc": "2026-11-18T18:01:00Z"
+    },
+    {
+      "event": "AUDIT_APPROVED",
+      "wp_id": "WP-H8A2",
+      "owner": "ARGON_4_0",
+      "auditor_model": "gemini-4-hydrogen-xhigh",
+      "audit_path": "governance/audits/WP-H8A2.attempt_2.audit.json",
+      "verification_path": "governance/audits/WP-H8A2.attempt_2.verification.json",
+      "receipt_path": "governance/receipts/WP-H8A2.attempt_2.receipt.json",
+      "verdict": "APPROVED",
+      "timestamp_utc": "2026-11-18T18:17:50Z"
+    },
+    {
+      "event": "MUTEX_RELEASED_IDLE_FOR_COMMIT",
+      "wp_id": "WP-H8A2",
+      "owner": "ARGON_4_0",
+      "timestamp_utc": "2026-11-18T18:20:00Z"
+    }
+  ]
 }

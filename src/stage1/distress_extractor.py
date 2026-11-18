@@ -107,6 +107,10 @@ class SecDistressEvidenceExtractor:
         foreign_documentary_snapshot_path: Optional[str] = None,
     ) -> None:
         self.companyfacts_zip_path = companyfacts_zip_path or DEFAULT_COMPANYFACTS_ZIP
+        self._explicit_distress_path = distress_snapshot_path is not None
+        self._explicit_doc_path = documentary_snapshot_path is not None
+        self._distress_caches_by_path: Dict[str, Dict[str, Any]] = {}
+        self._doc_caches_by_path: Dict[str, Dict[str, Any]] = {}
 
         # Snapshot path resolution:
         # If distress_snapshot_path is explicitly provided, use it.
@@ -166,6 +170,40 @@ class SecDistressEvidenceExtractor:
             except Exception as e:
                 logger.warning(f"Could not load foreign documentary snapshot from {self.foreign_documentary_snapshot_path}: {e}")
 
+    def _get_distress_snapshot_for_cutoff(self, data_cutoff: str) -> Optional[Dict[str, Any]]:
+        if not self._explicit_distress_path and data_cutoff:
+            cutoff_iso = str(data_cutoff)[:10]
+            cutoff_path = os.path.join(
+                FEDERALES_DIR, "data", "sec_edgar", f"distress_evidence_snapshot_{cutoff_iso}.json"
+            )
+            if os.path.exists(cutoff_path):
+                if cutoff_path not in self._distress_caches_by_path:
+                    try:
+                        with open(cutoff_path, "r", encoding="utf-8") as f:
+                            self._distress_caches_by_path[cutoff_path] = json.load(f)
+                    except Exception as e:
+                        logger.warning(f"Could not load cutoff distress snapshot from {cutoff_path}: {e}")
+                if cutoff_path in self._distress_caches_by_path:
+                    return self._distress_caches_by_path[cutoff_path]
+        return self._snapshot_cache
+
+    def _get_doc_snapshot_for_cutoff(self, data_cutoff: str) -> Optional[Dict[str, Any]]:
+        if not self._explicit_doc_path and data_cutoff:
+            cutoff_iso = str(data_cutoff)[:10]
+            cutoff_path = os.path.join(
+                FEDERALES_DIR, "data", "sec_edgar", f"sec_documentary_evidence_snapshot_{cutoff_iso}.json"
+            )
+            if os.path.exists(cutoff_path):
+                if cutoff_path not in self._doc_caches_by_path:
+                    try:
+                        with open(cutoff_path, "r", encoding="utf-8") as f:
+                            self._doc_caches_by_path[cutoff_path] = json.load(f)
+                    except Exception as e:
+                        logger.warning(f"Could not load cutoff documentary snapshot from {cutoff_path}: {e}")
+                if cutoff_path in self._doc_caches_by_path:
+                    return self._doc_caches_by_path[cutoff_path]
+        return self._doc_snapshot_cache
+
     def extract_distress_ledger(
         self,
         cik: str,
@@ -181,9 +219,10 @@ class SecDistressEvidenceExtractor:
         norm_name = str(legal_entity_name).strip()
 
         # Offline snapshot lookup path
+        active_distress_cache = self._get_distress_snapshot_for_cutoff(data_cutoff)
         if forbid_raw_sec_access or not os.path.exists(self.companyfacts_zip_path):
-            if self._snapshot_cache and "entities" in self._snapshot_cache:
-                ent_data = self._snapshot_cache["entities"].get(norm_cik)
+            if active_distress_cache and "entities" in active_distress_cache:
+                ent_data = active_distress_cache["entities"].get(norm_cik)
                 if ent_data is not None:
                     ledger = DistressEvidenceLedger.from_dict(ent_data)
                     # Adjust point-in-time cutoff eligibility if requested data_cutoff differs
@@ -221,8 +260,9 @@ class SecDistressEvidenceExtractor:
         inspected_sources: List[str] = ["SECURITY_MASTER", "SEC_ENTITY_NAME"]
 
         doc_ent: Optional[Dict[str, Any]] = None
-        if self._doc_snapshot_cache and "entities" in self._doc_snapshot_cache:
-            doc_ent = self._doc_snapshot_cache["entities"].get(norm_cik)
+        active_doc_cache = self._get_doc_snapshot_for_cutoff(data_cutoff)
+        if active_doc_cache and "entities" in active_doc_cache:
+            doc_ent = active_doc_cache["entities"].get(norm_cik)
         if (doc_ent is None or doc_ent.get("issuer_reporting_profile") != "DOMESTIC_SEC_FILER") and self._foreign_doc_snapshot_cache and "entities" in self._foreign_doc_snapshot_cache:
             foreign_ent = self._foreign_doc_snapshot_cache["entities"].get(norm_cik)
             if foreign_ent:

@@ -410,17 +410,43 @@ class EdgarProvider:
                     snap_data = json.load(f)
 
                 if isinstance(snap_data, dict) and "canonical_issuers" in snap_data:
+                    sic_cache = {}
+                    if self.sic_cache_path.exists():
+                        try:
+                            with open(self.sic_cache_path, "r", encoding="utf-8") as f:
+                                sic_cache = json.load(f)
+                        except Exception:
+                            sic_cache = {}
+                    snap_meta = snap_data.get("metadata") or {}
+                    snap_sha256 = snap_meta.get("snapshot_sha256")
+                    snap_total = snap_meta.get("total_canonical_issuers")
                     raw_issuers = snap_data["canonical_issuers"]
                     universe = []
                     for u in raw_issuers:
-                        universe.append({
-                            "cik": str(u.get("cik", "")).zfill(10),
-                            "symbol": u.get("symbol") or u.get("ticker"),
-                            "name": u.get("name") or u.get("company_name", ""),
-                            "exchange": u.get("exchange", ""),
-                            "marketCap": u.get("marketCap", 0),
-                            "sic": u.get("sic"),
-                        })
+                        cik_norm = str(u.get("cik", "")).strip().zfill(10)
+                        sym = u.get("symbol") or u.get("ticker")
+                        sic_val = u.get("sic")
+                        if sic_val is None and sic_cache:
+                            unpadded = cik_norm.lstrip("0") or "0"
+                            sic_val = (
+                                sic_cache.get(cik_norm)
+                                or sic_cache.get(unpadded)
+                                or sic_cache.get(str(u.get("cik", "")))
+                            )
+                        entry = dict(u)
+                        entry["cik"] = cik_norm
+                        entry["symbol"] = sym
+                        entry["name"] = u.get("name") or u.get("company_name", "")
+                        entry["exchange"] = u.get("exchange", "")
+                        entry["marketCap"] = u.get("marketCap", 0)
+                        entry["sic"] = sic_val
+                        entry["secondary_securities"] = list(u.get("secondary_securities") or [])
+                        entry["classes_included"] = list(u.get("classes_included") or ([sym] if sym else []))
+                        entry["excluded_non_common_securities"] = list(u.get("excluded_non_common_securities") or [])
+                        entry["_from_canonical_universe_snapshot"] = True
+                        entry["_source_snapshot_sha256"] = snap_sha256
+                        entry["_source_snapshot_meta"] = snap_meta if snap_total == len(raw_issuers) else None
+                        universe.append(entry)
                     return universe
                 elif isinstance(snap_data, list):
                     return snap_data
@@ -723,7 +749,81 @@ class EdgarProvider:
         """
         from collections import defaultdict
         import hashlib
-        
+
+        if raw_universe and all(
+            isinstance(u, dict) and u.get("_from_canonical_universe_snapshot")
+            for u in raw_universe
+        ):
+            canonical_issuers = []
+            seen_ciks = set()
+            source_hashes = set()
+            source_meta = None
+            for u in raw_universe:
+                cik_norm = str(u.get("cik", "")).strip().zfill(10)
+                if cik_norm in seen_ciks:
+                    continue
+                seen_ciks.add(cik_norm)
+                sym = u.get("symbol") or u.get("ticker")
+                if u.get("_source_snapshot_sha256"):
+                    source_hashes.add(u.get("_source_snapshot_sha256"))
+                if source_meta is None and isinstance(u.get("_source_snapshot_meta"), dict):
+                    source_meta = u.get("_source_snapshot_meta")
+                entry = {k: v for k, v in u.items() if not str(k).startswith("_")}
+                entry["cik"] = cik_norm
+                entry["symbol"] = sym
+                entry["classes_included"] = list(u.get("classes_included") or ([sym] if sym else []))
+                entry["secondary_securities"] = list(u.get("secondary_securities") or [])
+                entry["excluded_non_common_securities"] = list(u.get("excluded_non_common_securities") or [])
+                canonical_issuers.append(entry)
+
+            canonical_issuers.sort(key=lambda x: x["cik"])
+            norm_cutoff = (
+                data_cutoff
+                or (source_meta or {}).get("data_cutoff")
+                or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            )[:10]
+            if (
+                source_meta
+                and len(source_hashes) == 1
+                and source_meta.get("total_canonical_issuers") == len(canonical_issuers)
+            ):
+                snapshot_meta = dict(source_meta)
+                snapshot_meta["snapshot_sha256"] = next(iter(source_hashes))
+            else:
+                snapshot_meta = {
+                    "universe_snapshot_id": f"sec_canonical_universe_snapshot_{norm_cutoff}",
+                    "data_cutoff": norm_cutoff,
+                    "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                    "total_raw_securities": len(raw_universe),
+                    "total_canonical_issuers": len(canonical_issuers),
+                    "excluded_derivatives_count": int((source_meta or {}).get("excluded_derivatives_count", 0)),
+                    "canonical_resolution_rule": "SEC_IDENTITY_RESOLUTION_V1",
+                    "grain": "ONE_ROW_PER_CIK_ISSUER",
+                }
+                payload_bytes = json.dumps(
+                    {"metadata": snapshot_meta, "canonical_issuers": canonical_issuers},
+                    sort_keys=True,
+                    indent=2,
+                ).encode("utf-8")
+                snapshot_meta["snapshot_sha256"] = hashlib.sha256(payload_bytes).hexdigest()
+
+            if persist_snapshot and snapshot_dir is not None:
+                os.makedirs(snapshot_dir, exist_ok=True)
+                snapshot_file = os.path.join(snapshot_dir, f"universe_snapshot_{norm_cutoff}.json")
+                with open(snapshot_file, "w", encoding="utf-8") as f:
+                    f.write(
+                        json.dumps(
+                            {"metadata": snapshot_meta, "canonical_issuers": canonical_issuers},
+                            sort_keys=True,
+                            indent=2,
+                        )
+                    )
+                logger.info(
+                    f"Persisted canonical universe snapshot copy to {snapshot_file} (SHA256: {snapshot_meta.get('snapshot_sha256')})"
+                )
+
+            return canonical_issuers, snapshot_meta
+
         # Group by 10-digit normalized CIK
         by_cik = defaultdict(list)
         for u in raw_universe:
@@ -1080,7 +1180,7 @@ class EdgarProvider:
             
         return results
 
-    def get_submission_details(self, cik: str, strict_online_required: bool = False) -> dict:
+    def get_submission_details(self, cik: str, strict_online_required: bool = False, data_cutoff: str = "") -> dict:
         padded_cik = str(cik).zfill(10)
 
         if self.offline_mode:
@@ -1123,19 +1223,32 @@ class EdgarProvider:
                 except Exception:
                     pass
 
-            # 2. Check documentary snapshot and foreign documentary snapshot
-            if not hasattr(self, "_doc_snap_entities_cache"):
-                self._doc_snap_entities_cache = None
-                doc_snap_path = settings.SEC_DIR / "sec_documentary_evidence_snapshot_v1.json"
+            # 2. Check documentary snapshot (cutoff-specific first) and foreign documentary snapshot
+            cutoff_iso = str(data_cutoff)[:10] if data_cutoff else ""
+            if not hasattr(self, "_doc_snap_entities_by_path"):
+                self._doc_snap_entities_by_path = {}
+            cutoff_doc_path = (
+                settings.SEC_DIR / f"sec_documentary_evidence_snapshot_{cutoff_iso}.json"
+                if cutoff_iso
+                else None
+            )
+            doc_snap_path = (
+                cutoff_doc_path
+                if (cutoff_doc_path is not None and cutoff_doc_path.exists())
+                else (settings.SEC_DIR / "sec_documentary_evidence_snapshot_v1.json")
+            )
+            doc_snap_key = str(doc_snap_path)
+            if doc_snap_key not in self._doc_snap_entities_by_path:
                 if doc_snap_path.exists():
                     try:
                         with open(doc_snap_path, "r", encoding="utf-8") as f:
                             snap_data = json.load(f)
-                            self._doc_snap_entities_cache = snap_data.get("entities", {})
+                            self._doc_snap_entities_by_path[doc_snap_key] = snap_data.get("entities", {})
                     except Exception:
-                        self._doc_snap_entities_cache = {}
+                        self._doc_snap_entities_by_path[doc_snap_key] = {}
                 else:
-                    self._doc_snap_entities_cache = {}
+                    self._doc_snap_entities_by_path[doc_snap_key] = {}
+            doc_entities_cache = self._doc_snap_entities_by_path[doc_snap_key]
 
             if not hasattr(self, "_foreign_doc_snap_entities_cache"):
                 self._foreign_doc_snap_entities_cache = None
@@ -1151,7 +1264,7 @@ class EdgarProvider:
                     self._foreign_doc_snap_entities_cache = {}
 
             unpadded_cik = padded_cik.lstrip("0") or "0"
-            for cache in (self._doc_snap_entities_cache, self._foreign_doc_snap_entities_cache):
+            for cache in (doc_entities_cache, self._foreign_doc_snap_entities_cache):
                 if cache:
                     ent = cache.get(padded_cik) or cache.get(str(cik)) or cache.get(unpadded_cik)
                     if ent and ent.get("sic"):

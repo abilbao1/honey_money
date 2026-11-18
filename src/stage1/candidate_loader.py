@@ -138,8 +138,8 @@ PRELIMINARY_METRICS_SCHEMA = pa.schema([
 ])
 
 class CandidateLoader:
-    def __init__(self):
-        self.output_dir = "outputs"
+    def __init__(self, output_dir: str = "outputs"):
+        self.output_dir = output_dir or "outputs"
         os.makedirs(self.output_dir, exist_ok=True)
         
     def _get_fieldnames(self, strategy: StrategyType) -> List[str]:

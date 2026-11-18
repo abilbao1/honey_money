@@ -1073,6 +1073,32 @@ def run_company_score_from_parquet(
         FEDERALES_DIR, preliminary_parquet_sha256=preliminary_output_hash
     )
 
+    cutoff_iso = str(data_cutoff)[:10] if data_cutoff else ""
+    cutoff_distress_path = (
+        os.path.join(FEDERALES_DIR, "data", "sec_edgar", f"distress_evidence_snapshot_{cutoff_iso}.json")
+        if cutoff_iso
+        else ""
+    )
+    resolved_distress_snap_path = (
+        cutoff_distress_path
+        if (cutoff_distress_path and os.path.exists(cutoff_distress_path))
+        else (
+            os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
+            if os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json"))
+            else os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
+        )
+    )
+    cutoff_doc_path = (
+        os.path.join(FEDERALES_DIR, "data", "sec_edgar", f"sec_documentary_evidence_snapshot_{cutoff_iso}.json")
+        if cutoff_iso
+        else ""
+    )
+    resolved_doc_snap_path = (
+        cutoff_doc_path
+        if (cutoff_doc_path and os.path.exists(cutoff_doc_path))
+        else os.path.join(FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json")
+    )
+
     manifest_artifact = {
         "artifact_id": "screen_and_score_execution_manifest",
         "manifest_version": "1.0.0",
@@ -1110,17 +1136,14 @@ def run_company_score_from_parquet(
             "authoritative_runtime_source_tree_lf_sha256": auth_runtime_source_tree_lf_sha256,
             **({
                 "distress_snapshot_sha256": hashlib.sha256(
-                    open(
-                        os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
-                        if os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json"))
-                        else os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"),
-                        "rb",
-                    ).read()
+                    open(resolved_distress_snap_path, "rb").read()
                 ).hexdigest()
-            } if (
-                os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json"))
-                or os.path.exists(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json"))
-            ) else {}),
+            } if os.path.exists(resolved_distress_snap_path) else {}),
+            **({
+                "sec_documentary_snapshot_sha256": hashlib.sha256(
+                    open(resolved_doc_snap_path, "rb").read()
+                ).hexdigest()
+            } if os.path.exists(resolved_doc_snap_path) else {}),
         },
         "output_hashes": {
             "fast_input_parquet_sha256": fast_input_hash,

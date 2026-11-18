@@ -51,6 +51,7 @@ class SecAccountingIntegrityExtractor:
         snapshot_data: Optional[Dict[str, Any]] = None,
         foreign_snapshot_path: Optional[str] = None,
     ):
+        self._explicit_snapshot_path = documentary_snapshot_path is not None
         if snapshot_data is not None:
             self._snapshot_path = None
             self._snapshot = snapshot_data
@@ -68,20 +69,28 @@ class SecAccountingIntegrityExtractor:
             self._foreign_snapshot_path = None
         self._foreign_snapshot: Optional[Dict[str, Any]] = None
 
-    def _get_snapshot(self) -> Optional[Dict[str, Any]]:
-        """Loads and caches documentary snapshot in memory."""
+    def _get_snapshot(self, data_cutoff: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Loads and caches documentary snapshot in memory (prefers cutoff-specific snapshot when present)."""
         if self._snapshot is not None:
             return self._snapshot
 
-        if not self._snapshot_path or not os.path.exists(self._snapshot_path):
+        target_path = self._snapshot_path
+        if not self._explicit_snapshot_path and data_cutoff:
+            cutoff_iso = str(data_cutoff)[:10]
+            cutoff_path = os.path.join(
+                FEDERALES_DIR, "data", "sec_edgar", f"sec_documentary_evidence_snapshot_{cutoff_iso}.json"
+            )
+            if os.path.exists(cutoff_path):
+                target_path = cutoff_path
+
+        if not target_path or not os.path.exists(target_path):
             return None
 
-        if self._snapshot_path not in _DOCUMENTARY_SNAPSHOT_CACHE:
-            with open(self._snapshot_path, "r", encoding="utf-8") as f:
-                _DOCUMENTARY_SNAPSHOT_CACHE[self._snapshot_path] = json.load(f)
+        if target_path not in _DOCUMENTARY_SNAPSHOT_CACHE:
+            with open(target_path, "r", encoding="utf-8") as f:
+                _DOCUMENTARY_SNAPSHOT_CACHE[target_path] = json.load(f)
 
-        self._snapshot = _DOCUMENTARY_SNAPSHOT_CACHE[self._snapshot_path]
-        return self._snapshot
+        return _DOCUMENTARY_SNAPSHOT_CACHE[target_path]
 
     def _get_foreign_snapshot(self) -> Optional[Dict[str, Any]]:
         """Loads and caches foreign documentary snapshot in memory."""
@@ -156,7 +165,7 @@ class SecAccountingIntegrityExtractor:
             payload["evidence_sha256"] = self._compute_evidence_sha256(payload)
             return payload
 
-        snapshot = self._get_snapshot()
+        snapshot = self._get_snapshot(data_cutoff=cutoff_str)
         if snapshot is None:
             return _make_incomplete(
                 "MISSING_DOCUMENTARY_EVIDENCE",

@@ -62,17 +62,50 @@ class YFinanceProvider:
                     if not df_cutoff.empty:
                         logger.info(f"Loading market data from frozen snapshot: {p}")
                         results = {}
+                        grouped = {
+                            str(canon_ticker): grp
+                            for canon_ticker, grp in df_cutoff.groupby("canonical_ticker", sort=False)
+                        }
+
+                        def _clean_num(val):
+                            if val is None or pd.isna(val):
+                                return None
+                            return float(val)
+
+                        def _clean_str(val):
+                            if val is None or pd.isna(val):
+                                return None
+                            s = str(val).strip()
+                            return s if s else None
+
                         for t in tickers:
-                            t_rows = df_cutoff[df_cutoff["canonical_ticker"] == t]
-                            if not t_rows.empty:
+                            t_rows = grouped.get(str(t))
+                            if t_rows is not None and not t_rows.empty:
                                 field_map = dict(zip(t_rows["field_id"], t_rows["value"]))
                                 eff_map = dict(zip(t_rows["field_id"], t_rows["effective_at"]))
+                                curr_map = (
+                                    dict(zip(t_rows["field_id"], t_rows["currency"]))
+                                    if "currency" in t_rows.columns
+                                    else {}
+                                )
+                                status_map = (
+                                    dict(zip(t_rows["field_id"], t_rows["status"]))
+                                    if "status" in t_rows.columns
+                                    else {}
+                                )
+                                term_status = (
+                                    _clean_str(t_rows["terminal_market_status"].iloc[0])
+                                    if "terminal_market_status" in t_rows.columns
+                                    else _clean_str(status_map.get("current_price"))
+                                )
                                 results[t] = {
-                                    "price": field_map.get("current_price"),
-                                    "adv20d": field_map.get("adv_20d"),
-                                    "beta": None,
-                                    "price_effective_at": eff_map.get("current_price", cutoff_date or ""),
-                                    "price_source": "FROZEN_MARKET_DATA_SNAPSHOT"
+                                    "price": _clean_num(field_map.get("current_price")),
+                                    "adv20d": _clean_num(field_map.get("adv_20d")),
+                                    "beta": _clean_num(field_map.get("beta")),
+                                    "price_currency": _clean_str(curr_map.get("current_price")) or "USD",
+                                    "price_effective_at": _clean_str(eff_map.get("current_price")) or (cutoff_date or ""),
+                                    "terminal_market_status": term_status,
+                                    "price_source": "FROZEN_MARKET_DATA_SNAPSHOT",
                                 }
                         if all(t in results for t in tickers if t != "SPY"):
                             return results

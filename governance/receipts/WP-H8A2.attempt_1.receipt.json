@@ -1,0 +1,35 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H8A2",
+  "hito_id": "H8",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H8A2.contract.json",
+  "contract_sha256": "a94b6438666942166963bddfe91564c8a15ecf74c7343104d99a8a0de0c79245",
+  "baseline_commit_sha": "3db024c124548dc2bde7a232776c683e2bb38be6",
+  "head_commit_sha": "3db024c124548dc2bde7a232776c683e2bb38be6",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/current_state.json": "023fb7d2bd9896303239a28e272ded0b29bbb3e077c322e8beda85eacbc8cd41",
+    "governance/director_decisions.jsonl": "e99143a328b3854fab0dd888809ef741ca7053d5503cfcb4d5ae355fe0333846",
+    "governance/h7_runtime_metadata_and_immutability_reconciliation.json": "bd9cc862df4e71702a78b8746e2c5bfe6ab58ed76a39a95e80d24a84e594ec92",
+    "governance/h8a_zero_overrides_and_pre_execution_gate.json": "1155e4c732b80d3d218e01b81e0e99b97d7bd5d15c6b5090f136c7b64b758a09",
+    "scripts/run_company_score_from_parquet.py": "8ef5214aa54c685886c60f4574a1a1babe436f8443bbe3134aa7c9f854f16774",
+    "scripts/run_stage1_pipeline.py": "3484e47043d3dcf8723c875ff23eeeb645b29820176ecc9f4f0dffb429c4d319",
+    "src/stage1/accounting_integrity_extractor.py": "18d38e0e14bb8cc96ce7340cf9747b0e1eff046c9291cbc25f1ef622abe02b61",
+    "src/stage1/candidate_loader.py": "3aaf4316fca5d856789cd42c0fa15352875ebb15c75f1954e5264e20c1c47751",
+    "src/stage1/distress_extractor.py": "afc5d1129f55561e213c45337be7bf6fddfb65e472e18dde2e4cca70dd78db21",
+    "src/stage1/h8_pre_execution_gate.py": "dc55bd606a1d4e3d25702d85aa5aa6a18784b529e90850cab3402a2b71f3de89",
+    "src/stage1/providers/edgar_provider.py": "fcaa00f2c34f4128da24c8287999d45fc5486e775785387f455658c9af631848",
+    "src/stage1/providers/yfinance_provider.py": "1cb99d1902d30102ce419d81fb1b4567db0dc08e065fc1160d3ef4723a1d1a81",
+    "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py": "afced58746c82f8e6698b93399a82cbd6a4c727cb2e0f91da06af9667c4c937c"
+  },
+  "created_files": {
+    "scripts/acquire_market_data_snapshot_20261008.py": "582e9a82ac2a791055079a1ecd3672ea1316ab515092798a7cee5703cf9dda01"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py tests/unit/test_h7c_semantic_reproducibility_and_historical_immutability.py tests/unit/test_h4r_inc02_zero_overrides_and_general_guards.py -q",
+  "pytest_exit_code": 4,
+  "pytest_output_tail": "no tests ran in 0.00s\n\nERROR: file or directory not found: tests/unit/test_h4r_inc02_zero_overrides_and_general_guards.py",
+  "generated_at_utc": "2026-11-15T10:44:13.178836+00:00",
+  "receipt_sha256": "dc244197af388e2fb2180dc7eedd89d68d16e97bcf488e6b5283dd078f349b3d"
+}

@@ -1,4 +1,4 @@
-"""Unit tests for WP-H8A: D-04 Zero-Overrides AST Audit and H8 Pre-Execution Gate."""
+"""Unit tests for WP-H8A / WP-H8A2: D-04 Zero-Overrides AST Audit, Sealed 2026-10-08 Prerequisites, and Pre-Execution Gate."""
 
 from __future__ import annotations
 
@@ -6,8 +6,13 @@ import json
 from pathlib import Path
 
 from scripts.verify_wp_delivery import scan_python_ast_invariants
+from src.engine.contracts.distress_evidence import DistressCoverageEnum
+from src.stage1.accounting_integrity_extractor import SecAccountingIntegrityExtractor
+from src.stage1.distress_extractor import SecDistressEvidenceExtractor
 from src.stage1.h8_pre_execution_gate import (
     EXPECTED_BUNDLE_HASHES,
+    H7_CLOSURE_BUNDLE_HASHES,
+    _collect_domestic_snapshot_cutoffs,
     audit_runtime_bundles_zero_overrides,
     evaluate_h8_pre_execution_gate,
     reconcile_runtime_hashes_and_policy_authority,
@@ -37,8 +42,16 @@ def test_d04_zero_overrides_ast_and_runtime_bundles() -> None:
     assert audit["ast_scanned_py_files_count"] == 54
     assert "src/stage1/h8_pre_execution_gate.py" in audit["ast_scanned_py_files"]
 
-    # Direct check via delivery verifier AST scanner
-    assert scan_python_ast_invariants("src/stage1/h8_pre_execution_gate.py") == []
+    # Direct check via delivery verifier AST scanner on all modified src/ files
+    for src_rel in (
+        "src/stage1/h8_pre_execution_gate.py",
+        "src/stage1/providers/edgar_provider.py",
+        "src/stage1/providers/yfinance_provider.py",
+        "src/stage1/candidate_loader.py",
+        "src/stage1/accounting_integrity_extractor.py",
+        "src/stage1/distress_extractor.py",
+    ):
+        assert scan_python_ast_invariants(src_rel) == [], f"AST invariant violation in {src_rel}"
 
     metadata_by_path = {item["path"]: item for item in audit["declarative_metadata_checks"]}
     assert metadata_by_path["config/auditor_tier_dictionary.json"]["exists_on_disk"] is False
@@ -47,12 +60,15 @@ def test_d04_zero_overrides_ast_and_runtime_bundles() -> None:
 
 
 def test_four_runtime_hashes_invariant_and_policy_authority() -> None:
-    """All 4 H7 runtime bundle hashes remain invariant and FAST 2.1.1 policy authority reconciles."""
+    """All 4 runtime bundle hashes synchronize with H7 reconciliation and FAST 2.1.1 policy reconciles."""
     result = reconcile_runtime_hashes_and_policy_authority(REPO_ROOT)
 
     assert result["hashes_match_ratified_h7_closure"] is True
+    assert result["hashes_synchronized_with_h7_reconciliation"] is True
+    assert result["h7_closure_baseline_preserved_in_reconciliation"] is True
     assert result["manifest_integrity_verified"] is True
     assert result["runtime_hashes"] == EXPECTED_BUNDLE_HASHES
+    assert result["h7_baseline_hashes"] == H7_CLOSURE_BUNDLE_HASHES
     assert result["bundle_file_counts"] == EXPECTED_BUNDLE_FILE_COUNTS
 
     policy = result["policy_authority"]
@@ -75,7 +91,7 @@ def test_four_runtime_hashes_invariant_and_policy_authority() -> None:
 
 
 def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
-    """On-disk universe, market snapshot, 67 survivors, and FAST 2.1.1 terminal split reconcile 100%."""
+    """On-disk universe (5,890 preserved), market snapshot, 76 vs 67 delta, and FAST 2.1.1 reconcile 100%."""
     funnel = reconstruct_on_disk_funnel_and_population(
         REPO_ROOT,
         expected_absent_ciks=["0000908937"],
@@ -88,6 +104,10 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
     assert snaps["2026-09-08"]["second_pass_rebuilt_delta"] == -13
     assert len(snaps["2026-09-08"]["second_pass_dropped_symbols"]) == 13
     assert all(sym.endswith("VR") for sym in snaps["2026-09-08"]["second_pass_dropped_symbols"])
+    assert snaps["2026-09-08"]["get_us_universe_rebuilt_count"] == 5887
+    assert snaps["2026-09-08"]["get_us_universe_rebuilt_delta"] == 0
+    assert snaps["2026-09-08"]["get_us_universe_dropped_symbols"] == []
+    assert snaps["2026-09-08"]["get_us_universe_preserved_exact"] is True
     assert snaps["2026-09-08"]["total_raw_securities"] == 7658
     assert snaps["2026-09-08"]["excluded_derivatives_count"] == 164
     assert snaps["2026-09-08"]["issuers_present_in_companyfacts_zip"] == 5727
@@ -97,6 +117,14 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
     assert snaps["2026-10-08"]["second_pass_rebuilt_delta"] == -13
     assert len(snaps["2026-10-08"]["second_pass_dropped_symbols"]) == 13
     assert all(sym.endswith("VR") for sym in snaps["2026-10-08"]["second_pass_dropped_symbols"])
+    assert snaps["2026-10-08"]["get_us_universe_rebuilt_count"] == 5890
+    assert snaps["2026-10-08"]["get_us_universe_rebuilt_delta"] == 0
+    assert snaps["2026-10-08"]["get_us_universe_dropped_symbols"] == []
+    assert snaps["2026-10-08"]["get_us_universe_preserved_exact"] is True
+    assert (
+        snaps["2026-10-08"]["get_us_universe_rebuilt_sha256"]
+        == "7dca9e1d193f76c39a6a1fc99cfee8af1eec4adcb1f2e601c6248e4aff704ff1"
+    )
     assert snaps["2026-10-08"]["total_raw_securities"] == 7663
     assert snaps["2026-10-08"]["excluded_derivatives_count"] == 161
     assert snaps["2026-10-08"]["issuers_present_in_companyfacts_zip"] == 5729
@@ -110,11 +138,43 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
     assert uf["narrative_5401_present_in_git_history"] is False
     assert uf["narrative_5401_classification"] == "REPORTING_ERROR_ONLY"
 
-    assert funnel["market_data_unique_ciks_total"] == 23
-    for ms in funnel["market_data_snapshots"]:
-        assert ms["raw_file_sha256"] == "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024"
-        assert ms["unique_entities_count"] == 23
-        assert ms["data_cutoff"] == "2026-09-08"
+    assert funnel["market_data_unique_ciks_total"] == 5890
+    ms_by_file = {ms["file"]: ms for ms in funnel["market_data_snapshots"]}
+    for old_f in (
+        "data/market_data/preliminary_market_data_snapshot_2026-09-08.parquet",
+        "data/market_data/preliminary_market_data_snapshot_2026-09-26.parquet",
+    ):
+        assert ms_by_file[old_f]["raw_file_sha256"] == "3767c12bd3854d1094109817a12e16f56f86380a0ae115f9ca4fe0ebccc60024"
+        assert ms_by_file[old_f]["unique_entities_count"] == 23
+        assert ms_by_file[old_f]["data_cutoff"] == "2026-09-08"
+
+    m20261008 = ms_by_file["data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet"]
+    assert m20261008["raw_file_sha256"] == "44e854e7ef08313bab3faa46d53e402081c07786e8511592a53480e38c976580"
+    assert m20261008["rows_count"] == 29450
+    assert m20261008["unique_entities_count"] == 5890
+    assert m20261008["data_cutoff"] == "2026-10-08"
+    assert m20261008["max_effective_at"] == "2026-10-08"
+
+    mm = funnel["market_data_2026_10_08_manifest"]
+    assert mm["terminal_market_status_counts"] == {
+        "AVAILABLE": 5858,
+        "NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08": 32,
+    }
+    assert mm["terminal_market_status_reconciled_total"] == 5890
+    assert mm["reference_price_parity"]["matched_within_1e_4"] == 67
+    assert mm["reference_price_parity"]["differences_over_1e_4"] == 0
+    assert mm["reference_price_parity"]["parity_passed"] is True
+
+    delta = funnel["stage1_2026_10_08_delta_vs_67"]
+    assert delta["historical_survivors_count"] == 67
+    assert delta["offline_2026_10_08_survivors_count"] == 76
+    assert delta["intersection_count"] == 65
+    assert delta["added_count"] == 11
+    assert delta["removed_count"] == 2
+    assert delta["all_76_covered_in_doc_snapshot"] is True
+    assert delta["all_76_covered_in_distress_snapshot"] is True
+    assert delta["delta_reconciled"] is True
+    assert {r["canonical_ticker"] for r in delta["removed_entities"]} == {"HEI-A", "MPWR"}
 
     surv = funnel["stage1_persisted_survivors"]
     assert surv["outputs_candidates_mid_large_rows"] == 67
@@ -167,7 +227,7 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
 
 
 def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
-    """WP-H8A holds fail-closed before WP-H8B and matches persisted canonical JSON artifact."""
+    """WP-H8A2 gate passes all 10 stopping conditions at 2026-10-08 and matches persisted canonical JSON."""
     live = evaluate_h8_pre_execution_gate(
         REPO_ROOT,
         expected_absent_ciks=["0000908937"],
@@ -178,43 +238,80 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
     persisted = json.loads(artifact_path.read_text(encoding="utf-8"))
 
     for report in (live, persisted):
-        assert report["work_package_id"] == "WP-H8A"
-        assert report["mandate"] == "DEC-20261114-048"
-        assert report["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20260327_H8_001"
-        assert report["target_cutoff"] == "2026-03-27"
+        assert report["work_package_id"] == "WP-H8A2"
+        assert report["mandate"] == "DEC-20261115-049"
+        assert report["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+        assert report["target_cutoff"] == "2026-10-08"
         assert report["target_run_exists_on_disk"] is False
-        assert report["gate_passed"] is False
-        assert report["wp_h8b_authorized_to_open"] is False
-        assert report["gate_verdict"] == "HOLD_FAIL_CLOSED_BEFORE_WP_H8B"
-        assert report["blocker_codes"] == [
-            "CUTOFF_INCOMPATIBILITY_WITH_2026_03_27",
-            "STAGE1_FULL_UNIVERSE_OFFLINE_MARKET_DATA_GAP",
-        ]
+        assert report["gate_passed"] is True
+        assert report["wp_h8b_authorized_to_open"] is True
+        assert report["gate_verdict"] == "PASSED"
+        assert report["blocker_codes"] == []
 
         sc = report["stopping_conditions"]
+        assert len(sc) == 10
+        assert all(sc.values())
         assert sc["population_reconciled"] is True
-        assert sc["all_inputs_within_cutoff"] is False
+        assert sc["all_inputs_within_cutoff"] is True
         assert sc["policy_unchanged"] is True
         assert sc["zero_open_incidents"] is True
         assert sc["target_run_does_not_exist"] is True
-        assert sc["offline_execution_without_network"] is False
+        assert sc["offline_execution_without_network"] is True
         assert sc["zero_unexplained_drift"] is True
         assert sc["deep_reader_compatible_without_modification"] is True
+        assert sc["universe_preservation_no_vr_drop"] is True
+        assert sc["sealed_cutoff_documentary_and_distress_valid"] is True
 
         probe = report["offline_market_data_gap_probe"]
         assert probe["canonical_universe_issuers_count"] == 5890
-        assert probe["market_snapshot_covered_ciks_count"] == 23
-        assert probe["uncovered_issuers_count"] == 5867
-        assert probe["offline_probe_triggered_isolation_error"] is True
-        assert probe["full_universe_stage1_offline_possible"] is False
-        assert probe["stage2_fast_offline_from_67_survivors_possible"] is True
+        assert probe["market_snapshot_covered_ciks_count"] == 5890
+        assert probe["uncovered_issuers_count"] == 0
+        assert probe["offline_probe_triggered_isolation_error"] is False
+        assert probe["terminal_market_status_counts"] == {
+            "AVAILABLE": 5858,
+            "NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08": 32,
+        }
+        assert probe["terminal_market_status_reconciled_total"] == 5890
+        assert probe["reference_price_parity_passed"] is True
+        assert probe["full_universe_stage1_offline_possible"] is True
+
+        sealed = report["sealed_cutoff_documentary_and_distress"]
+        assert sealed["documentary_entities_count"] == 202
+        assert sealed["documentary_max_filing_date"] <= "2026-10-08"
+        assert sealed["distress_entities_count"] == 202
+        assert sealed["distress_max_signal_filed_at"] <= "2026-10-08"
+        assert sealed["all_stage1_76_survivors_covered"] is True
+        assert sealed["valid"] is True
 
     # Ensure no target run directory or extra universe snapshot leaked
-    assert not (REPO_ROOT / "data" / "runs" / "SCREEN_AND_SCORE_CANONICAL_20260327_H8_001").exists()
+    assert not (REPO_ROOT / "data" / "runs" / "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001").exists()
+
+
+def test_h8a2_cutoff_isolation_and_extractor_wiring() -> None:
+    """Incompatible 2026-03-27 cutoff still fails closed; 2026-10-08 extractors resolve cleanly."""
+    cutoffs_0327 = _collect_domestic_snapshot_cutoffs(REPO_ROOT, target_cutoff="2026-03-27")
+    assert any(not item["within_target_cutoff"] for item in cutoffs_0327)
+
+    acc_ext = SecAccountingIntegrityExtractor()
+    bdx_doc_1008 = acc_ext.extract_accounting_integrity_evidence(cik="0000010795", data_cutoff="2026-10-08")
+    bdx_doc_0327 = acc_ext.extract_accounting_integrity_evidence(cik="0000010795", data_cutoff="2026-03-27")
+    assert bdx_doc_1008["evidence_status"] == "COMPLETE"
+    assert bdx_doc_1008["accounting_integrity_category"] == "CLEAN"
+    assert bdx_doc_1008["evidence_score"] == 90.0
+    assert bdx_doc_0327["evidence_status"] == "MISSING_DOCUMENTARY_EVIDENCE"
+
+    dist_ext = SecDistressEvidenceExtractor()
+    crwd_dist = dist_ext.extract_distress_ledger(
+        cik="0001535527",
+        ticker="CRWD",
+        legal_entity_name="CrowdStrike Holdings, Inc.",
+        data_cutoff="2026-10-08",
+    )
+    assert crwd_dist.distress_evidence_coverage == DistressCoverageEnum.COMPLETE
 
 
 def test_director_decisions_and_current_state_h8a_governance() -> None:
-    """Governance JSONL has zero blank lines, ends on DEC-20261114-048, and current_state matches."""
+    """Governance JSONL has zero blank lines, ends on DEC-20261115-049, and current_state matches."""
     jsonl_lines = (REPO_ROOT / "governance" / "director_decisions.jsonl").read_text(encoding="utf-8").splitlines()
     assert jsonl_lines, "director_decisions.jsonl must not be empty"
     parsed = []
@@ -223,25 +320,26 @@ def test_director_decisions_and_current_state_h8a_governance() -> None:
         parsed.append(json.loads(line))
 
     latest = parsed[-1]
-    assert latest["decision_id"] == "DEC-20261114-048"
+    assert latest["decision_id"] == "DEC-20261115-049"
     assert latest["status"] == "ACTIVE"
-    assert latest["supersedes"] == "DEC-20261114-047"
-    assert latest["project_phase"] == "H7_FINAL_ACCEPTANCE_AND_H8_PRE_EXECUTION_GATE"
+    assert latest["supersedes"] == "DEC-20261114-048"
+    assert latest["project_phase"] == "H8_PRE_EXECUTION_GATE_WP_H8A2"
 
     cs = json.loads((REPO_ROOT / "governance" / "current_state.json").read_text(encoding="utf-8"))
     coord = cs["consolidation_and_deep_coordination"]
-    assert coord["mandate"] == "DEC-20261114-048"
+    assert coord["mandate"] == "DEC-20261115-049"
     assert coord["active_phase"] == "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION"
     assert coord["H7"] == "ACCEPTED_AND_CLOSED"
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "ACCEPTED_AND_CLOSED"
-    assert coord["H8"] == "WP_H8A_COMPLETED_HOLD_BEFORE_WP_H8B_CUTOFF_AND_OFFLINE_MARKET_DATA_BLOCKERS"
+    assert coord["H8"] == "WP_H8A2_GATE_PASSED_READY_FOR_WP_H8B"
     assert (
         coord["master_plan_h0_h8"]["phase_statuses"]["H8"]
-        == "WP_H8A_PRE_EXECUTION_GATE_BLOCKED_PENDING_DIRECTOR_DECISION"
+        == "WP_H8A2_PRE_EXECUTION_GATE_PASSED_WP_H8B_AUTHORIZED"
     )
     assert (
         coord["canonical_artifacts"]["h8a_zero_overrides_and_pre_execution_gate"]
         == "governance/h8a_zero_overrides_and_pre_execution_gate.json"
     )
-    assert coord["wp_h8a_pre_execution_gate"]["gate_passed"] is False
-    assert coord["wp_h8a_pre_execution_gate"]["wp_h8b_authorized_to_open"] is False
+    assert coord["wp_h8a_pre_execution_gate"]["gate_passed"] is True
+    assert coord["wp_h8a_pre_execution_gate"]["wp_h8b_authorized_to_open"] is True
+    assert coord["wp_h8a_pre_execution_gate"]["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
