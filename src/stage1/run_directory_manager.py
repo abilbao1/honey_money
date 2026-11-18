@@ -131,7 +131,10 @@ class RunDirectoryManager:
 
     @classmethod
     def resolve_snapshot_hashes(
-        cls, federales_dir: str, preliminary_parquet_sha256: str = ""
+        cls,
+        federales_dir: str,
+        preliminary_parquet_sha256: str = "",
+        data_cutoff: Optional[str] = None,
     ) -> Dict[str, Optional[str]]:
         """Resolves content-addressed hashes for SEC, Universe, and Market snapshots."""
         sec_hash = None
@@ -187,6 +190,38 @@ class RunDirectoryManager:
                         universe_hash = hashlib.sha256(f.read()).hexdigest()
                 except Exception:
                     pass
+
+        # Cutoff-specific overrides when explicit data_cutoff is provided (WP-H8B)
+        if data_cutoff:
+            cutoff_iso = str(data_cutoff)[:10]
+            univ_cutoff_path = os.path.join(
+                federales_dir, "data", "universe", f"universe_snapshot_{cutoff_iso}.json"
+            )
+            if os.path.exists(univ_cutoff_path):
+                try:
+                    h_u = hashlib.sha256()
+                    with open(univ_cutoff_path, "rb") as f:
+                        while chunk := f.read(65536):
+                            h_u.update(chunk)
+                    universe_hash = h_u.hexdigest()
+                except Exception as e:
+                    logger.warning(f"Failed to hash cutoff universe snapshot {univ_cutoff_path}: {e}")
+
+            mkt_cutoff_path = os.path.join(
+                federales_dir,
+                "data",
+                "market_data",
+                f"preliminary_market_data_snapshot_{cutoff_iso}.parquet",
+            )
+            if os.path.exists(mkt_cutoff_path):
+                try:
+                    h_m = hashlib.sha256()
+                    with open(mkt_cutoff_path, "rb") as f:
+                        while chunk := f.read(65536):
+                            h_m.update(chunk)
+                    market_hash = h_m.hexdigest()
+                except Exception as e:
+                    logger.warning(f"Failed to hash cutoff market snapshot {mkt_cutoff_path}: {e}")
 
         # Fallback for market snapshot
         if not market_hash:
@@ -259,12 +294,26 @@ class RunDirectoryManager:
 
     @classmethod
     def resolve_effective_market_cutoff(
-        cls, federales_dir: str, market_parquet_path: Optional[str] = None
+        cls,
+        federales_dir: str,
+        market_parquet_path: Optional[str] = None,
+        data_cutoff: Optional[str] = None,
     ) -> Optional[str]:
         """Inspects market parquet data to return max internal 'data_cutoff' string[:10].
 
         Never relies on filename timestamps (such as 2026-09-26) over internal 'data_cutoff'.
         """
+        if not market_parquet_path and data_cutoff:
+            cutoff_iso = str(data_cutoff)[:10]
+            cutoff_mkt_path = os.path.join(
+                federales_dir,
+                "data",
+                "market_data",
+                f"preliminary_market_data_snapshot_{cutoff_iso}.parquet",
+            )
+            if os.path.exists(cutoff_mkt_path):
+                market_parquet_path = cutoff_mkt_path
+
         if not market_parquet_path:
             market_parquet_path = os.path.join(
                 federales_dir, "data", "market_data", "preliminary_market_data_snapshot_2026-09-08.parquet"

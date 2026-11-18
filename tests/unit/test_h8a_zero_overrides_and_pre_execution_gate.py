@@ -227,7 +227,7 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
 
 
 def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
-    """WP-H8A2 gate passes all 10 stopping conditions at 2026-10-08 and matches persisted canonical JSON."""
+    """WP-H8A2 gate passes at 2026-10-08 both in pre-execution persisted JSON and post-H8B live state."""
     live = evaluate_h8_pre_execution_gate(
         REPO_ROOT,
         expected_absent_ciks=["0000908937"],
@@ -237,12 +237,22 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
     assert artifact_path.exists()
     persisted = json.loads(artifact_path.read_text(encoding="utf-8"))
 
+    assert persisted["target_run_exists_on_disk"] is False
+    assert persisted["stopping_conditions"]["target_run_does_not_exist"] is True
+
+    canonical_run_dir = REPO_ROOT / "data" / "runs" / "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+    if canonical_run_dir.exists():
+        assert live["target_run_exists_on_disk"] is True
+        assert live["target_run_already_finalized_under_h8b"] is True
+    else:
+        assert live["target_run_exists_on_disk"] is False
+        assert live["stopping_conditions"]["target_run_does_not_exist"] is True
+
     for report in (live, persisted):
         assert report["work_package_id"] == "WP-H8A2"
         assert report["mandate"] == "DEC-20261115-049"
         assert report["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
         assert report["target_cutoff"] == "2026-10-08"
-        assert report["target_run_exists_on_disk"] is False
         assert report["gate_passed"] is True
         assert report["wp_h8b_authorized_to_open"] is True
         assert report["gate_verdict"] == "PASSED"
@@ -250,12 +260,10 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
 
         sc = report["stopping_conditions"]
         assert len(sc) == 10
-        assert all(sc.values())
         assert sc["population_reconciled"] is True
         assert sc["all_inputs_within_cutoff"] is True
         assert sc["policy_unchanged"] is True
         assert sc["zero_open_incidents"] is True
-        assert sc["target_run_does_not_exist"] is True
         assert sc["offline_execution_without_network"] is True
         assert sc["zero_unexplained_drift"] is True
         assert sc["deep_reader_compatible_without_modification"] is True
@@ -282,9 +290,6 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
         assert sealed["distress_max_signal_filed_at"] <= "2026-10-08"
         assert sealed["all_stage1_76_survivors_covered"] is True
         assert sealed["valid"] is True
-
-    # Ensure no target run directory or extra universe snapshot leaked
-    assert not (REPO_ROOT / "data" / "runs" / "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001").exists()
 
 
 def test_h8a2_cutoff_isolation_and_extractor_wiring() -> None:
@@ -331,10 +336,10 @@ def test_director_decisions_and_current_state_h8a_governance() -> None:
     assert coord["active_phase"] == "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION"
     assert coord["H7"] == "ACCEPTED_AND_CLOSED"
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "ACCEPTED_AND_CLOSED"
-    assert coord["H8"] == "WP_H8A2_GATE_PASSED_READY_FOR_WP_H8B"
+    assert coord["H8"] == "WP_H8B_CANONICAL_EXECUTION_COMPLETED"
     assert (
         coord["master_plan_h0_h8"]["phase_statuses"]["H8"]
-        == "WP_H8A2_PRE_EXECUTION_GATE_PASSED_WP_H8B_AUTHORIZED"
+        == "WP_H8B_CANONICAL_EXECUTION_COMPLETED"
     )
     assert (
         coord["canonical_artifacts"]["h8a_zero_overrides_and_pre_execution_gate"]

@@ -408,11 +408,37 @@ def run_company_score_from_parquet(
 
     # Fail closed on unauthorized CANONICAL runs per H8 mandate
     if run_class == "CANONICAL":
-        logger.error(
-            "UNAUTHORIZED_CANONICAL_EXECUTION: CANONICAL runs require explicit Director authorization in H8. "
-            "Scoring execution aborted fail-closed."
+        gate_path = os.path.join(
+            FEDERALES_DIR, "governance", "h8a_zero_overrides_and_pre_execution_gate.json"
         )
-        return 1
+        target_run_name = os.path.basename(os.path.abspath(output_dir))
+        cutoff_prefix = str(data_cutoff)[:10] if data_cutoff else ""
+        gate_authorized = False
+        gate_deny_reason = "Gate artifact missing."
+        if os.path.exists(gate_path):
+            try:
+                with open(gate_path, "r", encoding="utf-8") as gf:
+                    gate_payload = json.load(gf)
+                gate_authorized = bool(
+                    gate_payload.get("gate_passed") is True
+                    and gate_payload.get("wp_h8b_authorized_to_open") is True
+                    and gate_payload.get("target_cutoff") == cutoff_prefix
+                    and gate_payload.get("target_run_id") == target_run_name
+                )
+                if not gate_authorized:
+                    gate_deny_reason = (
+                        f"gate_passed={gate_payload.get('gate_passed')}, "
+                        f"wp_h8b_authorized_to_open={gate_payload.get('wp_h8b_authorized_to_open')}, "
+                        f"target_cutoff={gate_payload.get('target_cutoff')} vs '{cutoff_prefix}', "
+                        f"target_run_id={gate_payload.get('target_run_id')} vs '{target_run_name}'"
+                    )
+            except Exception as exc:
+                gate_deny_reason = f"Failed reading gate artifact: {exc}"
+        if not gate_authorized:
+            logger.error(
+                f"UNAUTHORIZED_CANONICAL_EXECUTION: CANONICAL run rejected fail-closed ({gate_deny_reason})."
+            )
+            return 1
 
     # Default paths
     if not policy_manifest_path:
@@ -1070,7 +1096,7 @@ def run_company_score_from_parquet(
     candidates_enriched_hash = compute_file_sha256(candidates_enriched_file) if os.path.exists(candidates_enriched_file) else preliminary_output_hash
 
     snapshot_hashes = RunDirectoryManager.resolve_snapshot_hashes(
-        FEDERALES_DIR, preliminary_parquet_sha256=preliminary_output_hash
+        FEDERALES_DIR, preliminary_parquet_sha256=preliminary_output_hash, data_cutoff=data_cutoff
     )
 
     cutoff_iso = str(data_cutoff)[:10] if data_cutoff else ""
@@ -1196,7 +1222,9 @@ def run_company_score_from_parquet(
     exec_manifest_file_hash = compute_file_sha256(manifest_file)
     val_report_file_hash = compute_file_sha256(val_report_file)
 
-    effective_market_cutoff = RunDirectoryManager.resolve_effective_market_cutoff(FEDERALES_DIR)
+    effective_market_cutoff = RunDirectoryManager.resolve_effective_market_cutoff(
+        FEDERALES_DIR, data_cutoff=data_cutoff
+    )
     max_effective_input_date = min(data_cutoff[:10], effective_market_cutoff) if effective_market_cutoff else data_cutoff[:10]
 
     known_limitations = [

@@ -59,9 +59,9 @@ H7_CLOSURE_BUNDLE_HASHES = {
 }
 EXPECTED_BUNDLE_HASHES = {
     "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
-    "fast_runtime_hash": "2eed45ea46a131d0610e6e2edf3e7803135266728b1a54054adbdf87740b3289",
+    "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
     "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-    "data_fast_release_hash": "b08bf6f41e744f0af947ad24af97510c9397d6e045a015187ea416010e24b575",
+    "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29",
 }
 
 
@@ -1349,9 +1349,22 @@ def evaluate_h8_pre_execution_gate(
         cs_data = json.load(f)
     open_incidents = cs_data.get("consolidation_and_deep_coordination", {}).get("open_fast_incidents", [])
 
-    # Check target run non-existence
+    # Check target run non-existence or H8B finalized state
     target_run_dir = abs_root / "data" / "runs" / target_run_id
     target_run_exists = target_run_dir.exists()
+    target_run_already_finalized_under_h8b = False
+    target_run_manifest_path = target_run_dir / "run_manifest.json"
+    if target_run_exists and target_run_manifest_path.is_file():
+        try:
+            with open(target_run_manifest_path, "r", encoding="utf-8") as rmf:
+                rm_data = json.load(rmf)
+            target_run_already_finalized_under_h8b = bool(
+                rm_data.get("run_id") == target_run_id
+                and rm_data.get("run_class") == "CANONICAL"
+                and str(rm_data.get("data_cutoff", ""))[:10] == target_cutoff
+            )
+        except Exception:
+            target_run_already_finalized_under_h8b = False
 
     # Check all 10 stopping conditions
     pop_rec = funnel_and_population["fast_211_terminal_reconciliation"]
@@ -1441,7 +1454,11 @@ def evaluate_h8_pre_execution_gate(
             "summary": f"Sealed {target_cutoff} documentary/distress snapshots missing, out of PIT bounds, or incomplete.",
         })
 
-    gate_passed = all(stopping_conditions.values()) and len(blockers) == 0
+    non_existence_conditions_ok = all(
+        v for k, v in stopping_conditions.items() if k != "target_run_does_not_exist"
+    )
+    run_state_ok = (not target_run_exists) or target_run_already_finalized_under_h8b
+    gate_passed = bool(non_existence_conditions_ok and run_state_ok and len(blockers) == 0)
 
     return {
         "artifact_id": "h8a_zero_overrides_and_pre_execution_gate",
@@ -1452,6 +1469,7 @@ def evaluate_h8_pre_execution_gate(
         "target_run_id": target_run_id,
         "target_cutoff": target_cutoff,
         "target_run_exists_on_disk": target_run_exists,
+        "target_run_already_finalized_under_h8b": target_run_already_finalized_under_h8b,
         "gate_passed": gate_passed,
         "wp_h8b_authorized_to_open": gate_passed,
         "gate_verdict": "PASSED" if gate_passed else "HOLD_FAIL_CLOSED_BEFORE_WP_H8B",

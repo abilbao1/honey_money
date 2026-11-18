@@ -846,9 +846,18 @@ class PreliminaryParquetToFastInputAdapter:
         else:
             meta["distress_evidence_ledger_json"] = candidate_dict.get("distress_evidence_ledger_json")
 
-        snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
-        if not os.path.exists(snap_path):
-            snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
+        cutoff_iso = str(self.data_cutoff)[:10] if getattr(self, "data_cutoff", None) else ""
+        cutoff_snap = (
+            os.path.join(FEDERALES_DIR, "data", "sec_edgar", f"distress_evidence_snapshot_{cutoff_iso}.json")
+            if cutoff_iso
+            else ""
+        )
+        if cutoff_snap and os.path.exists(cutoff_snap):
+            snap_path = cutoff_snap
+        else:
+            snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
+            if not os.path.exists(snap_path):
+                snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
         if os.path.exists(snap_path):
             with open(snap_path, "rb") as f:
                 meta["distress_snapshot_sha256"] = hashlib.sha256(f.read()).hexdigest()

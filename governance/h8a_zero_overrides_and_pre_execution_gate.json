@@ -3,10 +3,11 @@
   "schema_version": "1.0.0",
   "work_package_id": "WP-H8A2",
   "mandate": "DEC-20261115-049",
-  "evaluated_at_utc": "2026-11-15T10:41:09.425325+00:00",
+  "evaluated_at_utc": "2026-11-18T18:32:14.097151+00:00",
   "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
   "target_cutoff": "2026-10-08",
   "target_run_exists_on_disk": false,
+  "target_run_already_finalized_under_h8b": false,
   "gate_passed": true,
   "wp_h8b_authorized_to_open": true,
   "gate_verdict": "PASSED",
@@ -156,7 +157,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "a26ab525e6b26e14c35630337d2c8b17260849cb015d75b6a29a752616ba7f92",
+          "rebuilt_non_persisted_sha256": "529e0133026c8d6812b7ccbd38412a004f06f11f2f3c7b506705ca7dead3363e",
           "get_us_universe_rebuilt_count": 5887,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -191,7 +192,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "d8e1cb4018e900af96f7e0c5771758c3e1ab453217971fa93f42feda22a6d3e6",
+          "rebuilt_non_persisted_sha256": "8438558354314e0fc0ffecd0da31b9a392a9b1482a7b5aee70016b978bdb5c39",
           "get_us_universe_rebuilt_count": 5889,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -226,7 +227,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "98f5683f5ac50b13adce444e38c2aa2d88efdba4cd9acc1022456e67ddbde506",
+          "rebuilt_non_persisted_sha256": "ede80c81612c0920f69df2acaae7d52379e90ea8072ad6e50453e102f39d4292",
           "get_us_universe_rebuilt_count": 5889,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -261,7 +262,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "6f2048e28d3ab9bae369a3bbf26db43a9154296c10cf1073ddb138079d076f86",
+          "rebuilt_non_persisted_sha256": "0e855f15efc20ac3473f709c879bf99904d10a8943a9a2d176885ba515e710ec",
           "get_us_universe_rebuilt_count": 5891,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -296,7 +297,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "ee0a8567d9c03851b1608cc6a4a1dfbba7fad03fd5046bd55199dd2497401e7f",
+          "rebuilt_non_persisted_sha256": "b7e4d0f8ba4880197ea10fe9c65a2093772f7decd7f58de2de47455e5e90626f",
           "get_us_universe_rebuilt_count": 5890,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -1372,15 +1373,15 @@
     "manifest_integrity_verified": true,
     "runtime_hashes": {
       "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
-      "fast_runtime_hash": "2eed45ea46a131d0610e6e2edf3e7803135266728b1a54054adbdf87740b3289",
+      "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
       "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-      "data_fast_release_hash": "b08bf6f41e744f0af947ad24af97510c9397d6e045a015187ea416010e24b575"
+      "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29"
     },
     "expected_h7_closure_hashes": {
       "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
-      "fast_runtime_hash": "2eed45ea46a131d0610e6e2edf3e7803135266728b1a54054adbdf87740b3289",
+      "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
       "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-      "data_fast_release_hash": "b08bf6f41e744f0af947ad24af97510c9397d6e045a015187ea416010e24b575"
+      "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29"
     },
     "h7_baseline_hashes": {
       "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
