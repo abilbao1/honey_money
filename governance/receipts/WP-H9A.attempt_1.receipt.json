@@ -1,0 +1,27 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H9A",
+  "hito_id": "H9",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H9A.contract.json",
+  "contract_sha256": "a8b1174098e05aa9accb536e99d89d3bfb6e6370f9007fc9a216adff9b17feb7",
+  "baseline_commit_sha": "a01757082d6332279d6b396a4bb52d86d5794b29",
+  "head_commit_sha": "a01757082d6332279d6b396a4bb52d86d5794b29",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/current_state.json": "bd566e6aa54bd01cc0d3657022e83c63ddfbb134328019963c2f6e80905b733a",
+    "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py": "2660b7ee512fc1112cba438881d995f099c6d3fbdf2ac5ab7ba1d9e1084a97e3",
+    "tests/unit/test_h8c_deep_reader_compatibility_and_h8_closure.py": "9f822ae46d29b0cc265ecf864ee0419f60a2b7d70a3526060b20633b2fd4feb0"
+  },
+  "created_files": {
+    "governance/data_fast_release_v1_0_0_seal_manifest.json": "acebf542333c1e22392a5762b92dd7f41c8cbd5f6d647a84eb9a1b497a3ac56d",
+    "scripts/verify_h9_data_fast_release_seal.py": "17d2752de718de5cf0e17fa85178dc5a3c58ea77f9993114938872a8cede3d8e",
+    "tests/unit/test_h9_data_fast_release_v1_0_0_seal.py": "c79258995715c954a5780f18d6dadda2b645d17559ae7e6f1e509af3d3905f4c"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h7a_runtime_manifest_builder_and_four_bundles.py tests/unit/test_h7b_dynamic_provenance_and_lockfile_hygiene.py tests/unit/test_h7c_semantic_reproducibility_and_historical_immutability.py tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py tests/unit/test_h8b_canonical_execution_20261008.py tests/unit/test_h8c_deep_reader_compatibility_and_h8_closure.py tests/unit/test_h8d_mpwr_heia_distress_cutoff_and_run_002.py tests/unit/test_h9_data_fast_release_v1_0_0_seal.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 58%]\n...................................................                      [100%]\n123 passed in 200.59s (0:03:20)",
+  "generated_at_utc": "2026-11-18T23:30:03.489930+00:00",
+  "receipt_sha256": "2bf3a1111d5dc788d3b0801227930b44841fec765b9a78e22995fa14a4161f3a"
+}

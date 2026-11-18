@@ -153,10 +153,19 @@ def test_h8c_current_state_governance_and_ast_guards() -> None:
     assert coord["mandate"] == "DEC-20261118-050"
     assert coord["active_phase"] == "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION"
     assert coord["H7"] == "ACCEPTED_AND_CLOSED"
-    assert coord["H8"] == "WP_H8D_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
-    assert coord["H9"] == "NOT_AUTHORIZED"
+    assert coord["H8"] in {
+        "WP_H8D_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "ACCEPTED_AND_CLOSED",
+    }
+    assert coord["H9"] in {
+        "NOT_AUTHORIZED",
+        "IMPLEMENTED_PENDING_FINAL_GLOBAL_FAST_AUDIT",
+    }
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "ACCEPTED_AND_CLOSED"
-    assert coord["master_plan_h0_h8"]["phase_statuses"]["H8"] == "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
+    assert coord["master_plan_h0_h8"]["phase_statuses"]["H8"] in {
+        "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "ACCEPTED_AND_CLOSED",
+    }
     assert coord["routing_status"] == "DISABLED"
     assert coord["new_canonical_scoring_run"] == "NOT_AUTHORIZED"
     assert coord["deep_company_execution"] == "BLOCKED"

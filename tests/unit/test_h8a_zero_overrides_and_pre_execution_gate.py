@@ -350,10 +350,12 @@ def test_director_decisions_and_current_state_h8a_governance() -> None:
         "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
         "WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
         "WP_H8D_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "ACCEPTED_AND_CLOSED",
     }
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H8"] in {
         "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
         "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "ACCEPTED_AND_CLOSED",
     }
     assert (
         coord["canonical_artifacts"]["h8a_zero_overrides_and_pre_execution_gate"]
