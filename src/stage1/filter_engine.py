@@ -31,6 +31,61 @@ class FilterEngine:
             candidate.is_cyclical = True
             metrics.cyclical_normalization_required = True
 
+        if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA":
+            classes_lbl = ", ".join(getattr(metrics, "classes_included", None) or []) or candidate.ticker
+            mc_reason = (
+                f"INSUFFICIENT_MULTI_CLASS_DATA: Multi-class issuer [{classes_lbl}] lacks complete "
+                "per-class share or price data to reconcile issuer market capitalization."
+            )
+            strategy_id = self.config.strategy_id or self.config.name
+            strategy_version = self.config.version
+            metrics_used = self._collect_metrics_used(metrics)
+            if "market_cap" in metrics_used:
+                metrics_used["market_cap"] = None
+            mc_gate = GateEvaluationResult(
+                gate_id=self.config.root_group.group_id,
+                group_type=self.config.root_group.group_type,
+                status=EvaluationStatus.INSUFFICIENT_DATA,
+                satisfied_branch=None,
+                children_results=[],
+                failure_reasons=[mc_reason],
+                warnings=[],
+                insufficient_data=[mc_reason],
+            )
+            strat_eval = StrategyEvaluationResult(
+                ticker=candidate.ticker,
+                strategy_id=strategy_id,
+                strategy_version=strategy_version,
+                strategy_config_hash=self._compute_config_hash(),
+                filter_engine_version=self.VERSION,
+                run_id=run_id,
+                evaluated_at=datetime.now(timezone.utc).isoformat(),
+                overall_status=EvaluationStatus.INSUFFICIENT_DATA,
+                gate_results={mc_gate.gate_id: mc_gate},
+                warnings=[],
+                insufficient_data=[mc_reason],
+                satisfied_branches=[],
+                failure_reasons=[mc_reason],
+                metrics_used=metrics_used,
+            )
+            return ScreeningResult(
+                candidate=candidate,
+                metrics=metrics,
+                passed_fundamental_filter=False,
+                passed_quality=False,
+                passed_valuation=False,
+                failure_type="DATA_QUALITY",
+                candidate_selection_status="EXCLUDED_INSUFFICIENT_MULTI_CLASS_DATA",
+                failure_reasons=[mc_reason],
+                borderline_flags=[],
+                reasons_failed=[mc_reason],
+                data_warnings=[],
+                strategy_id=strategy_id,
+                strategy_version=strategy_version,
+                run_id=run_id,
+                strategy_evaluation=strat_eval,
+            )
+
         if metrics.market_cap and 3_600_000_000 <= metrics.market_cap <= 4_400_000_000:
             candidate.dual_zone_eligible = True
 
@@ -98,6 +153,8 @@ class FilterEngine:
 
     def _eval_atomic_rule(self, rule: AtomicRule, metrics: MetricsTTM) -> RuleEvaluationResult:
         val = getattr(metrics, rule.field, None)
+        if rule.field == "market_cap" and getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA":
+            val = None
 
         if val is None:
             if rule.operator == RuleOperator.NOT_NONE:

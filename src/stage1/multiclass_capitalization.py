@@ -111,6 +111,96 @@ def classify_and_resolve_issuer_securities(sec_list: List[dict], cik: str) -> Di
     }
 
 
+def _split_sep_common_root(symbol: str) -> Tuple[str, str]:
+    """Splits explicit class suffixes (-A/-B/-C/-K/-V, .A, /A) from a common equity symbol."""
+    sym = str(symbol or "").strip().upper()
+    for sep in ("-", ".", "/"):
+        if sep in sym:
+            base, suf = sym.rsplit(sep, 1)
+            if base and suf in {"A", "B", "C", "K", "V"}:
+                return base, suf
+            return sym, ""
+    return sym, ""
+
+
+def _same_common_root_pair(sym_a: str, sym_b: str) -> bool:
+    """Returns True when two non-excluded equity symbols share a common-stock ticker root."""
+    a = str(sym_a or "").strip().upper()
+    b = str(sym_b or "").strip().upper()
+    if not a or not b or a == b:
+        return a == b and bool(a)
+
+    base_a, suf_a = _split_sep_common_root(a)
+    base_b, suf_b = _split_sep_common_root(b)
+    if suf_a or suf_b:
+        return base_a == base_b
+
+    class_letters = {"A", "B", "C", "K", "L", "V"}
+    if len(a) >= 3 and len(b) == len(a) + 1 and b.startswith(a) and b[-1] in class_letters:
+        return True
+    if len(b) >= 3 and len(a) == len(b) + 1 and a.startswith(b) and a[-1] in class_letters:
+        return True
+    if (
+        len(a) >= 5
+        and len(a) == len(b)
+        and a[:-1] == b[:-1]
+        and a[-1] in {"A", "B", "C", "K", "L"}
+        and b[-1] in {"A", "B", "C", "K", "L"}
+    ):
+        return True
+    return False
+
+
+def resolve_same_root_common_classes(
+    symbols: List[str],
+    cik: str = "0000000000",
+    primary_symbol: Optional[str] = None,
+) -> List[str]:
+    """Resolves same-root common share classes symmetrically regardless of input order."""
+    ordered_syms = list(
+        dict.fromkeys(str(s or "").strip().upper() for s in symbols if str(s or "").strip())
+    )
+    if not ordered_syms:
+        return []
+
+    sec_list = [{"symbol": s} for s in ordered_syms]
+    res = classify_and_resolve_issuer_securities(sec_list, cik)
+    eligible = list(res.get("classes_included") or [])
+    if not eligible:
+        return []
+
+    anchor = str(primary_symbol or "").strip().upper()
+    if not anchor or anchor not in eligible:
+        anchor = res.get("canonical_security_key") or eligible[0]
+
+    same_root = [anchor]
+    for s in ordered_syms:
+        if s != anchor and s in eligible and _same_common_root_pair(anchor, s):
+            same_root.append(s)
+    return same_root
+
+
+def resolve_common_share_classes_from_universe_entry(entry: Dict[str, Any]) -> List[str]:
+    """Resolves same-root common share classes from a canonical universe entry."""
+    primary = str(entry.get("symbol") or entry.get("ticker") or "").strip().upper()
+    cik = str(entry.get("cik") or "0000000000").strip().zfill(10)
+    combined: List[str] = []
+    if primary:
+        combined.append(primary)
+    for item in entry.get("classes_included") or []:
+        s = str(item or "").strip().upper()
+        if s and s not in combined:
+            combined.append(s)
+    for item in entry.get("secondary_securities") or []:
+        s = str(item or "").strip().upper()
+        if s and s not in combined:
+            combined.append(s)
+    if len(combined) <= 1:
+        return combined
+    resolved = resolve_same_root_common_classes(combined, cik=cik, primary_symbol=primary or None)
+    return resolved or ([primary] if primary else [])
+
+
 def deduplicate_candidates_by_cik(candidates: List[Any]) -> Tuple[List[Any], List[Dict[str, Any]]]:
     """
     Groups candidates by 10-digit normalized CIK and ensures strictly 1 candidate per unique CIK

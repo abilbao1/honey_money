@@ -196,7 +196,11 @@ class CandidateLoader:
                 "shares_outstanding_point_in_time": m.shares_outstanding_point_in_time,
                 "shares_outstanding_source_tag": m.shares_outstanding_source_tag,
                 "shares_outstanding_date": m.shares_outstanding_date,
-                "market_cap": m.market_cap,
+                "market_cap": (
+                    None
+                    if getattr(m, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
+                    else m.market_cap
+                ),
                 "dual_zone_eligible": c.dual_zone_eligible,
                 
                 "revenue_ttm": m.revenue_ttm,
@@ -270,7 +274,11 @@ class CandidateLoader:
                 "ticker": c.ticker, "company_name": c.company_name, "cik": c.cik,
                 "price": m.price,
                 "price_effective_at": getattr(c, 'price_effective_at', '') or getattr(m, 'price_effective_at', ''),
-                "market_cap": m.market_cap,
+                "market_cap": (
+                    None
+                    if getattr(m, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
+                    else m.market_cap
+                ),
                 "market_cap_effective_at": getattr(c, 'market_cap_effective_at', '') or getattr(m, 'market_cap_effective_at', ''),
                 "strategy_id": r.strategy_id or c.strategy_id,
                 "strategy_version": r.strategy_version or c.strategy_version,
@@ -345,7 +353,11 @@ class CandidateLoader:
                 "borderline_flags": borderline_flags_str,
                 "selected_top_50": bool(r.selected_top_50),
                 "candidate_selection_status": str(r.candidate_selection_status or ""),
-                "market_cap": float(c.market_cap) if c.market_cap is not None else (float(m.market_cap) if m.market_cap is not None else None),
+                "market_cap": (
+                    None
+                    if getattr(m, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
+                    else (float(c.market_cap) if c.market_cap is not None else (float(m.market_cap) if m.market_cap is not None else None))
+                ),
                 "current_price": float(m.price) if m.price is not None else None,
                 "sector": str(c.sector or ""),
                 "industry": str(c.industry or ""),

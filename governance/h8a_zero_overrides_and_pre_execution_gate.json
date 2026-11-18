@@ -1,10 +1,10 @@
 {
   "artifact_id": "h8a_zero_overrides_and_pre_execution_gate",
   "schema_version": "1.0.0",
-  "work_package_id": "WP-H8A2",
-  "mandate": "DEC-20261115-049",
-  "evaluated_at_utc": "2026-11-18T18:32:14.097151+00:00",
-  "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+  "work_package_id": "WP-H8D",
+  "mandate": "DEC-20261118-050",
+  "evaluated_at_utc": "2026-11-18T22:25:24.518958+00:00",
+  "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
   "target_cutoff": "2026-10-08",
   "target_run_exists_on_disk": false,
   "target_run_already_finalized_under_h8b": false,
@@ -157,7 +157,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "529e0133026c8d6812b7ccbd38412a004f06f11f2f3c7b506705ca7dead3363e",
+          "rebuilt_non_persisted_sha256": "55b4a109daf1d5d03ddee5eda0fc545dbe1bd875ba7b5e51cb47e77ef6a8432b",
           "get_us_universe_rebuilt_count": 5887,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -192,7 +192,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "8438558354314e0fc0ffecd0da31b9a392a9b1482a7b5aee70016b978bdb5c39",
+          "rebuilt_non_persisted_sha256": "5b2a98c92e0328fef245659806ffec530cc29f6a061c05dbb9f0f8666c5a04a9",
           "get_us_universe_rebuilt_count": 5889,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -227,7 +227,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "ede80c81612c0920f69df2acaae7d52379e90ea8072ad6e50453e102f39d4292",
+          "rebuilt_non_persisted_sha256": "4814ad0399d8a1099c86055e48d7600fac23aba8f6ca33198f739a92dc7eb8fa",
           "get_us_universe_rebuilt_count": 5889,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -262,7 +262,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "0e855f15efc20ac3473f709c879bf99904d10a8943a9a2d176885ba515e710ec",
+          "rebuilt_non_persisted_sha256": "84195e9bef73e3f30ee07058f25754043b31d5c22fb7c515bb53774d52b4adbb",
           "get_us_universe_rebuilt_count": 5891,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -297,7 +297,7 @@
             "SIVR",
             "VVR"
           ],
-          "rebuilt_non_persisted_sha256": "b7e4d0f8ba4880197ea10fe9c65a2093772f7decd7f58de2de47455e5e90626f",
+          "rebuilt_non_persisted_sha256": "af56f9c212f0a1d6fed9fcb52ca0315a31adfe875bad81e9bfc83dfeb393549c",
           "get_us_universe_rebuilt_count": 5890,
           "get_us_universe_rebuilt_delta": 0,
           "get_us_universe_dropped_symbols": [],
@@ -410,10 +410,10 @@
     "stage1_2026_10_08_delta_vs_67": {
       "data_cutoff": "2026-10-08",
       "historical_survivors_count": 67,
-      "offline_2026_10_08_survivors_count": 76,
-      "intersection_count": 65,
+      "offline_2026_10_08_survivors_count": 77,
+      "intersection_count": 66,
       "added_count": 11,
-      "removed_count": 2,
+      "removed_count": 1,
       "added_entities": [
         {
           "cik": "0000010795",
@@ -521,30 +521,20 @@
           "canonical_ticker": "HEI-A",
           "legal_entity_name": "HEICO CORP",
           "offline_reasons_failed": [
-            "Market Cap < $3.6B"
+            "INSUFFICIENT_MULTI_CLASS_DATA: Multi-class issuer [HEI-A, HEI] lacks complete per-class share or price data to reconcile issuer market capitalization."
           ],
-          "offline_market_cap_usd": 0.0,
+          "offline_market_cap_usd": null,
           "historical_market_cap_usd": 12190463413.879395,
           "historical_revenue_growth_yoy": 0.2069005231159038,
           "offline_revenue_growth_yoy": 0.2069005231159038,
           "historical_fcf_margin": 0.19902039037574884,
           "offline_fcf_margin": 0.19902039037574884
-        },
-        {
-          "cik": "0001280452",
-          "canonical_ticker": "MPWR",
-          "legal_entity_name": "MONOLITHIC POWER SYSTEMS, INC.",
-          "offline_reasons_failed": [],
-          "offline_market_cap_usd": 67316083799.56055,
-          "historical_market_cap_usd": 67314713999.51172,
-          "historical_revenue_growth_yoy": 0.28666321791005345,
-          "offline_revenue_growth_yoy": null,
-          "historical_fcf_margin": 0.17889053935068214,
-          "offline_fcf_margin": null
         }
       ],
       "missing_in_doc_snapshot_2026_10_08": [],
       "missing_in_distress_snapshot_2026_10_08": [],
+      "all_77_covered_in_doc_snapshot": true,
+      "all_77_covered_in_distress_snapshot": true,
       "all_76_covered_in_doc_snapshot": true,
       "all_76_covered_in_distress_snapshot": true,
       "delta_reconciled": true
@@ -1372,16 +1362,16 @@
     "h7_closure_baseline_preserved_in_reconciliation": true,
     "manifest_integrity_verified": true,
     "runtime_hashes": {
-      "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
-      "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
+      "stage1_runtime_hash": "9aff20f7050361321bd3dfb4f154a4573f54c2b44427d919af884ae11a06be36",
+      "fast_runtime_hash": "faaa7f85ad42002993b783cad69d270d951ab765bf23119439796600c733f0bf",
       "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-      "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29"
+      "data_fast_release_hash": "1cdae227b2557e7bba2b9729fed19de5547716eef8de6dcda78a7819aa15f75f"
     },
     "expected_h7_closure_hashes": {
-      "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
-      "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
+      "stage1_runtime_hash": "9aff20f7050361321bd3dfb4f154a4573f54c2b44427d919af884ae11a06be36",
+      "fast_runtime_hash": "faaa7f85ad42002993b783cad69d270d951ab765bf23119439796600c733f0bf",
       "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-      "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29"
+      "data_fast_release_hash": "1cdae227b2557e7bba2b9729fed19de5547716eef8de6dcda78a7819aa15f75f"
     },
     "h7_baseline_hashes": {
       "stage1_runtime_hash": "418d63053bd9b8aeca3cb770b968c0180cbed18d1f3be5fb416724df34f0febe",
@@ -1574,6 +1564,7 @@
     "distress_entities_count": 202,
     "distress_max_signal_filed_at": "2026-09-03",
     "distress_pit_valid": true,
+    "all_stage1_77_survivors_covered": true,
     "all_stage1_76_survivors_covered": true,
     "valid": true
   }

@@ -228,12 +228,36 @@ def enrich_candidate(
     annual = sec_data.get('annual', {})
     quarterly = sec_data.get('quarterly', {})
     
-    def get_q(concept): return quarterly.get(concept, [])
-    def get_a(concept): return annual.get(concept, [])
+    from src.stage1.foreign_issuer_support import filter_concept_to_canonical_unit
+    _unit_cache: Dict[str, Tuple[List[dict], List[dict], bool]] = {}
+
+    def _get_filtered_pair(concept: str) -> Tuple[List[dict], List[dict], bool]:
+        if concept in _unit_cache:
+            return _unit_cache[concept]
+        raw_q = quarterly.get(concept, [])
+        raw_a = annual.get(concept, [])
+        if concept.startswith("shares_") or concept == "stock_split_ratio":
+            res_pair = (raw_q, raw_a, False)
+        elif raw_q or raw_a:
+            fc = filter_concept_to_canonical_unit(raw_q, raw_a, data_cutoff=data_cutoff)
+            res_pair = (fc["filtered_quarterly"], fc["filtered_annual"], bool(fc["unit_conflict"]))
+        else:
+            res_pair = (raw_q, raw_a, False)
+        _unit_cache[concept] = res_pair
+        return res_pair
+
+    def get_q(concept):
+        fq, _, conflict = _get_filtered_pair(concept)
+        return [] if conflict else fq
+
+    def get_a(concept):
+        _, fa, conflict = _get_filtered_pair(concept)
+        return [] if conflict else fa
+
     def ttm_offset(concept, years, is_average=False):
         val, q_cnt, _ = calculate_strict_ttm(get_q(concept), is_average=is_average, offset_years=years)
         return val if q_cnt == 4 else None
-        
+
     e = EnrichedCandidate(
         ticker=res.candidate.ticker,
         company_name=res.candidate.company_name,
@@ -243,7 +267,7 @@ def enrich_candidate(
         exchange=res.candidate.exchange if hasattr(res.candidate, 'exchange') else sub_data.get('primary_exchange', ''),
         quality_score=res.quality_score,
         valuation_score=res.valuation_score,
-        reasons_failed="|".join(r.name for r in res.reasons_failed),
+        reasons_failed="|".join(getattr(r, "name", str(r)) for r in res.reasons_failed),
         data_warnings="|".join(res.data_warnings)
     )
 
@@ -275,9 +299,9 @@ def enrich_candidate(
     else:
         _sector_type = "STANDARD"
 
-    # Resolve flow metrics (TTM and latest annual)
-    rev_flow = resolve_ttm_and_annual_flow(get_q('revenue'), get_a('revenue'), data_cutoff=data_cutoff)
-    op_flow = resolve_ttm_and_annual_flow(get_q('operating_income'), get_a('operating_income'), data_cutoff=data_cutoff)
+    # Resolve flow metrics (TTM and latest annual) using raw facts so unresolved conflicts stay explicit
+    rev_flow = resolve_ttm_and_annual_flow(quarterly.get('revenue', []), annual.get('revenue', []), data_cutoff=data_cutoff)
+    op_flow = resolve_ttm_and_annual_flow(quarterly.get('operating_income', []), annual.get('operating_income', []), data_cutoff=data_cutoff)
 
     ttm_flow_inputs = {
         "revenue_ttm": rev_flow["ttm_value"],
@@ -488,6 +512,7 @@ def enrich_candidate(
     e.classes_included = json.dumps(cap_res["classes_included"])
 
     if e.market_cap_reconciliation_status in ("INSUFFICIENT_MULTI_CLASS_DATA", "STALE_OR_MISSING_POINT_IN_TIME_SHARES"):
+        e.market_cap = None
         e.market_cap_internal = None
         e.enterprise_value_internal = None
     elif e.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM":

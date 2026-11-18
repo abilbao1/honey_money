@@ -32,8 +32,9 @@ class ValuationScreener:
             r.forward_pe = md.get('forwardPE')
             
             net_debt = m.net_debt if m.net_debt is not None else 0.0
-            raw_ev = m.market_cap + net_debt
-            min_ev = m.market_cap * 0.5
+            m_cap = float(m.market_cap) if (m.market_cap is not None and m.market_cap > 0) else 0.0
+            raw_ev = m_cap + net_debt
+            min_ev = m_cap * 0.5
             
             if raw_ev < min_ev:
                 r.enterprise_value = min_ev

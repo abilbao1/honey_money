@@ -166,7 +166,7 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
         if not data or (not data['annual'] and not data['quarterly']):
             continue
             
-        metrics = calculate_edgar_metrics(ticker, data, {})
+        metrics = calculate_edgar_metrics(ticker, data, {}, data_cutoff=data_cutoff)
         
         # Para ambas estrategias, dejamos que QualityScreener haga el filtrado completo en Paso 5
         # ya que necesitamos evaluar lógicas sectoriales complejas y capturar los motivos de exclusión.
@@ -194,12 +194,17 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
         ticker = u['symbol']
         data = sec_data.get(ticker)
         market_data = bulk_prices.get(ticker, {})
-        metrics = calculate_edgar_metrics(ticker, data, market_data)
-        
+        metrics = calculate_edgar_metrics(ticker, data, market_data, data_cutoff=data_cutoff)
+        cand_mcap = (
+            None
+            if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
+            else metrics.market_cap
+        )
+
         cand = Candidate(
             ticker=ticker,
             company_name=u['name'],
-            market_cap=metrics.market_cap or 0.0,
+            market_cap=cand_mcap,
             cik=str(u.get('cik', '')).zfill(10),
             sic_code=str(u.get('sic', '')),
             sic_description="",
@@ -223,7 +228,14 @@ def run_screener(strategy: str, limit: int, data_cutoff: str = "", offline_mode:
     
     if candidates_passed_quality:
         logger.info("Paso 5.5: Cumplimentación posterior (Descargando todos los campos para supervivientes)...")
-        survivors_universe = [{"symbol": r.candidate.ticker, "cik": r.candidate.cik} for r in candidates_passed_quality]
+        survivors_universe = [
+            {
+                "symbol": r.candidate.ticker,
+                "cik": r.candidate.cik,
+                "classes_included": list(getattr(r.metrics, "classes_included", None) or [r.candidate.ticker]),
+            }
+            for r in candidates_passed_quality
+        ]
         full_sec_data = edgar.process_company_facts_bulk(survivors_universe, concepts=None, data_cutoff=data_cutoff)
         
         for r in candidates_passed_quality:

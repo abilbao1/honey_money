@@ -1105,6 +1105,257 @@ def resolve_homogeneous_standard_and_currency(
     }
 
 
+def _parse_iso_date(val: Any) -> Optional[date]:
+    s = str(val or "")[:10].strip()
+    if len(s) != 10:
+        return None
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").date()
+    except Exception:
+        return None
+
+
+def resolve_canonical_monetary_unit(
+    facts_pool: List[Dict[str, Any]],
+    data_cutoff: str = "",
+    active_window_size: int = 8,
+) -> Dict[str, Any]:
+    """Deterministically resolves a single canonical monetary currency unit for a fact pool.
+
+    Applies homogeneous standard/currency selection across ALL issuers (domestic and FPI)
+    without ticker/CIK/unsupported-currency hardcoding:
+    - For FPIs / IFRS filers (20-F, 40-F, 6-K, IFRS), delegates to
+      resolve_homogeneous_standard_and_currency while still catching isolated unsupported
+      or shadowed minority units.
+    - For multiple units, selects the dominant supported reporting currency and excludes a
+      minority unit ONLY when:
+      1. SHADOWED_DUPLICATE_PERIOD: every observation in the minority unit matches an
+         observation in the canonical supported currency for the same period (within +-5d), or
+      2. ISOLATED_STALE_UNSUPPORTED_OUTLIER: the minority unit is NOT in
+         SUPPORTED_REPORTING_CURRENCIES, has <= 2 observations, precedes an active continuous
+         window of >= active_window_size distinct periods in the canonical supported currency,
+         and no other supported currency appears after it.
+    - Preserves genuine mixed-currency conflicts (e.g. non-overlapping USD + EUR quarters or
+      actual FPI currency breaks) as unresolved so downstream status remains UNIT_CONFLICT.
+    """
+    norm_cutoff = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else "9999-12-31"
+    valid_facts: List[Dict[str, Any]] = []
+    for f in facts_pool or []:
+        if not isinstance(f, dict):
+            continue
+        filed = str(f.get("filed") or "")[:10]
+        if filed and filed > norm_cutoff:
+            continue
+        valid_facts.append(f)
+
+    if not valid_facts:
+        return {
+            "unit_conflict": False,
+            "primary_currency": None,
+            "primary_standard": None,
+            "excluded_units": [],
+            "exclusion_reasons": {},
+            "filtered_facts": [],
+        }
+
+    def _norm_unit(fact: Dict[str, Any]) -> str:
+        return str(fact.get("unit") or "").upper().strip()
+
+    def _norm_tax(fact: Dict[str, Any]) -> str:
+        raw_t = str(fact.get("taxonomy") or "US_GAAP").upper().strip()
+        if "IFRS" in raw_t:
+            return "IFRS"
+        if "GAAP" in raw_t:
+            return "US_GAAP"
+        return raw_t or "US_GAAP"
+
+    all_units = {_norm_unit(f) for f in valid_facts if _norm_unit(f)}
+    all_taxonomies = {_norm_tax(f) for f in valid_facts}
+
+    has_foreign_form_or_tax = any(
+        str(f.get("form") or "").upper() in ("20-F", "20-F/A", "40-F", "40-F/A", "6-K", "6-K/A")
+        or _norm_tax(f) == "IFRS"
+        for f in valid_facts
+    )
+
+    working_facts = list(valid_facts)
+    prim_std: Optional[str] = None
+    prim_curr: Optional[str] = None
+    excluded_units: Dict[str, str] = {}
+
+    if has_foreign_form_or_tax and (len(all_units) > 1 or len(all_taxonomies) > 1):
+        homo_res = resolve_homogeneous_standard_and_currency(valid_facts, data_cutoff=data_cutoff)
+        if homo_res.get("currency_break"):
+            return {
+                "unit_conflict": True,
+                "primary_currency": None,
+                "primary_standard": None,
+                "excluded_units": [],
+                "exclusion_reasons": {},
+                "filtered_facts": valid_facts,
+            }
+        prim_curr = homo_res["primary_currency"]
+        prim_std = homo_res["primary_standard"]
+        working_facts = [f for f in valid_facts if _norm_tax(f) == prim_std] or list(valid_facts)
+
+    working_units = {_norm_unit(f) for f in working_facts if _norm_unit(f)}
+    if len(working_units) <= 1:
+        single_u = next(iter(working_units), None)
+        return {
+            "unit_conflict": False,
+            "primary_currency": prim_curr or single_u,
+            "primary_standard": prim_std,
+            "excluded_units": [],
+            "exclusion_reasons": {},
+            "filtered_facts": working_facts,
+        }
+
+    supported_units = sorted(u for u in working_units if is_monetary_currency_unit(u))
+    if not supported_units:
+        return {
+            "unit_conflict": True,
+            "primary_currency": None,
+            "primary_standard": prim_std,
+            "excluded_units": [],
+            "exclusion_reasons": {},
+            "filtered_facts": working_facts,
+        }
+
+    if prim_curr and prim_curr in supported_units:
+        canon_curr = prim_curr
+    else:
+        def _rank_supported(u: str) -> Tuple[int, int, str, int]:
+            u_facts = [f for f in working_facts if _norm_unit(f) == u]
+            distinct_ends = len({str(f.get("end") or "")[:10] for f in u_facts if f.get("end")})
+            max_end = max((str(f.get("end") or "")[:10] for f in u_facts if f.get("end")), default="")
+            return (distinct_ends, len(u_facts), max_end, 1 if u == "USD" else 0)
+
+        canon_curr = max(supported_units, key=_rank_supported)
+
+    canon_facts = [f for f in working_facts if _norm_unit(f) == canon_curr]
+    canon_durations: List[Tuple[date, date]] = []
+    canon_instants: Set[str] = set()
+    canon_ends_sorted = sorted({str(f.get("end") or "")[:10] for f in canon_facts if f.get("end")})
+
+    for cf in canon_facts:
+        c_end_s = str(cf.get("end") or "")[:10]
+        c_start_d = _parse_iso_date(cf.get("start"))
+        c_end_d = _parse_iso_date(c_end_s)
+        if c_start_d is not None and c_end_d is not None:
+            canon_durations.append((c_start_d, c_end_d))
+        elif c_end_s:
+            canon_instants.add(c_end_s)
+
+    for minority_u in sorted(working_units - {canon_curr}):
+        if has_foreign_form_or_tax and is_monetary_currency_unit(minority_u):
+            excluded_units[minority_u] = "CONVENIENCE_TRANSLATION"
+            continue
+
+        u_facts = [f for f in working_facts if _norm_unit(f) == minority_u]
+        if not u_facts:
+            continue
+
+        # Rule 1: Shadowed duplicate period in canonical currency
+        all_shadowed = True
+        for uf in u_facts:
+            u_end_s = str(uf.get("end") or "")[:10]
+            u_start_d = _parse_iso_date(uf.get("start"))
+            u_end_d = _parse_iso_date(u_end_s)
+            if u_start_d is not None and u_end_d is not None:
+                matched = any(
+                    abs((ce - u_end_d).days) <= 5 and abs((cs - u_start_d).days) <= 5
+                    for cs, ce in canon_durations
+                )
+            elif u_end_s:
+                matched = u_end_s in canon_instants
+            else:
+                matched = False
+            if not matched:
+                all_shadowed = False
+                break
+
+        if all_shadowed:
+            excluded_units[minority_u] = "SHADOWED_DUPLICATE_PERIOD"
+            continue
+
+        # Rule 2: Isolated stale unsupported unit outlier
+        if not is_monetary_currency_unit(minority_u) and len(u_facts) <= 2:
+            u_ends = [str(f.get("end") or "")[:10] for f in u_facts if f.get("end")]
+            if u_ends:
+                u_max_end = max(u_ends)
+                trailing_canon_ends = [e for e in canon_ends_sorted if e > u_max_end]
+                other_supported_after = any(
+                    str(f.get("end") or "")[:10] > u_max_end
+                    and is_monetary_currency_unit(_norm_unit(f))
+                    and _norm_unit(f) != canon_curr
+                    for f in working_facts
+                )
+                if len(trailing_canon_ends) >= active_window_size and not other_supported_after:
+                    excluded_units[minority_u] = "ISOLATED_STALE_UNSUPPORTED_OUTLIER"
+
+    filtered_facts = [f for f in working_facts if _norm_unit(f) not in excluded_units]
+    remaining_units = {_norm_unit(f) for f in filtered_facts if _norm_unit(f)}
+    unit_conflict = len(remaining_units) > 1
+
+    return {
+        "unit_conflict": unit_conflict,
+        "primary_currency": None if unit_conflict else (next(iter(remaining_units), None) or canon_curr),
+        "primary_standard": prim_std,
+        "excluded_units": sorted(excluded_units.keys()),
+        "exclusion_reasons": excluded_units,
+        "filtered_facts": filtered_facts if not unit_conflict else working_facts,
+    }
+
+
+def filter_concept_to_canonical_unit(
+    quarterly_facts: Optional[List[Dict[str, Any]]],
+    annual_facts: Optional[List[Dict[str, Any]]],
+    data_cutoff: str = "",
+) -> Dict[str, Any]:
+    """Filters paired quarterly and annual facts for one concept to a single canonical unit."""
+    norm_cutoff = data_cutoff[:10] if data_cutoff and len(data_cutoff) >= 10 else "9999-12-31"
+    q_pit = [
+        f for f in (quarterly_facts or [])
+        if isinstance(f, dict) and not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)
+    ]
+    a_pit = [
+        f for f in (annual_facts or [])
+        if isinstance(f, dict) and not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)
+    ]
+
+    q_tagged = [(i, f) for i, f in enumerate(q_pit)]
+    a_tagged = [(i, f) for i, f in enumerate(a_pit)]
+    pool = [dict(f, _src_bucket="A", _src_idx=i) for i, f in a_tagged] + [
+        dict(f, _src_bucket="Q", _src_idx=i) for i, f in q_tagged
+    ]
+
+    res = resolve_canonical_monetary_unit(pool, data_cutoff=data_cutoff)
+    if res["unit_conflict"]:
+        return {
+            "unit_conflict": True,
+            "primary_currency": None,
+            "primary_standard": res["primary_standard"],
+            "excluded_units": res["excluded_units"],
+            "exclusion_reasons": res["exclusion_reasons"],
+            "filtered_quarterly": q_pit,
+            "filtered_annual": a_pit,
+        }
+
+    keep_a_idx = {f["_src_idx"] for f in res["filtered_facts"] if f.get("_src_bucket") == "A"}
+    keep_q_idx = {f["_src_idx"] for f in res["filtered_facts"] if f.get("_src_bucket") == "Q"}
+
+    return {
+        "unit_conflict": False,
+        "primary_currency": res["primary_currency"],
+        "primary_standard": res["primary_standard"],
+        "excluded_units": res["excluded_units"],
+        "exclusion_reasons": res["exclusion_reasons"],
+        "filtered_quarterly": [f for i, f in q_tagged if i in keep_q_idx],
+        "filtered_annual": [f for i, f in a_tagged if i in keep_a_idx],
+    }
+
+
+
 def classify_6k_filing_facts(
     facts: List[Dict[str, Any]],
     data_cutoff: str = "",

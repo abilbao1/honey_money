@@ -9,7 +9,7 @@
   "max_attempts": 3,
   "contract_path": null,
   "baseline_commit_sha": null,
-  "updated_at_utc": "2026-11-18T20:29:30Z",
+  "updated_at_utc": "2026-10-26T00:00:00Z",
   "escalation_reason": null,
   "history": [
     {
@@ -124,5 +124,7 @@
       "owner": "ARGON_4_0",
       "timestamp_utc": "2026-11-18T20:29:30Z"
     }
-  ]
+  ],
+  "last_closed_wp_id": "WP-H8D",
+  "last_closed_attempt": 1
 }

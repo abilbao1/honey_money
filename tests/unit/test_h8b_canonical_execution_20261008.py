@@ -104,9 +104,10 @@ def test_h8b_manifests_hash_parity_and_20261008_provenance() -> None:
         RUN_DIR / "screen_and_score_validation_report.json"
     )
 
+    pre_h8d_bundles = h7_recon["pre_h8d_closure_runtime_bundles"]
     four_bundles = h7_recon["four_separated_runtime_bundles"]
     for key in ("stage1_runtime_hash", "fast_runtime_hash", "reporter_runtime_hash", "data_fast_release_hash"):
-        assert in_hashes[key] == live_rt[key]
+        assert in_hashes[key] == pre_h8d_bundles[key]
         assert four_bundles[key] == live_rt[key]
 
 

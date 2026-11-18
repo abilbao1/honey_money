@@ -173,8 +173,8 @@
     }
   },
   "consolidation_and_deep_coordination": {
-    "mandate": "DEC-20261115-049",
-    "as_of_date": "2026-11-15",
+    "mandate": "DEC-20261118-050",
+    "as_of_date": "2026-11-18",
     "active_scoring_policy": "2.1.1",
     "active_scoring_policy_sha256": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
     "legacy_root_fields_note": "Root fast_company_score.policy_version='2.0.0' is preserved identically as immutable historical Phase-1 governance seal to ensure 100% regression compatibility across historical test suites, while fast_coverage_recovery.special_semantics_and_applicability_gates and consolidation_and_deep_coordination govern active canonical production scoring under 2.1.1+ per DEC-20260926-033 and DEC-20261101-042.",
@@ -197,8 +197,9 @@
     ],
     "H6": "ACCEPTED_AND_CLOSED_WITH_DOCUMENTED_LIMITATIONS",
     "H7": "ACCEPTED_AND_CLOSED",
-    "H8": "WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+    "H8": "WP_H8D_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
     "H9": "NOT_AUTHORIZED",
+    "global_fast_audit": "DEFERRED_UNTIL_AFTER_H9",
     "active_phase": "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION",
     "H7_to_H9": "H7_ACCEPTED_AND_CLOSED_H8_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE_H9_PLANNING_ONLY",
     "subagent_architecture": {
@@ -211,11 +212,13 @@
       "h7_runtime_metadata_and_immutability_reconciliation": "governance/h7_runtime_metadata_and_immutability_reconciliation.json",
       "h8a_zero_overrides_and_pre_execution_gate": "governance/h8a_zero_overrides_and_pre_execution_gate.json",
       "h8_canonical_execution_and_deep_handoff_reconciliation": "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json",
+      "h8_closure_addendum_and_run_succession_reconciliation": "governance/h8_closure_addendum_and_run_succession_reconciliation.json",
       "market_data_snapshot_2026_10_08": "data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet",
       "market_data_snapshot_2026_10_08_manifest": "data/market_data/market_data_snapshot_2026-10-08_manifest.json",
       "sec_documentary_evidence_snapshot_2026_10_08": "data/sec_edgar/sec_documentary_evidence_snapshot_2026-10-08.json",
       "distress_evidence_snapshot_2026_10_08": "data/sec_edgar/distress_evidence_snapshot_2026-10-08.json",
-      "h8b_canonical_run_dir": "data/runs/SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+      "h8b_canonical_run_dir": "data/runs/SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+      "h8d_canonical_successor_run_dir": "data/runs/SCREEN_AND_SCORE_CANONICAL_20261008_H8_002"
     },
     "wp_h8a_pre_execution_gate": {
       "gate_passed": true,
@@ -224,9 +227,9 @@
       "d04_zero_overrides_passed": true,
       "blockers": [],
       "terminal_67_reconciliation": "64 SCORED + 2 OUT_OF_SCOPE (ENVA, NEM) + 1 INPUT_FAILED (HEI-A) + 0 GATE_BLOCKED + 0 SYSTEM_FAILED",
-      "stage1_2026_10_08_delta_summary": "76 survivors at 2026-10-08 offline (+11: AROC, ARM, BDX, CRWD, CSW, FIS, NFLX, NOW, POWL, SCCO, TEL; -2: HEI-A [Market Cap < $3.6B offline], MPWR [rev_yoy/fcf_margin None at 2026-10-08])",
+      "stage1_2026_10_08_delta_summary": "77 survivors at 2026-10-08 offline (+11: AROC, ARM, BDX, CRWD, CSW, FIS, NFLX, NOW, POWL, SCCO, TEL; -1: HEI-A [EXCLUDED_INSUFFICIENT_MULTI_CLASS_DATA]; MPWR restored via general shadowed/outlier monetary unit selection)",
       "market_data_5890_reconciliation": "5858 AVAILABLE + 32 NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08 == 5890",
-      "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+      "target_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
       "target_cutoff": "2026-10-08",
       "target_run_exists_on_disk": true,
       "target_run_already_finalized_under_h8b": true
@@ -300,8 +303,73 @@
       "canonical_run_tree_unchanged": true,
       "reconciliation_artifact": "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json"
     },
+    "wp_h8d_canonical_successor_execution": {
+      "run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
+      "run_dir": "data/runs/SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
+      "supersedes_run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+      "run_001_immutable_on_disk": true,
+      "run_class": "CANONICAL",
+      "data_cutoff": "2026-10-08",
+      "max_effective_input_date": "2026-10-08",
+      "policy_version": "2.1.1",
+      "policy_payload_hash": "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5",
+      "primary_weight_set": "B1",
+      "offline_isolation_enforced": true,
+      "raw_sec_access_during_fast_scoring": false,
+      "population_reconciliation": {
+        "selected_count": 77,
+        "scored_count": 74,
+        "gate_blocked_count": 0,
+        "distress_blocked_count": 0,
+        "out_of_scope_count": 3,
+        "input_failed_count": 0,
+        "system_failed_count": 0,
+        "unscored_eligible_count": 0
+      },
+      "mpwr_restored": {
+        "cik": "0001280452",
+        "canonical_ticker": "MPWR",
+        "result_status": "SCORED",
+        "score_primary": 69.52,
+        "coverage_tier": "LIMITED"
+      },
+      "heia_excluded_reason_class": "EXCLUDED_INSUFFICIENT_MULTI_CLASS_DATA",
+      "entity_markdown_reports_count": 77,
+      "distress_snapshot_provenance_exposed_in": [
+        "fast_input.parquet:precomputed_meta_json",
+        "screen_and_score_execution_manifest.json",
+        "run_manifest.json"
+      ],
+      "runtime_hashes": {
+        "stage1_runtime_hash": "9aff20f7050361321bd3dfb4f154a4573f54c2b44427d919af884ae11a06be36",
+        "fast_runtime_hash": "faaa7f85ad42002993b783cad69d270d951ab765bf23119439796600c733f0bf",
+        "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+        "data_fast_release_hash": "1cdae227b2557e7bba2b9729fed19de5547716eef8de6dcda78a7819aa15f75f"
+      },
+      "routing_disabled": true,
+      "deep_execution": "BLOCKED"
+    },
+    "wp_h8d_deep_handoff": {
+      "passive_reader_verified": true,
+      "run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
+      "run_class": "CANONICAL",
+      "manifest_kind": "ISOLATION",
+      "recon_format": "SIX_BUCKET",
+      "build_fast_layer_scored_count": 74,
+      "build_fast_layer_oos_rejected_count": 3,
+      "build_deep0_scored_count": 74,
+      "build_deep0_warning_codes": [
+        "R-DISTRESS-SNAPSHOT-CUTOFF-ASSUMED"
+      ],
+      "build_deep0_eligibility_verdicts": [
+        "ELIGIBLE_WITH_LIMITATIONS"
+      ],
+      "config_deep_fast_run_registry_untouched": true,
+      "canonical_run_tree_unchanged": true,
+      "addendum_artifact": "governance/h8_closure_addendum_and_run_succession_reconciliation.json"
+    },
     "new_canonical_scoring_run": "NOT_AUTHORIZED",
     "deep_company_execution": "BLOCKED",
-    "last_updated_utc": "2026-11-18T19:35:00Z"
+    "last_updated_utc": "2026-11-18T23:40:00Z"
   }
 }

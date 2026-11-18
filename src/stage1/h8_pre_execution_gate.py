@@ -58,10 +58,10 @@ H7_CLOSURE_BUNDLE_HASHES = {
     "data_fast_release_hash": "f059b4f41daea15629288265738875fefc725597b6a15800f647506a81bd6bdc",
 }
 EXPECTED_BUNDLE_HASHES = {
-    "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
-    "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
+    "stage1_runtime_hash": "9aff20f7050361321bd3dfb4f154a4573f54c2b44427d919af884ae11a06be36",
+    "fast_runtime_hash": "faaa7f85ad42002993b783cad69d270d951ab765bf23119439796600c733f0bf",
     "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
-    "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29",
+    "data_fast_release_hash": "1cdae227b2557e7bba2b9729fed19de5547716eef8de6dcda78a7819aa15f75f",
 }
 
 
@@ -827,25 +827,36 @@ def _reconstruct_stage1_2026_10_08_delta(
         if not sec_rec or (not sec_rec.get("annual") and not sec_rec.get("quarterly")):
             continue
         md = mkt_map.get(sym, {})
-        metrics = calculate_edgar_metrics(sym, sec_rec, md)
+        metrics = calculate_edgar_metrics(sym, sec_rec, md, data_cutoff=target_cutoff)
+        cand_mcap = (
+            None
+            if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
+            else metrics.market_cap
+        )
         cand = Candidate(
             ticker=sym,
             company_name=str(u.get("name", "")),
-            market_cap=metrics.market_cap or 0.0,
+            market_cap=cand_mcap,
             cik=key,
             sic_code=str(u.get("sic", "")),
             exchange=str(u.get("exchange", "")),
             price_effective_at=metrics.price_effective_at,
             market_cap_effective_at=metrics.market_cap_effective_at,
         )
-        res = filter_engine.evaluate(cand, metrics, run_id="h8a2_delta_audit")
+        res = filter_engine.evaluate(cand, metrics, run_id="h8d_delta_audit")
         eval_record = {
             "cik": key,
             "canonical_ticker": sym,
             "legal_entity_name": str(u.get("name", "")),
             "passed_fundamental_filter": bool(res.passed_fundamental_filter),
             "reasons_failed": list(res.reasons_failed or []),
-            "market_cap_usd": float(metrics.market_cap) if metrics.market_cap is not None else None,
+            "candidate_selection_status": res.candidate_selection_status,
+            "market_cap_reconciliation_status": metrics.market_cap_reconciliation_status,
+            "market_cap_usd": (
+                None
+                if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
+                else (float(metrics.market_cap) if metrics.market_cap is not None else None)
+            ),
             "price_usd": float(metrics.price) if metrics.price is not None else None,
             "revenue_growth_yoy": (
                 float(metrics.revenue_growth_yoy) if metrics.revenue_growth_yoy is not None else None
@@ -914,14 +925,16 @@ def _reconstruct_stage1_2026_10_08_delta(
         "removed_entities": removed_entities,
         "missing_in_doc_snapshot_2026_10_08": missing_doc,
         "missing_in_distress_snapshot_2026_10_08": missing_dist,
+        "all_77_covered_in_doc_snapshot": len(missing_doc) == 0,
+        "all_77_covered_in_distress_snapshot": len(missing_dist) == 0,
         "all_76_covered_in_doc_snapshot": len(missing_doc) == 0,
         "all_76_covered_in_distress_snapshot": len(missing_dist) == 0,
         "delta_reconciled": bool(
             len(hist_keys) == 67
-            and len(surv_keys) == 76
-            and len(intersection_keys) == 65
+            and len(surv_keys) == 77
+            and len(intersection_keys) == 66
             and len(added_entities) == 11
-            and len(removed_entities) == 2
+            and len(removed_entities) == 1
             and len(missing_doc) == 0
             and len(missing_dist) == 0
         ),
@@ -1298,8 +1311,8 @@ def _validate_sealed_cutoff_doc_and_distress(
         dist_cutoff_ok = bool(dc and dc <= target_cutoff and (not dist_max_date or dist_max_date <= target_cutoff))
 
     coverage_ok = bool(
-        delta_info.get("all_76_covered_in_doc_snapshot")
-        and delta_info.get("all_76_covered_in_distress_snapshot")
+        delta_info.get("all_77_covered_in_doc_snapshot")
+        and delta_info.get("all_77_covered_in_distress_snapshot")
     )
     valid = bool(doc_exists and dist_exists and doc_cutoff_ok and dist_cutoff_ok and coverage_ok)
     return {
@@ -1314,6 +1327,7 @@ def _validate_sealed_cutoff_doc_and_distress(
         "distress_entities_count": dist_entities_count,
         "distress_max_signal_filed_at": dist_max_date,
         "distress_pit_valid": dist_cutoff_ok,
+        "all_stage1_77_survivors_covered": coverage_ok,
         "all_stage1_76_survivors_covered": coverage_ok,
         "valid": valid,
     }
@@ -1321,7 +1335,7 @@ def _validate_sealed_cutoff_doc_and_distress(
 
 def evaluate_h8_pre_execution_gate(
     repo_root: Path,
-    target_run_id: str = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+    target_run_id: str = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
     target_cutoff: str = "2026-10-08",
     expected_absent_ciks: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
@@ -1463,8 +1477,8 @@ def evaluate_h8_pre_execution_gate(
     return {
         "artifact_id": "h8a_zero_overrides_and_pre_execution_gate",
         "schema_version": "1.0.0",
-        "work_package_id": "WP-H8A2",
-        "mandate": "DEC-20261115-049",
+        "work_package_id": "WP-H8D",
+        "mandate": "DEC-20261118-050",
         "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
         "target_run_id": target_run_id,
         "target_cutoff": target_cutoff,
@@ -1489,7 +1503,7 @@ def persist_h8a_gate_artifact(
     repo_root: Path,
     output_path: Optional[Path] = None,
     expected_absent_ciks: Optional[List[str]] = None,
-    target_run_id: str = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+    target_run_id: str = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
     target_cutoff: str = "2026-10-08",
 ) -> Tuple[Path, Dict[str, Any]]:
     """Evaluates WP-H8A2 gate and persists the canonical JSON artifact."""

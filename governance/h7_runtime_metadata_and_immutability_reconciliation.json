@@ -26,11 +26,20 @@
     "sealed_at_commit": "65432ed2d6746c0afaefbf357fff5b6fe5928adf",
     "note": "Immutable H7 closure bundle hashes prior to WP-H8A2 runtime extensions (H8A2-AC1..AC3)."
   },
-  "four_separated_runtime_bundles": {
+  "pre_h8d_closure_runtime_bundles": {
     "stage1_runtime_hash": "61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed",
     "fast_runtime_hash": "7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b",
     "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
     "data_fast_release_hash": "b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29",
+    "environment_lock_sha256": "0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831",
+    "sealed_at_commit": "65cb1fea4fe841f5cd6e97a6b0d486db33035d40",
+    "note": "Immutable WP-H8A2/B/C runtime bundle hashes preserved by SCREEN_AND_SCORE_CANONICAL_20261008_H8_001 prior to WP-H8D (DEC-20261118-050)."
+  },
+  "four_separated_runtime_bundles": {
+    "stage1_runtime_hash": "9aff20f7050361321bd3dfb4f154a4573f54c2b44427d919af884ae11a06be36",
+    "fast_runtime_hash": "faaa7f85ad42002993b783cad69d270d951ab765bf23119439796600c733f0bf",
+    "reporter_runtime_hash": "1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e",
+    "data_fast_release_hash": "1cdae227b2557e7bba2b9729fed19de5547716eef8de6dcda78a7819aa15f75f",
     "environment_lock_sha256": "0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831",
     "historical_runtime_bundle_hash_anchor": "a0319ddac3757b3f09e021855a1b90c22ad57dca6a19a75e8a3f8b4f407cad96",
     "historical_runtime_bundle_hash_role": "HISTORICAL_DECLARATIVE_POLICY_COMPATIBILITY_SEAL_DEC_20260926_033",

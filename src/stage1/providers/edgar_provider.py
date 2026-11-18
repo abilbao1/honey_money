@@ -1011,6 +1011,8 @@ class EdgarProvider:
         self.download_companyfacts_zip()
         
         # We need a fast lookup mapping CIK (zero-padded) -> list of tickers
+        from src.stage1.multiclass_capitalization import resolve_common_share_classes_from_universe_entry
+
         cik_to_tickers = {}
         cik_to_classes = {}
         cik_to_raw_cik = {}
@@ -1019,7 +1021,7 @@ class EdgarProvider:
             padded_cik = f"CIK{raw_cik}.json"
             sym = u.get('symbol') or u.get('ticker') or ''
             cik_to_tickers.setdefault(padded_cik, []).append(sym)
-            cik_to_classes[padded_cik] = u.get("classes_included") or [sym]
+            cik_to_classes[padded_cik] = resolve_common_share_classes_from_universe_entry(u) or ([sym] if sym else [])
             cik_to_raw_cik[padded_cik] = raw_cik
             
         results = {}

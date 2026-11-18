@@ -136,7 +136,7 @@ class StrategyEvaluationResult:
 class Candidate:
     ticker: str
     company_name: str
-    market_cap: float = 0.0 # Legacy compat
+    market_cap: Optional[float] = 0.0 # Legacy compat
     cik: str = ""
     sic_code: str = ""
     sic_description: str = ""

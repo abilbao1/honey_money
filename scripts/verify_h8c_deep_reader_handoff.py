@@ -29,6 +29,7 @@ from src.deep.registry import load_registry
 from src.engine.runtime_manifest_builder import RuntimeManifestBuilder
 
 TARGET_RUN_ID = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+SUCCESSOR_RUN_ID = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002"
 TARGET_CUTOFF = "2026-10-08"
 
 CANONICAL_RUN_REGISTRY_SNIPPET = {
@@ -40,6 +41,18 @@ CANONICAL_RUN_REGISTRY_SNIPPET = {
         "[SCCO, NEM, ENVA], 0 INPUT_FAILED, 0 SYSTEM_FAILED)."
     ),
     "authority_ref": "DEC-20261115-049",
+}
+
+SUCCESSOR_CANONICAL_RUN_REGISTRY_SNIPPET = {
+    "run_id": SUCCESSOR_RUN_ID,
+    "run_class": "CANONICAL",
+    "reason": (
+        "WP-H8D corrective canonical successor at data_cutoff 2026-10-08 under FAST 2.1.1 "
+        "(5,890 canonical issuers -> 77 Stage 1 survivors -> 74 SCORED [including MPWR at 69.52 LIMITED] "
+        "+ 3 OUT_OF_SCOPE [SCCO, NEM, ENVA], 0 INPUT_FAILED, 0 SYSTEM_FAILED; HEI-A excluded explicitly as "
+        "INSUFFICIENT_MULTI_CLASS_DATA; distress_snapshot_provenance persisted in meta and manifests)."
+    ),
+    "authority_ref": "DEC-20261118-050",
 }
 
 
@@ -60,10 +73,13 @@ def snapshot_directory_tree(root_dir: Path) -> Dict[str, str]:
     }
 
 
-def verify_passive_deep_reader_handoff(repo_root: Path = FEDERALES_DIR) -> Dict[str, Any]:
+def verify_passive_deep_reader_handoff(
+    repo_root: Path = FEDERALES_DIR,
+    run_id: str = TARGET_RUN_ID,
+) -> Dict[str, Any]:
     """Verifies passive src.deep.fast_reader compatibility strictly read-only."""
     abs_root = Path(repo_root).resolve()
-    run_dir = abs_root / "data" / "runs" / TARGET_RUN_ID
+    run_dir = abs_root / "data" / "runs" / run_id
     policy_manifest_path = abs_root / "governance" / "fast_211_production_policy_manifest.json"
     registry_path = abs_root / "config" / "deep" / "fast_run_registry.json"
 
@@ -85,7 +101,12 @@ def verify_passive_deep_reader_handoff(repo_root: Path = FEDERALES_DIR) -> Dict[
         )
 
     # 2. Extend registry purely in memory
-    temp_entry = fr.RegisteredRun(**CANONICAL_RUN_REGISTRY_SNIPPET)
+    snippet = (
+        SUCCESSOR_CANONICAL_RUN_REGISTRY_SNIPPET
+        if run_id == SUCCESSOR_RUN_ID
+        else CANONICAL_RUN_REGISTRY_SNIPPET
+    )
+    temp_entry = fr.RegisteredRun(**snippet)
     temp_registry = base_registry.model_copy(update={"runs": base_registry.runs + (temp_entry,)})
 
     read_res = fr.read_fast_run(run_dir, authority=authority, registry=temp_registry)
@@ -97,8 +118,9 @@ def verify_passive_deep_reader_handoff(repo_root: Path = FEDERALES_DIR) -> Dict[
     assert view.manifest_kind == "ISOLATION"
     assert view.recon_format == "SIX_BUCKET"
     assert view.data_cutoff.isoformat() == TARGET_CUTOFF
+    expected_scored = 74 if run_id == SUCCESSOR_RUN_ID else 73
     expected_buckets = {
-        "SCORED": 73,
+        "SCORED": expected_scored,
         "GATE_BLOCKED": 0,
         "OUT_OF_SCOPE": 3,
         "INPUT_FAILED": 0,
@@ -397,22 +419,236 @@ def build_h8_reconciliation_payload(repo_root: Path = FEDERALES_DIR) -> Dict[str
     }
 
 
+def build_h8_closure_addendum_payload(repo_root: Path = FEDERALES_DIR) -> Dict[str, Any]:
+    """Builds WP-H8D external closure addendum & Run 002 succession reconciliation."""
+    abs_root = Path(repo_root).resolve()
+    run1_dir = abs_root / "data" / "runs" / TARGET_RUN_ID
+    run2_dir = abs_root / "data" / "runs" / SUCCESSOR_RUN_ID
+
+    passive_001 = verify_passive_deep_reader_handoff(abs_root, run_id=TARGET_RUN_ID)
+    passive_002 = verify_passive_deep_reader_handoff(abs_root, run_id=SUCCESSOR_RUN_ID)
+
+    rt_manifest = RuntimeManifestBuilder(abs_root).build_full_runtime_manifest()
+    rt_integrity = RuntimeManifestBuilder(abs_root).verify_runtime_manifest_integrity(rt_manifest)
+
+    rm1 = json.loads((run1_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    rm2 = json.loads((run2_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    em2 = json.loads((run2_dir / "screen_and_score_execution_manifest.json").read_text(encoding="utf-8"))
+    rec2 = json.loads((run2_dir / "screen_and_score_population_reconciliation.json").read_text(encoding="utf-8"))
+    cs1 = json.loads((run1_dir / "company_scores.json").read_text(encoding="utf-8"))
+    cs2 = json.loads((run2_dir / "company_scores.json").read_text(encoding="utf-8"))
+    h8a_gate = json.loads(
+        (abs_root / "governance" / "h8a_zero_overrides_and_pre_execution_gate.json").read_text(encoding="utf-8")
+    )
+    h8c_doc = json.loads(
+        (abs_root / "governance" / "h8_canonical_execution_and_deep_handoff_reconciliation.json").read_text(encoding="utf-8")
+    )
+
+    s1_by_cik = {r["cik"]: r for r in cs1["scores"]}
+    s2_by_cik = {r["cik"]: r for r in cs2["scores"]}
+    common_ciks = sorted(set(s1_by_cik) & set(s2_by_cik))
+    added_002_ciks = sorted(set(s2_by_cik) - set(s1_by_cik))
+    removed_002_ciks = sorted(set(s1_by_cik) - set(s2_by_cik))
+
+    common_diffs = []
+    for c in common_ciks:
+        if (
+            s1_by_cik[c]["result_status"] != s2_by_cik[c]["result_status"]
+            or s1_by_cik[c]["score_primary"] != s2_by_cik[c]["score_primary"]
+            or s1_by_cik[c]["coverage_tier"] != s2_by_cik[c]["coverage_tier"]
+        ):
+            common_diffs.append({"cik": c, "ticker": s2_by_cik[c]["canonical_ticker"]})
+
+    h67_by_cik = {
+        e["cik"]: e
+        for e in h8a_gate["funnel_and_population"]["fast_211_terminal_reconciliation"]["entities_table"]
+    }
+    overlap_67 = sorted(set(h67_by_cik) & set(s2_by_cik))
+    added_67 = sorted(set(s2_by_cik) - set(h67_by_cik))
+    removed_67 = sorted(set(h67_by_cik) - set(s2_by_cik))
+    score_diffs_67 = [
+        {
+            "cik": c,
+            "canonical_ticker": s2_by_cik[c]["canonical_ticker"],
+            "historical_score_2026_09_08": h67_by_cik[c]["score_primary"],
+            "canonical_002_score_2026_10_08": s2_by_cik[c]["score_primary"],
+        }
+        for c in overlap_67
+        if h67_by_cik[c]["score_primary"] != s2_by_cik[c]["score_primary"]
+    ]
+
+    delta_info = h8a_gate["funnel_and_population"]["stage1_2026_10_08_delta_vs_67"]
+
+    return {
+        "artifact_id": "h8_closure_addendum_and_run_succession_reconciliation",
+        "schema_version": "1.0.0",
+        "work_package_id": "WP-H8D",
+        "mandate": "DEC-20261118-050",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "h8c_external_commit_resolution": {
+            "source_artifact": "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json",
+            "source_placeholder_value": h8c_doc.get("commit_lineage", {}).get("wp_h8c_commit"),
+            "resolved_wp_h8c_commit_sha": "65cb1fea4fe841f5cd6e97a6b0d486db33035d40",
+            "commit_lineage": {
+                "wp_h8a_commit": "3db024c124548dc2bde7a232776c683e2bb38be6",
+                "wp_h8a2_commit": "3733102d89fd53e748b7f42bec1a4c0a49185225",
+                "wp_h8b_commit": "c7befd09809bb7aee80a5bda3b4003879c169a85",
+                "wp_h8c_commit": "65cb1fea4fe841f5cd6e97a6b0d486db33035d40",
+            },
+        },
+        "superseded_run_001_immutability": {
+            "run_id": TARGET_RUN_ID,
+            "run_dir": f"data/runs/{TARGET_RUN_ID}",
+            "succession_status": "SUPERSEDED_BY_H8_002_IMMUTABLE_ON_DISK",
+            "run_directory_file_count": passive_001["run_directory_file_count"],
+            "tree_unchanged": passive_001["tree_unchanged"],
+            "preserved_pre_h8d_runtime_hashes": {
+                k: rm1["input_hashes"][k]
+                for k in ("stage1_runtime_hash", "fast_runtime_hash", "reporter_runtime_hash", "data_fast_release_hash")
+            },
+        },
+        "runtime_bundle_hashes": {
+            "stage1_runtime_hash": rt_manifest["stage1_runtime_hash"],
+            "fast_runtime_hash": rt_manifest["fast_runtime_hash"],
+            "reporter_runtime_hash": rt_manifest["reporter_runtime_hash"],
+            "data_fast_release_hash": rt_manifest["data_fast_release_hash"],
+            "environment_lock_sha256": rt_manifest["environment_contract"]["environment_lock_sha256"],
+            "bundle_file_counts": {
+                b: int(rt_manifest["bundles"][b]["file_count"])
+                for b in ("stage1_runtime", "fast_runtime", "reporter_runtime")
+            },
+            "manifest_integrity_verified": bool(rt_integrity.get("verified")),
+        },
+        "canonical_successor_run_002": {
+            "run_id": SUCCESSOR_RUN_ID,
+            "run_dir": f"data/runs/{SUCCESSOR_RUN_ID}",
+            "run_class": rm2["run_class"],
+            "data_cutoff": rm2["data_cutoff"],
+            "max_effective_input_date": rm2["max_effective_input_date"],
+            "market_snapshot_effective_cutoff": rm2["market_snapshot_effective_cutoff"],
+            "policy_version": rm2["policy_version"],
+            "policy_payload_hash": rm2["input_hashes"]["policy_payload_hash"],
+            "primary_weight_set": rm2["primary_weight_set"],
+            "offline_isolation_enforced": rm2["offline_isolation_enforced"],
+            "raw_sec_access_during_fast_scoring": rm2["raw_sec_access_during_fast_scoring"],
+            "snapshot_hashes": rm2["snapshot_hashes"],
+            "input_hashes": rm2["input_hashes"],
+            "output_hashes": rm2["output_hashes"],
+            "distress_snapshot_provenance_run_manifest": rm2.get("distress_snapshot_provenance"),
+            "distress_snapshot_provenance_exec_manifest": em2.get("distress_snapshot_provenance"),
+            "population_reconciliation": rec2["counts"],
+            "out_of_scope_ciks": rec2["out_of_scope_ciks"],
+        },
+        "reconciliation_002_vs_001": {
+            "run_001_selected_count": len(s1_by_cik),
+            "run_002_selected_count": len(s2_by_cik),
+            "common_entities_count": len(common_ciks),
+            "common_entities_zero_diffs": len(common_diffs) == 0,
+            "common_diffs": common_diffs,
+            "added_in_002": [
+                {
+                    "cik": c,
+                    "canonical_ticker": s2_by_cik[c]["canonical_ticker"],
+                    "result_status": s2_by_cik[c]["result_status"],
+                    "score_primary": s2_by_cik[c]["score_primary"],
+                    "coverage_tier": s2_by_cik[c]["coverage_tier"],
+                    "D1": s2_by_cik[c]["D1"],
+                    "D2": s2_by_cik[c]["D2"],
+                    "D3": s2_by_cik[c]["D3"],
+                    "D4": s2_by_cik[c]["D4"],
+                }
+                for c in added_002_ciks
+            ],
+            "removed_in_002": removed_002_ciks,
+        },
+        "reconciliation_002_vs_67_historical": {
+            "historical_count": len(h67_by_cik),
+            "run_002_count": len(s2_by_cik),
+            "intersection_count": len(overlap_67),
+            "added_count": len(added_67),
+            "removed_count": len(removed_67),
+            "added_tickers": sorted(s2_by_cik[c]["canonical_ticker"] for c in added_67),
+            "removed_entities": delta_info.get("removed_entities", []),
+            "overlap_score_diffs": score_diffs_67,
+        },
+        "passive_deep_reader_verification_002": passive_002,
+        "documented_limitation_and_claude_proposals": {
+            "documented_limitation_code": "R-DISTRESS-SNAPSHOT-CUTOFF-ASSUMED",
+            "limitation_explanation": (
+                "src/deep/fast_reader.py (_distress_ref, lines 841-849) remains unmodified per WP-H8D "
+                "prohibition and emits R-DISTRESS-SNAPSHOT-CUTOFF-ASSUMED because it only inspects top-level "
+                "fast_input columns and does not yet read distress_snapshot_provenance from precomputed_meta_json "
+                "or run_manifest.json / screen_and_score_execution_manifest.json."
+            ),
+            "claude_fast_run_registry_proposal": {
+                "target_file": "config/deep/fast_run_registry.json",
+                "target_file_sha256_untouched": passive_002["fast_run_registry_sha256"],
+                "recommended_action": "Register SCREEN_AND_SCORE_CANONICAL_20261008_H8_002 as the active CANONICAL entry; keep SCREEN_AND_SCORE_CANONICAL_20261008_H8_001 unregistered/superseded.",
+                "runs_entry_to_insert": SUCCESSOR_CANONICAL_RUN_REGISTRY_SNIPPET,
+            },
+            "claude_fast_reader_contract_proposal": {
+                "target_file": "src/deep/fast_reader.py",
+                "target_function": "_distress_ref",
+                "contract_specification": (
+                    "Parse distress_snapshot_provenance from row['precomputed_meta_json'] (falling back to "
+                    "view.run_manifest.get('distress_snapshot_provenance') / execution manifest); verify "
+                    "effective_cutoff <= view.data_cutoff.isoformat(), post_cutoff_signals_remaining_count == 0, "
+                    "and snapshot_raw_file_sha256 == row['distress_snapshot_sha256']; set "
+                    "DistressRef.snapshot_cutoff = date.fromisoformat(effective_cutoff); emit "
+                    "R-DISTRESS-SNAPSHOT-CUTOFF-ASSUMED only when explicit distress_snapshot_provenance.effective_cutoff is absent."
+                ),
+            },
+        },
+        "governance_guards": {
+            "routing_status": "DISABLED",
+            "new_canonical_scoring_run": "NOT_AUTHORIZED",
+            "deep_company_execution": "BLOCKED",
+            "H9": "NOT_AUTHORIZED",
+            "global_fast_audit": "DEFERRED_UNTIL_AFTER_H9",
+        },
+    }
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify passive src.deep.fast_reader compatibility for WP-H8C")
+    parser = argparse.ArgumentParser(description="Verify passive src.deep.fast_reader compatibility for WP-H8C/H8D")
+    parser.add_argument(
+        "--run-id",
+        type=str,
+        default=TARGET_RUN_ID,
+        help=f"Target run ID under data/runs/ (default: {TARGET_RUN_ID}; successor: {SUCCESSOR_RUN_ID})",
+    )
     parser.add_argument(
         "--write-reconciliation",
         action="store_true",
         help="Write governance/h8_canonical_execution_and_deep_handoff_reconciliation.json",
     )
+    parser.add_argument(
+        "--write-addendum",
+        action="store_true",
+        help="Write governance/h8_closure_addendum_and_run_succession_reconciliation.json",
+    )
     args = parser.parse_args()
 
-    payload = build_h8_reconciliation_payload(FEDERALES_DIR)
     if args.write_reconciliation:
+        payload = build_h8_reconciliation_payload(FEDERALES_DIR)
         out_path = FEDERALES_DIR / "governance" / "h8_canonical_execution_and_deep_handoff_reconciliation.json"
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2)
             f.write("\n")
-    print(json.dumps(payload["passive_deep_reader_verification"], indent=2))
+        print(json.dumps(payload["passive_deep_reader_verification"], indent=2))
+        return 0
+
+    if args.write_addendum:
+        addendum = build_h8_closure_addendum_payload(FEDERALES_DIR)
+        out_path = FEDERALES_DIR / "governance" / "h8_closure_addendum_and_run_succession_reconciliation.json"
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(addendum, f, indent=2)
+            f.write("\n")
+        print(json.dumps(addendum["passive_deep_reader_verification_002"], indent=2))
+        return 0
+
+    proof = verify_passive_deep_reader_handoff(FEDERALES_DIR, run_id=args.run_id)
+    print(json.dumps(proof, indent=2))
     return 0
 
 

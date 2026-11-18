@@ -334,6 +334,126 @@ class RunDirectoryManager:
         return None
 
     @classmethod
+    def build_distress_snapshot_provenance(
+        cls,
+        distress_snapshot_path: str,
+        data_cutoff: str = "",
+        federales_dir: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Builds deterministic cutoff provenance metadata for a distress evidence snapshot."""
+        from pathlib import Path
+        from src.engine.runtime_manifest_builder import compute_canonical_json_sha256
+
+        base_dir = os.path.abspath(
+            federales_dir or os.path.join(os.path.dirname(__file__), "..", "..")
+        )
+        abs_snap = os.path.abspath(distress_snapshot_path)
+        try:
+            rel_snap = Path(abs_snap).resolve().relative_to(Path(base_dir).resolve()).as_posix()
+        except Exception:
+            rel_snap = abs_snap.replace("\\", "/")
+
+        if not os.path.isfile(abs_snap):
+            return {
+                "snapshot_path": rel_snap,
+                "snapshot_exists": False,
+                "snapshot_raw_file_sha256": None,
+                "snapshot_canonical_sha256": None,
+                "effective_cutoff": str(data_cutoff)[:10] if data_cutoff else None,
+                "cutoff_derivation_mode": "SNAPSHOT_MISSING",
+                "max_evidence_date_included": None,
+                "artifact_authority": "MISSING",
+                "governance_mandate": None,
+                "parent_snapshot_path": None,
+                "parent_snapshot_raw_sha256": None,
+                "post_cutoff_signals_excluded_count": None,
+                "post_cutoff_signals_remaining_count": None,
+                "entities_count": 0,
+                "signals_count": 0,
+            }
+
+        with open(abs_snap, "rb") as f:
+            raw_sha = hashlib.sha256(f.read()).hexdigest()
+        canon_sha = compute_canonical_json_sha256(Path(abs_snap))
+
+        with open(abs_snap, "r", encoding="utf-8") as f:
+            snap_data = json.load(f)
+
+        entities = snap_data.get("entities", {})
+        signal_dates: List[str] = []
+        for ent in entities.values():
+            if not isinstance(ent, dict):
+                continue
+            for sig in ent.get("signals", []) or []:
+                if isinstance(sig, dict):
+                    dt = str(sig.get("filed_at") or sig.get("filing_date") or sig.get("date") or "")[:10]
+                    if dt:
+                        signal_dates.append(dt)
+
+        explicit_dc = str(snap_data.get("data_cutoff") or "")[:10]
+        explicit_max = str(snap_data.get("max_signal_filed_at_observed") or "")[:10]
+        observed_max = max(signal_dates) if signal_dates else ""
+        max_evidence_date = explicit_max or observed_max or None
+        effective_cutoff = explicit_dc or max_evidence_date or (str(data_cutoff)[:10] if data_cutoff else "")
+
+        if explicit_dc and explicit_max:
+            derivation_mode = "EXPLICIT_SNAPSHOT_DATA_CUTOFF_AND_MAX_SIGNAL_FILED_AT"
+        elif explicit_dc:
+            derivation_mode = "EXPLICIT_SNAPSHOT_DATA_CUTOFF"
+        else:
+            derivation_mode = "MAX_SIGNAL_FILED_AT_OBSERVED"
+
+        bname = os.path.basename(abs_snap)
+        is_sealed_cutoff = bool(explicit_dc and bname == f"distress_evidence_snapshot_{explicit_dc}.json")
+        if is_sealed_cutoff:
+            authority = "SEALED_CUTOFF_SNAPSHOT"
+        elif "v2" in bname:
+            authority = "BASELINE_V2_SNAPSHOT"
+        else:
+            authority = "SNAPSHOT_ARTIFACT"
+
+        remaining_post = sum(1 for dt in signal_dates if effective_cutoff and dt > effective_cutoff)
+
+        parent_rel: Optional[str] = None
+        parent_raw_sha: Optional[str] = None
+        excluded_post: Optional[int] = None
+        default_v2 = os.path.join(base_dir, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
+        if is_sealed_cutoff and os.path.isfile(default_v2) and os.path.abspath(default_v2) != abs_snap:
+            parent_rel = "data/sec_edgar/distress_evidence_snapshot_v2.json"
+            with open(default_v2, "rb") as pf:
+                parent_raw_sha = hashlib.sha256(pf.read()).hexdigest()
+            with open(default_v2, "r", encoding="utf-8") as pf:
+                p_data = json.load(pf)
+            p_excluded = 0
+            for p_ent in p_data.get("entities", {}).values():
+                if not isinstance(p_ent, dict):
+                    continue
+                for p_sig in p_ent.get("signals", []) or []:
+                    if isinstance(p_sig, dict):
+                        p_dt = str(p_sig.get("filed_at") or p_sig.get("filing_date") or p_sig.get("date") or "")[:10]
+                        if effective_cutoff and p_dt > effective_cutoff:
+                            p_excluded += 1
+            excluded_post = p_excluded
+
+        return {
+            "snapshot_path": rel_snap,
+            "snapshot_raw_file_sha256": raw_sha,
+            "snapshot_canonical_sha256": canon_sha,
+            "snapshot_declared_sha256": snap_data.get("snapshot_sha256"),
+            "effective_cutoff": effective_cutoff,
+            "cutoff_derivation_mode": derivation_mode,
+            "max_evidence_date_included": max_evidence_date,
+            "artifact_authority": authority,
+            "governance_mandate": snap_data.get("governance_mandate"),
+            "parent_snapshot_path": parent_rel,
+            "parent_snapshot_raw_sha256": parent_raw_sha,
+            "post_cutoff_signals_excluded_count": excluded_post,
+            "post_cutoff_signals_remaining_count": remaining_post,
+            "entities_count": len(entities),
+            "signals_count": len(signal_dates),
+        }
+
+    @classmethod
     def build_run_manifest(
         cls,
         run_id: str,
@@ -353,6 +473,7 @@ class RunDirectoryManager:
         known_methodological_limitations: Optional[Any] = None,
         extra_metadata: Optional[Dict[str, Any]] = None,
         execution_classification: Optional[Dict[str, Any]] = None,
+        distress_snapshot_provenance: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Builds canonical run_manifest.json dictionary."""
         from src.engine.runtime_manifest_builder import (
@@ -409,6 +530,8 @@ class RunDirectoryManager:
 
         if execution_classification is not None:
             manifest["execution_classification"] = execution_classification
+        if distress_snapshot_provenance is not None:
+            manifest["distress_snapshot_provenance"] = distress_snapshot_provenance
         if known_methodological_limitations is not None:
             manifest["known_methodological_limitations"] = known_methodological_limitations
         if extra_metadata:
@@ -437,6 +560,7 @@ class RunDirectoryManager:
         execution_classification: Optional[Dict[str, Any]] = None,
         known_methodological_limitations: Optional[Any] = None,
         extra_metadata: Optional[Dict[str, Any]] = None,
+        distress_snapshot_provenance: Optional[Dict[str, Any]] = None,
         allow_overwrite: bool = False,
         dry_run: bool = False,
     ) -> Dict[str, Any]:
@@ -498,6 +622,7 @@ class RunDirectoryManager:
             known_methodological_limitations=known_methodological_limitations,
             extra_metadata=extra_metadata,
             execution_classification=execution_classification,
+            distress_snapshot_provenance=distress_snapshot_provenance,
         )
 
         run_manifest_file = os.path.join(staging_dir, "run_manifest.json")

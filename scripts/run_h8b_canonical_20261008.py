@@ -34,22 +34,31 @@ logger = logging.getLogger("run_h8b_canonical_20261008")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 TARGET_RUN_ID = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+SUCCESSOR_RUN_ID = "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002"
 TARGET_CUTOFF = "2026-10-08"
 EXPECTED_POLICY_HASH = "1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5"
 
-REQUIRED_RUN_FILES = (
-    "candidates_stage1.parquet",
-    "candidates_enriched.parquet",
-    "fast_input.parquet",
-    "company_scores.json",
-    "company_scores.parquet",
-    "screen_and_score_population_reconciliation.json",
-    "screen_and_score_execution_manifest.json",
-    "screen_and_score_validation_report.json",
-    "run_manifest.json",
-    f"reports/FAST_RUN_SUMMARY_{TARGET_RUN_ID}.md",
-    f"reports/FAST_REPORT_GENERATION_MANIFEST_{TARGET_RUN_ID}.json",
-)
+
+def required_run_files_for(run_id: str) -> tuple[str, ...]:
+    base = [
+        "candidates_stage1.parquet",
+        "candidates_enriched.parquet",
+        "fast_input.parquet",
+        "company_scores.json",
+        "company_scores.parquet",
+        "screen_and_score_population_reconciliation.json",
+        "screen_and_score_execution_manifest.json",
+        "screen_and_score_validation_report.json",
+        "run_manifest.json",
+        f"reports/FAST_RUN_SUMMARY_{run_id}.md",
+        f"reports/FAST_REPORT_GENERATION_MANIFEST_{run_id}.json",
+    ]
+    if run_id != TARGET_RUN_ID:
+        base.append("reports/run_summary.md")
+    return tuple(base)
+
+
+REQUIRED_RUN_FILES = required_run_files_for(TARGET_RUN_ID)
 
 
 def _sha256_file(path: Path) -> str:
@@ -60,9 +69,11 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def verify_canonical_run_dir(run_dir: Path) -> Dict[str, Any]:
+def verify_canonical_run_dir(run_dir: Path, expected_run_id: str | None = None) -> Dict[str, Any]:
     """Verifies completeness, hash parity, 6-bucket conservation, and reporting of the run directory."""
-    missing = [rel for rel in REQUIRED_RUN_FILES if not (run_dir / rel).is_file()]
+    expected_id = expected_run_id or run_dir.name
+    req_files = required_run_files_for(expected_id)
+    missing = [rel for rel in req_files if not (run_dir / rel).is_file()]
     if missing:
         raise FileNotFoundError(f"Missing required run artifacts in {run_dir}: {missing}")
 
@@ -71,12 +82,12 @@ def verify_canonical_run_dir(run_dir: Path) -> Dict[str, Any]:
     reconciliation = json.loads((run_dir / "screen_and_score_population_reconciliation.json").read_text(encoding="utf-8"))
     company_scores = json.loads((run_dir / "company_scores.json").read_text(encoding="utf-8"))
     report_manifest = json.loads(
-        (run_dir / "reports" / f"FAST_REPORT_GENERATION_MANIFEST_{TARGET_RUN_ID}.json").read_text(encoding="utf-8")
+        (run_dir / "reports" / f"FAST_REPORT_GENERATION_MANIFEST_{expected_id}.json").read_text(encoding="utf-8")
     )
 
     # Check manifest declarations
-    if run_manifest.get("run_id") != TARGET_RUN_ID:
-        raise ValueError(f"run_id mismatch: {run_manifest.get('run_id')}")
+    if run_manifest.get("run_id") != expected_id:
+        raise ValueError(f"run_id mismatch: {run_manifest.get('run_id')} != {expected_id}")
     if run_manifest.get("run_class") != "CANONICAL":
         raise ValueError(f"run_class mismatch: {run_manifest.get('run_class')}")
     if str(run_manifest.get("data_cutoff", ""))[:10] != TARGET_CUTOFF:
@@ -148,7 +159,7 @@ def verify_canonical_run_dir(run_dir: Path) -> Dict[str, Any]:
             raise FileNotFoundError(f"Missing entity markdown report: {rep_file}")
 
     return {
-        "run_id": TARGET_RUN_ID,
+        "run_id": expected_id,
         "data_cutoff": TARGET_CUTOFF,
         "selected_count": selected_count,
         "counts": counts,
@@ -172,9 +183,9 @@ def _snapshot_protected_state(federales_root: Path) -> Dict[str, Any]:
     return {"existing_runs": existing_runs, "outputs_candidates_mid_large_sha256": outputs_sha}
 
 
-def execute_canonical_h8b_run() -> int:
+def execute_canonical_h8b_run(run_id: str = TARGET_RUN_ID) -> int:
     federales_root = Path(FEDERALES_DIR)
-    target_run_dir = federales_root / "data" / "runs" / TARGET_RUN_ID
+    target_run_dir = federales_root / "data" / "runs" / run_id
 
     if target_run_dir.exists():
         logger.error(
@@ -210,7 +221,7 @@ def execute_canonical_h8b_run() -> int:
                     logger.error(f"Missing isolated Stage 1 output: {req_p}")
                     return 1
 
-            isolated_run_dir = Path(run_parent) / TARGET_RUN_ID
+            isolated_run_dir = Path(run_parent) / run_id
             logger.info("Step 2/4: Executing FAST 2.1.1 CANONICAL scoring in isolated staging...")
             rc = run_company_score_from_parquet(
                 parquet_path=str(parquet_enriched),
@@ -245,9 +256,14 @@ def execute_canonical_h8b_run() -> int:
             if render_res.get("status") != "SUCCESS":
                 logger.error(f"Markdown rendering failed: {render_res}")
                 return 1
+            if run_id != TARGET_RUN_ID:
+                fast_sum_p = isolated_run_dir / "reports" / f"FAST_RUN_SUMMARY_{run_id}.md"
+                alias_sum_p = isolated_run_dir / "reports" / "run_summary.md"
+                if fast_sum_p.is_file():
+                    shutil.copy2(fast_sum_p, alias_sum_p)
 
             logger.info("Step 4/4: Verifying isolated run completeness and promoting atomically...")
-            verify_canonical_run_dir(isolated_run_dir)
+            verify_canonical_run_dir(isolated_run_dir, expected_run_id=run_id)
             if target_run_dir.exists():
                 logger.error(f"Destination {target_run_dir} appeared unexpectedly before promotion.")
                 return 1
@@ -263,13 +279,19 @@ def execute_canonical_h8b_run() -> int:
             logger.error(f"INVARIANT_VIOLATION: Historical run {run_name} was modified!")
             return 1
 
-    summary = verify_canonical_run_dir(target_run_dir)
-    logger.info(f"CANONICAL H8B RUN COMPLETED AND VERIFIED: {json.dumps(summary)}")
+    summary = verify_canonical_run_dir(target_run_dir, expected_run_id=run_id)
+    logger.info(f"CANONICAL H8 RUN COMPLETED AND VERIFIED: {json.dumps(summary)}")
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="WP-H8B Full Offline Canonical Execution (2026-10-08)")
+    parser = argparse.ArgumentParser(description="WP-H8B/H8D Full Offline Canonical Execution (2026-10-08)")
+    parser.add_argument(
+        "--run-id",
+        type=str,
+        default=TARGET_RUN_ID,
+        help=f"Target canonical run ID (default: {TARGET_RUN_ID}; successor: {SUCCESSOR_RUN_ID})",
+    )
     parser.add_argument(
         "--verify-existing",
         action="store_true",
@@ -277,12 +299,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    target_run_dir = Path(FEDERALES_DIR) / "data" / "runs" / TARGET_RUN_ID
+    target_run_dir = Path(FEDERALES_DIR) / "data" / "runs" / args.run_id
     if args.verify_existing:
-        summary = verify_canonical_run_dir(target_run_dir)
+        summary = verify_canonical_run_dir(target_run_dir, expected_run_id=args.run_id)
         print(json.dumps(summary, indent=2))
         return 0
-    return execute_canonical_h8b_run()
+    return execute_canonical_h8b_run(run_id=args.run_id)
 
 
 if __name__ == "__main__":

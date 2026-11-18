@@ -50,6 +50,13 @@ def test_d04_zero_overrides_ast_and_runtime_bundles() -> None:
         "src/stage1/candidate_loader.py",
         "src/stage1/accounting_integrity_extractor.py",
         "src/stage1/distress_extractor.py",
+        "src/stage1/foreign_issuer_support.py",
+        "src/stage1/metrics.py",
+        "src/stage1/multiclass_capitalization.py",
+        "src/stage1/filter_engine.py",
+        "src/stage1/enrichment.py",
+        "src/stage1/run_directory_manager.py",
+        "src/engine/scoring/preliminary_parquet_adapter.py",
     ):
         assert scan_python_ast_invariants(src_rel) == [], f"AST invariant violation in {src_rel}"
 
@@ -167,14 +174,14 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
 
     delta = funnel["stage1_2026_10_08_delta_vs_67"]
     assert delta["historical_survivors_count"] == 67
-    assert delta["offline_2026_10_08_survivors_count"] == 76
-    assert delta["intersection_count"] == 65
+    assert delta["offline_2026_10_08_survivors_count"] == 77
+    assert delta["intersection_count"] == 66
     assert delta["added_count"] == 11
-    assert delta["removed_count"] == 2
-    assert delta["all_76_covered_in_doc_snapshot"] is True
-    assert delta["all_76_covered_in_distress_snapshot"] is True
+    assert delta["removed_count"] == 1
+    assert delta["all_77_covered_in_doc_snapshot"] is True
+    assert delta["all_77_covered_in_distress_snapshot"] is True
     assert delta["delta_reconciled"] is True
-    assert {r["canonical_ticker"] for r in delta["removed_entities"]} == {"HEI-A", "MPWR"}
+    assert {r["canonical_ticker"] for r in delta["removed_entities"]} == {"HEI-A"}
 
     surv = funnel["stage1_persisted_survivors"]
     assert surv["outputs_candidates_mid_large_rows"] == 67
@@ -227,9 +234,10 @@ def test_on_disk_funnel_and_67_survivor_terminal_reconciliation() -> None:
 
 
 def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
-    """WP-H8A2 gate passes at 2026-10-08 both in pre-execution persisted JSON and post-H8B live state."""
+    """WP-H8D gate passes at 2026-10-08 both in pre-execution persisted JSON and post-002 live state."""
     live = evaluate_h8_pre_execution_gate(
         REPO_ROOT,
+        target_run_id="SCREEN_AND_SCORE_CANONICAL_20261008_H8_002",
         expected_absent_ciks=["0000908937"],
     )
 
@@ -240,7 +248,7 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
     assert persisted["target_run_exists_on_disk"] is False
     assert persisted["stopping_conditions"]["target_run_does_not_exist"] is True
 
-    canonical_run_dir = REPO_ROOT / "data" / "runs" / "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+    canonical_run_dir = REPO_ROOT / "data" / "runs" / "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002"
     if canonical_run_dir.exists():
         assert live["target_run_exists_on_disk"] is True
         assert live["target_run_already_finalized_under_h8b"] is True
@@ -249,9 +257,9 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
         assert live["stopping_conditions"]["target_run_does_not_exist"] is True
 
     for report in (live, persisted):
-        assert report["work_package_id"] == "WP-H8A2"
-        assert report["mandate"] == "DEC-20261115-049"
-        assert report["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+        assert report["work_package_id"] == "WP-H8D"
+        assert report["mandate"] == "DEC-20261118-050"
+        assert report["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002"
         assert report["target_cutoff"] == "2026-10-08"
         assert report["gate_passed"] is True
         assert report["wp_h8b_authorized_to_open"] is True
@@ -288,7 +296,7 @@ def test_h8a_fail_closed_gate_and_persisted_artifact_parity() -> None:
         assert sealed["documentary_max_filing_date"] <= "2026-10-08"
         assert sealed["distress_entities_count"] == 202
         assert sealed["distress_max_signal_filed_at"] <= "2026-10-08"
-        assert sealed["all_stage1_76_survivors_covered"] is True
+        assert sealed["all_stage1_77_survivors_covered"] is True
         assert sealed["valid"] is True
 
 
@@ -316,7 +324,7 @@ def test_h8a2_cutoff_isolation_and_extractor_wiring() -> None:
 
 
 def test_director_decisions_and_current_state_h8a_governance() -> None:
-    """Governance JSONL has zero blank lines, ends on DEC-20261115-049, and current_state matches."""
+    """Governance JSONL has zero blank lines, ends on DEC-20261118-050, and current_state matches."""
     jsonl_lines = (REPO_ROOT / "governance" / "director_decisions.jsonl").read_text(encoding="utf-8").splitlines()
     assert jsonl_lines, "director_decisions.jsonl must not be empty"
     parsed = []
@@ -324,21 +332,24 @@ def test_director_decisions_and_current_state_h8a_governance() -> None:
         assert line.strip(), f"Blank line found at line {idx} in director_decisions.jsonl"
         parsed.append(json.loads(line))
 
+    prev = parsed[-2]
+    assert prev["decision_id"] == "DEC-20261115-049"
     latest = parsed[-1]
-    assert latest["decision_id"] == "DEC-20261115-049"
+    assert latest["decision_id"] == "DEC-20261118-050"
     assert latest["status"] == "ACTIVE"
-    assert latest["supersedes"] == "DEC-20261114-048"
-    assert latest["project_phase"] == "H8_PRE_EXECUTION_GATE_WP_H8A2"
+    assert latest["supersedes"] == "DEC-20261115-049"
+    assert latest["project_phase"] == "H8_CORRECTIVE_CLOSURE_AND_CANONICAL_RUN_002"
 
     cs = json.loads((REPO_ROOT / "governance" / "current_state.json").read_text(encoding="utf-8"))
     coord = cs["consolidation_and_deep_coordination"]
-    assert coord["mandate"] == "DEC-20261115-049"
+    assert coord["mandate"] == "DEC-20261118-050"
     assert coord["active_phase"] == "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION"
     assert coord["H7"] == "ACCEPTED_AND_CLOSED"
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "ACCEPTED_AND_CLOSED"
     assert coord["H8"] in {
         "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
         "WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+        "WP_H8D_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
     }
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H8"] in {
         "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
@@ -350,4 +361,4 @@ def test_director_decisions_and_current_state_h8a_governance() -> None:
     )
     assert coord["wp_h8a_pre_execution_gate"]["gate_passed"] is True
     assert coord["wp_h8a_pre_execution_gate"]["wp_h8b_authorized_to_open"] is True
-    assert coord["wp_h8a_pre_execution_gate"]["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001"
+    assert coord["wp_h8a_pre_execution_gate"]["target_run_id"] == "SCREEN_AND_SCORE_CANONICAL_20261008_H8_002"

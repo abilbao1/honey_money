@@ -1124,6 +1124,11 @@ def run_company_score_from_parquet(
         if (cutoff_doc_path and os.path.exists(cutoff_doc_path))
         else os.path.join(FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json")
     )
+    distress_snapshot_provenance = RunDirectoryManager.build_distress_snapshot_provenance(
+        resolved_distress_snap_path,
+        data_cutoff=data_cutoff,
+        federales_dir=FEDERALES_DIR,
+    )
 
     manifest_artifact = {
         "artifact_id": "screen_and_score_execution_manifest",
@@ -1135,6 +1140,7 @@ def run_company_score_from_parquet(
         "strategy_id": strategy_id,
         "primary_weight_set": primary_weight_set,
         "execution_classification": execution_classification,
+        "distress_snapshot_provenance": distress_snapshot_provenance,
         "runtime_bundle_hash": runtime_hash,
         "runtime_bundle_hash_role": runtime_bundle_hash_role,
         "runtime_provenance": runtime_prov,
@@ -1280,6 +1286,7 @@ def run_company_score_from_parquet(
         max_effective_input_date=max_effective_input_date,
         runtime_provenance=runtime_prov,
         execution_classification=execution_classification,
+        distress_snapshot_provenance=distress_snapshot_provenance,
         known_methodological_limitations=known_limitations,
         extra_metadata={
             "market_snapshot_effective_cutoff": effective_market_cutoff,

@@ -90,8 +90,14 @@ def test_h8c_reconciliation_artifact_and_entity_deltas() -> None:
     assert persisted["commit_lineage"]["wp_h8b_commit"] == "c7befd09809bb7aee80a5bda3b4003879c169a85"
 
     rt_live = RuntimeManifestBuilder(REPO_ROOT).build_full_runtime_manifest()
+    h7_recon = json.loads(
+        (REPO_ROOT / "governance" / "h7_runtime_metadata_and_immutability_reconciliation.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    pre_h8d_bundles = h7_recon["pre_h8d_closure_runtime_bundles"]
     for key in ("stage1_runtime_hash", "fast_runtime_hash", "reporter_runtime_hash", "data_fast_release_hash"):
-        assert persisted["runtime_bundle_hashes"][key] == rt_live[key]
+        assert persisted["runtime_bundle_hashes"][key] == pre_h8d_bundles[key]
         assert live["runtime_bundle_hashes"][key] == rt_live[key]
 
     funnel = persisted["end_to_end_funnel_2026_10_08"]
@@ -144,10 +150,10 @@ def test_h8c_current_state_governance_and_ast_guards() -> None:
     cs = json.loads((REPO_ROOT / "governance" / "current_state.json").read_text(encoding="utf-8"))
     coord = cs["consolidation_and_deep_coordination"]
 
-    assert coord["mandate"] == "DEC-20261115-049"
+    assert coord["mandate"] == "DEC-20261118-050"
     assert coord["active_phase"] == "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION"
     assert coord["H7"] == "ACCEPTED_AND_CLOSED"
-    assert coord["H8"] == "WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
+    assert coord["H8"] == "WP_H8D_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
     assert coord["H9"] == "NOT_AUTHORIZED"
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "ACCEPTED_AND_CLOSED"
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H8"] == "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
@@ -157,6 +163,10 @@ def test_h8c_current_state_governance_and_ast_guards() -> None:
     assert (
         coord["canonical_artifacts"]["h8_canonical_execution_and_deep_handoff_reconciliation"]
         == "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json"
+    )
+    assert (
+        coord["canonical_artifacts"]["h8_closure_addendum_and_run_succession_reconciliation"]
+        == "governance/h8_closure_addendum_and_run_succession_reconciliation.json"
     )
     handoff = coord["wp_h8c_deep_handoff"]
     assert handoff["passive_reader_verified"] is True

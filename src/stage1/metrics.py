@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 from src.stage1.models import MetricsTTM, EvaluationStatus, GateStatus, ConfidenceLevel
 from src.stage1.foreign_issuer_support import (
     resolve_homogeneous_standard_and_currency,
+    resolve_canonical_monetary_unit,
+    filter_concept_to_canonical_unit,
     derive_foreign_interim_and_ttm_series,
     is_monetary_currency_unit,
 )
@@ -248,39 +250,12 @@ def resolve_ttm_and_annual_flow(
         q_facts = [f for f in q_facts if not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)]
         a_facts = [f for f in a_facts if not (f.get("filed") and str(f.get("filed"))[:10] > norm_cutoff)]
 
-    # Filter to homogeneous standard & currency if multiple units/taxonomies exist
-    all_flow_facts = a_facts + q_facts
-    all_units = {str(f.get("unit") or "").upper().strip() for f in all_flow_facts if f.get("unit")}
-    all_taxonomies = {str(f.get("taxonomy") or "US_GAAP").upper().strip() for f in all_flow_facts}
-    prim_curr = None
-    prim_std = None
-
-    has_foreign_form_or_tax = any(
-        str(f.get("form") or "").upper() in ("20-F", "20-F/A", "40-F", "40-F/A", "6-K", "6-K/A")
-        or str(f.get("taxonomy") or "").upper() == "IFRS"
-        for f in all_flow_facts
-    )
-    if (len(all_units) > 1 or len(all_taxonomies) > 1) and has_foreign_form_or_tax:
-        homo_res = resolve_homogeneous_standard_and_currency(all_flow_facts, data_cutoff=data_cutoff)
-        if not homo_res.get("currency_break"):
-            prim_curr = homo_res["primary_currency"]
-            prim_std = homo_res["primary_standard"]
-
-            def _is_matching_homo(f):
-                tax = str(f.get("taxonomy") or "US_GAAP").upper().strip()
-                if tax != prim_std:
-                    return False
-                unit = str(f.get("unit") or "").upper().strip()
-                if is_monetary_currency_unit(unit) and unit != prim_curr:
-                    return False
-                return True
-
-            h_a = [f for f in a_facts if _is_matching_homo(f)]
-            h_q = [f for f in q_facts if _is_matching_homo(f)]
-            if h_a:
-                a_facts = h_a
-            if h_q:
-                q_facts = h_q
+    # Filter to canonical monetary standard & currency (generalized for domestic & FPI)
+    unit_res = filter_concept_to_canonical_unit(q_facts, a_facts, data_cutoff=data_cutoff)
+    prim_curr = unit_res.get("primary_currency")
+    prim_std = unit_res.get("primary_standard")
+    q_facts = unit_res["filtered_quarterly"]
+    a_facts = unit_res["filtered_annual"]
 
     # 2. Unit conflict check
     annual_units = {str(f.get("unit")).upper() for f in a_facts if f.get("unit")}
@@ -526,17 +501,39 @@ def calculate_edgar_metrics(
         if c_name in annual:
             normalize_share_facts(annual[c_name], split_events, share_basis='POINT_IN_TIME_OUTSTANDING', data_cutoff=data_cutoff or "")
 
-    def get_q(concept): return quarterly.get(concept, [])
-    def get_a(concept): return annual.get(concept, [])
+    unit_cache: Dict[str, Tuple[List[dict], List[dict], bool]] = {}
+
+    def _get_filtered_pair(concept: str) -> Tuple[List[dict], List[dict], bool]:
+        if concept in unit_cache:
+            return unit_cache[concept]
+        raw_q = quarterly.get(concept, [])
+        raw_a = annual.get(concept, [])
+        if concept.startswith("shares_") or concept == "stock_split_ratio":
+            res_pair = (raw_q, raw_a, False)
+        elif raw_q or raw_a:
+            fc = filter_concept_to_canonical_unit(raw_q, raw_a, data_cutoff=data_cutoff)
+            res_pair = (fc["filtered_quarterly"], fc["filtered_annual"], bool(fc["unit_conflict"]))
+        else:
+            res_pair = (raw_q, raw_a, False)
+        unit_cache[concept] = res_pair
+        return res_pair
+
+    def get_q(concept):
+        fq, _, conflict = _get_filtered_pair(concept)
+        return [] if conflict else fq
+
+    def get_a(concept):
+        _, fa, conflict = _get_filtered_pair(concept)
+        return [] if conflict else fa
     
     m = MetricsTTM(ticker=ticker)
 
     # Determine reporting currency and accounting standard
     all_facts_pool = get_a('revenue') + get_q('revenue') + get_a('operating_income') + get_q('operating_income')
     if all_facts_pool:
-        homo_curr_res = resolve_homogeneous_standard_and_currency(all_facts_pool, data_cutoff=data_cutoff or "")
-        m.reporting_currency = homo_curr_res["primary_currency"]
-        m.accounting_standard = homo_curr_res["primary_standard"]
+        canon_curr_res = resolve_canonical_monetary_unit(all_facts_pool, data_cutoff=data_cutoff or "")
+        m.reporting_currency = canon_curr_res.get("primary_currency") or resolve_homogeneous_standard_and_currency(all_facts_pool, data_cutoff=data_cutoff or "")["primary_currency"]
+        m.accounting_standard = canon_curr_res.get("primary_standard") or resolve_homogeneous_standard_and_currency(all_facts_pool, data_cutoff=data_cutoff or "")["primary_standard"]
     else:
         m.reporting_currency = "USD"
         m.accounting_standard = "US_GAAP"
@@ -546,14 +543,14 @@ def calculate_edgar_metrics(
         if "CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED" not in m.calculation_warnings:
             m.calculation_warnings.append("CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED")
 
-    # Resolve flow metrics (TTM and latest annual)
-    rev_res = resolve_ttm_and_annual_flow(get_q('revenue'), get_a('revenue'), data_cutoff=data_cutoff)
+    # Resolve flow metrics (TTM and latest annual) using raw facts so UNIT_CONFLICT is detected when unresolved
+    rev_res = resolve_ttm_and_annual_flow(quarterly.get('revenue', []), annual.get('revenue', []), data_cutoff=data_cutoff)
     m.revenue_ttm = rev_res["ttm_value"]
     m.revenue_ttm_status = rev_res["ttm_status"]
     m.revenue_latest_annual = rev_res["latest_annual_value"]
     m.revenue_latest_annual_status = rev_res["latest_annual_status"]
 
-    op_res = resolve_ttm_and_annual_flow(get_q('operating_income'), get_a('operating_income'), data_cutoff=data_cutoff)
+    op_res = resolve_ttm_and_annual_flow(quarterly.get('operating_income', []), annual.get('operating_income', []), data_cutoff=data_cutoff)
     m.operating_income_ttm = op_res["ttm_value"]
     m.operating_income_ttm_status = op_res["ttm_status"]
     m.operating_income_latest_annual = op_res["latest_annual_value"]
@@ -922,7 +919,8 @@ def calculate_edgar_metrics(
     else:
         m.gross_profit_cagr_3y = None
 
-    obs, stability = calculate_historical_annual_roic(annual)
+    filtered_annual_for_roic = {k: get_a(k) for k in annual}
+    obs, stability = calculate_historical_annual_roic(filtered_annual_for_roic)
     m.roic_historical_observations = obs
     m.roic_historical_stability = stability
 
