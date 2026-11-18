@@ -1,0 +1,26 @@
+{
+  "receipt_version": "1.0.0",
+  "work_package_id": "WP-H8C",
+  "hito_id": "H8",
+  "attempt": 1,
+  "contract_path": "governance/contracts/WP-H8C.contract.json",
+  "contract_sha256": "7f7f02900a55499c1828d6bf694e5698df4c1cfdf3b74795a8d5986100bb5618",
+  "baseline_commit_sha": "c7befd09809bb7aee80a5bda3b4003879c169a85",
+  "head_commit_sha": "c7befd09809bb7aee80a5bda3b4003879c169a85",
+  "head_matches_baseline": true,
+  "modified_files": {
+    "governance/current_state.json": "cfd316fde0f72469b663a9f53e82e403112bebb8b4238dad37c7a98b432e8602",
+    "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py": "66464a1c0f6f5bf3acd9c3c575f31080eeca6e4cc60ac9bbe0136f8a985ea3d3"
+  },
+  "created_files": {
+    "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json": "14c3eabe98320ce1555a080c47fa0bd1535b914f007ce5a747a41d4176de3dc9",
+    "scripts/verify_h8c_deep_reader_handoff.py": "be96ae8a44416a3a2f234bca207ed86989ebdca54c9e5cc429c0935abd854627",
+    "tests/unit/test_h8c_deep_reader_compatibility_and_h8_closure.py": "a4ca2f93133b7f4dd4b8d8dfb35871d806be901c99af45638f73b65f541907f9"
+  },
+  "deleted_files": [],
+  "pytest_command": "C:\\Users\\angel\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe -m pytest tests/unit/test_h8c_deep_reader_compatibility_and_h8_closure.py tests/unit/test_h8b_canonical_execution_20261008.py tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py tests/unit/test_h7c_semantic_reproducibility_and_historical_immutability.py tests/deep/test_fast_reader.py -q",
+  "pytest_exit_code": 0,
+  "pytest_output_tail": "........................................................................ [ 70%]\n..............................                                           [100%]\n102 passed in 156.48s (0:02:36)",
+  "generated_at_utc": "2026-11-18T20:18:14.935968+00:00",
+  "receipt_sha256": "c6acfa81f3a8dd9fdbcbb487e2dc57e91f6365ba9498ecfd00a545dc5277576c"
+}

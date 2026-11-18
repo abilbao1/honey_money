@@ -336,11 +336,14 @@ def test_director_decisions_and_current_state_h8a_governance() -> None:
     assert coord["active_phase"] == "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION"
     assert coord["H7"] == "ACCEPTED_AND_CLOSED"
     assert coord["master_plan_h0_h8"]["phase_statuses"]["H7"] == "ACCEPTED_AND_CLOSED"
-    assert coord["H8"] == "WP_H8B_CANONICAL_EXECUTION_COMPLETED"
-    assert (
-        coord["master_plan_h0_h8"]["phase_statuses"]["H8"]
-        == "WP_H8B_CANONICAL_EXECUTION_COMPLETED"
-    )
+    assert coord["H8"] in {
+        "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
+        "WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+    }
+    assert coord["master_plan_h0_h8"]["phase_statuses"]["H8"] in {
+        "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
+        "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+    }
     assert (
         coord["canonical_artifacts"]["h8a_zero_overrides_and_pre_execution_gate"]
         == "governance/h8a_zero_overrides_and_pre_execution_gate.json"

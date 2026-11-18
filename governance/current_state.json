@@ -197,9 +197,10 @@
     ],
     "H6": "ACCEPTED_AND_CLOSED_WITH_DOCUMENTED_LIMITATIONS",
     "H7": "ACCEPTED_AND_CLOSED",
-    "H8": "WP_H8B_CANONICAL_EXECUTION_COMPLETED",
+    "H8": "WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE",
+    "H9": "NOT_AUTHORIZED",
     "active_phase": "H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION",
-    "H7_to_H9": "H7_ACCEPTED_AND_CLOSED_H8_PRE_EXECUTION_VERIFICATION_H9_PLANNING_ONLY",
+    "H7_to_H9": "H7_ACCEPTED_AND_CLOSED_H8_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE_H9_PLANNING_ONLY",
     "subagent_architecture": {
       "orchestrator": "Argon 4.0",
       "wp_implementer": "gemini-4-hydrogen-high",
@@ -209,6 +210,7 @@
     "canonical_artifacts": {
       "h7_runtime_metadata_and_immutability_reconciliation": "governance/h7_runtime_metadata_and_immutability_reconciliation.json",
       "h8a_zero_overrides_and_pre_execution_gate": "governance/h8a_zero_overrides_and_pre_execution_gate.json",
+      "h8_canonical_execution_and_deep_handoff_reconciliation": "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json",
       "market_data_snapshot_2026_10_08": "data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet",
       "market_data_snapshot_2026_10_08_manifest": "data/market_data/market_data_snapshot_2026-10-08_manifest.json",
       "sec_documentary_evidence_snapshot_2026_10_08": "data/sec_edgar/sec_documentary_evidence_snapshot_2026-10-08.json",
@@ -282,11 +284,24 @@
         "H5": "ACCEPTED_AND_CLOSED",
         "H6": "ACCEPTED_AND_CLOSED",
         "H7": "ACCEPTED_AND_CLOSED",
-        "H8": "WP_H8B_CANONICAL_EXECUTION_COMPLETED"
+        "H8": "IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE"
       }
+    },
+    "wp_h8c_deep_handoff": {
+      "passive_reader_verified": true,
+      "run_id": "SCREEN_AND_SCORE_CANONICAL_20261008_H8_001",
+      "run_class": "CANONICAL",
+      "manifest_kind": "ISOLATION",
+      "recon_format": "SIX_BUCKET",
+      "build_fast_layer_scored_count": 73,
+      "build_fast_layer_oos_rejected_count": 3,
+      "build_deep0_scored_count": 73,
+      "config_deep_fast_run_registry_untouched": true,
+      "canonical_run_tree_unchanged": true,
+      "reconciliation_artifact": "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json"
     },
     "new_canonical_scoring_run": "NOT_AUTHORIZED",
     "deep_company_execution": "BLOCKED",
-    "last_updated_utc": "2026-11-18T19:08:00Z"
+    "last_updated_utc": "2026-11-18T19:35:00Z"
   }
 }

@@ -1,0 +1,84 @@
+{
+  "wp_id": "WP-H8C",
+  "work_package_id": "WP-H8C",
+  "attempt": 1,
+  "auditor_model": "gemini-4-hydrogen-xhigh",
+  "mandate": "DEC-20261115-049",
+  "audit_rules_mandate": "DEC-20261114-048",
+  "audited_at_utc": "2026-11-18T20:27:53Z",
+  "contract_path": "governance/contracts/WP-H8C.contract.json",
+  "contract_sha256": "7f7f02900a55499c1828d6bf694e5698df4c1cfdf3b74795a8d5986100bb5618",
+  "baseline_commit_sha": "c7befd09809bb7aee80a5bda3b4003879c169a85",
+  "receipt_path": "governance/receipts/WP-H8C.attempt_1.receipt.json",
+  "receipt_file_sha256": "93a53f73e9ff8d14bbcbf235f773701e2314b798b883f5651495b080a50e0820",
+  "receipt_sha256_canonical": "c6acfa81f3a8dd9fdbcbb487e2dc57e91f6365ba9498ecfd00a545dc5277576c",
+  "verification_artifact": "governance/audits/WP-H8C.attempt_1.verification.json",
+  "verification_artifact_sha256": "0f7e0a6d8959c03216992b5cd310129819c87b42cb44cf9520894b2055c5e624",
+  "mechanical_verification_passed": true,
+  "verdict": "APPROVED",
+  "summary": "WP-H8C Attempt 1 passes independent zero-trust strictly read-only audit with verdict APPROVED. Independent execution of verify_wp_delivery.py returned passed=true, errors=[], touched_files_count=5 (all within allowed_files), 6/6 protected_file_hashes matched, 0 prohibited paths modified (src/deep, config/deep, tests/deep, docs/deep, data/runs, config/policies, outputs all untouched), and pytest_exit_code=0 (102 passed in 164.87s across test_h8c, test_h8b, test_h8a, test_h7c, and tests/deep/test_fast_reader.py). Direct execution of scripts/verify_h8c_deep_reader_handoff.py and independent verification against companyfacts.zip, company_scores.json, and RuntimeManifestBuilder confirmed passive src.deep.fast_reader compatibility (73/73 SCORED build_fast_layer & build_deep0 passed, 3/3 OUT_OF_SCOPE rejected with R-ENTITY-NOT-SCORED, default unregistered registry fails closed with R-CANONICAL-UNREGISTERED, 90 files in SCREEN_AND_SCORE_CANONICAL_20261008_H8_001 unchanged, 5,890 -> 5,434 SEC pre-filter verified, 65 overlap + 11 added - 2 removed reconciled including GWRE 59.93 -> 68.20 FY2026 10-K delta), routing disabled, DEEP execution blocked, and H9=NOT_AUTHORIZED.",
+  "acceptance_criteria_results": {
+    "H8C-AC1": {
+      "status": "PASSED",
+      "description": "Passive src.deep.fast_reader verification with temporary in-memory registry and zero DEEP or data/runs mutations.",
+      "evidence": [
+        "Direct execution of `py scripts/verify_h8c_deep_reader_handoff.py` returned exit_code=0: policy_authority_ok=True (2.1.1, sha256=1bc89367364a407b5f7d980c66ccf9b3a80e73efa7e69fe451a2e3b6b263ecb5), default_unregistered_rejected=True (['R-CANONICAL-UNREGISTERED']), temp_registry_read_ok=True, temp_registry_blocking_count=0, run_class='CANONICAL', manifest_kind='ISOLATION', recon_format='SIX_BUCKET', data_cutoff='2026-10-08'.",
+        "All 73 SCORED entities passed build_fast_layer (component_counts=[17]) and build_deep0 (warning_codes=['R-DISTRESS-SNAPSHOT-CUTOFF-ASSUMED'], eligibility_verdicts=['ELIGIBLE_WITH_LIMITATIONS']), and all 3 OUT_OF_SCOPE entities (0001001838 SCCO, 0001164727 NEM, 0001529864 ENVA) failed closed with ['R-ENTITY-NOT-SCORED'].",
+        "All 90 files in data/runs/SCREEN_AND_SCORE_CANONICAL_20261008_H8_001/ verified byte-identical before and after (tree_unchanged=True), config/deep/fast_run_registry.json verified untouched (sha256=bbd16c23e412cb03d4a0f6956c6601442341b685f298fb67896c368dc5ace846), and all 16 prohibited_files paths clean via git status --porcelain."
+      ]
+    },
+    "H8C-AC2": {
+      "status": "PASSED",
+      "description": "Complete funnel, commit lineage, runtime hashes, historical 67-survivor comparison, and DEEP registry handoff reconciliation artifact.",
+      "evidence": [
+        "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json (sha256=14c3eabe98320ce1555a080c47fa0bd1535b914f007ce5a747a41d4176de3dc9) matches git log commits cleanly: wp_h8a_commit=3db024c124548dc2bde7a232776c683e2bb38be6, wp_h8a2_commit=3733102d89fd53e748b7f42bec1a4c0a49185225, wp_h8b_commit=c7befd09809bb7aee80a5bda3b4003879c169a85.",
+        "Live RuntimeManifestBuilder (counts 24/42/7) matches reconciliation runtime_bundle_hashes identically: stage1=61da643a1c167b4b30369582d747c06049ac568f0d3230d94e53333e290972ed, fast=7b743a1fb58ddb204d275a8e05797562902f7f4c939dad8f43d348db15c8767b, reporter=1fad8ed162342bf1b19e4ca62eebbad854cce430e0a57c9082e800273690107e, data_fast_release_hash=b40c0d63e92d6c329fb52749747d0e8b8ae4cf0d0b17a4a411b476038eb22d29, environment_lock_sha256=0bcf1a3a6a21e63baeb966642bfef25a0eb5bbf10852757e19760169a860f831.",
+        "Direct offline verification against EdgarProvider + data/sec_edgar/companyfacts.zip confirmed end-to-end funnel: 5,890 canonical issuers (REIT_EXCLUDED=0, VR dropped=0) -> 5,434 SEC pre-filter passed (456 excluded no annual/quarterly XBRL) -> 5,858 AVAILABLE + 32 NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08 market coverage (=5,890) -> 76 Stage 1 survivors -> 73 SCORED + 3 OUT_OF_SCOPE.",
+        "Direct cross-verification of comparison_vs_67_historical_survivors against company_scores.json & h8a_zero_overrides_and_pre_execution_gate.json confirmed: 65 overlap (65/65 identical result_status, 64/65 identical score_primary, 1 score diff GWRE 0001528396 Guidewire Software, Inc. 59.93 -> 68.2 verified in companyfacts.zip FY2026 10-K ending 2026-07-31, filed 2026-09-11, Revenues=1,475,363,000), +11 added entities exact match, -2 removed entities (HEI-A 0000046619, MPWR 0001280452) reconciled.",
+        "claude_deep_registry_handoff_snippet validates cleanly via src.deep.fast_reader.RegisteredRun and preserves untouched config/deep/fast_run_registry.json sha256=bbd16c23e412cb03d4a0f6956c6601442341b685f298fb67896c368dc5ace846."
+      ]
+    },
+    "H8C-AC3": {
+      "status": "PASSED",
+      "description": "H8 closure governance state without regressing H7C/DEEP or unlocking routing/H9.",
+      "evidence": [
+        "governance/current_state.json (sha256=cfd316fde0f72469b663a9f53e82e403112bebb8b4238dad37c7a98b432e8602) preserves active_phase='H7_CLOSED_H8_PRE_EXECUTION_VERIFICATION' (preserving full H7C compatibility verified in pytest), sets H8='WP_H8C_IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE' and phase_statuses.H8='IMPLEMENTED_PENDING_DIRECTOR_ACCEPTANCE', sets H9='NOT_AUTHORIZED', keeps routing_status='DISABLED', new_canonical_scoring_run='NOT_AUTHORIZED', and deep_company_execution='BLOCKED'.",
+        "scan_python_ast_invariants('scripts/verify_h8c_deep_reader_handoff.py') returned [] (0 violations).",
+        "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py and tests/unit/test_h8c_deep_reader_compatibility_and_h8_closure.py pass alongside test_h8b, test_h7c, and tests/deep/test_fast_reader.py (102 passed in 164.87s)."
+      ]
+    }
+  },
+  "defects": [],
+  "non_blocking_observations": [
+    {
+      "observation_id": "OBS-H8C-001",
+      "severity": "TECHNICAL_DEBT",
+      "artifact": "scripts/verify_h8c_deep_reader_handoff.py",
+      "summary": "Board #18 brief mentioned '16 components present' in build_fast_layer whereas src.deep.fast_reader.build_fast_layer actually constructs 17 components per scored entity; verify_h8c_deep_reader_handoff.py and test_h8c accurately verify build_fast_layer_component_counts=[17] across all 73 SCORED entities."
+    },
+    {
+      "observation_id": "OBS-H8C-002",
+      "severity": "TECHNICAL_DEBT",
+      "artifact": "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json",
+      "summary": "commit_lineage.wp_h8c_commit is recorded as 'PENDING_FINAL_H8C_COMMIT' pre-commit; Argon 4.0 will commit WP-H8C after audit approval."
+    }
+  ],
+  "independent_verification_findings": {
+    "verify_wp_delivery_script": {
+      "passed": true,
+      "errors": [],
+      "touched_files_count": 5,
+      "pytest_exit_code": 0,
+      "pytest_output_tail": "102 passed in 164.87s (0:02:44)",
+      "verified_at_utc": "2026-11-18T20:24:35.075342+00:00"
+    },
+    "wp_touched_files_sha256": {
+      "governance/current_state.json": "cfd316fde0f72469b663a9f53e82e403112bebb8b4238dad37c7a98b432e8602",
+      "governance/h8_canonical_execution_and_deep_handoff_reconciliation.json": "14c3eabe98320ce1555a080c47fa0bd1535b914f007ce5a747a41d4176de3dc9",
+      "scripts/verify_h8c_deep_reader_handoff.py": "be96ae8a44416a3a2f234bca207ed86989ebdca54c9e5cc429c0935abd854627",
+      "tests/unit/test_h8a_zero_overrides_and_pre_execution_gate.py": "66464a1c0f6f5bf3acd9c3c575f31080eeca6e4cc60ac9bbe0136f8a985ea3d3",
+      "tests/unit/test_h8c_deep_reader_compatibility_and_h8_closure.py": "a4ca2f93133b7f4dd4b8d8dfb35871d806be901c99af45638f73b65f541907f9"
+    }
+  },
+  "post_audit_handoff": "Handed over to ARGON_4_0 (active_owner='ARGON_4_0', status='APPROVED'). Argon 4.0 may perform authorized commit of WP-H8C."
+}

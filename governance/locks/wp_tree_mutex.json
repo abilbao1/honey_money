@@ -3,13 +3,13 @@
   "active_wp_id": null,
   "hito_id": "H8",
   "status": "IDLE",
-  "owner": null,
+  "owner": "NONE",
   "active_owner": null,
   "attempt": 0,
   "max_attempts": 3,
   "contract_path": null,
-  "baseline_commit_sha": "3733102d89fd53e748b7f42bec1a4c0a49185225",
-  "updated_at_utc": "2026-11-18T19:31:00Z",
+  "baseline_commit_sha": null,
+  "updated_at_utc": "2026-11-18T20:29:30Z",
   "escalation_reason": null,
   "history": [
     {
@@ -91,6 +91,38 @@
       "wp_id": "WP-H8B",
       "owner": "ARGON_4_0",
       "timestamp_utc": "2026-11-18T19:31:00Z"
+    },
+    {
+      "event": "DISPATCH_ATTEMPT_1",
+      "wp_id": "WP-H8C",
+      "owner": "wp_implementer",
+      "baseline_commit_sha": "c7befd09809bb7aee80a5bda3b4003879c169a85",
+      "timestamp_utc": "2026-11-18T19:33:00Z"
+    },
+    {
+      "event": "READY_FOR_AUDIT",
+      "wp_id": "WP-H8C",
+      "owner": "wp_auditor",
+      "receipt_path": "governance/receipts/WP-H8C.attempt_1.receipt.json",
+      "receipt_sha256": "c6acfa81f3a8dd9fdbcbb487e2dc57e91f6365ba9498ecfd00a545dc5277576c",
+      "timestamp_utc": "2026-11-18T20:19:00Z"
+    },
+    {
+      "event": "AUDIT_APPROVED",
+      "wp_id": "WP-H8C",
+      "owner": "ARGON_4_0",
+      "auditor_model": "gemini-4-hydrogen-xhigh",
+      "audit_path": "governance/audits/WP-H8C.attempt_1.audit.json",
+      "verification_path": "governance/audits/WP-H8C.attempt_1.verification.json",
+      "receipt_path": "governance/receipts/WP-H8C.attempt_1.receipt.json",
+      "verdict": "APPROVED",
+      "timestamp_utc": "2026-11-18T20:27:53Z"
+    },
+    {
+      "event": "MUTEX_RELEASED_IDLE_FOR_COMMIT",
+      "wp_id": "WP-H8C",
+      "owner": "ARGON_4_0",
+      "timestamp_utc": "2026-11-18T20:29:30Z"
     }
   ]
 }
