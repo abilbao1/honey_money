@@ -31,3 +31,10 @@ Thumbs.db
 scratch/
 # DEEP private artifacts (source packs, theses, working data)
 data/deep/
+
+# Packaging & coverage
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
