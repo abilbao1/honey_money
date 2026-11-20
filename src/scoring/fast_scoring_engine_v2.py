@@ -1412,7 +1412,7 @@ class FastScoringEngineV2:
             is_provisional=False,
             scoring_eligibility=False,
             input_provenance="DIRECTLY_REPORTED",
-            warnings=["CUSTOMER_OR_CHANNEL_CONCENTRATION: Removed from primary scope under DEC-20260925-030/031. Sensitivity neutral scenario = 50.0."],
+            warnings=["CUSTOMER_OR_CHANNEL_CONCENTRATION: Removed from the primary score. Sensitivity neutral scenario = 50.0."],
             lineage={"sensitivity_neutral_scenario_score": 50.0},
         )
 

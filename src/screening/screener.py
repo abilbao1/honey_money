@@ -189,7 +189,7 @@ def select_top_candidates(
 ) -> Tuple[List[ScreeningResult], List[ScreeningResult]]:
     """
     Selects top candidates passing fundamental filter.
-    Canonical sorting rule mandated by Project Governance :
+    Sorting rule:
       1. Must pass fundamental filter (passed_fundamental_filter == True)
       2. Primary sort: market_cap DESCENDING
       3. Final tie-breaker: CIK ASCENDING (deterministic, invariant to input order)

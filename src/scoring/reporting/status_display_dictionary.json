@@ -3,7 +3,6 @@
   "dictionary_id": "STATUS_DISPLAY_DICTIONARY_V1",
   "version": "1.0.0",
   "created_at_utc": "2026-09-28T14:40:00Z",
-  "governance_mandate": "FAST_REPORTER_MANDATE_V1",
   "rule_not_applicable_certified_debt_free": {
     "status": "NOT_APPLICABLE",
     "reason_match": "CERTIFIED_DEBT_FREE",
