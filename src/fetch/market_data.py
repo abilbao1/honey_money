@@ -1,16 +1,11 @@
-"""
-Deterministic Point-in-Time Market Data Snapshot Builder for 2026-10-08 (WP-H8A2 / H8A2-AC2).
+"""Point-in-time market data snapshot (yfinance + SEC shares outstanding).
 
-Acquires 3-year daily OHLCV + corporate actions via yfinance (auto_adjust=False, actions=True)
-for 100% of the 5,890 canonical issuers in data/universe/universe_snapshot_2026-10-08.json,
-reverses any post-2026-10-08 stock splits, slices strictly <= 2026-10-08, extracts point-in-time
-SEC shares outstanding (filed <= 2026-10-08) from companyfacts.zip, reconciles 100% of the
-5,890 universe into explicit terminal_market_status buckets, verifies 67/67 price parity against
-outputs/candidates_mid-large.parquet, and seals:
-  - data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet
-  - data/market_data/market_data_snapshot_2026-10-08_manifest.json
+For every issuer of data/universe/universe_snapshot_<cutoff>.json: 3 years of daily
+prices and corporate actions from yfinance (auto_adjust=False), post-cutoff splits
+reversed, prices sliced at the cutoff, point-in-time shares outstanding from
+companyfacts.zip. Writes data/market_data/preliminary_market_data_snapshot_<cutoff>.parquet.
+Needs network access.
 """
-
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +13,6 @@ import json
 import logging
 import math
 import os
-import sys
 import time
 import zipfile
 from collections import Counter
@@ -31,16 +25,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import yfinance as yf
 
-FEDERALES_DIR = Path(__file__).resolve().parents[1]
-if str(FEDERALES_DIR) not in sys.path:
-    sys.path.insert(0, str(FEDERALES_DIR))
+from src.stage1.config.settings import settings
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("acquire_market_data_snapshot_20261008")
+logger = logging.getLogger(__name__)
 
-DATA_CUTOFF = "2026-10-08"
-POST_CUTOFF_START = "2026-10-09"
-HISTORY_START = "2023-10-01"
+# Set by run() for the requested cutoff.
+DATA_CUTOFF = ""
+POST_CUTOFF_START = ""
+HISTORY_START = ""
 BENCHMARK_SYMBOL = "SPY"
 
 PARQUET_SCHEMA = pa.schema(
@@ -243,7 +235,7 @@ def _compute_ticker_market_metrics(
     if isinstance(close_pre, pd.DataFrame):
         close_pre = close_pre.iloc[:, 0]
     if close_pre.empty:
-        return {"terminal_market_status": "NO_PRE_CUTOFF_BARS_BEFORE_2026_10_08"}
+        return {"terminal_market_status": f"NO_PRE_CUTOFF_BARS_BEFORE_{DATA_CUTOFF.replace('-', '_')}"}
 
     post_split_factor = 1.0
     post_split_events: List[Dict[str, Any]] = []
@@ -303,59 +295,21 @@ def _compute_ticker_market_metrics(
     }
 
 
-def _verify_reference_price_parity(parquet_path: Path) -> Dict[str, Any]:
-    ref_path = FEDERALES_DIR / "outputs" / "candidates_mid-large.parquet"
-    ref_df = pq.read_table(ref_path).to_pandas()
-    snap_df = pq.read_table(parquet_path).to_pandas()
-    price_rows = snap_df[snap_df["field_id"] == "current_price"].set_index("canonical_ticker")
+def run(cutoff: str) -> Path:
+    """Build the market data snapshot for `cutoff` (YYYY-MM-DD); returns the parquet path."""
+    global DATA_CUTOFF, POST_CUTOFF_START, HISTORY_START
+    from datetime import date, timedelta
 
-    mismatches: List[Dict[str, Any]] = []
-    max_abs_diff = 0.0
-    matched_count = 0
+    cut = date.fromisoformat(cutoff)
+    DATA_CUTOFF = cut.isoformat()
+    POST_CUTOFF_START = (cut + timedelta(days=1)).isoformat()
+    HISTORY_START = date(cut.year - 3, cut.month, 1).isoformat()  # first day of the month, 3 years back
 
-    for _, row in ref_df.iterrows():
-        ticker = str(row["ticker"])
-        ref_price = float(row["price"])
-        if ticker not in price_rows.index:
-            mismatches.append({"ticker": ticker, "reason": "MISSING_IN_SNAPSHOT", "ref_price": ref_price})
-            continue
-        snap_val = price_rows.loc[ticker, "value"]
-        if pd.isna(snap_val):
-            mismatches.append({"ticker": ticker, "reason": "NAN_PRICE_IN_SNAPSHOT", "ref_price": ref_price})
-            continue
-        diff = abs(float(snap_val) - ref_price)
-        if diff > max_abs_diff:
-            max_abs_diff = diff
-        if diff <= 1e-4:
-            matched_count += 1
-        else:
-            mismatches.append(
-                {
-                    "ticker": ticker,
-                    "ref_price": ref_price,
-                    "snapshot_price": float(snap_val),
-                    "abs_diff": diff,
-                }
-            )
-
-    return {
-        "reference_parquet": "outputs/candidates_mid-large.parquet",
-        "reference_count": int(len(ref_df)),
-        "matched_within_1e_4": matched_count,
-        "differences_over_1e_4": len(mismatches),
-        "max_abs_diff": max_abs_diff,
-        "mismatches": mismatches,
-        "parity_passed": len(mismatches) == 0 and matched_count == len(ref_df),
-    }
-
-
-def main() -> int:
-    universe_path = FEDERALES_DIR / "data" / "universe" / "universe_snapshot_2026-10-08.json"
-    zip_path = FEDERALES_DIR / "data" / "sec_edgar" / "companyfacts.zip"
-    out_dir = FEDERALES_DIR / "data" / "market_data"
+    universe_path = settings.DATA_DIR / "universe" / f"universe_snapshot_{DATA_CUTOFF}.json"
+    zip_path = settings.SEC_DIR / "companyfacts.zip"
+    out_dir = settings.DATA_DIR / "market_data"
     out_dir.mkdir(parents=True, exist_ok=True)
-    parquet_path = out_dir / "preliminary_market_data_snapshot_2026-10-08.parquet"
-    manifest_path = out_dir / "market_data_snapshot_2026-10-08_manifest.json"
+    parquet_path = out_dir / f"preliminary_market_data_snapshot_{DATA_CUTOFF}.parquet"
 
     with open(universe_path, "r", encoding="utf-8") as f:
         universe_payload = json.load(f)
@@ -376,7 +330,7 @@ def main() -> int:
     )
     spy_ret, spy_var = _compute_spy_benchmark(spy_raw)
     if spy_ret is None:
-        raise RuntimeError("Failed to compute SPY benchmark weekly returns prior to 2026-10-08")
+        raise RuntimeError(f"Failed to compute SPY benchmark weekly returns prior to {DATA_CUTOFF}")
 
     valid_symbols: List[str] = []
     invalid_ciks = set()
@@ -476,7 +430,7 @@ def main() -> int:
                     "RATIO",
                     price_eff if beta_val is not None else "",
                     "YFINANCE",
-                    "YFINANCE_WEEKLY_RETURNS_VS_SPY_CUTOFF_2026_10_08",
+                    f"YFINANCE_WEEKLY_RETURNS_VS_SPY_CUTOFF_{DATA_CUTOFF.replace('-', '_')}",
                     beta_val is not None,
                 ),
                 (
@@ -486,7 +440,7 @@ def main() -> int:
                     "SHARES",
                     shares_eff or "",
                     "SEC_EDGAR",
-                    "SEC_COMPANYFACTS_ZIP_FILED_LE_2026_10_08",
+                    f"SEC_COMPANYFACTS_ZIP_FILED_LE_{DATA_CUTOFF.replace('-', '_')}",
                     shares_val is not None,
                 ),
                 (
@@ -532,56 +486,14 @@ def main() -> int:
     table = pa.Table.from_pandas(df_out, schema=PARQUET_SCHEMA, preserve_index=False)
     pq.write_table(table, parquet_path, compression="snappy")
 
-    parquet_sha256 = _sha256_file(parquet_path)
-    parity = _verify_reference_price_parity(parquet_path)
-
     max_eff = str(df_out.loc[df_out["effective_at"] != "", "effective_at"].max() or "")
     total_reconciled = sum(status_counter.values())
     if total_reconciled != len(issuers):
         raise RuntimeError(f"Terminal market status reconciliation failed: {total_reconciled} != {len(issuers)}")
     if max_eff > DATA_CUTOFF:
         raise RuntimeError(f"Point-in-time violation: max effective_at {max_eff} > {DATA_CUTOFF}")
-
-    manifest = {
-        "snapshot_id": "preliminary_market_data_snapshot_2026-10-08",
-        "work_package_id": "WP-H8A2",
-        "data_cutoff": DATA_CUTOFF,
-        "generated_at_utc": retrieved_at,
-        "source_universe_path": "data/universe/universe_snapshot_2026-10-08.json",
-        "source_universe_sha256": universe_sha256,
-        "parquet_path": "data/market_data/preliminary_market_data_snapshot_2026-10-08.parquet",
-        "parquet_sha256": parquet_sha256,
-        "total_canonical_issuers": len(issuers),
-        "total_rows": int(len(df_out)),
-        "fields_per_issuer": ["current_price", "adv_20d", "beta", "shares_outstanding", "market_cap"],
-        "terminal_market_status_counts": dict(sorted(status_counter.items())),
-        "terminal_market_status_reconciled_total": total_reconciled,
-        "shares_outstanding_available_count": shares_available_count,
-        "market_cap_available_count": market_cap_available_count,
-        "max_effective_at_observed": max_eff,
-        "point_in_time_effective_at_le_cutoff": max_eff <= DATA_CUTOFF,
-        "yfinance_download_config": {
-            "start": HISTORY_START,
-            "interval": "1d",
-            "auto_adjust": False,
-            "actions": True,
-            "post_cutoff_split_detection_start": POST_CUTOFF_START,
-            "benchmark": BENCHMARK_SYMBOL,
-        },
-        "post_cutoff_splits_reversed_count": len(post_cutoff_splits_reversed),
-        "post_cutoff_splits_reversed": post_cutoff_splits_reversed,
-        "reference_price_parity": parity,
-    }
-
-    with open(manifest_path, "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2, sort_keys=True)
-        f.write("\n")
-
     logger.info(
-        f"Snapshot sealed: {parquet_path} (rows={len(df_out)}, status_counts={dict(status_counter)}, parity={parity['parity_passed']}, max_diff={parity['max_abs_diff']})"
+        f"Market data snapshot written: {parquet_path} (rows={len(df_out)}, "
+        f"status_counts={dict(status_counter)}, post-cutoff splits reversed={len(post_cutoff_splits_reversed)})"
     )
-    return 0 if parity["parity_passed"] else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    return parquet_path

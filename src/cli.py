@@ -4,8 +4,12 @@
     federales score  --run-dir data/runs/2026-10-08_mid-large
     federales run    --strategy mid-large --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_mid-large
 
+    federales fetch market    --cutoff 2026-10-08
+    federales fetch documents --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_mid-large
+
 `run` is `screen` followed by `score`. Scoring is defined for mid-large only.
-Without --online every command runs offline against the local snapshots in data/.
+screen / score / run work offline against the local snapshots in data/ (unless --online);
+fetch downloads new snapshots and needs network access.
 """
 import argparse
 import logging
@@ -39,7 +43,25 @@ def main(argv=None) -> int:
     _add_screen_args(p_run)
     p_run.add_argument("--run-dir", required=True)
 
+    p_fetch = sub.add_parser("fetch", help="Download snapshots for a new cutoff (network).")
+    fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
+    p_market = fetch_sub.add_parser("market", help="Market data snapshot (yfinance + SEC shares).")
+    p_market.add_argument("--cutoff", required=True)
+    p_docs = fetch_sub.add_parser("documents", help="SEC documentary evidence for a screened run.")
+    p_docs.add_argument("--cutoff", required=True)
+    p_docs.add_argument("--run-dir", required=True)
+    p_docs.add_argument("--reference-date", help="Latest filing date considered; defaults to the cutoff.")
+    p_docs.add_argument("--workers", type=int, default=4)
+
     args = parser.parse_args(argv)
+    if args.command == "fetch":
+        if args.what == "market":
+            from src.fetch import market_data
+            market_data.run(args.cutoff)
+        else:
+            from src.fetch import sec_documents
+            sec_documents.run(args.run_dir, args.cutoff, reference_date=args.reference_date, workers=args.workers)
+        return 0
     if args.command in ("screen", "run"):
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, online=args.online, limit=args.limit)
     if args.command == "score":

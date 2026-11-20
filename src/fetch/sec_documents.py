@@ -1,33 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Authorized Standalone SEC Documentary Evidence Snapshot Acquisition (DEC-20261101-044).
+"""SEC documentary evidence snapshot (submissions index + primary periodic filings).
 
-Operates strictly in the data-acquisition layer outside offline analytical scoring runtime.
-Acquires point-in-time primary SEC documentary evidence from SEC EDGAR for all project CIKs:
-1. SEC Submissions Index (`https://data.sec.gov/submissions/CIK{cik10}.json`):
-   - Issuer reporting profile (`DOMESTIC_SEC_FILER`, `FOREIGN_PRIVATE_ISSUER`, `NO_RECENT_ANNUAL_REPORT`)
-   - Form 8-K / 8-K/A item codes (`1.03` bankruptcy/receivership, `2.04` triggering events/acceleration,
-     `4.02` non-reliance on previously issued financial statements) with accession, filingDate,
-     acceptanceDateTime, reportDate, primaryDocument, and entry hash.
-   - Late filing notifications (`NT 10-K`, `NT 10-Q`, `NT 20-F`, etc.).
-   - Periodic filing index (`10-K`, `10-KT`, `10-K/A`, `10-Q`, `10-Q/A`, `20-F`, `40-F`, `6-K`).
-2. Primary Periodic Filing Documents (`https://www.sec.gov/Archives/edgar/data/{cik_int}/{accn}/{doc}`):
-   - Exact SHA-256 of raw SEC primary document bytes (`document_sha256`).
-   - Inline XBRL DEI tags (`AuditorName`, `AuditorFirmId`, `AuditorLocation`,
-     `IcfrAuditorAttestationFlag`, `DocumentFinStmtErrorCorrectionFlag`,
-     `DocumentFinStmtRestatementRecoveryAnalysisFlag`).
-   - Report of Independent Registered Public Accounting Firm:
-     * Opinion classification (`UNQUALIFIED`, `QUALIFIED`, `ADVERSE`, `DISCLAIMER`, `UNINSPECTED`)
-     * Affirmative PCAOB AS 2415 going-concern explanatory paragraph vs boilerplate
-     * Auditor ICFR opinion (`EFFECTIVE`, `ADVERSE_ICFR`, `NOT_ATTESTED`)
-   - Item 9A / Item 4 Controls and Procedures:
-     * Management ICFR / DCP effectiveness conclusion and active material weaknesses
-   - Financial Statement Notes & MD&A:
-     * ASC 205-40 substantial doubt (un-alleviated vs alleviated by management plan)
-     * Affirmative unwaived debt financial covenant breach or active payment default
-     * Liquidation basis of accounting or permanent cessation of core operations
+For each company of a screened run: 8-K items 1.03 / 2.04 / 4.02, late-filing notices,
+and for the latest annual filings and 10-Q up to the reference date the inline XBRL
+auditor tags, the audit opinion, going-concern language, ICFR conclusions and
+covenant / liquidation disclosures (regular-expression analysis of the documents).
+Writes data/sec_edgar/sec_documentary_evidence_snapshot_<cutoff>.json, which the
+accounting-integrity and distress extractors read. Needs network access and a real
+SEC_USER_AGENT in .env.
 """
 
-import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import glob
@@ -37,7 +19,6 @@ import html
 import json
 import os
 import re
-import sys
 import threading
 import time
 import urllib.error
@@ -46,18 +27,11 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pyarrow.parquet as pq
 
-FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if FEDERALES_DIR not in sys.path:
-    sys.path.insert(0, FEDERALES_DIR)
+from src.stage1.config.settings import settings
 
-from src.engine.security_master import SecurityMaster
-
-DEFAULT_OUTPUT_PATH = os.path.join(
-    FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json"
-)
-SEC_USER_AGENT = os.environ.get(
-    "SEC_USER_AGENT", "InvestmentOS Governance Research governance@federales-research.local"
-)
+SEC_USER_AGENT = settings.SEC_USER_AGENT
+# Latest filing date considered when selecting periodic filings; set by run().
+REFERENCE_DATE = ""
 
 
 class TokenBucketLimiter:
@@ -557,18 +531,18 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
         elif form == "10-Q" and p_doc:
             quarterly_candidates.append(i)
 
-    # Select up to 2 most recent annual filings (preferring <= 2026-09-23 so both 2026 and 2025 cutoffs are covered)
+    # Select up to 2 most recent annual filings filed on or before the reference date
     selected_indices: List[int] = []
-    pre_cutoff_annuals = [idx for idx in annual_candidates if str(f_dates[idx]) <= "2026-09-23"]
+    pre_cutoff_annuals = [idx for idx in annual_candidates if str(f_dates[idx]) <= REFERENCE_DATE]
     target_annuals = pre_cutoff_annuals[:2] if pre_cutoff_annuals else annual_candidates[:1]
     selected_indices.extend(target_annuals)
 
-    # Also select the latest 10-Q filed after the latest selected annual and <= 2026-09-23
+    # Also select the latest 10-Q filed after the latest selected annual and on or before the reference date
     latest_annual_date = str(f_dates[target_annuals[0]]) if target_annuals else "1900-01-01"
     pre_cutoff_10qs = [
         idx
         for idx in quarterly_candidates
-        if latest_annual_date < str(f_dates[idx]) <= "2026-09-23"
+        if latest_annual_date < str(f_dates[idx]) <= REFERENCE_DATE
     ]
     if pre_cutoff_10qs:
         selected_indices.append(pre_cutoff_10qs[0])
@@ -611,81 +585,41 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
     }
 
 
-def collect_target_ciks() -> Dict[str, Tuple[str, str]]:
-    SecurityMaster.load_and_validate_snapshot(
-        snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH, require_production=True
-    )
+def collect_target_ciks(run_dir: str) -> Dict[str, Tuple[str, str]]:
+    """CIK -> (ticker, name) for the companies screened into run_dir."""
     ciks: Dict[str, Tuple[str, str]] = {}
-
-    for p in ("outputs/candidates_mid-large.parquet", "outputs/candidates_enriched_mid-large.parquet"):
-        abs_p = os.path.join(FEDERALES_DIR, p)
-        if os.path.exists(abs_p):
-            for r in pq.read_table(abs_p).to_pylist():
+    for fp in sorted(glob.glob(os.path.join(run_dir, "candidates_*.parquet"))):
+        if os.path.basename(fp).startswith("candidates_stage1"):
+            continue
+        for r in pq.read_table(fp).to_pylist():
+            if r.get("cik"):
                 c = str(r["cik"]).strip().zfill(10)
-                ciks[c] = (str(r.get("ticker") or ""), str(r.get("company_name") or r.get("legal_entity_name") or ""))
-
-    d1_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
-    if os.path.exists(d1_path):
-        with open(d1_path, "r", encoding="utf-8") as f:
-            d1 = json.load(f)
-        for c, v in d1.get("entities", {}).items():
-            nc = str(c).strip().zfill(10)
-            ciks.setdefault(nc, (str(v.get("ticker") or ""), str(v.get("legal_entity_name") or "")))
-
-    for fp in glob.glob(os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts", "CIK*.json")):
-        nc = os.path.basename(fp)[3:13]
-        if nc not in ciks:
-            with open(fp, "r", encoding="utf-8") as f:
-                jd = json.load(f)
-            ciks[nc] = ("", str(jd.get("entityName") or ""))
-
-    for pat in ("data/market/preliminary_market_data_snapshot_*.parquet", "outputs/*snapshot*.parquet"):
-        for fp in glob.glob(os.path.join(FEDERALES_DIR, pat)):
-            for r in pq.read_table(fp).to_pylist():
-                if r.get("cik"):
-                    nc = str(r["cik"]).strip().zfill(10)
-                    ciks.setdefault(nc, (str(r.get("ticker") or ""), str(r.get("company_name") or "")))
-
-    # Include any real CIK referenced in tests/ that exists in SecurityMaster
-    test_ciks: Set[str] = set()
-    for root, _, files in os.walk(os.path.join(FEDERALES_DIR, "tests")):
-        for fn in files:
-            if fn.endswith(".py"):
-                with open(os.path.join(root, fn), "r", encoding="utf-8-sig") as f:
-                    test_ciks.update(re.findall(r"\b000[0-9]{7}\b", f.read()))
-    for tc in sorted(test_ciks):
-        if tc not in ciks:
-            ent = SecurityMaster.lookup_by_cik(tc)
-            if ent is not None:
-                ciks[tc] = (
-                    str(getattr(ent, "canonical_ticker", "") or ""),
-                    str(getattr(ent, "legal_name", "") or ""),
-                )
-
+                ciks.setdefault(c, (str(r.get("ticker") or ""), str(r.get("company_name") or r.get("legal_entity_name") or "")))
+    if not ciks:
+        raise ValueError(f"No candidates found in {run_dir}; run `federales screen` first")
     return dict(sorted(ciks.items()))
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Acquire sealed SEC documentary evidence snapshot")
-    parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH)
-    parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--only-ciks", default="", help="Comma-separated CIKs to refresh into existing snapshot")
-    args = parser.parse_args()
+def run(run_dir: str, cutoff: str, reference_date: Optional[str] = None, output: Optional[str] = None,
+        workers: int = 4, only_ciks: str = "") -> str:
+    """Acquire the documentary snapshot for the companies of run_dir; returns the output path."""
+    global REFERENCE_DATE
+    REFERENCE_DATE = reference_date or cutoff
+    output = output or str(settings.SEC_DIR / f"sec_documentary_evidence_snapshot_{cutoff}.json")
 
-    all_ciks = collect_target_ciks()
+    all_ciks = collect_target_ciks(run_dir)
     entities_out: Dict[str, Any] = {}
-    if args.only_ciks and os.path.exists(args.output):
-        with open(args.output, "r", encoding="utf-8") as f:
+    if only_ciks and os.path.exists(output):
+        with open(output, "r", encoding="utf-8") as f:
             entities_out = dict(json.load(f).get("entities", {}))
-        wanted = {c.strip().zfill(10) for c in args.only_ciks.split(",") if c.strip()}
+        wanted = {c.strip().zfill(10) for c in only_ciks.split(",") if c.strip()}
         target_ciks = {c: all_ciks.get(c, ("", "")) for c in sorted(wanted)}
     else:
         target_ciks = all_ciks
     print(f"Target CIK universe size: {len(target_ciks)}")
 
     t0 = time.monotonic()
-
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {pool.submit(acquire_for_cik, c, meta): c for c, meta in target_ciks.items()}
         done = 0
         for fut in as_completed(futs):
@@ -693,67 +627,22 @@ def main() -> int:
             entities_out[c] = payload
             done += 1
             if done % 25 == 0 or done == len(target_ciks):
-                elapsed = time.monotonic() - t0
-                print(f"  [{done}/{len(target_ciks)}] acquired ({elapsed:.1f}s)")
+                print(f"  [{done}/{len(target_ciks)}] acquired ({time.monotonic() - t0:.1f}s)")
 
     sorted_entities = {k: entities_out[k] for k in sorted(entities_out.keys())}
-    canonical_payload = json.dumps(sorted_entities, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    entities_payload_sha256 = hashlib.sha256(canonical_payload).hexdigest()
-
     snapshot_doc = {
-        "artifact_id": "sec_documentary_evidence_snapshot_v1",
+        "artifact_id": "sec_documentary_evidence_snapshot",
         "schema_version": "1.0.0",
-        "mandate": "DEC-20261101-044",
         "acquisition_timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "primary_reference_cutoff": "2026-09-23",
+        "data_cutoff": cutoff,
+        "primary_reference_cutoff": REFERENCE_DATE,
         "multi_cutoff_capable": True,
         "entity_count": len(sorted_entities),
-        "entities_payload_sha256": entities_payload_sha256,
         "entities": sorted_entities,
     }
-
-    os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
-    with open(args.output, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
+    with open(output, "w", encoding="utf-8") as f:
         json.dump(snapshot_doc, f, indent=2, sort_keys=True)
         f.write("\n")
-
-    file_sha256 = hashlib.sha256(open(args.output, "rb").read()).hexdigest()
-    profiles: Dict[str, int] = {}
-    opinions: Dict[str, int] = {}
-    icfrs: Dict[str, int] = {}
-    nt_count = 0
-    item_402_count = 0
-    item_103_count = 0
-    for c, ent in sorted_entities.items():
-        prof = ent["issuer_reporting_profile"]
-        profiles[prof] = profiles.get(prof, 0) + 1
-        if ent["late_filing_notifications"]:
-            nt_count += 1
-        if any("4.02" in r["items"] for r in ent["current_reports_8k"]):
-            item_402_count += 1
-        if any("1.03" in r["items"] for r in ent["current_reports_8k"]):
-            item_103_count += 1
-        annuals = [p for p in ent["periodic_filings_inspected"] if p["form"] in ("10-K", "10-KT", "20-F", "40-F")]
-        if annuals:
-            op = annuals[0]["opinion_type"]
-            ic = annuals[0]["icfr_status"]
-            opinions[op] = opinions.get(op, 0) + 1
-            icfrs[ic] = icfrs.get(ic, 0) + 1
-
-    print(json.dumps({
-        "output_path": args.output,
-        "file_sha256": file_sha256,
-        "entities_payload_sha256": entities_payload_sha256,
-        "entity_count": len(sorted_entities),
-        "profiles": profiles,
-        "latest_annual_opinions": opinions,
-        "latest_annual_icfr": icfrs,
-        "entities_with_nt_filings": nt_count,
-        "entities_with_8k_4_02": item_402_count,
-        "entities_with_8k_1_03": item_103_count,
-    }, indent=2))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+    print(f"Documentary snapshot written: {output} ({len(sorted_entities)} companies)")
+    return output
