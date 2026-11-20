@@ -1,13 +1,13 @@
 import pytest
 import os
 import pandas as pd
-from src.stage1.providers.edgar_provider import EdgarProvider
-from src.stage1.providers.yfinance_provider import YFinanceProvider
-from src.stage1.metrics import calculate_edgar_metrics
-from src.stage1.models import Candidate, StrategyType, MetricsTTM
-from src.stage1.filter_engine import FilterEngine
-from src.engine.strategy_loader import get_strategy
-from src.stage1.config.settings import settings
+from src.screening.providers.edgar_provider import EdgarProvider
+from src.screening.providers.yfinance_provider import YFinanceProvider
+from src.screening.metrics import calculate_edgar_metrics
+from src.screening.models import Candidate, StrategyType, MetricsTTM
+from src.screening.filter_engine import FilterEngine
+from src.screening.strategy_loader import get_strategy
+from src.screening.config.settings import settings
 
 @pytest.mark.local_data
 def test_representative_baseline_companies_pass_with_market_data():

@@ -25,7 +25,7 @@ FORBIDDEN_IMPORT_ROOTS = {
     "subprocess", "openai", "anthropic", "groq", "google",
 }
 FORBIDDEN_INTERNAL_PREFIXES = (
-    "src.engine", "src.stage1", "src.llm", "src.orchestration", "src.orchestrator", "src.reporting",
+    "src.engine", "src.screening", "src.llm", "src.orchestration", "src.orchestrator", "src.scoring.reporting",
     "src.synthesizer", "src.business", "src.growth_moat", "src.integrity", "scripts",
 )
 

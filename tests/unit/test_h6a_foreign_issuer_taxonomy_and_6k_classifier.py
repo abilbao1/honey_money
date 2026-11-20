@@ -25,7 +25,7 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.stage1.foreign_issuer_support import (
+from src.screening.foreign_issuer_support import (
     SUPPORTED_REPORTING_CURRENCIES,
     IFRS_CONCEPT_REGISTRY,
     IFRS_TAG_PRECEDENCE,
@@ -37,10 +37,10 @@ from src.stage1.foreign_issuer_support import (
     classify_6k_filing_facts,
     derive_foreign_interim_and_ttm_series,
 )
-from src.stage1.providers.edgar_provider import EdgarProvider
-from src.stage1.metrics import resolve_ttm_and_annual_flow, calculate_edgar_metrics
-from src.stage1.enrichment import enrich_candidate, EnrichedCandidate
-from src.stage1.models import Candidate, MetricsTTM, ScreeningResult
+from src.screening.providers.edgar_provider import EdgarProvider
+from src.screening.metrics import resolve_ttm_and_annual_flow, calculate_edgar_metrics
+from src.screening.enrichment import enrich_candidate, EnrichedCandidate
+from src.screening.models import Candidate, MetricsTTM, ScreeningResult
 
 
 COMPANYFACTS_ZIP = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip")

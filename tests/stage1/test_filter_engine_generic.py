@@ -1,10 +1,10 @@
 import pytest
-from src.stage1.models import (
+from src.screening.models import (
     MetricsTTM, Candidate, EvaluationStatus, GroupType, RuleOperator,
     AtomicRule, LogicalGroup
 )
-from src.stage1.config.strategies import StrategyConfig
-from src.stage1.filter_engine import FilterEngine
+from src.screening.config.strategies import StrategyConfig
+from src.screening.filter_engine import FilterEngine
 
 def test_rule_scale_validation():
     # Percentage fields should reject values > 1.0 (e.g. 12 instead of 0.12)

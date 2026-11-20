@@ -19,17 +19,17 @@ import os
 from pathlib import Path
 import pytest
 
-from src.stage1.split_normalizer import (
+from src.screening.split_normalizer import (
     discover_split_events,
     normalize_share_facts,
     get_split_audit_metadata,
 )
-from src.stage1.providers.edgar_provider import EdgarProvider
-from src.stage1.historical_exporter import HistoricalExporter
-from src.stage1.fast_metrics import calculate_fast_metrics
-from src.stage1.metrics import calculate_edgar_metrics, build_discrete_quarters
-from src.stage1.enrichment import enrich_candidate
-from src.stage1.models import ScreeningResult, Candidate
+from src.screening.providers.edgar_provider import EdgarProvider
+from src.screening.historical_exporter import HistoricalExporter
+from src.screening.fast_metrics import calculate_fast_metrics
+from src.screening.metrics import calculate_edgar_metrics, build_discrete_quarters
+from src.screening.enrichment import enrich_candidate
+from src.screening.models import ScreeningResult, Candidate
 
 
 def test_case_1_unsplit_company_control():
@@ -349,10 +349,10 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
 
     # --- 4. Verify ZERO company-specific rules in source code ---
     src_files = [
-        Path("src/stage1/split_normalizer.py"),
-        Path("src/stage1/providers/edgar_provider.py"),
-        Path("src/stage1/metrics.py"),
-        Path("src/stage1/historical_exporter.py"),
+        Path("src/screening/split_normalizer.py"),
+        Path("src/screening/providers/edgar_provider.py"),
+        Path("src/screening/metrics.py"),
+        Path("src/screening/historical_exporter.py"),
     ]
     prohibited_tokens = ["APH", "MNST", "ALSN", "0000820313", "0000865752", "0001411207"]
 

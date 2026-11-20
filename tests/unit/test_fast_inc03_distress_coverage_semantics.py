@@ -39,7 +39,7 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.engine.contracts.distress_evidence import (
+from src.scoring.contracts.distress_evidence import (
     DistressCoverageEnum,
     DistressGateResultEnum,
     DistressLifecycleStatusEnum,
@@ -50,7 +50,7 @@ from src.engine.contracts.distress_evidence import (
     DistressEvidenceSignal,
     DistressEvidenceLedger,
 )
-from src.stage1.distress_extractor import (
+from src.screening.distress_extractor import (
     SecDistressEvidenceExtractor,
     DEFAULT_DISTRESS_SNAPSHOT_PATH,
     DEFAULT_DOCUMENTARY_SNAPSHOT_PATH,
@@ -63,8 +63,8 @@ from src.stage1.distress_extractor import (
     RULE_WARN_GOING_CONCERN_DOUBT,
     RULE_WARN_COVENANT_BREACH_NO_INSOLVENCY,
 )
-from src.engine.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
-from src.stage1.snapshot_manager import SnapshotManager, OfflineNetworkGuard, compute_sha256
+from src.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
+from src.screening.offline import OfflineNetworkGuard
 
 
 # =============================================================================

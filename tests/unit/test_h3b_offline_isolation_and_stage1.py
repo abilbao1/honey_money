@@ -32,16 +32,16 @@ import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from src.stage1.snapshot_manager import OfflineNetworkGuard, OfflineIsolationError
-from src.stage1.providers.edgar_provider import EdgarProvider
-from src.stage1.providers.yfinance_provider import YFinanceProvider
-from src.stage1.providers.macro_provider import get_macro_data, get_risk_free_rate
-from src.stage1.candidate_loader import (
+from src.screening.offline import OfflineNetworkGuard, OfflineIsolationError
+from src.screening.providers.edgar_provider import EdgarProvider
+from src.screening.providers.yfinance_provider import YFinanceProvider
+from src.screening.providers.macro_provider import get_macro_data, get_risk_free_rate
+from src.screening.candidate_loader import (
     CandidateLoader,
     STAGE1_CANDIDATES_SCHEMA,
     STAGE1_CANDIDATE_SCHEMA,
 )
-from src.stage1.models import (
+from src.screening.models import (
     Candidate,
     ScreeningResult,
     MetricsTTM,

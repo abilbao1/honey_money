@@ -25,7 +25,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import yfinance as yf
 
-from src.stage1.config.settings import settings
+from src.screening.config.settings import settings
 
 logger = logging.getLogger(__name__)
 

@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 import pyarrow.parquet as pq
 
-from src.stage1.config.settings import settings
+from src.screening.config.settings import settings
 
 SEC_USER_AGENT = settings.SEC_USER_AGENT
 # Latest filing date considered when selecting periodic filings; set by run().

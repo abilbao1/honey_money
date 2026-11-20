@@ -1,5 +1,5 @@
 import pytest
-from src.stage1.metrics import build_discrete_quarters, calculate_strict_ttm, get_latest_balance_sheet_val
+from src.screening.metrics import build_discrete_quarters, calculate_strict_ttm, get_latest_balance_sheet_val
 
 def test_get_latest_balance_sheet_val():
     facts = [
@@ -48,7 +48,7 @@ def test_calculate_strict_ttm():
     ttm, q_count, confident = calculate_strict_ttm(facts)
     assert ttm == 80
     assert q_count == 4
-    from src.stage1.models import GateStatus
+    from src.screening.models import GateStatus
     assert confident == GateStatus.PASS
     
     facts_missing = facts[:-1]

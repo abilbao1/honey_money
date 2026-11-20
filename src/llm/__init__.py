@@ -1,7 +1,7 @@
 """
 src.llm
 =======
-Unified, provider-agnostic LLM interface for Investment OS.
+Unified, provider-agnostic LLM interface (Groq, Gemini).
 Decouples agents from Groq, Gemini, and other underlying SDKs.
 """
 

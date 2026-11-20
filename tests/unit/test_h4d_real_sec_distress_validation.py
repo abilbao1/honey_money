@@ -33,12 +33,12 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.engine.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
-from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
-from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
-from src.engine.security_master import SecurityMaster
-from src.stage1.snapshot_manager import OfflineNetworkGuard, OfflineIsolationError
-from src.engine.contracts.distress_evidence import (
+from src.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
+from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
+from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
+from src.scoring.security_master import SecurityMaster
+from src.screening.offline import OfflineNetworkGuard, OfflineIsolationError
+from src.scoring.contracts.distress_evidence import (
     DistressEvidenceLedger,
     DistressEvidenceSignal,
     DistressCoverageEnum,

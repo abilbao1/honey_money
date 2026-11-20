@@ -8,7 +8,7 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.stage1.providers.edgar_provider import EdgarProvider
+from src.screening.providers.edgar_provider import EdgarProvider
 
 @pytest.fixture
 def edgar_provider():

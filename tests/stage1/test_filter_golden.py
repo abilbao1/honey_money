@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from src.stage1.filter_engine import FilterEngine
-from src.stage1.models import Candidate, MetricsTTM
+from src.screening.filter_engine import FilterEngine
+from src.screening.models import Candidate, MetricsTTM
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "screening"
 
 
 def _strategy(name):
-    from src.engine.strategy_loader import get_strategy
+    from src.screening.strategy_loader import get_strategy
     return get_strategy(name)
 
 

@@ -11,10 +11,10 @@ Validates in enrich_candidate:
 
 import pyarrow as pa
 
-from src.stage1.candidate_loader import ENRICHED_CANDIDATE_SCHEMA
-from src.stage1.enrichment import enrich_candidate
-from src.stage1.metrics import calculate_edgar_metrics
-from src.stage1.models import Candidate, ScreeningResult
+from src.screening.candidate_loader import ENRICHED_CANDIDATE_SCHEMA
+from src.screening.enrichment import enrich_candidate
+from src.screening.metrics import calculate_edgar_metrics
+from src.screening.models import Candidate, ScreeningResult
 
 
 def _quarters(values, concept_unit="USD"):

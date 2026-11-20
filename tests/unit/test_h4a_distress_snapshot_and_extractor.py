@@ -25,14 +25,14 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.engine.contracts.distress_evidence import (
+from src.scoring.contracts.distress_evidence import (
     DistressCoverageEnum,
     DistressGateResultEnum,
     DistressLifecycleStatusEnum,
     DistressEvidenceSignal,
     DistressEvidenceLedger,
 )
-from src.stage1.distress_extractor import (
+from src.screening.distress_extractor import (
     SecDistressEvidenceExtractor,
     RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11,
     RULE_BLOCK_CONFIRMED_LIQUIDATION,
@@ -45,11 +45,7 @@ from src.stage1.distress_extractor import (
     RULE_WARN_COVENANT_BREACH_NO_INSOLVENCY,
     RULE_BLOCK_CONFIRMED_CESSATION_OF_OPERATIONS,
 )
-from src.stage1.snapshot_manager import (
-    SnapshotManager,
-    OfflineNetworkGuard,
-    compute_sha256,
-)
+from src.screening.offline import OfflineNetworkGuard
 
 VALIDATION_COHORT = [
     {"cik": "0001058623", "ticker": "CMLSQ", "legal_entity_name": "Cumulus Media Inc."},

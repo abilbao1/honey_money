@@ -355,7 +355,7 @@ def test_annual_fallback_is_never_a_ttm():
 
 
 def test_flow_status_vocabulary_mirrors_stage1():
-    from src.stage1.models import STAGE1_FLOW_METRIC_STATUSES
+    from src.screening.models import STAGE1_FLOW_METRIC_STATUSES
 
     assert set(STAGE1_FLOW_METRIC_STATUSES) <= {s.value for s in FlowStatus}
     assert {s.value for s in FlowStatus} - set(STAGE1_FLOW_METRIC_STATUSES) == {"REPORTED_ZERO"}

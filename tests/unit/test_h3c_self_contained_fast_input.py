@@ -24,15 +24,15 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.stage1.fast_input_builder import (
+from src.screening.fast_input_builder import (
     FastInputBuilder,
     FAST_INPUT_PARQUET_SCHEMA,
     compute_fast_input_row_sha256,
 )
-from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
-from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
-from src.engine.contracts.fast_scoring import FastScoringPolicyV2
-from src.engine.security_master import SecurityMaster
+from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
+from src.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
+from src.scoring.contracts.fast_scoring import FastScoringPolicyV2
+from src.scoring.security_master import SecurityMaster
 
 
 @pytest.fixture(autouse=True)

@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from src.stage1.config.settings import settings
+from src.screening.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def _load_strategy_meta(strategy: str) -> dict:
 
 
 def _load_strategy_config(strategy: str):
-    from src.engine.strategy_loader import get_strategy
+    from src.screening.strategy_loader import get_strategy
     return get_strategy(strategy)
 
 
@@ -52,7 +52,7 @@ def screen(strategy: str, data_cutoff: str, run_dir: str, online: bool = False, 
     """Run the Stage 1 filter and write the candidate parquet files into run_dir."""
     from contextlib import nullcontext
 
-    from src.stage1.snapshot_manager import OfflineNetworkGuard
+    from src.screening.offline import OfflineNetworkGuard
 
     if strategy not in SUPPORTED_STRATEGIES:
         raise ValueError(f"Unsupported strategy {strategy!r}; use one of {SUPPORTED_STRATEGIES}")
@@ -66,15 +66,15 @@ def screen(strategy: str, data_cutoff: str, run_dir: str, online: bool = False, 
 
 
 def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool, limit: int) -> None:
-    from src.stage1.candidate_loader import CandidateLoader
-    from src.stage1.enrichment import build_failed_missing_full_sec_candidate, enrich_candidate
-    from src.stage1.filter_engine import FilterEngine
-    from src.stage1.metrics import calculate_edgar_metrics
-    from src.stage1.models import Candidate
-    from src.stage1.providers.edgar_provider import EdgarProvider
-    from src.stage1.providers.macro_provider import get_macro_data
-    from src.stage1.providers.yfinance_provider import YFinanceProvider
-    from src.stage1.screener import ValuationScreener, select_top_candidates
+    from src.screening.candidate_loader import CandidateLoader
+    from src.screening.enrichment import build_failed_missing_full_sec_candidate, enrich_candidate
+    from src.screening.filter_engine import FilterEngine
+    from src.screening.metrics import calculate_edgar_metrics
+    from src.screening.models import Candidate
+    from src.screening.providers.edgar_provider import EdgarProvider
+    from src.screening.providers.macro_provider import get_macro_data
+    from src.screening.providers.yfinance_provider import YFinanceProvider
+    from src.screening.screener import ValuationScreener, select_top_candidates
 
     run_id = f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     if not data_cutoff:
@@ -244,8 +244,8 @@ def _clean_opt_str(val: Any) -> Optional[str]:
 
 def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
     """Coverage tier, result status and route for a scored company (FAST 2.1.1)."""
-    from src.engine.contracts.fast_scoring import ComponentStatusEnum
-    from src.engine.scoring.fast_activation_policy import T_HIGH, T_LOW
+    from src.scoring.contracts.fast_scoring import ComponentStatusEnum
+    from src.scoring.fast_activation_policy import T_HIGH, T_LOW
 
     val_cov = score_eval.company_score_v2_validated_coverage
     d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
@@ -421,12 +421,12 @@ def score(
     input_parquet defaults to the enriched candidates written by `screen`. It may also be a
     self-contained fast_input.parquet (as used by the tests).
     """
-    from src.engine.contracts.fast_scoring import FastScoringPolicyV2
-    from src.engine.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
-    from src.engine.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
-    from src.engine.security_master import SecurityMaster
-    from src.stage1.fast_input_builder import FastInputBuilder
-    from src.stage1.snapshot_manager import OfflineNetworkGuard
+    from src.scoring.contracts.fast_scoring import FastScoringPolicyV2
+    from src.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
+    from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
+    from src.scoring.security_master import SecurityMaster
+    from src.screening.fast_input_builder import FastInputBuilder
+    from src.screening.offline import OfflineNetworkGuard
 
     run_path = Path(run_dir)
     run_path.mkdir(parents=True, exist_ok=True)
@@ -584,6 +584,6 @@ def score(
         shutil.rmtree(work_dir, ignore_errors=True)
 
     if render_reports:
-        from src.reporting.markdown_report import render_run
+        from src.scoring.reporting.markdown_report import render_run
         render_run(str(run_path))
     return payload

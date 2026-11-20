@@ -6,16 +6,16 @@ import os
 from pathlib import Path
 import pytest
 
-from src.stage1.multiclass_capitalization import (
+from src.screening.multiclass_capitalization import (
     classify_and_resolve_issuer_securities,
     deduplicate_candidates_by_cik,
     resolve_issuer_capitalization,
 )
-from src.stage1.models import Candidate, MetricsTTM, ScreeningResult
-from src.stage1.enrichment import enrich_candidate
-from src.stage1.validator import validate_record
-from src.stage1.providers.edgar_provider import EdgarProvider
-from src.stage1.metrics import calculate_edgar_metrics
+from src.screening.models import Candidate, MetricsTTM, ScreeningResult
+from src.screening.enrichment import enrich_candidate
+from src.screening.validator import validate_record
+from src.screening.providers.edgar_provider import EdgarProvider
+from src.screening.metrics import calculate_edgar_metrics
 
 
 def _build_synthetic_screening_result(
@@ -482,11 +482,11 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
     # 3. AST code scan: Assert company_specific_multi_class_rules == 0
     project_root = Path(__file__).resolve().parents[2]
     files_to_scan = [
-        "src/stage1/multiclass_capitalization.py",
-        "src/stage1/metrics.py",
-        "src/stage1/enrichment.py",
-        "src/stage1/validator.py",
-        "src/stage1/providers/edgar_provider.py",
+        "src/screening/multiclass_capitalization.py",
+        "src/screening/metrics.py",
+        "src/screening/enrichment.py",
+        "src/screening/validator.py",
+        "src/screening/providers/edgar_provider.py",
     ]
 
     prohibited_tickers = {"GOOG", "GOOGL", "HEI", "HEI-A", "HEIA", "BRK", "BRK-A", "BRK.A", "MSFT"}

@@ -26,9 +26,9 @@ FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
-from src.engine.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
-from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
-from src.engine.contracts.distress_evidence import (
+from src.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
+from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
+from src.scoring.contracts.distress_evidence import (
     DistressCoverageEnum,
     DistressGateResultEnum,
     DistressLifecycleStatusEnum,

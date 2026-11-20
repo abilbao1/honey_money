@@ -1,8 +1,8 @@
 import pytest
-from src.stage1.filter_engine import FilterEngine
-from src.engine.strategy_loader import get_strategy
-from src.stage1.config.strategies import StrategyConfig, FilterRule, Operator
-from src.stage1.models import Candidate, MetricsTTM, GateStatus
+from src.screening.filter_engine import FilterEngine
+from src.screening.strategy_loader import get_strategy
+from src.screening.config.strategies import StrategyConfig, FilterRule, Operator
+from src.screening.models import Candidate, MetricsTTM, GateStatus
 
 def test_invalid_strategy():
     with pytest.raises(ValueError):

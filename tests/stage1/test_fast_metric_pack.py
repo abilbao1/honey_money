@@ -1,5 +1,5 @@
 import pytest
-from src.stage1.fast_metrics import (
+from src.screening.fast_metrics import (
     FastMetricPackV1,
     FastMetricItem,
     calculate_elapsed_years,

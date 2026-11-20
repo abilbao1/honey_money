@@ -3,9 +3,9 @@ import json
 import os
 import shutil
 
-from src.stage1.providers.edgar_provider import EdgarProvider
-from src.stage1.historical_exporter import HistoricalExporter
-from src.stage1.historical_contracts import HistoricalFinancialSeriesContract
+from src.screening.providers.edgar_provider import EdgarProvider
+from src.screening.historical_exporter import HistoricalExporter
+from src.screening.historical_contracts import HistoricalFinancialSeriesContract
 import tempfile
 
 TMP_OUTPUT_DIR = tempfile.mkdtemp(prefix="federales_test_")
