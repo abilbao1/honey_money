@@ -118,11 +118,17 @@ def _parse_rule_v1(d: Dict[str, Any], params: Dict[str, Any]) -> FilterRule:
     )
 
 
+def sector_profiles() -> Dict[str, Any]:
+    """Sector profiles by SIC code (config/sectors.json)."""
+    path = STRATEGIES_DIR.parent / "sectors.json"
+    return json.loads(path.read_text(encoding="utf-8"))["profiles"]
+
+
 def _strategy_parameters(data: Dict[str, Any]) -> Dict[str, Any]:
     """The parameters both rule engines read from the strategy file."""
     return {
         "excluded_sic_codes": list(data["excluded_sic_codes"]),
-        "sector_profiles": data["sector_profiles"],
+        "sector_profiles": sector_profiles(),
         "metric_gates": data["metric_gates"],
         "valuation_ranking": data.get("valuation_ranking", {}),
     }

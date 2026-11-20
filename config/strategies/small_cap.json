@@ -257,39 +257,6 @@
   "excluded_sic_codes": [
     "6798"
   ],
-  "sector_profiles": {
-    "description": "Rule set applied by SIC code, first match in this order: BANK, INSURANCE, BIOTECH, CYCLICAL, else DEFAULT.",
-    "BANK": {
-      "sic_prefixes": [
-        "60",
-        "61"
-      ]
-    },
-    "INSURANCE": {
-      "sic_prefixes": [
-        "63",
-        "64"
-      ]
-    },
-    "BIOTECH": {
-      "sic_codes": [
-        "2834",
-        "2835",
-        "2836"
-      ],
-      "max_revenue_ttm_usd": 10000000.0
-    },
-    "CYCLICAL": {
-      "sic_prefixes": [
-        "10",
-        "12",
-        "13",
-        "14",
-        "29",
-        "49"
-      ]
-    }
-  },
   "metric_gates": {
     "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity).",
     "min_revenue_growth_ttm_yoy": 0.15,

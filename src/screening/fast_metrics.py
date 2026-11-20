@@ -99,6 +99,11 @@ def _interpolate_piecewise_linear(x: float, nodes: List[tuple[float, float]]) ->
             return y0 + (x - x0) / (x1 - x0) * (y1 - y0)
     return nodes[-1][1]
 
+def _roic_inputs() -> Dict[str, Any]:
+    from src.scoring.policy import load_policy
+    return load_policy().component_rules["roic_inputs"]
+
+
 def calculate_roic_scoring_curves(
     median_roic: Optional[float],
     latest_roic: Optional[float] = None,
@@ -546,7 +551,7 @@ def calculate_fast_metrics(
             st = get_period_metric(p_obj, "short_term_investments") or 0.0
             cash_st = c + st
         rev = get_period_metric(p_obj, "revenue")
-        op_cash_req = min(cash_st, rev * 0.02) if (rev is not None and rev > 0) else 0.0
+        op_cash_req = min(cash_st, rev * _roic_inputs()["operating_cash_to_revenue"]) if (rev is not None and rev > 0) else 0.0
         excess_cash = max(cash_st - op_cash_req, 0.0)
 
         tot_nibol = get_period_attr(p_obj, "total_nibol")
@@ -576,7 +581,7 @@ def calculate_fast_metrics(
             st = get_period_metric(p_obj, "short_term_investments") or 0.0
             cash_st = c + st
         rev = get_period_metric(p_obj, "revenue")
-        op_cash_req = min(cash_st, rev * 0.02) if (rev is not None and rev > 0) else 0.0
+        op_cash_req = min(cash_st, rev * _roic_inputs()["operating_cash_to_revenue"]) if (rev is not None and rev > 0) else 0.0
         excess_cash = max(cash_st - op_cash_req, 0.0)
 
         nibcl = get_period_attr(p_obj, "non_interest_bearing_current_liabilities")
@@ -677,14 +682,14 @@ def calculate_fast_metrics(
         avg_op_ic = (beg_op_ic + end_op_ic) / 2.0
         if avg_op_ic < 0:
             denom_status = "NEGATIVE_INVESTED_CAPITAL"
-        elif latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_op_ic) / latest_rev_val) < 0.01:
+        elif latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_op_ic) / latest_rev_val) < _roic_inputs()["min_invested_capital_to_revenue"]:
             denom_status = "NEAR_ZERO_INVESTED_CAPITAL"
         else:
             denom_status = "VALID"
 
     if end_op_ic_curr is not None and beg_op_ic_curr is not None:
         avg_op_ic_curr = (beg_op_ic_curr + end_op_ic_curr) / 2.0
-        if avg_op_ic_curr > 0 and latest_rev_val and (abs(avg_op_ic_curr) / latest_rev_val) >= 0.01 and nopat_latest is not None:
+        if avg_op_ic_curr > 0 and latest_rev_val and (abs(avg_op_ic_curr) / latest_rev_val) >= _roic_inputs()["min_invested_capital_to_revenue"] and nopat_latest is not None:
             op_roic_curr_only_avg = nopat_latest / avg_op_ic_curr
 
     if denom_status == "VALID" and nopat_latest is not None:
@@ -721,7 +726,7 @@ def calculate_fast_metrics(
         end_denom_status = "INSUFFICIENT_DATA"
     elif end_op_ic < 0:
         end_denom_status = "NEGATIVE_INVESTED_CAPITAL"
-    elif latest_rev_val is not None and latest_rev_val > 0 and (abs(end_op_ic) / latest_rev_val) < 0.01:
+    elif latest_rev_val is not None and latest_rev_val > 0 and (abs(end_op_ic) / latest_rev_val) < _roic_inputs()["min_invested_capital_to_revenue"]:
         end_denom_status = "NEAR_ZERO_INVESTED_CAPITAL"
     else:
         end_denom_status = "VALID"
@@ -746,7 +751,7 @@ def calculate_fast_metrics(
 
     avg_tangible_ic = ((beg_tangible_ic + end_tangible_ic) / 2.0) if (beg_tangible_ic is not None and end_tangible_ic is not None) else None
 
-    if avg_tangible_ic is not None and avg_tangible_ic > 0 and (latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_tangible_ic) / latest_rev_val) >= 0.01) and nopat_latest is not None:
+    if avg_tangible_ic is not None and avg_tangible_ic > 0 and (latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_tangible_ic) / latest_rev_val) >= _roic_inputs()["min_invested_capital_to_revenue"]) and nopat_latest is not None:
         tangible_roic_val = nopat_latest / avg_tangible_ic
         tangible_roic_status = "AVAILABLE"
     else:
@@ -775,7 +780,7 @@ def calculate_fast_metrics(
             delta_ic_val = icn - ic0
             rel_delta_ic = (abs(delta_ic_val) / latest_rev_val) if (latest_rev_val and latest_rev_val > 0) else 0.0
             sign_delta_ic = "POSITIVE" if delta_ic_val > 0 else ("NEGATIVE" if delta_ic_val < 0 else "ZERO")
-            if rel_delta_ic < 0.01:
+            if rel_delta_ic < _roic_inputs()["min_invested_capital_to_revenue"]:
                 inc_roic_val = None
                 inc_roic_status = "UNRELIABLE_DELTA_DENOMINATOR"
                 inc_interpretability = "DENOMINATOR_NEAR_ZERO_RELATIVE_TO_REVENUE"
@@ -794,7 +799,7 @@ def calculate_fast_metrics(
     cash_st_val = get_period_attr(latest_p, "cash_and_short_term_investments") if latest_p else None
     if cash_st_val is None and latest_p:
         cash_st_val = (get_period_metric(latest_p, "cash_and_equivalents") or 0.0) + (get_period_metric(latest_p, "short_term_investments") or 0.0)
-    op_cash_req_val = min(cash_st_val, latest_rev_val * 0.02) if (latest_rev_val and latest_rev_val > 0 and cash_st_val) else 0.0
+    op_cash_req_val = min(cash_st_val, latest_rev_val * _roic_inputs()["operating_cash_to_revenue"]) if (latest_rev_val and latest_rev_val > 0 and cash_st_val) else 0.0
     excess_cash_val = max(cash_st_val - op_cash_req_val, 0.0) if cash_st_val else 0.0
 
     if eq_val is not None:
@@ -863,7 +868,7 @@ def calculate_fast_metrics(
             if a_ic <= 0:
                 blocked_reasons[f"FY{cur_fy}"] = "NEGATIVE_INVESTED_CAPITAL"
                 blocked_years.append(cur_fy)
-            elif p_rev and (abs(a_ic) / p_rev) < 0.01:
+            elif p_rev and (abs(a_ic) / p_rev) < _roic_inputs()["min_invested_capital_to_revenue"]:
                 blocked_reasons[f"FY{cur_fy}"] = "NEAR_ZERO_INVESTED_CAPITAL"
                 blocked_years.append(cur_fy)
             else:
@@ -1170,10 +1175,10 @@ def calculate_fast_metrics(
         value=None,
         unit="COUNT",
         period="LATEST_ANNUAL",
-        calculation_method="max(revenue * 0.02, min(cash_and_st_investments, total_contract_liabilities))",
+        calculation_method=f"max(revenue * {_roic_inputs()['operating_cash_to_revenue']}, min(cash_and_st_investments, total_contract_liabilities))",
         inputs={
             "method": "CONTRACT_LIABILITY_ADJUSTED_PROXY_V2",
-            "base_operating_cash_rate": 0.02,
+            "base_operating_cash_rate": _roic_inputs()["operating_cash_to_revenue"],
             "status": "PROVISIONAL_PENDING_CONTRACT_LIABILITY_CASH_ALIGNMENT",
         },
         availability_status="AVAILABLE",
