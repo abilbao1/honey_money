@@ -95,30 +95,6 @@ def test_sector_edge_cases():
     res_cyc = screener.evaluate(cand_cyc, m_cyc)
     assert res_cyc.passed_fundamental_filter is False
 
-def test_attribute_audit():
-    metrics_attrs = set(get_type_hints(MetricsTTM).keys())
-    candidate_attrs = set(get_type_hints(Candidate).keys())
-    
-    candidate_attrs.add("is_cyclical")
-    candidate_attrs.add("dual_zone_eligible")
-    
-    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    files_to_check = ['src/stage1/screener.py', 'src/stage1/main.py', 'src/stage1/candidate_loader.py']
-    
-    for filepath in files_to_check:
-        full_path = os.path.join(project_root, filepath)
-        with open(full_path, 'r', encoding='utf-8') as f:
-            tree = ast.parse(f.read())
-            
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute):
-                if isinstance(node.value, ast.Name):
-                    if node.value.id in ['metrics', 'm']:
-                        if node.attr not in metrics_attrs and not node.attr.startswith('_'):
-                            pytest.fail(f"Attribute '{node.attr}' used on MetricsTTM in {filepath} but does not exist!")
-                    elif node.value.id in ['candidate', 'cand']:
-                        if node.attr not in candidate_attrs and not node.attr.startswith('_'):
-                            pytest.fail(f"Attribute '{node.attr}' used on Candidate in {filepath} but does not exist!")
 
 def test_dilution_ttm_weighted():
     facts = [

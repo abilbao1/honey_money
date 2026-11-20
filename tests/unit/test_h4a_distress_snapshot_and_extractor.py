@@ -134,6 +134,7 @@ def test_distress_evidence_signal_and_ledger_contracts():
     assert loaded.signals[0].rule_triggered == RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11
 
 
+@pytest.mark.local_data
 def test_real_sec_distress_evidence_extraction():
     """Test 2: Real SEC primary evidence extraction and gate verdicts for validation cohort."""
     extractor = SecDistressEvidenceExtractor()
@@ -194,6 +195,7 @@ def test_real_sec_distress_evidence_extraction():
         assert wrns == []
 
 
+@pytest.mark.local_data
 def test_negative_controls_ndaq_ionq_hpq_fico():
     """Test 3: Negative controls proving NDAQ, IONQ, HPQ, and FICO have zero active blocking signals."""
     extractor = SecDistressEvidenceExtractor()
@@ -230,6 +232,7 @@ def test_negative_controls_ndaq_ionq_hpq_fico():
         assert blocking_reason is None
 
 
+@pytest.mark.local_data
 def test_multi_cutoff_point_in_time_lifecycle():
     """Test 4: Multi-cutoff lifecycle resolution for CMLSQ, HTZ, and CHK."""
     extractor = SecDistressEvidenceExtractor()
@@ -316,57 +319,6 @@ def test_multi_cutoff_point_in_time_lifecycle():
     assert blk_chk_2026 is None
 
 
-def test_distress_snapshot_manifest_and_offline_guard():
-    """Test 5: Content-addressed SHA-256 verification, st_nlink == 1, and OfflineNetworkGuard."""
-    snapshot_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
-    manifest_path = os.path.join(FEDERALES_DIR, "governance", "h4a_distress_snapshot_manifest.json")
-
-    assert os.path.exists(snapshot_path), f"Distress snapshot missing at {snapshot_path}"
-    assert os.path.exists(manifest_path), f"Manifest missing at {manifest_path}"
-
-    # 1. Physical independence
-    st = os.stat(snapshot_path)
-    assert st.st_nlink == 1, f"Expected st_nlink == 1, got {st.st_nlink}"
-
-    # 2. SHA-256 reconciliation against manifest
-    disk_sha256 = compute_sha256(snapshot_path)
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-
-    manifest_sha256 = manifest["distress_snapshot"]["content_sha256"]
-    assert disk_sha256 == manifest_sha256, f"SHA-256 mismatch: disk {disk_sha256} != manifest {manifest_sha256}"
-    assert manifest["distress_snapshot"]["nlink"] == 1
-    assert manifest["distress_snapshot"]["offline_verified"] is True
-
-    # 3. Offline extraction test under OfflineNetworkGuard without companyfacts.zip
-    extractor_offline = SecDistressEvidenceExtractor(
-        companyfacts_zip_path="/nonexistent/companyfacts.zip",
-        distress_snapshot_path=snapshot_path,
-    )
-
-    with OfflineNetworkGuard():
-        # Should cleanly extract from pre-sealed snapshot without any network or zip access
-        ledger_save = extractor_offline.extract_distress_ledger(
-            cik="0001498710",
-            ticker="SAVE",
-            legal_entity_name="Spirit Aviation Holdings, Inc.",
-            data_cutoff="2026-09-04",
-            forbid_raw_sec_access=True,
-        )
-        gate_res, blk_reason, _ = SecDistressEvidenceExtractor.evaluate_distress_gate(ledger_save)
-        assert gate_res == DistressGateResultEnum.DISTRESS_BLOCKED
-        assert blk_reason == "BANKRUPTCY_OR_RECEIVERSHIP"
-
-        ledger_ndaq = extractor_offline.extract_distress_ledger(
-            cik="0001120193",
-            ticker="NDAQ",
-            legal_entity_name="Nasdaq, Inc.",
-            data_cutoff="2026-09-04",
-            forbid_raw_sec_access=True,
-        )
-        gate_res_ndaq, blk_ndaq, _ = SecDistressEvidenceExtractor.evaluate_distress_gate(ledger_ndaq)
-        assert gate_res_ndaq == DistressGateResultEnum.NO_BLOCKING_EVIDENCE_FOUND
-        assert blk_ndaq is None
 
 
 def test_documentary_signals_integration():

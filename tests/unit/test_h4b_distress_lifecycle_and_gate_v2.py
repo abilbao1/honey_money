@@ -306,6 +306,7 @@ def test_otc_5_character_q_suffix_emits_corroborating_warning():
 # 4. Multi-Cutoff Lifecycle Transitions (Real Sealed Snapshot)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_htz_multi_cutoff_lifecycle_in_sealed_snapshot():
     """Test Hertz Global (HTZ / 0001657853): Active Chapter 11 at 2020-09-30, emerged at 2026-09-04."""
     cand = {"cik": "0001657853", "ticker": "HTZ", "legal_entity_name": "HERTZ GLOBAL HOLDINGS, INC"}
@@ -326,6 +327,7 @@ def test_htz_multi_cutoff_lifecycle_in_sealed_snapshot():
     assert any(s["lifecycle_status"] == "RESOLVED" for s in res_2026.resolved_historical_signals)
 
 
+@pytest.mark.local_data
 def test_chk_multi_cutoff_lifecycle_in_sealed_snapshot():
     """Test Chesapeake Energy (CHK / 0000895126): Active Chapter 11 at 2020-09-30, emerged at 2026-09-04."""
     cand = {"cik": "0000895126", "ticker": "CHK", "legal_entity_name": "CHESAPEAKE ENERGY CORP"}
@@ -343,6 +345,7 @@ def test_chk_multi_cutoff_lifecycle_in_sealed_snapshot():
     assert len(res_2026.resolved_historical_signals) >= 1
 
 
+@pytest.mark.local_data
 def test_cmlsq_multi_cutoff_lifecycle_in_sealed_snapshot():
     """Test Cumulus Media (CMLSQ / 0001058623): 2026 Chapter 11 refiling is ACTIVE at 2026-09-04."""
     cand = {"cik": "0001058623", "ticker": "CMLSQ", "legal_entity_name": "CUMULUS MEDIA INC"}

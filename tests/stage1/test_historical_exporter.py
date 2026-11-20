@@ -6,6 +6,9 @@ import shutil
 from src.stage1.providers.edgar_provider import EdgarProvider
 from src.stage1.historical_exporter import HistoricalExporter
 from src.stage1.historical_contracts import HistoricalFinancialSeriesContract
+import tempfile
+
+TMP_OUTPUT_DIR = tempfile.mkdtemp(prefix="federales_test_")
 
 @pytest.fixture
 def exporter():
@@ -15,6 +18,7 @@ def exporter():
 def edgar_provider():
     return EdgarProvider()
 
+@pytest.mark.local_data
 def test_reproducible_export(exporter, edgar_provider):
     sample = [{'symbol': 'MSFT', 'cik': '0000789019'}]
     facts_bulk = edgar_provider.process_company_facts_bulk(sample)
@@ -28,7 +32,7 @@ def test_reproducible_export(exporter, edgar_provider):
         sec_raw_facts=sec_facts,
         upstream_run_id='test_run_reproducibility',
         data_cutoff='2026-09-04T00:00:00Z',
-        output_base_dir='outputs/test_historical',
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=5,
     )
 
@@ -38,7 +42,7 @@ def test_reproducible_export(exporter, edgar_provider):
         sec_raw_facts=sec_facts,
         upstream_run_id='test_run_reproducibility',
         data_cutoff='2026-09-04T00:00:00Z',
-        output_base_dir='outputs/test_historical',
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=5,
     )
 
@@ -56,7 +60,7 @@ def test_missing_cache_behavior(exporter):
         sec_raw_facts={},
         upstream_run_id='test_run_missing',
         data_cutoff='2026-09-04T00:00:00Z',
-        output_base_dir='outputs/test_historical',
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=5,
     )
     assert contract.coverage.coverage_status == 'INSUFFICIENT'
@@ -95,7 +99,7 @@ def test_cutoff_temporal_filter(exporter):
         sec_raw_facts=synthetic_facts,
         upstream_run_id='test_run_cutoff',
         data_cutoff='2025-01-01T00:00:00Z',
-        output_base_dir='outputs/test_historical',
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=5,
     )
 
@@ -136,7 +140,7 @@ def test_amendment_auditing_and_precedence(exporter):
         sec_raw_facts=synthetic_facts,
         upstream_run_id='test_run_amend',
         data_cutoff='2025-01-01T00:00:00Z',
-        output_base_dir='outputs/test_historical',
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
 
@@ -171,7 +175,7 @@ def test_null_preservation_and_derived_labels(exporter):
         sec_raw_facts=synthetic_facts,
         upstream_run_id='test_run_nulls',
         data_cutoff='2025-01-01T00:00:00Z',
-        output_base_dir='outputs/test_historical',
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
 

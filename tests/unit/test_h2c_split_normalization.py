@@ -244,6 +244,7 @@ def test_case_6_near_2x_change_without_split_event_not_adjusted():
     assert by_end["2022-12-31"]["adjustment_status"] == "UNADJUSTED_NO_SPLIT"
 
 
+@pytest.mark.local_data
 def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rules():
     """
     Case 7: End-to-end real SEC validation on APH, MNST, ALSN:

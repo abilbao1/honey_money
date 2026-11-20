@@ -59,6 +59,7 @@ def _load_facts_from_zip(cik_str: str) -> dict:
 # 1. FPI Identification Tests
 # -----------------------------------------------------------------------------
 
+@pytest.mark.local_data
 def test_fpi_identification_20f_filers():
     """Verify FPI identification for 20-F filers: ASML, WIX, BABA, NVO, AZN, UL, BHP."""
     test_cases = [
@@ -80,6 +81,7 @@ def test_fpi_identification_20f_filers():
         assert profile["transition_detected"] is False
 
 
+@pytest.mark.local_data
 def test_fpi_identification_40f_filers():
     """Verify FPI identification for 40-F Canadian filers: TU, CAE, EXK, AEM, GOLD, ASM."""
     test_cases = [
@@ -99,6 +101,7 @@ def test_fpi_identification_40f_filers():
         assert profile["primary_annual_form"].startswith(exp_form), f"Failed form for {tick}: {profile}"
 
 
+@pytest.mark.local_data
 def test_fpi_transitioned_to_domestic_crh():
     """Verify CRH (0000849395) transitioned from 20-F to domestic 10-K with point-in-time isolation."""
     data = _load_facts_from_zip("0000849395")
@@ -118,6 +121,7 @@ def test_fpi_transitioned_to_domestic_crh():
     assert profile_pre["primary_annual_form"].startswith("20-F")
 
 
+@pytest.mark.local_data
 def test_domestic_sec_filer_identification():
     """Verify domestic SEC filers (MSFT 0000789019, AAPL 0000320193) are classified as DOMESTIC_SEC_FILER."""
     for cik in ["0000789019", "0000320193"]:
@@ -129,6 +133,7 @@ def test_domestic_sec_filer_identification():
         assert profile["primary_annual_form"].startswith("10-K")
 
 
+@pytest.mark.local_data
 def test_reporting_profile_no_recent_annual_report():
     """Verify early cutoff with no filed annual report yields NO_RECENT_ANNUAL_REPORT."""
     data = _load_facts_from_zip("0000937966")
@@ -184,6 +189,7 @@ def test_ifrs_registry_strict_separation_from_us_gaap():
 # 3. Content-Driven 6-K Classification Tests
 # -----------------------------------------------------------------------------
 
+@pytest.mark.local_data
 def test_classify_6k_real_issuers():
     """Verify 6-K classification across real SEC foreign filings."""
     # 1. Quarterly 6-K: AZN (0000901832), GOLD/Barrick (0000756894), ASM (0000316888)
@@ -348,6 +354,7 @@ def test_interim_derivation_rejection_on_mismatched_currency_or_taxonomy():
 # 5. Currency Isolation & Standard Change Break Tests
 # -----------------------------------------------------------------------------
 
+@pytest.mark.local_data
 def test_primary_currency_isolation_baba():
     """Verify BABA (0001577552) isolates primary functional CNY from USD convenience translation."""
     data = _load_facts_from_zip("0001577552")
@@ -369,6 +376,7 @@ def test_primary_currency_isolation_baba():
     assert homo["excluded_convenience_facts_count"] > 0
 
 
+@pytest.mark.local_data
 def test_accounting_standard_change_sony():
     """Verify SONY (0000313838) detects accounting standard change break (US_GAAP -> IFRS)."""
     data = _load_facts_from_zip("0000313838")
@@ -392,6 +400,7 @@ def test_accounting_standard_change_sony():
     assert homo["accounting_standard_break"] is True  # Detects historical US GAAP
 
 
+@pytest.mark.local_data
 def test_accounting_standard_change_crh():
     """Verify CRH (0000849395) detects standard change (IFRS -> US_GAAP) and currency change (EUR -> USD)."""
     data = _load_facts_from_zip("0000849395")
@@ -525,6 +534,7 @@ def test_domestic_usd_valuation_calculated_normally():
 # 7. EdgarProvider Bulk Extraction Integration
 # -----------------------------------------------------------------------------
 
+@pytest.mark.local_data
 def test_edgar_provider_bulk_extracts_taxonomy_and_reporting_profile():
     """Verify EdgarProvider bulk extraction attaches taxonomy and reporting_profile_info."""
     provider = EdgarProvider(offline_mode=True)

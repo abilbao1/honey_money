@@ -1,6 +1,9 @@
 import pytest
 from src.stage1.historical_exporter import HistoricalExporter
 from src.stage1.historical_contracts import HistoricalFinancialSeriesContract
+import tempfile
+
+TMP_OUTPUT_DIR = tempfile.mkdtemp(prefix="federales_test_")
 
 @pytest.fixture
 def exporter():
@@ -32,7 +35,7 @@ def test_absence_of_debt_tags_yields_unresolved_not_zero(exporter):
         sec_raw_facts=sec_facts,
         upstream_run_id="test_debt_unresolved",
         data_cutoff="2024-10-01T00:00:00Z",
-        output_base_dir="outputs/test_historical",
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
     period = contract.annual_periods[0]
@@ -78,7 +81,7 @@ def test_positive_evidence_required_for_debt_free_verified(exporter):
         sec_raw_facts=sec_facts,
         upstream_run_id="test_debt_zero",
         data_cutoff="2024-10-01T00:00:00Z",
-        output_base_dir="outputs/test_historical",
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
     period = contract.annual_periods[0]
@@ -125,7 +128,7 @@ def test_interest_paid_net_tagged_as_cash_proxy_provisional(exporter):
         sec_raw_facts=sec_facts,
         upstream_run_id="test_interest_proxy",
         data_cutoff="2024-10-01T00:00:00Z",
-        output_base_dir="outputs/test_historical",
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
     period = contract.annual_periods[0]
@@ -195,7 +198,7 @@ def test_mnst_operating_vs_finance_lease_classification(exporter):
         sec_raw_facts=sec_facts,
         upstream_run_id="test_lease_segregation",
         data_cutoff="2025-03-01T00:00:00Z",
-        output_base_dir="outputs/test_historical",
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
     period = contract.annual_periods[0]
@@ -276,7 +279,7 @@ def test_msft_lease_status_pending_and_excluded_from_net_debt(exporter):
         sec_raw_facts=sec_facts,
         upstream_run_id="test_msft_leases",
         data_cutoff="2024-08-01T00:00:00Z",
-        output_base_dir="outputs/test_historical",
+        output_base_dir=TMP_OUTPUT_DIR,
         requested_years=1,
     )
     period = contract.annual_periods[0]

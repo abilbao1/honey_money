@@ -9,6 +9,7 @@ from src.stage1.filter_engine import FilterEngine
 from src.stage1.config.strategies import get_strategy
 from src.stage1.config.settings import settings
 
+@pytest.mark.local_data
 def test_representative_baseline_companies_pass_with_market_data():
     sample_tickers = ['MSFT', 'NVDA', 'AVGO', 'MNST', 'FICO']
     strat = get_strategy('mid-large')

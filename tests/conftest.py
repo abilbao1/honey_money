@@ -1,19 +1,28 @@
 import os
+from pathlib import Path
+
 import pytest
 
-# Set SECURITY_MASTER_ENV to TEST for pytest execution by default
+# Tests use the security master fixture in tests/fixtures unless told otherwise.
 os.environ.setdefault("SECURITY_MASTER_ENV", "TEST")
 
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+LOCAL_SNAPSHOTS = [
+    DATA_DIR / "sec_edgar" / "companyfacts.zip",
+    DATA_DIR / "security_master" / "sec_security_master_snapshot_v1.json",
+]
 
-@pytest.fixture(autouse=True)
-def _isolate_fast_production_health_ledger(tmp_path):
-    """Prevents default FastProductionHealthLedger() instances in tests from mutating the canonical seal."""
-    prev = os.environ.get("FAST_PRODUCTION_HEALTH_LEDGER_PATH")
-    os.environ["FAST_PRODUCTION_HEALTH_LEDGER_PATH"] = str(tmp_path / "test_fast_production_health_ledger.jsonl")
-    try:
-        yield
-    finally:
-        if prev is None:
-            os.environ.pop("FAST_PRODUCTION_HEALTH_LEDGER_PATH", None)
-        else:
-            os.environ["FAST_PRODUCTION_HEALTH_LEDGER_PATH"] = prev
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "local_data: needs the local SEC / market snapshots in data/ (skipped when absent)"
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if all(p.exists() for p in LOCAL_SNAPSHOTS):
+        return
+    skip = pytest.mark.skip(reason="local data snapshots not present in data/")
+    for item in items:
+        if "local_data" in item.keywords:
+            item.add_marker(skip)

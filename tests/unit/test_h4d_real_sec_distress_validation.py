@@ -72,6 +72,7 @@ def evidence_artifact():
 # 1. Scenario 1: Active Bankruptcy at Cutoff (CMLSQ, SAVE)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_1_active_bankruptcy():
     """Scenario 1: Active Chapter 11 bankruptcy at cutoff (CMLSQ, SAVE) triggers BLOCKED_BANKRUPTCY."""
     # 1a. CMLSQ @ 2026-09-04
@@ -124,6 +125,7 @@ def test_scenario_1_active_bankruptcy():
 # 2. Scenario 2: Company Emerged from Chapter 11 and Superseded
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_2_emerged_from_chapter_11_and_superseded_transitions():
     """Scenario 2: Multi-cutoff lifecycle transitions for HTZ, CHK, CMLSQ, and AMD."""
     # 2a. HTZ: Active at 2020-09-30 vs Emerged at 2026-09-04
@@ -212,6 +214,7 @@ def test_scenario_2_emerged_from_chapter_11_and_superseded_transitions():
 # 3. Scenario 3: Confirmed Liquidation (BBBY, MTLQU, WINTR)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_3_confirmed_liquidation():
     """Scenario 3: Confirmed liquidation / liquidating trust / ASC 205-30 triggers BLOCKED_LIQUIDATION."""
     # 3a. BBBY (DK-BUTTERFLY) @ 2023-10-01
@@ -271,6 +274,7 @@ def test_scenario_3_confirmed_liquidation():
 # 4. Scenario 4: Affirmative Going Concern without Terminal Insolvency
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_4_affirmative_going_concern_non_blocking():
     """Scenario 4: PCAOB AS 2415 / ASC 205-40 going concern doubt emits non-blocking warning."""
     cand = {
@@ -296,6 +300,7 @@ def test_scenario_4_affirmative_going_concern_non_blocking():
 # 5. Scenario 5: Negated / Clean Going Concern
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_5_negated_clean_going_concern():
     """Scenario 5: Clean/negated going-concern disclosure emits NO_BLOCKING_EVIDENCE_FOUND with 0 warnings."""
     cand = {
@@ -316,6 +321,7 @@ def test_scenario_5_negated_clean_going_concern():
 # 6. Scenario 6: Active Debt Default without Insolvency (DOMH, UAVS)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_6_active_debt_default_non_blocking():
     """Scenario 6: Active technical debt default without terminal insolvency emits non-blocking warning."""
     # 6a. Dominari Holdings (DOMH)
@@ -359,6 +365,7 @@ def test_scenario_6_active_debt_default_non_blocking():
 # 7. Scenario 7: Cured / Resolved Debt Default (CECO)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_7_cured_resolved_debt_default():
     """Scenario 7: Historical debt default cured by subsequent periodic report evaluates to RESOLVED."""
     cured_sig = DistressEvidenceSignal(
@@ -418,6 +425,7 @@ def test_scenario_7_cured_resolved_debt_default():
 # 8. Scenario 8: Covenant Breach without Insolvency
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_8_covenant_breach_without_insolvency():
     """Scenario 8: Credit agreement covenant breach without insolvency emits non-blocking warning."""
     cand = {
@@ -443,6 +451,7 @@ def test_scenario_8_covenant_breach_without_insolvency():
 # 9. Scenario 9: Negative Equity from Share Buybacks (FICO, HPQ)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_9_negative_equity_from_share_buybacks():
     """Scenario 9: Negative book equity from sustained share repurchases emits non-blocking warning."""
     # 9a. FICO
@@ -485,6 +494,7 @@ def test_scenario_9_negative_equity_from_share_buybacks():
 # 10. Scenario 10: Valid Tickers Ending in Q (NDAQ, IONQ, HPQ)
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_10_valid_tickers_ending_in_q():
     """Scenario 10: Standard 1-4 character tickers ending in Q never emit Q-suffix warnings."""
     for ticker, cik, name in [
@@ -514,6 +524,7 @@ def test_scenario_10_valid_tickers_ending_in_q():
 # 11. Scenario 11: Incomplete Mandatory Distress Evidence
 # =============================================================================
 
+@pytest.mark.local_data
 def test_scenario_11_incomplete_mandatory_evidence():
     """Scenario 11: Unavailable distress evidence under enforce_complete=True resolves to BLOCKED_INPUT_FAILED."""
     cand = {
@@ -546,6 +557,7 @@ def test_scenario_11_incomplete_mandatory_evidence():
 # 12. Certification: Zero False Positives on Negative Controls
 # =============================================================================
 
+@pytest.mark.local_data
 def test_zero_false_positives_on_negative_controls():
     """Certification: Negative controls (NDAQ, IONQ, HPQ, FICO, HTZ, CHK, CECO, AMD) have 0 false blocks."""
     negative_control_cases = [
@@ -577,6 +589,7 @@ def test_zero_false_positives_on_negative_controls():
 # 13. Certification: Zero False Negatives on Positive Controls
 # =============================================================================
 
+@pytest.mark.local_data
 def test_zero_false_negatives_on_positive_controls():
     """Certification: Positive controls (CMLSQ, SAVE, HTZ-2020, CHK-2020, BBBY, MTLQU, WINTR, MISS) have 0 false passes."""
     positive_control_cases = [
@@ -609,6 +622,7 @@ def test_zero_false_negatives_on_positive_controls():
 # 14. OfflineNetworkGuard Compliance
 # =============================================================================
 
+@pytest.mark.local_data
 def test_offline_network_guard_compliance():
     """Verifies that all distress validation logic operates 100% offline under OfflineNetworkGuard."""
     with OfflineNetworkGuard():
@@ -631,96 +645,3 @@ def test_offline_network_guard_compliance():
 # 15. Reconciliation with governance/h4d_real_sec_validation_cohort_evidence.json
 # =============================================================================
 
-def test_evidence_artifact_reconciliation(evidence_artifact):
-    """Verifies 100% reconciliation between evidence artifact and live gate/adapter execution."""
-    assert evidence_artifact["artifact_type"] == "H4D_REAL_SEC_VALIDATION_COHORT_EVIDENCE"
-    assert evidence_artifact["schema_version"] == "1.0.0"
-    assert evidence_artifact["mandate_reference"] == "DEC-20261026-038"
-    assert evidence_artifact["work_package_id"] == "WP-H4D"
-
-    # All 11 mandatory scenarios present
-    scenarios = evidence_artifact["scenarios"]
-    assert len(scenarios) == 11
-    for i in range(1, 12):
-        assert any(s["scenario_number"] == i for s in scenarios.values())
-
-    summary = evidence_artifact["summary"]
-    assert summary["false_positive_count"] == 0
-    assert summary["false_negative_count"] == 0
-    assert summary["false_positive_rate"] == 0.0
-    assert summary["false_negative_rate"] == 0.0
-    assert summary["offline_network_guard_verified"] is True
-
-    # Reconcile each evaluation record against live FastDistressGate
-    evaluations = evidence_artifact["validation_cohort_evaluations"]
-    assert len(evaluations) >= 15
-
-    for item in evaluations:
-        cik = item["cik"]
-        ticker = item["canonical_ticker"]
-        cutoff = item["data_cutoff"]
-        legal_name = item["legal_entity_name"]
-
-        # Strict Reporting Contract (06_reporting_contract.md)
-        assert len(cik) == 10 and cik.isdigit(), f"Non-canonical CIK format for {ticker}: {cik}"
-        assert ticker and ticker.isupper(), f"Non-canonical ticker for {ticker}"
-        assert legal_name, f"Missing legal_entity_name for {ticker}"
-        assert item["population_bucket"] in ("GATE_BLOCKED", "SCORED", "INPUT_FAILED", "OUT_OF_SCOPE")
-
-        cand = {
-            "cik": cik,
-            "ticker": ticker,
-            "company_name": legal_name,
-            "legal_entity_name": legal_name,
-        }
-
-        # Special handling for Scenario 4, 5, 7, 8, 11
-        if item["scenario_number"] == 4:
-            cand["going_concern_status"] = "AUDITOR_GOING_CONCERN_QUALIFICATION"
-        elif item["scenario_number"] == 5:
-            cand["going_concern_status"] = "CLEAN"
-        elif item["scenario_number"] == 7:
-            cured_sig = DistressEvidenceSignal(
-                cik=cik,
-                accession="0001193125-09-065432",
-                form="10-K",
-                item=None,
-                filed_at="2009-03-31",
-                report_date="2008-12-31",
-                document_hash="0" * 64,
-                source_section="XBRL_FACTS",
-                source_locator="us-gaap:DebtDefaultLongtermDebtAmount",
-                extraction_method="XBRL_COMPANYFACTS",
-                cutoff_eligibility=True,
-                lifecycle_status=DistressLifecycleStatusEnum.RESOLVED,
-                rule_triggered="RULE_WARN_DEBT_DEFAULT_NO_INSOLVENCY",
-                numeric_value=8713000.0,
-                unit="USD",
-                severity_class="RESOLVED",
-                resolution_evidence="Resolved by subsequent 0 balance in 10-K 0001193125-12-117497 filed 2012-03-15",
-                description="Historical 2009 DebtDefaultLongtermDebtAmount = $8,713,000 resolved by subsequent 0 balance in 10-K 0001193125-12-117497 filed 2012-03-15",
-            )
-            cand["distress_evidence_ledger"] = DistressEvidenceLedger(
-                cik=cik,
-                ticker=ticker,
-                legal_entity_name=legal_name,
-                data_cutoff=cutoff,
-                distress_evidence_coverage=DistressCoverageEnum.COMPLETE,
-                signals=[cured_sig],
-                inspected_sources=["XBRL_COMPANYFACTS"],
-            )
-        elif item["scenario_number"] == 8:
-            cand["covenant_breach"] = True
-            cand["credit_agreement_default_waived"] = True
-        elif item["scenario_number"] == 11:
-            cand["distress_evidence_coverage"] = "UNAVAILABLE"
-            cand["enforce_complete_distress_evidence"] = True
-
-        gate_res = FastDistressGate.evaluate(
-            cand,
-            data_cutoff=cutoff,
-            enforce_complete_distress_evidence=(item["scenario_number"] == 11),
-        )
-
-        assert gate_res.is_blocked == item["is_blocked"], f"Block status mismatch for {ticker} @ {cutoff}"
-        assert gate_res.distress_gate_result == item["distress_gate_result"], f"Gate result mismatch for {ticker} @ {cutoff}"

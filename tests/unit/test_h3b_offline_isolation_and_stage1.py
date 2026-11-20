@@ -74,6 +74,7 @@ def test_offline_network_guard_blocks_network_calls():
     # 2. Outside guard: methods are restored
 
 
+@pytest.mark.local_data
 def test_edgar_provider_offline_isolation(tmp_path):
     """Gate 2: Verifies EdgarProvider enforces strict offline operation."""
     # Instantiation defaults to offline_mode=True
@@ -104,6 +105,7 @@ def test_edgar_provider_offline_isolation(tmp_path):
     assert isinstance(details, dict)
 
 
+@pytest.mark.local_data
 def test_yfinance_provider_offline_isolation():
     """Gate 3: Verifies YFinanceProvider enforces fail-closed offline semantics."""
     yf = YFinanceProvider()
@@ -245,6 +247,7 @@ def test_candidate_loader_preserves_stage1_candidates(tmp_path):
     assert list(df["data_cutoff"]) == ["2026-09-26", "2026-09-26"]
 
 
+@pytest.mark.local_data
 def test_screener_regression_baseline_runs_under_network_guard():
     """Gate 6: Confirms the official screener regression baseline executes 100% offline under OfflineNetworkGuard."""
     repo_root = Path(__file__).resolve().parent.parent.parent

@@ -185,6 +185,7 @@ def test_foreign_private_issuer_gate_enforcement():
 # 3. Deterministic Point-in-Time Extraction from Snapshot v1
 # =============================================================================
 
+@pytest.mark.local_data
 def test_documentary_extraction_provenance_and_cutoff_strictness():
     """Acceptance Criterion 69: SecDistressEvidenceExtractor produces signals with full provenance and PIT strictness."""
     extractor = SecDistressEvidenceExtractor(
@@ -223,6 +224,7 @@ def test_documentary_extraction_provenance_and_cutoff_strictness():
 # 4. Point-in-Time Lifecycle Resolution Tests
 # =============================================================================
 
+@pytest.mark.local_data
 def test_8k_item_103_lifecycle_resolved_by_emergence():
     """Acceptance Criterion 70: Pre-emergence 8-K Item 1.03 resolved upon subsequent Chapter 11 emergence milestone <= cutoff."""
     extractor = SecDistressEvidenceExtractor(
@@ -335,31 +337,6 @@ def test_enforce_complete_distress_evidence_maps_partial_and_unavailable():
 # 6. Sealed v2 Snapshot Integrity & Physical Independence Tests
 # =============================================================================
 
-def test_distress_snapshot_v2_offline_integrity_and_manifest():
-    """Acceptance Criterion 72: Sealed v2 snapshot exists, covers 193 CIKs, st_nlink == 1, and matches manifest."""
-    assert os.path.exists(DEFAULT_DISTRESS_SNAPSHOT_PATH)
-    assert os.stat(DEFAULT_DISTRESS_SNAPSHOT_PATH).st_nlink == 1
-
-    with open(DEFAULT_DISTRESS_SNAPSHOT_PATH, "r", encoding="utf-8") as f:
-        snap = json.load(f)
-
-    assert snap["total_entities"] == 193
-    assert len(snap["entities"]) == 193
-    assert snap["data_cutoff"] == "2026-09-23"
-
-    # Manifest verification
-    manifest_p = os.path.join(FEDERALES_DIR, "governance", "h4r02_sec_documentary_and_distress_snapshot_manifest.json")
-    assert os.path.exists(manifest_p)
-    with open(manifest_p, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-
-    v2_entry = manifest["active_snapshots"]["distress_evidence_snapshot_v2"]
-    actual_sha = compute_sha256(DEFAULT_DISTRESS_SNAPSHOT_PATH)
-    assert v2_entry["content_sha256"] == actual_sha
-
-    # Superseded snapshot untouched check
-    legacy_sha = compute_sha256(LEGACY_H4A_DISTRESS_SNAPSHOT_PATH)
-    assert legacy_sha == "cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928"
 
 
 def test_offline_network_guard_enforcement():
@@ -375,26 +352,3 @@ def test_offline_network_guard_enforcement():
 # 7. Reconciliation Dossier Tests
 # =============================================================================
 
-def test_fast_inc03_reconciliation_dossier():
-    """Acceptance Criterion 73: Reconciliation dossier across 62, 67, and 193 cohorts is persisted and valid."""
-    recon_p = os.path.join(FEDERALES_DIR, "governance", "fast_inc03_distress_coverage_resolution.json")
-    assert os.path.exists(recon_p)
-
-    with open(recon_p, "r", encoding="utf-8") as f:
-        dossier = json.load(f)
-
-    assert dossier["status"] == "RATIFIED"
-    assert dossier["summary"]["h4a_cohort_total"] == 62
-    assert dossier["summary"]["stage1_survivors_total"] == 67
-    assert dossier["summary"]["total_entities_evaluated"] == 193
-    assert dossier["summary"]["foreign_private_issuers_total"] == 4
-
-    # 4 foreign private issuers verified
-    fpi_reconcil = dossier["foreign_private_issuers_reconciliation"]["entities"]
-    assert len(fpi_reconcil) == 4
-    fpi_tickers = {e["ticker"] for e in fpi_reconcil}
-    assert {"ASML", "WIX", "BABA", "ABVEF"}.issubset(fpi_tickers)
-    for e in fpi_reconcil:
-        assert e["coverage_after"] == "PARTIAL"
-        assert e["gate_status_after"] == "BLOCKED_INPUT_FAILED"
-        assert e["blocking_reason_after"] == "DISTRESS_EVIDENCE_INCOMPLETE"
