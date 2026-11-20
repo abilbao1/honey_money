@@ -40,3 +40,12 @@ def _security_master_fixture():
 
     SecurityMaster.load(str(SECURITY_MASTER_FIXTURE))
     yield
+
+
+def _metric_gates():
+    from src.screening.strategy_loader import get_strategy
+    return get_strategy("small").metric_gates
+
+
+# Gate thresholds for tests that call calculate_edgar_metrics directly.
+METRIC_GATES = _metric_gates()

@@ -152,16 +152,17 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
         logger.info(f"Modo de prueba: limitando a las primeras {limit} empresas.")
         universe = universe[:limit]
 
-    logger.info("Paso 1.5: Filtro Sectorial (Excluyendo REITs)...")
+    excluded_codes = set(strat_config.excluded_sic_codes)
+    logger.info(f"Paso 1.5: Filtro Sectorial (excluye SIC {sorted(excluded_codes)})...")
     universe_filtered = []
     excluded_sic = []
     for u in universe:
-        if str(u.get("sic", "")) == "6798":
-            u["exclusion_reason"] = "SIC 6798 (REITs)"
+        if str(u.get("sic", "")) in excluded_codes:
+            u["exclusion_reason"] = f"SIC {u.get('sic')} excluded by the strategy"
             excluded_sic.append(u)
         else:
             universe_filtered.append(u)
-    logger.info(f"Empresas excluidas por ser REITs: {len(excluded_sic)}")
+    logger.info(f"Empresas excluidas por sector: {len(excluded_sic)}")
     universe = universe_filtered
     logger.info(f"Universo: {len(universe)} emisores")
 
@@ -183,7 +184,9 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
     candidates_passed_quality = []
     borderline_candidates = []
     logger.info("Paso 5: Evaluación Final (Market Cap)...")
-    all_metrics = edgar.calculate_metrics_bulk(pre_candidates, bulk_prices, concepts=required_concepts, data_cutoff=data_cutoff)
+    all_metrics = edgar.calculate_metrics_bulk(
+        pre_candidates, bulk_prices, concepts=required_concepts, data_cutoff=data_cutoff, gates=strat_config.metric_gates
+    )
     for u in pre_candidates:
         ticker = u["symbol"]
         metrics = all_metrics[ticker]
@@ -228,7 +231,9 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
             ticker = r.candidate.ticker
             data = full_sec_data.get(ticker)
             if data and (data.get("annual") or data.get("quarterly")):
-                r.metrics = calculate_edgar_metrics(ticker, data, bulk_prices.get(ticker, {}), data_cutoff=data_cutoff)
+                r.metrics = calculate_edgar_metrics(
+                    ticker, data, bulk_prices.get(ticker, {}), data_cutoff=data_cutoff, gates=strat_config.metric_gates
+                )
 
         logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
         val_data = {}
@@ -237,7 +242,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
             top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=max_cands)
             final_candidates = top_50 + leftover
         else:
-            final_candidates = v_screener.score_candidates(candidates_passed_quality, val_data)
+            final_candidates = v_screener.score_candidates(candidates_passed_quality, val_data, strat_config.valuation_ranking)
             top_50 = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
 
         logger.info("Paso 7: Enriqueciendo TOP 50 con datos brutos...")

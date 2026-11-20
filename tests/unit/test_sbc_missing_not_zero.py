@@ -9,6 +9,7 @@ Validates in enrich_candidate:
 5. The ENRICHED_CANDIDATE_SCHEMA column stays float64 and round-trips None as null.
 """
 
+from tests.conftest import METRIC_GATES
 import pyarrow as pa
 
 from src.screening.candidate_loader import ENRICHED_CANDIDATE_SCHEMA
@@ -46,7 +47,7 @@ def _sec_data(sbc_quarters=None):
 
 def _enrich(sec_data):
     cand = Candidate(ticker="TST", company_name="Test Corp", cik="0000000001", market_cap=1_000_000_000.0)
-    m = calculate_edgar_metrics("TST", sec_data, {"price": 100.0, "price_effective_at": "2026-02-15T00:00:00Z"})
+    m = calculate_edgar_metrics("TST", sec_data, {"price": 100.0, "price_effective_at": "2026-02-15T00:00:00Z"}, gates=METRIC_GATES)
     res = ScreeningResult(candidate=cand, metrics=m, passed_fundamental_filter=True)
     return enrich_candidate(
         res,

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tests.conftest import METRIC_GATES
+
 import ast
 import json
 import os
@@ -386,7 +388,7 @@ def test_case_6_real_hei_heia_sec_facts():
         "HEI-A",
         sec_data,
         {"price": 221.07, "ticker": "HEI-A", "classes_included": ["HEI-A", "HEI"]},
-        data_cutoff="2026-09-26",
+        data_cutoff="2026-09-26", gates=METRIC_GATES
     )
 
     assert m_partial.shares_scope_classification == "SINGLE_CLASS_PARTIAL_SHARES"
@@ -405,7 +407,7 @@ def test_case_6_real_hei_heia_sec_facts():
             "class_shares": {"HEI": 55_143_000.0, "HEI-A": 84_559_000.0},
             "class_prices": {"HEI": 275.00, "HEI-A": 221.07},
         },
-        data_cutoff="2026-09-26",
+        data_cutoff="2026-09-26", gates=METRIC_GATES
     )
 
     assert m_reconciled.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM"
@@ -454,7 +456,7 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
         "GOOGL",
         sec_data,
         {"price": 338.36, "ticker": "GOOGL", "classes_included": ["GOOGL", "GOOG"]},
-        data_cutoff="2026-09-26",
+        data_cutoff="2026-09-26", gates=METRIC_GATES
     )
 
     assert len(m_goog.classes_included) > 1
@@ -473,7 +475,7 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
             "class_shares": {"GOOGL": 5_800_000_000.0, "GOOG": 6_430_000_000.0},
             "class_prices": {"GOOGL": 338.36, "GOOG": 336.50},
         },
-        data_cutoff="2026-09-26",
+        data_cutoff="2026-09-26", gates=METRIC_GATES
     )
     assert m_goog_reconciled.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM"
     expected_goog_cap = (5_800_000_000.0 * 338.36) + (6_430_000_000.0 * 336.50)

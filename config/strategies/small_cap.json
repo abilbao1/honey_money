@@ -253,5 +253,70 @@
         }
       ]
     }
+  },
+  "excluded_sic_codes": [
+    "6798"
+  ],
+  "sector_profiles": {
+    "description": "Rule set applied by SIC code, first match in this order: BANK, INSURANCE, BIOTECH, CYCLICAL, else DEFAULT.",
+    "BANK": {
+      "sic_prefixes": [
+        "60",
+        "61"
+      ]
+    },
+    "INSURANCE": {
+      "sic_prefixes": [
+        "63",
+        "64"
+      ]
+    },
+    "BIOTECH": {
+      "sic_codes": [
+        "2834",
+        "2835",
+        "2836"
+      ],
+      "max_revenue_ttm_usd": 10000000.0
+    },
+    "CYCLICAL": {
+      "sic_prefixes": [
+        "10",
+        "12",
+        "13",
+        "14",
+        "29",
+        "49"
+      ]
+    }
+  },
+  "metric_gates": {
+    "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity).",
+    "min_revenue_growth_ttm_yoy": 0.15,
+    "max_dilution_ttm_yoy": 0.06,
+    "max_net_debt_to_ebitda": 3.0,
+    "min_cash_runway_months": 18.0,
+    "low_liquidity_adv_20d_usd": 2000000.0
+  },
+  "evaluator_params": {
+    "biotech_min_financing_cash_per_new_share_to_price": 0.25,
+    "cyclical_min_normalized_ebitda_margin": 0.2,
+    "cyclical_min_normalized_fcf_margin": 0.05
+  },
+  "valuation_ranking": {
+    "description": "Harmonized valuation score: percentile-weighted yields per cohort (A: EBITDA > 0, B: otherwise).",
+    "min_ev_to_market_cap": 0.5,
+    "borderline_ebitda_margin": 0.02,
+    "cohort_a_weights": {
+      "fcf_yield": 0.4,
+      "ebitda_yield": 0.35,
+      "gp_yield": 0.25
+    },
+    "cohort_b_weights": {
+      "gp_yield": 0.6,
+      "growth_adj_sales_yield": 0.4
+    },
+    "base_weight_with_forward_yield": 0.93,
+    "forward_yield_weight": 0.07
   }
 }

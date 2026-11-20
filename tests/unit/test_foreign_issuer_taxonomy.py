@@ -12,6 +12,7 @@ Verifies:
 7. EdgarProvider bulk extraction attaching taxonomy and reporting profile metadata.
 """
 
+from tests.conftest import METRIC_GATES
 import json
 import os
 import sys
@@ -442,7 +443,7 @@ def test_cross_currency_valuation_guard_in_metrics():
         "price_effective_at": "2024-09-01",
     }
 
-    metrics = calculate_edgar_metrics(ticker="EUR_TEST", sec_data=sec_data_eur, market_data=market_data_usd, data_cutoff="2024-09-01")
+    metrics = calculate_edgar_metrics(ticker="EUR_TEST", sec_data=sec_data_eur, market_data=market_data_usd, data_cutoff="2024-09-01", gates=METRIC_GATES)
     assert metrics.reporting_currency == "EUR"
     assert metrics.price_currency == "USD"
     assert "CROSS_CURRENCY_UNCONVERTED_VALUATION_OMITTED" in metrics.calculation_warnings

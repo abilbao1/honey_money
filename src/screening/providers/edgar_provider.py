@@ -679,6 +679,7 @@ class EdgarProvider:
         market_data: Dict[str, Dict[str, Any]],
         concepts: Optional[List[str]] = None,
         data_cutoff: Optional[str] = None,
+        gates: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """calculate_edgar_metrics for every symbol of universe, in worker processes.
 
@@ -690,7 +691,7 @@ class EdgarProvider:
         for t in targets:
             t["market"] = {sym: market_data.get(sym, {}) for sym in t["symbols"] if sym in wanted}
         out: Dict[str, Any] = {}
-        for t, metrics in _run_workers(_metrics_chunk, str(self.facts_zip_path), targets, concepts, data_cutoff, None):
+        for t, metrics in _run_workers(_metrics_chunk, str(self.facts_zip_path), targets, concepts, data_cutoff, gates):
             out.update(metrics)
         return out
 
@@ -898,14 +899,14 @@ def _prepare_chunk(args) -> List[tuple]:
 def _metrics_chunk(args) -> List[tuple]:
     from src.screening.metrics import calculate_edgar_metrics
 
-    targets, concepts, data_cutoff, _ = args
+    targets, concepts, data_cutoff, gates = args
     out = []
     for t in targets:
         mapped, _ = _company_facts(t, concepts, data_cutoff, None)
         mapped["canonical_issuer_key"] = t["canonical_issuer_key"]
         mapped["classes_included"] = t["classes_included"]
         metrics = {
-            sym: calculate_edgar_metrics(sym, dict(mapped), mkt, data_cutoff=data_cutoff)
+            sym: calculate_edgar_metrics(sym, dict(mapped), mkt, data_cutoff=data_cutoff, gates=gates)
             for sym, mkt in t["market"].items()
         }
         out.append((t, metrics))

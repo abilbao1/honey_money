@@ -3,7 +3,7 @@ from functools import lru_cache
 from typing import Optional, Dict, Any, List, Tuple
 from datetime import datetime
 
-from src.screening.config.settings import settings
+from src.screening.providers.macro_provider import screening_wacc
 
 logger = logging.getLogger(__name__)
 
@@ -416,6 +416,8 @@ def calculate_strict_ttm(facts: List[dict], is_average: bool = False, offset_yea
     return val, 4, GateStatus.PASS
 
 def calculate_historical_annual_roic(ann: Dict[str, List[dict]]) -> Tuple[List[Tuple[str, float]], Optional[bool]]:
+    wacc_cfg = screening_wacc()
+
     def get_latest_fact_on_date(facts, date_str):
         matches = [f for f in facts if f.get('end') == date_str]
         if not matches: return None
@@ -432,7 +434,7 @@ def calculate_historical_annual_roic(ann: Dict[str, List[dict]]) -> Tuple[List[T
         op_inc = get_latest_fact_on_date(op_facts, d)
         tax = get_latest_fact_on_date(ann.get('income_tax_expense', []), d) or 0.0
         pre_tax = get_latest_fact_on_date(ann.get('income_before_tax', []), d) or op_inc
-        tax_rate = max(0.0, min(1.0, tax / pre_tax)) if (pre_tax and pre_tax > 0) else 0.21
+        tax_rate = max(0.0, min(1.0, tax / pre_tax)) if (pre_tax and pre_tax > 0) else wacc_cfg["default_tax_rate"]
         nopat = op_inc * (1.0 - tax_rate) if op_inc is not None else 0.0
         
         assets = get_latest_fact_on_date(ann.get('total_assets', []), d)
@@ -448,7 +450,7 @@ def calculate_historical_annual_roic(ann: Dict[str, List[dict]]) -> Tuple[List[T
     
     stability = None
     if len(obs) >= 2:
-        stability = all(r >= 0.10 for _, r in obs)
+        stability = all(r >= wacc_cfg["roic_stability_min"] for _, r in obs)
     return obs, stability
 
 def calculate_edgar_metrics(
@@ -457,7 +459,10 @@ def calculate_edgar_metrics(
     market_data: Dict[str, Any],
     wacc_override: Optional[float] = None,
     data_cutoff: str = "",
+    *,
+    gates: Dict[str, Any],
 ) -> MetricsTTM:
+    """Stage 1 metrics of one company. gates: the strategy's metric_gates (config/strategies)."""
     from src.screening.models import MetricsTTM, GateStatus, ConfidenceLevel, EvaluationStatus
     _QUARTERS_CACHE.clear()
     annual = sec_data.get('annual', {})
@@ -613,7 +618,7 @@ def calculate_edgar_metrics(
         if rev_ttm_prior > 0:
             m.revenue_growth_ttm_yoy = (m.revenue_ttm / rev_ttm_prior) - 1.0
             
-            if m.revenue_growth_ttm_yoy > 0.15:
+            if m.revenue_growth_ttm_yoy > gates["min_revenue_growth_ttm_yoy"]:
                 m.revenue_gate_status = GateStatus.PASS
             else:
                 m.revenue_gate_status = GateStatus.FAIL_VALUE
@@ -650,7 +655,7 @@ def calculate_edgar_metrics(
         m.dilution_ttm_yoy = (dil_ttm / dil_ttm_prior) - 1.0
         m.dilution_data_confidence = ConfidenceLevel.HIGH
         
-        if m.dilution_ttm_yoy <= 0.06:
+        if m.dilution_ttm_yoy <= gates["max_dilution_ttm_yoy"]:
             m.dilution_gate_status = GateStatus.PASS
         else:
             m.dilution_gate_status = GateStatus.FAIL_VALUE
@@ -745,7 +750,7 @@ def calculate_edgar_metrics(
                 
             if m.average_quarterly_burn > 0:
                 m.cash_runway_months = (total_liquid / m.average_quarterly_burn) * 3.0
-                m.cash_runway_status = EvaluationStatus.PASS if m.cash_runway_months >= 18.0 else EvaluationStatus.FAIL
+                m.cash_runway_status = EvaluationStatus.PASS if m.cash_runway_months >= gates["min_cash_runway_months"] else EvaluationStatus.FAIL
             else:
                 m.cash_runway_months = None
                 m.cash_runway_status = EvaluationStatus.INSUFFICIENT_DATA
@@ -769,7 +774,7 @@ def calculate_edgar_metrics(
             m.solvency_gate_status = GateStatus.PASS
         else:
             m.net_debt_to_ebitda = m.net_debt / m.ebitda_ttm
-            if m.net_debt_to_ebitda <= 3.0:
+            if m.net_debt_to_ebitda <= gates["max_net_debt_to_ebitda"]:
                 m.solvency_gate_status = GateStatus.PASS
             else:
                 m.solvency_gate_status = GateStatus.FAIL_VALUE
@@ -777,7 +782,7 @@ def calculate_edgar_metrics(
         if m.cash_burning is True:
             m.solvency_branch = "EBITDA_NEGATIVE_BURNING"
             if m.cash_runway_months is not None:
-                if m.cash_runway_months >= 18.0:
+                if m.cash_runway_months >= gates["min_cash_runway_months"]:
                     m.solvency_gate_status = GateStatus.PASS
                 else:
                     m.solvency_gate_status = GateStatus.FAIL_VALUE
@@ -800,7 +805,7 @@ def calculate_edgar_metrics(
     m.adv_20d = market_data.get('adv20d')
     if m.adv_20d is None:
         m.liquidity_alert = "Unknown"
-    elif m.adv_20d < 2_000_000:
+    elif m.adv_20d < gates["low_liquidity_adv_20d_usd"]:
         m.liquidity_alert = "True"
     else:
         m.liquidity_alert = "False"
@@ -824,7 +829,8 @@ def calculate_edgar_metrics(
     ttm_op_income = op_inc_flow
     ttm_tax = calculate_ttm_flow(get_q('income_tax_expense')) or 0.0
     ttm_pre_tax = calculate_ttm_flow(get_q('income_before_tax'))
-    effective_tax_rate = 0.21
+    wacc_cfg = screening_wacc()
+    effective_tax_rate = wacc_cfg["default_tax_rate"]
     if ttm_pre_tax is not None and ttm_pre_tax > 0:
         effective_tax_rate = max(0.0, min(1.0, ttm_tax / ttm_pre_tax))
     nopat = (ttm_op_income * (1.0 - effective_tax_rate)) if ttm_op_income is not None else None
@@ -842,17 +848,17 @@ def calculate_edgar_metrics(
     else:
         m.roic = None
         
-    m.wacc = wacc_override if wacc_override else settings.MACRO_DEFAULT_WACC
+    m.wacc = wacc_override if wacc_override else wacc_cfg["default_wacc"]
     beta = market_data.get('beta')
     if beta and beta > 0 and m.market_cap > 0:
-        cost_of_equity = settings.MACRO_RISK_FREE_RATE + beta * settings.MACRO_EQUITY_RISK_PREMIUM
+        cost_of_equity = wacc_cfg["risk_free_rate"] + beta * wacc_cfg["equity_risk_premium"]
         int_flow = calculate_ttm_flow(get_q('interest_expense'))
         interest_exp = abs(int_flow) if int_flow is not None else 0.0
-        cost_of_debt = settings.MACRO_DEFAULT_COST_OF_DEBT
+        cost_of_debt = wacc_cfg["default_cost_of_debt"]
         total_debt = m.total_financial_debt if m.total_financial_debt else 0.0
         if total_debt > 0 and interest_exp > 0:
             implied_cost_of_debt = interest_exp / total_debt
-            cost_of_debt = max(0.03, min(0.15, implied_cost_of_debt))
+            cost_of_debt = max(wacc_cfg["cost_of_debt_bounds"][0], min(wacc_cfg["cost_of_debt_bounds"][1], implied_cost_of_debt))
             
         weight_equity = m.market_cap / (m.market_cap + total_debt)
         weight_debt = total_debt / (m.market_cap + total_debt)

@@ -1,3 +1,4 @@
+from tests.conftest import METRIC_GATES
 import pytest
 import os
 import pandas as pd
@@ -33,7 +34,7 @@ def test_representative_baseline_companies_pass_with_market_data():
         data = sec_data.get(t)
         assert data is not None, f"Company facts missing for {t}"
         md = bulk_prices.get(t, {})
-        metrics = calculate_edgar_metrics(t, data, md)
+        metrics = calculate_edgar_metrics(t, data, md, gates=METRIC_GATES)
         cand = Candidate(ticker=t, company_name=u['name'], market_cap=metrics.market_cap or 0.0, cik=str(u.get('cik', '')).zfill(10), sic_code=str(u.get('sic', '')), exchange=u.get('exchange', ''))
         res = engine.evaluate(cand, metrics)
         assert res.passed_fundamental_filter, f'{t} failed: {res.failure_reasons}'

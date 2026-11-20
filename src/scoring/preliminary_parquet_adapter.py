@@ -25,6 +25,7 @@ from typing import Dict, Any, List, Optional, Tuple, Union
 from src.screening.config.settings import settings
 from src.screening.facts_cache import read_company_facts
 from src.scoring.policy import load_policy
+from src.screening.strategy_loader import get_strategy
 
 logger = logging.getLogger(__name__)
 
@@ -405,7 +406,7 @@ class PreliminaryParquetToFastInputAdapter:
                                 ticker,
                                 sec_map[ticker],
                                 {"price": price_f, "ticker": ticker},
-                                data_cutoff=self.data_cutoff[:10],
+                                data_cutoff=self.data_cutoff[:10], gates=get_strategy("mid-large").metric_gates
                             )
                             m_stat = getattr(m_eval, "market_cap_reconciliation_status", "UNRECONCILED")
                             if m_stat in ("RECONCILED_SINGLE_CLASS", "RECONCILED_MULTI_CLASS_SUM"):

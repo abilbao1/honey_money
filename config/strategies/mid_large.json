@@ -273,5 +273,33 @@
     "coverage_tiers": [
       "HIGH"
     ]
+  },
+  "excluded_sic_codes": [
+    "6798"
+  ],
+  "dual_zone_market_cap_usd": [
+    3600000000.0,
+    4400000000.0
+  ],
+  "sector_profiles": {
+    "description": "SIC codes that mark a company as cyclical.",
+    "CYCLICAL": {
+      "sic_prefixes": [
+        "10",
+        "12",
+        "13",
+        "14",
+        "29",
+        "49"
+      ]
+    }
+  },
+  "metric_gates": {
+    "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity). Informational for mid-large: its rules do not use them.",
+    "min_revenue_growth_ttm_yoy": 0.15,
+    "max_dilution_ttm_yoy": 0.06,
+    "max_net_debt_to_ebitda": 3.0,
+    "min_cash_runway_months": 18.0,
+    "low_liquidity_adv_20d_usd": 2000000.0
   }
 }

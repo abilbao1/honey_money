@@ -5,5 +5,18 @@
   "equity_risk_premium": 0.0442,
   "erp_as_of_date": "2026-07-01",
   "erp_source": "DAMODARAN_US_IMPLIED_ERP",
-  "country_risk_premium": 0.0
+  "country_risk_premium": 0.0,
+  "screening_wacc": {
+    "description": "Cost of capital used by the Stage 1 filter (ROIC - WACC spread). Differs from the enrichment values above.",
+    "risk_free_rate": 0.04,
+    "equity_risk_premium": 0.05,
+    "default_wacc": 0.09,
+    "default_cost_of_debt": 0.05,
+    "cost_of_debt_bounds": [
+      0.03,
+      0.15
+    ],
+    "default_tax_rate": 0.21,
+    "roic_stability_min": 0.1
+  }
 }
