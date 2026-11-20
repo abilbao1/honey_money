@@ -1,7 +1,6 @@
 {
-  "policy_id": "fast_scoring_v2",
-  "version": "2.0.0-shadow.1",
-  "status": "SHADOW",
+  "policy_id": "fast_scoring",
+  "version": "2.1.1",
   "strategy": "MID_LARGE_CAP_V2",
   "scope": "FAST",
   "company_score_dimensions": [
@@ -564,11 +563,6 @@
   "allow_reweighting": false,
   "allow_manual_override": false,
   "allow_narrative_scoring": false,
-  "investment_decision_authorization": "NOT_AUTHORIZED",
-  "fast_routing_policy": "UNCHANGED",
-  "investment_score_policy": "UNCHANGED",
-  "artifact_content_hash": "5df5e029af3757a72cddd5aff130a4675aa58a3d882e7bd0797049415efa1dc7",
-  "shadow_iteration": 4,
   "primary_governance_variant": "NON_OVERLAPPING",
   "primary_cash_conversion_method": "WORKING_CAPITAL_ADJUSTED"
 }

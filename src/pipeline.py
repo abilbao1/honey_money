@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STRATEGIES_DIR = REPO_ROOT / "config" / "strategies"
-POLICY_FILE = REPO_ROOT / "config" / "policies" / "fast_scoring_v2.json"
+POLICY_FILE = REPO_ROOT / "config" / "policies" / "fast_scoring.json"
 POLICY_VERSION = "2.1.1"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
 SUPPORTED_STRATEGIES = tuple(STRATEGY_FILES)
@@ -44,10 +44,7 @@ def _load_strategy_meta(strategy: str) -> dict:
 
 
 def _load_strategy_config(strategy: str):
-    if strategy == "mid-large":
-        from src.engine.strategy_loader import load_declarative_strategy
-        return load_declarative_strategy(str(STRATEGIES_DIR / "mid_large.json"))
-    from src.stage1.config.strategies import get_strategy
+    from src.engine.strategy_loader import get_strategy
     return get_strategy(strategy)
 
 
@@ -441,6 +438,7 @@ def score(
         raise ValueError(f"An explicit data cutoff (YYYY-MM-DD) is required, got {data_cutoff!r}")
     datetime.fromisoformat(data_cutoff.replace("Z", "+00:00"))
     input_parquet = input_parquet or str(run_path / f"candidates_enriched_{strategy}.parquet")
+    strategy_version = _load_strategy_meta(strategy)["strategy_version"]
 
     source_tbl = pq.read_table(input_parquet)
     _check_input(source_tbl.to_pandas())
@@ -501,7 +499,7 @@ def score(
                 "run_id": run_path.name,
                 "data_cutoff": data_cutoff,
                 "strategy_id": strategy,
-                "strategy_version": "1.0.0",
+                "strategy_version": strategy_version,
                 "policy_version": POLICY_VERSION,
                 "weight_set": weight_set,
                 "adapter_version": adapter.ADAPTER_VERSION,

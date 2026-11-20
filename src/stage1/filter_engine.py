@@ -403,7 +403,8 @@ class FilterEngine:
         self._evaluate_rules(res, metrics, self.config.market_cap_rules)
             
         # Dual zone logic for Small Cap legacy compatibility
-        if self.config.name == "small-cap" and metrics.market_cap and 3_600_000_000 <= metrics.market_cap <= 4_400_000_000:
+        dual_zone = (self.config.metadata or {}).get("dual_zone_market_cap_usd")
+        if dual_zone and metrics.market_cap and dual_zone[0] <= metrics.market_cap <= dual_zone[1]:
             candidate.dual_zone_eligible = True
             
         # 2. Growth Gate

@@ -17,14 +17,10 @@ from src.stage1.filter_engine import FilterEngine
 from src.stage1.models import Candidate, MetricsTTM
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "screening"
-REPO = Path(__file__).resolve().parents[2]
 
 
 def _strategy(name):
-    if name == "mid-large":
-        from src.engine.strategy_loader import load_declarative_strategy
-        return load_declarative_strategy(str(REPO / "config" / "strategies" / "mid_large.json"))
-    from src.stage1.config.strategies import get_strategy
+    from src.engine.strategy_loader import get_strategy
     return get_strategy(name)
 
 

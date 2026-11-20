@@ -528,14 +528,14 @@ class FastCompanyScoreV2(BaseModel):
 
 
 class FastScoringPolicyV2(BaseModel):
+    """FAST scoring policy (config/policies/fast_scoring.json)."""
+
     model_config = ConfigDict(extra="forbid")
 
-    policy_id: str = "fast_scoring_v2"
-    version: str = "2.0.0-shadow.1"
-    status: str = "SHADOW"
+    policy_id: str = "fast_scoring"
+    version: str = "2.1.1"
     strategy: str = "MID_LARGE_CAP_V2"
     scope: str = "FAST"
-    shadow_iteration: Optional[int] = 4
     primary_governance_variant: Optional[str] = "NON_OVERLAPPING"
     primary_cash_conversion_method: Optional[str] = "WORKING_CAPITAL_ADJUSTED"
     company_score_dimensions: List[str]
@@ -551,19 +551,6 @@ class FastScoringPolicyV2(BaseModel):
     allow_reweighting: bool = False
     allow_manual_override: bool = False
     allow_narrative_scoring: bool = False
-    investment_decision_authorization: str = "NOT_AUTHORIZED"
-    fast_routing_policy: str = "UNCHANGED"
-    investment_score_policy: str = "UNCHANGED"
-    artifact_content_hash: Optional[str] = None
-
-    def compute_canonical_hash(self) -> str:
-        data = self.model_dump(mode="json")
-        data["artifact_content_hash"] = None
-        canonical_bytes = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(canonical_bytes).hexdigest()
-
-    def verify_content_hash(self) -> bool:
-        return self.compute_canonical_hash() == self.artifact_content_hash
 
 
 class FastScoringAssessmentV2(BaseModel):

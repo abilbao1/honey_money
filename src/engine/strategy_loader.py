@@ -1,21 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Declarative Strategy Loader.
+"""Strategy loader.
 
-Loads, validates, and instantiates StrategyConfig from canonical declarative JSON files,
-ensuring strict decoupling between economic strategy rules and pipeline execution code.
-Governed by: 00_project_governance.md, 06_reporting_contract.md, and DEC-20260922-016.
+Builds the StrategyConfig the Stage 1 filter applies from config/strategies/<name>.json.
+Two rule formats are supported:
+- declarative_root_group: a tree of ALL/ANY/NOT groups and atomic rules (mid-large);
+- rules_v1: market-cap rules plus growth / dilution / solvency rules per sector (small).
 """
 
 import os
-import sys
 import json
-import hashlib
+from pathlib import Path
 from typing import Dict, Any, List, Optional, Union, Tuple
 
 from src.stage1.models import (
     AtomicRule, LogicalGroup, GroupType, RuleOperator, EvaluationStatus
 )
-from src.stage1.config.strategies import StrategyConfig
+from src.stage1.config.strategies import CUSTOM_EVALUATORS, FilterRule, Operator, StrategyConfig
+
+STRATEGIES_DIR = Path(__file__).resolve().parents[2] / "config" / "strategies"
+STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
 
 
 SUPPORTED_SCHEMA_VERSIONS = {"1.0.0", "1.2.0", "2.0.0"}
@@ -39,12 +42,6 @@ SUPPORTED_GROUP_TYPES = {
 class StrategyValidationError(ValueError):
     """Raised when a strategy fails schema, operator, type, or semantic validation."""
     pass
-
-
-def compute_strategy_hash(json_path: str) -> str:
-    """Computes SHA-256 hash of canonical strategy JSON file content."""
-    with open(json_path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
 
 
 def _parse_node(node_dict: Dict[str, Any], path: str = "$") -> Union[AtomicRule, LogicalGroup]:
@@ -103,98 +100,53 @@ def _parse_node(node_dict: Dict[str, Any], path: str = "$") -> Union[AtomicRule,
         )
 
 
-def _build_default_declarative_ast() -> LogicalGroup:
-    """Builds the canonical AST for MID_LARGE_COMPOUNDER (v2.0.0)."""
-    return LogicalGroup(
-        group_id="mid_large_v2_root",
-        group_type=GroupType.ALL,
-        description="Mid/Large Cap Compounder Declarative Root Gate",
-        rules=[
-            # 1. Market Cap Gate (>= $3.6B)
-            AtomicRule(
-                rule_id="ml_market_cap_gte",
-                field="market_cap",
-                operator=RuleOperator.GTE,
-                threshold=3_600_000_000,
-                failure_reason_template="Market Cap < $3.6B",
-                required_concepts=["shares_outstanding_point_in_time"]
-            ),
-            # 2. Growth Gate (Camino A or Camino B)
-            LogicalGroup(
-                group_id="ml_growth_gate",
-                group_type=GroupType.ANY,
-                description="Growth Gate: Camino A (Compounder) or Camino B (High Growth)",
-                rules=[
-                    LogicalGroup(
-                        group_id="ml_growth_path_a",
-                        group_type=GroupType.ALL,
-                        description="Camino A: CAGR 3y >= 10%, TTM >= 5%, Rev/Share CAGR > 0%, GP CAGR > 0%",
-                        rules=[
-                            AtomicRule(rule_id="ml_rev_cagr_3y", field="revenue_cagr_3y", operator=RuleOperator.GTE, threshold=0.10, failure_reason_template="Rev CAGR 3Y < 10%", required_concepts=["revenue"]),
-                            AtomicRule(rule_id="ml_rev_growth_ttm_yoy", field="revenue_growth_ttm_yoy", operator=RuleOperator.GTE, threshold=0.05, failure_reason_template="Rev Growth TTM YoY < 5%", required_concepts=["revenue"]),
-                            AtomicRule(rule_id="ml_rev_per_share_cagr_3y", field="revenue_per_share_cagr_3y", operator=RuleOperator.GT, threshold=0.0, failure_reason_template="Rev/Share CAGR 3Y <= 0%", required_concepts=["revenue", "shares_diluted_weighted_avg"]),
-                            AtomicRule(rule_id="ml_gp_cagr_3y", field="gross_profit_cagr_3y", operator=RuleOperator.GT, threshold=0.0, failure_reason_template="Gross Profit CAGR 3Y <= 0%", required_concepts=["gross_profit"])
-                        ]
-                    ),
-                    LogicalGroup(
-                        group_id="ml_growth_path_b",
-                        group_type=GroupType.ALL,
-                        description="Camino B: TTM >= 15%, PrevQ Window >= 10%, Rev/Share CAGR > 0%, GP CAGR > 0%",
-                        rules=[
-                            AtomicRule(rule_id="ml_rev_growth_ttm_b", field="revenue_growth_ttm_yoy", operator=RuleOperator.GTE, threshold=0.15, failure_reason_template="Rev Growth TTM YoY < 15%", required_concepts=["revenue"]),
-                            AtomicRule(rule_id="ml_rev_growth_prev_q_b", field="revenue_growth_ttm_yoy_previous_quarter_window", operator=RuleOperator.GTE, threshold=0.10, failure_reason_template="Rev Growth Previous Quarter Window < 10%", required_concepts=["revenue"]),
-                            AtomicRule(rule_id="ml_rev_per_share_cagr_3y_b", field="revenue_per_share_cagr_3y", operator=RuleOperator.GT, threshold=0.0, failure_reason_template="Rev/Share CAGR 3Y <= 0%", required_concepts=["revenue", "shares_diluted_weighted_avg"]),
-                            AtomicRule(rule_id="ml_gp_cagr_3y_b", field="gross_profit_cagr_3y", operator=RuleOperator.GT, threshold=0.0, failure_reason_template="Gross Profit CAGR 3Y <= 0%", required_concepts=["gross_profit"])
-                        ]
-                    )
-                ]
-            ),
-            # 3. Dilution Gate (<= 2%)
-            AtomicRule(
-                rule_id="ml_dilution_lte_2",
-                field="diluted_shares_growth_yoy",
-                operator=RuleOperator.LTE,
-                threshold=0.02,
-                failure_reason_template="Dilution > 2%",
-                required_concepts=["shares_diluted_weighted_avg", "shares_basic_weighted_avg"]
-            ),
-            # 4. Solvency / FCF & ROIC Combined Gate (Rama A or Rama B)
-            LogicalGroup(
-                group_id="ml_fcf_roic_gate",
-                group_type=GroupType.ANY,
-                description="FCF & ROIC Gate: Rama A (High FCF) or Rama B (Mid FCF + High Quality Spread & ROIC Stability)",
-                rules=[
-                    LogicalGroup(
-                        group_id="ml_fcf_branch_a",
-                        group_type=GroupType.ALL,
-                        description="Rama A: FCF Margin >= 12%",
-                        rules=[
-                            AtomicRule(rule_id="ml_fcf_margin_gte_12", field="fcf_margin", operator=RuleOperator.GTE, threshold=0.12, failure_reason_template="FCF Margin < 12%", required_concepts=["operating_cash_flow", "capex", "revenue"])
-                        ]
-                    ),
-                    LogicalGroup(
-                        group_id="ml_fcf_branch_b",
-                        group_type=GroupType.ALL,
-                        description="Rama B: FCF Margin 8-12%, ROIC-WACC Spread >= 3pp, Historical ROIC stability == True",
-                        rules=[
-                            AtomicRule(rule_id="ml_fcf_margin_gte_8", field="fcf_margin", operator=RuleOperator.GTE, threshold=0.08, failure_reason_template="FCF Margin < 8%", required_concepts=["operating_cash_flow", "capex", "revenue"]),
-                            AtomicRule(rule_id="ml_fcf_margin_lt_12", field="fcf_margin", operator=RuleOperator.LT, threshold=0.12, failure_reason_template="FCF Margin >= 12%", required_concepts=["operating_cash_flow", "capex", "revenue"]),
-                            AtomicRule(rule_id="ml_roic_wacc_spread_gte_3", field="roic_wacc_spread", operator=RuleOperator.GTE, threshold=0.03, failure_reason_template="ROIC-WACC Spread < 3pp", required_concepts=["operating_income", "total_assets", "cash_and_equivalents"]),
-                            AtomicRule(rule_id="ml_roic_historical_stability", field="roic_historical_stability", operator=RuleOperator.EQ, threshold=True, failure_reason_template="Historical ROIC stability not met (requires >= 10% in last 3 FY)", required_concepts=["operating_income", "total_assets"])
-                        ]
-                    )
-                ]
-            )
-        ]
+def _parse_rule_v1(d: Dict[str, Any]) -> FilterRule:
+    custom = d.get("custom_eval")
+    if custom is not None and custom not in CUSTOM_EVALUATORS:
+        raise StrategyValidationError(f"Unknown custom_eval {custom!r}")
+    return FilterRule(
+        field=d["field"],
+        operator=Operator[d["operator"]],
+        value=d.get("value"),
+        failure_type=d.get("failure_type", "ECONOMIC"),
+        failure_reason_template=d.get("failure_reason_template", "{field} failed"),
+        required_concepts=list(d.get("required_concepts", [])),
+        custom_eval=CUSTOM_EVALUATORS[custom] if custom else None,
     )
 
 
-def load_declarative_strategy(json_path: str) -> Tuple[StrategyConfig, Dict[str, Any]]:
-    """
-    Loads and strictly validates a declarative strategy JSON.
-    Returns: (StrategyConfig, metadata_dict)
-    Raises: StrategyValidationError on any schema or semantic violation.
-    """
+def load_rules_v1_strategy(data: Dict[str, Any]) -> StrategyConfig:
+    rules = data["rules_v1"]
+    by_sector = lambda key: {sector: [_parse_rule_v1(r) for r in lst] for sector, lst in rules.get(key, {}).items()}
+    return StrategyConfig(
+        name=data["strategy_id"],
+        strategy_id=data["strategy_id"],
+        version=data["strategy_version"],
+        market_cap_rules=[_parse_rule_v1(r) for r in rules.get("market_cap_rules", [])],
+        growth_rules=by_sector("growth_rules"),
+        dilution_rules=by_sector("dilution_rules"),
+        solvency_rules=by_sector("solvency_rules"),
+        metadata={"dual_zone_market_cap_usd": data.get("dual_zone_market_cap_usd")},
+    )
+
+
+def get_strategy(name: str) -> StrategyConfig:
+    """Load a product strategy by CLI name ("mid-large" or "small")."""
+    if name not in STRATEGY_FILES:
+        raise ValueError(f"Unknown strategy {name!r}; use one of {sorted(STRATEGY_FILES)}")
+    return load_strategy(str(STRATEGIES_DIR / STRATEGY_FILES[name]))
+
+
+def load_strategy(json_path: str) -> StrategyConfig:
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("filter_engine") == "rules_v1":
+        return load_rules_v1_strategy(data)
+    return load_declarative_strategy(json_path)
+
+
+def load_declarative_strategy(json_path: str) -> StrategyConfig:
+    """Loads and validates a strategy JSON with a declarative rule tree."""
     if not os.path.exists(json_path):
         raise StrategyValidationError(f"Strategy file not found: {json_path}")
 
@@ -235,20 +187,15 @@ def load_declarative_strategy(json_path: str) -> Tuple[StrategyConfig, Dict[str,
     if sorting_rules.get("direction") not in {"DESCENDING", "ASCENDING"}:
         raise StrategyValidationError("sorting_rules requires explicit direction: 'DESCENDING' or 'ASCENDING'")
 
-    # 4. AST Root Group Resolution
-    if "declarative_root_group" in data and isinstance(data["declarative_root_group"], dict):
-        root_group = _parse_node(data["declarative_root_group"], "declarative_root_group")
-    else:
-        # Fallback to canonical built-in AST for mid_large if not embedded
-        root_group = _build_default_declarative_ast()
-
-    strat_hash = compute_strategy_hash(json_path)
+    # 4. Rule tree
+    if not isinstance(data.get("declarative_root_group"), dict):
+        raise StrategyValidationError("Missing mandatory 'declarative_root_group'")
+    root_group = _parse_node(data["declarative_root_group"], "declarative_root_group")
 
     metadata = {
         "strategy_id": strategy_id,
         "strategy_version": strategy_version,
         "schema_version": schema_version,
-        "strategy_hash": strat_hash,
         "maximum_candidates": max_candidates,
         "sorting_rules": sorting_rules,
         "missing_data_policy": missing_policy,

@@ -6,7 +6,7 @@ from src.stage1.providers.yfinance_provider import YFinanceProvider
 from src.stage1.metrics import calculate_edgar_metrics
 from src.stage1.models import Candidate, StrategyType, MetricsTTM
 from src.stage1.filter_engine import FilterEngine
-from src.stage1.config.strategies import get_strategy
+from src.engine.strategy_loader import get_strategy
 from src.stage1.config.settings import settings
 
 @pytest.mark.local_data
