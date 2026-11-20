@@ -1,6 +1,6 @@
 # Auditoría de cierre — Fase 0.5 (cierre de FAST)
 
-Fecha: 2026-11-20 · Rama: `claude/cierre-fast-c0539f` (parte de `main` en `86ea76f`) · 18 commits locales, sin push.
+Fecha: 2026-11-20 · Rama: `claude/cierre-fast-c0539f` (parte de `main` en `86ea76f`) · commits locales, sin push.
 
 ## Resultado
 
