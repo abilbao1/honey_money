@@ -34,7 +34,7 @@ where = ["."]
 include = ["src*"]
 
 [tool.setuptools.package-data]
-"src.reporting" = ["templates/*.j2", "*.json"]
+"src.scoring.reporting" = ["templates/*.j2", "*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
