@@ -46,8 +46,7 @@ def test_reproducible_export(exporter, edgar_provider):
         requested_years=5,
     )
 
-    # Lineage and hash must be strictly reproducible (ignoring only microsecond generated_at)
-    assert c1.artifact_content_hash is not None
+    # Lineage must be strictly reproducible (ignoring only microsecond generated_at)
     assert len(c1.annual_periods) in (5, 6)
     assert c1.coverage.coverage_status == 'FULL_5Y'
     assert c1.annual_periods[0].metrics['revenue'].value == 331839000000.0

@@ -9,6 +9,7 @@ Two rule formats are supported:
 
 import os
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Any, Union
 
@@ -99,10 +100,14 @@ def _parse_node(node_dict: Dict[str, Any], path: str = "$") -> Union[AtomicRule,
         )
 
 
-def _parse_rule_v1(d: Dict[str, Any]) -> FilterRule:
+def _parse_rule_v1(d: Dict[str, Any], params: Dict[str, Any]) -> FilterRule:
     custom = d.get("custom_eval")
     if custom is not None and custom not in CUSTOM_EVALUATORS:
         raise StrategyValidationError(f"Unknown custom_eval {custom!r}")
+    evaluator = None
+    if custom:
+        fn = CUSTOM_EVALUATORS[custom]
+        evaluator = lambda metrics, fn=fn: fn(metrics, params)
     return FilterRule(
         field=d["field"],
         operator=Operator[d["operator"]],
@@ -110,22 +115,41 @@ def _parse_rule_v1(d: Dict[str, Any]) -> FilterRule:
         failure_type=d.get("failure_type", "ECONOMIC"),
         failure_reason_template=d.get("failure_reason_template", "{field} failed"),
         required_concepts=list(d.get("required_concepts", [])),
-        custom_eval=CUSTOM_EVALUATORS[custom] if custom else None,
+        custom_eval=evaluator,
     )
+
+
+@lru_cache(maxsize=1)
+def sector_profiles() -> Dict[str, Any]:
+    """Sector profiles by SIC code (config/sectors.json)."""
+    path = STRATEGIES_DIR.parent / "sectors.json"
+    return json.loads(path.read_text(encoding="utf-8"))["profiles"]
+
+
+def _strategy_parameters(data: Dict[str, Any]) -> Dict[str, Any]:
+    """The parameters both rule engines read from the strategy file."""
+    return {
+        "excluded_sic_codes": list(data["excluded_sic_codes"]),
+        "sector_profiles": sector_profiles(),
+        "metric_gates": data["metric_gates"],
+        "valuation_ranking": data.get("valuation_ranking", {}),
+    }
 
 
 def load_rules_v1_strategy(data: Dict[str, Any]) -> StrategyConfig:
     rules = data["rules_v1"]
-    by_sector = lambda key: {sector: [_parse_rule_v1(r) for r in lst] for sector, lst in rules.get(key, {}).items()}
+    params = {**data["metric_gates"], **data.get("evaluator_params", {})}
+    by_sector = lambda key: {sector: [_parse_rule_v1(r, params) for r in lst] for sector, lst in rules.get(key, {}).items()}
     return StrategyConfig(
         name=data["strategy_id"],
         strategy_id=data["strategy_id"],
         version=data["strategy_version"],
-        market_cap_rules=[_parse_rule_v1(r) for r in rules.get("market_cap_rules", [])],
+        market_cap_rules=[_parse_rule_v1(r, params) for r in rules.get("market_cap_rules", [])],
         growth_rules=by_sector("growth_rules"),
         dilution_rules=by_sector("dilution_rules"),
         solvency_rules=by_sector("solvency_rules"),
         metadata={"dual_zone_market_cap_usd": data.get("dual_zone_market_cap_usd")},
+        **_strategy_parameters(data),
     )
 
 
@@ -198,10 +222,7 @@ def load_declarative_strategy(json_path: str) -> StrategyConfig:
         "maximum_candidates": max_candidates,
         "sorting_rules": sorting_rules,
         "missing_data_policy": missing_policy,
-        "universe_requirements": data.get("universe", {}),
-        "required_preliminary_fields": data.get("required_preliminary_fields", []),
-        "required_enrichment_fields": data.get("required_enrichment_fields", []),
-        "minimum_market_cap_usd": data.get("universe", {}).get("min_market_cap_millions", 3600) * 1_000_000
+        "dual_zone_market_cap_usd": data["dual_zone_market_cap_usd"],
     }
 
     config = StrategyConfig(
@@ -209,7 +230,8 @@ def load_declarative_strategy(json_path: str) -> StrategyConfig:
         strategy_id=strategy_id,
         version=strategy_version,
         root_group=root_group,
-        metadata=metadata
+        metadata=metadata,
+        **_strategy_parameters(data),
     )
 
     return config

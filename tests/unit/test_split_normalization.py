@@ -11,6 +11,7 @@ Covers all 7 mandatory verification scenarios from Director's specification:
 7. test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rules
 """
 
+from tests.conftest import METRIC_GATES
 import ast
 import os
 from pathlib import Path
@@ -302,7 +303,7 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
     assert 0.20 <= aph_rev_ps_cagr <= 0.22, f"Expected APH revenue_per_diluted_share_cagr ~+20.9%, got {aph_rev_ps_cagr}"
 
     # Edgar metrics for APH (quarterly discrete quarters verification)
-    aph_em = calculate_edgar_metrics("APH", aph_raw, {"price": 100.0, "price_effective_at": "2026-09-26", "price_source": "TEST"}, data_cutoff="2026-09-26")
+    aph_em = calculate_edgar_metrics("APH", aph_raw, {"price": 100.0, "price_effective_at": "2026-09-26", "price_source": "TEST"}, data_cutoff="2026-09-26", gates=METRIC_GATES)
     assert 1_200_000_000.0 <= aph_em.diluted_shares_ttm <= 1_350_000_000.0
     assert 1_200_000_000.0 <= aph_em.diluted_shares_ttm_prior <= 1_350_000_000.0
 
@@ -338,7 +339,7 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
 
     # --- 3. Validate ALSN ---
     alsn_raw = sec_facts["ALSN"]
-    alsn_em = calculate_edgar_metrics("ALSN", alsn_raw, {"price": 100.0, "price_effective_at": "2026-09-26", "price_source": "TEST"}, data_cutoff="2026-09-26")
+    alsn_em = calculate_edgar_metrics("ALSN", alsn_raw, {"price": 100.0, "price_effective_at": "2026-09-26", "price_source": "TEST"}, data_cutoff="2026-09-26", gates=METRIC_GATES)
     # Must select fresh 2026 dei:EntityCommonStockSharesOutstanding (82.58M), NOT stale 2012 CommonStockSharesOutstanding (181.37M)
     assert alsn_em.shares_outstanding_point_in_time == 82_578_038.0
     assert alsn_em.shares_outstanding_source_tag == "EntityCommonStockSharesOutstanding"

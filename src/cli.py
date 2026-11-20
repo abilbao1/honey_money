@@ -1,28 +1,36 @@
 """Command line interface.
 
-    federales screen --strategy mid-large --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_mid-large
+    federales run    --strategy mid-large
+        Downloads today's data (SEC and market prices) and runs FAST: screen, the SEC
+        documents of the candidates, and score. Repeated runs only recompute what changed.
+
+    federales run    --strategy mid-large --offline --cutoff 2026-10-08
+        Reproduces a past run from the files kept in data/ (no network). The SEC corrects
+        old facts in later copies of companyfacts.zip; --facts-zip uses the copy of that time.
+
+    federales screen --strategy small --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_small
     federales score  --run-dir data/runs/2026-10-08_mid-large
-    federales run    --strategy mid-large --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_mid-large
 
-    federales fetch market    --cutoff 2026-10-08
-    federales fetch documents --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_mid-large
+    federales fetch universe                  universe, security master and SIC codes (today)
+    federales fetch facts                     companyfacts.zip (only if the SEC has a newer one)
+    federales fetch market    --cutoff D      market data snapshot of D
+    federales fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
 
-`run` is `screen` followed by `score`. Scoring is defined for mid-large only.
-screen / score / run work offline against the local snapshots in data/ (unless --online);
-fetch downloads new snapshots and needs network access.
+screen / score always work on local files; only `fetch` and an online `run` use the network.
+Scoring is defined for mid-large only.
 """
 import argparse
 import logging
 import sys
+from datetime import date
 
 from src import pipeline
 
 
-def _add_screen_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--strategy", choices=pipeline.SUPPORTED_STRATEGIES, required=True)
-    p.add_argument("--cutoff", required=True, help="Point-in-time data cutoff, YYYY-MM-DD.")
-    p.add_argument("--online", action="store_true", help="Allow network downloads (SEC, Yahoo Finance).")
-    p.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")
+def _default_run_dir(cutoff: str, strategy: str) -> str:
+    from src.screening.config.settings import settings
+
+    return str(settings.DATA_DIR / "runs" / f"{cutoff}_{strategy}")
 
 
 def main(argv=None) -> int:
@@ -30,48 +38,87 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="federales", description="FAST screening and scoring.")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_screen = sub.add_parser("screen", help="Stage 1 filter.")
-    _add_screen_args(p_screen)
+    p_run = sub.add_parser("run", help="Download today's data and run FAST (or reproduce a past run with --offline).")
+    p_run.add_argument("--strategy", choices=pipeline.SUPPORTED_STRATEGIES, required=True)
+    p_run.add_argument("--offline", action="store_true", help="Use only local files (needs --cutoff).")
+    p_run.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD; today when online.")
+    p_run.add_argument("--run-dir", help="Defaults to data/runs/<cutoff>_<strategy>.")
+    p_run.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")
+    p_run.add_argument("--facts-zip", help="An archived companyfacts.zip (offline), to reproduce a past run exactly.")
+
+    p_screen = sub.add_parser("screen", help="Stage 1 filter on local files.")
+    p_screen.add_argument("--strategy", choices=pipeline.SUPPORTED_STRATEGIES, required=True)
+    p_screen.add_argument("--cutoff", required=True, help="Data cutoff YYYY-MM-DD.")
     p_screen.add_argument("--run-dir", required=True)
+    p_screen.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")
+    p_screen.add_argument("--facts-zip", help="An archived companyfacts.zip, to reproduce a past run exactly.")
 
     p_score = sub.add_parser("score", help="FAST Company Score and reports for a screened run.")
     p_score.add_argument("--run-dir", required=True)
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
     p_score.add_argument("--input", help="Input parquet; defaults to the enriched candidates of the run.")
+    p_score.add_argument("--facts-zip", help="An archived companyfacts.zip, to reproduce a past run exactly.")
 
-    p_run = sub.add_parser("run", help="screen + score.")
-    _add_screen_args(p_run)
-    p_run.add_argument("--run-dir", required=True)
-
-    p_fetch = sub.add_parser("fetch", help="Download snapshots for a new cutoff (network).")
+    p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
+    fetch_sub.add_parser("universe", help="Universe, security master and SIC codes for today.")
+    fetch_sub.add_parser("facts", help="companyfacts.zip, if the SEC has a newer copy.")
     p_market = fetch_sub.add_parser("market", help="Market data snapshot (yfinance + SEC shares).")
     p_market.add_argument("--cutoff", required=True)
     p_docs = fetch_sub.add_parser("documents", help="SEC documentary evidence for a screened run.")
     p_docs.add_argument("--cutoff", required=True)
     p_docs.add_argument("--run-dir", required=True)
-    p_docs.add_argument("--reference-date", help="Latest filing date considered; defaults to the cutoff.")
     p_docs.add_argument("--workers", type=int, default=4)
 
     args = parser.parse_args(argv)
+    if getattr(args, "facts_zip", None):
+        if args.command == "run" and not args.offline:
+            parser.error("--facts-zip is only for offline runs")
+        _use_facts_zip(args.facts_zip)
     if args.command == "fetch":
-        if args.what == "market":
-            from src.fetch import market_data
-            market_data.run(args.cutoff)
-        else:
-            from src.fetch import sec_documents
-            sec_documents.run(args.run_dir, args.cutoff, reference_date=args.reference_date, workers=args.workers)
-        return 0
-    if args.command in ("screen", "run"):
-        pipeline.screen(args.strategy, args.cutoff, args.run_dir, online=args.online, limit=args.limit)
-    if args.command == "score":
+        _fetch(args)
+    elif args.command == "screen":
+        pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
+    elif args.command == "score":
         pipeline.score(args.run_dir, data_cutoff=args.cutoff, input_parquet=args.input)
-    if args.command == "run":
-        if args.strategy != "mid-large":
-            logging.info("Scoring is only defined for mid-large; stopping after screen.")
-            return 0
-        pipeline.score(args.run_dir, data_cutoff=args.cutoff, strategy=args.strategy)
+    elif args.command == "run":
+        if args.offline and not args.cutoff:
+            parser.error("--offline needs --cutoff")
+        today = date.today().isoformat()
+        cutoff = args.cutoff or today
+        if not args.offline and cutoff != today:
+            parser.error(f"Data can only be downloaded for today ({today}); use --offline to reproduce {cutoff}.")
+        run_dir = args.run_dir or _default_run_dir(cutoff, args.strategy)
+        pipeline.run(args.strategy, cutoff, run_dir, online=not args.offline, limit=args.limit)
     return 0
+
+
+def _use_facts_zip(path: str) -> None:
+    import os
+    from pathlib import Path
+
+    from src.screening.config.settings import settings
+
+    zip_path = Path(path).resolve()
+    if not zip_path.is_file():
+        raise SystemExit(f"companyfacts zip not found: {zip_path}")
+    os.environ["FEDERALES_FACTS_ZIP"] = str(zip_path)  # worker processes read it from the environment
+    settings.FACTS_ZIP_PATH = zip_path
+
+
+def _fetch(args) -> None:
+    if args.what == "universe":
+        from src.fetch import sec_universe
+        sec_universe.run()
+    elif args.what == "facts":
+        from src.fetch import companyfacts
+        companyfacts.run()
+    elif args.what == "market":
+        from src.fetch import market_data
+        market_data.run(args.cutoff)
+    else:
+        from src.fetch import sec_documents
+        sec_documents.run(args.run_dir, args.cutoff, workers=args.workers)
 
 
 if __name__ == "__main__":

@@ -452,10 +452,12 @@ class FastDistressGate:
                 "description": msg,
             })
 
-        # Reduced Interest Coverage (0 < IC < 1.5)
+        # Reduced interest coverage (policy: distress_warnings.min_interest_coverage)
+        from src.scoring.policy import load_policy
+        min_ic = load_policy().distress_warnings["min_interest_coverage"]
         ic = candidate_data.get("interest_coverage")
-        if ic is not None and 0 < ic < 1.5:
-            msg = f"DISTRESS_WARNING: Reduced interest coverage ({ic:.2f} < 1.5)."
+        if ic is not None and 0 < ic < min_ic:
+            msg = f"DISTRESS_WARNING: Reduced interest coverage ({ic:.2f} < {min_ic})."
             warnings.append(msg)
             evidence["reduced_interest_coverage"] = ic
             active_warning_signals.append({

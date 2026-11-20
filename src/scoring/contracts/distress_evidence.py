@@ -6,7 +6,6 @@ ledger for point-in-time distress identification, lifecycle tracking, and gating
 """
 
 from enum import Enum
-import hashlib
 import json
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from pydantic import BaseModel, ConfigDict, Field
@@ -191,15 +190,7 @@ class DistressEvidenceLedger(BaseModel):
     signals: List[DistressEvidenceSignal] = Field(default_factory=list, description="Extracted distress signals")
     inspected_sources: List[str] = Field(default_factory=list, description="List of evidence sources inspected")
     missing_mandatory_sources: List[str] = Field(default_factory=list, description="Mandatory sources missing for complete coverage")
-    ledger_sha256: Optional[str] = Field(None, description="Canonical SHA-256 digest of ledger payload")
     generated_at_utc: Optional[str] = Field(None, description="Generation timestamp in UTC")
-
-    def compute_sha256(self) -> str:
-        """Computes canonical SHA-256 digest over ledger content excluding ledger_sha256."""
-        data = self.to_dict()
-        data["ledger_sha256"] = None
-        canon = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(canon).hexdigest()
 
     def to_dict(self) -> Dict[str, Any]:
         """Serializes ledger to standard dictionary."""

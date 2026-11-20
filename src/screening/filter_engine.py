@@ -1,4 +1,3 @@
-import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Union
@@ -26,7 +25,7 @@ class FilterEngine:
 
     def _evaluate_v2(self, candidate: Candidate, metrics: MetricsTTM, run_id: str = "") -> ScreeningResult:
         sic = candidate.sic_code if candidate.sic_code else ""
-        is_cyclical = sic.startswith(('10', '12', '13', '14', '29', '49'))
+        is_cyclical = self.config.sector_profile("CYCLICAL", sic)
         if is_cyclical:
             candidate.is_cyclical = True
             metrics.cyclical_normalization_required = True
@@ -56,7 +55,6 @@ class FilterEngine:
                 ticker=candidate.ticker,
                 strategy_id=strategy_id,
                 strategy_version=strategy_version,
-                strategy_config_hash=self._compute_config_hash(),
                 filter_engine_version=self.VERSION,
                 run_id=run_id,
                 evaluated_at=datetime.now(timezone.utc).isoformat(),
@@ -86,7 +84,8 @@ class FilterEngine:
                 strategy_evaluation=strat_eval,
             )
 
-        if metrics.market_cap and 3_600_000_000 <= metrics.market_cap <= 4_400_000_000:
+        dual_zone = (self.config.metadata or {}).get("dual_zone_market_cap_usd")
+        if dual_zone and metrics.market_cap and dual_zone[0] <= metrics.market_cap <= dual_zone[1]:
             candidate.dual_zone_eligible = True
 
         gate_res = self._eval_group(self.config.root_group, metrics)
@@ -111,7 +110,6 @@ class FilterEngine:
             ticker=candidate.ticker,
             strategy_id=strategy_id,
             strategy_version=strategy_version,
-            strategy_config_hash=self._compute_config_hash(),
             filter_engine_version=self.VERSION,
             run_id=run_id,
             evaluated_at=datetime.now(timezone.utc).isoformat(),
@@ -365,10 +363,6 @@ class FilterEngine:
             insufficient_data=insufficient_data
         )
 
-    def _compute_config_hash(self) -> str:
-        s = repr(self.config.root_group)
-        return hashlib.sha256(s.encode('utf-8')).hexdigest()[:16]
-
     def _collect_metrics_used(self, metrics: MetricsTTM) -> Dict[str, Any]:
         used = {}
         if self.config.root_group:
@@ -390,10 +384,10 @@ class FilterEngine:
         )
 
         sic = candidate.sic_code if candidate.sic_code else ""
-        is_bank = sic.startswith('60') or sic.startswith('61')
-        is_insurance = sic.startswith('63') or sic.startswith('64')
-        is_biotech = sic in ['2834', '2835', '2836'] and (metrics.revenue_ttm is None or metrics.revenue_ttm < 10_000_000)
-        is_cyclical = sic.startswith('10') or sic.startswith('12') or sic.startswith('13') or sic.startswith('14') or sic.startswith('29') or sic.startswith('49')
+        is_bank = self.config.sector_profile("BANK", sic)
+        is_insurance = self.config.sector_profile("INSURANCE", sic)
+        is_biotech = self.config.sector_profile("BIOTECH", sic, metrics.revenue_ttm)
+        is_cyclical = self.config.sector_profile("CYCLICAL", sic)
         if is_cyclical:
             candidate.is_cyclical = True
             

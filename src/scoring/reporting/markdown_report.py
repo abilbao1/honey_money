@@ -134,12 +134,9 @@ class MarkdownReportRenderer:
             "weight_set": record.get("weight_set", "B1"),
             "adapter_version": record.get("adapter_version", "1.0.0"),
             "result_status": res_status,
-            "fast_result_status": record.get("fast_result_status", "UNKNOWN"),
             "coverage_tier": record.get("coverage_tier", "UNKNOWN"),
-            "internal_coverage_band": record.get("internal_coverage_band", "T_LOW"),
-            "score_route": record.get("score_route", "BLOCKED"),
-            "production_route": record.get("production_route", "BLOCKED"),
-            "routing_eligibility_reason": str(record.get("routing_eligibility_reason", "Sin especificar")).replace("\n", " ").replace("\r", " "),
+            "deep_selected": "Sí" if record.get("deep_selected") else "No",
+            "deep_selection_reason": str(record.get("deep_selection_reason", "")).replace("\n", " ").replace("\r", " "),
             "blocking_reason": str(record.get("blocking_reason", "Entidad bloqueada")).replace("\n", " ").replace("\r", " "),
             "warning_summary": str(record.get("warning_summary", "Ninguna")).replace("\n", " ").replace("\r", " "),
             "profile_applicability_status_fmt": prof_app_fmt,
@@ -320,7 +317,7 @@ class MarkdownReportRenderer:
 
         consolidated_table = []
         tier_counts = {"HIGH": 0, "LIMITED": 0, "INSUFFICIENT": 0, "BLOCKED": 0}
-        route_counts = {"ROUTED_TO_DEEP_RESEARCH": 0, "NOT_ROUTED": 0, "BLOCKED": 0}
+        deep_counts = {"SELECTED": 0, "NOT_SELECTED": 0, "BLOCKED": 0}
         blocked_entities = []
 
         total_cand = len(sorted_records)
@@ -330,12 +327,12 @@ class MarkdownReportRenderer:
         for r in sorted_records:
             res_status = r.get("result_status", "")
             cov_tier = r.get("coverage_tier", "INSUFFICIENT")
-            prod_route = r.get("production_route", "BLOCKED")
+            deep_flag = "SELECTED" if r.get("deep_selected") else "NOT_SELECTED"
 
             if res_status == "SCORED":
                 scored_cand += 1
                 tier_counts[cov_tier] = tier_counts.get(cov_tier, 0) + 1
-                route_counts[prod_route] = route_counts.get(prod_route, 0) + 1
+                deep_counts[deep_flag] += 1
 
                 score_prim = r.get("score_primary")
                 val_cov = r.get("validated_coverage")
@@ -350,12 +347,12 @@ class MarkdownReportRenderer:
                     "act_cov_fmt": f"{act_cov:.2%}" if act_cov is not None else "No calculado",
                     "coverage_tier": cov_tier,
                     "result_status_label": self.status_display["statuses"].get(res_status, res_status),
-                    "production_route": prod_route,
+                    "deep_selected": "Sí" if r.get("deep_selected") else "No",
                 })
             else:
                 blocked_cand += 1
                 tier_counts["BLOCKED"] = tier_counts.get("BLOCKED", 0) + 1
-                route_counts["BLOCKED"] = route_counts.get("BLOCKED", 0) + 1
+                deep_counts["BLOCKED"] += 1
 
                 consolidated_table.append({
                     "ticker": r.get("canonical_ticker", "UNKNOWN"),
@@ -366,7 +363,7 @@ class MarkdownReportRenderer:
                     "act_cov_fmt": "0.00%",
                     "coverage_tier": "BLOCKED",
                     "result_status_label": self.status_display["statuses"].get(res_status, res_status),
-                    "production_route": "BLOCKED",
+                    "deep_selected": "No",
                 })
 
                 blocked_entities.append({
@@ -380,7 +377,7 @@ class MarkdownReportRenderer:
 
         # Calculate percentages
         tier_pcts = {k: f"{(v / total_cand * 100):.2f}" if total_cand > 0 else "0.00" for k, v in tier_counts.items()}
-        route_pcts = {k: f"{(v / total_cand * 100):.2f}" if total_cand > 0 else "0.00" for k, v in route_counts.items()}
+        deep_pcts = {k: f"{(v / total_cand * 100):.2f}" if total_cand > 0 else "0.00" for k, v in deep_counts.items()}
         pct_scored = f"{(scored_cand / total_cand * 100):.2f}" if total_cand > 0 else "0.00"
         pct_blocked = f"{(blocked_cand / total_cand * 100):.2f}" if total_cand > 0 else "0.00"
 
@@ -399,8 +396,8 @@ class MarkdownReportRenderer:
             "pct_blocked": pct_blocked,
             "tier_counts": tier_counts,
             "tier_pcts": tier_pcts,
-            "route_counts": route_counts,
-            "route_pcts": route_pcts,
+            "deep_counts": deep_counts,
+            "deep_pcts": deep_pcts,
             "consolidated_table": consolidated_table,
             "blocked_entities": blocked_entities,
         }

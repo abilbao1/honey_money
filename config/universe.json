@@ -1,0 +1,5 @@
+{
+  "version": "1.0.0",
+  "description": "Issuers that enter the universe: securities listed on these exchanges (SEC company_tickers_exchange.json).",
+  "exchanges": ["Nasdaq", "NYSE", "CBOE"]
+}

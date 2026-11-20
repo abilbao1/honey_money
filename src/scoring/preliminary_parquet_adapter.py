@@ -10,22 +10,23 @@ Responsibilities :
 - Extracts point-in-time SEC raw facts from companyfacts.zip using certified EdgarProvider parser without network downloads.
 - Builds 5-year chronological HistoricalFinancialSeriesContract via production HistoricalExporter.
 - Calculates certified FastMetricPackV1 via production calculate_fast_metrics.
-- Computes deterministic input_bundle_hash across all input values entering scoring.
 - Maps missing or unobservable items into explicit statuses without zero-imputation.
 """
 
 import os
 import json
-import hashlib
-import zipfile
 import tempfile
 import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple, Union
 
+from src.screening.config.settings import settings
+from src.screening.facts_cache import read_company_facts
+from src.scoring.policy import load_policy
+from src.screening.strategy_loader import get_strategy
+
 logger = logging.getLogger(__name__)
 
-FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from src.scoring.contracts.fast_scoring import FastScoringEntityInput
 from src.scoring.contracts.historical_consumption import HistoricalFinancialSeriesInput
@@ -98,15 +99,16 @@ class PreliminaryParquetToFastInputAdapter:
                     "violations": ["Reporting currency changed within 6-period historical series"],
                 }
 
-        if not annual_periods or len(annual_periods) < 6:
+        min_periods = load_policy().minimum_annual_periods
+        if not annual_periods or len(annual_periods) < min_periods:
             return {
                 "status": "INSUFFICIENT_HISTORY",
                 "observations_count": len(annual_periods) if annual_periods else 0,
-                "required_observations": 6,
+                "required_observations": min_periods,
                 "transitions_count": max(0, len(annual_periods) - 1) if annual_periods else 0,
-                "required_transitions": 5,
+                "required_transitions": min_periods - 1,
                 "invariants_passed": False,
-                "violations": ["Observations count < 6"],
+                "violations": [f"Observations count < {min_periods}"],
             }
 
         sorted_periods = sorted(
@@ -282,9 +284,6 @@ class PreliminaryParquetToFastInputAdapter:
         data_cutoff: str,
         companyfacts_zip_path: Optional[str] = None,
         staging_dir: Optional[str] = None,
-        strategy_hash: str = "UNKNOWN_STRATEGY_HASH",
-        universe_hash: str = "UNKNOWN_UNIVERSE_HASH",
-        preliminary_output_hash: str = "UNKNOWN_PRELIM_HASH",
         forbid_raw_sec_access: bool = False,
     ):
         self.data_cutoff = data_cutoff
@@ -297,14 +296,9 @@ class PreliminaryParquetToFastInputAdapter:
         if companyfacts_zip_path:
             self.companyfacts_zip_path = companyfacts_zip_path
         else:
-            self.companyfacts_zip_path = os.path.join(
-                FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip"
-            )
+            self.companyfacts_zip_path = str(settings.FACTS_ZIP_PATH)
 
         self.staging_dir = staging_dir or tempfile.mkdtemp(prefix="fast_adapter_staging_")
-        self.strategy_hash = strategy_hash
-        self.universe_hash = universe_hash
-        self.preliminary_output_hash = preliminary_output_hash
         self.forbid_raw_sec_access = forbid_raw_sec_access
         self.exporter = HistoricalExporter()
         self.provider = EdgarProvider()
@@ -404,7 +398,7 @@ class PreliminaryParquetToFastInputAdapter:
                                 ticker,
                                 sec_map[ticker],
                                 {"price": price_f, "ticker": ticker},
-                                data_cutoff=self.data_cutoff[:10],
+                                data_cutoff=self.data_cutoff[:10], gates=get_strategy("mid-large").metric_gates
                             )
                             m_stat = getattr(m_eval, "market_cap_reconciliation_status", "UNRECONCILED")
                             if m_stat in ("RECONCILED_SINGLE_CLASS", "RECONCILED_MULTI_CLASS_SUM"):
@@ -430,10 +424,7 @@ class PreliminaryParquetToFastInputAdapter:
         else:
             c_dict = dict(candidate_row)
 
-        is_self_contained = (
-            c_dict.get("is_self_contained_fast_input") is True
-            or (c_dict.get("fast_input_row_sha256") is not None and str(c_dict.get("fast_input_row_sha256")).strip() != "")
-        )
+        is_self_contained = c_dict.get("is_self_contained_fast_input") is True
 
         if is_self_contained:
             raw_meta_json = c_dict.get("precomputed_meta_json")
@@ -451,12 +442,6 @@ class PreliminaryParquetToFastInputAdapter:
             meta["adapter_version"] = self.ADAPTER_VERSION
             if self.data_cutoff and not meta.get("data_cutoff"):
                 meta["data_cutoff"] = self.data_cutoff
-            if self.strategy_hash != "UNKNOWN_STRATEGY_HASH":
-                meta["strategy_hash"] = self.strategy_hash
-            if self.universe_hash != "UNKNOWN_UNIVERSE_HASH":
-                meta["universe_hash"] = self.universe_hash
-            if self.preliminary_output_hash != "UNKNOWN_PRELIM_HASH":
-                meta["preliminary_output_hash"] = self.preliminary_output_hash
 
             precomputed_status = c_dict.get("precomputed_result_status") or meta.get("result_status")
             fin_series_json = c_dict.get("financial_series_json")
@@ -467,7 +452,6 @@ class PreliminaryParquetToFastInputAdapter:
                 "distress_gate_result",
                 "distress_lifecycle_status",
                 "distress_evidence_ledger_json",
-                "distress_snapshot_sha256",
             ):
                 val = c_dict.get(fld)
                 if val is not None and not (isinstance(val, float) and val != val):
@@ -492,24 +476,6 @@ class PreliminaryParquetToFastInputAdapter:
                 elif fld not in meta:
                     meta[fld] = "DOMESTIC_SEC_FILER" if fld == "reporting_profile" else ("US_GAAP" if fld == "accounting_taxonomy" else "USD")
 
-            if meta.get("reporting_profile") == "DOMESTIC_SEC_FILER" or not meta.get("reporting_profile"):
-                if not hasattr(self, "_foreign_snapshot_cache"):
-                    foreign_snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
-                    if os.path.exists(foreign_snap_path):
-                        try:
-                            with open(foreign_snap_path, "r", encoding="utf-8") as f:
-                                self._foreign_snapshot_cache = json.load(f).get("entities", {})
-                        except Exception:
-                            self._foreign_snapshot_cache = {}
-                    else:
-                        self._foreign_snapshot_cache = {}
-                raw_cik_sc = str(c_dict.get("cik", meta.get("cik", ""))).strip()
-                f_ent_sc = self._foreign_snapshot_cache.get(raw_cik_sc) or self._foreign_snapshot_cache.get(raw_cik_sc.zfill(10)) or self._foreign_snapshot_cache.get(raw_cik_sc.lstrip("0"))
-                if f_ent_sc and f_ent_sc.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
-                    meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
-                    meta["accounting_taxonomy"] = f_ent_sc.get("primary_accounting_standard") or "IFRS"
-                    meta["reporting_currency"] = f_ent_sc.get("primary_reporting_currency") or "USD"
-
             if precomputed_status != "SCORED" or not fin_series_json:
                 return None, meta
 
@@ -527,12 +493,10 @@ class PreliminaryParquetToFastInputAdapter:
                 c_dict.get("legal_entity_name", c_dict.get("company_name", meta.get("legal_entity_name", ticker)))
             ).strip()
 
-            input_bundle_hash = str(c_dict.get("input_bundle_hash") or meta.get("input_bundle_hash") or "")
             target_fname = f"CIK{cik}.json"
 
             acct_ev = fmp_dump.get("accounting_integrity_evidence") if isinstance(fmp_dump, dict) else None
             if acct_ev:
-                meta["accounting_integrity_evidence_sha256"] = acct_ev.get("evidence_sha256")
                 meta["accounting_integrity_status"] = acct_ev.get("evidence_status")
                 meta["accounting_integrity_category"] = acct_ev.get("accounting_integrity_category")
 
@@ -547,11 +511,6 @@ class PreliminaryParquetToFastInputAdapter:
                 source_references={
                     "sec_facts": target_fname,
                     "candidates_parquet": "candidates_enriched_mid-large.parquet",
-                },
-                source_hashes={
-                    "input_bundle_hash": input_bundle_hash,
-                    "strategy_hash": str(meta.get("strategy_hash") or self.strategy_hash),
-                    "universe_hash": str(meta.get("universe_hash") or self.universe_hash),
                 },
             )
             return entity_input, meta
@@ -577,9 +536,6 @@ class PreliminaryParquetToFastInputAdapter:
             "data_cutoff": self.data_cutoff,
             "strategy_id": str(c_dict.get("strategy_id", "mid-large")),
             "strategy_version": str(c_dict.get("strategy_version", "1.0.0")),
-            "strategy_hash": self.strategy_hash,
-            "universe_hash": self.universe_hash,
-            "preliminary_output_hash": self.preliminary_output_hash,
             "adapter_version": self.ADAPTER_VERSION,
             "primary_exchange": primary_exchange,
             "sic": sic,
@@ -587,7 +543,6 @@ class PreliminaryParquetToFastInputAdapter:
             "population_bucket": None,
             "blocking_reason": None,
             "warnings": [],
-            "input_bundle_hash": None,
             "source_accessions": [],
         }
 
@@ -598,24 +553,8 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Invalid CIK format '{raw_cik}': must be exactly 10 digits"
             return None, meta
 
-        # Look up submission details from provider or foreign documentary snapshot
+        # Sector (SIC) of the company
         sub_details = self.provider.get_submission_details(cik) if hasattr(self, "provider") and self.provider else {}
-        if not sub_details.get("issuer_reporting_profile"):
-            if not hasattr(self, "_foreign_snapshot_cache"):
-                foreign_snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
-                if os.path.exists(foreign_snap_path):
-                    try:
-                        with open(foreign_snap_path, "r", encoding="utf-8") as f:
-                            self._foreign_snapshot_cache = json.load(f).get("entities", {})
-                    except Exception:
-                        self._foreign_snapshot_cache = {}
-                else:
-                    self._foreign_snapshot_cache = {}
-            f_ent = self._foreign_snapshot_cache.get(cik) or self._foreign_snapshot_cache.get(raw_cik) or self._foreign_snapshot_cache.get(cik.lstrip("0"))
-            if f_ent:
-                sub_details = dict(sub_details)
-                sub_details.update(f_ent)
-
         explicit_fpi_cand = (
             str(c_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
             or str(c_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
@@ -687,16 +626,7 @@ class PreliminaryParquetToFastInputAdapter:
             try:
                 raw_data = None
                 if os.path.exists(self.companyfacts_zip_path):
-                    with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
-                        if target_fname in z.namelist():
-                            with z.open(target_fname) as f:
-                                raw_data = json.load(f)
-                if raw_data is None:
-                    facts_dir = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts")
-                    json_path = os.path.join(facts_dir, target_fname)
-                    if os.path.exists(json_path):
-                        with open(json_path, "r", encoding="utf-8") as f:
-                            raw_data = json.load(f)
+                    raw_data = read_company_facts(self.companyfacts_zip_path, cik)
 
                 if not raw_data:
                     return None, None
@@ -840,7 +770,6 @@ class PreliminaryParquetToFastInputAdapter:
         else:
             meta["distress_evidence_ledger_json"] = candidate_dict.get("distress_evidence_ledger_json")
 
-        meta["distress_snapshot_sha256"] = candidate_dict.get("distress_snapshot_sha256")
         meta["distress_snapshot_provenance"] = candidate_dict.get("distress_snapshot_provenance")
 
         if not gate_res.is_eligible_for_fast_standard:
@@ -907,7 +836,7 @@ class PreliminaryParquetToFastInputAdapter:
                 upstream_run_id=f"run_score_{ticker}",
                 data_cutoff=self.data_cutoff_iso,
                 output_base_dir=self.staging_dir,
-                requested_years=5,
+                requested_years=load_policy().requested_history_years,
             )
         except Exception as e:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
@@ -952,10 +881,11 @@ class PreliminaryParquetToFastInputAdapter:
                 meta["blocking_reason"] = "DISTRESS_EVIDENCE_INCOMPLETE"
                 return None, meta
 
-            if len(annual_periods) < 6:
+            min_periods = load_policy().minimum_annual_periods
+            if len(annual_periods) < min_periods:
                 meta["result_status"] = "BLOCKED_INPUT_FAILED"
                 meta["population_bucket"] = "INPUT_FAILED"
-                meta["blocking_reason"] = f"INSUFFICIENT_HISTORY: {len(annual_periods)} periods (< 6 required for foreign private issuer)"
+                meta["blocking_reason"] = f"INSUFFICIENT_HISTORY: {len(annual_periods)} periods (< {min_periods} required for foreign private issuer)"
                 return None, meta
 
             series_stat = series_verification.get("status")
@@ -999,7 +929,6 @@ class PreliminaryParquetToFastInputAdapter:
                 cik=cik,
                 data_cutoff=self.data_cutoff,
             )
-            meta["accounting_integrity_evidence_sha256"] = acct_ev.get("evidence_sha256")
             meta["accounting_integrity_status"] = acct_ev.get("evidence_status")
             meta["accounting_integrity_category"] = acct_ev.get("accounting_integrity_category")
 
@@ -1012,25 +941,10 @@ class PreliminaryParquetToFastInputAdapter:
                 meta["blocking_reason"] = f"ACCOUNTING_INTEGRITY_INCOMPLETE: {reason_detail}"
                 return None, meta
 
-        # 7. Compute deterministic input_bundle_hash
         series_dump = series_contract.model_dump(mode="json") if hasattr(series_contract, "model_dump") else {}
         fmp_dump = fmp.model_dump(mode="json") if hasattr(fmp, "model_dump") else {}
         if acct_ev is not None:
             fmp_dump["accounting_integrity_evidence"] = acct_ev
-
-        hash_payload = {
-            "cik": cik,
-            "ticker": ticker,
-            "data_cutoff": self.data_cutoff,
-            "strategy_hash": self.strategy_hash,
-            "annual_periods_count": len(annual_periods),
-            "series_continuity_status": series_verification["status"],
-            "accounting_integrity_evidence_sha256": acct_ev.get("evidence_sha256") if acct_ev else None,
-            "fast_metrics": {k: v.get("value") for k, v in fmp_dump.get("metrics", {}).items()},
-        }
-        bundle_json = json.dumps(hash_payload, sort_keys=True, separators=(",", ":"))
-        input_bundle_hash = hashlib.sha256(bundle_json.encode("utf-8")).hexdigest()
-        meta["input_bundle_hash"] = input_bundle_hash
 
         # 8. Assemble typed FastScoringEntityInput
         fin_in = HistoricalFinancialSeriesInput(**series_dump)
@@ -1045,11 +959,6 @@ class PreliminaryParquetToFastInputAdapter:
             source_references={
                 "sec_facts": target_fname,
                 "candidates_parquet": "candidates_enriched_mid-large.parquet",
-            },
-            source_hashes={
-                "input_bundle_hash": input_bundle_hash,
-                "strategy_hash": self.strategy_hash,
-                "universe_hash": self.universe_hash,
             },
         )
 

@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "1.2.0",
+  "strategy_version": "1.3.0",
   "schema_version": "2.0.0",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
   "universe": {
@@ -266,5 +266,27 @@
         ]
       }
     ]
+  },
+  "deep_selection": {
+    "description": "Companies that go on to DEEP: scored by FAST, score >= min_score and data coverage in one of the tiers.",
+    "min_score": 80.0,
+    "coverage_tiers": [
+      "HIGH"
+    ]
+  },
+  "excluded_sic_codes": [
+    "6798"
+  ],
+  "dual_zone_market_cap_usd": [
+    3600000000.0,
+    4400000000.0
+  ],
+  "metric_gates": {
+    "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity). Informational for mid-large: its rules do not use them.",
+    "min_revenue_growth_ttm_yoy": 0.15,
+    "max_dilution_ttm_yoy": 0.06,
+    "max_net_debt_to_ebitda": 3.0,
+    "min_cash_runway_months": 18.0,
+    "low_liquidity_adv_20d_usd": 2000000.0
   }
 }

@@ -19,9 +19,7 @@ Invariants:
 - Canonical content hash (SHA-256) ensures immutability.
 """
 
-import json
 import math
-import hashlib
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, ConfigDict, Field
@@ -38,7 +36,6 @@ class FastMetricItem(BaseModel):
     inputs: Dict[str, Any] = Field(default_factory=dict)
     source_observation_ids: List[str] = Field(default_factory=list)
     source_reference: Optional[str] = None
-    source_hash: Optional[str] = None
     availability_status: str  # AVAILABLE, INSUFFICIENT_DATA, DIVISION_BY_ZERO, NEGATIVE_BASE, NOT_APPLICABLE
     confidence: str  # HIGH, MEDIUM, LOW, INSUFFICIENT
     limitations: List[str] = Field(default_factory=list)
@@ -55,16 +52,6 @@ class FastMetricPackV1(BaseModel):
     data_cutoff: str
     status: str = "COMPLETED"  # COMPLETED, PARTIAL, FAILED
     metrics: Dict[str, FastMetricItem]
-    artifact_content_hash: Optional[str] = None
-
-    def compute_canonical_hash(self) -> str:
-        data = self.model_dump(exclude={"artifact_content_hash", "generated_at"})
-        canonical_json = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-        return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
-
-    def finalize(self) -> "FastMetricPackV1":
-        self.artifact_content_hash = self.compute_canonical_hash()
-        return self
 
 
 def calculate_elapsed_years(d0_str: str, dn_str: str) -> float:
@@ -99,45 +86,41 @@ def _interpolate_piecewise_linear(x: float, nodes: List[tuple[float, float]]) ->
             return y0 + (x - x0) / (x1 - x0) * (y1 - y0)
     return nodes[-1][1]
 
-NODES_CURVE_A = [
-    (0.00, 0.0),
-    (0.05, 1.0),
-    (0.10, 3.0),
-    (0.15, 5.0),
-    (0.20, 6.5),
-    (0.30, 8.0),
-    (0.45, 9.0),
-    (0.60, 10.0),
-]
+def load_policy_rules() -> Dict[str, Any]:
+    from src.scoring.policy import load_policy
+    return load_policy().component_rules
 
-NODES_CURVE_B = [
-    (-0.05, 0.0),
-    (0.00, 3.0),
-    (0.05, 5.0),
-    (0.10, 6.5),
-    (0.20, 8.0),
-    (0.35, 9.0),
-    (0.50, 10.0),
-]
+
+def _roic_inputs() -> Dict[str, Any]:
+    return load_policy_rules()["roic_inputs"]
 
 
 def calculate_roic_scoring_curves(
     median_roic: Optional[float],
     latest_roic: Optional[float] = None,
     roic_series: Optional[List[float]] = None,
-    wacc: float = 0.085,
+    wacc: Optional[float] = None,
     operating_incomes: Optional[List[Optional[float]]] = None,
     blocked_years: Optional[List[int]] = None,
-    requested_operating_periods: int = 5,
+    requested_operating_periods: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Calculates ROIC scoring under 3 candidate curves in SHADOW_MODE.
 
     Curva A: Nivel absoluto continuo (0-10 pts) mediante interpolación lineal de 8 nodos.
     Curva B: Spread vs WACC continuo (0-10 pts) mediante interpolación lineal de 7 nodos.
     Curva C (Preferente): Combinación ponderada discriminante:
-        score_c = 0.45 * level_score + 0.35 * spread_score + 0.20 * persistence_score
+        score_c = level_weight * level_score + spread_weight * spread_score + persistence_weight * persistence_score
                   - volatility_penalty - loss_year_penalty
+    Curves, weights, penalties, benchmark WACC and periods: component_rules.roic_curve_c of the policy.
     """
+    from src.scoring.policy import load_policy
+
+    policy = load_policy()
+    rc = policy.component_rules["roic_curve_c"]
+    wacc = rc["wacc_benchmark"] if wacc is None else wacc
+    requested_operating_periods = rc["requested_periods"] if requested_operating_periods is None else requested_operating_periods
+    curve_a = policy.dimension_scoring_rules["roic_level_curve"]
+    curve_b = policy.dimension_scoring_rules["roic_spread_curve"]
     if median_roic is None:
         return {
             "curve_a": {
@@ -186,13 +169,13 @@ def calculate_roic_scoring_curves(
         }
 
     # Curva A: Nivel absoluto continuo con interpolación lineal entre nodos
-    score_a = round(_interpolate_piecewise_linear(median_roic, NODES_CURVE_A), 2)
-    score_a = max(0.0, min(10.0, score_a))
+    score_a = round(_interpolate_piecewise_linear(median_roic, curve_a), 2)
+    score_a = max(0.0, min(rc["max_score"], score_a))
 
     # Curva B: Spread sobre WACC continuo con interpolación lineal entre nodos
     spread = median_roic - wacc
-    score_b = round(_interpolate_piecewise_linear(spread, NODES_CURVE_B), 2)
-    score_b = max(0.0, min(10.0, score_b))
+    score_b = round(_interpolate_piecewise_linear(spread, curve_b), 2)
+    score_b = max(0.0, min(rc["max_score"], score_b))
 
     # Curva C: Combinación ponderada preferente (no suma aditiva fácilmente saturable)
     # 1. Persistencia: value_creation_years / persistence_denominator (con requested_operating_periods)
@@ -201,7 +184,7 @@ def calculate_roic_scoring_curves(
         valid_roics = [median_roic]
     value_creation_years = sum(1 for r in valid_roics if r > wacc)
     pers_denom = max(requested_operating_periods, len(valid_roics), 1)
-    persistence_score = round((value_creation_years / pers_denom) * 10.0, 2)
+    persistence_score = round((value_creation_years / pers_denom) * rc["max_score"], 2)
 
     # 2. Penalización por dispersión / volatilidad: min(2.0, CV * provisional_factor=2.0)
     if len(valid_roics) >= 2:
@@ -209,7 +192,7 @@ def calculate_roic_scoring_curves(
         var_r = sum((r - mean_r) ** 2 for r in valid_roics) / len(valid_roics)
         std_r = var_r ** 0.5
         cv_r = (std_r / mean_r) if mean_r > 0 else 1.0
-        volatility_penalty = round(min(2.0, float(cv_r * 2.0)), 2)
+        volatility_penalty = round(min(rc["volatility_penalty_cap"], float(cv_r * rc["volatility_penalty_factor"])), 2)
     else:
         cv_r = 0.0
         volatility_penalty = 0.0
@@ -217,11 +200,11 @@ def calculate_roic_scoring_curves(
     # 3. Penalización por pérdida operativa: (años con operating_income <= 0 / total) * provisional_factor=3.0
     op_list = [op for op in (operating_incomes or []) if op is not None]
     loss_years_count = sum(1 for op in op_list if op <= 0)
-    loss_year_penalty = round((loss_years_count / max(len(op_list), 1)) * 3.0, 2) if op_list else 0.0
+    loss_year_penalty = round((loss_years_count / max(len(op_list), 1)) * rc["loss_year_penalty_factor"], 2) if op_list else 0.0
 
-    raw_score_c = (0.45 * score_a) + (0.35 * score_b) + (0.20 * persistence_score) - volatility_penalty - loss_year_penalty
-    final_score_c = round(max(0.0, min(10.0, raw_score_c)), 2)
-    saturation_flag = bool(final_score_c >= 10.0)
+    raw_score_c = (rc["level_weight"] * score_a) + (rc["spread_weight"] * score_b) + (rc["persistence_weight"] * persistence_score) - volatility_penalty - loss_year_penalty
+    final_score_c = round(max(0.0, min(rc["max_score"], raw_score_c)), 2)
+    saturation_flag = bool(final_score_c >= rc["max_score"])
 
     roic_periods_requested = requested_operating_periods
     roic_periods_calculable = len(valid_roics)
@@ -262,10 +245,6 @@ def calculate_roic_scoring_curves(
             "roic_periods_tax_blocked": roic_periods_tax_blocked,
             "operating_loss_years": operating_loss_years,
             "status": "SHADOW_MODE",
-            # Backwards compatibility aliases
-            "base_score": score_a,
-            "spread_modifier": round(score_b - 5.0, 2),
-            "persistence_modifier": 1.0 if persistence_score == 10.0 else (-2.0 if persistence_score < 6.0 else -1.0),
         },
         "level_score": score_a,
         "spread_score": score_b,
@@ -323,7 +302,7 @@ def calculate_fast_metrics(
             return p.get("period_end_date", "")
         return ""
 
-    has_5y = n_periods >= 5
+    has_5y = n_periods >= load_policy_rules()["minimum_periods"]["multi_year_growth"]
     d0_str = get_period_date(periods[0]) if n_periods > 0 else ""
     dn_str = get_period_date(periods[-1]) if n_periods > 0 else ""
     elapsed_years = calculate_elapsed_years(d0_str, dn_str) if has_5y and d0_str and dn_str else 0.0
@@ -559,7 +538,7 @@ def calculate_fast_metrics(
             st = get_period_metric(p_obj, "short_term_investments") or 0.0
             cash_st = c + st
         rev = get_period_metric(p_obj, "revenue")
-        op_cash_req = min(cash_st, rev * 0.02) if (rev is not None and rev > 0) else 0.0
+        op_cash_req = min(cash_st, rev * _roic_inputs()["operating_cash_to_revenue"]) if (rev is not None and rev > 0) else 0.0
         excess_cash = max(cash_st - op_cash_req, 0.0)
 
         tot_nibol = get_period_attr(p_obj, "total_nibol")
@@ -589,7 +568,7 @@ def calculate_fast_metrics(
             st = get_period_metric(p_obj, "short_term_investments") or 0.0
             cash_st = c + st
         rev = get_period_metric(p_obj, "revenue")
-        op_cash_req = min(cash_st, rev * 0.02) if (rev is not None and rev > 0) else 0.0
+        op_cash_req = min(cash_st, rev * _roic_inputs()["operating_cash_to_revenue"]) if (rev is not None and rev > 0) else 0.0
         excess_cash = max(cash_st - op_cash_req, 0.0)
 
         nibcl = get_period_attr(p_obj, "non_interest_bearing_current_liabilities")
@@ -690,14 +669,14 @@ def calculate_fast_metrics(
         avg_op_ic = (beg_op_ic + end_op_ic) / 2.0
         if avg_op_ic < 0:
             denom_status = "NEGATIVE_INVESTED_CAPITAL"
-        elif latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_op_ic) / latest_rev_val) < 0.01:
+        elif latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_op_ic) / latest_rev_val) < _roic_inputs()["min_invested_capital_to_revenue"]:
             denom_status = "NEAR_ZERO_INVESTED_CAPITAL"
         else:
             denom_status = "VALID"
 
     if end_op_ic_curr is not None and beg_op_ic_curr is not None:
         avg_op_ic_curr = (beg_op_ic_curr + end_op_ic_curr) / 2.0
-        if avg_op_ic_curr > 0 and latest_rev_val and (abs(avg_op_ic_curr) / latest_rev_val) >= 0.01 and nopat_latest is not None:
+        if avg_op_ic_curr > 0 and latest_rev_val and (abs(avg_op_ic_curr) / latest_rev_val) >= _roic_inputs()["min_invested_capital_to_revenue"] and nopat_latest is not None:
             op_roic_curr_only_avg = nopat_latest / avg_op_ic_curr
 
     if denom_status == "VALID" and nopat_latest is not None:
@@ -734,7 +713,7 @@ def calculate_fast_metrics(
         end_denom_status = "INSUFFICIENT_DATA"
     elif end_op_ic < 0:
         end_denom_status = "NEGATIVE_INVESTED_CAPITAL"
-    elif latest_rev_val is not None and latest_rev_val > 0 and (abs(end_op_ic) / latest_rev_val) < 0.01:
+    elif latest_rev_val is not None and latest_rev_val > 0 and (abs(end_op_ic) / latest_rev_val) < _roic_inputs()["min_invested_capital_to_revenue"]:
         end_denom_status = "NEAR_ZERO_INVESTED_CAPITAL"
     else:
         end_denom_status = "VALID"
@@ -759,7 +738,7 @@ def calculate_fast_metrics(
 
     avg_tangible_ic = ((beg_tangible_ic + end_tangible_ic) / 2.0) if (beg_tangible_ic is not None and end_tangible_ic is not None) else None
 
-    if avg_tangible_ic is not None and avg_tangible_ic > 0 and (latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_tangible_ic) / latest_rev_val) >= 0.01) and nopat_latest is not None:
+    if avg_tangible_ic is not None and avg_tangible_ic > 0 and (latest_rev_val is not None and latest_rev_val > 0 and (abs(avg_tangible_ic) / latest_rev_val) >= _roic_inputs()["min_invested_capital_to_revenue"]) and nopat_latest is not None:
         tangible_roic_val = nopat_latest / avg_tangible_ic
         tangible_roic_status = "AVAILABLE"
     else:
@@ -788,7 +767,7 @@ def calculate_fast_metrics(
             delta_ic_val = icn - ic0
             rel_delta_ic = (abs(delta_ic_val) / latest_rev_val) if (latest_rev_val and latest_rev_val > 0) else 0.0
             sign_delta_ic = "POSITIVE" if delta_ic_val > 0 else ("NEGATIVE" if delta_ic_val < 0 else "ZERO")
-            if rel_delta_ic < 0.01:
+            if rel_delta_ic < _roic_inputs()["min_invested_capital_to_revenue"]:
                 inc_roic_val = None
                 inc_roic_status = "UNRELIABLE_DELTA_DENOMINATOR"
                 inc_interpretability = "DENOMINATOR_NEAR_ZERO_RELATIVE_TO_REVENUE"
@@ -807,7 +786,7 @@ def calculate_fast_metrics(
     cash_st_val = get_period_attr(latest_p, "cash_and_short_term_investments") if latest_p else None
     if cash_st_val is None and latest_p:
         cash_st_val = (get_period_metric(latest_p, "cash_and_equivalents") or 0.0) + (get_period_metric(latest_p, "short_term_investments") or 0.0)
-    op_cash_req_val = min(cash_st_val, latest_rev_val * 0.02) if (latest_rev_val and latest_rev_val > 0 and cash_st_val) else 0.0
+    op_cash_req_val = min(cash_st_val, latest_rev_val * _roic_inputs()["operating_cash_to_revenue"]) if (latest_rev_val and latest_rev_val > 0 and cash_st_val) else 0.0
     excess_cash_val = max(cash_st_val - op_cash_req_val, 0.0) if cash_st_val else 0.0
 
     if eq_val is not None:
@@ -876,7 +855,7 @@ def calculate_fast_metrics(
             if a_ic <= 0:
                 blocked_reasons[f"FY{cur_fy}"] = "NEGATIVE_INVESTED_CAPITAL"
                 blocked_years.append(cur_fy)
-            elif p_rev and (abs(a_ic) / p_rev) < 0.01:
+            elif p_rev and (abs(a_ic) / p_rev) < _roic_inputs()["min_invested_capital_to_revenue"]:
                 blocked_reasons[f"FY{cur_fy}"] = "NEAR_ZERO_INVESTED_CAPITAL"
                 blocked_years.append(cur_fy)
             else:
@@ -899,7 +878,9 @@ def calculate_fast_metrics(
     min_op_margin = min(op_margins_series) if op_margins_series else None
     min_pretax_return = min(pretax_return_proxies) if pretax_return_proxies else None
 
-    wacc_benchmark = 0.085
+    from src.scoring.policy import load_policy
+
+    wacc_benchmark = load_policy().component_rules["roic_curve_c"]["wacc_benchmark"]
     if capital_structure and "wacc" in capital_structure and capital_structure["wacc"] is not None:
         wacc_benchmark = float(capital_structure["wacc"])
     elif market_data and "wacc" in market_data and market_data["wacc"] is not None:
@@ -1181,10 +1162,10 @@ def calculate_fast_metrics(
         value=None,
         unit="COUNT",
         period="LATEST_ANNUAL",
-        calculation_method="max(revenue * 0.02, min(cash_and_st_investments, total_contract_liabilities))",
+        calculation_method=f"max(revenue * {_roic_inputs()['operating_cash_to_revenue']}, min(cash_and_st_investments, total_contract_liabilities))",
         inputs={
             "method": "CONTRACT_LIABILITY_ADJUSTED_PROXY_V2",
-            "base_operating_cash_rate": 0.02,
+            "base_operating_cash_rate": _roic_inputs()["operating_cash_to_revenue"],
             "status": "PROVISIONAL_PENDING_CONTRACT_LIABILITY_CASH_ALIGNMENT",
         },
         availability_status="AVAILABLE",
@@ -1711,7 +1692,7 @@ def calculate_fast_metrics(
         )
 
     op_vals = [get_period_metric(p, "operating_income") for p in periods if get_period_metric(p, "operating_income") is not None]
-    if len(op_vals) >= 5 and sum(op_vals) != 0:
+    if len(op_vals) >= load_policy_rules()["minimum_periods"]["operating_margin_stability"] and sum(op_vals) != 0:
         mean_op = sum(op_vals) / len(op_vals)
         var_op = sum((v - mean_op) ** 2 for v in op_vals) / (len(op_vals) - 1)
         std_op = math.sqrt(var_op)
@@ -1981,4 +1962,4 @@ def calculate_fast_metrics(
         status="COMPLETED",
         metrics=metrics,
     )
-    return pack.finalize()
+    return pack

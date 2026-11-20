@@ -41,7 +41,8 @@ class FastCompanyResult:
     result_status: str
     population_bucket: str
     coverage_tier: str
-    fast_result_status: str
+    deep_selected: bool
+    deep_selection_reason: str
     score_primary: Optional[float]
     score_sensitivity: Optional[float]
     dimension_scores: Mapping[str, Optional[float]]
@@ -98,7 +99,8 @@ def _company(record: Dict[str, Any], payload: Dict[str, Any]) -> FastCompanyResu
         result_status=record.get("result_status", ""),
         population_bucket=record.get("population_bucket", ""),
         coverage_tier=record.get("coverage_tier", ""),
-        fast_result_status=record.get("fast_result_status", ""),
+        deep_selected=bool(record.get("deep_selected", False)),
+        deep_selection_reason=record.get("deep_selection_reason") or "",
         score_primary=record.get("score_primary"),
         score_sensitivity=record.get("score_sensitivity"),
         dimension_scores=MappingProxyType({DIMENSIONS[k]: record.get(k) for k in DIMENSIONS}),
@@ -144,6 +146,10 @@ class FastRun:
 
     def scored(self) -> Tuple[FastCompanyResult, ...]:
         return tuple(r for r in self.companies.values() if r.is_scored)
+
+    def deep_selected(self) -> Tuple[FastCompanyResult, ...]:
+        """Companies the strategy sends to DEEP (deep_selection of the strategy file)."""
+        return tuple(r for r in self.companies.values() if r.deep_selected)
 
 
 def read_fast_run(run_dir: str) -> FastRun:

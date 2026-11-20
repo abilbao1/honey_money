@@ -12,8 +12,10 @@ class ValuationScreener:
         # Legacy hook, not used anymore
         return result
         
-    def score_candidates(self, results: List[ScreeningResult], market_data_dict: dict) -> List[ScreeningResult]:
-        # Harmonized Valuation Score (HVS) batch scoring
+    def score_candidates(self, results: List[ScreeningResult], market_data_dict: dict, ranking: dict) -> List[ScreeningResult]:
+        """Harmonized Valuation Score (HVS); weights and thresholds: valuation_ranking of the strategy."""
+        wa, wb = ranking["cohort_a_weights"], ranking["cohort_b_weights"]
+        w_base, w_fwd = ranking["base_weight_with_forward_yield"], ranking["forward_yield_weight"]
         # 1. Prerequisito: EV with clamp
         for r in results:
             m = r.metrics
@@ -33,7 +35,7 @@ class ValuationScreener:
             net_debt = m.net_debt if m.net_debt is not None else 0.0
             m_cap = float(m.market_cap) if (m.market_cap is not None and m.market_cap > 0) else 0.0
             raw_ev = m_cap + net_debt
-            min_ev = m_cap * 0.5
+            min_ev = m_cap * ranking["min_ev_to_market_cap"]
             
             if raw_ev < min_ev:
                 r.enterprise_value = min_ev
@@ -54,7 +56,7 @@ class ValuationScreener:
             # Cohort borderline
             rev_ttm = m.revenue_ttm if m.revenue_ttm else 0.0
             if rev_ttm > 0 and m.ebitda_ttm is not None:
-                if abs(m.ebitda_ttm) / rev_ttm < 0.02:
+                if abs(m.ebitda_ttm) / rev_ttm < ranking["borderline_ebitda_margin"]:
                     r.cohort_borderline = True
                     
             # 3. Métricas por cohorte (Yields)
@@ -131,28 +133,28 @@ class ValuationScreener:
         # 5 & 6. Base Score & Forward Yield Modulator
         for r in cohort_A:
             if r._p_gp_yield is not None:
-                vs_base = 0.40 * r._p_fcf_yield + 0.35 * r._p_ebitda_yield + 0.25 * r._p_gp_yield
+                vs_base = wa["fcf_yield"] * r._p_fcf_yield + wa["ebitda_yield"] * r._p_ebitda_yield + wa["gp_yield"] * r._p_gp_yield
             else:
-                # Redistribute 25% weight proportionally to FCF (40/75) and EBITDA (35/75)
-                fcf_w = 0.40 / 0.75
-                ebitda_w = 0.35 / 0.75
+                # Without gross profit its weight goes to FCF and EBITDA in proportion
+                fcf_w = wa["fcf_yield"] / (wa["fcf_yield"] + wa["ebitda_yield"])
+                ebitda_w = wa["ebitda_yield"] / (wa["fcf_yield"] + wa["ebitda_yield"])
                 vs_base = fcf_w * r._p_fcf_yield + ebitda_w * r._p_ebitda_yield
                 
             if r._p_forward_yield is not None:
-                r.hvs_score = 0.93 * vs_base + 0.07 * r._p_forward_yield
+                r.hvs_score = w_base * vs_base + w_fwd * r._p_forward_yield
             else:
                 r.hvs_score = vs_base
             r.valuation_score = r.hvs_score
                 
         for r in cohort_B:
             if r._p_gp_yield is not None:
-                vs_base = 0.60 * r._p_gp_yield + 0.40 * r._p_growth_adj_sales_yield
+                vs_base = wb["gp_yield"] * r._p_gp_yield + wb["growth_adj_sales_yield"] * r._p_growth_adj_sales_yield
             else:
                 # Redistribute 60% weight entirely to growth adj sales yield
                 vs_base = 1.0 * r._p_growth_adj_sales_yield
                 
             if r._p_forward_yield is not None:
-                r.hvs_score = 0.93 * vs_base + 0.07 * r._p_forward_yield
+                r.hvs_score = w_base * vs_base + w_fwd * r._p_forward_yield
             else:
                 r.hvs_score = vs_base
             r.valuation_score = r.hvs_score
@@ -187,7 +189,7 @@ def select_top_candidates(
 ) -> Tuple[List[ScreeningResult], List[ScreeningResult]]:
     """
     Selects top candidates passing fundamental filter.
-    Canonical sorting rule mandated by Project Governance :
+    Sorting rule:
       1. Must pass fundamental filter (passed_fundamental_filter == True)
       2. Primary sort: market_cap DESCENDING
       3. Final tie-breaker: CIK ASCENDING (deterministic, invariant to input order)

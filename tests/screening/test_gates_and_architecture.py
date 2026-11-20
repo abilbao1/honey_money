@@ -1,3 +1,4 @@
+from tests.conftest import METRIC_GATES
 import pytest
 import ast
 import os
@@ -52,7 +53,7 @@ def test_smoke_end_to_end():
     }
     market_data = {'price': 100.0, 'beta': 1.1}
     
-    metrics = calculate_edgar_metrics("SMOKE", sec_data, market_data)
+    metrics = calculate_edgar_metrics("SMOKE", sec_data, market_data, gates=METRIC_GATES)
     screener = FilterEngine(get_strategy('mid-large'))
     cand = Candidate(ticker="SMOKE", company_name="Smoke", market_cap=metrics.market_cap or 1_000_000_000, cik="123")
     

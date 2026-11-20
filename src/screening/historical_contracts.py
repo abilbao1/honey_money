@@ -176,7 +176,6 @@ class HistoricalLineage(BaseModel):
     upstream_run_id: str
     contract_version: str = "1.5.0"
     source_dataset_name: str = "companyfacts.zip"
-    source_dataset_hash: str
     extractor_version: str = "1.5.0"
     metrics_engine_version: str = "1.1.0"
     data_cutoff: str
@@ -192,24 +191,18 @@ class HistoricalCoverageSummary(BaseModel):
     requested_roic_years: Optional[int] = 5
     available_fiscal_years: List[int] = Field(default_factory=list)
     missing_mandatory_fields_by_year: Dict[str, List[str]] = Field(default_factory=dict)
-    balance_series_hash: Optional[str] = None
-    tax_series_hash: Optional[str] = None
-    operating_income_series_hash: Optional[str] = None
-    roic_input_series_hash: Optional[str] = None
 
 class HistoricalFinancialSeriesContract(BaseModel):
     contract_version: str = "1.5.0"
     lineage: HistoricalLineage
     coverage: HistoricalCoverageSummary
     annual_periods: List[HistoricalAnnualPeriod] = Field(default_factory=list)
-    artifact_content_hash: Optional[str] = None
 
 class HistoricalSeriesAuditReport(BaseModel):
     ticker: str
     cik: str
     upstream_run_id: str
     data_cutoff: str
-    artifact_content_hash: Optional[str] = None
     candidate_observations_by_metric_and_year: Dict[str, Dict[str, List[CandidateObservation]]] = Field(default_factory=dict)
     amendments_detected_count: int = 0
     restatements_applied_count: int = 0
@@ -233,7 +226,6 @@ class HistoricalCoverageItem(BaseModel):
 class HistoricalCoverageReport(BaseModel):
     upstream_run_id: str
     contract_version: str = "1.0.0"
-    source_dataset_hash: str
     data_cutoff: str
     generated_at: str
     total_companies_evaluated: int

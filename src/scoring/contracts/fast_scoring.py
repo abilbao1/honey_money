@@ -11,8 +11,6 @@ Defines typed models, enums, policies, manifests, and validation containers for:
 - Invariants: sum(weights) == 1.0, 0 <= score <= 100, zero ticker logic.
 """
 
-import hashlib
-import json
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -88,7 +86,6 @@ class FastScoringMetricV2(BaseModel):
     applicability_status: Optional[str] = None
     component_status_reason: Optional[str] = None
     evidence_status: Optional[str] = None
-    evidence_ledger_hash: Optional[str] = None
     debt_reconciliation_status: Optional[str] = None
     interest_semantics_status: Optional[str] = None
     redistributed_weight: Optional[float] = None
@@ -200,16 +197,6 @@ class FastCompanyScoreV2(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     limitations: List[str] = Field(default_factory=list)
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    artifact_content_hash: Optional[str] = None
-
-    def compute_canonical_hash(self) -> str:
-        data = self.model_dump(mode="json")
-        data["artifact_content_hash"] = None
-        canonical_bytes = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(canonical_bytes).hexdigest()
-
-    def verify_content_hash(self) -> bool:
-        return self.compute_canonical_hash() == self.artifact_content_hash
 
 
 class FastScoringPolicyV2(BaseModel):
@@ -217,25 +204,19 @@ class FastScoringPolicyV2(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    policy_id: str = "fast_scoring"
-    version: str = "2.1.1"
-    strategy: str = "MID_LARGE_CAP_V2"
-    scope: str = "FAST"
-    primary_governance_variant: Optional[str] = "NON_OVERLAPPING"
-    primary_cash_conversion_method: Optional[str] = "WORKING_CAPITAL_ADJUSTED"
-    company_score_dimensions: List[str]
-    company_score_weights: Dict[str, float]
-    candidate_alternatives: Dict[str, Any] = Field(default_factory=dict)
+    policy_id: str
+    version: str
+    description: str = ""
+    dimension_weight_sets: Dict[str, Dict[str, float]]
+    primary_weight_set: str
     dimension_metric_weights: Dict[str, Dict[str, float]]
-    diagnostic_inputs: Dict[str, str] = Field(default_factory=dict)
-    excluded_layer2_signals: List[str] = Field(default_factory=list)
-    component_status_declarations: Dict[str, str] = Field(default_factory=dict)
     dimension_scoring_rules: Dict[str, Any]
-    missing_data_policy: str = "NO_RENORMALIZATION_ZERO_CONTRIBUTION"
-    score_range: List[int] = Field(default_factory=lambda: [0, 100])
-    allow_reweighting: bool = False
-    allow_manual_override: bool = False
-    allow_narrative_scoring: bool = False
+    component_rules: Dict[str, Any]
+    minimum_annual_periods: int
+    requested_history_years: int
+    coverage: Dict[str, Any]
+    applicability: Dict[str, Any]
+    distress_warnings: Dict[str, Any]
 
 
 class FastScoringEntityInput(BaseModel):
@@ -251,4 +232,3 @@ class FastScoringEntityInput(BaseModel):
     fast_metric_pack: Optional[Dict[str, Any]] = None
     accounting_integrity_evidence: Optional[Dict[str, Any]] = None
     source_references: Dict[str, str] = Field(default_factory=dict)
-    source_hashes: Dict[str, str] = Field(default_factory=dict)

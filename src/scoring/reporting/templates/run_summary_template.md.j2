@@ -40,12 +40,12 @@
 | **INSUFFICIENT (< 70%)** | {{ tier_counts.get('INSUFFICIENT', 0) }} | {{ tier_pcts.get('INSUFFICIENT', '0.00') }}% | Datos insuficientes para activación |
 | **BLOCKED** | {{ tier_counts.get('BLOCKED', 0) }} | {{ tier_pcts.get('BLOCKED', '0.00') }}% | Excluidas por compuertas previas al cálculo |
 
-### Distribución por Ruta Simulada
-| Ruta Simulada | Conteo | Porcentaje | Tratamiento |
+### Selección para DEEP (criterio de la estrategia)
+| Selección | Conteo | Porcentaje | Significado |
 | :--- | :---: | :---: | :--- |
-| **ROUTED_TO_DEEP_RESEARCH** | {{ route_counts.get('ROUTED_TO_DEEP_RESEARCH', 0) }} | {{ route_pcts.get('ROUTED_TO_DEEP_RESEARCH', '0.00') }}% | Candidatas con Score >= 70 y Cobertura HIGH |
-| **NOT_ROUTED (SCORED)** | {{ route_counts.get('NOT_ROUTED', 0) }} | {{ route_pcts.get('NOT_ROUTED', '0.00') }}% | Puntuadas no elegibles para enrutamiento |
-| **BLOCKED** | {{ route_counts.get('BLOCKED', 0) }} | {{ route_pcts.get('BLOCKED', '0.00') }}% | Entidades excluidas sin enrutamiento |
+| **Seleccionadas** | {{ deep_counts.get('SELECTED', 0) }} | {{ deep_pcts.get('SELECTED', '0.00') }}% | Cumplen el criterio de selección de la estrategia |
+| **No seleccionadas (puntuadas)** | {{ deep_counts.get('NOT_SELECTED', 0) }} | {{ deep_pcts.get('NOT_SELECTED', '0.00') }}% | Puntuadas que no cumplen el criterio |
+| **Bloqueadas** | {{ deep_counts.get('BLOCKED', 0) }} | {{ deep_pcts.get('BLOCKED', '0.00') }}% | Excluidas antes del cálculo |
 
 ---
 
@@ -53,10 +53,10 @@
 
 *Nota: La ordenación de esta tabla es estrictamente alfabética por Ticker y CIK para prevenir inferencias de prelación o rankings prematuros.*
 
-| Ticker | CIK | Razón Social | Score Primario | Cobertura de Activación | Tier | Estado | Ruta | Informe |
+| Ticker | CIK | Razón Social | Score Primario | Cobertura de Activación | Tier | Estado | DEEP | Informe |
 | :--- | :---: | :--- | :---: | :---: | :---: | :--- | :--- | :---: |
 {% for row in consolidated_table %}
-| **`{{ row.ticker }}`** | `{{ row.cik }}` | {{ row.legal_name }} | {{ row.score_fmt }} | {{ row.act_cov_fmt }} | `{{ row.coverage_tier }}` | {{ row.result_status_label }} | `{{ row.production_route }}` | [Ver informe](FAST_REPORT_{{ row.ticker }}_{{ row.cik }}.md) |
+| **`{{ row.ticker }}`** | `{{ row.cik }}` | {{ row.legal_name }} | {{ row.score_fmt }} | {{ row.act_cov_fmt }} | `{{ row.coverage_tier }}` | {{ row.result_status_label }} | {{ row.deep_selected }} | [Ver informe](FAST_REPORT_{{ row.ticker }}_{{ row.cik }}.md) |
 {% endfor %}
 
 ---

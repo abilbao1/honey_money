@@ -7,89 +7,40 @@ auditor tags, the audit opinion, going-concern language, ICFR conclusions and
 covenant / liquidation disclosures (regular-expression analysis of the documents).
 Writes data/sec_edgar/sec_documentary_evidence_snapshot_<cutoff>.json, which the
 accounting-integrity and distress extractors read. Needs network access and a real
-SEC_USER_AGENT in .env.
+SEC_USER_AGENT in .env. Analysed annual / quarterly reports are kept in data/cache, so a
+later run only downloads the submissions index and the reports it has not seen.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import glob
-import gzip
 import hashlib
 import html
 import json
+import logging
 import os
 import re
-import threading
 import time
-import urllib.error
-import urllib.request
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import pyarrow.parquet as pq
 
+from src.fetch.sec_http import fetch_sec_bytes
 from src.screening.config.settings import settings
 
-SEC_USER_AGENT = settings.SEC_USER_AGENT
+logger = logging.getLogger(__name__)
+
 # Latest filing date considered when selecting periodic filings; set by run().
 REFERENCE_DATE = ""
+# Analysed periodic filings, one file per accession; the key includes this module's source.
+_ANALYSIS_CODE = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
-
-class TokenBucketLimiter:
-    """Thread-safe polite rate limiter respecting SEC EDGAR fair-access guidelines."""
-
-    def __init__(self, rate_per_sec: float = 5.5) -> None:
-        self._min_interval = 1.0 / rate_per_sec
-        self._lock = threading.Lock()
-        self._next_allowed = 0.0
-
-    def wait(self) -> None:
-        with self._lock:
-            now = time.monotonic()
-            if now < self._next_allowed:
-                sleep_s = self._next_allowed - now
-                self._next_allowed += self._min_interval
-            else:
-                sleep_s = 0.0
-                self._next_allowed = now + self._min_interval
-        if sleep_s > 0:
-            time.sleep(sleep_s)
-
-
-LIMITER = TokenBucketLimiter(rate_per_sec=5.5)
 
 AUDIT_FIRM_SIGNATURE_RE = re.compile(
     r"/s/\s*([A-Za-z0-9&.,'\-\s]{3,75}?(?:LLP|L\.L\.P\.|P\.C\.|PC|P\.A\.|PA|PLLC|Inc\.|Ltd\.))",
     re.IGNORECASE,
 )
-
-
-def fetch_sec_bytes(url: str, max_retries: int = 4) -> Optional[bytes]:
-    headers = {
-        "User-Agent": SEC_USER_AGENT,
-        "Accept-Encoding": "gzip",
-    }
-    for attempt in range(max_retries):
-        LIMITER.wait()
-        try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=35) as resp:
-                raw = resp.read()
-                if resp.headers.get("Content-Encoding") == "gzip":
-                    raw = gzip.decompress(raw)
-                return raw
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return None
-            if e.code in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
-                time.sleep(1.5 * (attempt + 1))
-                continue
-            return None
-        except Exception:
-            if attempt < max_retries - 1:
-                time.sleep(1.5 * (attempt + 1))
-                continue
-            return None
-    return None
 
 
 def _strip_html_to_text(doc_html: str) -> str:
@@ -447,14 +398,12 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
             "sec_entity_name": fallback_name,
             "submissions_available": False,
             "issuer_reporting_profile": "UNAVAILABLE",
-            "submissions_sha256": None,
             "current_reports_8k": [],
             "late_filing_notifications": [],
             "periodic_filings_inspected": [],
             "foreign_6k_count": 0,
         }
 
-    sub_sha256 = hashlib.sha256(sub_bytes).hexdigest()
     sub = json.loads(sub_bytes.decode("utf-8", errors="replace"))
     sec_name = str(sub.get("name") or fallback_name or "").strip()
     tickers = sub.get("tickers") or []
@@ -552,20 +501,29 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
         accn = str(accns[idx])
         accn_nodash = accn.replace("-", "")
         p_doc = str(p_docs[idx])
-        doc_url = f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{accn_nodash}/{p_doc}"
-        doc_bytes = fetch_sec_bytes(doc_url)
-        if doc_bytes is None:
-            continue
-        parsed_doc = analyze_periodic_filing_html(
-            cik=norm_cik,
-            accession=accn,
-            form=str(forms[idx]),
-            filed_at=str(f_dates[idx]),
-            acceptance_datetime=str(acc_dts[idx]) if idx < len(acc_dts) and acc_dts[idx] else f"{f_dates[idx]}T00:00:00.000Z",
-            report_date=str(r_dates[idx]) if idx < len(r_dates) and r_dates[idx] else None,
-            primary_document=p_doc,
-            raw_bytes=doc_bytes,
-        )
+        cache_file = settings.CACHE_DIR / "sec_documents" / f"{accn}_{p_doc}.json"
+        parsed_doc = None
+        if cache_file.is_file():
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            if cached.get("code") == _ANALYSIS_CODE:
+                parsed_doc = cached["analysis"]
+        if parsed_doc is None:
+            doc_url = f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{accn_nodash}/{p_doc}"
+            doc_bytes = fetch_sec_bytes(doc_url)
+            if doc_bytes is None:
+                continue
+            parsed_doc = analyze_periodic_filing_html(
+                cik=norm_cik,
+                accession=accn,
+                form=str(forms[idx]),
+                filed_at=str(f_dates[idx]),
+                acceptance_datetime=str(acc_dts[idx]) if idx < len(acc_dts) and acc_dts[idx] else f"{f_dates[idx]}T00:00:00.000Z",
+                report_date=str(r_dates[idx]) if idx < len(r_dates) and r_dates[idx] else None,
+                primary_document=p_doc,
+                raw_bytes=doc_bytes,
+            )
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps({"code": _ANALYSIS_CODE, "analysis": parsed_doc}), encoding="utf-8")
         periodic_inspected.append(parsed_doc)
 
     return norm_cik, {
@@ -575,7 +533,6 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
         "sic": sic,
         "submissions_available": True,
         "issuer_reporting_profile": issuer_profile,
-        "submissions_sha256": sub_sha256,
         "earliest_recent_filing_date": min(f_dates) if f_dates else None,
         "latest_recent_filing_date": max(f_dates) if f_dates else None,
         "foreign_6k_count": foreign_6k_count,
@@ -583,6 +540,18 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
         "late_filing_notifications": late_filing_notifications,
         "periodic_filings_inspected": periodic_inspected,
     }
+
+
+def documentary_snapshot_path(cutoff: str):
+    return settings.SEC_DIR / f"sec_documentary_evidence_snapshot_{str(cutoff)[:10]}.json"
+
+
+def load_documentary_snapshot(cutoff: str) -> Optional[Dict[str, Any]]:
+    """The documentary snapshot of the cutoff (read-only, shared), or None if it was not fetched."""
+    from src.screening.facts_cache import read_json_snapshot
+
+    path = documentary_snapshot_path(cutoff)
+    return read_json_snapshot(path) if path.is_file() else None
 
 
 def collect_target_ciks(run_dir: str) -> Dict[str, Tuple[str, str]]:
@@ -600,34 +569,30 @@ def collect_target_ciks(run_dir: str) -> Dict[str, Tuple[str, str]]:
     return dict(sorted(ciks.items()))
 
 
-def run(run_dir: str, cutoff: str, reference_date: Optional[str] = None, output: Optional[str] = None,
-        workers: int = 4, only_ciks: str = "") -> str:
-    """Acquire the documentary snapshot for the companies of run_dir; returns the output path."""
-    global REFERENCE_DATE
-    REFERENCE_DATE = reference_date or cutoff
-    output = output or str(settings.SEC_DIR / f"sec_documentary_evidence_snapshot_{cutoff}.json")
+def run(run_dir: str, cutoff: str, workers: int = 4) -> str:
+    """Acquire the documentary evidence of the companies of run_dir into the snapshot of the cutoff.
 
-    all_ciks = collect_target_ciks(run_dir)
+    Companies already in that snapshot from another run are kept; the run's companies are
+    refreshed. Returns the snapshot path.
+    """
+    global REFERENCE_DATE
+    REFERENCE_DATE = cutoff
+    output = documentary_snapshot_path(cutoff)
+
+    target_ciks = collect_target_ciks(run_dir)
     entities_out: Dict[str, Any] = {}
-    if only_ciks and os.path.exists(output):
-        with open(output, "r", encoding="utf-8") as f:
-            entities_out = dict(json.load(f).get("entities", {}))
-        wanted = {c.strip().zfill(10) for c in only_ciks.split(",") if c.strip()}
-        target_ciks = {c: all_ciks.get(c, ("", "")) for c in sorted(wanted)}
-    else:
-        target_ciks = all_ciks
-    print(f"Target CIK universe size: {len(target_ciks)}")
+    if output.is_file():
+        entities_out = dict(json.loads(output.read_text(encoding="utf-8")).get("entities", {}))
+    logger.info(f"SEC documents for {len(target_ciks)} companies (cutoff {cutoff})...")
 
     t0 = time.monotonic()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {pool.submit(acquire_for_cik, c, meta): c for c, meta in target_ciks.items()}
-        done = 0
-        for fut in as_completed(futs):
+        for done, fut in enumerate(as_completed(futs), 1):
             c, payload = fut.result()
             entities_out[c] = payload
-            done += 1
             if done % 25 == 0 or done == len(target_ciks):
-                print(f"  [{done}/{len(target_ciks)}] acquired ({time.monotonic() - t0:.1f}s)")
+                logger.info(f"  [{done}/{len(target_ciks)}] acquired ({time.monotonic() - t0:.1f}s)")
 
     sorted_entities = {k: entities_out[k] for k in sorted(entities_out.keys())}
     snapshot_doc = {
@@ -640,9 +605,9 @@ def run(run_dir: str, cutoff: str, reference_date: Optional[str] = None, output:
         "entity_count": len(sorted_entities),
         "entities": sorted_entities,
     }
-    os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
-    with open(output, "w", encoding="utf-8") as f:
-        json.dump(snapshot_doc, f, indent=2, sort_keys=True)
-        f.write("\n")
-    print(f"Documentary snapshot written: {output} ({len(sorted_entities)} companies)")
-    return output
+    output.parent.mkdir(parents=True, exist_ok=True)
+    tmp = output.with_suffix(".tmp")
+    tmp.write_text(json.dumps(snapshot_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(output)
+    logger.info(f"Documentary snapshot written: {output} ({len(sorted_entities)} companies)")
+    return str(output)

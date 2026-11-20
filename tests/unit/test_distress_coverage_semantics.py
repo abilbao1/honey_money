@@ -27,6 +27,8 @@ import os
 import sys
 import json
 import hashlib
+from pathlib import Path
+
 import pytest
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -46,9 +48,6 @@ from src.scoring.contracts.distress_evidence import (
 )
 from src.screening.distress_extractor import (
     SecDistressEvidenceExtractor,
-    DEFAULT_DISTRESS_SNAPSHOT_PATH,
-    DEFAULT_DOCUMENTARY_SNAPSHOT_PATH,
-    LEGACY_H4A_DISTRESS_SNAPSHOT_PATH,
     RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11,
     RULE_BLOCK_CONFIRMED_LIQUIDATION,
     RULE_BLOCK_FORM_8K_ITEM_1_03_ACTIVE,
@@ -59,6 +58,9 @@ from src.screening.distress_extractor import (
 )
 from src.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
 from src.screening.offline import OfflineNetworkGuard
+
+# Local documentary snapshot acquired 2026-11-01, valid for any cutoff up to that date.
+DOCUMENTARY_SNAPSHOT_V1 = str(Path(__file__).resolve().parents[2] / "data" / "sec_edgar" / "sec_documentary_evidence_snapshot_v1.json")
 
 
 # =============================================================================
@@ -183,7 +185,7 @@ def test_foreign_private_issuer_gate_enforcement():
 def test_documentary_extraction_provenance_and_cutoff_strictness():
     """Acceptance Criterion 69: SecDistressEvidenceExtractor produces signals with full provenance and PIT strictness."""
     extractor = SecDistressEvidenceExtractor(
-        documentary_snapshot_path=DEFAULT_DOCUMENTARY_SNAPSHOT_PATH,
+        documentary_snapshot_path=DOCUMENTARY_SNAPSHOT_V1,
     )
 
     # Test AMD (0000002488): Domestic filer with clean periodic filing and 8-Ks
@@ -265,7 +267,7 @@ def test_8k_item_103_lifecycle_resolved_by_emergence():
 def test_8k_item_402_resolved_by_subsequent_clean_annual_report():
     """Acceptance Criterion 70: Historical 8-K Item 4.02 non-reliance resolves once subsequent audited 10-K with UNQUALIFIED opinion is filed."""
     extractor = SecDistressEvidenceExtractor(
-        documentary_snapshot_path=DEFAULT_DOCUMENTARY_SNAPSHOT_PATH,
+        documentary_snapshot_path=DOCUMENTARY_SNAPSHOT_V1,
     )
 
     # IONQ (0001824920) has an 8-K Item 4.02 in documentary snapshot

@@ -23,7 +23,6 @@
 | Atributo | Estado / Detalle |
 | :--- | :--- |
 | **Estado del Resultado (Result Status)** | **`{{ result_status }}`** ({{ status_display.statuses.get(result_status, result_status) }}) |
-| **Estado FAST (Fast Result Status)** | `{{ fast_result_status }}` ({{ status_display.statuses.get(fast_result_status, fast_result_status) }}) |
 | **Motivo Explicativo de Bloqueo** | **{{ blocking_reason }}** |
 | **Puntuación FAST Asignada** | *No calculada (Preservación estricta de nulos, sin imputación)* |
 
@@ -44,10 +43,7 @@
 | Parámetro | Valor Registrado | Interpretación |
 | :--- | :--- | :--- |
 | **Tier de Cobertura** | `{{ coverage_tier }}` | Entidad no calificada para scoring |
-| **Banda Interna de Cobertura** | `{{ internal_coverage_band }}` | Cobertura nula por exclusión de compuerta |
-| **Ruta Preliminar por Score** | `{{ score_route }}` | Exclusión de análisis preliminar |
-| **Ruta de Producción** | `{{ production_route }}` | Enrutamiento formalmente bloqueado |
-| **Motivo de No Enrutamiento** | {{ routing_eligibility_reason }} | Regla determinista de seguridad |
+| **Seleccionada para DEEP** | {{ deep_selected }} | {{ deep_selection_reason }} |
 
 ---
 

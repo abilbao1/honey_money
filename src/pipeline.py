@@ -24,19 +24,52 @@ logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STRATEGIES_DIR = REPO_ROOT / "config" / "strategies"
-POLICY_FILE = REPO_ROOT / "config" / "policies" / "fast_scoring.json"
-POLICY_VERSION = "2.1.1"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
 SUPPORTED_STRATEGIES = tuple(STRATEGY_FILES)
+
+
+# ---------------------------------------------------------------------------
+# run
+# ---------------------------------------------------------------------------
+
+def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limit: int = 0) -> None:
+    """screen + (mid-large) score. Online, first downloads what the cutoff (today) needs."""
+    if online:
+        from src.fetch import companyfacts, market_data, sec_universe
+
+        # Universe and prices are downloaded once per date, so the two always match.
+        universe_file = sec_universe.universe_dir() / f"universe_snapshot_{data_cutoff}.json"
+        if universe_file.is_file():
+            logger.info(f"Universe of {data_cutoff} already downloaded: {universe_file}")
+        else:
+            sec_universe.run(data_cutoff)
+        companyfacts.run()
+        market_file = settings.DATA_DIR / "market_data" / f"preliminary_market_data_snapshot_{data_cutoff}.parquet"
+        if market_file.is_file():
+            logger.info(f"Market data of {data_cutoff} already downloaded: {market_file}")
+        else:
+            market_data.run(data_cutoff)
+    screen(strategy, data_cutoff, run_dir, limit=limit)
+    if strategy != "mid-large":
+        logger.info("Scoring is only defined for mid-large; stopping after screen.")
+        return
+    if online:
+        from src.fetch import sec_documents
+
+        sec_documents.run(run_dir, data_cutoff)
+    score(run_dir, data_cutoff=data_cutoff, strategy=strategy)
 
 
 # ---------------------------------------------------------------------------
 # screen
 # ---------------------------------------------------------------------------
 
+def _load_strategy_json(strategy: str) -> dict:
+    return json.loads((STRATEGIES_DIR / STRATEGY_FILES[strategy]).read_text(encoding="utf-8"))
+
+
 def _load_strategy_meta(strategy: str) -> dict:
-    path = STRATEGIES_DIR / STRATEGY_FILES[strategy]
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _load_strategy_json(strategy)
     return {
         "strategy_id": data.get("strategy_id", strategy.upper()),
         "strategy_version": data.get("strategy_version", "UNKNOWN"),
@@ -48,24 +81,47 @@ def _load_strategy_config(strategy: str):
     return get_strategy(strategy)
 
 
-def screen(strategy: str, data_cutoff: str, run_dir: str, online: bool = False, limit: int = 0) -> int:
-    """Run the Stage 1 filter and write the candidate parquet files into run_dir."""
-    from contextlib import nullcontext
-
+def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0) -> int:
+    """Run the Stage 1 filter on the local data of the cutoff and write the candidates into run_dir."""
     from src.screening.offline import OfflineNetworkGuard
 
     if strategy not in SUPPORTED_STRATEGIES:
         raise ValueError(f"Unsupported strategy {strategy!r}; use one of {SUPPORTED_STRATEGIES}")
     os.makedirs(run_dir, exist_ok=True)
-    with (nullcontext() if online else OfflineNetworkGuard()):
-        _screen(strategy, data_cutoff, run_dir, offline_mode=not online, limit=limit)
-    Path(run_dir, "run.json").write_text(
-        json.dumps({"strategy": strategy, "data_cutoff": data_cutoff}, indent=2), encoding="utf-8"
-    )
+    with OfflineNetworkGuard():
+        _screen(strategy, data_cutoff, run_dir, limit=limit)
+    Path(run_dir, "run.json").write_text(json.dumps(_provenance(strategy, data_cutoff), indent=2), encoding="utf-8")
     return 0
 
 
-def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool, limit: int) -> None:
+def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
+    """What makes the run reproducible: cutoff, strategy and code versions, companyfacts.zip used."""
+    import subprocess
+
+    def _git(*args: str) -> str:
+        try:
+            return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+        except Exception:
+            return ""
+
+    zip_path = settings.FACTS_ZIP_PATH
+    st = zip_path.stat()
+    return {
+        "strategy": strategy,
+        "data_cutoff": data_cutoff,
+        "strategy_version": _load_strategy_meta(strategy)["strategy_version"],
+        "code_commit": _git("rev-parse", "HEAD"),
+        "code_uncommitted_changes": bool(_git("status", "--porcelain", "--", "src", "config")),
+        "companyfacts_zip": {
+            "path": str(zip_path),
+            "bytes": st.st_size,
+            "sec_last_modified": datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat(),
+        },
+    }
+
+
+def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> None:
+    from src.fetch.sec_universe import load_universe
     from src.screening.candidate_loader import CandidateLoader
     from src.screening.enrichment import build_failed_missing_full_sec_candidate, enrich_candidate
     from src.screening.filter_engine import FilterEngine
@@ -89,45 +145,38 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
     logger.info(f"Strategy: {strategy_id} v{strategy_version}")
     is_mid_large = strategy == "mid-large"
 
-    edgar = EdgarProvider(offline_mode=offline_mode)
-    yf_provider = YFinanceProvider(offline_mode=offline_mode)
+    edgar = EdgarProvider()
+    yf_provider = YFinanceProvider()
     q_screener = FilterEngine(strat_config)
     v_screener = ValuationScreener()
     loader = CandidateLoader(output_dir=output_dir)
 
-    logger.info("Paso 1: Descargando Universo y Filtro OTC...")
-    universe = edgar.get_us_universe(data_cutoff=data_cutoff)
-    if not universe:
-        raise RuntimeError("No se pudo obtener el universo de SEC EDGAR.")
+    logger.info("Paso 1: Universo de la fecha...")
+    universe = load_universe(data_cutoff)
     if limit > 0:
         logger.info(f"Modo de prueba: limitando a las primeras {limit} empresas.")
         universe = universe[:limit]
 
-    logger.info("Paso 1.5: Filtro Sectorial (Excluyendo REITs) y Resolución Canónica de Universo...")
+    excluded_codes = set(strat_config.excluded_sic_codes)
+    logger.info(f"Paso 1.5: Filtro Sectorial (excluye SIC {sorted(excluded_codes)})...")
     universe_filtered = []
     excluded_sic = []
     for u in universe:
-        if str(u.get("sic", "")) == "6798":
-            u["exclusion_reason"] = "SIC 6798 (REITs)"
+        if str(u.get("sic", "")) in excluded_codes:
+            u["exclusion_reason"] = f"SIC {u.get('sic')} excluded by the strategy"
             excluded_sic.append(u)
         else:
             universe_filtered.append(u)
-    logger.info(f"Empresas excluidas por ser REITs: {len(excluded_sic)}")
-
-    universe, _ = edgar.build_canonical_universe(universe_filtered, data_cutoff=data_cutoff)
-    logger.info(f"Universo canónico deduplicado: {len(universe)} emisores únicos")
+    logger.info(f"Empresas excluidas por sector: {len(excluded_sic)}")
+    universe = universe_filtered
+    logger.info(f"Universo: {len(universe)} emisores")
 
     required_concepts = strat_config.get_required_concepts()
     logger.info(f"Paso 2: Extraer datos JSON de SEC EDGAR (solo {len(required_concepts)} conceptos requeridos, PIT cutoff: {data_cutoff})...")
-    sec_data = edgar.process_company_facts_bulk(universe, concepts=required_concepts, data_cutoff=data_cutoff)
+    has_facts = edgar.prepare_company_facts(universe, concepts=required_concepts, data_cutoff=data_cutoff)
 
     logger.info("Paso 3: Pre-filtro Contable (SEC)...")
-    pre_candidates = []
-    for u in universe:
-        data = sec_data.get(u["symbol"])
-        if not data or (not data["annual"] and not data["quarterly"]):
-            continue
-        pre_candidates.append(u)
+    pre_candidates = [u for u in universe if has_facts.get(u["symbol"])]
     logger.info(f"Superan el pre-filtro contable: {len(pre_candidates)} empresas.")
     if not pre_candidates:
         logger.warning("Ninguna empresa superó el pre-filtro.")
@@ -140,9 +189,12 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
     candidates_passed_quality = []
     borderline_candidates = []
     logger.info("Paso 5: Evaluación Final (Market Cap)...")
+    all_metrics = edgar.calculate_metrics_bulk(
+        pre_candidates, bulk_prices, concepts=required_concepts, data_cutoff=data_cutoff, gates=strat_config.metric_gates
+    )
     for u in pre_candidates:
         ticker = u["symbol"]
-        metrics = calculate_edgar_metrics(ticker, sec_data.get(ticker), bulk_prices.get(ticker, {}), data_cutoff=data_cutoff)
+        metrics = all_metrics[ticker]
         cand_mcap = (
             None
             if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
@@ -184,23 +236,23 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
             ticker = r.candidate.ticker
             data = full_sec_data.get(ticker)
             if data and (data.get("annual") or data.get("quarterly")):
-                r.metrics = calculate_edgar_metrics(ticker, data, bulk_prices.get(ticker, {}), data_cutoff=data_cutoff)
+                r.metrics = calculate_edgar_metrics(
+                    ticker, data, bulk_prices.get(ticker, {}), data_cutoff=data_cutoff, gates=strat_config.metric_gates
+                )
 
         logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
-        passed_tickers = [r.candidate.ticker for r in candidates_passed_quality]
-        val_data = {} if offline_mode else yf_provider.get_valuation_metrics(passed_tickers)
+        val_data = {}
         if is_mid_large:
             max_cands = strat_config.metadata.get("maximum_candidates") if getattr(strat_config, "metadata", None) else None
             top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=max_cands)
             final_candidates = top_50 + leftover
         else:
-            final_candidates = v_screener.score_candidates(candidates_passed_quality, val_data)
+            final_candidates = v_screener.score_candidates(candidates_passed_quality, val_data, strat_config.valuation_ranking)
             top_50 = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
 
         logger.info("Paso 7: Enriqueciendo TOP 50 con datos brutos...")
-        top_tickers = [c.candidate.ticker for c in top_50]
-        yf_enriched_data = {} if offline_mode else yf_provider.enrich_market_data(top_tickers)
-        macro_data = get_macro_data(offline_mode=offline_mode, data_cutoff=data_cutoff)
+        yf_enriched_data = {}
+        macro_data = get_macro_data(data_cutoff=data_cutoff)
         enriched_candidates = []
         for res in top_50:
             t = res.candidate.ticker
@@ -242,11 +294,11 @@ def _clean_opt_str(val: Any) -> Optional[str]:
     return s if s and s.lower() not in ("nan", "none") else None
 
 
-def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
-    """Coverage tier, result status and route for a scored company (FAST 2.1.1)."""
+def classify_scored(score_eval, score_primary: float, policy, deep_selection: Dict[str, Any]) -> Dict[str, Any]:
+    """Coverage tier (policy) and DEEP selection (strategy) of a scored company."""
     from src.scoring.contracts.fast_scoring import ComponentStatusEnum
-    from src.scoring.fast_activation_policy import T_HIGH, T_LOW
 
+    cov = policy.coverage
     val_cov = score_eval.company_score_v2_validated_coverage
     d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
     m_lev = d3.metrics.get("leverage_and_interest_capacity") if (d3 and d3.metrics) else None
@@ -257,8 +309,8 @@ def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
     )
     # Debt-free companies have one component (leverage) structurally not applicable,
     # so their activation denominator excludes it.
-    applicable_data_denominator = 0.9400
-    activation_eligible_denominator = 0.8800 if is_debt_free else 0.9400
+    applicable_data_denominator = cov["applicable_data_denominator"]
+    activation_eligible_denominator = cov["debt_free_denominator"] if is_debt_free else cov["applicable_data_denominator"]
     act_cov = round(val_cov / activation_eligible_denominator, 4)
 
     acct_metric = None
@@ -270,65 +322,35 @@ def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
         or acct_metric.component_score is None
     )
 
-    if act_cov >= T_HIGH:
-        coverage_tier, internal_coverage_band, fast_result_status = "HIGH", "T_HIGH", "CANARY_ELIGIBLE"
-    elif act_cov >= T_LOW:
-        coverage_tier, internal_coverage_band, fast_result_status = "LIMITED", "T_MEDIUM", "SHADOW_REVIEW_REQUIRED"
+    if act_cov >= cov["high"]:
+        coverage_tier = "HIGH"
+    elif act_cov >= cov["low"]:
+        coverage_tier = "LIMITED"
     else:
-        coverage_tier, internal_coverage_band, fast_result_status = "INSUFFICIENT", "T_LOW", "NON_ACTIONABLE"
-
+        coverage_tier = "INSUFFICIENT"
     # Without accounting-integrity evidence a company cannot reach HIGH coverage.
     if acct_insufficient and coverage_tier == "HIGH":
-        coverage_tier, internal_coverage_band, fast_result_status = "LIMITED", "T_MEDIUM", "SHADOW_REVIEW_REQUIRED"
+        coverage_tier = "LIMITED"
 
-    if score_primary >= 70.0:
-        score_route = "RUN_DEEP"
-    elif score_primary >= 50.0:
-        score_route = "MONITOR"
-    else:
-        score_route = "REJECT_FAST"
-
-    has_blocking = any("BLOCKING" in w for w in score_eval.warnings) if score_eval.warnings else False
-    production_routing_eligible = (
-        coverage_tier == "HIGH" and act_cov >= T_HIGH and score_primary >= 70.0 and not has_blocking
+    min_score, tiers = deep_selection["min_score"], deep_selection["coverage_tiers"]
+    reasons = []
+    if score_primary < min_score:
+        reasons.append(f"score {score_primary:.2f} < {min_score:g}")
+    if coverage_tier not in tiers:
+        reasons.append(f"coverage {coverage_tier} not in {'/'.join(tiers)}")
+    selected = not reasons
+    reason = (
+        f"SELECTED: score {score_primary:.2f} >= {min_score:g}, coverage {coverage_tier}"
+        if selected else "NOT_SELECTED: " + "; ".join(reasons)
     )
-    if production_routing_eligible:
-        routing_eligibility_reason = "NOT_ROUTED_MANDATE_PROHIBITED: Production routing disabled by mandate"
-    elif acct_insufficient and act_cov >= T_HIGH:
-        routing_eligibility_reason = (
-            f"NOT_ROUTED_COVERAGE_LIMITATION (accounting_and_disclosure_integrity is INSUFFICIENT_DATA; "
-            f"coverage_tier is {coverage_tier}, requires HIGH)"
-        )
-    elif score_primary >= 70.0 and act_cov < T_HIGH:
-        routing_eligibility_reason = (
-            f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-            f"coverage_tier is {coverage_tier}, requires HIGH)"
-        )
-    elif score_primary < 70.0 and act_cov < T_HIGH:
-        routing_eligibility_reason = (
-            f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
-            f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-            f"coverage_tier is {coverage_tier}, requires HIGH)"
-        )
-    elif score_primary < 70.0:
-        routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
-    else:
-        routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
-
     return {
         "validated_coverage": float(val_cov),
         "activation_eligible_coverage": float(act_cov),
         "applicable_data_denominator": float(applicable_data_denominator),
         "activation_eligible_denominator": float(activation_eligible_denominator),
-        "policy_maturity_denominator": 1.0,
         "coverage_tier": coverage_tier,
-        "internal_coverage_band": internal_coverage_band,
-        "fast_result_status": fast_result_status,
-        "score_route": score_route,
-        "production_route": "NOT_ROUTED",
-        "production_routing_eligible": False,
-        "routing_eligibility_reason": routing_eligibility_reason,
-        "routing_status": "NOT_ROUTED",
+        "deep_selected": selected,
+        "deep_selection_reason": reason,
     }
 
 
@@ -336,7 +358,7 @@ def _blocked_fields(cand_meta: Dict[str, Any]) -> Dict[str, Any]:
     b_reason = cand_meta.get("blocking_reason", "Candidate blocked by adapter")
     b_status = cand_meta.get("result_status", "BLOCKED")
     if b_status == "BLOCKED_INPUT_FAILED":
-        pop_bucket, prod_route = "INPUT_FAILED", "NOT_ROUTED"
+        pop_bucket = "INPUT_FAILED"
         prof_app_status = cand_meta.get("profile_applicability_status")
         final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
     elif (
@@ -344,12 +366,11 @@ def _blocked_fields(cand_meta: Dict[str, Any]) -> Dict[str, Any]:
         or str(b_status).startswith("OUT_OF_SCOPE")
         or cand_meta.get("population_bucket") == "OUT_OF_SCOPE"
     ):
-        pop_bucket, prod_route = "OUT_OF_SCOPE", "BLOCKED"
+        pop_bucket = "OUT_OF_SCOPE"
         prof_app_status = b_status
         final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
     else:
         pop_bucket = cand_meta.get("population_bucket") or "GATE_BLOCKED"
-        prod_route = "BLOCKED"
         prof_app_status = b_status
         final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
     return {
@@ -362,17 +383,11 @@ def _blocked_fields(cand_meta: Dict[str, Any]) -> Dict[str, Any]:
         "activation_eligible_coverage": 0.0,
         "applicable_data_denominator": 0.0,
         "activation_eligible_denominator": 0.0,
-        "policy_maturity_denominator": 1.0,
         "coverage_tier": "BLOCKED",
-        "internal_coverage_band": "T_LOW",
-        "fast_result_status": "BLOCKED",
         "result_status": b_status,
         "population_bucket": pop_bucket,
-        "score_route": "BLOCKED" if b_status != "BLOCKED_INPUT_FAILED" else "NOT_ROUTED",
-        "production_route": prod_route,
-        "production_routing_eligible": False,
-        "routing_eligibility_reason": f"ENTITY_BLOCKED: {b_reason}",
-        "routing_status": prod_route,
+        "deep_selected": False,
+        "deep_selection_reason": f"NOT_SELECTED: {b_status}: {b_reason}",
         "blocking_reason": b_reason,
         "warning_summary": "ENTITY_BLOCKED",
         "warnings": "[]",
@@ -388,10 +403,8 @@ SCORES_SCHEMA = pa.schema([
     ("score_primary", pa.float64()), ("score_sensitivity", pa.float64()),
     ("D1", pa.float64()), ("D2", pa.float64()), ("D3", pa.float64()), ("D4", pa.float64()),
     ("validated_coverage", pa.float64()), ("activation_eligible_coverage", pa.float64()),
-    ("coverage_tier", pa.string()), ("internal_coverage_band", pa.string()),
-    ("fast_result_status", pa.string()), ("result_status", pa.string()), ("population_bucket", pa.string()),
-    ("score_route", pa.string()), ("production_route", pa.string()), ("production_routing_eligible", pa.bool_()),
-    ("routing_eligibility_reason", pa.string()), ("routing_status", pa.string()),
+    ("coverage_tier", pa.string()), ("result_status", pa.string()), ("population_bucket", pa.string()),
+    ("deep_selected", pa.bool_()), ("deep_selection_reason", pa.string()),
     ("blocking_reason", pa.string()), ("warning_summary", pa.string()), ("warnings", pa.string()),
 ])
 
@@ -421,9 +434,10 @@ def score(
     input_parquet defaults to the enriched candidates written by `screen`. It may also be a
     self-contained fast_input.parquet (as used by the tests).
     """
-    from src.scoring.contracts.fast_scoring import FastScoringPolicyV2
+    from src.scoring.policy import load_policy
     from src.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
     from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
+    from src.fetch.sec_universe import security_master_file
     from src.scoring.security_master import SecurityMaster
     from src.screening.fast_input_builder import FastInputBuilder
     from src.screening.offline import OfflineNetworkGuard
@@ -443,20 +457,18 @@ def score(
     source_tbl = pq.read_table(input_parquet)
     _check_input(source_tbl.to_pandas())
     is_self_contained = "is_self_contained_fast_input" in source_tbl.column_names
-    companyfacts_zip = str(settings.SEC_DIR / "companyfacts.zip")
-
-    if os.path.exists(SecurityMaster._DEFAULT_SNAPSHOT_PATH):
-        try:
-            SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH)
-        except Exception as e:
-            logger.warning(f"Could not load default SecurityMaster snapshot: {e}")
+    companyfacts_zip = str(settings.FACTS_ZIP_PATH)
 
     fast_input_file = run_path / "fast_input.parquet"
     work_dir = run_path / ".work"
     if is_self_contained:
+        # Identity was already resolved when the self-contained input was built.
         if Path(input_parquet).resolve() != fast_input_file.resolve():
             pq.write_table(source_tbl, fast_input_file)
     else:
+        master_file = security_master_file(data_cutoff)
+        SecurityMaster.load(str(master_file))
+        logger.info(f"Security master: {master_file}")
         FastInputBuilder.build_fast_input_parquet(
             source_parquet_path=input_parquet,
             output_parquet_path=str(fast_input_file),
@@ -474,7 +486,8 @@ def score(
         staging_dir=str(work_dir / "adapter"),
         forbid_raw_sec_access=True,
     )
-    policy = FastScoringPolicyV2(**json.loads(POLICY_FILE.read_text(encoding="utf-8")))
+    policy = load_policy()
+    deep_selection = _load_strategy_json(strategy)["deep_selection"]
     engine = FastScoringEngineV2(policy=policy)
 
     records: List[Dict[str, Any]] = []
@@ -500,7 +513,7 @@ def score(
                 "data_cutoff": data_cutoff,
                 "strategy_id": strategy,
                 "strategy_version": strategy_version,
-                "policy_version": POLICY_VERSION,
+                "policy_version": policy.version,
                 "weight_set": weight_set,
                 "adapter_version": adapter.ADAPTER_VERSION,
                 "distress_evidence_coverage": _clean_opt_str(cand_meta.get("distress_evidence_coverage")),
@@ -539,7 +552,7 @@ def score(
                 "score_primary": float(score_primary),
                 "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
                 **{f"D{i + 1}": (float(s) if s is not None else None) for i, s in enumerate(d_scores)},
-                **classify_scored(score_eval, score_primary),
+                **classify_scored(score_eval, score_primary, policy, deep_selection),
                 "result_status": "SCORED",
                 "population_bucket": "SCORED",
                 "blocking_reason": None,
@@ -572,7 +585,7 @@ def score(
     payload = {
         "data_cutoff": data_cutoff,
         "strategy": strategy,
-        "policy_version": POLICY_VERSION,
+        "policy_version": policy.version,
         "weight_set": weight_set,
         "counts": counts,
         "scores": records,

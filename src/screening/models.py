@@ -113,7 +113,6 @@ class StrategyEvaluationResult:
     ticker: str
     strategy_id: str
     strategy_version: str
-    strategy_config_hash: str
     filter_engine_version: str
     run_id: str
     evaluated_at: str

@@ -479,5 +479,5 @@ def resolve_issuer_capitalization(
         "issuer_market_cap": issuer_market_cap,
         "market_cap_reconciliation_status": market_cap_reconciliation_status,
         "calculation_source": calculation_source,
-        "adr_treatment": "DEFERRED_TO_H5_FOREIGN_ISSUER_CONTRACT",
+        "adr_treatment": "DEFERRED_TO_FOREIGN_ISSUER_HANDLING",
     }

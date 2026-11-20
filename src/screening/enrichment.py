@@ -1,6 +1,7 @@
 
 import math
 import json
+from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any, Tuple
 from src.screening.models import ScreeningResult
@@ -113,6 +114,13 @@ def yf_status(val):
         return {"value": None, "status": "MISSING", "source": "YAHOO_FINANCE"}
     return {"value": val, "status": "MARKET_SOURCE", "source": "YAHOO_FINANCE"}
 
+@lru_cache(maxsize=1)
+def _enrichment_config() -> dict:
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "config" / "enrichment.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def calc_trend_stability(values: list):
     # values ordered chronologically T-4, T-3, T-2, T-1, T0
     valid = [v for v in values if v is not None]
@@ -138,10 +146,11 @@ def calc_trend_stability(values: list):
     vol = math.sqrt(sum((y - y_mean)**2 for y in valid) / (n - 1)) if n > 1 else 0
     vol3 = math.sqrt(sum((y - sum(valid[-3:])/3)**2 for y in valid[-3:]) / 2) if len(valid) >= 3 else 0
     
+    tr = _enrichment_config()["trend"]
     status = "STABLE"
-    if slope > 0.02: status = "IMPROVING"
-    if slope < -0.02: status = "DECLINING"
-    if vol3 > abs(y_mean) * 0.5: status = "VOLATILE"
+    if slope > tr["improving_min_slope"]: status = "IMPROVING"
+    if slope < tr["declining_max_slope"]: status = "DECLINING"
+    if vol3 > abs(y_mean) * tr["volatile_min_relative_volatility"]: status = "VOLATILE"
     
     return {
         "current_level": curr,
@@ -155,7 +164,7 @@ def calc_trend_stability(values: list):
     }
 
 
-def solve_reverse_dcf(ev, rev_t0, fcf_margin, wacc, terminal_growth=0.02, years=10):
+def solve_reverse_dcf(ev, rev_t0, fcf_margin, wacc, terminal_growth, years):
     if ev is None or ev <= 0 or rev_t0 is None or rev_t0 <= 0 or fcf_margin is None or fcf_margin <= 0 or wacc is None or wacc <= terminal_growth:
         return None
     
@@ -179,9 +188,9 @@ def solve_reverse_dcf(ev, rev_t0, fcf_margin, wacc, terminal_growth=0.02, years=
             
     return (low + high) / 2.0
 
-def calculate_downside_shock(implied_cagr, rev_t0, fcf_margin, wacc, ev, net_debt, shares_out, terminal_growth=0.02, years=10):
+def calculate_downside_shock(implied_cagr, rev_t0, fcf_margin, wacc, ev, net_debt, shares_out, terminal_growth, years, growth_shock):
     if implied_cagr is None or not ev or ev <= 0 or wacc is None or wacc <= terminal_growth: return None
-    shocked_cagr = implied_cagr - 0.02
+    shocked_cagr = implied_cagr - growth_shock
     
     pv_fcf = 0
     current_rev = rev_t0
@@ -281,10 +290,12 @@ def enrich_candidate(
 
     # Detect sector_type for sector_classification (used later in baseline)
     sic_str = str(e.sic or "")
-    _is_bank = sic_str.startswith('60') or sic_str.startswith('61')
-    _is_insurance = sic_str.startswith('63') or sic_str.startswith('64')
-    _is_cyclical = any(sic_str.startswith(p) for p in ('10','12','13','14','29','49'))
-    _is_biotech = sic_str in ('2834','2835','2836') and bool(m.revenue_ttm and m.revenue_ttm < 10_000_000)
+    from src.screening.strategy_loader import sector_profiles
+    _prof = sector_profiles()
+    _is_bank = sic_str.startswith(tuple(_prof["BANK"]["sic_prefixes"]))
+    _is_insurance = sic_str.startswith(tuple(_prof["INSURANCE"]["sic_prefixes"]))
+    _is_cyclical = sic_str.startswith(tuple(_prof["CYCLICAL"]["sic_prefixes"]))
+    _is_biotech = sic_str in _prof["BIOTECH"]["sic_codes"] and bool(m.revenue_ttm and m.revenue_ttm < _prof["BIOTECH"]["max_revenue_ttm_usd"])
     if _is_bank:
         _sector_type = "BANK"
     elif _is_insurance:
@@ -624,21 +635,24 @@ def enrich_candidate(
     implied_cagr = None
     shock = None
     if e.enterprise_value_internal and rev_T0 and m.fcf_margin and m.fcf_margin > 0 and m.wacc:
-        implied_cagr = solve_reverse_dcf(e.enterprise_value_internal, rev_T0, m.fcf_margin, m.wacc)
+        rd = _enrichment_config()["reverse_dcf"]
+        implied_cagr = solve_reverse_dcf(e.enterprise_value_internal, rev_T0, m.fcf_margin, m.wacc, rd["terminal_growth"], rd["years"])
         if net_debt is not None and shares_out is not None and shares_out > 0:
-            shock = calculate_downside_shock(implied_cagr, rev_T0, m.fcf_margin, m.wacc, e.enterprise_value_internal, net_debt, shares_out)
+            shock = calculate_downside_shock(implied_cagr, rev_T0, m.fcf_margin, m.wacc, e.enterprise_value_internal, net_debt, shares_out,
+                                             rd["terminal_growth"], rd["years"], rd["downside_growth_shock"])
         
     implied_status = "CALCULATED" if implied_cagr is not None else "UNKNOWN"
 
     import datetime
     
     # Determine economic archetype
+    arch_cfg = _enrichment_config()["archetypes"]
     arch = "MATURE_COMPOUNDER"
-    if e.revenue_cagr_3y and e.revenue_cagr_3y > 0.2: arch = "HIGH_GROWTH"
+    if e.revenue_cagr_3y and e.revenue_cagr_3y > arch_cfg["high_growth_min_revenue_cagr_3y"]: arch = "HIGH_GROWTH"
     if e.sector == "Financial Services": arch = "BANK" if "Bank" in e.industry else "INSURER" if "Insurance" in e.industry else "FINANCIAL"
     if e.sector == "Real Estate": arch = "REIT"
     if e.sector in ["Energy", "Basic Materials"]: arch = "CYCLICAL"
-    if fcf_T0 is not None and fcf_T0 < 0: arch = "UNPROFITABLE_GROWTH" if e.revenue_cagr_3y and e.revenue_cagr_3y > 0.1 else "TURNAROUND"
+    if fcf_T0 is not None and fcf_T0 < 0: arch = "UNPROFITABLE_GROWTH" if e.revenue_cagr_3y and e.revenue_cagr_3y > arch_cfg["unprofitable_growth_min_revenue_cagr_3y"] else "TURNAROUND"
     
     qb = {
         "metadata": {

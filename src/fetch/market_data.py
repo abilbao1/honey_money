@@ -8,12 +8,10 @@ Needs network access.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import math
 import time
-import zipfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,22 +49,9 @@ PARQUET_SCHEMA = pa.schema(
         ("provider", pa.string()),
         ("source", pa.string()),
         ("source_identifier", pa.string()),
-        ("source_hash", pa.string()),
         ("point_in_time_verified", pa.bool_()),
     ]
 )
-
-
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _derive_share_class(symbol: str) -> str:
@@ -79,18 +64,17 @@ def _derive_share_class(symbol: str) -> str:
 
 
 def _extract_pit_shares_from_zip(
-    zf: zipfile.ZipFile,
-    zip_names: set,
+    zip_path: str,
     cik_norm: str,
     cutoff: str,
 ) -> Tuple[Optional[float], Optional[str]]:
-    entry_name = f"CIK{cik_norm}.json"
-    if entry_name not in zip_names:
-        return None, None
+    from src.screening.facts_cache import read_company_facts
+
     try:
-        with zf.open(entry_name) as fp:
-            payload = json.load(fp)
+        payload = read_company_facts(zip_path, cik_norm)
     except Exception:
+        return None, None
+    if payload is None:
         return None, None
 
     facts = payload.get("facts", {})
@@ -124,6 +108,21 @@ def _extract_pit_shares_from_zip(
     candidates.sort(key=lambda x: (x[0], x[1]))
     best_filed, best_end, best_val = candidates[-1]
     return best_val, best_filed
+
+
+def _shares_chunk(args) -> List[Tuple[Optional[float], Optional[str]]]:
+    zip_path, ciks, cutoff = args
+    return [_extract_pit_shares_from_zip(zip_path, c, cutoff) for c in ciks]
+
+
+def _pit_shares(zip_path: str, ciks: List[str], cutoff: str) -> List[Tuple[Optional[float], Optional[str]]]:
+    """Point-in-time shares outstanding per CIK, read from companyfacts.zip in parallel."""
+    from src.screening.parallel import chunked, parallel_map
+
+    out: List[Tuple[Optional[float], Optional[str]]] = []
+    for res in parallel_map(_shares_chunk, [(zip_path, c, cutoff) for c in chunked(ciks)]):
+        out.extend(res)
+    return out
 
 
 def _extract_ticker_frame(download_df: pd.DataFrame, symbol: str, chunk_len: int) -> Optional[pd.DataFrame]:
@@ -305,7 +304,7 @@ def run(cutoff: str) -> Path:
     HISTORY_START = date(cut.year - 3, cut.month, 1).isoformat()  # first day of the month, 3 years back
 
     universe_path = settings.DATA_DIR / "universe" / f"universe_snapshot_{DATA_CUTOFF}.json"
-    zip_path = settings.SEC_DIR / "companyfacts.zip"
+    zip_path = settings.FACTS_ZIP_PATH
     out_dir = settings.DATA_DIR / "market_data"
     out_dir.mkdir(parents=True, exist_ok=True)
     parquet_path = out_dir / f"preliminary_market_data_snapshot_{DATA_CUTOFF}.parquet"
@@ -313,8 +312,7 @@ def run(cutoff: str) -> Path:
     with open(universe_path, "r", encoding="utf-8") as f:
         universe_payload = json.load(f)
     issuers = universe_payload["canonical_issuers"]
-    universe_sha256 = _sha256_file(universe_path)
-    logger.info(f"Loaded {len(issuers)} canonical issuers from {universe_path.name} (sha256={universe_sha256})")
+    logger.info(f"Loaded {len(issuers)} canonical issuers from {universe_path.name}")
 
     retrieved_at = datetime.now(timezone.utc).isoformat()
 
@@ -357,129 +355,127 @@ def run(cutoff: str) -> Path:
     shares_available_count = 0
     market_cap_available_count = 0
 
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        zip_names = set(zf.namelist())
-        for idx, iss in enumerate(issuers, 1):
-            cik_norm = str(iss.get("cik", "")).strip().zfill(10)
-            sym = str(iss.get("symbol") or "").strip()
-            exchange = str(iss.get("exchange") or "")
-            share_class = _derive_share_class(sym)
+    all_ciks = [str(iss.get("cik", "")).strip().zfill(10) for iss in issuers]
+    pit_shares = dict(zip(all_ciks, _pit_shares(str(zip_path), all_ciks, DATA_CUTOFF)))
+    for idx, iss in enumerate(issuers, 1):
+        cik_norm = str(iss.get("cik", "")).strip().zfill(10)
+        sym = str(iss.get("symbol") or "").strip()
+        exchange = str(iss.get("exchange") or "")
+        share_class = _derive_share_class(sym)
 
-            if cik_norm in invalid_ciks:
-                mres = {"terminal_market_status": "INVALID_OR_UNMAPPED_SYMBOL"}
-            else:
-                mres = _compute_ticker_market_metrics(market_frames.get(sym), spy_ret, spy_var)
+        if cik_norm in invalid_ciks:
+            mres = {"terminal_market_status": "INVALID_OR_UNMAPPED_SYMBOL"}
+        else:
+            mres = _compute_ticker_market_metrics(market_frames.get(sym), spy_ret, spy_var)
 
-            term_status = mres["terminal_market_status"]
-            status_counter[term_status] += 1
+        term_status = mres["terminal_market_status"]
+        status_counter[term_status] += 1
 
-            if mres.get("post_split_events"):
-                post_cutoff_splits_reversed.append(
-                    {
-                        "cik": cik_norm,
-                        "symbol": sym,
-                        "post_split_factor": mres["post_split_factor"],
-                        "events": mres["post_split_events"],
-                    }
-                )
+        if mres.get("post_split_events"):
+            post_cutoff_splits_reversed.append(
+                {
+                    "cik": cik_norm,
+                    "symbol": sym,
+                    "post_split_factor": mres["post_split_factor"],
+                    "events": mres["post_split_events"],
+                }
+            )
 
-            price_val = mres.get("current_price")
-            adv_val = mres.get("adv_20d")
-            beta_val = mres.get("beta")
-            price_eff = mres.get("effective_at") or ""
+        price_val = mres.get("current_price")
+        adv_val = mres.get("adv_20d")
+        beta_val = mres.get("beta")
+        price_eff = mres.get("effective_at") or ""
 
-            shares_val, shares_eff = _extract_pit_shares_from_zip(zf, zip_names, cik_norm, DATA_CUTOFF)
-            if shares_val is not None:
-                shares_available_count += 1
+        shares_val, shares_eff = pit_shares[cik_norm]
+        if shares_val is not None:
+            shares_available_count += 1
 
-            mcap_val: Optional[float] = None
-            mcap_eff = ""
-            if price_val is not None and shares_val is not None:
-                cand_mcap = float(price_val) * float(shares_val)
-                if math.isfinite(cand_mcap) and cand_mcap > 0:
-                    mcap_val = cand_mcap
-                    mcap_eff = price_eff
-                    market_cap_available_count += 1
+        mcap_val: Optional[float] = None
+        mcap_eff = ""
+        if price_val is not None and shares_val is not None:
+            cand_mcap = float(price_val) * float(shares_val)
+            if math.isfinite(cand_mcap) and cand_mcap > 0:
+                mcap_val = cand_mcap
+                mcap_eff = price_eff
+                market_cap_available_count += 1
 
-            field_specs = [
-                (
-                    "current_price",
-                    price_val,
-                    "POINT_IN_TIME_VERIFIED" if price_val is not None else term_status,
-                    "USD",
-                    price_eff,
-                    "YFINANCE",
-                    "YFINANCE_HISTORICAL_DAILY_CLOSE_AUTO_ADJUST_FALSE",
-                    price_val is not None,
-                ),
-                (
-                    "adv_20d",
-                    adv_val,
-                    "POINT_IN_TIME_VERIFIED" if adv_val is not None else ("MISSING" if term_status == "AVAILABLE" else term_status),
-                    "USD",
-                    price_eff if adv_val is not None else "",
-                    "YFINANCE",
-                    "YFINANCE_HISTORICAL_DAILY_CLOSE_AUTO_ADJUST_FALSE",
-                    adv_val is not None,
-                ),
-                (
-                    "beta",
-                    beta_val,
-                    "POINT_IN_TIME_VERIFIED" if beta_val is not None else ("MISSING" if term_status == "AVAILABLE" else term_status),
-                    "RATIO",
-                    price_eff if beta_val is not None else "",
-                    "YFINANCE",
-                    f"YFINANCE_WEEKLY_RETURNS_VS_SPY_CUTOFF_{DATA_CUTOFF.replace('-', '_')}",
-                    beta_val is not None,
-                ),
-                (
-                    "shares_outstanding",
-                    shares_val,
-                    "POINT_IN_TIME_VERIFIED" if shares_val is not None else "MISSING",
-                    "SHARES",
-                    shares_eff or "",
-                    "SEC_EDGAR",
-                    f"SEC_COMPANYFACTS_ZIP_FILED_LE_{DATA_CUTOFF.replace('-', '_')}",
-                    shares_val is not None,
-                ),
-                (
-                    "market_cap",
-                    mcap_val,
-                    "POINT_IN_TIME_VERIFIED" if mcap_val is not None else "NOT_POINT_IN_TIME_VERIFIED",
-                    "USD",
-                    mcap_eff,
-                    "DERIVED_FROM_POINT_IN_TIME_INPUTS",
-                    "PRICE_X_POINT_IN_TIME_SHARES",
-                    mcap_val is not None,
-                ),
-            ]
+        field_specs = [
+            (
+                "current_price",
+                price_val,
+                "POINT_IN_TIME_VERIFIED" if price_val is not None else term_status,
+                "USD",
+                price_eff,
+                "YFINANCE",
+                "YFINANCE_HISTORICAL_DAILY_CLOSE_AUTO_ADJUST_FALSE",
+                price_val is not None,
+            ),
+            (
+                "adv_20d",
+                adv_val,
+                "POINT_IN_TIME_VERIFIED" if adv_val is not None else ("MISSING" if term_status == "AVAILABLE" else term_status),
+                "USD",
+                price_eff if adv_val is not None else "",
+                "YFINANCE",
+                "YFINANCE_HISTORICAL_DAILY_CLOSE_AUTO_ADJUST_FALSE",
+                adv_val is not None,
+            ),
+            (
+                "beta",
+                beta_val,
+                "POINT_IN_TIME_VERIFIED" if beta_val is not None else ("MISSING" if term_status == "AVAILABLE" else term_status),
+                "RATIO",
+                price_eff if beta_val is not None else "",
+                "YFINANCE",
+                f"YFINANCE_WEEKLY_RETURNS_VS_SPY_CUTOFF_{DATA_CUTOFF.replace('-', '_')}",
+                beta_val is not None,
+            ),
+            (
+                "shares_outstanding",
+                shares_val,
+                "POINT_IN_TIME_VERIFIED" if shares_val is not None else "MISSING",
+                "SHARES",
+                shares_eff or "",
+                "SEC_EDGAR",
+                f"SEC_COMPANYFACTS_ZIP_FILED_LE_{DATA_CUTOFF.replace('-', '_')}",
+                shares_val is not None,
+            ),
+            (
+                "market_cap",
+                mcap_val,
+                "POINT_IN_TIME_VERIFIED" if mcap_val is not None else "NOT_POINT_IN_TIME_VERIFIED",
+                "USD",
+                mcap_eff,
+                "DERIVED_FROM_POINT_IN_TIME_INPUTS",
+                "PRICE_X_POINT_IN_TIME_SHARES",
+                mcap_val is not None,
+            ),
+        ]
 
-            for field_id, val, fstatus, curr, eff_at, prov, src, pit_ok in field_specs:
-                src_hash = _sha256_text(f"{cik_norm}|{sym}|{DATA_CUTOFF}|{field_id}|{val}|{eff_at}|{term_status}")
-                rows.append(
-                    {
-                        "cik": cik_norm,
-                        "canonical_ticker": sym,
-                        "data_cutoff": DATA_CUTOFF,
-                        "field_id": field_id,
-                        "value": float(val) if val is not None else None,
-                        "status": fstatus,
-                        "terminal_market_status": term_status,
-                        "currency": curr,
-                        "exchange": exchange,
-                        "share_class": share_class,
-                        "effective_at": eff_at,
-                        "retrieved_at": retrieved_at,
-                        "provider": prov,
-                        "source": src,
-                        "source_identifier": f"{sym}|{cik_norm}",
-                        "source_hash": src_hash,
-                        "point_in_time_verified": bool(pit_ok),
-                    }
-                )
+        for field_id, val, fstatus, curr, eff_at, prov, src, pit_ok in field_specs:
+            rows.append(
+                {
+                    "cik": cik_norm,
+                    "canonical_ticker": sym,
+                    "data_cutoff": DATA_CUTOFF,
+                    "field_id": field_id,
+                    "value": float(val) if val is not None else None,
+                    "status": fstatus,
+                    "terminal_market_status": term_status,
+                    "currency": curr,
+                    "exchange": exchange,
+                    "share_class": share_class,
+                    "effective_at": eff_at,
+                    "retrieved_at": retrieved_at,
+                    "provider": prov,
+                    "source": src,
+                    "source_identifier": f"{sym}|{cik_norm}",
+                    "point_in_time_verified": bool(pit_ok),
+                }
+            )
 
-            if idx % 1000 == 0 or idx == len(issuers):
-                logger.info(f"Processed SEC shares + market assembly: {idx}/{len(issuers)}")
+        if idx % 1000 == 0 or idx == len(issuers):
+            logger.info(f"Processed SEC shares + market assembly: {idx}/{len(issuers)}")
 
     df_out = pd.DataFrame(rows)
     table = pa.Table.from_pandas(df_out, schema=PARQUET_SCHEMA, preserve_index=False)

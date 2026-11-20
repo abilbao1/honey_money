@@ -22,6 +22,9 @@ from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, field
 
 
+from src.scoring.policy import load_policy
+
+
 @dataclass
 class ApplicabilityGateResult:
     is_eligible: bool
@@ -57,6 +60,10 @@ class FastApplicabilityGate:
 
         # Parse numeric SIC if available
         sic_num = int(raw_sic) if raw_sic.isdigit() else None
+        rules = load_policy().applicability
+
+        def _in_ranges(ranges):
+            return sic_num is not None and any(lo <= sic_num <= hi for lo, hi in ranges)
         evidence["sic"] = raw_sic
         evidence["ticker"] = ticker
 
@@ -64,7 +71,7 @@ class FastApplicabilityGate:
         # 1. REIT Check (SIC 6798)
         # -------------------------------------------------------------
         is_reit = (
-            raw_sic == "6798"
+            raw_sic in rules["reit_sic"]
             or candidate_data.get("is_reit") is True
             or "REIT" in company_name.split()
             or "REAL ESTATE INVESTMENT TRUST" in company_name
@@ -84,7 +91,7 @@ class FastApplicabilityGate:
         # 2. Commercial Bank Check
         # -------------------------------------------------------------
         has_bank_sic = sic_num is not None and (
-            (6000 <= sic_num <= 6199) or (sic_num == 6712 and (candidate_data.get("has_deposits") or "BANK" in company_name))
+            _in_ranges(rules["bank_sic_ranges"]) or (sic_num == rules["bank_holding_sic"] and (candidate_data.get("has_deposits") or "BANK" in company_name))
         )
         has_bank_naics = naics.startswith("5221")
         has_deposit_taxonomy = bool(
@@ -93,10 +100,10 @@ class FastApplicabilityGate:
             or (sec_facts and ("Deposits" in sec_facts or "InterestBearingDeposits" in sec_facts))
         )
         has_bank_name_evidence = any(
-            k in company_name for k in ("BANCORP", "BANKSHARES", "NATIONAL BANK", "COMMERCIAL BANK")
+            k in company_name for k in rules["bank_name_keywords"]
         )
 
-        is_business_or_tech_services_sic = sic_num is not None and (7370 <= sic_num <= 7389)
+        is_business_or_tech_services_sic = _in_ranges([rules["tech_services_sic_range"]])
         if is_business_or_tech_services_sic and not has_bank_naics and not (has_deposit_taxonomy and has_bank_name_evidence):
             evidence["fintech_services_sic_guard"] = f"Non-depository business/technology services (SIC {raw_sic})"
             is_bank = False
@@ -122,13 +129,13 @@ class FastApplicabilityGate:
         # -------------------------------------------------------------
         # 3. Insurance Carrier Check
         # -------------------------------------------------------------
-        has_insurance_sic = sic_num is not None and (6300 <= sic_num <= 6499)
+        has_insurance_sic = _in_ranges(rules["insurance_sic_ranges"])
         has_insurance_taxonomy = bool(
             candidate_data.get("is_insurance")
             or candidate_data.get("has_underwriting_claims")
             or (sec_facts and ("IncurredClaims" in sec_facts or "PolicyholderLiabilities" in sec_facts))
         )
-        has_insurance_name = "INSURANCE" in company_name or "ASSURANCE" in company_name or "REINSURANCE" in company_name
+        has_insurance_name = any(k in company_name for k in rules["insurance_name_keywords"])
 
         is_insurance = has_insurance_sic or (has_insurance_taxonomy and has_insurance_name)
 
@@ -149,7 +156,7 @@ class FastApplicabilityGate:
         # -------------------------------------------------------------
         # 3b. Mining and Commodity Producers (SIC 1000-1499, 2911)
         # -------------------------------------------------------------
-        is_commodity_producer = (sic_num is not None and 1000 <= sic_num <= 1499) or raw_sic == "2911"
+        is_commodity_producer = _in_ranges(rules["commodity_sic_ranges"]) or raw_sic in rules["commodity_sic"]
         if is_commodity_producer:
             evidence["commodity_producer_trigger"] = f"SIC {raw_sic} (Mining / Commodity Producer)"
             return ApplicabilityGateResult(
@@ -165,7 +172,7 @@ class FastApplicabilityGate:
         # 4. Biotech / Biopharma Stage Evaluation
         # -------------------------------------------------------------
         is_biotech_or_pharma = (
-            raw_sic in ("2834", "2835", "2836")
+            raw_sic in rules["biotech_sic"]
             or candidate_data.get("is_biotech") is True
             or candidate_data.get("is_pharma") is True
         )
@@ -218,7 +225,9 @@ class FastApplicabilityGate:
             )
 
             # Determine Stage Classification
-            if has_approved_commercial_products or rev_num >= 100_000_000.0:
+            commercial_min = rules["biotech_commercial_min_revenue_usd"]
+            clinical_max = rules["biotech_clinical_max_revenue_usd"]
+            if has_approved_commercial_products or rev_num >= commercial_min:
                 # Clear commercial scale (e.g. PFE, LLY, JNJ, INCY, VRTX)
                 stage = "COMMERCIAL_STAGE_BIOPHARMA"
                 evidence["biotech_stage"] = stage
@@ -233,7 +242,7 @@ class FastApplicabilityGate:
                     warnings=warnings,
                     evidence_trail=evidence,
                 )
-            elif is_clinical_only or (product_sales == 0.0 and rev_num < 10_000_000.0):
+            elif is_clinical_only or (product_sales == 0.0 and rev_num < clinical_max):
                 # Clinical stage without commercial product sales
                 stage = "PRE_REVENUE_CLINICAL_BIOTECH"
                 evidence["biotech_stage"] = stage
@@ -248,7 +257,7 @@ class FastApplicabilityGate:
                     warnings=warnings,
                     evidence_trail=evidence,
                 )
-            elif rev_num >= 10_000_000.0 and rev_num < 100_000_000.0:
+            elif rev_num >= clinical_max and rev_num < commercial_min:
                 stage = "EARLY_COMMERCIAL_TRANSITION"
                 evidence["biotech_stage"] = stage
                 warnings.append("BIOTECH_STAGE_WARNING: Early commercial transition biopharma with revenue scaling under $100M.")
@@ -279,7 +288,7 @@ class FastApplicabilityGate:
         # -------------------------------------------------------------
         # 5. Non-Operating Vehicles (SPACs, Shell Companies)
         # -------------------------------------------------------------
-        if raw_sic == "6770" or "ACQUISITION CORP" in company_name or "BLANK CHECK" in company_name:
+        if raw_sic in rules["spac_sic"] or any(k in company_name for k in rules["spac_name_keywords"]):
             evidence["spac_trigger"] = "SIC 6770 or blank check identification"
             return ApplicabilityGateResult(
                 is_eligible=False,

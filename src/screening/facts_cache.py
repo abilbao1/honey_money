@@ -1,0 +1,149 @@
+"""Per-company cache of the facts extracted from companyfacts.zip.
+
+Extracting a company's facts depends on the data cutoff only through "filed <= cutoff".
+So an extraction made at one cutoff is valid at any other cutoff that sees exactly the
+same facts, i.e. when the latest visible filing date is the same. A cache entry is
+reused when all of these match:
+
+- the CRC-32 of the company's entry in companyfacts.zip (changes when the SEC updates it);
+- the latest filing date visible at the cutoff;
+- the concepts requested (set by the strategy) and the number of years;
+- the code signature (source files and pinned requirements), so any code change
+  recomputes everything.
+
+One file per company and concept set: data/cache/sec_facts/<concept set>/<CIK>.pkl.
+"""
+import hashlib
+import json
+import logging
+import os
+import pickle
+import threading
+import zipfile
+from bisect import bisect_right
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Sequence
+
+from src.screening.config.settings import settings
+
+logger = logging.getLogger(__name__)
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+# Taxonomies read by the extraction; facts of other taxonomies never affect it.
+EXTRACTED_TAXONOMIES = ("dei", "us-gaap", "ifrs-full")
+
+
+@lru_cache(maxsize=1)
+def code_signature() -> str:
+    """sha256 of the Python sources and the pinned requirements (cache key)."""
+    h = hashlib.sha256()
+    files = sorted((REPO_ROOT / "src").rglob("*.py")) + [REPO_ROOT / "requirements.txt"]
+    for f in files:
+        h.update(str(f.relative_to(REPO_ROOT)).encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def filed_dates(company_facts: Dict[str, Any]) -> List[str]:
+    """Sorted distinct filing dates (YYYY-MM-DD) of the facts the extraction reads."""
+    dates = set()
+    facts = company_facts.get("facts", {})
+    for tax in EXTRACTED_TAXONOMIES:
+        for node in facts.get(tax, {}).values():
+            if not isinstance(node, dict):
+                continue
+            for items in node.get("units", {}).values():
+                for item in items:
+                    filed = str(item.get("filed") or "")[:10]
+                    if filed:
+                        dates.add(filed)
+    return sorted(dates)
+
+
+def visible_max(dates: Sequence[str], data_cutoff: Optional[str]) -> str:
+    """Latest filing date <= cutoff ("" if none); without a cutoff every fact is visible."""
+    if not dates:
+        return ""
+    if not data_cutoff:
+        return dates[-1]
+    i = bisect_right(dates, str(data_cutoff)[:10])
+    return dates[i - 1] if i else ""
+
+
+class FactsCache:
+    def __init__(self, concepts: Optional[Iterable[str]], requested_years: Optional[int],
+                 root: Optional[Path] = None) -> None:
+        spec = {"concepts": sorted(concepts) if concepts is not None else None, "years": requested_years}
+        spec_id = hashlib.sha256(json.dumps(spec).encode()).hexdigest()[:16]
+        self.dir = Path(root or settings.CACHE_DIR / "sec_facts") / spec_id
+        self.code = code_signature()
+
+    def _path(self, entry_name: str) -> Path:
+        return self.dir / entry_name.replace(".json", ".pkl")
+
+    def get(self, entry_name: str, crc: int, data_cutoff: Optional[str]) -> Optional[Dict[str, Any]]:
+        path = self._path(entry_name)
+        if not path.is_file():
+            return None
+        try:
+            with open(path, "rb") as f:
+                entry = pickle.load(f)
+        except Exception as e:
+            logger.warning(f"Unreadable cache entry {path}: {e}")
+            return None
+        if entry.get("crc") != crc or entry.get("code") != self.code:
+            return None
+        if visible_max(entry["filed_dates"], data_cutoff) != entry["visible_max"]:
+            return None
+        return entry["mapped"]
+
+    def put(self, entry_name: str, crc: int, dates: List[str], data_cutoff: Optional[str],
+            mapped: Dict[str, Any]) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        entry = {"crc": crc, "code": self.code, "filed_dates": dates,
+                 "visible_max": visible_max(dates, data_cutoff), "mapped": mapped}
+        path = self._path(entry_name)
+        tmp = path.with_suffix(".tmp")
+        with open(tmp, "wb") as f:
+            pickle.dump(entry, f, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------------------
+# Shared readers: companyfacts.zip and JSON snapshots, opened once per process
+# ---------------------------------------------------------------------------
+
+_OPEN_ZIPS: Dict[tuple, tuple] = {}
+_JSON_FILES: Dict[tuple, Any] = {}
+_LOCK = threading.Lock()
+
+
+def _file_key(path) -> tuple:
+    st = os.stat(path)
+    return (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+
+
+def read_company_facts(zip_path, cik: str) -> Optional[Dict[str, Any]]:
+    """Parsed companyfacts JSON of one CIK (a new dict on every call), or None if absent."""
+    key = _file_key(zip_path)
+    with _LOCK:
+        if key not in _OPEN_ZIPS:
+            z = zipfile.ZipFile(zip_path, "r")
+            _OPEN_ZIPS[key] = (z, set(z.namelist()))
+        z, names = _OPEN_ZIPS[key]
+        name = f"CIK{str(cik).strip().zfill(10)}.json"
+        if name not in names:
+            return None
+        raw = z.read(name)
+    return json.loads(raw.decode("utf-8"))
+
+
+def read_json_snapshot(path) -> Any:
+    """Parsed JSON file, read once per process while the file is unchanged. Treat as read-only."""
+    key = _file_key(path)
+    with _LOCK:
+        if key not in _JSON_FILES:
+            with open(path, "r", encoding="utf-8") as f:
+                _JSON_FILES[key] = json.load(f)
+        return _JSON_FILES[key]

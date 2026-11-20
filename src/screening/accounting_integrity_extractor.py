@@ -15,15 +15,11 @@ Fulfills
 """
 
 import os
-import json
-import hashlib
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 
-FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 # Module-level cache for the documentary snapshot
-_DOCUMENTARY_SNAPSHOT_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
 class SecAccountingIntegrityExtractor:
@@ -31,88 +27,25 @@ class SecAccountingIntegrityExtractor:
 
     SCHEMA_VERSION = "accounting_integrity_evidence_v1"
 
-    DEFAULT_BASE_SCORES = {
-        "CLEAN": 90.0,
-        "QUALIFIED_OPINION": 60.0,
-        "MATERIAL_WEAKNESS": 50.0,
-        "RESTATEMENT": 40.0,
-        "ADVERSE_ICFR": 30.0,
-        "GOING_CONCERN": 10.0,
-    }
-    DEFAULT_LATE_FILING_PENALTY = -20.0
-
-    DEFAULT_FOREIGN_SNAPSHOT_PATH = os.path.join(
-        FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json"
-    )
-
     def __init__(
         self,
         documentary_snapshot_path: Optional[str] = None,
         snapshot_data: Optional[Dict[str, Any]] = None,
-        foreign_snapshot_path: Optional[str] = None,
     ):
-        self._explicit_snapshot_path = documentary_snapshot_path is not None
-        if snapshot_data is not None:
-            self._snapshot_path = None
-            self._snapshot = snapshot_data
-        else:
-            self._snapshot_path = documentary_snapshot_path or os.path.join(
-                FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json"
-            )
-            self._snapshot = None
-
-        if foreign_snapshot_path is not None:
-            self._foreign_snapshot_path = foreign_snapshot_path if foreign_snapshot_path else None
-        elif os.path.exists(self.DEFAULT_FOREIGN_SNAPSHOT_PATH):
-            self._foreign_snapshot_path = self.DEFAULT_FOREIGN_SNAPSHOT_PATH
-        else:
-            self._foreign_snapshot_path = None
-        self._foreign_snapshot: Optional[Dict[str, Any]] = None
+        """Evidence comes from snapshot_data, else from documentary_snapshot_path, else from the
+        documentary snapshot of each cutoff."""
+        self._snapshot_path = documentary_snapshot_path
+        self._snapshot = snapshot_data
 
     def _get_snapshot(self, data_cutoff: Optional[str] = None) -> Optional[Dict[str, Any]]:
-        """Loads and caches documentary snapshot in memory (prefers cutoff-specific snapshot when present)."""
+        from src.fetch.sec_documents import load_documentary_snapshot
+        from src.screening.facts_cache import read_json_snapshot
+
         if self._snapshot is not None:
             return self._snapshot
-
-        target_path = self._snapshot_path
-        if not self._explicit_snapshot_path and data_cutoff:
-            cutoff_iso = str(data_cutoff)[:10]
-            cutoff_path = os.path.join(
-                FEDERALES_DIR, "data", "sec_edgar", f"sec_documentary_evidence_snapshot_{cutoff_iso}.json"
-            )
-            if os.path.exists(cutoff_path):
-                target_path = cutoff_path
-
-        if not target_path or not os.path.exists(target_path):
-            return None
-
-        if target_path not in _DOCUMENTARY_SNAPSHOT_CACHE:
-            with open(target_path, "r", encoding="utf-8") as f:
-                _DOCUMENTARY_SNAPSHOT_CACHE[target_path] = json.load(f)
-
-        return _DOCUMENTARY_SNAPSHOT_CACHE[target_path]
-
-    def _get_foreign_snapshot(self) -> Optional[Dict[str, Any]]:
-        """Loads and caches foreign documentary snapshot in memory."""
-        if self._foreign_snapshot is not None:
-            return self._foreign_snapshot
-
-        if not self._foreign_snapshot_path or not os.path.exists(self._foreign_snapshot_path):
-            return None
-
-        if self._foreign_snapshot_path not in _DOCUMENTARY_SNAPSHOT_CACHE:
-            with open(self._foreign_snapshot_path, "r", encoding="utf-8") as f:
-                _DOCUMENTARY_SNAPSHOT_CACHE[self._foreign_snapshot_path] = json.load(f)
-
-        self._foreign_snapshot = _DOCUMENTARY_SNAPSHOT_CACHE[self._foreign_snapshot_path]
-        return self._foreign_snapshot
-
-    @staticmethod
-    def _compute_evidence_sha256(payload: Dict[str, Any]) -> str:
-        """Computes deterministic canonical SHA-256 for evidence payload."""
-        copy_dict = {k: v for k, v in payload.items() if k != "evidence_sha256"}
-        encoded = json.dumps(copy_dict, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(encoded).hexdigest()
+        if self._snapshot_path:
+            return read_json_snapshot(self._snapshot_path) if os.path.exists(self._snapshot_path) else None
+        return load_documentary_snapshot(data_cutoff) if data_cutoff else None
 
     def extract_accounting_integrity_evidence(
         self,
@@ -162,7 +95,6 @@ class SecAccountingIntegrityExtractor:
                 "late_penalty": None,
                 "evidence_score": None,
             }
-            payload["evidence_sha256"] = self._compute_evidence_sha256(payload)
             return payload
 
         snapshot = self._get_snapshot(data_cutoff=cutoff_str)
@@ -174,12 +106,6 @@ class SecAccountingIntegrityExtractor:
 
         entities = snapshot.get("entities", {})
         ent = entities.get(cik_norm)
-
-        # Check if CIK is foreign or not in domestic snapshot
-        if ent is None or ent.get("issuer_reporting_profile") != "DOMESTIC_SEC_FILER":
-            foreign_snap = self._get_foreign_snapshot()
-            if foreign_snap and cik_norm in foreign_snap.get("entities", {}):
-                ent = foreign_snap["entities"][cik_norm]
 
         if ent is None:
             if snapshot is None:
@@ -203,18 +129,13 @@ class SecAccountingIntegrityExtractor:
                     ticker_hint=ticker,
                 )
         elif reporting_profile == "FOREIGN_PRIVATE_ISSUER":
-            if self._foreign_snapshot_path is None or self._get_foreign_snapshot() is None:
-                return _make_incomplete(
-                    "INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE",
-                    f"FOREIGN_SNAPSHOT_DISABLED_OR_UNAVAILABLE_{reporting_profile}",
-                    ticker_hint=ticker,
-                )
-            if ent.get("foreign_6k_current_reports_inspected") is not True:
-                return _make_incomplete(
-                    "INCOMPLETE_DOCUMENTARY_EVIDENCE",
-                    "UNINSPECTED_FOREIGN_6K_CURRENT_REPORTS",
-                    ticker_hint=ticker,
-                )
+            # 6-K current reports are not inspected yet, so the evidence of a foreign
+            # private issuer is never complete.
+            return _make_incomplete(
+                "INCOMPLETE_DOCUMENTARY_EVIDENCE",
+                "UNINSPECTED_FOREIGN_6K_CURRENT_REPORTS",
+                ticker_hint=ticker,
+            )
         else:
             return _make_incomplete(
                 "INCOMPLETE_FOREIGN_OR_NON_DOMESTIC_EVIDENCE",
@@ -385,8 +306,11 @@ class SecAccountingIntegrityExtractor:
         else:
             category = "CLEAN"
 
-        base_score = self.DEFAULT_BASE_SCORES[category]
-        late_pen = self.DEFAULT_LATE_FILING_PENALTY if has_late else 0.0
+        from src.scoring.policy import load_policy
+
+        scores = load_policy().dimension_scoring_rules["accounting_integrity_discrete_curve_v1"]
+        base_score = scores[category]
+        late_pen = scores["LATE_FILING_PENALTY"] if has_late else 0.0
         final_score = round(max(0.0, min(100.0, base_score + late_pen)), 2)
 
         latest_annual_summary = {
@@ -435,5 +359,4 @@ class SecAccountingIntegrityExtractor:
             "late_penalty": late_pen,
             "evidence_score": final_score,
         }
-        payload["evidence_sha256"] = self._compute_evidence_sha256(payload)
         return payload
