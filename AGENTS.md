@@ -2,13 +2,20 @@
 
 Válidas para cualquier sesión o agente (Claude Code, Antigravity u otro) que trabaje en este repositorio.
 
-**Prevalencia:** si algo de `governance/`, `.agents/agents/`, `.agents/skills/` o cualquier documento antiguo contradice este fichero, prevalece este fichero. Esa gobernanza antigua está pendiente de retirarse (Roadmap, Fase 0). Las decisiones antiguas de `governance/director_decisions.jsonl` no bloquean ningún trabajo: las prioridades están en `docs/project/ROADMAP.md`.
+**Prevalencia:** si cualquier documento antiguo (en el repo o en el tag `pre-cleanup`) contradice este fichero, prevalece este fichero. Las prioridades están en `docs/project/ROADMAP.md`.
 
 ## Antes de empezar
 
 1. Lee `docs/project/PROJECT_MEMORY.md` (visión, decisiones vigentes) y `docs/project/ROADMAP.md` (tareas y prioridades).
-2. Trabaja solo en la tarea asignada. Si descubres algo fuera de alcance, anótalo en tu informe final; no lo arregles por tu cuenta.
+2. Trabaja dentro del objetivo de la fase asignada. Si descubres algo fuera de ese objetivo, anótalo en tu informe; no lo arregles por tu cuenta.
 3. **Solo la sesión central edita `PROJECT_MEMORY.md` y `ROADMAP.md`.** Las demás sesiones proponen cambios en su informe.
+
+## Autonomía de las sesiones
+
+Cada fase se encarga con **contexto, objetivo y criterios de éxito**, no con una lista cerrada de pasos. La sesión que la ejecuta tiene más detalle que quien la encarga, así que:
+- decide el cómo y el orden; la lista del roadmap es orientativa;
+- si encuentra problemas, soluciones mejores u optimizaciones no previstas, las aplica cuando están dentro del objetivo de la fase y las explica en el informe;
+- para solo en tres casos: al presentar su plan inicial, ante una decisión metodológica (principio 8) y en la auditoría de cierre.
 
 ## Principios
 
@@ -24,7 +31,7 @@ Válidas para cualquier sesión o agente (Claude Code, Antigravity u otro) que t
 ## Prohibido (es lo que generó el exceso actual)
 
 - Crear ficheros de auditoría, veredicto, manifiesto, sello, recibo, ledger o "evidencia" fuera de la auditoría de cierre de fase.
-- Hashes o sellos criptográficos de documentos, políticas o resultados.
+- Hashes o sellos como mecanismo de "gobernanza" (sellar documentos, políticas o resultados). Un hash solo se admite cuando tiene una función técnica real, por ejemplo detectar si un fichero descargado ha cambiado o servir de clave de caché.
 - Ficheros duplicados con sufijos como `_corrected`, `_reassessed`, `_v4_1`, `_final`, `_real`. Se edita el original; las versiones las gestiona git.
 - Scripts de un solo uso en `scripts/`. Si hace falta uno temporal, va al directorio temporal de la sesión y no se sube.
 - Ficheros en la raíz del repositorio, aparte de los indicados en "Estructura".
@@ -44,7 +51,8 @@ docs/audits/       un documento por auditoría de cierre de fase
 docs/<modulo>/     diseño de un módulo, si hace falta (corto)
 ```
 
-- Un punto de entrada (CLI) por etapa. La interfaz (Streamlit) es una capa fina que llama a la librería; no contiene lógica de negocio.
+- Paquetes actuales de `src/`: `screening` (filtro), `scoring` (Company Score), `fetch` (descargas), `deep`, `llm`; `pipeline.py` orquesta y `cli.py` define el comando.
+- Un único comando, `federales`, con un subcomando por etapa (`screen`, `score`, `run`, `fetch`…). Las etapas nuevas se añaden como subcomandos, no como scripts sueltos. La interfaz (Streamlit) es una capa fina que llama a la librería; no contiene lógica de negocio.
 - Una política o estrategia nueva sustituye a la anterior en el mismo fichero con la versión incrementada, salvo que el usuario pida conservar ambas.
 
 ## Código
@@ -54,6 +62,16 @@ docs/<modulo>/     diseño de un módulo, si hace falta (corto)
 - Dependencias: usar las ya presentes (pandas, pyarrow, pydantic, httpx/requests, edgartools, tenacity…). Una nueva solo si ahorra código propio claramente, y se dice en el informe.
 - `requirements.txt` en UTF-8, sincronizado con `pyproject.toml`.
 - Secretos solo en `.env`, nunca en el código ni en git. Toda variable nueva se añade a `.env.example`.
+
+## Configuración y reproducibilidad
+
+Estas reglas salen de los problemas encontrados en la Fase 0.
+
+- **La configuración es la única fuente de los parámetros económicos.** Reglas de filtro, umbrales, pesos, curvas y versiones de estrategia viven en `config/` y el código los lee de ahí. Nunca se duplican ni se escriben como literales en Python, tampoco las etiquetas de versión que llegan a la salida. Si encuentras uno escrito en el código, anótalo en tu informe.
+- **Todo dato de entrada tiene un productor en el repo.** Cualquier fichero que lea el pipeline debe poder regenerarse con un subcomando de `federales` (normalmente `fetch`) para cualquier fecha. No se admiten ficheros creados a mano ni por scripts que ya no existen.
+- **El código de producción nunca lee de `tests/`.** Los fixtures son solo para los tests.
+- **Comparación con la salida de referencia.** Todo cambio que toque `screening`, `scoring` o los datos de entrada se verifica con los tests golden y con una ejecución completa comparada con la salida de referencia. Cualquier diferencia se explica en el informe. Una diferencia que no se busca es un error, y una buscada necesita aprobación del usuario. Cambiar la versión de una dependencia cuenta como un cambio de este tipo (las versiones están fijadas porque pandas o edgartools alteran métricas).
+- **Las ejecuciones guardan lo que las hace reproducibles:** fecha de corte, versión de la estrategia, versión de la política y versión del código (commit).
 
 ## Datos y servicios externos
 
@@ -68,12 +86,15 @@ docs/<modulo>/     diseño de un módulo, si hace falta (corto)
 - Tests de comportamiento: cálculos con casos conocidos, parsers, filtros, contratos entre etapas.
 - Al tocar código, ejecutar los tests del módulo afectado; la suite completa, en la auditoría de cierre.
 - Fixtures pequeñas; nada de copias grandes de datos reales en `tests/`.
-- Los tests que llaman a servicios externos van marcados y no se ejecutan por defecto.
+- Los tests que llaman a servicios externos van marcados y no se ejecutan por defecto. Los que necesitan los snapshots de `data/` llevan la marca `local_data` y se saltan si faltan.
+- Ningún test escribe dentro del repositorio: usa carpetas temporales.
 
 ## Git
 
-- Una rama por tarea; commits pequeños con mensajes descriptivos en lenguaje normal.
-- No hacer commit, push ni PR sin que el usuario lo pida.
+- **Una sola línea de trabajo: `main`.** Se trabaja una fase cada vez, sin sesiones en paralelo. Si la herramienta abre la sesión en otra rama o worktree, esa rama se fusiona en `main` al cerrar la fase y después se borra.
+- **Durante la fase:** commits locales como puntos de control, cada vez que algo verificado funciona. Así se puede volver atrás si un cambio rompe algo. No se hace push.
+- **Al cerrar la fase** (auditoría de cierre aprobada por el usuario): fusión en `main` y push a `origin`. Es el único momento en que se publica.
+- Mensajes de commit descriptivos en lenguaje normal. Sin PR.
 
 ## Al terminar una tarea
 

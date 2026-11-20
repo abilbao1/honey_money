@@ -74,10 +74,11 @@ FAST → DEEP (escenarios y `maximum_acceptable_price`) → Técnico (cuándo y 
 
 Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima durante el trabajo; auditoría profunda solo al cerrar cada fase; limpieza y orden; nada de burocracia (sellos, veredictos, manifiestos).
 
-## 6. Estado actual (2026-11-19)
+## 6. Estado actual (2026-11-20)
 
-- FAST completado y funcional, pero enterrado bajo una capa burocrática: unas 63k líneas en `src`, 48k en tests y 28k en scripts, más de 130 informes de auditoría en la raíz, 244 sellos en `data/seals` y unos 220 ficheros de gobernanza.
-- **Prioridad actual: Fase 0 (limpieza y auditoría).** Ver `docs/project/ROADMAP.md`.
+- **Fase 0 cerrada.** FAST queda en unas 24.700 líneas en `src` y 113 ficheros versionados, con un único comando `federales` (`screen`, `score`, `run`, `fetch`). Produce los mismos resultados a 2026-10-08. Está en la rama `claude/federales-fase-0-cleanup-5d2021`, sin fusionar; el tag `pre-cleanup` solo existe en local.
+- **Limitaciones conocidas:** FAST solo es reproducible a 2026-10-08, porque faltan productores para tres snapshots de entrada. Una ejecución completa tarda unos 12 minutos. Solo el 26 % del universo tiene SIC.
+- **Prioridad actual: Fase 0.5 (FAST rápido y actualizable).** Ver `docs/project/ROADMAP.md`.
 - `tecnica` (unas 2.400 líneas, limpio) tiene cuatro fallos conocidos: beta falsa, secciones vacías, `requirements.txt` con codificación rota y `__pycache__` en git.
 
 ## 7. Registro de decisiones
@@ -95,4 +96,12 @@ Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima
 | 2026-11-19 | Retiradas las reglas `.agents/rules/00_project_governance.md` y `06_reporting_contract.md`; sus partes útiles (datos reales, identidad por CIK, decisiones metodológicas del usuario) pasan a `AGENTS.md`. |
 | 2026-11-19 | Regla "sin legado": el código sustituido se borra en cuanto se comprueba que la corrección funciona. |
 | 2026-11-19 | DEEP: se permiten probabilidades por escenario, indicando en qué se basan (sustituye a "sin probabilidades"). |
+| 2026-11-20 | Fase 0 cerrada. Decisiones aplicadas en ella: se mantiene `accounting_and_disclosure_integrity` (ya lee el snapshot documental de la SEC; el hallazgo de que daba 90 a todas estaba superado); política única `config/policies/fast_scoring.json` 2.1.1; dependencias con versión exacta; la valoración experimental se borra y su inventario queda para DEEP. |
+| 2026-11-20 | Nueva Fase 0.5 antes de DEEP: rendimiento (mejoras rápidas, almacén de hechos en Parquet, caché por empresa), productores de todos los datos de entrada y ejecución incremental, con salida idéntica a la ejecución completa. No se carga todo `companyfacts` en memoria: se convierte una sola vez a formato columnar. |
+| 2026-11-20 | Nuevas reglas en `AGENTS.md`: la configuración es la única fuente de los parámetros; todo dato de entrada tiene un productor en el repo; producción no lee de `tests/`; los cambios en screening o scoring se comparan con la salida de referencia. |
+| 2026-11-20 | FAST se cierra en la Fase 0.5, antes de DEEP. Su alcance se amplía a: sector correcto para todo el universo, estrategia completamente desacoplada del código y selección para DEEP configurable por el usuario (por defecto, score ≥ 80). |
+| 2026-11-20 | Al terminar el desarrollo, `run` descargará por defecto lo último de la SEC y actualizará de forma incremental. El modo offline con fecha de corte queda para reproducir ejecuciones pasadas. |
+| 2026-11-20 | Hashes: se admiten los que tienen función técnica (detectar cambios en descargas, claves de caché); se quitan los de "gobernanza". |
+| 2026-11-20 | Git: una sola línea de trabajo (`main`) y una fase cada vez. Commits locales como puntos de control; fusión y push solo al cerrar una fase. |
+| 2026-11-20 | Las fases se encargan con contexto, objetivo y criterios de éxito, sin pasos cerrados. La sesión que ejecuta tiene autonomía para decidir el cómo y para aplicar mejoras dentro del objetivo. |
 | 2026-11-19 | Existe una conversación previa de DEEP con una arquitectura de 9 etapas selladas, mandatos y ejecución mediante sesiones de Claude Code. Se reencauza tras la Fase 0: dos pasadas de LLM gratuito vía `src/llm`, sin sellos ni mandatos. |

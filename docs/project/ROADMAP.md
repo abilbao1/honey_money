@@ -8,33 +8,31 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecha
 
 ---
 
-## Fase 0 — Limpieza y auditoría de lo existente  ← PRIORIDAD ACTUAL
+## Fase 0 — Limpieza y auditoría de lo existente  ✔ CERRADA (2026-11-20)
 
-Objetivo: dejar FAST (filtro + motor de scoring) como un producto pequeño, legible y reproducible, sin la capa burocrática acumulada.
+Hecha en la rama `claude/federales-fase-0-cleanup-5d2021`. Detalle: `docs/audits/fase0.md`, `docs/project/plan_limpieza.md`, `docs/project/hallazgos_fase0.md`.
+Resultado: de 1.139 a 113 ficheros versionados; `src` de 62.700 a 24.700 líneas; scripts eliminados; un único comando `federales`; mismos resultados que la ejecución de referencia a 2026-10-08.
 
-- [ ] 0.1 **Plan de limpieza detallado** (documento que revisa el usuario antes de tocar nada): inventario de cada carpeta y fichero clasificado como *producto* (se queda), *evidencia histórica* (se archiva) o *muerto* (se borra). Incluye criterio de verificación final.
-- [ ] 0.2 Etiquetar en git el estado actual (`pre-cleanup`) para que nada se pierda.
-- [~] 0.3 Retirar la gobernanza antigua: ~~`.agents/rules/`~~ (hecho), `.agents/agents/` y skills de sellado, `governance/` (current_state, director_decisions, receipts, audits), `data/seals/`, skills de sellado/reconciliación. Sustituidas por `AGENTS.md`.
-- [ ] 0.4 Vaciar la raíz: los ~130 JSON/MD de auditorías, veredictos y manifiestos salen del árbol (quedan en el tag).
-- [ ] 0.5 Consolidar código duplicado: `src/orchestration` vs `src/orchestrator`, `src/synthesizer`, `src/engine/audit` vs `src/engine/auditors`, scripts versionados (`run_*_v1`, `_v4_1`, `_v4_2`…), políticas superadas en `config/policies/`.
-- [ ] 0.6 Un único punto de entrada (CLI) por etapa: `screen` (filtro) y `score` (motor).
-- [ ] 0.7 Recortar tests: conservar los que prueban cálculos y comportamiento; eliminar los que prueban el proceso (hashes, sellos, manifiestos, gobernanza).
-- [ ] 0.8 Inventario de la valoración ya existente (`fast_valuation_scenarios`, `fast_wacc`, normalización FCFF): qué sirve para DEEP.
-- [ ] 0.9 Revisar el borrador `docs/deep/etapas_dossier_tesis_antitesis_sintesis_seguimiento_BORRADOR.md` frente a las decisiones de DEEP ya tomadas.
-- [ ] 0.10 Resolver los hallazgos conocidos (detectados en la conversación previa de DEEP; verificar que siguen vigentes):
-  - FAST: el componente `accounting_and_disclosure_integrity` devuelve 90 / UNQUALIFIED_CLEAN a todas las empresas sin leer ningún filing, y tiene un diccionario ticker→auditor codificado a mano. Es un problema metodológico: el usuario decide si se elimina o se implementa de verdad.
-  - Distress: la cobertura "COMPLETE" solo significa que existe Company Facts; las señales documentales (8-K 1.03, going concern, auditor) no las produce ningún proceso.
-  - El fichero de política `fast_scoring_v2_1_1.json` se declara `rc1` / no autorizado, mientras la gobernanza lo da por ratificado.
-  - Referencias residuales a `../investment_os` (p. ej. `fast_wacc_loader.py`) y `sys.path.append` en `src/orchestration` y `src/orchestrator`.
-  - Módulos no alcanzables desde los entrypoints: `src/orchestration`, `src/orchestrator`, `src/synthesizer`, `src/business`, `src/growth_moat` (y revisar `src/llm`, que DEEP sí usará).
-- [ ] 0.11 **Auditoría de cierre**: FAST reproduce el resultado de la ejecución canónica H8 (2026-10-08) tras la limpieza; tests en verde; README actualizado.
+## Fase 0.5 — Cierre de FAST: rápido, actualizable y desacoplado  ← PRIORIDAD ACTUAL
+
+Objetivo: dejar FAST **cerrado**. Debe ejecutarse en pocos minutos, en cualquier fecha y con datos recientes de la SEC por defecto; las ejecuciones siguientes solo recalculan lo que ha cambiado; las estrategias viven enteras en la configuración; y los sectores son correctos. Prompt: `docs/project/prompts/fase0_5_cierre_fast.md`.
+
+Bloques (orientativos; la sesión decide el orden y el cómo):
+- [ ] Rendimiento: mejoras rápidas (perfilado de 2026-11-20 en el prompt); quitar los hashes sin función técnica.
+- [ ] Datos de entrada con productor para cualquier fecha: security master, distress y emisores extranjeros (hallazgos 24 y 30); verificar `fetch` y `screen --online` con red; quitar el respaldo de `tests/fixtures` (hallazgo 26).
+- [ ] Sector (SIC) correcto para todo el universo (hallazgo 18).
+- [ ] Estrategia desacoplada del código: pesos B1/B2 (hallazgo 27), umbrales de small (hallazgo 29) y cualquier otro parámetro económico escrito en Python.
+- [ ] Selección para DEEP configurable por el usuario; por defecto, score ≥ 80. Sustituye los textos de enrutado antiguos (hallazgo 22).
+- [ ] Almacén de hechos en Parquet, caché por empresa y ejecución incremental, con resultado idéntico al de una ejecución completa.
+- [ ] Por defecto, `run` descarga lo último de la SEC y actualiza de forma incremental; el modo offline con fecha de corte sirve para reproducir ejecuciones pasadas.
+- [ ] **Auditoría de cierre**; después, commit y push.
 
 ## Fase 1 — DEEP (valoración por escenarios)
 
-- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST, supuestos por escenario, DCF, DCF inverso, métrica de asimetría, salida.
+- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST, supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. La v1 puede usar el corte 2026-10-08 sin esperar a la Fase 0.5. Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
 - [ ] 1.2 Ingesta documental desde EDGAR (10-K, 10-Q, 8-K, Form 4) con troceo para modelos de contexto limitado.
 - [ ] 1.3 Pasada 1 del LLM: supuestos por escenario (bajista / normal / alcista), cada uno justificado con cita a la fuente.
-- [ ] 1.4 Motor en Python: DCF por escenario → valor por acción; DCF inverso (crecimiento implícito en el precio actual).
+- [ ] 1.4 Motor en Python: DCF por escenario → valor por acción; DCF inverso (crecimiento implícito en el precio actual). Partir del inventario de la valoración borrada (hallazgo 25 de la Fase 0, recuperable del tag `pre-cleanup`).
 - [ ] 1.5 Pasada 2 del LLM ("abogado del diablo"): ataca los supuestos del escenario normal; lo que no resiste baja al bajista.
 - [ ] 1.6 Salida comparable por empresa: valor por escenario, asimetría, `maximum_acceptable_price`, criterios de invalidación de la tesis.
 - [ ] 1.7 Ejecución de extremo a extremo con la estrategia mid/large growth sobre los supervivientes de FAST.
@@ -60,7 +58,7 @@ Objetivo: dejar FAST (filtro + motor de scoring) como un producto pequeño, legi
 
 ## Fase 4 — Estrategias
 
-- [ ] 4.1 La estrategia como objeto único que configura todas las etapas (filtro, scoring, DEEP, tamaño de posición, venta, alertas).
+- [ ] 4.1 La estrategia como objeto único que configura todas las etapas (filtro, scoring, DEEP, tamaño de posición, venta, alertas). Parte de la estrategia ya desacoplada en la Fase 0.5.
 - [ ] 4.2 Motor de scoring para *small asymmetry* (hoy solo tiene filtro).
 - [ ] 4.3 Asistente para que el usuario defina o ajuste una estrategia.
 - [ ] 4.4 **Auditoría de cierre**.
@@ -80,6 +78,9 @@ Objetivo: dejar FAST (filtro + motor de scoring) como un producto pequeño, legi
 - [ ] 6.2 Comparar supuestos de DEEP con los resultados reales publicados (calibración).
 
 ## Backlog (sin fecha)
+
+- Averiguar qué librería cambia las métricas de Stage 1 con versiones nuevas de pandas o edgartools (hallazgo 2).
+- Textos de salida con códigos internos antiguos (hallazgo 33).
 
 - Fiscalidad española básica (FIFO, regla de los dos meses).
 - Uso compartido con amigos: instalación sencilla, cada uno con sus propias claves gratuitas.
