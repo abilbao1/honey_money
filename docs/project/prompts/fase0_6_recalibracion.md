@@ -48,6 +48,13 @@ Que el Company Score aplique la metodología que el usuario aprueba, decidida **
    - si el score es más estable entre fechas de corte consecutivas, que es la razón de ser de la Opción C.
    Explica cada cambio con ejemplos concretos de empresas.
 4. **Lo aprobado queda aplicado y en la configuración,** como nueva versión de la política y de la estrategia. Lo descartado no deja rastro en el código ni en `config/`.
+5. **Pendientes de la Fase 0.5, ya decididos por el usuario.** Aplícalos sin volver a preguntar:
+   - **Emisores extranjeros:** los que presentan 20-F o 40-F (hoy ARM) no pasan a DEEP, y la salida lo dice explícitamente ("emisor extranjero, fuera de alcance") en lugar de depender de que su cobertura quede incompleta.
+   - **PER en vivo de Yahoo en small:** quita de la configuración su peso (0,07), que ya no tiene efecto. Comprueba que la ordenación de small no cambia.
+   - **Bolsa de Texas (TXSE):** inclúyela en `config/universe.json`. Si faltan precios de esos valores, el filtro no debe pararse.
+   - **Ficheros antiguos de `data/` que nadie usa:** bórralos (lista en «Pendiente o sin verificar» de `docs/audits/fase0_5.md`).
+
+   Ya están decididos y no forman parte de la recalibración: puedes hacerlos al principio, cada uno con su verificación y su commit.
 
 ## Criterios de éxito (los comprueba la auditoría de cierre)
 

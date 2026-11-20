@@ -24,7 +24,7 @@ Objetivo: que el score aplique la metodología que se diseñó y el usuario apru
 - [ ] Inventario de lo diseñado y no aplicado (Opción C, curvas de la decisión 1 de la auditoría 0.5, dimensión de crecimiento V2 de shadow.4, componentes descritos sin implementar).
 - [ ] Propuestas con comparación antes/después (scores, ranking, selección para DEEP, estabilidad entre fechas de corte); el usuario decide cada una.
 - [ ] Aplicar lo aprobado como política nueva (versión incrementada), todo en `config/`.
-- [ ] Los emisores extranjeros aparecen explícitamente como "fuera de alcance" en la selección para DEEP (decisión 2026-11-20), si no lo dejó hecho la 0.5.
+- [ ] Pendientes decididos al cerrar la 0.5: emisores extranjeros "fuera de alcance" explícito en la selección para DEEP; quitar el peso 0,07 del PER en vivo; incluir TXSE sin que falten precios paren el filtro; borrar los snapshots antiguos de `data/`.
 - [ ] **Auditoría de cierre**; después, push.
 
 ## Fase 0.7 — Base de datos local (propuesta)
