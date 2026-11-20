@@ -32,7 +32,7 @@ if FEDERALES_DIR not in sys.path:
     sys.path.insert(0, FEDERALES_DIR)
 
 from src.engine.contracts.fast_scoring import FastScoringPolicyV2
-from src.engine.loaders.fast_scoring_loader import FastScoringEntityInput
+from src.engine.contracts.fast_scoring import FastScoringEntityInput
 from src.engine.contracts.historical_consumption import HistoricalFinancialSeriesInput
 from src.engine.identity_gate import EntityIdentityGate
 from src.stage1.historical_exporter import HistoricalExporter
@@ -43,7 +43,6 @@ from src.engine.scoring.fast_applicability_gate import FastApplicabilityGate
 from src.engine.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
 from src.stage1.accounting_integrity_extractor import SecAccountingIntegrityExtractor
 from src.stage1.foreign_issuer_support import SUPPORTED_REPORTING_CURRENCIES
-from src.stage1.run_directory_manager import RunDirectoryManager
 
 
 class PreliminaryParquetToFastInputAdapter:
@@ -314,7 +313,6 @@ class PreliminaryParquetToFastInputAdapter:
         self.preliminary_output_hash = preliminary_output_hash
         self.forbid_raw_sec_access = forbid_raw_sec_access
         self.exporter = HistoricalExporter()
-        self._distress_provenance_cache: Dict[str, Dict[str, Any]] = {}
         self.provider = EdgarProvider()
         self.accounting_extractor = SecAccountingIntegrityExtractor() if not self.forbid_raw_sec_access else None
 
@@ -848,33 +846,8 @@ class PreliminaryParquetToFastInputAdapter:
         else:
             meta["distress_evidence_ledger_json"] = candidate_dict.get("distress_evidence_ledger_json")
 
-        cutoff_iso = str(self.data_cutoff)[:10] if getattr(self, "data_cutoff", None) else ""
-        cutoff_snap = (
-            os.path.join(FEDERALES_DIR, "data", "sec_edgar", f"distress_evidence_snapshot_{cutoff_iso}.json")
-            if cutoff_iso
-            else ""
-        )
-        if cutoff_snap and os.path.exists(cutoff_snap):
-            snap_path = cutoff_snap
-        else:
-            snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
-            if not os.path.exists(snap_path):
-                snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
-        if os.path.exists(snap_path):
-            if snap_path not in self._distress_provenance_cache:
-                self._distress_provenance_cache[snap_path] = (
-                    RunDirectoryManager.build_distress_snapshot_provenance(
-                        snap_path,
-                        data_cutoff=self.data_cutoff[:10],
-                        federales_dir=FEDERALES_DIR,
-                    )
-                )
-            prov = self._distress_provenance_cache[snap_path]
-            meta["distress_snapshot_sha256"] = prov.get("snapshot_raw_file_sha256")
-            meta["distress_snapshot_provenance"] = dict(prov)
-        else:
-            meta["distress_snapshot_sha256"] = candidate_dict.get("distress_snapshot_sha256")
-            meta["distress_snapshot_provenance"] = candidate_dict.get("distress_snapshot_provenance")
+        meta["distress_snapshot_sha256"] = candidate_dict.get("distress_snapshot_sha256")
+        meta["distress_snapshot_provenance"] = candidate_dict.get("distress_snapshot_provenance")
 
         if not gate_res.is_eligible_for_fast_standard:
             if gate_res.final_gate_status == "BLOCKED_INPUT_FAILED":

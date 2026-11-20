@@ -18,6 +18,8 @@ from enum import Enum
 from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.engine.contracts.historical_consumption import HistoricalFinancialSeriesInput
+
 
 class ScoringStatusEnum(str, Enum):
     FINAL = "FINAL"
@@ -595,3 +597,18 @@ class FastScoringAssessmentV2(BaseModel):
     def verify_content_hash(self) -> bool:
         return self.compute_canonical_content_hash() == self.artifact_content_hash
 
+
+class FastScoringEntityInput(BaseModel):
+    """Everything the FAST scoring engine reads for one company."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ticker: str
+    cik: str
+    legal_name: str
+    strategy_classification: str
+    financial_series: Optional[HistoricalFinancialSeriesInput] = None
+    fast_metric_pack: Optional[Dict[str, Any]] = None
+    accounting_integrity_evidence: Optional[Dict[str, Any]] = None
+    source_references: Dict[str, str] = Field(default_factory=dict)
+    source_hashes: Dict[str, str] = Field(default_factory=dict)

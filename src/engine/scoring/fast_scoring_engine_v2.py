@@ -33,7 +33,7 @@ from src.engine.contracts.fast_scoring import (
     ScoringStatusEnum,
     ConfidenceEnum,
 )
-from src.engine.loaders.fast_scoring_loader import FastScoringEntityInput
+from src.engine.contracts.fast_scoring import FastScoringEntityInput
 
 
 class FastScoringEngineV2:
