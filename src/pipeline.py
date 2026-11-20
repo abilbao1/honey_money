@@ -420,6 +420,7 @@ def score(
     from src.scoring.contracts.fast_scoring import FastScoringPolicyV2
     from src.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
     from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
+    from src.fetch.sec_universe import security_master_file
     from src.scoring.security_master import SecurityMaster
     from src.screening.fast_input_builder import FastInputBuilder
     from src.screening.offline import OfflineNetworkGuard
@@ -441,11 +442,9 @@ def score(
     is_self_contained = "is_self_contained_fast_input" in source_tbl.column_names
     companyfacts_zip = str(settings.SEC_DIR / "companyfacts.zip")
 
-    if os.path.exists(SecurityMaster._DEFAULT_SNAPSHOT_PATH):
-        try:
-            SecurityMaster.load_and_validate_snapshot(snapshot_path=SecurityMaster._DEFAULT_SNAPSHOT_PATH)
-        except Exception as e:
-            logger.warning(f"Could not load default SecurityMaster snapshot: {e}")
+    master_file = security_master_file(data_cutoff)
+    SecurityMaster.load(str(master_file))
+    logger.info(f"Security master: {master_file}")
 
     fast_input_file = run_path / "fast_input.parquet"
     work_dir = run_path / ".work"

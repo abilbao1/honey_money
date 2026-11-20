@@ -47,14 +47,9 @@ from src.scoring.contracts.distress_evidence import (
 @pytest.fixture(autouse=True)
 def _setup_security_master():
     """Ensures SecurityMaster uses canonical production snapshot."""
-    prev_env = os.environ.get("SECURITY_MASTER_ENV")
-    os.environ["SECURITY_MASTER_ENV"] = "PRODUCTION"
-    SecurityMaster.load_and_validate_snapshot(require_production=True)
+    from tests.conftest import REAL_SECURITY_MASTER
+    SecurityMaster.load(str(REAL_SECURITY_MASTER))
     yield
-    if prev_env is not None:
-        os.environ["SECURITY_MASTER_ENV"] = prev_env
-    else:
-        os.environ.pop("SECURITY_MASTER_ENV", None)
 
 
 # =============================================================================

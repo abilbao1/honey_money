@@ -1,6 +1,4 @@
-import os
 import json
-import hashlib
 from enum import Enum
 from typing import Any, Optional, Dict, List
 from pydantic import BaseModel, ConfigDict
@@ -56,145 +54,40 @@ class FilingObservationLineageResult(BaseModel):
         yield self.diagnostic_message
 
 class SecurityMaster:
-    """
-    Canonical Security Master for federales.
-    Dynamically loads and cryptographically verifies the SEC official Security Master snapshot.
-    Does not depend on a closed hardcoded list of tickers.
-    Prevents directory path or self-declared contract attributes from spoofing entities.
+    """Ticker <-> CIK <-> legal name of SEC-listed securities, loaded from a dated file.
+
+    The file is data/security_master/security_master_<date>.json, written by
+    `federales fetch universe`; `score` loads the latest one dated on or before the cutoff.
     """
 
-    _BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    _DEFAULT_SNAPSHOT_PATH = os.path.join(
-        _BASE_DIR,
-        "data", "security_master", "sec_security_master_snapshot_v1.json"
-    )
-    _FIXTURE_PATH = os.path.join(
-        _BASE_DIR,
-        "tests", "fixtures", "security_master", "security_master_fixture.json"
-    )
-
-    _snapshot_path: str = _DEFAULT_SNAPSHOT_PATH
     _entities_by_ticker: Dict[str, CanonicalSecurityIdentity] = {}
     _entities_by_cik: Dict[str, CanonicalSecurityIdentity] = {}
     _securities_by_cik: Dict[str, List[CanonicalSecurityIdentity]] = {}
-    version: str = "1.0.0"
-    snapshot_id: str = "sec_security_master_20260904_v1"
-    data_cutoff: str = "2026-09-04T00:00:00Z"
-    snapshot_hash: str = ""
-    entities_count: int = 0
+    source_date: str = ""
+    path: str = ""
     _loaded: bool = False
 
-    loaded_environment: str = ""
-    is_test_fixture: bool = False
-
     @classmethod
-    def set_snapshot_path(cls, path: str) -> None:
-        cls._snapshot_path = path
-        cls._loaded = False
-        cls.load_and_validate_snapshot()
-
-    @classmethod
-    def load_and_validate_snapshot(
-        cls,
-        snapshot_path: Optional[str] = None,
-        require_production: bool = False,
-        use_test_fixture: bool = False,
-    ) -> None:
-        # Precedence:
-        # 1. require_production=True strictly forbids test fixture
-        if require_production:
-            if use_test_fixture:
-                raise ValueError("ERR_SECURITY_MASTER_FIXTURE_REJECTED: Test fixture cannot be used when require_production=True.")
-            if snapshot_path:
-                if os.path.abspath(snapshot_path) == os.path.abspath(cls._FIXTURE_PATH):
-                    raise ValueError("ERR_SECURITY_MASTER_FIXTURE_REJECTED: Test fixture path rejected when require_production=True.")
-                path = snapshot_path
-            else:
-                path = cls._DEFAULT_SNAPSHOT_PATH
-        else:
-            # 2. Explicit snapshot_path has highest non-production precedence
-            if snapshot_path:
-                path = snapshot_path
-            elif use_test_fixture:
-                path = cls._FIXTURE_PATH
-            elif os.environ.get("SECURITY_MASTER_ENV") == "TEST":
-                path = cls._FIXTURE_PATH
-            elif os.path.exists(cls._snapshot_path) and cls._snapshot_path != cls._DEFAULT_SNAPSHOT_PATH:
-                path = cls._snapshot_path
-            else:
-                # pytest presence alone does NOT trigger fixture
-                path = cls._DEFAULT_SNAPSHOT_PATH
-
-        if not os.path.exists(path):
-            raise FileNotFoundError(
-                f"ERR_SECURITY_MASTER_NOT_PROVIDED: Canonical Security Master snapshot not found at: {path}. "
-                "For production runs, install the verified snapshot with scripts/install_security_master.py."
-            )
-
+    def load(cls, path: str) -> None:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-
-        expected_hash = data.get("snapshot_hash")
-        if not expected_hash:
-            raise ValueError("ERR_SECURITY_MASTER_HASH_MISMATCH: Security Master snapshot corrupted: missing snapshot_hash.")
-
-        # Cryptographic verification of snapshot content integrity
-        data_copy = dict(data)
-        data_copy["snapshot_hash"] = None
-        canonical_bytes = json.dumps(data_copy, sort_keys=True, indent=2).encode("utf-8")
-        calculated_hash = hashlib.sha256(canonical_bytes).hexdigest()
-
-        if calculated_hash != expected_hash:
-            raise ValueError(
-                f"ERR_SECURITY_MASTER_HASH_MISMATCH: Snapshot hash mismatch! "
-                f"Calculated: {calculated_hash}, Expected: {expected_hash}. Snapshot has been tampered with."
-            )
-
-        cls.version = data.get("version", "")
-        if cls.version != "1.0.0":
-            raise ValueError(
-                f"ERR_SECURITY_MASTER_VERSION_MISMATCH: Incompatible Security Master version '{cls.version}', expected '1.0.0'."
-            )
-        cls.snapshot_id = data.get("snapshot_id", "")
-        cls.data_cutoff = data.get("data_cutoff", "")
-        cls.snapshot_hash = expected_hash
-        cls.entities_count = data.get("entities_count", 0)
-
-        is_fixture = (
-            os.path.abspath(path) == os.path.abspath(cls._FIXTURE_PATH)
-            or cls.snapshot_id.startswith("sec_security_master_fixture")
-            or cls.entities_count < 1000
-        )
-        if require_production and is_fixture:
-            raise ValueError(
-                "ERR_SECURITY_MASTER_FIXTURE_REJECTED: Test fixture cannot be used when require_production=True."
-            )
-
-        if is_fixture:
-            cls.loaded_environment = "TEST"
-            cls.is_test_fixture = True
-        else:
-            cls.loaded_environment = "PRODUCTION"
-            cls.is_test_fixture = False
-
+        cls.source_date = data.get("date", "")
+        cls.path = str(path)
         cls._entities_by_ticker.clear()
         cls._entities_by_cik.clear()
         cls._securities_by_cik.clear()
-
-        raw_entities = data.get("entities", {})
-        for t, info in raw_entities.items():
+        for t, info in data["securities"].items():
             norm_ticker = t.strip().upper()
             norm_cik = str(info.get("cik", "")).strip().zfill(10)
-            name = info.get("legal_name", "")
             identity = CanonicalSecurityIdentity(
                 canonical_ticker=norm_ticker,
                 canonical_cik=norm_cik,
-                canonical_entity_name=name,
+                canonical_entity_name=info.get("legal_name", ""),
             )
             cls._entities_by_ticker[norm_ticker] = identity
             cls._securities_by_cik.setdefault(norm_cik, []).append(identity)
 
-        # Level 2 Canonical Resolution: Resolve primary common equity rather than naive overwrite
+        # Canonical security per CIK: the primary common equity, not the last one read.
         for norm_cik, sec_list in cls._securities_by_cik.items():
             resolved = cls._resolve_canonical_security_for_cik(sec_list)
             if resolved:
@@ -261,7 +154,7 @@ class SecurityMaster:
     @classmethod
     def _ensure_loaded(cls) -> None:
         if not cls._loaded:
-            cls.load_and_validate_snapshot()
+            raise RuntimeError("SecurityMaster is not loaded: call SecurityMaster.load(path) first.")
 
     @classmethod
     def lookup_by_ticker(cls, ticker: str) -> Optional[CanonicalSecurityIdentity]:

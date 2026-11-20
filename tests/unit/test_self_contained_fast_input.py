@@ -38,14 +38,9 @@ from src.scoring.security_master import SecurityMaster
 @pytest.fixture(autouse=True)
 def _setup_production_security_master():
     """Ensures SecurityMaster uses canonical production snapshot for evaluating 50 candidates."""
-    prev_env = os.environ.get("SECURITY_MASTER_ENV")
-    os.environ["SECURITY_MASTER_ENV"] = "PRODUCTION"
-    SecurityMaster.load_and_validate_snapshot(require_production=True)
+    from tests.conftest import REAL_SECURITY_MASTER
+    SecurityMaster.load(str(REAL_SECURITY_MASTER))
     yield
-    if prev_env is not None:
-        os.environ["SECURITY_MASTER_ENV"] = prev_env
-    else:
-        os.environ.pop("SECURITY_MASTER_ENV", None)
 
 
 @pytest.mark.local_data

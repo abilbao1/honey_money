@@ -4,15 +4,13 @@ from pathlib import Path
 
 import pytest
 
-# Tests use the security master fixture in tests/fixtures unless told otherwise.
-os.environ.setdefault("SECURITY_MASTER_ENV", "TEST")
 # Per-company caches go to a temporary folder, never into data/.
 os.environ.setdefault("FEDERALES_CACHE_DIR", tempfile.mkdtemp(prefix="federales_cache_"))
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 LOCAL_SNAPSHOTS = [
     DATA_DIR / "sec_edgar" / "companyfacts.zip",
-    DATA_DIR / "security_master" / "sec_security_master_snapshot_v1.json",
+    DATA_DIR / "security_master" / "security_master_2026-09-04.json",
 ]
 
 
@@ -29,3 +27,16 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "local_data" in item.keywords:
             item.add_marker(skip)
+
+
+SECURITY_MASTER_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "security_master" / "security_master_fixture.json"
+REAL_SECURITY_MASTER = DATA_DIR / "security_master" / "security_master_2026-09-04.json"
+
+
+@pytest.fixture(autouse=True)
+def _security_master_fixture():
+    """Every test starts with the small security master fixture loaded."""
+    from src.scoring.security_master import SecurityMaster
+
+    SecurityMaster.load(str(SECURITY_MASTER_FIXTURE))
+    yield
