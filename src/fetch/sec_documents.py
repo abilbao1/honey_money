@@ -398,14 +398,12 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
             "sec_entity_name": fallback_name,
             "submissions_available": False,
             "issuer_reporting_profile": "UNAVAILABLE",
-            "submissions_sha256": None,
             "current_reports_8k": [],
             "late_filing_notifications": [],
             "periodic_filings_inspected": [],
             "foreign_6k_count": 0,
         }
 
-    sub_sha256 = hashlib.sha256(sub_bytes).hexdigest()
     sub = json.loads(sub_bytes.decode("utf-8", errors="replace"))
     sec_name = str(sub.get("name") or fallback_name or "").strip()
     tickers = sub.get("tickers") or []
@@ -535,7 +533,6 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
         "sic": sic,
         "submissions_available": True,
         "issuer_reporting_profile": issuer_profile,
-        "submissions_sha256": sub_sha256,
         "earliest_recent_filing_date": min(f_dates) if f_dates else None,
         "latest_recent_filing_date": max(f_dates) if f_dates else None,
         "foreign_6k_count": foreign_6k_count,

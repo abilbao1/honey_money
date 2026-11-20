@@ -1,5 +1,3 @@
-import json
-import hashlib
 from typing import List, Dict, Optional, Any
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
@@ -299,7 +297,6 @@ class HistoricalLineageInput(BaseModel):
     upstream_run_id: str
     contract_version: str = "1.0.0"
     source_dataset_name: str = "companyfacts.zip"
-    source_dataset_hash: str
     extractor_version: str = "1.0.0"
     metrics_engine_version: str = "1.0.0"
     data_cutoff: str
@@ -317,10 +314,6 @@ class HistoricalCoverageSummaryInput(BaseModel):
     requested_roic_years: Optional[int] = 5
     available_fiscal_years: List[int] = Field(default_factory=list)
     missing_mandatory_fields_by_year: Dict[str, List[str]] = Field(default_factory=dict)
-    balance_series_hash: Optional[str] = None
-    tax_series_hash: Optional[str] = None
-    operating_income_series_hash: Optional[str] = None
-    roic_input_series_hash: Optional[str] = None
 
 class HistoricalFinancialSeriesInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -329,22 +322,5 @@ class HistoricalFinancialSeriesInput(BaseModel):
     lineage: HistoricalLineageInput
     coverage: HistoricalCoverageSummaryInput
     annual_periods: List[HistoricalYearInput] = Field(default_factory=list)
-    artifact_content_hash: Optional[str] = None
-
-    def compute_canonical_content_hash(self) -> str:
-        dump = self.model_dump(
-            mode="json",
-            exclude={
-                "annual_periods": {
-                    "__all__": {
-                        "metrics": {"__all__": {"availability_status": True}},
-                        "derived_metrics": {"__all__": {"availability_status": True}},
-                    }
-                }
-            },
-        )
-        dump["artifact_content_hash"] = None
-        canonical_bytes = json.dumps(dump, sort_keys=True, indent=2).encode("utf-8")
-        return hashlib.sha256(canonical_bytes).hexdigest()
 
 

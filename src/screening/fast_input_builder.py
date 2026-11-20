@@ -8,7 +8,6 @@ FAST scoring execution.
 
 import os
 import json
-import hashlib
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 
@@ -22,13 +21,10 @@ from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInpu
 
 logger = logging.getLogger(__name__)
 
-# The 23 additional self-contained FAST input columns (including 5 H4 distress columns)
+# Self-contained FAST input columns added to the enriched candidate schema
 FAST_INPUT_ADDITIONAL_COLUMNS: List[Tuple[str, pa.DataType]] = [
     ("is_self_contained_fast_input", pa.bool_()),
     ("legal_entity_name", pa.string()),
-    ("strategy_hash", pa.string()),
-    ("universe_hash", pa.string()),
-    ("preliminary_output_hash", pa.string()),
     ("financial_series_json", pa.string()),
     ("fast_metric_pack_json", pa.string()),
     ("series_continuity_status", pa.string()),
@@ -40,13 +36,10 @@ FAST_INPUT_ADDITIONAL_COLUMNS: List[Tuple[str, pa.DataType]] = [
     ("precomputed_final_gate_status", pa.string()),
     ("precomputed_blocking_reason", pa.string()),
     ("precomputed_meta_json", pa.string()),
-    ("input_bundle_hash", pa.string()),
     ("distress_evidence_coverage", pa.string()),
     ("distress_gate_result", pa.string()),
     ("distress_lifecycle_status", pa.string()),
     ("distress_evidence_ledger_json", pa.string()),
-    ("distress_snapshot_sha256", pa.string()),
-    ("fast_input_row_sha256", pa.string()),
 ]
 
 # Explicit pyarrow schema combining ENRICHED_CANDIDATE_SCHEMA + FAST_INPUT_ADDITIONAL_COLUMNS
@@ -62,45 +55,11 @@ for _field in FAST_INPUT_PARQUET_SCHEMA:
         raise ValueError(f"Prohibited pa.null() column detected in FAST_INPUT_PARQUET_SCHEMA: {_field.name}")
 
 
-def compute_fast_input_row_sha256(row_dict: Dict[str, Any]) -> str:
-    """Computes deterministic SHA-256 hash for a self-contained fast_input row."""
-    hash_fields = {
-        "cik": str(row_dict.get("cik", "")).strip().zfill(10),
-        "ticker": str(row_dict.get("ticker", "")).strip().upper(),
-        "data_cutoff": str(row_dict.get("data_cutoff", "")),
-        "strategy_hash": str(row_dict.get("strategy_hash", "")),
-        "universe_hash": str(row_dict.get("universe_hash", "")),
-        "preliminary_output_hash": str(row_dict.get("preliminary_output_hash", "")),
-        "precomputed_result_status": str(row_dict.get("precomputed_result_status", "")),
-        "precomputed_population_bucket": str(row_dict.get("precomputed_population_bucket", "")),
-        "precomputed_final_gate_status": str(row_dict.get("precomputed_final_gate_status", "")),
-        "precomputed_blocking_reason": str(row_dict.get("precomputed_blocking_reason", "")),
-        "input_bundle_hash": str(row_dict.get("input_bundle_hash", "")),
-        "financial_series_json": row_dict.get("financial_series_json") or "",
-        "fast_metric_pack_json": row_dict.get("fast_metric_pack_json") or "",
-        "series_continuity_status": str(row_dict.get("series_continuity_status", "")),
-        "series_verification_json": row_dict.get("series_verification_json") or "",
-        "working_capital_analysis_json": row_dict.get("working_capital_analysis_json") or "",
-        "source_accessions_json": row_dict.get("source_accessions_json") or "",
-        "distress_evidence_coverage": str(row_dict.get("distress_evidence_coverage") or ""),
-        "distress_gate_result": str(row_dict.get("distress_gate_result") or ""),
-        "distress_lifecycle_status": str(row_dict.get("distress_lifecycle_status") or ""),
-        "distress_evidence_ledger_json": str(row_dict.get("distress_evidence_ledger_json") or ""),
-        "distress_snapshot_sha256": str(row_dict.get("distress_snapshot_sha256") or ""),
-    }
-    payload_str = json.dumps(hash_fields, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(payload_str.encode("utf-8")).hexdigest()
-
-
 class FastInputBuilder:
     """Builder for self-contained fast_input.parquet."""
 
     BUILDER_VERSION = "1.0.0"
     SCHEMA = FAST_INPUT_PARQUET_SCHEMA
-
-    @classmethod
-    def compute_row_sha256(cls, row_dict: Dict[str, Any]) -> str:
-        return compute_fast_input_row_sha256(row_dict)
 
     @classmethod
     def build_fast_input_parquet(
@@ -109,22 +68,16 @@ class FastInputBuilder:
         output_parquet_path: str,
         data_cutoff: str,
         companyfacts_zip_path: Optional[str] = None,
-        strategy_hash: str = "UNKNOWN_STRATEGY_HASH",
-        universe_hash: str = "UNKNOWN_UNIVERSE_HASH",
-        preliminary_output_hash: str = "UNKNOWN_PRELIM_HASH",
         staging_dir: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Builds a self-contained fast_input.parquet from an enriched Stage 1 Parquet.
 
         Iterates over the rows of source_parquet_path, uses PreliminaryParquetToFastInputAdapter
         to adapt candidates, serializes financial series, metric packs, and metadata into rows,
-        computes deterministic fast_input_row_sha256, and writes output_parquet_path.
+        and writes output_parquet_path.
         """
         if not os.path.exists(source_parquet_path):
             raise FileNotFoundError(f"Source parquet not found: {source_parquet_path}")
-
-        with open(source_parquet_path, "rb") as f:
-            source_parquet_sha256 = hashlib.sha256(f.read()).hexdigest()
 
         source_table = pq.read_table(source_parquet_path)
         source_df = source_table.to_pandas()
@@ -133,9 +86,6 @@ class FastInputBuilder:
             data_cutoff=data_cutoff,
             companyfacts_zip_path=companyfacts_zip_path,
             staging_dir=staging_dir,
-            strategy_hash=strategy_hash,
-            universe_hash=universe_hash,
-            preliminary_output_hash=preliminary_output_hash,
             forbid_raw_sec_access=False,
         )
 
@@ -156,7 +106,6 @@ class FastInputBuilder:
                 )
                 financial_series_json = json.dumps(fin_dump, sort_keys=True, separators=(",", ":"))
                 fast_metric_pack_json = json.dumps(ent_in.fast_metric_pack, sort_keys=True, separators=(",", ":"))
-                input_bundle_hash = ent_in.source_hashes.get("input_bundle_hash") or meta.get("input_bundle_hash")
                 series_continuity_status = meta.get("series_continuity_status")
                 series_verification_json = (
                     json.dumps(meta.get("series_verification"), sort_keys=True, separators=(",", ":"))
@@ -181,7 +130,6 @@ class FastInputBuilder:
                 blocked_rows_count += 1
                 financial_series_json = None
                 fast_metric_pack_json = None
-                input_bundle_hash = meta.get("input_bundle_hash")
                 series_continuity_status = meta.get("series_continuity_status")
                 series_verification_json = (
                     json.dumps(meta.get("series_verification"), sort_keys=True, separators=(",", ":"))
@@ -219,12 +167,6 @@ class FastInputBuilder:
                     row_dict[fname] = meta.get("legal_entity_name") or str(
                         row.get("company_name", row.get("ticker", ""))
                     )
-                elif fname == "strategy_hash":
-                    row_dict[fname] = strategy_hash
-                elif fname == "universe_hash":
-                    row_dict[fname] = universe_hash
-                elif fname == "preliminary_output_hash":
-                    row_dict[fname] = preliminary_output_hash
                 elif fname == "financial_series_json":
                     row_dict[fname] = financial_series_json
                 elif fname == "fast_metric_pack_json":
@@ -247,8 +189,6 @@ class FastInputBuilder:
                     row_dict[fname] = precomputed_blocking_reason
                 elif fname == "precomputed_meta_json":
                     row_dict[fname] = precomputed_meta_json
-                elif fname == "input_bundle_hash":
-                    row_dict[fname] = input_bundle_hash
                 elif fname == "distress_evidence_coverage":
                     row_dict[fname] = meta.get("distress_evidence_coverage")
                 elif fname == "distress_gate_result":
@@ -257,10 +197,6 @@ class FastInputBuilder:
                     row_dict[fname] = meta.get("distress_lifecycle_status")
                 elif fname == "distress_evidence_ledger_json":
                     row_dict[fname] = meta.get("distress_evidence_ledger_json")
-                elif fname == "distress_snapshot_sha256":
-                    row_dict[fname] = meta.get("distress_snapshot_sha256")
-                elif fname == "fast_input_row_sha256":
-                    continue  # calculated after all other fields
                 # 2. Stage 1 base columns
                 elif pa.types.is_float64(ftype):
                     val = row.get(fname)
@@ -334,8 +270,6 @@ class FastInputBuilder:
                 else:
                     row_dict[fname] = None
 
-            # 3. Compute row SHA256 and store
-            row_dict["fast_input_row_sha256"] = cls.compute_row_sha256(row_dict)
             output_rows.append(row_dict)
 
         # Build PyArrow Table
@@ -353,18 +287,10 @@ class FastInputBuilder:
 
         pq.write_table(out_table, output_parquet_path, compression="SNAPPY")
 
-        with open(output_parquet_path, "rb") as f:
-            fast_input_parquet_sha256 = hashlib.sha256(f.read()).hexdigest()
-
         return {
             "source_parquet_path": os.path.abspath(source_parquet_path),
-            "source_parquet_sha256": source_parquet_sha256,
             "output_parquet_path": os.path.abspath(output_parquet_path),
-            "fast_input_parquet_sha256": fast_input_parquet_sha256,
             "data_cutoff": data_cutoff,
-            "strategy_hash": strategy_hash,
-            "universe_hash": universe_hash,
-            "preliminary_output_hash": preliminary_output_hash,
             "rows_count": rows_count,
             "eligible_rows_count": eligible_rows_count,
             "blocked_rows_count": blocked_rows_count,

@@ -944,7 +944,6 @@ class SecDistressEvidenceExtractor:
             missing_mandatory_sources=missing,
             generated_at_utc=datetime.now(timezone.utc).isoformat(),
         )
-        ledger.ledger_sha256 = ledger.compute_sha256()
         return ledger
 
     @staticmethod

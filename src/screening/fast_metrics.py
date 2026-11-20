@@ -19,9 +19,7 @@ Invariants:
 - Canonical content hash (SHA-256) ensures immutability.
 """
 
-import json
 import math
-import hashlib
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, ConfigDict, Field
@@ -38,7 +36,6 @@ class FastMetricItem(BaseModel):
     inputs: Dict[str, Any] = Field(default_factory=dict)
     source_observation_ids: List[str] = Field(default_factory=list)
     source_reference: Optional[str] = None
-    source_hash: Optional[str] = None
     availability_status: str  # AVAILABLE, INSUFFICIENT_DATA, DIVISION_BY_ZERO, NEGATIVE_BASE, NOT_APPLICABLE
     confidence: str  # HIGH, MEDIUM, LOW, INSUFFICIENT
     limitations: List[str] = Field(default_factory=list)
@@ -55,16 +52,6 @@ class FastMetricPackV1(BaseModel):
     data_cutoff: str
     status: str = "COMPLETED"  # COMPLETED, PARTIAL, FAILED
     metrics: Dict[str, FastMetricItem]
-    artifact_content_hash: Optional[str] = None
-
-    def compute_canonical_hash(self) -> str:
-        data = self.model_dump(exclude={"artifact_content_hash", "generated_at"})
-        canonical_json = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-        return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
-
-    def finalize(self) -> "FastMetricPackV1":
-        self.artifact_content_hash = self.compute_canonical_hash()
-        return self
 
 
 def calculate_elapsed_years(d0_str: str, dn_str: str) -> float:
@@ -1975,4 +1962,4 @@ def calculate_fast_metrics(
         status="COMPLETED",
         metrics=metrics,
     )
-    return pack.finalize()
+    return pack

@@ -116,16 +116,12 @@ def test_distress_evidence_signal_and_ledger_contracts():
         signals=[sig],
         inspected_sources=["XBRL_COMPANYFACTS"],
     )
-    h1 = ledger.compute_sha256()
-    assert len(h1) == 64
-    ledger.ledger_sha256 = h1
-
     # Roundtrip to JSON
     json_str = ledger.to_json()
     loaded = DistressEvidenceLedger.from_json(json_str)
     assert loaded.cik == "0001058623"
     assert loaded.ticker == "CMLSQ"
-    assert loaded.ledger_sha256 == h1
+    assert loaded.to_dict() == ledger.to_dict()
     assert len(loaded.signals) == 1
     assert loaded.signals[0].rule_triggered == RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11
 

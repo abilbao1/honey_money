@@ -18,8 +18,6 @@ Core Enhancements in Iteration 3:
 9. Disjoint, non-overlapping quantitative input provenance reporting.
 """
 
-import json
-import hashlib
 from typing import Dict, Any, Optional
 import numpy as np
 
@@ -366,8 +364,6 @@ class FastScoringEngineV2:
             comp_reason = "CERTIFIED_DEBT_FREE" if is_debt_free else "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
             ev_status = "CERTIFIED_ZERO_DEBT_BALANCE_SHEET" if is_debt_free else "INTEREST_INCOME_EXCEEDS_INTEREST_EXPENSE"
             debt_rec = "VERIFIED_TOTAL_DEBT_ZERO" if is_debt_free else "LEVERED_NET_INTEREST_RECEIVER"
-            ev_bytes = json.dumps({"ticker": ticker, "ic_status": ic_status, "nd_ebitda": nd_ebitda}, sort_keys=True).encode("utf-8")
-            ev_hash = hashlib.sha256(ev_bytes).hexdigest()
 
             d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
                 component_id="leverage_and_interest_capacity",
@@ -387,7 +383,6 @@ class FastScoringEngineV2:
                 scoring_eligibility=False,
                 component_status_reason=comp_reason,
                 evidence_status=ev_status,
-                evidence_ledger_hash=ev_hash,
                 debt_reconciliation_status=debt_rec,
                 interest_semantics_status=ic_status,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
@@ -395,7 +390,6 @@ class FastScoringEngineV2:
                 lineage={
                     "component_status_reason": comp_reason,
                     "evidence_status": ev_status,
-                    "evidence_ledger_hash": ev_hash,
                     "debt_reconciliation_status": debt_rec,
                     "interest_semantics_status": ic_status,
                 },
@@ -1161,7 +1155,6 @@ class FastScoringEngineV2:
                 "latest_annual_filed_at": latest_ann.get("filed_at"),
                 "audit_opinion": latest_ann.get("opinion_type"),
                 "icfr_status": latest_ann.get("icfr_status"),
-                "evidence_sha256": acct_ev.get("evidence_sha256"),
             }
 
             d4_metrics["accounting_and_disclosure_integrity"] = FastScoringMetricV2(
@@ -1705,7 +1698,6 @@ class FastScoringEngineV2:
                 "100% of scoring inputs are quantitative primary filing facts or deterministic transformations.",
                 "Some inputs depend on provisional methodological assumptions.",
             ],
-            artifact_content_hash=None,
         )
 
 

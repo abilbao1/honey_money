@@ -27,7 +27,6 @@ if FEDERALES_DIR not in sys.path:
 from src.screening.fast_input_builder import (
     FastInputBuilder,
     FAST_INPUT_PARQUET_SCHEMA,
-    compute_fast_input_row_sha256,
 )
 from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
 from src.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
@@ -46,7 +45,7 @@ def _setup_production_security_master():
 @pytest.mark.local_data
 def test_fast_input_parquet_schema_zero_null_columns():
     """Test 1: FAST_INPUT_PARQUET_SCHEMA has 0 pa.null() columns and matches contract."""
-    assert len(FAST_INPUT_PARQUET_SCHEMA) == 90
+    assert len(FAST_INPUT_PARQUET_SCHEMA) == 84
     null_cols = [f.name for f in FAST_INPUT_PARQUET_SCHEMA if pa.types.is_null(f.type)]
     assert null_cols == [], f"Prohibited pa.null() columns found: {null_cols}"
 
@@ -68,15 +67,12 @@ def test_fast_input_parquet_schema_zero_null_columns():
     assert field_map["precomputed_result_status"] == pa.string()
     assert field_map["precomputed_population_bucket"] == pa.string()
     assert field_map["precomputed_final_gate_status"] == pa.string()
-    assert field_map["input_bundle_hash"] == pa.string()
-    assert field_map["fast_input_row_sha256"] == pa.string()
 
     # Verify H4 distress columns
     assert field_map["distress_evidence_coverage"] == pa.string()
     assert field_map["distress_gate_result"] == pa.string()
     assert field_map["distress_lifecycle_status"] == pa.string()
     assert field_map["distress_evidence_ledger_json"] == pa.string()
-    assert field_map["distress_snapshot_sha256"] == pa.string()
 
 
 

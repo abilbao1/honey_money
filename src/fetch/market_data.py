@@ -8,7 +8,6 @@ Needs network access.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import math
@@ -50,22 +49,9 @@ PARQUET_SCHEMA = pa.schema(
         ("provider", pa.string()),
         ("source", pa.string()),
         ("source_identifier", pa.string()),
-        ("source_hash", pa.string()),
         ("point_in_time_verified", pa.bool_()),
     ]
 )
-
-
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _derive_share_class(symbol: str) -> str:
@@ -326,8 +312,7 @@ def run(cutoff: str) -> Path:
     with open(universe_path, "r", encoding="utf-8") as f:
         universe_payload = json.load(f)
     issuers = universe_payload["canonical_issuers"]
-    universe_sha256 = _sha256_file(universe_path)
-    logger.info(f"Loaded {len(issuers)} canonical issuers from {universe_path.name} (sha256={universe_sha256})")
+    logger.info(f"Loaded {len(issuers)} canonical issuers from {universe_path.name}")
 
     retrieved_at = datetime.now(timezone.utc).isoformat()
 
@@ -468,7 +453,6 @@ def run(cutoff: str) -> Path:
         ]
 
         for field_id, val, fstatus, curr, eff_at, prov, src, pit_ok in field_specs:
-            src_hash = _sha256_text(f"{cik_norm}|{sym}|{DATA_CUTOFF}|{field_id}|{val}|{eff_at}|{term_status}")
             rows.append(
                 {
                     "cik": cik_norm,
@@ -486,7 +470,6 @@ def run(cutoff: str) -> Path:
                     "provider": prov,
                     "source": src,
                     "source_identifier": f"{sym}|{cik_norm}",
-                    "source_hash": src_hash,
                     "point_in_time_verified": bool(pit_ok),
                 }
             )

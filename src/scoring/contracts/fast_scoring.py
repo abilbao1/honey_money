@@ -11,8 +11,6 @@ Defines typed models, enums, policies, manifests, and validation containers for:
 - Invariants: sum(weights) == 1.0, 0 <= score <= 100, zero ticker logic.
 """
 
-import hashlib
-import json
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -88,7 +86,6 @@ class FastScoringMetricV2(BaseModel):
     applicability_status: Optional[str] = None
     component_status_reason: Optional[str] = None
     evidence_status: Optional[str] = None
-    evidence_ledger_hash: Optional[str] = None
     debt_reconciliation_status: Optional[str] = None
     interest_semantics_status: Optional[str] = None
     redistributed_weight: Optional[float] = None
@@ -200,16 +197,6 @@ class FastCompanyScoreV2(BaseModel):
     warnings: List[str] = Field(default_factory=list)
     limitations: List[str] = Field(default_factory=list)
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    artifact_content_hash: Optional[str] = None
-
-    def compute_canonical_hash(self) -> str:
-        data = self.model_dump(mode="json")
-        data["artifact_content_hash"] = None
-        canonical_bytes = json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(canonical_bytes).hexdigest()
-
-    def verify_content_hash(self) -> bool:
-        return self.compute_canonical_hash() == self.artifact_content_hash
 
 
 class FastScoringPolicyV2(BaseModel):
@@ -245,4 +232,3 @@ class FastScoringEntityInput(BaseModel):
     fast_metric_pack: Optional[Dict[str, Any]] = None
     accounting_integrity_evidence: Optional[Dict[str, Any]] = None
     source_references: Dict[str, str] = Field(default_factory=dict)
-    source_hashes: Dict[str, str] = Field(default_factory=dict)

@@ -80,7 +80,6 @@ def test_fast_metric_pack_null_preservation_and_cv():
 
     # Invariants
     assert pack.ticker == "TEST"
-    assert pack.artifact_content_hash is not None
     assert pack.metrics["revenue_cagr"].value is not None
     assert pack.metrics["gross_profit_cagr"].value is not None
     assert pack.metrics["revenue_per_diluted_share_cagr"].value is not None
@@ -102,7 +101,7 @@ def test_fast_metric_pack_null_preservation_and_cv():
         "UNRELIABLE_ZERO_DENOMINATOR",
     )
 
-    # Determinism: same input produces identical hash
+    # Determinism: same input produces identical metrics
     pack2 = calculate_fast_metrics(
         ticker="TEST",
         cik="0001234567",
@@ -111,4 +110,4 @@ def test_fast_metric_pack_null_preservation_and_cv():
         market_data=market_data,
         capital_structure={"net_debt": 100.0},
     )
-    assert pack.artifact_content_hash == pack2.artifact_content_hash
+    assert pack.model_dump(exclude={"generated_at"}) == pack2.model_dump(exclude={"generated_at"})

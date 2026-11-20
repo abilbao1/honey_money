@@ -15,8 +15,6 @@ Fulfills
 """
 
 import os
-import json
-import hashlib
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 
@@ -48,13 +46,6 @@ class SecAccountingIntegrityExtractor:
         if self._snapshot_path:
             return read_json_snapshot(self._snapshot_path) if os.path.exists(self._snapshot_path) else None
         return load_documentary_snapshot(data_cutoff) if data_cutoff else None
-
-    @staticmethod
-    def _compute_evidence_sha256(payload: Dict[str, Any]) -> str:
-        """Computes deterministic canonical SHA-256 for evidence payload."""
-        copy_dict = {k: v for k, v in payload.items() if k != "evidence_sha256"}
-        encoded = json.dumps(copy_dict, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        return hashlib.sha256(encoded).hexdigest()
 
     def extract_accounting_integrity_evidence(
         self,
@@ -104,7 +95,6 @@ class SecAccountingIntegrityExtractor:
                 "late_penalty": None,
                 "evidence_score": None,
             }
-            payload["evidence_sha256"] = self._compute_evidence_sha256(payload)
             return payload
 
         snapshot = self._get_snapshot(data_cutoff=cutoff_str)
@@ -369,5 +359,4 @@ class SecAccountingIntegrityExtractor:
             "late_penalty": late_pen,
             "evidence_score": final_score,
         }
-        payload["evidence_sha256"] = self._compute_evidence_sha256(payload)
         return payload

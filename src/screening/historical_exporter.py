@@ -1,6 +1,5 @@
 import os
 import json
-import hashlib
 from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional, Tuple
 
@@ -353,33 +352,12 @@ METRIC_TO_CONCEPT = {
     'other_operating_current_assets': 'other_operating_current_assets',
 }
 
-# sha256 of a source file, computed once per process (the file is ~1.4 GB).
-_SOURCE_HASHES: Dict[tuple, str] = {}
-
-
 class HistoricalExporter:
     IS_CANONICAL_EXPORTER = True
     CANONICAL_CONTRACT_VERSION = "1.5.0"
 
     def __init__(self, source_dataset_path: str = "data/sec_edgar/companyfacts.zip"):
         self.source_dataset_path = source_dataset_path
-        self._source_hash: Optional[str] = None
-
-    def get_source_dataset_hash(self) -> str:
-        if self._source_hash:
-            return self._source_hash
-        if not os.path.exists(self.source_dataset_path):
-            return "SOURCE_DATASET_NOT_FOUND"
-        st = os.stat(self.source_dataset_path)
-        key = (os.path.abspath(self.source_dataset_path), st.st_size, st.st_mtime_ns)
-        if key not in _SOURCE_HASHES:
-            h = hashlib.sha256()
-            with open(self.source_dataset_path, "rb") as f:
-                while chunk := f.read(10 * 1024 * 1024):
-                    h.update(chunk)
-            _SOURCE_HASHES[key] = h.hexdigest()
-        self._source_hash = _SOURCE_HASHES[key]
-        return self._source_hash
 
     def _resolve_debt_for_year(
         self,
@@ -695,7 +673,6 @@ class HistoricalExporter:
                 metrics_engine_version = "1.1.0-og-capex"
             else:
                 metrics_engine_version = "1.0.0"
-        source_hash = self.get_source_dataset_hash()
         padded_cik = str(cik).zfill(10)
         norm_cutoff = data_cutoff[:10] if len(data_cutoff) >= 10 else data_cutoff
 
@@ -1905,17 +1882,6 @@ class HistoricalExporter:
             if miss:
                 missing_by_year[str(p.fiscal_year)] = miss
 
-        # Compute series hashes for full temporal traceability
-        bal_series = [{str(p.fiscal_year): p.metrics["total_assets"].value if "total_assets" in p.metrics else None} for p in annual_periods]
-        tax_series = [{str(p.fiscal_year): p.applicable_tax_rate} for p in annual_periods]
-        opinc_series = [{str(p.fiscal_year): p.metrics["operating_income"].value if "operating_income" in p.metrics else None} for p in annual_periods]
-        roic_series = [{str(p.fiscal_year): p.roic_contract_adjusted} for p in annual_periods]
-
-        bal_hash = hashlib.sha256(json.dumps(bal_series, sort_keys=True).encode("utf-8")).hexdigest()
-        tax_hash = hashlib.sha256(json.dumps(tax_series, sort_keys=True).encode("utf-8")).hexdigest()
-        opinc_hash = hashlib.sha256(json.dumps(opinc_series, sort_keys=True).encode("utf-8")).hexdigest()
-        roic_hash = hashlib.sha256(json.dumps(roic_series, sort_keys=True).encode("utf-8")).hexdigest()
-
         coverage_summary = HistoricalCoverageSummary(
             requested_years=requested_years,
             available_years_count=available_cnt,
@@ -1926,10 +1892,6 @@ class HistoricalExporter:
             requested_roic_years=requested_roic_years,
             available_fiscal_years=[p.fiscal_year for p in annual_periods],
             missing_mandatory_fields_by_year=missing_by_year,
-            balance_series_hash=bal_hash,
-            tax_series_hash=tax_hash,
-            operating_income_series_hash=opinc_hash,
-            roic_input_series_hash=roic_hash,
         )
 
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -1939,38 +1901,25 @@ class HistoricalExporter:
             upstream_run_id=upstream_run_id,
             contract_version="1.5.0",
             source_dataset_name="companyfacts.zip",
-            source_dataset_hash=source_hash,
             extractor_version="1.5.0",
             metrics_engine_version=metrics_engine_version,
             data_cutoff=data_cutoff,
             generated_at=now_iso,
         )
 
-        # Create Contract without hash first
         contract = HistoricalFinancialSeriesContract(
             contract_version="1.5.0",
             lineage=lineage,
             coverage=coverage_summary,
             annual_periods=annual_periods,
-            artifact_content_hash=None,
         )
-
-        # Compute canonical artifact_content_hash
         json_dict = contract.model_dump(mode="json")
-        json_dict["artifact_content_hash"] = None
-        canonical_bytes = json.dumps(json_dict, sort_keys=True, indent=2).encode("utf-8")
-        content_hash = hashlib.sha256(canonical_bytes).hexdigest()
-
-        # Update contract with hash
-        contract.artifact_content_hash = content_hash
-        json_dict["artifact_content_hash"] = content_hash
 
         audit_report = HistoricalSeriesAuditReport(
             ticker=ticker,
             cik=padded_cik,
             upstream_run_id=upstream_run_id,
             data_cutoff=data_cutoff,
-            artifact_content_hash=content_hash,
             candidate_observations_by_metric_and_year=audit_candidates_dict,
             amendments_detected_count=amendments_count,
             restatements_applied_count=restatements_count,
@@ -1992,7 +1941,6 @@ class HistoricalExporter:
         return contract, audit_report, {
             "series_path": series_path,
             "audit_path": audit_path,
-            "artifact_content_hash": content_hash,
             "homogeneity_profile": homog_profile,
         }
 
@@ -2003,7 +1951,6 @@ class HistoricalExporter:
         data_cutoff: str,
         output_base_dir: str = "outputs/historical",
     ) -> Tuple[HistoricalCoverageReport, str]:
-        source_hash = self.get_source_dataset_hash()
         items = []
         full_5y = 0
         full_3y = 0
@@ -2051,7 +1998,6 @@ class HistoricalExporter:
         report = HistoricalCoverageReport(
             upstream_run_id=upstream_run_id,
             contract_version="1.1.0",
-            source_dataset_hash=source_hash,
             data_cutoff=data_cutoff,
             generated_at=now_iso,
             total_companies_evaluated=len(contracts),

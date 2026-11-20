@@ -1,4 +1,3 @@
-import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Union
@@ -56,7 +55,6 @@ class FilterEngine:
                 ticker=candidate.ticker,
                 strategy_id=strategy_id,
                 strategy_version=strategy_version,
-                strategy_config_hash=self._compute_config_hash(),
                 filter_engine_version=self.VERSION,
                 run_id=run_id,
                 evaluated_at=datetime.now(timezone.utc).isoformat(),
@@ -112,7 +110,6 @@ class FilterEngine:
             ticker=candidate.ticker,
             strategy_id=strategy_id,
             strategy_version=strategy_version,
-            strategy_config_hash=self._compute_config_hash(),
             filter_engine_version=self.VERSION,
             run_id=run_id,
             evaluated_at=datetime.now(timezone.utc).isoformat(),
@@ -365,10 +362,6 @@ class FilterEngine:
             warnings=warnings,
             insufficient_data=insufficient_data
         )
-
-    def _compute_config_hash(self) -> str:
-        s = repr(self.config.root_group)
-        return hashlib.sha256(s.encode('utf-8')).hexdigest()[:16]
 
     def _collect_metrics_used(self, metrics: MetricsTTM) -> Dict[str, Any]:
         used = {}
