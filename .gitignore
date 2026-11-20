@@ -16,6 +16,7 @@ data/security_master/
 data/experimental/legacy_temp/
 data/sec_edgar/
 data/market_data/
+data/cache/
 data/universe/
 outputs/
 
