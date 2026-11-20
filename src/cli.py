@@ -5,7 +5,8 @@
         documents of the candidates, and score. Repeated runs only recompute what changed.
 
     federales run    --strategy mid-large --offline --cutoff 2026-10-08
-        Reproduces a past run from the files kept in data/ (no network).
+        Reproduces a past run from the files kept in data/ (no network). The SEC corrects
+        old facts in later copies of companyfacts.zip; --facts-zip uses the copy of that time.
 
     federales screen --strategy small --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_small
     federales score  --run-dir data/runs/2026-10-08_mid-large
@@ -43,17 +44,20 @@ def main(argv=None) -> int:
     p_run.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD; today when online.")
     p_run.add_argument("--run-dir", help="Defaults to data/runs/<cutoff>_<strategy>.")
     p_run.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")
+    p_run.add_argument("--facts-zip", help="An archived companyfacts.zip (offline), to reproduce a past run exactly.")
 
     p_screen = sub.add_parser("screen", help="Stage 1 filter on local files.")
     p_screen.add_argument("--strategy", choices=pipeline.SUPPORTED_STRATEGIES, required=True)
     p_screen.add_argument("--cutoff", required=True, help="Data cutoff YYYY-MM-DD.")
     p_screen.add_argument("--run-dir", required=True)
     p_screen.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")
+    p_screen.add_argument("--facts-zip", help="An archived companyfacts.zip, to reproduce a past run exactly.")
 
     p_score = sub.add_parser("score", help="FAST Company Score and reports for a screened run.")
     p_score.add_argument("--run-dir", required=True)
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
     p_score.add_argument("--input", help="Input parquet; defaults to the enriched candidates of the run.")
+    p_score.add_argument("--facts-zip", help="An archived companyfacts.zip, to reproduce a past run exactly.")
 
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
@@ -67,6 +71,10 @@ def main(argv=None) -> int:
     p_docs.add_argument("--workers", type=int, default=4)
 
     args = parser.parse_args(argv)
+    if getattr(args, "facts_zip", None):
+        if args.command == "run" and not args.offline:
+            parser.error("--facts-zip is only for offline runs")
+        _use_facts_zip(args.facts_zip)
     if args.command == "fetch":
         _fetch(args)
     elif args.command == "screen":
@@ -83,6 +91,19 @@ def main(argv=None) -> int:
         run_dir = args.run_dir or _default_run_dir(cutoff, args.strategy)
         pipeline.run(args.strategy, cutoff, run_dir, online=not args.offline, limit=args.limit)
     return 0
+
+
+def _use_facts_zip(path: str) -> None:
+    import os
+    from pathlib import Path
+
+    from src.screening.config.settings import settings
+
+    zip_path = Path(path).resolve()
+    if not zip_path.is_file():
+        raise SystemExit(f"companyfacts zip not found: {zip_path}")
+    os.environ["FEDERALES_FACTS_ZIP"] = str(zip_path)  # worker processes read it from the environment
+    settings.FACTS_ZIP_PATH = zip_path
 
 
 def _fetch(args) -> None:

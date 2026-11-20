@@ -17,7 +17,8 @@ class Config:
     FEDERALES_ROOT = Path(__file__).resolve().parents[3]
     DATA_DIR = Path(os.getenv("FEDERALES_DATA_DIR", str(FEDERALES_ROOT / "data")))
     SEC_DIR = Path(os.getenv("SEC_EDGAR_DIR", str(DATA_DIR / "sec_edgar")))
-    FACTS_ZIP_PATH = SEC_DIR / "companyfacts.zip"
+    # FEDERALES_FACTS_ZIP: an archived companyfacts.zip, to reproduce a past run exactly
+    FACTS_ZIP_PATH = Path(os.getenv("FEDERALES_FACTS_ZIP", str(SEC_DIR / "companyfacts.zip")))
     # Recomputable per-company results (safe to delete)
     CACHE_DIR = Path(os.getenv("FEDERALES_CACHE_DIR", str(DATA_DIR / "cache")))
     

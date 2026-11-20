@@ -84,10 +84,34 @@ def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0) -> int
     os.makedirs(run_dir, exist_ok=True)
     with OfflineNetworkGuard():
         _screen(strategy, data_cutoff, run_dir, limit=limit)
-    Path(run_dir, "run.json").write_text(
-        json.dumps({"strategy": strategy, "data_cutoff": data_cutoff}, indent=2), encoding="utf-8"
-    )
+    Path(run_dir, "run.json").write_text(json.dumps(_provenance(strategy, data_cutoff), indent=2), encoding="utf-8")
     return 0
+
+
+def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
+    """What makes the run reproducible: cutoff, strategy and code versions, companyfacts.zip used."""
+    import subprocess
+
+    def _git(*args: str) -> str:
+        try:
+            return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+        except Exception:
+            return ""
+
+    zip_path = settings.FACTS_ZIP_PATH
+    st = zip_path.stat()
+    return {
+        "strategy": strategy,
+        "data_cutoff": data_cutoff,
+        "strategy_version": _load_strategy_meta(strategy)["strategy_version"],
+        "code_commit": _git("rev-parse", "HEAD"),
+        "code_uncommitted_changes": bool(_git("status", "--porcelain", "--", "src", "config")),
+        "companyfacts_zip": {
+            "path": str(zip_path),
+            "bytes": st.st_size,
+            "sec_last_modified": datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat(),
+        },
+    }
 
 
 def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> None:
@@ -461,7 +485,7 @@ def score(
     source_tbl = pq.read_table(input_parquet)
     _check_input(source_tbl.to_pandas())
     is_self_contained = "is_self_contained_fast_input" in source_tbl.column_names
-    companyfacts_zip = str(settings.SEC_DIR / "companyfacts.zip")
+    companyfacts_zip = str(settings.FACTS_ZIP_PATH)
 
     master_file = security_master_file(data_cutoff)
     SecurityMaster.load(str(master_file))
