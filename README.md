@@ -2,10 +2,10 @@
 
 Análisis fundamental de empresas cotizadas en EE. UU. en dos etapas:
 
-- **FAST** (este repo, operativo): un filtro cuantitativo sobre datos de la SEC y de mercado y, para la estrategia mid/large, un Company Score con cuatro dimensiones (crecimiento, economía operativa, salud financiera, gobierno y riesgo).
-- **DEEP** (en construcción): análisis en profundidad de las empresas que deja FAST. Lee los resultados de FAST con `src/deep/fast_reader.py`.
+- **FAST** (este repo, operativo): un filtro cuantitativo sobre datos de la SEC y de mercado y, para la estrategia mid/large, un Company Score con cuatro dimensiones (crecimiento, economía operativa, salud financiera, gobierno y riesgo) y la selección de las empresas que pasan a DEEP.
+- **DEEP** (en construcción): análisis en profundidad de las empresas seleccionadas por FAST. Lee los resultados con `src/deep/fast_reader.py`.
 
-Los resultados son analíticos; no son recomendaciones de inversión.
+Los resultados son analíticos: indican qué empresas cumplen los criterios de la estrategia. No son recomendaciones de inversión.
 
 ## Instalación
 
@@ -20,53 +20,82 @@ pip install -e . --no-deps
 
 `requirements.txt` fija las versiones exactas de todo el entorno. FAST depende de ellas: con versiones más nuevas de pandas o edgartools cambian algunas métricas del filtro.
 
-Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` (solo hace falta para descargar datos) y, para DEEP, las claves de LLM.
-
-## Datos
-
-FAST trabaja offline sobre snapshots locales en `data/` (no se versionan, ≈2 GB):
-
-| Carpeta | Contenido |
-|---|---|
-| `data/sec_edgar/` | `companyfacts.zip` de la SEC, `sic_cache.json`, snapshots de distress y de evidencia documental por fecha, snapshot de emisores extranjeros |
-| `data/universe/` | `universe_snapshot_<fecha>.json`: emisores cotizados |
-| `data/market_data/` | `preliminary_market_data_snapshot_<fecha>.parquet`: precios, acciones y capitalización a la fecha |
-| `data/security_master/` | `sec_security_master_snapshot_v1.json`: identidad CIK ↔ valor |
-
-Hoy hay datos completos para el corte **2026-10-08**. Para otra fecha:
-
-```
-federales fetch market    --cutoff AAAA-MM-DD
-federales fetch documents --cutoff AAAA-MM-DD --run-dir <ejecución de screen>
-```
-
-`screen --online` descarga `companyfacts.zip` y escribe el universo de la fecha. Ninguna de estas descargas se ha verificado todavía tras la limpieza. Los snapshots de distress, emisores extranjeros y security master no tienen todavía un comando que los genere (ver `docs/project/hallazgos_fase0.md`).
+Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y tu email (la SEC lo exige para descargar). Las claves de LLM solo hacen falta para DEEP.
 
 ## Uso
 
 ```
-federales run    --strategy mid-large --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_mid-large
-federales screen --strategy small     --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_small
+federales run --strategy mid-large
+federales run --strategy small
 ```
 
-`run` es `screen` seguido de `score`; también se pueden lanzar por separado (`federales score --run-dir ...`). El Company Score solo está definido para `mid-large`. Una ejecución completa tarda unos 12 minutos.
+Descarga los datos de hoy y ejecuta FAST. El resultado queda en `data/runs/<fecha>_<estrategia>/`.
+
+| Paso | Qué hace | Primera vez | Siguientes |
+|---|---|---|---|
+| Universo | Lista de valores cotizados de la SEC, security master y sector (SIC) de cada empresa | ~20 min (5.900 fichas de la SEC) | segundos (solo empresas nuevas) |
+| companyfacts.zip | Hechos XBRL de todas las empresas (1,4 GB) | ~1 min | nada si la SEC no ha publicado uno nuevo |
+| Precios | Histórico de 3 años de Yahoo Finance hasta la fecha | ~6 min | nada si ya se descargó ese día |
+| Filtro | Métricas y reglas de la estrategia | ~1 min | ~30 s (solo empresas que han cambiado) |
+| Documentos SEC | Opinión del auditor, 8-K, avisos de retraso de las candidatas (solo mid-large) | ~1-2 min | segundos (solo documentos nuevos) |
+| Score | Company Score, selección para DEEP e informes (solo mid-large) | ~15 s | ~15 s |
+
+La SEC limita las peticiones; federales hace como mucho 5,5 por segundo.
+
+Para reproducir una ejecución pasada con los ficheros guardados en `data/`, sin red:
+
+```
+federales run --strategy mid-large --offline --cutoff 2026-10-08
+```
+
+La SEC corrige hechos antiguos en copias posteriores de `companyfacts.zip`, así que para obtener exactamente el mismo resultado hay que usar la copia de entonces:
+
+```
+federales run --strategy mid-large --offline --cutoff 2026-10-08 --facts-zip data/sec_edgar/archive/companyfacts_2026-10-26.zip
+```
+
+Otros comandos: `federales screen` y `federales score` (cada etapa por separado, sin red) y `federales fetch universe | facts | market | documents` (cada descarga por separado). `federales --help` los describe.
+
+## Resultados
 
 Cada ejecución deja en su carpeta:
 
 | Fichero | Contenido |
 |---|---|
+| `run.json` | fecha de corte, versión de la estrategia, versión del código y `companyfacts.zip` usado |
 | `candidates_stage1.parquet`, `candidates_<estrategia>.parquet` | empresas que pasan el filtro, con sus métricas |
-| `candidates_enriched_<estrategia>.parquet`, `candidate_preliminary_metrics.parquet` | candidatas seleccionadas con los datos ampliados |
+| `candidates_enriched_<estrategia>.parquet`, `candidate_preliminary_metrics.parquet` | candidatas con los datos ampliados |
 | `fast_input.parquet` | entrada autocontenida del scoring |
-| `company_scores.parquet`, `company_scores.json` | score, dimensiones D1–D4, componentes, cobertura y estado por empresa |
+| `company_scores.parquet`, `company_scores.json` | score, dimensiones D1–D4, componentes, cobertura, estado y `deep_selected` por empresa |
 | `reports/` | un informe Markdown por empresa y `run_summary.md` |
 
 ## Configuración
 
-- `config/strategies/mid_large.json`, `small_cap.json`: reglas del filtro de cada estrategia.
-- `config/policies/fast_scoring.json`: pesos de componentes y curvas de puntuación del Company Score (política 2.1.1).
+Todo parámetro económico vive en `config/`; el código no contiene umbrales, pesos ni curvas propios.
 
-Los cambios en reglas, pesos, umbrales o curvas cambian resultados económicos.
+| Fichero | Contenido |
+|---|---|
+| `config/strategies/mid_large.json`, `small_cap.json` | reglas del filtro, umbrales de los gates, SIC excluidos, zona dual, ordenación de valoración (small) y selección para DEEP (mid-large: score ≥ 80 y cobertura HIGH) |
+| `config/policies/fast_scoring.json` | Company Score: pesos, curvas, reglas por componente, años de historia, niveles de cobertura y puerta de aplicabilidad |
+| `config/sectors.json` | perfiles por sector (SIC): banco, aseguradora, biotecnología, cíclica |
+| `config/universe.json` | bolsas que forman el universo |
+| `config/macro.json` | tipo libre de riesgo, prima de riesgo y demás hipótesis de coste de capital |
+| `config/enrichment.json` | DCF inverso, arquetipos y tendencias (campos descriptivos) |
+
+Cambiar estos ficheros cambia resultados económicos; cada cambio debe subir la versión del fichero.
+
+## Datos
+
+`data/` no se versiona:
+
+| Carpeta | Contenido |
+|---|---|
+| `data/sec_edgar/` | `companyfacts.zip`, `sic_codes.json`, snapshot documental por fecha, `archive/` con copias antiguas del zip |
+| `data/universe/` | `universe_snapshot_<fecha>.json` |
+| `data/security_master/` | `security_master_<fecha>.json` |
+| `data/market_data/` | `preliminary_market_data_snapshot_<fecha>.parquet` |
+| `data/cache/` | resultados por empresa y documentos ya analizados; se puede borrar, se regenera |
+| `data/runs/` | ejecuciones |
 
 ## Tests
 
@@ -74,22 +103,21 @@ Los cambios en reglas, pesos, umbrales o curvas cambian resultados económicos.
 pytest
 ```
 
-(`pytest` ya viene en `requirements.txt`.)
-
-Los tests de comportamiento no necesitan datos. Los marcados `local_data` usan los snapshots de `data/` y se saltan si no están.
+Los tests de comportamiento no necesitan datos. Los marcados `local_data` usan los ficheros de `data/` y se saltan si no están.
 
 ## Estructura
 
 ```
 src/
   cli.py          comando federales
-  pipeline.py     screen y score
-  screening/      filtro (Stage 1): proveedores SEC/yfinance, métricas, estrategias
-  scoring/        gates, motor de Company Score, contratos e informes
-  fetch/          descarga de snapshots para fechas nuevas
+  pipeline.py     run, screen y score
+  fetch/          descargas: universo y SIC, companyfacts.zip, precios, documentos SEC
+  screening/      filtro (Stage 1): métricas, estrategias, caché por empresa
+  scoring/        puertas, motor del Company Score, contratos e informes
   deep/           lector de resultados de FAST para DEEP
   llm/            enrutador Groq / Gemini
-config/           estrategias y política de scoring
+config/           estrategias, política de scoring y parámetros
 tests/
-docs/project/     memoria, roadmap, plan y hallazgos de la fase 0
+docs/project/     memoria y roadmap
+docs/audits/      auditorías de cierre de fase
 ```
