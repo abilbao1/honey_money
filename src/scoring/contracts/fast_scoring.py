@@ -217,25 +217,18 @@ class FastScoringPolicyV2(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    policy_id: str = "fast_scoring"
-    version: str = "2.1.1"
-    strategy: str = "MID_LARGE_CAP_V2"
-    scope: str = "FAST"
-    primary_governance_variant: Optional[str] = "NON_OVERLAPPING"
-    primary_cash_conversion_method: Optional[str] = "WORKING_CAPITAL_ADJUSTED"
-    company_score_dimensions: List[str]
-    company_score_weights: Dict[str, float]
-    candidate_alternatives: Dict[str, Any] = Field(default_factory=dict)
+    policy_id: str
+    version: str
+    description: str = ""
+    dimension_weight_sets: Dict[str, Dict[str, float]]
+    primary_weight_set: str
     dimension_metric_weights: Dict[str, Dict[str, float]]
-    diagnostic_inputs: Dict[str, str] = Field(default_factory=dict)
-    excluded_layer2_signals: List[str] = Field(default_factory=list)
-    component_status_declarations: Dict[str, str] = Field(default_factory=dict)
     dimension_scoring_rules: Dict[str, Any]
-    missing_data_policy: str = "NO_RENORMALIZATION_ZERO_CONTRIBUTION"
-    score_range: List[int] = Field(default_factory=lambda: [0, 100])
-    allow_reweighting: bool = False
-    allow_manual_override: bool = False
-    allow_narrative_scoring: bool = False
+    component_rules: Dict[str, Any]
+    minimum_annual_periods: int
+    requested_history_years: int
+    coverage: Dict[str, Any]
+    applicability: Dict[str, Any]
 
 
 class FastScoringEntityInput(BaseModel):

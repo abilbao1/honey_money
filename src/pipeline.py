@@ -24,8 +24,6 @@ logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STRATEGIES_DIR = REPO_ROOT / "config" / "strategies"
-POLICY_FILE = REPO_ROOT / "config" / "policies" / "fast_scoring.json"
-POLICY_VERSION = "2.1.1"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
 SUPPORTED_STRATEGIES = tuple(STRATEGY_FILES)
 
@@ -61,9 +59,12 @@ def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limi
 # screen
 # ---------------------------------------------------------------------------
 
+def _load_strategy_json(strategy: str) -> dict:
+    return json.loads((STRATEGIES_DIR / STRATEGY_FILES[strategy]).read_text(encoding="utf-8"))
+
+
 def _load_strategy_meta(strategy: str) -> dict:
-    path = STRATEGIES_DIR / STRATEGY_FILES[strategy]
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _load_strategy_json(strategy)
     return {
         "strategy_id": data.get("strategy_id", strategy.upper()),
         "strategy_version": data.get("strategy_version", "UNKNOWN"),
@@ -283,11 +284,11 @@ def _clean_opt_str(val: Any) -> Optional[str]:
     return s if s and s.lower() not in ("nan", "none") else None
 
 
-def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
-    """Coverage tier, result status and route for a scored company (FAST 2.1.1)."""
+def classify_scored(score_eval, score_primary: float, policy, deep_selection: Dict[str, Any]) -> Dict[str, Any]:
+    """Coverage tier (policy) and DEEP selection (strategy) of a scored company."""
     from src.scoring.contracts.fast_scoring import ComponentStatusEnum
-    from src.scoring.fast_activation_policy import T_HIGH, T_LOW
 
+    cov = policy.coverage
     val_cov = score_eval.company_score_v2_validated_coverage
     d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
     m_lev = d3.metrics.get("leverage_and_interest_capacity") if (d3 and d3.metrics) else None
@@ -298,8 +299,8 @@ def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
     )
     # Debt-free companies have one component (leverage) structurally not applicable,
     # so their activation denominator excludes it.
-    applicable_data_denominator = 0.9400
-    activation_eligible_denominator = 0.8800 if is_debt_free else 0.9400
+    applicable_data_denominator = cov["applicable_data_denominator"]
+    activation_eligible_denominator = cov["debt_free_denominator"] if is_debt_free else cov["applicable_data_denominator"]
     act_cov = round(val_cov / activation_eligible_denominator, 4)
 
     acct_metric = None
@@ -311,65 +312,35 @@ def classify_scored(score_eval, score_primary: float) -> Dict[str, Any]:
         or acct_metric.component_score is None
     )
 
-    if act_cov >= T_HIGH:
-        coverage_tier, internal_coverage_band, fast_result_status = "HIGH", "T_HIGH", "CANARY_ELIGIBLE"
-    elif act_cov >= T_LOW:
-        coverage_tier, internal_coverage_band, fast_result_status = "LIMITED", "T_MEDIUM", "SHADOW_REVIEW_REQUIRED"
+    if act_cov >= cov["high"]:
+        coverage_tier = "HIGH"
+    elif act_cov >= cov["low"]:
+        coverage_tier = "LIMITED"
     else:
-        coverage_tier, internal_coverage_band, fast_result_status = "INSUFFICIENT", "T_LOW", "NON_ACTIONABLE"
-
+        coverage_tier = "INSUFFICIENT"
     # Without accounting-integrity evidence a company cannot reach HIGH coverage.
     if acct_insufficient and coverage_tier == "HIGH":
-        coverage_tier, internal_coverage_band, fast_result_status = "LIMITED", "T_MEDIUM", "SHADOW_REVIEW_REQUIRED"
+        coverage_tier = "LIMITED"
 
-    if score_primary >= 70.0:
-        score_route = "RUN_DEEP"
-    elif score_primary >= 50.0:
-        score_route = "MONITOR"
-    else:
-        score_route = "REJECT_FAST"
-
-    has_blocking = any("BLOCKING" in w for w in score_eval.warnings) if score_eval.warnings else False
-    production_routing_eligible = (
-        coverage_tier == "HIGH" and act_cov >= T_HIGH and score_primary >= 70.0 and not has_blocking
+    min_score, tiers = deep_selection["min_score"], deep_selection["coverage_tiers"]
+    reasons = []
+    if score_primary < min_score:
+        reasons.append(f"score {score_primary:.2f} < {min_score:g}")
+    if coverage_tier not in tiers:
+        reasons.append(f"coverage {coverage_tier} not in {'/'.join(tiers)}")
+    selected = not reasons
+    reason = (
+        f"SELECTED: score {score_primary:.2f} >= {min_score:g}, coverage {coverage_tier}"
+        if selected else "NOT_SELECTED: " + "; ".join(reasons)
     )
-    if production_routing_eligible:
-        routing_eligibility_reason = "NOT_ROUTED_MANDATE_PROHIBITED: Production routing disabled by mandate"
-    elif acct_insufficient and act_cov >= T_HIGH:
-        routing_eligibility_reason = (
-            f"NOT_ROUTED_COVERAGE_LIMITATION (accounting_and_disclosure_integrity is INSUFFICIENT_DATA; "
-            f"coverage_tier is {coverage_tier}, requires HIGH)"
-        )
-    elif score_primary >= 70.0 and act_cov < T_HIGH:
-        routing_eligibility_reason = (
-            f"NOT_ROUTED_COVERAGE_LIMITATION (activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-            f"coverage_tier is {coverage_tier}, requires HIGH)"
-        )
-    elif score_primary < 70.0 and act_cov < T_HIGH:
-        routing_eligibility_reason = (
-            f"NOT_ROUTED_SCORE_AND_COVERAGE_LIMITATION (score {score_primary:.2f} < 70.0; "
-            f"activation_eligible_coverage {act_cov:.4f} < {T_HIGH}; "
-            f"coverage_tier is {coverage_tier}, requires HIGH)"
-        )
-    elif score_primary < 70.0:
-        routing_eligibility_reason = f"NOT_ROUTED_SCORE_LIMITATION (score {score_primary:.2f} < 70.0)"
-    else:
-        routing_eligibility_reason = "NOT_ROUTED_CRITICAL_GATE_OR_WARNING"
-
     return {
         "validated_coverage": float(val_cov),
         "activation_eligible_coverage": float(act_cov),
         "applicable_data_denominator": float(applicable_data_denominator),
         "activation_eligible_denominator": float(activation_eligible_denominator),
-        "policy_maturity_denominator": 1.0,
         "coverage_tier": coverage_tier,
-        "internal_coverage_band": internal_coverage_band,
-        "fast_result_status": fast_result_status,
-        "score_route": score_route,
-        "production_route": "NOT_ROUTED",
-        "production_routing_eligible": False,
-        "routing_eligibility_reason": routing_eligibility_reason,
-        "routing_status": "NOT_ROUTED",
+        "deep_selected": selected,
+        "deep_selection_reason": reason,
     }
 
 
@@ -377,7 +348,7 @@ def _blocked_fields(cand_meta: Dict[str, Any]) -> Dict[str, Any]:
     b_reason = cand_meta.get("blocking_reason", "Candidate blocked by adapter")
     b_status = cand_meta.get("result_status", "BLOCKED")
     if b_status == "BLOCKED_INPUT_FAILED":
-        pop_bucket, prod_route = "INPUT_FAILED", "NOT_ROUTED"
+        pop_bucket = "INPUT_FAILED"
         prof_app_status = cand_meta.get("profile_applicability_status")
         final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
     elif (
@@ -385,12 +356,11 @@ def _blocked_fields(cand_meta: Dict[str, Any]) -> Dict[str, Any]:
         or str(b_status).startswith("OUT_OF_SCOPE")
         or cand_meta.get("population_bucket") == "OUT_OF_SCOPE"
     ):
-        pop_bucket, prod_route = "OUT_OF_SCOPE", "BLOCKED"
+        pop_bucket = "OUT_OF_SCOPE"
         prof_app_status = b_status
         final_auth = cand_meta.get("final_status_authority") or "FastApplicabilityGate"
     else:
         pop_bucket = cand_meta.get("population_bucket") or "GATE_BLOCKED"
-        prod_route = "BLOCKED"
         prof_app_status = b_status
         final_auth = cand_meta.get("final_status_authority") or "FastDistressGate"
     return {
@@ -403,17 +373,11 @@ def _blocked_fields(cand_meta: Dict[str, Any]) -> Dict[str, Any]:
         "activation_eligible_coverage": 0.0,
         "applicable_data_denominator": 0.0,
         "activation_eligible_denominator": 0.0,
-        "policy_maturity_denominator": 1.0,
         "coverage_tier": "BLOCKED",
-        "internal_coverage_band": "T_LOW",
-        "fast_result_status": "BLOCKED",
         "result_status": b_status,
         "population_bucket": pop_bucket,
-        "score_route": "BLOCKED" if b_status != "BLOCKED_INPUT_FAILED" else "NOT_ROUTED",
-        "production_route": prod_route,
-        "production_routing_eligible": False,
-        "routing_eligibility_reason": f"ENTITY_BLOCKED: {b_reason}",
-        "routing_status": prod_route,
+        "deep_selected": False,
+        "deep_selection_reason": f"NOT_SELECTED: {b_status}: {b_reason}",
         "blocking_reason": b_reason,
         "warning_summary": "ENTITY_BLOCKED",
         "warnings": "[]",
@@ -429,10 +393,8 @@ SCORES_SCHEMA = pa.schema([
     ("score_primary", pa.float64()), ("score_sensitivity", pa.float64()),
     ("D1", pa.float64()), ("D2", pa.float64()), ("D3", pa.float64()), ("D4", pa.float64()),
     ("validated_coverage", pa.float64()), ("activation_eligible_coverage", pa.float64()),
-    ("coverage_tier", pa.string()), ("internal_coverage_band", pa.string()),
-    ("fast_result_status", pa.string()), ("result_status", pa.string()), ("population_bucket", pa.string()),
-    ("score_route", pa.string()), ("production_route", pa.string()), ("production_routing_eligible", pa.bool_()),
-    ("routing_eligibility_reason", pa.string()), ("routing_status", pa.string()),
+    ("coverage_tier", pa.string()), ("result_status", pa.string()), ("population_bucket", pa.string()),
+    ("deep_selected", pa.bool_()), ("deep_selection_reason", pa.string()),
     ("blocking_reason", pa.string()), ("warning_summary", pa.string()), ("warnings", pa.string()),
 ])
 
@@ -462,7 +424,7 @@ def score(
     input_parquet defaults to the enriched candidates written by `screen`. It may also be a
     self-contained fast_input.parquet (as used by the tests).
     """
-    from src.scoring.contracts.fast_scoring import FastScoringPolicyV2
+    from src.scoring.policy import load_policy
     from src.scoring.fast_scoring_engine_v2 import FastScoringEngineV2
     from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter
     from src.fetch.sec_universe import security_master_file
@@ -514,7 +476,8 @@ def score(
         staging_dir=str(work_dir / "adapter"),
         forbid_raw_sec_access=True,
     )
-    policy = FastScoringPolicyV2(**json.loads(POLICY_FILE.read_text(encoding="utf-8")))
+    policy = load_policy()
+    deep_selection = _load_strategy_json(strategy)["deep_selection"]
     engine = FastScoringEngineV2(policy=policy)
 
     records: List[Dict[str, Any]] = []
@@ -540,7 +503,7 @@ def score(
                 "data_cutoff": data_cutoff,
                 "strategy_id": strategy,
                 "strategy_version": strategy_version,
-                "policy_version": POLICY_VERSION,
+                "policy_version": policy.version,
                 "weight_set": weight_set,
                 "adapter_version": adapter.ADAPTER_VERSION,
                 "distress_evidence_coverage": _clean_opt_str(cand_meta.get("distress_evidence_coverage")),
@@ -579,7 +542,7 @@ def score(
                 "score_primary": float(score_primary),
                 "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
                 **{f"D{i + 1}": (float(s) if s is not None else None) for i, s in enumerate(d_scores)},
-                **classify_scored(score_eval, score_primary),
+                **classify_scored(score_eval, score_primary, policy, deep_selection),
                 "result_status": "SCORED",
                 "population_bucket": "SCORED",
                 "blocking_reason": None,
@@ -612,7 +575,7 @@ def score(
     payload = {
         "data_cutoff": data_cutoff,
         "strategy": strategy,
-        "policy_version": POLICY_VERSION,
+        "policy_version": policy.version,
         "weight_set": weight_set,
         "counts": counts,
         "scores": records,

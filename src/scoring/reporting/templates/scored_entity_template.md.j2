@@ -27,11 +27,7 @@
 | **Cobertura Validada (Datos Observados)** | {{ validated_coverage_fmt }} | 0.0% a 100.0% | Completitud de métricas observadas |
 | **Cobertura Elegible para Activación** | {{ activation_eligible_coverage_fmt }} | 0.0% a 100.0% | Base para compuerta de activación |
 | **Tier de Cobertura** | `{{ coverage_tier }}` | Categoría FAST | {{ status_display.statuses.get(coverage_tier, coverage_tier) }} |
-| **Banda Interna de Cobertura** | `{{ internal_coverage_band }}` | Umbral de Activación | {{ status_display.statuses.get(internal_coverage_band, internal_coverage_band) }} |
-| **Estado del Resultado FAST** | `{{ fast_result_status }}` | Estado Normativo | {{ status_display.statuses.get(fast_result_status, fast_result_status) }} |
-| **Ruta Preliminar por Score** | `{{ score_route }}` | Guía Analítica | {{ status_display.statuses.get(score_route, score_route) }} |
-| **Ruta Simulada de Producción** | `{{ production_route }}` | Enrutamiento Teórico | {{ status_display.statuses.get(production_route, production_route) }} |
-| **Motivo de Elegibilidad de Ruta** | {{ routing_eligibility_reason }} | Regla Decisoria | Regla determinista aplicada |
+| **Seleccionada para DEEP** | **{{ deep_selected }}** | Criterio de la estrategia | {{ deep_selection_reason }} |
 
 ---
 

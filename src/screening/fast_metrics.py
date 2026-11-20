@@ -99,45 +99,32 @@ def _interpolate_piecewise_linear(x: float, nodes: List[tuple[float, float]]) ->
             return y0 + (x - x0) / (x1 - x0) * (y1 - y0)
     return nodes[-1][1]
 
-NODES_CURVE_A = [
-    (0.00, 0.0),
-    (0.05, 1.0),
-    (0.10, 3.0),
-    (0.15, 5.0),
-    (0.20, 6.5),
-    (0.30, 8.0),
-    (0.45, 9.0),
-    (0.60, 10.0),
-]
-
-NODES_CURVE_B = [
-    (-0.05, 0.0),
-    (0.00, 3.0),
-    (0.05, 5.0),
-    (0.10, 6.5),
-    (0.20, 8.0),
-    (0.35, 9.0),
-    (0.50, 10.0),
-]
-
-
 def calculate_roic_scoring_curves(
     median_roic: Optional[float],
     latest_roic: Optional[float] = None,
     roic_series: Optional[List[float]] = None,
-    wacc: float = 0.085,
+    wacc: Optional[float] = None,
     operating_incomes: Optional[List[Optional[float]]] = None,
     blocked_years: Optional[List[int]] = None,
-    requested_operating_periods: int = 5,
+    requested_operating_periods: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Calculates ROIC scoring under 3 candidate curves in SHADOW_MODE.
 
     Curva A: Nivel absoluto continuo (0-10 pts) mediante interpolación lineal de 8 nodos.
     Curva B: Spread vs WACC continuo (0-10 pts) mediante interpolación lineal de 7 nodos.
     Curva C (Preferente): Combinación ponderada discriminante:
-        score_c = 0.45 * level_score + 0.35 * spread_score + 0.20 * persistence_score
+        score_c = level_weight * level_score + spread_weight * spread_score + persistence_weight * persistence_score
                   - volatility_penalty - loss_year_penalty
+    Curves, weights, penalties, benchmark WACC and periods: component_rules.roic_curve_c of the policy.
     """
+    from src.scoring.policy import load_policy
+
+    policy = load_policy()
+    rc = policy.component_rules["roic_curve_c"]
+    wacc = rc["wacc_benchmark"] if wacc is None else wacc
+    requested_operating_periods = rc["requested_periods"] if requested_operating_periods is None else requested_operating_periods
+    curve_a = policy.dimension_scoring_rules["roic_level_curve"]
+    curve_b = policy.dimension_scoring_rules["roic_spread_curve"]
     if median_roic is None:
         return {
             "curve_a": {
@@ -186,13 +173,13 @@ def calculate_roic_scoring_curves(
         }
 
     # Curva A: Nivel absoluto continuo con interpolación lineal entre nodos
-    score_a = round(_interpolate_piecewise_linear(median_roic, NODES_CURVE_A), 2)
-    score_a = max(0.0, min(10.0, score_a))
+    score_a = round(_interpolate_piecewise_linear(median_roic, curve_a), 2)
+    score_a = max(0.0, min(rc["max_score"], score_a))
 
     # Curva B: Spread sobre WACC continuo con interpolación lineal entre nodos
     spread = median_roic - wacc
-    score_b = round(_interpolate_piecewise_linear(spread, NODES_CURVE_B), 2)
-    score_b = max(0.0, min(10.0, score_b))
+    score_b = round(_interpolate_piecewise_linear(spread, curve_b), 2)
+    score_b = max(0.0, min(rc["max_score"], score_b))
 
     # Curva C: Combinación ponderada preferente (no suma aditiva fácilmente saturable)
     # 1. Persistencia: value_creation_years / persistence_denominator (con requested_operating_periods)
@@ -201,7 +188,7 @@ def calculate_roic_scoring_curves(
         valid_roics = [median_roic]
     value_creation_years = sum(1 for r in valid_roics if r > wacc)
     pers_denom = max(requested_operating_periods, len(valid_roics), 1)
-    persistence_score = round((value_creation_years / pers_denom) * 10.0, 2)
+    persistence_score = round((value_creation_years / pers_denom) * rc["max_score"], 2)
 
     # 2. Penalización por dispersión / volatilidad: min(2.0, CV * provisional_factor=2.0)
     if len(valid_roics) >= 2:
@@ -209,7 +196,7 @@ def calculate_roic_scoring_curves(
         var_r = sum((r - mean_r) ** 2 for r in valid_roics) / len(valid_roics)
         std_r = var_r ** 0.5
         cv_r = (std_r / mean_r) if mean_r > 0 else 1.0
-        volatility_penalty = round(min(2.0, float(cv_r * 2.0)), 2)
+        volatility_penalty = round(min(rc["volatility_penalty_cap"], float(cv_r * rc["volatility_penalty_factor"])), 2)
     else:
         cv_r = 0.0
         volatility_penalty = 0.0
@@ -217,11 +204,11 @@ def calculate_roic_scoring_curves(
     # 3. Penalización por pérdida operativa: (años con operating_income <= 0 / total) * provisional_factor=3.0
     op_list = [op for op in (operating_incomes or []) if op is not None]
     loss_years_count = sum(1 for op in op_list if op <= 0)
-    loss_year_penalty = round((loss_years_count / max(len(op_list), 1)) * 3.0, 2) if op_list else 0.0
+    loss_year_penalty = round((loss_years_count / max(len(op_list), 1)) * rc["loss_year_penalty_factor"], 2) if op_list else 0.0
 
-    raw_score_c = (0.45 * score_a) + (0.35 * score_b) + (0.20 * persistence_score) - volatility_penalty - loss_year_penalty
-    final_score_c = round(max(0.0, min(10.0, raw_score_c)), 2)
-    saturation_flag = bool(final_score_c >= 10.0)
+    raw_score_c = (rc["level_weight"] * score_a) + (rc["spread_weight"] * score_b) + (rc["persistence_weight"] * persistence_score) - volatility_penalty - loss_year_penalty
+    final_score_c = round(max(0.0, min(rc["max_score"], raw_score_c)), 2)
+    saturation_flag = bool(final_score_c >= rc["max_score"])
 
     roic_periods_requested = requested_operating_periods
     roic_periods_calculable = len(valid_roics)
@@ -899,7 +886,9 @@ def calculate_fast_metrics(
     min_op_margin = min(op_margins_series) if op_margins_series else None
     min_pretax_return = min(pretax_return_proxies) if pretax_return_proxies else None
 
-    wacc_benchmark = 0.085
+    from src.scoring.policy import load_policy
+
+    wacc_benchmark = load_policy().component_rules["roic_curve_c"]["wacc_benchmark"]
     if capital_structure and "wacc" in capital_structure and capital_structure["wacc"] is not None:
         wacc_benchmark = float(capital_structure["wacc"])
     elif market_data and "wacc" in market_data and market_data["wacc"] is not None:

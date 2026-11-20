@@ -24,6 +24,7 @@ from typing import Dict, Any, List, Optional, Tuple, Union
 
 from src.screening.config.settings import settings
 from src.screening.facts_cache import read_company_facts
+from src.scoring.policy import load_policy
 
 logger = logging.getLogger(__name__)
 
@@ -99,15 +100,16 @@ class PreliminaryParquetToFastInputAdapter:
                     "violations": ["Reporting currency changed within 6-period historical series"],
                 }
 
-        if not annual_periods or len(annual_periods) < 6:
+        min_periods = load_policy().minimum_annual_periods
+        if not annual_periods or len(annual_periods) < min_periods:
             return {
                 "status": "INSUFFICIENT_HISTORY",
                 "observations_count": len(annual_periods) if annual_periods else 0,
-                "required_observations": 6,
+                "required_observations": min_periods,
                 "transitions_count": max(0, len(annual_periods) - 1) if annual_periods else 0,
-                "required_transitions": 5,
+                "required_transitions": min_periods - 1,
                 "invariants_passed": False,
-                "violations": ["Observations count < 6"],
+                "violations": [f"Observations count < {min_periods}"],
             }
 
         sorted_periods = sorted(
@@ -863,7 +865,7 @@ class PreliminaryParquetToFastInputAdapter:
                 upstream_run_id=f"run_score_{ticker}",
                 data_cutoff=self.data_cutoff_iso,
                 output_base_dir=self.staging_dir,
-                requested_years=5,
+                requested_years=load_policy().requested_history_years,
             )
         except Exception as e:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
@@ -908,10 +910,11 @@ class PreliminaryParquetToFastInputAdapter:
                 meta["blocking_reason"] = "DISTRESS_EVIDENCE_INCOMPLETE"
                 return None, meta
 
-            if len(annual_periods) < 6:
+            min_periods = load_policy().minimum_annual_periods
+            if len(annual_periods) < min_periods:
                 meta["result_status"] = "BLOCKED_INPUT_FAILED"
                 meta["population_bucket"] = "INPUT_FAILED"
-                meta["blocking_reason"] = f"INSUFFICIENT_HISTORY: {len(annual_periods)} periods (< 6 required for foreign private issuer)"
+                meta["blocking_reason"] = f"INSUFFICIENT_HISTORY: {len(annual_periods)} periods (< {min_periods} required for foreign private issuer)"
                 return None, meta
 
             series_stat = series_verification.get("status")

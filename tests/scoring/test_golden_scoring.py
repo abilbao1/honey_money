@@ -16,7 +16,7 @@ from src.pipeline import score
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scoring"
 
 STATUS_KEYS = [
-    "population_bucket", "result_status", "final_gate_status", "fast_result_status",
+    "population_bucket", "result_status", "final_gate_status",
     "coverage_tier", "distress_evidence_coverage", "distress_gate_result", "distress_status",
     "profile_applicability_status", "blocking_reason", "weight_set",
 ]

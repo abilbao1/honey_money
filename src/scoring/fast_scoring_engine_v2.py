@@ -76,21 +76,11 @@ class FastScoringEngineV2:
         # -------------------------------------------------------------
         # 0. Dimension Weights Definition (B1 Primary, B2 Sensitivity)
         # -------------------------------------------------------------
-        weight_set_b1 = {
-            "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.30,
-            "GROWTH_QUALITY_AND_PERSISTENCE": 0.25,
-            "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
-            "GOVERNANCE_EXECUTION_AND_RISK": 0.20,
-        }
-        weight_set_b2 = {
-            "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.30,
-            "GROWTH_QUALITY_AND_PERSISTENCE": 0.30,
-            "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
-            "GOVERNANCE_EXECUTION_AND_RISK": 0.15,
-        }
-
-        dim_weights = weight_set_b1 if primary_weight_set == "B1" else weight_set_b2
+        dim_weights = self.policy.dimension_weight_sets[primary_weight_set]
         comp_weights = self.policy.dimension_metric_weights
+        rules = self.policy.component_rules
+        curves = self.policy.dimension_scoring_rules
+        conf_min_cov = rules["dimension_high_confidence_min_coverage"]
 
         # Extract chronological annual periods from financial series
         periods = []
@@ -147,12 +137,13 @@ class FastScoringEngineV2:
         curve_c2_score = None
 
         if level_score is not None and spread_score is not None and persistence_score is not None:
-            raw_c1 = (0.45 * level_score) + (0.35 * spread_score) + (0.20 * persistence_score) - vol_pen - loss_pen
-            raw_0_10_c1 = round(max(0.0, min(10.0, raw_c1)), 2)
+            rc = rules["roic_curve_c"]
+            raw_c1 = (rc["level_weight"] * level_score) + (rc["spread_weight"] * spread_score) + (rc["persistence_weight"] * persistence_score) - vol_pen - loss_pen
+            raw_0_10_c1 = round(max(0.0, min(rc["max_score"], raw_c1)), 2)
             curve_c1_score = round(raw_0_10_c1 * 10.0, 2)
 
-            raw_c2 = (0.45 * level_score) + (0.35 * spread_score) + (0.20 * persistence_score) - loss_pen
-            raw_0_10_c2 = round(max(0.0, min(10.0, raw_c2)), 2)
+            raw_c2 = (rc["level_weight"] * level_score) + (rc["spread_weight"] * spread_score) + (rc["persistence_weight"] * persistence_score) - loss_pen
+            raw_0_10_c2 = round(max(0.0, min(rc["max_score"], raw_c2)), 2)
             curve_c2_score = round(raw_0_10_c2 * 10.0, 2)
 
             c1_score = curve_c2_score  # PRIMARY SHADOW
@@ -224,7 +215,8 @@ class FastScoringEngineV2:
         # 1.2 cash_conversion (Weight: 0.20 in Dim 1)
         # Supports both reported cash_conversion and working_capital_adjusted_cash_conversion
         cc_metric_id = "working_capital_adjusted_cash_conversion" if "working_capital_adjusted_cash_conversion" in comp_weights[d1_id] else "cash_conversion"
-        c2_w = comp_weights[d1_id].get(cc_metric_id, comp_weights[d1_id].get("cash_conversion", 0.20))
+        c2_w = comp_weights[d1_id][cc_metric_id]
+        cc_min_margin = rules["cash_conversion"]["min_abs_operating_income_to_revenue"]
         c2_full_w = d1_w * c2_w
         is_wc_adjusted = (cc_metric_id == "working_capital_adjusted_cash_conversion")
 
@@ -250,8 +242,8 @@ class FastScoringEngineV2:
                 cc_excluded.append({"fiscal_year": fy, "reason": f"OPERATING_INCOME_NON_POSITIVE ({oi_val:,.0f})"})
                 cc_warnings.append(f"FY{fy}: operating_income <= 0 ({oi_val:,.0f}) excluded from central cash conversion ratio")
                 continue
-            if rev_p and abs(oi_val) / rev_p < 0.01:
-                cc_excluded.append({"fiscal_year": fy, "reason": f"UNRELIABLE_DENOMINATOR_MATERIALITY (|OI|/Rev = {abs(oi_val)/rev_p:.4f} < 0.01)"})
+            if rev_p and abs(oi_val) / rev_p < cc_min_margin:
+                cc_excluded.append({"fiscal_year": fy, "reason": f"UNRELIABLE_DENOMINATOR_MATERIALITY (|OI|/Rev = {abs(oi_val)/rev_p:.4f} < {cc_min_margin})"})
                 continue
 
             # Working capital adjustment: remove change in contract liabilities / unearned revenue from CFO
@@ -340,18 +332,10 @@ class FastScoringEngineV2:
         ic_status = m.get("interest_coverage", {}).get("availability_status") or m.get("interest_coverage", {}).get("applicability_status") or "MISSING"
         nd_ebitda = m.get("net_debt_to_operating_income", {}).get("value")
         if ic_val is not None:
-            if ic_val > 15.0:
-                c3_score = 90.0
-            elif ic_val > 8.0:
-                c3_score = 80.0
-            elif ic_val > 4.0:
-                c3_score = 65.0
-            elif ic_val > 2.0:
-                c3_score = 45.0
-            else:
-                c3_score = 20.0
+            ic_rules = rules["interest_coverage"]
+            c3_score = next((score for threshold, score in ic_rules["steps"] if ic_val > threshold), ic_rules["floor_score"])
             if nd_ebitda is not None and nd_ebitda <= 0.0:
-                c3_score = min(100.0, c3_score + 10.0)
+                c3_score = min(100.0, c3_score + ic_rules["net_cash_bonus"])
 
             c3_status = ComponentStatusEnum.IMPLEMENTED_VALID
             c3_contrib = round(c3_score * c3_full_w, 4)
@@ -545,10 +529,9 @@ class FastScoringEngineV2:
         if dil_val is not None:
             c5_score = round(self._piecewise_linear(dil_val, "dilution_curve"), 2)
             if sbc_val is not None:
-                if sbc_val > 0.08:
-                    c5_score = max(0.0, c5_score - 15.0)
-                elif sbc_val > 0.04:
-                    c5_score = max(0.0, c5_score - 5.0)
+                penalty = next((pts for threshold, pts in rules["sbc_penalty"]["steps"] if sbc_val > threshold), None)
+                if penalty is not None:
+                    c5_score = max(0.0, c5_score - penalty)
 
             c5_status = ComponentStatusEnum.IMPLEMENTED_VALID
             c5_contrib = round(c5_score * c5_full_w, 4)
@@ -618,7 +601,7 @@ class FastScoringEngineV2:
             provisional_coverage=round(d1_prov_cov, 4),
             metrics=d1_metrics,
             status=ScoringStatusEnum.PROVISIONAL,
-            confidence=ConfidenceEnum.HIGH if d1_cov >= 0.8 else ConfidenceEnum.MEDIUM,
+            confidence=ConfidenceEnum.HIGH if d1_cov >= conf_min_cov else ConfidenceEnum.MEDIUM,
             limitations=[],
             blocking_reasons=[],
         )
@@ -729,7 +712,8 @@ class FastScoringEngineV2:
                 input_provenance="DETERMINISTICALLY_CALCULATED",
             )
 
-        # 2.3 cash_conversion_of_growth (Weight: 0.20 in Dim 2)
+        # 2.3 cash_conversion_of_growth
+        ccg_rules = rules["cash_conversion_of_growth"]
         # Evaluated as multi-year incremental cash conversion: delta_cfo / delta_revenue
         g3_w = comp_weights[d2_id]["cash_conversion_of_growth"]
         g3_full_w = d2_w * g3_w
@@ -794,23 +778,25 @@ class FastScoringEngineV2:
                 is_ma_distorted = bool(m.get("perimeter_restatement_distorted", {}).get("value") or m.get("is_ma_distorted", {}).get("value"))
                 if not is_ma_distorted and d_rev > 0:
                     acq_total = sum((_get_metric_val(p, "acquisitions") or _get_metric_val(p, "business_acquisitions") or 0.0) for p in periods[1:])
-                    if acq_total > 0.50 * d_rev:
+                    if acq_total > ccg_rules["max_acquisitions_to_revenue_growth"] * d_rev:
                         is_ma_distorted = True
 
                 # Certified Guard Set (GUARD_1..GUARD_5 from fast_scoring_v2_1_1 policy)
                 if d_rev <= 0 or (d_opinc is not None and d_opinc <= 0):
                     ccg_blocked = True
                     ccg_block_reasons.append(f"GUARD_2_GROWTH_CONTRACTION: NOT_INTERPRETABLE_AS_GROWTH_CONVERSION: Multi-year delta revenue <= 0 ({d_rev:,.0f}) or delta operating income <= 0 ({d_opinc}).")
-                elif abs(d_rev) < 10_000_000.0 or (rev_start > 0 and (abs(d_rev) / rev_start) < 0.05) or (d_opinc is not None and abs(d_opinc) < 5_000_000.0):
+                elif abs(d_rev) < ccg_rules["min_revenue_growth_usd"] or (rev_start > 0 and (abs(d_rev) / rev_start) < ccg_rules["min_revenue_growth_ratio"]) or (d_opinc is not None and abs(d_opinc) < ccg_rules["min_operating_income_growth_usd"]):
                     ccg_blocked = True
-                    ccg_block_reasons.append(f"GUARD_1_IMMATERIAL_DENOMINATOR: UNRELIABLE_GROWTH_DENOMINATOR: |delta_revenue| ({abs(d_rev):,.0f}) < $10M or |delta_revenue|/base < 0.05 or |delta_opinc| < $5M.")
+                    ccg_block_reasons.append(f"GUARD_1_IMMATERIAL_DENOMINATOR: UNRELIABLE_GROWTH_DENOMINATOR: |delta_revenue| ({abs(d_rev):,.0f}) < ${ccg_rules['min_revenue_growth_usd'] / 1e6:.0f}M or |delta_revenue|/base < {ccg_rules['min_revenue_growth_ratio']} or |delta_opinc| < ${ccg_rules['min_operating_income_growth_usd'] / 1e6:.0f}M.")
                 else:
                     raw_ratio = d_cfo / d_rev
                     raw_fcf_ratio = (d_fcf / d_rev) if (d_fcf is not None and d_rev != 0) else None
-                    if raw_ratio < -5.0 or raw_ratio > 10.0:
+                    lo, hi = ccg_rules["ratio_bounds"]
+                    max_wc = ccg_rules["max_working_capital_to_cfo_growth"]
+                    if raw_ratio < lo or raw_ratio > hi:
                         ccg_blocked = True
-                        ccg_block_reasons.append(f"GUARD_3_EXTREME_OUTLIER: Incremental cash conversion ratio ({raw_ratio:.4f}) outside bounds [-5.0, 10.0].")
-                    elif d_cfo > 0 and ((wc_inflow_end is not None and wc_inflow_end > 1.0 * d_cfo) or (wc_inflow_cum is not None and wc_inflow_cum > 1.0 * d_cfo)):
+                        ccg_block_reasons.append(f"GUARD_3_EXTREME_OUTLIER: Incremental cash conversion ratio ({raw_ratio:.4f}) outside bounds [{lo}, {hi}].")
+                    elif d_cfo > 0 and ((wc_inflow_end is not None and wc_inflow_end > max_wc * d_cfo) or (wc_inflow_cum is not None and wc_inflow_cum > max_wc * d_cfo)):
                         ccg_blocked = True
                         ccg_block_reasons.append("GUARD_4_WORKING_CAPITAL_REVERSAL: WORKING_CAPITAL_DISTORTION: Working capital cash inflow exceeds 100% of delta operating cash flow.")
                     elif is_ma_distorted:
@@ -826,8 +812,7 @@ class FastScoringEngineV2:
             ccg_blocked = True
             ccg_block_reasons.append("INSUFFICIENT_ANNUAL_PERIODS")
 
-        # Curve for incremental cash conversion: [0.0, 0], [0.20, 40], [0.35, 70], [0.50, 85], [0.70, 95], [1.0, 100]
-        ccg_nodes = [[0.0, 0.0], [0.20, 40.0], [0.35, 70.0], [0.50, 85.0], [0.70, 95.0], [1.0, 100.0]]
+        ccg_nodes = curves["cash_conversion_of_growth_curve"]
 
         if not ccg_blocked and inc_cc_val is not None:
             # Piecewise linear interpolation
@@ -843,7 +828,7 @@ class FastScoringEngineV2:
                         g3_score = y1 + (inc_cc_val - x1) * (y2 - y1) / (x2 - x1)
                         break
                 else:
-                    g3_score = 50.0
+                    g3_score = rules["unresolved_curve_score"]
 
             g3_score = round(g3_score, 2)
             g3_status = ComponentStatusEnum.IMPLEMENTED_PROVISIONAL
@@ -949,7 +934,7 @@ class FastScoringEngineV2:
             provisional_coverage=round(d2_prov_cov, 4),
             metrics=d2_metrics,
             status=ScoringStatusEnum.PROVISIONAL,
-            confidence=ConfidenceEnum.HIGH if d2_cov >= 0.8 else ConfidenceEnum.MEDIUM,
+            confidence=ConfidenceEnum.HIGH if d2_cov >= conf_min_cov else ConfidenceEnum.MEDIUM,
             limitations=[],
             blocking_reasons=[],
         )
@@ -1121,7 +1106,7 @@ class FastScoringEngineV2:
             provisional_coverage=round(d3_prov_cov, 4),
             metrics=d3_metrics,
             status=ScoringStatusEnum.PROVISIONAL,
-            confidence=ConfidenceEnum.HIGH if d3_cov >= 0.8 else ConfidenceEnum.MEDIUM,
+            confidence=ConfidenceEnum.HIGH if d3_cov >= conf_min_cov else ConfidenceEnum.MEDIUM,
             limitations=[],
             blocking_reasons=[],
         )
@@ -1150,21 +1135,10 @@ class FastScoringEngineV2:
         # Branch A: Complete mandatory primary documentary evidence
         if acct_ev is not None and acct_ev.get("is_complete") is True and acct_ev.get("evidence_status") == "COMPLETE":
             # Discrete curve from policy
-            acct_curve = getattr(self.policy, "dimension_scoring_rules", {}).get("accounting_integrity_discrete_curve_v1") if hasattr(self.policy, "dimension_scoring_rules") else None
-            if not isinstance(acct_curve, dict):
-                acct_curve = {
-                    "CLEAN": 90.0,
-                    "QUALIFIED_OPINION": 60.0,
-                    "MATERIAL_WEAKNESS": 50.0,
-                    "RESTATEMENT": 40.0,
-                    "ADVERSE_ICFR": 30.0,
-                    "GOING_CONCERN": 10.0,
-                    "LATE_FILING_PENALTY": -20.0,
-                }
-
+            acct_curve = curves["accounting_integrity_discrete_curve_v1"]
             cat = acct_ev.get("accounting_integrity_category") or "CLEAN"
-            base_score = float(acct_curve.get(cat, 90.0))
-            late_penalty = float(acct_curve.get("LATE_FILING_PENALTY", -20.0)) if acct_ev.get("late_filing_5y") else 0.0
+            base_score = float(acct_curve.get(cat, acct_curve["CLEAN"]))
+            late_penalty = float(acct_curve["LATE_FILING_PENALTY"]) if acct_ev.get("late_filing_5y") else 0.0
             acct_score = round(max(0.0, min(100.0, base_score + late_penalty)), 2)
 
             firm_name = acct_ev.get("primary_auditor_name") or "Independent Registered Public Accounting Firm"
@@ -1241,7 +1215,7 @@ class FastScoringEngineV2:
         # 4.2 maximum_revenue_drawdown / observed_revenue_drawdown_resilience
         # Conceptually: observed_revenue_drawdown_resilience_score
         v2_metric_id = "observed_revenue_drawdown_resilience" if "observed_revenue_drawdown_resilience" in comp_weights[d4_id] else "maximum_revenue_drawdown"
-        v2_w = comp_weights[d4_id].get(v2_metric_id, comp_weights[d4_id].get("maximum_revenue_drawdown", 0.35))
+        v2_w = comp_weights[d4_id][v2_metric_id]
         v2_full_w = d4_w * v2_w
         dd_val = m.get("maximum_revenue_drawdown", {}).get("value")
         if dd_val is not None:
@@ -1294,7 +1268,7 @@ class FastScoringEngineV2:
         total_periods_oi = len(ois)
         loss_freq = loss_periods / total_periods_oi if total_periods_oi > 0 else 0.0
 
-        loss_nodes = [[0.0, 100.0], [0.20, 60.0], [0.40, 25.0], [0.60, 0.0]]
+        loss_nodes = curves["operating_loss_frequency_curve"]
         if loss_freq <= loss_nodes[0][0]:
             v3_score = loss_nodes[0][1]
         elif loss_freq >= loss_nodes[-1][0]:
@@ -1307,7 +1281,7 @@ class FastScoringEngineV2:
                     v3_score = y1 + (loss_freq - x1) * (y2 - y1) / (x2 - x1)
                     break
             else:
-                v3_score = 50.0
+                v3_score = rules["unresolved_curve_score"]
 
         v3_score = round(v3_score, 2)
         v3_status = ComponentStatusEnum.IMPLEMENTED_VALID if v3_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
@@ -1338,6 +1312,7 @@ class FastScoringEngineV2:
         v4_full_w = d4_w * v4_w
         v4_eligibility = (v4_w > 0.0)
 
+        max_nd_oi = rules["balance_sheet_stress"]["max_net_debt_to_operating_income"]
         stress_events = 0
         stress_details = []
         observable_stress_periods = 0
@@ -1373,9 +1348,9 @@ class FastScoringEngineV2:
 
             if oi_p is not None and net_debt_p is not None:
                 period_observed = True
-                if oi_p > 0 and net_debt_p > 0 and (net_debt_p / oi_p) > 4.0:
+                if oi_p > 0 and net_debt_p > 0 and (net_debt_p / oi_p) > max_nd_oi:
                     stress_events += 1
-                    stress_details.append(f"FY{fy_p}: Elevated leverage (Net Debt / OI = {net_debt_p/oi_p:.2f}x > 4.0x)")
+                    stress_details.append(f"FY{fy_p}: Elevated leverage (Net Debt / OI = {net_debt_p/oi_p:.2f}x > {max_nd_oi}x)")
                 elif oi_p <= 0 and net_debt_p > 0:
                     stress_events += 1
                     stress_details.append(f"FY{fy_p}: Operating loss with net debt ({net_debt_p:,.0f})")
@@ -1390,14 +1365,8 @@ class FastScoringEngineV2:
             v4_cov = 0.0
             v4_input_status = "INSUFFICIENT_DATA"
         else:
-            if stress_events == 0:
-                v4_score = 100.0
-            elif stress_events == 1:
-                v4_score = 75.0
-            elif stress_events == 2:
-                v4_score = 50.0
-            else:
-                v4_score = 25.0
+            by_events = rules["balance_sheet_stress"]["score_by_stress_events"]
+            v4_score = by_events[min(stress_events, len(by_events) - 1)]
 
             v4_status = ComponentStatusEnum.IMPLEMENTED_VALID if v4_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
             v4_contrib = round(v4_score * v4_full_w, 4) if v4_eligibility else 0.0
@@ -1473,7 +1442,7 @@ class FastScoringEngineV2:
             provisional_coverage=round(d4_prov_cov, 4),
             metrics=d4_metrics,
             status=ScoringStatusEnum.PROVISIONAL,
-            confidence=ConfidenceEnum.HIGH if d4_cov >= 0.8 else ConfidenceEnum.MEDIUM,
+            confidence=ConfidenceEnum.HIGH if d4_cov >= conf_min_cov else ConfidenceEnum.MEDIUM,
             limitations=[],
             blocking_reasons=[],
         )
@@ -1523,6 +1492,7 @@ class FastScoringEngineV2:
                 ) * d_obj.dimension_weight
                 comp_full_total += dim_full_weighted
 
+                rw = rules["sensitivity_reweighting"]
                 # Capped partial redistribution:
                 # Restrictions:
                 # 1. max_adjusted_component_weight = 0.40 of dimension
@@ -1532,12 +1502,12 @@ class FastScoringEngineV2:
                 dim_capped_weighted = 0.0
                 for met in app_scoring:
                     orig_w = met.weight_in_dimension
-                    max_allowed_w = min(0.40, orig_w * 1.50)
+                    max_allowed_w = min(rw["max_component_weight"], orig_w * rw["max_weight_increase_factor"])
                     allocated_w = max_allowed_w
                     dim_capped_weighted += met.component_score * allocated_w * d_obj.dimension_weight
                     met.redistributed_weight = round(allocated_w * d_obj.dimension_weight, 4)
 
-                total_allocated_dim_w = sum(min(0.40, met.weight_in_dimension * 1.50) for met in app_scoring)
+                total_allocated_dim_w = sum(min(rw["max_component_weight"], met.weight_in_dimension * rw["max_weight_increase_factor"]) for met in app_scoring)
                 unallocated_dim_fraction = max(0.0, 1.0 - total_allocated_dim_w)
                 total_unallocated_reporting_weight += unallocated_dim_fraction * d_obj.dimension_weight
                 comp_capped_total += dim_capped_weighted
@@ -1571,6 +1541,8 @@ class FastScoringEngineV2:
             d3_id: d3_raw_dim,
             d4_id: d4_raw_dim,
         }
+        weight_set_b1 = self.policy.dimension_weight_sets["B1"]
+        weight_set_b2 = self.policy.dimension_weight_sets["B2"]
         score_b1 = round(sum(dim_raw_scores[k] * weight_set_b1[k] for k in weight_set_b1), 2)
         score_b2 = round(sum(dim_raw_scores[k] * weight_set_b2[k] for k in weight_set_b2), 2)
 
@@ -1668,7 +1640,7 @@ class FastScoringEngineV2:
             status="SHADOW",
             strategy="MID_LARGE_CAP_V2",
             policy_id="fast_scoring_v2",
-            policy_version="2.0.0-shadow.1",
+            policy_version=self.policy.version,
             shadow_iteration=3,
             primary_weight_set=primary_weight_set,
             input_series_end_date=latest_period_end_date,

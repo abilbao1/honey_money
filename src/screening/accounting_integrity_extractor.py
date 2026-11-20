@@ -29,16 +29,6 @@ class SecAccountingIntegrityExtractor:
 
     SCHEMA_VERSION = "accounting_integrity_evidence_v1"
 
-    DEFAULT_BASE_SCORES = {
-        "CLEAN": 90.0,
-        "QUALIFIED_OPINION": 60.0,
-        "MATERIAL_WEAKNESS": 50.0,
-        "RESTATEMENT": 40.0,
-        "ADVERSE_ICFR": 30.0,
-        "GOING_CONCERN": 10.0,
-    }
-    DEFAULT_LATE_FILING_PENALTY = -20.0
-
     def __init__(
         self,
         documentary_snapshot_path: Optional[str] = None,
@@ -326,8 +316,11 @@ class SecAccountingIntegrityExtractor:
         else:
             category = "CLEAN"
 
-        base_score = self.DEFAULT_BASE_SCORES[category]
-        late_pen = self.DEFAULT_LATE_FILING_PENALTY if has_late else 0.0
+        from src.scoring.policy import load_policy
+
+        scores = load_policy().dimension_scoring_rules["accounting_integrity_discrete_curve_v1"]
+        base_score = scores[category]
+        late_pen = scores["LATE_FILING_PENALTY"] if has_late else 0.0
         final_score = round(max(0.0, min(100.0, base_score + late_pen)), 2)
 
         latest_annual_summary = {
