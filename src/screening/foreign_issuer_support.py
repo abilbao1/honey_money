@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 """Foreign Private Issuer (FPI) and Cross-Border Reporting Support.
 
-Work Package: WP-H6A
-Decision Reference: DEC-20261109-045
 
 Provides:
 1. Supported reporting currency registry and monetary unit validation.

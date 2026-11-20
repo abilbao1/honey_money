@@ -22,7 +22,7 @@ from src.screening.foreign_issuer_support import (
     is_monetary_currency_unit,
 )
 
-# Canonical Historical Exporter Authority (DEC-20261017-036 / WP-H2A)
+# Canonical Historical Exporter Authority
 IS_CANONICAL_EXPORTER = True
 CANONICAL_CONTRACT_VERSION = "1.5.0"
 
@@ -909,7 +909,7 @@ class HistoricalExporter:
                 if matched_fy is not None and matched_fy in target_fys:
                     candidates_by_metric_fy[metric_name][matched_fy].append(f)
 
-        # Discover corporate stock split events (WP-H2C / DEC-20261017-036)
+        # Discover corporate stock split events
         from src.screening.split_normalizer import discover_split_events, normalize_share_facts, get_split_audit_metadata
         split_facts_pool = []
         if "split_facts" in sec_raw_facts:

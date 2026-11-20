@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """FastApplicabilityGate: Profile and Business Stage Applicability Gate for FAST 2.1.
 
-Mandate: DEC-20260925-031
 Migrates ProfileSelector into a versioned, canonical pre-scoring applicability gate.
 Operates between Stage 1 selection and Stage 2 FAST Standard scoring.
 

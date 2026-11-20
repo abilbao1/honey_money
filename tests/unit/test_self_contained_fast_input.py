@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Unit tests for WP-H3C: Self-Contained fast_input.parquet and Zero Raw SEC Access in FAST Scoring.
+"""Unit tests for Self-Contained fast_input.parquet and Zero Raw SEC Access in FAST Scoring.
 
 Verifies:
 1. FAST_INPUT_PARQUET_SCHEMA has zero pa.null() columns and exactly 90 explicit typed columns.

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Distress Evidence and Gate Contracts (DEC-20261026-038).
+"""Distress Evidence and Gate Contracts.
 
 Defines typed schemas, enums, signal data structures, and deterministic evidence
 ledger for point-in-time distress identification, lifecycle tracking, and gating.

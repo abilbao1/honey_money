@@ -375,7 +375,7 @@ class FastScoringEngineV2:
                 input_provenance="DETERMINISTICALLY_CALCULATED",
             )
         elif ic_status in ("NOT_APPLICABLE_CERTIFIED_DEBT_FREE", "STANDARD_RATIO_NOT_MEANINGFUL_NET_FINANCIAL_INCOME", "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT", "NET_FINANCIAL_INCOME_WITH_NET_CASH"):
-            # Mandatory Governance Directive DEC-20260925-031 & DEC-20260926-033:
+            # Mandatory Governance Directive &
             # Zero-interest / debt-free entities receive NO artificial substitute score (no 70.0, no 80.0).
             # Certified debt-free is NOT_APPLICABLE.
             # Net financial income with debt is POLICY_TREATMENT_UNDEFINED (debt capacity remains applicable).
@@ -1428,12 +1428,12 @@ class FastScoringEngineV2:
             warnings=["STRESS_EVENTS_AUDIT: Acute financial distress triggers; diagnostic only in Non-Overlapping Governance."] if observable_stress_periods > 0 else ["INSUFFICIENT_STRESS_OBSERVATIONS: Zero observable debt, cash, CFO or operating income periods."],
         )
 
-        # 4.5 customer_or_channel_concentration (Excluded from primary scope under DEC-20260925-030/031: weight=0.0)
+        # 4.5 customer_or_channel_concentration
         v5_w = 0.0
         v5_full_w = 0.0
 
         # Customer and channel concentration is delegated exclusively to Deep Research Evidence Ledger.
-        # Excluded from score_primary under DEC-20260925-030/031.
+        # Excluded from score_primary .
         # Neutral value 50.0 exists exclusively in sensitivity modeling / diagnostic lineage.
         d4_metrics["customer_or_channel_concentration"] = FastScoringMetricV2(
             component_id="customer_or_channel_concentration",

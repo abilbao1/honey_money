@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """FastGatePrecedenceResolver: Unified Precedence and State Preservation for FAST Gates.
 
-Mandates: DEC-20260925-031, DEC-20261026-038 (H4 Governance)
 Resolves explicit deterministic precedence between FastDistressGate and FastApplicabilityGate.
 Preserves both axes on every evaluated entity:
 - profile_applicability_status

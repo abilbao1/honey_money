@@ -433,7 +433,7 @@ def calculate_edgar_metrics(
     annual = sec_data.get('annual', {})
     quarterly = sec_data.get('quarterly', {})
     
-    # Discover split events and normalize share series (WP-H2C / DEC-20261017-036)
+    # Discover split events and normalize share series
     from src.screening.split_normalizer import discover_split_events, normalize_share_facts
     split_facts = sec_data.get('split_facts', [])
     if not split_facts:

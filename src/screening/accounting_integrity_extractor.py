@@ -6,7 +6,7 @@ data/sec_edgar/sec_documentary_evidence_snapshot_v1.json at filed_at <= data_cut
 (with a 5-year lookback for Form 8-K Item 4.02 non-reliance restatements and
 NT 10-K / NT 10-Q late filing notifications).
 
-Fulfills FAST-INC-01 Option B:
+Fulfills
 - Point-in-time documentary extraction from primary periodic and current reports.
 - Zero network calls (offline snapshot only).
 - Zero company-specific logic or hardcoded dictionaries.

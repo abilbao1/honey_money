@@ -35,7 +35,7 @@ class EnrichedCandidate:
     primary_exchange: Optional[str] = None
     entity_type: Optional[str] = None
 
-    # --- Mandatory Flow Financial Fields (WP-H2B) ---
+    # --- Mandatory Flow Financial Fields ---
     revenue_ttm: Optional[float] = None
     revenue_ttm_status: str = "INSUFFICIENT_DATA"
     revenue_latest_annual: Optional[float] = None
@@ -833,7 +833,7 @@ def build_failed_missing_full_sec_candidate(
         quality_score=getattr(res, "quality_score", 0.0),
         valuation_score=getattr(res, "valuation_score", 0.0),
         reasons_failed="FAILED_MISSING_FULL_SEC_PAYLOAD",
-        data_warnings="FAILED_MISSING_FULL_SEC_PAYLOAD: Full SEC facts payload missing or empty for survivor; restricted payload fallback prohibited under FAST-INC-04b.",
+        data_warnings="FAILED_MISSING_FULL_SEC_PAYLOAD: Full SEC facts payload missing or empty for survivor; restricted payload fallback prohibited b.",
         sic=getattr(cand, "sic_code", None) or getattr(cand, "sic", None) or sub_data.get("sic"),
         sic_description=getattr(cand, "sic_description", None) or sub_data.get("sic_description"),
         primary_exchange=getattr(cand, "primary_exchange", None) or getattr(cand, "exchange", None) or sub_data.get("primary_exchange"),

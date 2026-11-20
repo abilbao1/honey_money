@@ -1,8 +1,5 @@
 """
-Test Suite: WP-H2C Split Normalization
-Work Package: WP-H2C / Hito H2
-Decision Reference: DEC-20261017-036
-Specification: governance/h2c_split_normalization_spec.json
+Test Suite: Split Normalization
 
 Covers all 7 mandatory verification scenarios from Director's specification:
 1. test_case_1_unsplit_company_control

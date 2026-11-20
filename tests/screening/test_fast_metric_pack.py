@@ -94,7 +94,7 @@ def test_fast_metric_pack_null_preservation_and_cv():
     # current_ratio strictly null
     assert pack.metrics["current_ratio"].value is None
 
-    # interest coverage with zero interest expense in last year: must be None per DEC-20260925-031
+    # interest coverage with zero interest expense in last year: must be None
     assert pack.metrics["interest_coverage"].value is None
     assert pack.metrics["interest_coverage"].availability_status in (
         "NOT_APPLICABLE_CERTIFIED_DEBT_FREE",

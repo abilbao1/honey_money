@@ -1,8 +1,5 @@
 """
 Split Normalizer for SEC Financial Time Series.
-Work Package: WP-H2C / Hito H2
-Decision Reference: DEC-20261017-036
-Specification: governance/h2c_split_normalization_spec.json
 
 Normalizes historical share observations (diluted weighted average, basic weighted average,
 and point-in-time outstanding) across corporate split events to a consistent post-split basis at data_cutoff.

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """FastDistressGate: Independent SEC evidence-based distress evaluation.
 
-Mandates: DEC-20260925-031, DEC-20261026-038 (H4 Governance)
 Operates as a pre-scoring gate separate from the ApplicabilityGate.
 Evaluates affirmative, verifiable SEC filings and audit disclosures at point-in-time cutoff.
 
@@ -13,7 +12,7 @@ Terminal Evidence (Immediate Block, result_status = BLOCKED_BANKRUPTCY | BLOCKED
 
 Non-Blocking Severe Warnings (is_blocked = False, result_status = None, distress_gate_result = DISTRESS_WARNING_NON_BLOCKING):
 - Going concern doubt (affirmative PCAOB AS 2415 auditor explanatory paragraph AND ASC 205-40 alleviated doubt)
-  Under DEC-20261026-038, going concern is a non-blocking warning unless accompanied by active bankruptcy,
+  Under going concern is a non-blocking warning unless accompanied by active bankruptcy,
   receivership, liquidation, or cessation of operations! Clean/negated opinion produces NO_BLOCKING_EVIDENCE_FOUND.
 - Covenant breach without insolvency
 - Active debt default (Form 8-K Item 2.04 or DebtDefaultAmount > 0) without active insolvency
@@ -77,7 +76,7 @@ class DistressGateResult:
 
 
 class FastDistressGate:
-    """Pre-scoring distress gate evaluating primary SEC filing evidence (DEC-20261026-038)."""
+    """Pre-scoring distress gate evaluating primary SEC filing evidence."""
 
     GATE_VERSION = "2.0.0"
 
@@ -284,7 +283,7 @@ class FastDistressGate:
                 evidence["cessation_of_operations"] = True
 
         # -------------------------------------------------------------
-        # 4. Going Concern Doubt (DEC-20261026-038)
+        # 4. Going Concern Doubt
         # Non-blocking severe warning unless accompanied by terminal bankruptcy/liquidation/cessation!
         # Clean/negated language produces NO_BLOCKING_EVIDENCE_FOUND.
         # -------------------------------------------------------------
@@ -307,7 +306,7 @@ class FastDistressGate:
             )
 
             if has_auditor_qualification:
-                msg = "DISTRESS_WARNING: Independent auditor report contains going concern explanatory paragraph (PCAOB AS 2415). Non-blocking severe warning under DEC-20261026-038."
+                msg = "DISTRESS_WARNING: Independent auditor report contains going concern explanatory paragraph (PCAOB AS 2415). Non-blocking severe warning ."
                 warnings.append(msg)
                 evidence["auditor_going_concern"] = "AUDITOR_GOING_CONCERN_QUALIFICATION"
                 active_warning_signals.append({
@@ -469,7 +468,7 @@ class FastDistressGate:
             })
 
         # -------------------------------------------------------------
-        # 9. Market listing / Ticker Q suffix Disambiguation (DEC-20261026-038)
+        # 9. Market listing / Ticker Q suffix Disambiguation
         # Standard tickers of length <= 4 ending in Q (e.g. NDAQ, IONQ, HPQ, QQQ)
         # MUST NOT trigger has_q_suffix or emit any Q-suffix warning!
         # -------------------------------------------------------------
@@ -552,7 +551,7 @@ class FastDistressGate:
             )
 
         # -------------------------------------------------------------
-        # 12. Incomplete Distress Evidence Check (DEC-20261026-038 & FAST-INC-03)
+        # 12. Incomplete Distress Evidence Check
         # When no terminal distress block is active:
         # - Declared UNAVAILABLE triggers BLOCKED_INPUT_FAILED
         # - enforce_complete=True and coverage in (UNAVAILABLE, PARTIAL) triggers BLOCKED_INPUT_FAILED

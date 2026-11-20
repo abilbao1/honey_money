@@ -17,8 +17,6 @@ class Config:
     FEDERALES_ROOT = Path(__file__).resolve().parents[3]
     DATA_DIR = Path(os.getenv("FEDERALES_DATA_DIR", str(FEDERALES_ROOT / "data")))
     SEC_DIR = Path(os.getenv("SEC_EDGAR_DIR", str(DATA_DIR / "sec_edgar")))
-    if not SEC_DIR.exists():
-        SEC_DIR.mkdir(parents=True, exist_ok=True)
     FACTS_ZIP_PATH = SEC_DIR / "companyfacts.zip"
     
     # Market Cap Categories

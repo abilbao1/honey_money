@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Comprehensive Unit Tests for FastDistressGate v2.0.0 and Precedence Integration.
 
-Mandate: DEC-20261026-038 (H4 Governance)
 Validates:
 1. Terminal Blocking: Active Chapter 11, receivership/Chapter 7, liquidation, cessation of operations.
 2. Non-Blocking Warnings: Affirmative & alleviated going concern, covenant breach, active debt default,
@@ -119,11 +118,11 @@ def test_terminal_block_cessation_of_operations():
 
 
 # =============================================================================
-# 2. Non-Blocking Severe Warnings (DEC-20261026-038)
+# 2. Non-Blocking Severe Warnings
 # =============================================================================
 
 def test_going_concern_affirmative_auditor_qualification_is_non_blocking():
-    """Mandate DEC-20261026-038: Affirmative PCAOB AS 2415 going concern is a non-blocking warning."""
+    """Mandate Affirmative PCAOB AS 2415 going concern is a non-blocking warning."""
     candidate = {
         "cik": "0000099995",
         "ticker": "WARN",
@@ -142,7 +141,7 @@ def test_going_concern_affirmative_auditor_qualification_is_non_blocking():
 
 
 def test_going_concern_alleviated_by_management_plan_is_non_blocking():
-    """Mandate DEC-20261026-038: ASC 205-40 alleviated doubt is a non-blocking warning."""
+    """Mandate ASC 205-40 alleviated doubt is a non-blocking warning."""
     candidate = {
         "cik": "0000099996",
         "ticker": "ALVI",
@@ -157,7 +156,7 @@ def test_going_concern_alleviated_by_management_plan_is_non_blocking():
 
 
 def test_going_concern_clean_unmodified_opinion_emits_no_warning():
-    """Mandate DEC-20261026-038: Clean/negated going concern produces zero warnings."""
+    """Mandate Clean/negated going concern produces zero warnings."""
     candidate = {
         "cik": "0000320193",
         "ticker": "AAPL",
@@ -276,7 +275,7 @@ def test_negative_cash_flow_and_weak_coverage_warning():
 
 @pytest.mark.parametrize("ticker", ["NDAQ", "IONQ", "HPQ", "QQQ"])
 def test_short_tickers_ending_in_q_never_emit_distress_warning(ticker):
-    """Mandate DEC-20261026-038: Tickers <= 4 characters ending in Q MUST NOT emit Q-suffix warnings."""
+    """Mandate Tickers <= 4 characters ending in Q MUST NOT emit Q-suffix warnings."""
     candidate = {
         "ticker": ticker,
         "company_name": f"{ticker} CORP",
@@ -290,7 +289,7 @@ def test_short_tickers_ending_in_q_never_emit_distress_warning(ticker):
 
 
 def test_otc_5_character_q_suffix_emits_corroborating_warning():
-    """Mandate DEC-20261026-038: 5-character OTC ticker ending in Q emits corroborating warning."""
+    """Mandate 5-character OTC ticker ending in Q emits corroborating warning."""
     candidate = {
         "ticker": "CMLSQ",
         "company_name": "CUMULUS MEDIA INC",

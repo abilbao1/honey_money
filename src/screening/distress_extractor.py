@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Deterministic Point-in-Time SEC Distress Evidence Extractor (DEC-20261026-038).
+"""Deterministic Point-in-Time SEC Distress Evidence Extractor.
 
 Extracts and evaluates primary point-in-time SEC distress evidence from:
 1. SEC XBRL Company Facts (LiabilitiesSubjectToCompromise*, DebtorReorganizationItems*,

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Unit tests for WP-H3B: Offline Analytical Runtime Isolation (Fail-Closed)
+"""Unit tests for Offline Analytical Runtime Isolation (Fail-Closed)
 
 and Preservation of candidates_stage1.parquet.
 
@@ -251,7 +251,7 @@ def test_candidate_loader_preserves_stage1_candidates(tmp_path):
 def test_screener_regression_baseline_runs_under_network_guard():
     """Gate 6: Confirms the official screener regression baseline executes 100% offline under OfflineNetworkGuard."""
     repo_root = Path(__file__).resolve().parent.parent.parent
-    baseline_test_path = repo_root / "tests" / "stage1" / "test_screener_regression_baseline.py"
+    baseline_test_path = repo_root / "tests" / "screening" / "test_screener_regression_baseline.py"
     assert baseline_test_path.exists()
 
     with OfflineNetworkGuard():

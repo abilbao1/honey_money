@@ -1508,7 +1508,7 @@ def calculate_fast_metrics(
 
     if latest_int is not None and latest_op is not None:
         if latest_int == 0.0:
-            # Mandate DEC-20260925-031: Prohibit artificial 100x imputation.
+            # Mandate Prohibit artificial 100x imputation.
             # value must be None, with explicit economic status.
             int_cov_val = None
             is_certified_debt_free = (

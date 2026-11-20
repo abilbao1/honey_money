@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Test Suite: WP-H6A Foreign Private Issuer Support, IFRS Taxonomy, 6-K Classifier & Safeguards.
+"""Test Suite: Foreign Private Issuer Support, IFRS Taxonomy, 6-K Classifier & Safeguards.
 
-Decision Reference: DEC-20261109-045
-Contract: governance/contracts/WP-H6A.contract.json
 
 Verifies:
 1. FPI identification across 20-F, 40-F, transitioned filers, and domestic filers.

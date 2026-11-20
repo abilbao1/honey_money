@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Macro and risk-free rate provider for Stage 1 runtime (WP-H3B).
+"""Macro and risk-free rate provider for Stage 1 runtime.
 
 Provides:
 - get_risk_free_rate: returns deterministic risk-free rate in offline mode (default)

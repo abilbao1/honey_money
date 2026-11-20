@@ -48,7 +48,7 @@ class MetricObservation(BaseModel):
     interest_measure: Optional[str] = None  # "ACCRUAL_INTEREST", "CASH_INTEREST_PROXY"
     methodology_status: Optional[str] = None  # "STANDARD", "PROVISIONAL"
     limitation: Optional[str] = None  # "ACCRUAL_INTEREST_NOT_AVAILABLE"
-    # Split normalization metadata (WP-H2C / DEC-20261017-036)
+    # Split normalization metadata
     split_normalization: Optional[Dict[str, Any]] = None
 
 class DerivedFinancialMetric(BaseModel):

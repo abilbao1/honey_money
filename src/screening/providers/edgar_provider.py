@@ -583,6 +583,7 @@ class EdgarProvider:
                 with urllib.request.urlopen(req) as response:
                     content = response.read()
                     if content:
+                        os.makedirs(os.path.dirname(os.path.abspath(self.facts_zip_path)), exist_ok=True)
                         with open(self.facts_zip_path, 'wb') as f:
                             f.write(content)
                         logger.info("Download complete.")
@@ -733,7 +734,7 @@ class EdgarProvider:
     ) -> Tuple[List[dict], dict]:
         """
         Builds a canonical, deduplicated universe at issuer grain (1 row per CIK).
-        Mandated by Project Governance, DEC-20260922-016, and sec-identity-resolution skill.
+         and sec-identity-resolution skill.
         
         Rules:
         1. 10-digit CIK normalization (str(cik).zfill(10)).

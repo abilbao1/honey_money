@@ -4,7 +4,7 @@
 Certified mechanical adapter that transforms candidate identities from preliminary
 filtering Parquet into fully typed FastScoringEntityInput contracts.
 
-Responsibilities per DEC-20260923-020:
+Responsibilities :
 - Preserves exact selected candidate identity from preliminary Parquet (candidates_enriched_mid-large.parquet).
 - Reconciles canonical identity via EntityIdentityGate and SecurityMaster.
 - Extracts point-in-time SEC raw facts from companyfacts.zip using certified EdgarProvider parser without network downloads.
@@ -802,7 +802,7 @@ class PreliminaryParquetToFastInputAdapter:
             meta["resolved_operating_income_latest_annual"] = candidate_dict.get("operating_income_latest_annual")
             meta["resolved_operating_income_latest_annual_status"] = candidate_dict.get("operating_income_latest_annual_status")
 
-        # 2. Combined Gate Resolution with Deterministic Precedence (DEC-20260925-031, DEC-20261026-038)
+        # 2. Combined Gate Resolution with Deterministic Precedence
         gate_res = FastGatePrecedenceResolver.resolve(
             candidate_dict,
             data_cutoff=self.data_cutoff,
@@ -944,7 +944,7 @@ class PreliminaryParquetToFastInputAdapter:
         meta["series_verification"] = series_verification
         meta["working_capital_analysis"] = wc_analysis
 
-        # Check fail-closed invariants for FOREIGN_PRIVATE_ISSUER (DEC-20261026-038 & WP-H6B)
+        # Check fail-closed invariants for FOREIGN_PRIVATE_ISSUER
         if resolved_reporting_profile == "FOREIGN_PRIVATE_ISSUER":
             if meta.get("distress_evidence_coverage") in ("PARTIAL", "UNAVAILABLE"):
                 meta["result_status"] = "BLOCKED_INPUT_FAILED"

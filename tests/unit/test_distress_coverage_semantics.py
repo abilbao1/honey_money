@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Comprehensive Unit Tests for FAST-INC-03: Per-Profile Distress Coverage Semantics and Sealed v2 Snapshot (WP-H4R-02).
+"""Comprehensive Unit Tests for Per-Profile Distress Coverage Semantics and Sealed v2 Snapshot.
 
 Validates:
 1. Per-profile mandatory sources taxonomy and deterministic resolution:
@@ -21,12 +21,6 @@ Validates:
    - Active terminal blocks take precedence over incomplete evidence (returns DISTRESS_BLOCKED).
    - Under enforce_complete_distress_evidence=True with no terminal block: UNAVAILABLE and PARTIAL map to BLOCKED_INPUT_FAILED.
    - Under enforce_complete_distress_evidence=False with no terminal block: PARTIAL does not block.
-6. Sealed v2 snapshot & manifest verification:
-   - Snapshot v2 covers 193 entities, st_nlink == 1, physical independence.
-   - Superseded H4A snapshot is untouched (SHA-256 cc3bc3de63006c52369ca68c08820313e595343e12fde5c31f8b03176cd77928).
-   - OfflineNetworkGuard verifies zero network activity.
-7. Reconciliation dossier integrity:
-   - governance/fast_inc03_distress_coverage_resolution.json reconciles 62 H4A, 67 Stage 1, 193 universe entities.
 """
 
 import os

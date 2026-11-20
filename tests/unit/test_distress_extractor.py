@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Comprehensive Unit Tests for WP-H4A: Distress Evidence Contracts, SEC Distress Extractor,
-and Sealed Content-Addressed Distress Evidence Snapshot (DEC-20261026-038).
+"""Comprehensive Unit Tests for Distress Evidence Contracts, SEC Distress Extractor,
+and Sealed Content-Addressed Distress Evidence Snapshot.
 
 Verifies:
 1. All 13 mandatory fields on every DistressEvidenceSignal and contract typing.

@@ -1,11 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Comprehensive Unit Tests for WP-H4D: Real SEC Distress Validation.
+"""Comprehensive Unit Tests for Real SEC Distress Validation.
 
-Mandate: DEC-20261026-038 (H4 Governance)
-Closed Contract: governance/contracts/h4/WP-H4D.contract.json
 
 Verifies:
-1. All 11 mandatory H4 scenarios (DEC-20261026-038):
+1. All 11 mandatory H4 scenarios:
    - Scenario 1: Active bankruptcy at cutoff (CMLSQ, SAVE).
    - Scenario 2: Company emerged from Chapter 11 and superseded (HTZ, CHK, CMLSQ multi-cutoff, AMD).
    - Scenario 3: Confirmed liquidation (BBBY/DK-BUTTERFLY, MTLQU, WINTR).
@@ -21,7 +19,7 @@ Verifies:
 3. Zero false positives on negative controls (NDAQ, IONQ, HPQ, FICO, HTZ, CHK, CECO, AMD).
 4. Zero false negatives on positive controls (CMLSQ, SAVE, BBBY, MTLQU, WINTR, MISS).
 5. OfflineNetworkGuard compliance (zero network calls during analytical evaluation).
-6. 100% reconciliation between governance/h4d_real_sec_validation_cohort_evidence.json and live gate execution.
+6. (removed) reconciliation with a historical evidence artifactution.
 """
 
 import os
@@ -57,15 +55,6 @@ def _setup_security_master():
         os.environ["SECURITY_MASTER_ENV"] = prev_env
     else:
         os.environ.pop("SECURITY_MASTER_ENV", None)
-
-
-@pytest.fixture
-def evidence_artifact():
-    """Loads canonical evidence artifact governance/h4d_real_sec_validation_cohort_evidence.json."""
-    art_path = os.path.join(FEDERALES_DIR, "governance", "h4d_real_sec_validation_cohort_evidence.json")
-    assert os.path.exists(art_path), f"Evidence artifact missing at {art_path}"
-    with open(art_path, "r", encoding="utf-8") as f:
-        return json.load(f)
 
 
 # =============================================================================
@@ -640,8 +629,4 @@ def test_offline_network_guard_compliance():
         with pytest.raises(OfflineIsolationError):
             socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect(("1.1.1.1", 80))
 
-
-# =============================================================================
-# 15. Reconciliation with governance/h4d_real_sec_validation_cohort_evidence.json
-# =============================================================================
 
