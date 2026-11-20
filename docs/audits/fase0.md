@@ -19,13 +19,15 @@ El repo contiene solo el filtro (mid/large y small), el motor de scoring mid/lar
 | Referencias a cosas borradas | Ninguna en código, tests, config ni README, salvo dos textos que forman parte de la salida (hallazgo 33). |
 | Raíz | `AGENTS.md`, `CLAUDE.md`, `README.md`, `pyproject.toml`, `requirements.txt`, `.env.example`, `.gitignore`. |
 
+La ejecución completa desde la instalación limpia se hizo sobre el commit `4176796`. El último cambio de código (`76d72ac`: `CandidateLoader` exige carpeta de salida, para que los tests no creen `outputs/`) se comprobó con los tests y una ejecución corta (`--limit 400`), no con una ejecución completa.
+
 Referencia y salidas comparadas: `C:\Users\angel\Desktop\merkel\fase0_referencia\` (fuera del repo).
 
 ## Tamaño antes y después
 
 | | Antes (`pre-cleanup`) | Después |
 |---|---|---|
-| Ficheros versionados | 1.139 | 112 |
+| Ficheros versionados | 1.139 | 113 |
 | Raíz | 138 ficheros | 7 |
 | `governance/`, `data/` (versionado), `.agents/`, `legacy/` | 222 + 314 + 28 + 1 | 0 |
 | `src/` (líneas Python) | 62.739 (187 ficheros) | 24.741 (64) |

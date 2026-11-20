@@ -1,6 +1,6 @@
 # Plan de limpieza — Fase 0
 
-Estado: **aprobado por el usuario el 2026-11-20** con las recomendaciones de D1–D9. En ejecución.
+Estado: **aprobado por el usuario el 2026-11-20** con las recomendaciones de D1–D9. **Ejecutado el 2026-11-20**; resultado en [docs/audits/fase0.md](../audits/fase0.md).
 
 Rama: `claude/federales-fase-0-cleanup-5d2021` · Tag de archivo: `pre-cleanup` (commit `f1f6d33`, solo local).
 
