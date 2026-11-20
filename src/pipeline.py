@@ -31,6 +31,33 @@ SUPPORTED_STRATEGIES = tuple(STRATEGY_FILES)
 
 
 # ---------------------------------------------------------------------------
+# run
+# ---------------------------------------------------------------------------
+
+def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limit: int = 0) -> None:
+    """screen + (mid-large) score. Online, first downloads what the cutoff (today) needs."""
+    if online:
+        from src.fetch import companyfacts, market_data, sec_universe
+
+        sec_universe.run(data_cutoff)
+        companyfacts.run()
+        market_file = settings.DATA_DIR / "market_data" / f"preliminary_market_data_snapshot_{data_cutoff}.parquet"
+        if market_file.is_file():
+            logger.info(f"Market data of {data_cutoff} already downloaded: {market_file}")
+        else:
+            market_data.run(data_cutoff)
+    screen(strategy, data_cutoff, run_dir, limit=limit)
+    if strategy != "mid-large":
+        logger.info("Scoring is only defined for mid-large; stopping after screen.")
+        return
+    if online:
+        from src.fetch import sec_documents
+
+        sec_documents.run(run_dir, data_cutoff)
+    score(run_dir, data_cutoff=data_cutoff, strategy=strategy)
+
+
+# ---------------------------------------------------------------------------
 # screen
 # ---------------------------------------------------------------------------
 
@@ -48,24 +75,23 @@ def _load_strategy_config(strategy: str):
     return get_strategy(strategy)
 
 
-def screen(strategy: str, data_cutoff: str, run_dir: str, online: bool = False, limit: int = 0) -> int:
-    """Run the Stage 1 filter and write the candidate parquet files into run_dir."""
-    from contextlib import nullcontext
-
+def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0) -> int:
+    """Run the Stage 1 filter on the local data of the cutoff and write the candidates into run_dir."""
     from src.screening.offline import OfflineNetworkGuard
 
     if strategy not in SUPPORTED_STRATEGIES:
         raise ValueError(f"Unsupported strategy {strategy!r}; use one of {SUPPORTED_STRATEGIES}")
     os.makedirs(run_dir, exist_ok=True)
-    with (nullcontext() if online else OfflineNetworkGuard()):
-        _screen(strategy, data_cutoff, run_dir, offline_mode=not online, limit=limit)
+    with OfflineNetworkGuard():
+        _screen(strategy, data_cutoff, run_dir, limit=limit)
     Path(run_dir, "run.json").write_text(
         json.dumps({"strategy": strategy, "data_cutoff": data_cutoff}, indent=2), encoding="utf-8"
     )
     return 0
 
 
-def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool, limit: int) -> None:
+def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> None:
+    from src.fetch.sec_universe import load_universe
     from src.screening.candidate_loader import CandidateLoader
     from src.screening.enrichment import build_failed_missing_full_sec_candidate, enrich_candidate
     from src.screening.filter_engine import FilterEngine
@@ -89,21 +115,19 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
     logger.info(f"Strategy: {strategy_id} v{strategy_version}")
     is_mid_large = strategy == "mid-large"
 
-    edgar = EdgarProvider(offline_mode=offline_mode)
-    yf_provider = YFinanceProvider(offline_mode=offline_mode)
+    edgar = EdgarProvider()
+    yf_provider = YFinanceProvider()
     q_screener = FilterEngine(strat_config)
     v_screener = ValuationScreener()
     loader = CandidateLoader(output_dir=output_dir)
 
-    logger.info("Paso 1: Descargando Universo y Filtro OTC...")
-    universe = edgar.get_us_universe(data_cutoff=data_cutoff)
-    if not universe:
-        raise RuntimeError("No se pudo obtener el universo de SEC EDGAR.")
+    logger.info("Paso 1: Universo de la fecha...")
+    universe = load_universe(data_cutoff)
     if limit > 0:
         logger.info(f"Modo de prueba: limitando a las primeras {limit} empresas.")
         universe = universe[:limit]
 
-    logger.info("Paso 1.5: Filtro Sectorial (Excluyendo REITs) y Resolución Canónica de Universo...")
+    logger.info("Paso 1.5: Filtro Sectorial (Excluyendo REITs)...")
     universe_filtered = []
     excluded_sic = []
     for u in universe:
@@ -113,9 +137,8 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
         else:
             universe_filtered.append(u)
     logger.info(f"Empresas excluidas por ser REITs: {len(excluded_sic)}")
-
-    universe, _ = edgar.build_canonical_universe(universe_filtered, data_cutoff=data_cutoff)
-    logger.info(f"Universo canónico deduplicado: {len(universe)} emisores únicos")
+    universe = universe_filtered
+    logger.info(f"Universo: {len(universe)} emisores")
 
     required_concepts = strat_config.get_required_concepts()
     logger.info(f"Paso 2: Extraer datos JSON de SEC EDGAR (solo {len(required_concepts)} conceptos requeridos, PIT cutoff: {data_cutoff})...")
@@ -183,8 +206,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
                 r.metrics = calculate_edgar_metrics(ticker, data, bulk_prices.get(ticker, {}), data_cutoff=data_cutoff)
 
         logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
-        passed_tickers = [r.candidate.ticker for r in candidates_passed_quality]
-        val_data = {} if offline_mode else yf_provider.get_valuation_metrics(passed_tickers)
+        val_data = {}
         if is_mid_large:
             max_cands = strat_config.metadata.get("maximum_candidates") if getattr(strat_config, "metadata", None) else None
             top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=max_cands)
@@ -194,9 +216,8 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
             top_50 = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
 
         logger.info("Paso 7: Enriqueciendo TOP 50 con datos brutos...")
-        top_tickers = [c.candidate.ticker for c in top_50]
-        yf_enriched_data = {} if offline_mode else yf_provider.enrich_market_data(top_tickers)
-        macro_data = get_macro_data(offline_mode=offline_mode, data_cutoff=data_cutoff)
+        yf_enriched_data = {}
+        macro_data = get_macro_data(data_cutoff=data_cutoff)
         enriched_candidates = []
         for res in top_50:
             t = res.candidate.ticker

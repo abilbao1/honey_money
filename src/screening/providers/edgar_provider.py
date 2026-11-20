@@ -1,16 +1,11 @@
-import os
 import json
 import logging
 import zipfile
-import urllib.request
-from pathlib import Path
+
 from typing import Dict, List, Any, Optional, Tuple
-from datetime import datetime, timezone
-import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 
 from src.screening.config.settings import settings
-from src.screening.offline import OfflineIsolationError
 from src.screening.foreign_issuer_support import (
     IFRS_TAG_TO_STAGE1_CONCEPT,
     resolve_issuer_reporting_profile,
@@ -19,17 +14,11 @@ from src.screening.foreign_issuer_support import (
 logger = logging.getLogger(__name__)
 
 class EdgarProvider:
-    def __init__(self, offline_mode: bool = True):
-        self.offline_mode = offline_mode
-        self.user_agent = settings.SEC_USER_AGENT
-        if not self.user_agent or self.user_agent == "investment_bot@example.com":
-            logger.warning("SEC_USER_AGENT is set to default. Please use a real email for SEC EDGAR.")
-            
-        self.headers = {"User-Agent": self.user_agent}
+    """Reads companyfacts.zip (local file; `federales fetch facts` downloads it)."""
+
+    def __init__(self):
         self.facts_zip_path = settings.FACTS_ZIP_PATH
-        
-        self.sic_cache_path = settings.SEC_DIR / "sic_cache.json"
-        
+
         # Build synonym map from edgartools if available
         # Reverse mapping: tag_name (lowercase) -> concept_name
         self.tag_to_concept = {}
@@ -354,241 +343,11 @@ class EdgarProvider:
 
         self.ifrs_tag_to_concept = dict(IFRS_TAG_TO_STAGE1_CONCEPT)
 
-    def _fetch_sic(self, cik: int) -> Optional[str]:
-        """Fetches the SIC code from the SEC submissions endpoint for a single CIK."""
-        if self.offline_mode:
-            raise OfflineIsolationError("NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Live SIC fetch prohibited in offline mode")
-
-        padded_cik = str(cik).zfill(10)
-        url = f"https://data.sec.gov/submissions/CIK{padded_cik}.json"
-        req = urllib.request.Request(url, headers=self.headers)
-        try:
-            with urllib.request.urlopen(req) as response:
-                data = json.loads(response.read())
-                return data.get("sic")
-        except Exception as e:
-            logger.debug(f"Error fetching SIC for CIK {padded_cik}: {e}")
-            return None
-
-    def get_us_universe(self, data_cutoff: Optional[str] = None) -> List[dict]:
-        """Download or load US universe from frozen snapshots/local caches.
-
-        In offline_mode (default):
-        - Loads from local frozen universe snapshot in data/universe/universe_snapshot_{cutoff}.json
-          or the latest data/universe/universe_snapshot_*.json on disk without making network calls.
-        - If no local snapshot or local ticker cache exists, raises OfflineIsolationError.
-        In online mode (offline_mode=False):
-        - Downloads company_tickers_exchange.json from SEC EDGAR and filters exchanges.
-        """
-        if self.offline_mode:
-            repo_root = Path(__file__).resolve().parent.parent.parent.parent
-            univ_dir = repo_root / "data" / "universe"
-            target_snapshot = None
-
-            if data_cutoff:
-                cutoff_date = data_cutoff[:10] if len(data_cutoff) >= 10 else data_cutoff
-                candidates = [
-                    univ_dir / f"universe_snapshot_{cutoff_date}.json",
-                    univ_dir / f"universe_snapshot_{data_cutoff}.json",
-                ]
-                for c in candidates:
-                    if c.exists():
-                        target_snapshot = c
-                        break
-
-            if target_snapshot is None and univ_dir.exists():
-                json_files = sorted(univ_dir.glob("universe_snapshot_*.json"), key=lambda p: p.name, reverse=True)
-                if json_files:
-                    target_snapshot = json_files[0]
-
-            if target_snapshot is not None and target_snapshot.exists():
-                logger.info(f"Loading US universe from local frozen snapshot: {target_snapshot}")
-                with open(target_snapshot, "r", encoding="utf-8") as f:
-                    snap_data = json.load(f)
-
-                if isinstance(snap_data, dict) and "canonical_issuers" in snap_data:
-                    sic_cache = {}
-                    if self.sic_cache_path.exists():
-                        try:
-                            with open(self.sic_cache_path, "r", encoding="utf-8") as f:
-                                sic_cache = json.load(f)
-                        except Exception:
-                            sic_cache = {}
-                    snap_meta = snap_data.get("metadata") or {}
-                    snap_sha256 = snap_meta.get("snapshot_sha256")
-                    snap_total = snap_meta.get("total_canonical_issuers")
-                    raw_issuers = snap_data["canonical_issuers"]
-                    universe = []
-                    for u in raw_issuers:
-                        cik_norm = str(u.get("cik", "")).strip().zfill(10)
-                        sym = u.get("symbol") or u.get("ticker")
-                        sic_val = u.get("sic")
-                        if sic_val is None and sic_cache:
-                            unpadded = cik_norm.lstrip("0") or "0"
-                            sic_val = (
-                                sic_cache.get(cik_norm)
-                                or sic_cache.get(unpadded)
-                                or sic_cache.get(str(u.get("cik", "")))
-                            )
-                        entry = dict(u)
-                        entry["cik"] = cik_norm
-                        entry["symbol"] = sym
-                        entry["name"] = u.get("name") or u.get("company_name", "")
-                        entry["exchange"] = u.get("exchange", "")
-                        entry["marketCap"] = u.get("marketCap", 0)
-                        entry["sic"] = sic_val
-                        entry["secondary_securities"] = list(u.get("secondary_securities") or [])
-                        entry["classes_included"] = list(u.get("classes_included") or ([sym] if sym else []))
-                        entry["excluded_non_common_securities"] = list(u.get("excluded_non_common_securities") or [])
-                        entry["_from_canonical_universe_snapshot"] = True
-                        entry["_source_snapshot_sha256"] = snap_sha256
-                        entry["_source_snapshot_meta"] = snap_meta if snap_total == len(raw_issuers) else None
-                        universe.append(entry)
-                    return universe
-                elif isinstance(snap_data, list):
-                    return snap_data
-
-            # Fallback to local SEC_DIR company_tickers_exchange.json if available
-            local_tickers = settings.SEC_DIR / "company_tickers_exchange.json"
-            if local_tickers.exists():
-                logger.info(f"Loading US universe from local cache: {local_tickers}")
-                with open(local_tickers, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                universe = []
-                valid_exchanges = {'Nasdaq', 'NYSE', 'CBOE'}
-                for item in data.get('data', []):
-                    cik, name, ticker, exchange = item
-                    if exchange in valid_exchanges:
-                        universe.append({
-                            "cik": cik,
-                            "symbol": ticker,
-                            "name": name,
-                            "exchange": exchange,
-                            "marketCap": 0,
-                            "sic": None
-                        })
-                # Enrich with local SIC cache if available
-                if self.sic_cache_path.exists():
-                    try:
-                        with open(self.sic_cache_path, "r", encoding="utf-8") as f:
-                            sic_cache = json.load(f)
-                        for u in universe:
-                            u["sic"] = sic_cache.get(str(u["cik"]))
-                    except Exception:
-                        pass
-                return universe
-
-            raise OfflineIsolationError(
-                "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Local universe snapshot missing in offline mode"
+    def require_companyfacts_zip(self) -> None:
+        if not (self.facts_zip_path.exists() and self.facts_zip_path.stat().st_size > 0):
+            raise FileNotFoundError(
+                f"companyfacts.zip not found at {self.facts_zip_path}; run `federales fetch facts`."
             )
-
-        logger.info("Fetching US universe from SEC...")
-        req = urllib.request.Request(settings.SEC_TICKERS_URL, headers=self.headers)
-        
-        try:
-            with urllib.request.urlopen(req) as response:
-                data = json.loads(response.read())
-        except Exception as e:
-            logger.error(f"Error fetching SEC universe: {e}")
-            return []
-            
-        universe = []
-        valid_exchanges = {'Nasdaq', 'NYSE', 'CBOE'}
-        
-        for item in data.get('data', []):
-            cik, name, ticker, exchange = item
-            if exchange in valid_exchanges:
-                universe.append({
-                    "cik": cik,
-                    "symbol": ticker,
-                    "name": name,
-                    "exchange": exchange,
-                    "marketCap": 0,
-                    "sic": None
-                })
-                
-        logger.info(f"SEC returned {len(universe)} symbols on valid exchanges. Fetching SIC codes...")
-        
-        # Load SIC cache
-        sic_cache = {}
-        if self.sic_cache_path.exists():
-            try:
-                with open(self.sic_cache_path, "r", encoding="utf-8") as f:
-                    sic_cache = json.load(f)
-            except Exception as e:
-                logger.error(f"Error loading sic_cache.json: {e}")
-                
-        # Determine missing SICs
-        missing_ciks = []
-        for u in universe:
-            cik_str = str(u['cik'])
-            if cik_str in sic_cache:
-                u['sic'] = sic_cache[cik_str]
-            else:
-                missing_ciks.append(u['cik'])
-                
-        if missing_ciks:
-            logger.info(f"Fetching {len(missing_ciks)} missing SIC codes (Max 10 req/s)...")
-            fetched_count = 0
-            with ThreadPoolExecutor(max_workers=8) as executor:
-                future_to_cik = {executor.submit(self._fetch_sic, cik): cik for cik in missing_ciks}
-                for future in as_completed(future_to_cik):
-                    cik = future_to_cik[future]
-                    cik_str = str(cik)
-                    sic = future.result()
-                    sic_cache[cik_str] = sic
-                    
-                    fetched_count += 1
-                    if fetched_count % 100 == 0:
-                        logger.info(f"Fetched SICs: {fetched_count}/{len(missing_ciks)}")
-                        with open(self.sic_cache_path, "w", encoding="utf-8") as f:
-                            json.dump(sic_cache, f)
-                            
-                    time.sleep(0.12)
-                    
-            with open(self.sic_cache_path, "w", encoding="utf-8") as f:
-                json.dump(sic_cache, f)
-                
-            for u in universe:
-                if u['sic'] is None:
-                    u['sic'] = sic_cache.get(str(u['cik']))
-                    
-        return universe
-
-    def download_companyfacts_zip(self):
-        """Downloads companyfacts.zip if it doesn't exist or is older than 1 day.
-
-        In offline_mode=True: verifies local companyfacts.zip exists and > 0 bytes.
-        Never calls urllib.request.urlopen or checks mtime. Raises OfflineIsolationError if missing.
-        """
-        if self.offline_mode:
-            if self.facts_zip_path.exists() and self.facts_zip_path.stat().st_size > 0:
-                logger.info(f"Using local companyfacts.zip snapshot in offline mode ({self.facts_zip_path})")
-                return
-            raise OfflineIsolationError(
-                f"NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Local companyfacts.zip snapshot missing at {self.facts_zip_path}"
-            )
-
-        download_needed = True
-        if self.facts_zip_path.exists() and self.facts_zip_path.stat().st_size > 0:
-            mtime = datetime.fromtimestamp(self.facts_zip_path.stat().st_mtime)
-            if (datetime.now() - mtime).days < 1:
-                logger.info(f"Using cached companyfacts.zip from {mtime}")
-                download_needed = False
-                
-        if download_needed:
-            logger.info(f"Downloading companyfacts.zip from {settings.SEC_FACTS_URL} (this may take a while)...")
-            req = urllib.request.Request(settings.SEC_FACTS_URL, headers=self.headers)
-            try:
-                with urllib.request.urlopen(req) as response:
-                    content = response.read()
-                    if content:
-                        os.makedirs(os.path.dirname(os.path.abspath(self.facts_zip_path)), exist_ok=True)
-                        with open(self.facts_zip_path, 'wb') as f:
-                            f.write(content)
-                        logger.info("Download complete.")
-            except Exception as e:
-                logger.error(f"Error downloading companyfacts.zip: {e}")
 
     def _extract_annual_fact(
         self,
@@ -724,169 +483,6 @@ class EdgarProvider:
             resolved_periods = resolved_periods[:limit_years]
 
         return resolved_periods
-
-    def build_canonical_universe(
-        self,
-        raw_universe: List[dict],
-        data_cutoff: Optional[str] = None,
-        snapshot_dir: Optional[str] = None,
-        persist_snapshot: bool = True,
-    ) -> Tuple[List[dict], dict]:
-        """
-        Builds a canonical, deduplicated universe at issuer grain (1 row per CIK).
-         and sec-identity-resolution skill.
-        
-        Rules:
-        1. 10-digit CIK normalization (str(cik).zfill(10)).
-        2. Strictly exclude derivatives: warrants (W, WS, WW, WT), units (U, UN), rights (R, RT),
-           preferreds (P, PR), debt / senior notes (e.g. FGN, FGSN under CIK 0001934850).
-        3. If multiple common equity classes exist for same CIK:
-           Apply deterministic resolution (prefer Class A / primary liquid listed line).
-        4. Preserve secondary excluded securities in metadata for auditability.
-        5. Persist frozen snapshot JSON with SHA-256 hash.
-        """
-        from collections import defaultdict
-        import hashlib
-
-        if raw_universe and all(
-            isinstance(u, dict) and u.get("_from_canonical_universe_snapshot")
-            for u in raw_universe
-        ):
-            canonical_issuers = []
-            seen_ciks = set()
-            source_hashes = set()
-            source_meta = None
-            for u in raw_universe:
-                cik_norm = str(u.get("cik", "")).strip().zfill(10)
-                if cik_norm in seen_ciks:
-                    continue
-                seen_ciks.add(cik_norm)
-                sym = u.get("symbol") or u.get("ticker")
-                if u.get("_source_snapshot_sha256"):
-                    source_hashes.add(u.get("_source_snapshot_sha256"))
-                if source_meta is None and isinstance(u.get("_source_snapshot_meta"), dict):
-                    source_meta = u.get("_source_snapshot_meta")
-                entry = {k: v for k, v in u.items() if not str(k).startswith("_")}
-                entry["cik"] = cik_norm
-                entry["symbol"] = sym
-                entry["classes_included"] = list(u.get("classes_included") or ([sym] if sym else []))
-                entry["secondary_securities"] = list(u.get("secondary_securities") or [])
-                entry["excluded_non_common_securities"] = list(u.get("excluded_non_common_securities") or [])
-                canonical_issuers.append(entry)
-
-            canonical_issuers.sort(key=lambda x: x["cik"])
-            norm_cutoff = (
-                data_cutoff
-                or (source_meta or {}).get("data_cutoff")
-                or datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            )[:10]
-            if (
-                source_meta
-                and len(source_hashes) == 1
-                and source_meta.get("total_canonical_issuers") == len(canonical_issuers)
-            ):
-                snapshot_meta = dict(source_meta)
-                snapshot_meta["snapshot_sha256"] = next(iter(source_hashes))
-            else:
-                snapshot_meta = {
-                    "universe_snapshot_id": f"sec_canonical_universe_snapshot_{norm_cutoff}",
-                    "data_cutoff": norm_cutoff,
-                    "created_at_utc": datetime.now(timezone.utc).isoformat(),
-                    "total_raw_securities": len(raw_universe),
-                    "total_canonical_issuers": len(canonical_issuers),
-                    "excluded_derivatives_count": int((source_meta or {}).get("excluded_derivatives_count", 0)),
-                    "canonical_resolution_rule": "SEC_IDENTITY_RESOLUTION_V1",
-                    "grain": "ONE_ROW_PER_CIK_ISSUER",
-                }
-                payload_bytes = json.dumps(
-                    {"metadata": snapshot_meta, "canonical_issuers": canonical_issuers},
-                    sort_keys=True,
-                    indent=2,
-                ).encode("utf-8")
-                snapshot_meta["snapshot_sha256"] = hashlib.sha256(payload_bytes).hexdigest()
-
-            if persist_snapshot and snapshot_dir is not None:
-                os.makedirs(snapshot_dir, exist_ok=True)
-                snapshot_file = os.path.join(snapshot_dir, f"universe_snapshot_{norm_cutoff}.json")
-                with open(snapshot_file, "w", encoding="utf-8") as f:
-                    f.write(
-                        json.dumps(
-                            {"metadata": snapshot_meta, "canonical_issuers": canonical_issuers},
-                            sort_keys=True,
-                            indent=2,
-                        )
-                    )
-                logger.info(
-                    f"Persisted canonical universe snapshot copy to {snapshot_file} (SHA256: {snapshot_meta.get('snapshot_sha256')})"
-                )
-
-            return canonical_issuers, snapshot_meta
-
-        # Group by 10-digit normalized CIK
-        by_cik = defaultdict(list)
-        for u in raw_universe:
-            cik_norm = str(u.get('cik', '')).strip().zfill(10)
-            by_cik[cik_norm].append(u)
-            
-        canonical_issuers = []
-        excluded_derivatives = []
-        
-        from src.screening.multiclass_capitalization import classify_and_resolve_issuer_securities
-
-        for cik_norm, sec_list in by_cik.items():
-            res = classify_and_resolve_issuer_securities(sec_list, cik_norm)
-            for ex in res["excluded_non_common_securities"]:
-                excluded_derivatives.append({"cik": cik_norm, "symbol": ex["symbol"], "reason": ex["reason"]})
-
-            if not res["winner"]:
-                continue
-
-            winner = res["winner"]
-            canonical_entry = dict(winner)
-            canonical_entry['cik'] = cik_norm
-            canonical_entry['classes_included'] = res['classes_included']
-            canonical_entry['excluded_non_common_securities'] = res['excluded_non_common_securities']
-            canonical_entry['secondary_securities'] = res['secondary_securities']
-            canonical_issuers.append(canonical_entry)
-                
-        # Sort canonical universe deterministically by CIK ASC
-        canonical_issuers.sort(key=lambda x: x['cik'])
-        
-        # Build snapshot metadata and compute hash
-        norm_cutoff = (data_cutoff or datetime.now(timezone.utc).strftime("%Y-%m-%d"))[:10]
-        snapshot_meta = {
-            "universe_snapshot_id": f"sec_canonical_universe_snapshot_{norm_cutoff}",
-            "data_cutoff": norm_cutoff,
-            "created_at_utc": datetime.now(timezone.utc).isoformat(),
-            "total_raw_securities": len(raw_universe),
-            "total_canonical_issuers": len(canonical_issuers),
-            "excluded_derivatives_count": len(excluded_derivatives),
-            "canonical_resolution_rule": "SEC_IDENTITY_RESOLUTION_V1",
-            "grain": "ONE_ROW_PER_CIK_ISSUER"
-        }
-        
-        snapshot_payload = {
-            "metadata": snapshot_meta,
-            "canonical_issuers": canonical_issuers
-        }
-        
-        payload_bytes = json.dumps(snapshot_payload, sort_keys=True, indent=2).encode('utf-8')
-        snapshot_hash = hashlib.sha256(payload_bytes).hexdigest()
-        snapshot_meta["snapshot_sha256"] = snapshot_hash
-        snapshot_payload["metadata"]["snapshot_sha256"] = snapshot_hash
-        
-        if persist_snapshot:
-            target_dir = snapshot_dir or os.path.join(
-                str(Path(__file__).resolve().parents[3]),
-                "data", "universe"
-            )
-            os.makedirs(target_dir, exist_ok=True)
-            snapshot_file = os.path.join(target_dir, f"universe_snapshot_{norm_cutoff}.json")
-            with open(snapshot_file, "w", encoding="utf-8") as f:
-                f.write(json.dumps(snapshot_payload, sort_keys=True, indent=2))
-            logger.info(f"Persisted canonical universe snapshot to {snapshot_file} (SHA256: {snapshot_hash})")
-        
-        return canonical_issuers, snapshot_meta
 
     def _extract_quarterly_fact(
         self,
@@ -1029,7 +625,7 @@ class EdgarProvider:
         parallel worker processes. Returns {symbol: has annual or quarterly facts} for the
         companies found in companyfacts.zip (parse errors are logged and left out).
         """
-        self.download_companyfacts_zip()
+        self.require_companyfacts_zip()
         try:
             targets = self._facts_targets(universe)
         except Exception as e:
@@ -1233,160 +829,24 @@ class EdgarProvider:
 
         return mapped
 
-    def get_submission_details(self, cik: str, strict_online_required: bool = False, data_cutoff: str = "") -> dict:
-        padded_cik = str(cik).zfill(10)
+    def get_submission_details(self, cik: str, data_cutoff: str = "") -> dict:
+        """Sector of a company: SIC code from data/sec_edgar/sic_codes.json (`federales fetch universe`)."""
+        from src.fetch.sec_universe import load_sic_codes
 
-        if self.offline_mode:
-            if strict_online_required:
-                raise OfflineIsolationError(
-                    "NETWORK_ANALYTICAL_RUNTIME_PROHIBITED: Live submission details request prohibited in offline mode"
-                )
-
-            # 1. Check local submissions file
-            local_sub = settings.SEC_DIR / f"CIK{padded_cik}.json"
-            if local_sub.exists():
-                try:
-                    with open(local_sub, "r", encoding="utf-8") as f:
-                        data = json.load(f)
-                    filings = data.get("filings", {}).get("recent", {})
-                    forms = filings.get("form", [])
-                    accessions = filings.get("accessionNumber", [])
-
-                    last_10k = None
-                    last_10q = None
-                    last_8k = None
-
-                    for i, form in enumerate(forms):
-                        if not last_10k and form in ["10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"]:
-                            last_10k = accessions[i]
-                        if not last_10q and form in ["10-Q", "10-Q/A"]:
-                            last_10q = accessions[i]
-                        if not last_8k and form in ["8-K", "8-K/A"]:
-                            last_8k = accessions[i]
-
-                    return {
-                        "sic": data.get("sic"),
-                        "sic_description": data.get("sicDescription"),
-                        "primary_exchange": data.get("exchanges", [None])[0] if data.get("exchanges") else None,
-                        "entity_type": data.get("entityType"),
-                        "last_10k_accession": last_10k,
-                        "last_10q_accession": last_10q,
-                        "last_8k_accession": last_8k
-                    }
-                except Exception:
-                    pass
-
-            # 2. Check documentary snapshot (cutoff-specific first) and foreign documentary snapshot
-            cutoff_iso = str(data_cutoff)[:10] if data_cutoff else ""
-            if not hasattr(self, "_doc_snap_entities_by_path"):
-                self._doc_snap_entities_by_path = {}
-            cutoff_doc_path = (
-                settings.SEC_DIR / f"sec_documentary_evidence_snapshot_{cutoff_iso}.json"
-                if cutoff_iso
-                else None
-            )
-            doc_snap_path = (
-                cutoff_doc_path
-                if (cutoff_doc_path is not None and cutoff_doc_path.exists())
-                else (settings.SEC_DIR / "sec_documentary_evidence_snapshot_v1.json")
-            )
-            doc_snap_key = str(doc_snap_path)
-            if doc_snap_key not in self._doc_snap_entities_by_path:
-                if doc_snap_path.exists():
-                    try:
-                        with open(doc_snap_path, "r", encoding="utf-8") as f:
-                            snap_data = json.load(f)
-                            self._doc_snap_entities_by_path[doc_snap_key] = snap_data.get("entities", {})
-                    except Exception:
-                        self._doc_snap_entities_by_path[doc_snap_key] = {}
-                else:
-                    self._doc_snap_entities_by_path[doc_snap_key] = {}
-            doc_entities_cache = self._doc_snap_entities_by_path[doc_snap_key]
-
-            if not hasattr(self, "_foreign_doc_snap_entities_cache"):
-                self._foreign_doc_snap_entities_cache = None
-                foreign_snap_path = settings.SEC_DIR / "foreign_issuer_documentary_snapshot_v1.json"
-                if foreign_snap_path.exists():
-                    try:
-                        with open(foreign_snap_path, "r", encoding="utf-8") as f:
-                            fsnap_data = json.load(f)
-                            self._foreign_doc_snap_entities_cache = fsnap_data.get("entities", {})
-                    except Exception:
-                        self._foreign_doc_snap_entities_cache = {}
-                else:
-                    self._foreign_doc_snap_entities_cache = {}
-
-            unpadded_cik = padded_cik.lstrip("0") or "0"
-            for cache in (doc_entities_cache, self._foreign_doc_snap_entities_cache):
-                if cache:
-                    ent = cache.get(padded_cik) or cache.get(str(cik)) or cache.get(unpadded_cik)
-                    if ent and ent.get("sic"):
-                        return {
-                            "sic": str(ent.get("sic")),
-                            "sic_description": None,
-                            "primary_exchange": None,
-                            "entity_type": None,
-                            "last_10k_accession": None,
-                            "last_10q_accession": None,
-                            "last_8k_accession": None
-                        }
-
-            # 3. Check local sic_cache
-            if self.sic_cache_path.exists():
-                try:
-                    with open(self.sic_cache_path, "r", encoding="utf-8") as f:
-                        sic_cache = json.load(f)
-                    unpadded_cik = padded_cik.lstrip("0") or "0"
-                    sic_val = sic_cache.get(str(cik)) or sic_cache.get(padded_cik) or sic_cache.get(unpadded_cik)
-                    if sic_val:
-                        return {
-                            "sic": str(sic_val),
-                            "sic_description": None,
-                            "primary_exchange": None,
-                            "entity_type": None,
-                            "last_10k_accession": None,
-                            "last_10q_accession": None,
-                            "last_8k_accession": None
-                        }
-                except Exception:
-                    pass
-
+        if not hasattr(self, "_sic_codes"):
+            self._sic_codes = load_sic_codes()
+        sic = self._sic_codes.get(str(cik).zfill(10), {}).get("sic")
+        if not sic:
             return {}
-
-        url = f"https://data.sec.gov/submissions/CIK{padded_cik}.json"
-        req = urllib.request.Request(url, headers=self.headers)
-        
-        try:
-            with urllib.request.urlopen(req) as response:
-                data = json.loads(response.read())
-                
-                filings = data.get("filings", {}).get("recent", {})
-                forms = filings.get("form", [])
-                accessions = filings.get("accessionNumber", [])
-                
-                last_10k = None
-                last_10q = None
-                last_8k = None
-                
-                for i, form in enumerate(forms):
-                    if not last_10k and form in ["10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"]:
-                        last_10k = accessions[i]
-                    if not last_10q and form in ["10-Q", "10-Q/A"]:
-                        last_10q = accessions[i]
-                    if not last_8k and form in ["8-K", "8-K/A"]:
-                        last_8k = accessions[i]
-                        
-                return {
-                    "sic": data.get("sic"),
-                    "sic_description": data.get("sicDescription"),
-                    "primary_exchange": data.get("exchanges", [None])[0] if data.get("exchanges") else None,
-                    "entity_type": data.get("entityType"),
-                    "last_10k_accession": last_10k,
-                    "last_10q_accession": last_10q,
-                    "last_8k_accession": last_8k
-                }
-        except Exception as e:
-            return {}
+        return {
+            "sic": sic,
+            "sic_description": None,
+            "primary_exchange": None,
+            "entity_type": None,
+            "last_10k_accession": None,
+            "last_10q_accession": None,
+            "last_8k_accession": None,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -1415,7 +875,7 @@ def _company_facts(t: Dict[str, Any], concepts, data_cutoff, requested_years) ->
         return mapped, False
     if "zip" not in _WORKER:
         _WORKER["zip"] = zipfile.ZipFile(_WORKER["zip_path"], "r")
-        _WORKER["provider"] = EdgarProvider(offline_mode=True)
+        _WORKER["provider"] = EdgarProvider()
     with _WORKER["zip"].open(t["filename"]) as f:
         data = json.load(f)
     mapped = _WORKER["provider"].map_company_facts(data, concepts, data_cutoff, requested_years)

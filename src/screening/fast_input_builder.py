@@ -16,7 +16,6 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pandas as pd
 
-FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from src.screening.candidate_loader import ENRICHED_CANDIDATE_SCHEMA
 from src.scoring.preliminary_parquet_adapter import PreliminaryParquetToFastInputAdapter

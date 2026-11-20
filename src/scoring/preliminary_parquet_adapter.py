@@ -17,17 +17,16 @@ Responsibilities :
 import os
 import json
 import hashlib
-import zipfile
 import tempfile
 import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple, Union
 
+from src.screening.config.settings import settings
 from src.screening.facts_cache import read_company_facts
 
 logger = logging.getLogger(__name__)
 
-FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from src.scoring.contracts.fast_scoring import FastScoringEntityInput
 from src.scoring.contracts.historical_consumption import HistoricalFinancialSeriesInput
@@ -299,9 +298,7 @@ class PreliminaryParquetToFastInputAdapter:
         if companyfacts_zip_path:
             self.companyfacts_zip_path = companyfacts_zip_path
         else:
-            self.companyfacts_zip_path = os.path.join(
-                FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip"
-            )
+            self.companyfacts_zip_path = str(settings.FACTS_ZIP_PATH)
 
         self.staging_dir = staging_dir or tempfile.mkdtemp(prefix="fast_adapter_staging_")
         self.strategy_hash = strategy_hash
@@ -494,24 +491,6 @@ class PreliminaryParquetToFastInputAdapter:
                 elif fld not in meta:
                     meta[fld] = "DOMESTIC_SEC_FILER" if fld == "reporting_profile" else ("US_GAAP" if fld == "accounting_taxonomy" else "USD")
 
-            if meta.get("reporting_profile") == "DOMESTIC_SEC_FILER" or not meta.get("reporting_profile"):
-                if not hasattr(self, "_foreign_snapshot_cache"):
-                    foreign_snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
-                    if os.path.exists(foreign_snap_path):
-                        try:
-                            with open(foreign_snap_path, "r", encoding="utf-8") as f:
-                                self._foreign_snapshot_cache = json.load(f).get("entities", {})
-                        except Exception:
-                            self._foreign_snapshot_cache = {}
-                    else:
-                        self._foreign_snapshot_cache = {}
-                raw_cik_sc = str(c_dict.get("cik", meta.get("cik", ""))).strip()
-                f_ent_sc = self._foreign_snapshot_cache.get(raw_cik_sc) or self._foreign_snapshot_cache.get(raw_cik_sc.zfill(10)) or self._foreign_snapshot_cache.get(raw_cik_sc.lstrip("0"))
-                if f_ent_sc and f_ent_sc.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
-                    meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
-                    meta["accounting_taxonomy"] = f_ent_sc.get("primary_accounting_standard") or "IFRS"
-                    meta["reporting_currency"] = f_ent_sc.get("primary_reporting_currency") or "USD"
-
             if precomputed_status != "SCORED" or not fin_series_json:
                 return None, meta
 
@@ -600,24 +579,8 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Invalid CIK format '{raw_cik}': must be exactly 10 digits"
             return None, meta
 
-        # Look up submission details from provider or foreign documentary snapshot
+        # Sector (SIC) of the company
         sub_details = self.provider.get_submission_details(cik) if hasattr(self, "provider") and self.provider else {}
-        if not sub_details.get("issuer_reporting_profile"):
-            if not hasattr(self, "_foreign_snapshot_cache"):
-                foreign_snap_path = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
-                if os.path.exists(foreign_snap_path):
-                    try:
-                        with open(foreign_snap_path, "r", encoding="utf-8") as f:
-                            self._foreign_snapshot_cache = json.load(f).get("entities", {})
-                    except Exception:
-                        self._foreign_snapshot_cache = {}
-                else:
-                    self._foreign_snapshot_cache = {}
-            f_ent = self._foreign_snapshot_cache.get(cik) or self._foreign_snapshot_cache.get(raw_cik) or self._foreign_snapshot_cache.get(cik.lstrip("0"))
-            if f_ent:
-                sub_details = dict(sub_details)
-                sub_details.update(f_ent)
-
         explicit_fpi_cand = (
             str(c_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
             or str(c_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
@@ -690,12 +653,6 @@ class PreliminaryParquetToFastInputAdapter:
                 raw_data = None
                 if os.path.exists(self.companyfacts_zip_path):
                     raw_data = read_company_facts(self.companyfacts_zip_path, cik)
-                if raw_data is None:
-                    facts_dir = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts")
-                    json_path = os.path.join(facts_dir, target_fname)
-                    if os.path.exists(json_path):
-                        with open(json_path, "r", encoding="utf-8") as f:
-                            raw_data = json.load(f)
 
                 if not raw_data:
                     return None, None

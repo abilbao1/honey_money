@@ -1,6 +1,7 @@
 import pytest
 import os
 import pandas as pd
+from src.fetch.sec_universe import load_universe
 from src.screening.providers.edgar_provider import EdgarProvider
 from src.screening.providers.yfinance_provider import YFinanceProvider
 from src.screening.metrics import calculate_edgar_metrics
@@ -19,13 +20,13 @@ def test_representative_baseline_companies_pass_with_market_data():
     if not os.path.exists(settings.FACTS_ZIP_PATH) and not os.path.exists(settings.SEC_DIR):
         pytest.skip("SEC companyfacts cache not available in environment")
         
-    universe = edgar.get_us_universe()
+    universe = load_universe("2026-10-08")
     univ_map = {u['symbol']: u for u in universe}
     
     selected_univ = [univ_map[t] for t in sample_tickers if t in univ_map]
     sec_data = edgar.process_company_facts_bulk(selected_univ, concepts=strat.get_required_concepts())
     yf = YFinanceProvider()
-    bulk_prices = yf.get_market_data(sample_tickers)
+    bulk_prices = yf.get_market_data(sample_tickers, data_cutoff="2026-10-08")
     
     for t in sample_tickers:
         u = univ_map[t]

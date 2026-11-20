@@ -535,7 +535,7 @@ def test_domestic_usd_valuation_calculated_normally():
 @pytest.mark.local_data
 def test_edgar_provider_bulk_extracts_taxonomy_and_reporting_profile():
     """Verify EdgarProvider bulk extraction attaches taxonomy and reporting_profile_info."""
-    provider = EdgarProvider(offline_mode=True)
+    provider = EdgarProvider()
     universe = [
         {"ticker": "ASML", "cik": "0000937966"},
         {"ticker": "NVO", "cik": "0000353278"},

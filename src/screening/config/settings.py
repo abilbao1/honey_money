@@ -59,13 +59,3 @@ class Config:
     SMALL_MIN_CASH_RUNWAY = 18.0              # 18 months if EBITDA <= 0
 
 settings = Config()
-
-import os
-
-FRED_API_KEY = os.getenv('FRED_API_KEY', None)
-
-VALUATION_PARAMS = {
-    "equity_risk_premium": 0.0442,
-    "erp_as_of_date": "2026-07-01",
-    "erp_source": "DAMODARAN_US_IMPLIED_ERP"
-}

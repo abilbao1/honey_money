@@ -14,6 +14,7 @@ from src.screening.multiclass_capitalization import (
 from src.screening.models import Candidate, MetricsTTM, ScreeningResult
 from src.screening.enrichment import enrich_candidate
 from src.screening.validator import validate_record
+from src.fetch.sec_universe import canonical_issuers as canonical_issuers_of
 from src.screening.providers.edgar_provider import EdgarProvider
 from src.screening.metrics import calculate_edgar_metrics
 
@@ -314,8 +315,7 @@ def test_case_5_same_cik_multiple_tickers_and_deduplication():
         {"cik": "0000846617", "symbol": "DCBG", "name": "Dime Community Sub Debt"},
     ]
 
-    ep = EdgarProvider()
-    canonical_issuers, meta = ep.build_canonical_universe(raw_universe, persist_snapshot=False)
+    canonical_issuers, _ = canonical_issuers_of(raw_universe)
 
     # 1. Verify one_issuer_per_cik invariant
     ciks = [c["cik"] for c in canonical_issuers]
@@ -435,7 +435,7 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
         {"cik": "0001652044", "symbol": "GOOGM", "name": "Alphabet Senior Notes M"},
         {"cik": "0001652044", "symbol": "GOOGN", "name": "Alphabet Senior Notes N"},
     ]
-    canonical, _ = ep.build_canonical_universe(raw_goog, persist_snapshot=False)
+    canonical, _ = canonical_issuers_of(raw_goog)
     assert len(canonical) == 1
     winner = canonical[0]
     assert winner["symbol"] == "GOOGL"

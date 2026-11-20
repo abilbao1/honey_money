@@ -21,7 +21,6 @@ Invariants:
 
 from datetime import datetime, timezone
 import hashlib
-import json
 import logging
 import os
 import re
@@ -40,13 +39,6 @@ from src.scoring.contracts.distress_evidence import (
 from src.screening.facts_cache import read_company_facts, read_json_snapshot
 
 logger = logging.getLogger(__name__)
-
-FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DEFAULT_COMPANYFACTS_ZIP = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts.zip")
-LEGACY_H4A_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot.json")
-DEFAULT_DISTRESS_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "distress_evidence_snapshot_v2.json")
-DEFAULT_DOCUMENTARY_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "sec_documentary_evidence_snapshot_v1.json")
-DEFAULT_FOREIGN_DOCUMENTARY_SNAPSHOT_PATH = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "foreign_issuer_documentary_snapshot_v1.json")
 
 # Governed Rule IDs
 RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11 = "RULE_BLOCK_ACTIVE_BANKRUPTCY_CHAPTER_11"
@@ -101,102 +93,22 @@ class SecDistressEvidenceExtractor:
     def __init__(
         self,
         companyfacts_zip_path: Optional[str] = None,
-        distress_snapshot_path: Optional[str] = None,
         documentary_snapshot_path: Optional[str] = None,
-        foreign_documentary_snapshot_path: Optional[str] = None,
     ) -> None:
-        self.companyfacts_zip_path = companyfacts_zip_path or DEFAULT_COMPANYFACTS_ZIP
-        self._explicit_distress_path = distress_snapshot_path is not None
-        self._explicit_doc_path = documentary_snapshot_path is not None
-        self._distress_caches_by_path: Dict[str, Dict[str, Any]] = {}
-        self._doc_caches_by_path: Dict[str, Dict[str, Any]] = {}
+        """documentary_snapshot_path: None reads the documentary snapshot of each cutoff;
+        "" uses no documentary evidence; a path uses that file."""
+        from src.screening.config.settings import settings
 
-        # Snapshot path resolution:
-        # If distress_snapshot_path is explicitly provided, use it.
-        # Otherwise, check if DEFAULT_DISTRESS_SNAPSHOT_PATH (v2) exists;
-        # if not, fall back to LEGACY_H4A_DISTRESS_SNAPSHOT_PATH if that exists.
-        if distress_snapshot_path is not None:
-            self.distress_snapshot_path = distress_snapshot_path
-        elif os.path.exists(DEFAULT_DISTRESS_SNAPSHOT_PATH):
-            self.distress_snapshot_path = DEFAULT_DISTRESS_SNAPSHOT_PATH
-        elif os.path.exists(LEGACY_H4A_DISTRESS_SNAPSHOT_PATH):
-            self.distress_snapshot_path = LEGACY_H4A_DISTRESS_SNAPSHOT_PATH
-        else:
-            self.distress_snapshot_path = DEFAULT_DISTRESS_SNAPSHOT_PATH
-
-        # Documentary snapshot path resolution:
-        # If documentary_snapshot_path is None, use DEFAULT_DOCUMENTARY_SNAPSHOT_PATH if it exists.
-        # If documentary_snapshot_path is explicitly "" or nonexistent, cache is None.
-        if documentary_snapshot_path is None:
-            if os.path.exists(DEFAULT_DOCUMENTARY_SNAPSHOT_PATH):
-                self.documentary_snapshot_path = DEFAULT_DOCUMENTARY_SNAPSHOT_PATH
-            else:
-                self.documentary_snapshot_path = None
-        elif documentary_snapshot_path and os.path.exists(documentary_snapshot_path):
-            self.documentary_snapshot_path = documentary_snapshot_path
-        else:
-            self.documentary_snapshot_path = None
-
-        # Foreign documentary snapshot path resolution:
-        if foreign_documentary_snapshot_path is not None:
-            self.foreign_documentary_snapshot_path = foreign_documentary_snapshot_path if foreign_documentary_snapshot_path else None
-        elif os.path.exists(DEFAULT_FOREIGN_DOCUMENTARY_SNAPSHOT_PATH):
-            self.foreign_documentary_snapshot_path = DEFAULT_FOREIGN_DOCUMENTARY_SNAPSHOT_PATH
-        else:
-            self.foreign_documentary_snapshot_path = None
-
-        self._snapshot_cache: Optional[Dict[str, Any]] = None
-        if os.path.exists(self.distress_snapshot_path):
-            try:
-                self._snapshot_cache = read_json_snapshot(self.distress_snapshot_path)
-            except Exception as e:
-                logger.warning(f"Could not load pre-sealed distress snapshot from {self.distress_snapshot_path}: {e}")
-
-        self._doc_snapshot_cache: Optional[Dict[str, Any]] = None
-        if self.documentary_snapshot_path and os.path.exists(self.documentary_snapshot_path):
-            try:
-                self._doc_snapshot_cache = read_json_snapshot(self.documentary_snapshot_path)
-            except Exception as e:
-                logger.warning(f"Could not load documentary snapshot from {self.documentary_snapshot_path}: {e}")
-
-        self._foreign_doc_snapshot_cache: Optional[Dict[str, Any]] = None
-        if self.foreign_documentary_snapshot_path and os.path.exists(self.foreign_documentary_snapshot_path):
-            try:
-                self._foreign_doc_snapshot_cache = read_json_snapshot(self.foreign_documentary_snapshot_path)
-            except Exception as e:
-                logger.warning(f"Could not load foreign documentary snapshot from {self.foreign_documentary_snapshot_path}: {e}")
-
-    def _get_distress_snapshot_for_cutoff(self, data_cutoff: str) -> Optional[Dict[str, Any]]:
-        if not self._explicit_distress_path and data_cutoff:
-            cutoff_iso = str(data_cutoff)[:10]
-            cutoff_path = os.path.join(
-                FEDERALES_DIR, "data", "sec_edgar", f"distress_evidence_snapshot_{cutoff_iso}.json"
-            )
-            if os.path.exists(cutoff_path):
-                if cutoff_path not in self._distress_caches_by_path:
-                    try:
-                        self._distress_caches_by_path[cutoff_path] = read_json_snapshot(cutoff_path)
-                    except Exception as e:
-                        logger.warning(f"Could not load cutoff distress snapshot from {cutoff_path}: {e}")
-                if cutoff_path in self._distress_caches_by_path:
-                    return self._distress_caches_by_path[cutoff_path]
-        return self._snapshot_cache
+        self.companyfacts_zip_path = companyfacts_zip_path or str(settings.FACTS_ZIP_PATH)
+        self._documentary_snapshot_path = documentary_snapshot_path
 
     def _get_doc_snapshot_for_cutoff(self, data_cutoff: str) -> Optional[Dict[str, Any]]:
-        if not self._explicit_doc_path and data_cutoff:
-            cutoff_iso = str(data_cutoff)[:10]
-            cutoff_path = os.path.join(
-                FEDERALES_DIR, "data", "sec_edgar", f"sec_documentary_evidence_snapshot_{cutoff_iso}.json"
-            )
-            if os.path.exists(cutoff_path):
-                if cutoff_path not in self._doc_caches_by_path:
-                    try:
-                        self._doc_caches_by_path[cutoff_path] = read_json_snapshot(cutoff_path)
-                    except Exception as e:
-                        logger.warning(f"Could not load cutoff documentary snapshot from {cutoff_path}: {e}")
-                if cutoff_path in self._doc_caches_by_path:
-                    return self._doc_caches_by_path[cutoff_path]
-        return self._doc_snapshot_cache
+        from src.fetch.sec_documents import load_documentary_snapshot
+
+        path = self._documentary_snapshot_path
+        if path is None:
+            return load_documentary_snapshot(data_cutoff) if data_cutoff else None
+        return read_json_snapshot(path) if path and os.path.exists(path) else None
 
     def extract_distress_ledger(
         self,
@@ -205,50 +117,11 @@ class SecDistressEvidenceExtractor:
         legal_entity_name: str,
         data_cutoff: str,
         documentary_signals: Optional[List[Dict[str, Any]]] = None,
-        forbid_raw_sec_access: bool = False,
     ) -> DistressEvidenceLedger:
         """Extracts complete point-in-time distress signals and lifecycle status."""
         norm_cik = str(cik).strip().zfill(10)
         norm_ticker = str(ticker).strip().upper()
         norm_name = str(legal_entity_name).strip()
-
-        # Offline snapshot lookup path
-        active_distress_cache = self._get_distress_snapshot_for_cutoff(data_cutoff)
-        if forbid_raw_sec_access or not os.path.exists(self.companyfacts_zip_path):
-            if active_distress_cache and "entities" in active_distress_cache:
-                ent_data = active_distress_cache["entities"].get(norm_cik)
-                if ent_data is not None:
-                    ledger = DistressEvidenceLedger.from_dict(ent_data)
-                    # Adjust point-in-time cutoff eligibility if requested data_cutoff differs
-                    if ledger.data_cutoff != data_cutoff:
-                        adjusted_signals = []
-                        for sig in ledger.signals:
-                            sig_dict = sig.model_dump() if hasattr(sig, "model_dump") else sig.dict()
-                            sig_dict["cutoff_eligibility"] = sig_dict["filed_at"] <= data_cutoff
-                            # Re-evaluate lifecycle_status for RESOLVED or SUPERSEDED signals:
-                            # If the resolution occurred after data_cutoff, the signal was still ACTIVE at data_cutoff!
-                            res_ev = sig_dict.get("resolution_evidence")
-                            if res_ev and sig_dict.get("lifecycle_status") in ("RESOLVED", "SUPERSEDED"):
-                                m = re.search(r"filed (\d{4}-\d{2}-\d{2})", res_ev)
-                                if m and m.group(1) > data_cutoff:
-                                    sig_dict["lifecycle_status"] = DistressLifecycleStatusEnum.ACTIVE.value
-                                    sig_dict["resolution_evidence"] = None
-                            adjusted_signals.append(DistressEvidenceSignal(**sig_dict))
-                        ledger.signals = adjusted_signals
-                        ledger.data_cutoff = data_cutoff
-                    coverage, missing = resolve_distress_coverage_for_profile(
-                        ledger.issuer_reporting_profile,
-                        ledger.inspected_sources,
-                    )
-                    ledger.distress_evidence_coverage = coverage
-                    ledger.missing_mandatory_sources = missing
-                    ledger.ledger_sha256 = ledger.compute_sha256()
-                    return ledger
-
-            if forbid_raw_sec_access:
-                raise RuntimeError(
-                    f"RAW_SEC_ACCESS_PROHIBITED: Cannot access raw SEC zip in offline mode and CIK {norm_cik} not in distress snapshot."
-                )
 
         signals: List[DistressEvidenceSignal] = []
         inspected_sources: List[str] = ["SECURITY_MASTER", "SEC_ENTITY_NAME"]
@@ -257,11 +130,6 @@ class SecDistressEvidenceExtractor:
         active_doc_cache = self._get_doc_snapshot_for_cutoff(data_cutoff)
         if active_doc_cache and "entities" in active_doc_cache:
             doc_ent = active_doc_cache["entities"].get(norm_cik)
-        if (doc_ent is None or doc_ent.get("issuer_reporting_profile") != "DOMESTIC_SEC_FILER") and self._foreign_doc_snapshot_cache and "entities" in self._foreign_doc_snapshot_cache:
-            foreign_ent = self._foreign_doc_snapshot_cache["entities"].get(norm_cik)
-            if foreign_ent:
-                doc_ent = foreign_ent
-
         if doc_ent:
             issuer_profile = str(doc_ent.get("issuer_reporting_profile") or doc_ent.get("reporting_profile") or IssuerReportingProfileEnum.DOMESTIC_SEC_FILER.value)
         else:
@@ -1142,55 +1010,3 @@ class SecDistressEvidenceExtractor:
             None,
             [],
         )
-
-    def build_evidence_snapshot(
-        self,
-        cohort_entities: List[Dict[str, str]],
-        data_cutoff: str,
-        output_path: Optional[str] = None,
-        documentary_signals: Optional[List[Dict[str, Any]]] = None,
-    ) -> Dict[str, Any]:
-        """Builds and serializes canonical distress evidence snapshot dictionary."""
-        out_p = output_path or self.distress_snapshot_path
-        entities_dict: Dict[str, Any] = {}
-
-        for ent in cohort_entities:
-            c = str(ent["cik"]).strip().zfill(10)
-            t = str(ent.get("ticker", "")).strip()
-            name = str(ent.get("legal_entity_name") or ent.get("company_name", "")).strip()
-
-            ledger = self.extract_distress_ledger(
-                cik=c,
-                ticker=t,
-                legal_entity_name=name,
-                data_cutoff=data_cutoff,
-                documentary_signals=documentary_signals,
-                forbid_raw_sec_access=False,
-            )
-            entities_dict[c] = ledger.to_dict()
-
-        artifact_id = "distress_evidence_snapshot_v2" if "v2" in str(out_p) else "distress_evidence_snapshot"
-        schema_version = "2.0.0" if "v2" in str(out_p) else "1.0.0"
-        mandate = "DEC-20261026-038_FAST-INC-03" if "v2" in str(out_p) else "DEC-20261026-038"
-
-        snapshot_payload = {
-            "artifact_id": artifact_id,
-            "schema_version": schema_version,
-            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-            "data_cutoff": data_cutoff,
-            "governance_mandate": mandate,
-            "total_entities": len(entities_dict),
-            "entities": entities_dict,
-        }
-
-        canon_bytes = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        snapshot_payload["snapshot_sha256"] = hashlib.sha256(canon_bytes).hexdigest()
-
-        os.makedirs(os.path.dirname(os.path.abspath(out_p)), exist_ok=True)
-        with open(out_p, "w", encoding="utf-8") as f:
-            json.dump(snapshot_payload, f, indent=2)
-            f.write("\n")
-
-        self._snapshot_cache = snapshot_payload
-        logger.info(f"Sealed distress evidence snapshot with {len(entities_dict)} entities to {out_p}")
-        return snapshot_payload

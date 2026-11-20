@@ -4,23 +4,12 @@
 and Preservation of candidates_stage1.parquet.
 
 Verifies:
-1. OfflineNetworkGuard context manager strictly intercepts:
-   - socket.socket.connect
-   - socket.create_connection
-   - urllib.request.urlopen
-   - requests.get / requests.sessions.Session.request
-   raising OfflineIsolationError.
-2. EdgarProvider(offline_mode=True) never makes live network calls:
-   - download_companyfacts_zip() succeeds on valid local archive and raises OfflineIsolationError if missing.
-   - get_us_universe() loads from frozen local snapshot.
-   - get_submission_details(strict_online_required=True) raises OfflineIsolationError.
-3. YFinanceProvider(offline_mode=True) never silently falls back to live network:
-   - get_market_data() returns frozen snapshot prices for known tickers.
-   - get_market_data() raises OfflineIsolationError when a ticker is absent from the snapshot.
-   - get_valuation_metrics() and enrich_market_data() raise OfflineIsolationError in offline mode.
-4. macro_provider functions execute 100% offline with zero network calls.
-5. CandidateLoader.save_stage1_candidates writes candidates_stage1.parquet using STAGE1_CANDIDATES_SCHEMA (0 pa.null() columns).
-6. test_screener_regression_baseline passes 100% offline under OfflineNetworkGuard.
+1. OfflineNetworkGuard intercepts socket, urllib and requests calls.
+2. EdgarProvider only reads local files (companyfacts.zip, universe, SIC codes).
+3. Market data comes only from the snapshot of the cutoff; a missing snapshot or ticker is an error.
+4. Macro parameters come from config/macro.json.
+5. CandidateLoader.save_stage1_candidates writes candidates_stage1.parquet with STAGE1_CANDIDATES_SCHEMA.
+6. The screener regression baseline runs under OfflineNetworkGuard.
 """
 
 import os
@@ -33,6 +22,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from src.screening.offline import OfflineNetworkGuard, OfflineIsolationError
+from src.fetch.sec_universe import load_universe
 from src.screening.providers.edgar_provider import EdgarProvider
 from src.screening.providers.yfinance_provider import YFinanceProvider
 from src.screening.providers.macro_provider import get_macro_data, get_risk_free_rate
@@ -75,71 +65,48 @@ def test_offline_network_guard_blocks_network_calls():
 
 
 @pytest.mark.local_data
-def test_edgar_provider_offline_isolation(tmp_path):
-    """Gate 2: Verifies EdgarProvider enforces strict offline operation."""
-    # Instantiation defaults to offline_mode=True
+def test_edgar_provider_reads_local_files_only(tmp_path):
+    """EdgarProvider only reads local files: a missing companyfacts.zip is an explicit error."""
     ep = EdgarProvider()
-    assert ep.offline_mode is True
+    ep.require_companyfacts_zip()
 
-    # 1. Existing local companyfacts.zip verified without network access
-    ep.download_companyfacts_zip()
-
-    # 2. Missing companyfacts.zip raises OfflineIsolationError
     ep.facts_zip_path = tmp_path / "missing_companyfacts.zip"
-    with pytest.raises(OfflineIsolationError, match="Local companyfacts.zip snapshot missing"):
-        ep.download_companyfacts_zip()
+    with pytest.raises(FileNotFoundError, match="companyfacts.zip not found"):
+        ep.require_companyfacts_zip()
 
-    # 3. get_us_universe loads from local frozen snapshot
-    real_ep = EdgarProvider(offline_mode=True)
-    univ = real_ep.get_us_universe()
+    univ = load_universe("2026-10-08")
     assert len(univ) > 1000
     assert any(u["symbol"] == "MSFT" for u in univ)
 
-    # 4. get_submission_details in offline mode
-    # Strict online raises
-    with pytest.raises(OfflineIsolationError, match="Live submission details request prohibited"):
-        real_ep.get_submission_details("0000789019", strict_online_required=True)
-
-    # Permissive offline returns local cache or empty dict without network
-    details = real_ep.get_submission_details("0000789019", strict_online_required=False)
-    assert isinstance(details, dict)
+    with OfflineNetworkGuard():
+        assert isinstance(EdgarProvider().get_submission_details("0000789019"), dict)
 
 
 @pytest.mark.local_data
-def test_yfinance_provider_offline_isolation():
-    """Gate 3: Verifies YFinanceProvider enforces fail-closed offline semantics."""
+def test_market_snapshot_is_required():
+    """Market data only comes from the snapshot of the cutoff; nothing falls back to the network."""
     yf = YFinanceProvider()
-    assert yf.offline_mode is True
-
-    # 1. Known tickers load from frozen market data snapshot
     sample_tickers = ["MSFT", "NVDA", "AVGO", "MNST", "FICO"]
-    mkt = yf.get_market_data(sample_tickers)
+    with OfflineNetworkGuard():
+        mkt = yf.get_market_data(sample_tickers, data_cutoff="2026-10-08")
     for t in sample_tickers:
-        assert t in mkt
         assert mkt[t]["price"] is not None
         assert mkt[t]["price_source"] == "FROZEN_MARKET_DATA_SNAPSHOT"
 
-    # 2. Missing ticker raises OfflineIsolationError (zero silent network fallback)
-    with pytest.raises(OfflineIsolationError, match="Market data snapshot missing or incomplete"):
-        yf.get_market_data(["NON_EXISTENT_UNKNOWN_TICKER_12345"])
-
-    # 3. get_valuation_metrics and enrich_market_data raise OfflineIsolationError in offline mode
-    with pytest.raises(OfflineIsolationError, match="valuation/enrichment calls are prohibited in offline mode"):
-        yf.get_valuation_metrics(["MSFT"])
-
-    with pytest.raises(OfflineIsolationError, match="valuation/enrichment calls are prohibited in offline mode"):
-        yf.enrich_market_data(["MSFT"])
+    with pytest.raises(OfflineIsolationError, match="missing or incomplete"):
+        yf.get_market_data(["NON_EXISTENT_UNKNOWN_TICKER_12345"], data_cutoff="2026-10-08")
+    with pytest.raises(OfflineIsolationError, match="missing or incomplete"):
+        yf.get_market_data(["MSFT"], data_cutoff="1999-01-01")
 
 
-def test_macro_provider_offline_deterministic():
-    """Gate 4: Verifies macro_provider executes 100% offline with deterministic outputs."""
+def test_macro_provider_reads_config():
+    """Macro parameters come from config/macro.json, without network access."""
     with OfflineNetworkGuard():
-        rf = get_risk_free_rate(offline_mode=True, data_cutoff="2026-09-26")
+        rf = get_risk_free_rate(data_cutoff="2026-09-26")
         assert rf["risk_free_rate"] > 0
-        assert rf["risk_free_rate_source"] == "FROZEN_MACRO_POLICY_SNAPSHOT"
         assert rf["risk_free_rate_date"] == "2026-09-26"
 
-        macro = get_macro_data(offline_mode=True, data_cutoff="2026-09-26")
+        macro = get_macro_data(data_cutoff="2026-09-26")
         assert macro["risk_free_rate"] > 0
         assert "equity_risk_premium" in macro
         assert "country_risk_premium" in macro
