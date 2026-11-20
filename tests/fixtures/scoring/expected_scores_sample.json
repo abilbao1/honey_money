@@ -1,0 +1,1772 @@
+{
+ "0000010795": {
+  "D1": 34.85,
+  "D2": 39.49,
+  "D3": 59.9,
+  "D4": 65.54,
+  "activation_eligible_coverage": 0.6941,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": 4.207177814029364,
+     "net_debt_to_operating_income": null
+    },
+    "score": 65.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 1.113316492241068,
+    "score": 64.07,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": 0.004288606535826522,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.011813186813186813,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 78.57,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 0.54,
+     "raw_score_0_10_c2": 0.63
+    },
+    "score": 6.3,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 1.5100307960349142,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "CLEAN",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "ERNST & YOUNG LLP",
+     "auditor_firm_id": "42",
+     "auditor_location": "New York, New York",
+     "base_score": 90.0,
+     "evidence_sha256": "92f4225fc6f4ab3119ad152f93e5f747d59e79877280a2b5724233ee52fa3e85",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2025-11-25",
+     "latest_annual_form": "10-K",
+     "restatement_5y": false
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [
+      "FY2020: Elevated leverage (Net Debt / OI = 16.56x > 4.0x)",
+      "FY2021: Elevated leverage (Net Debt / OI = 6.81x > 4.0x)",
+      "FY2022: Elevated leverage (Net Debt / OI = 6.60x > 4.0x)",
+      "FY2023: Elevated leverage (Net Debt / OI = 6.85x > 4.0x)",
+      "FY2024: Elevated leverage (Net Debt / OI = 7.67x > 4.0x)",
+      "FY2025: Elevated leverage (Net Debt / OI = 7.19x > 4.0x)"
+     ],
+     "stress_event_count": 6
+    },
+    "score": 25.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.013642778736082798,
+    "score": 97.27,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": -0.018903919528269163,
+     "incremental_fcf_conversion": -0.01734304543877905,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 0.0,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 0.8,
+    "score": 80.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.06323394266570714,
+    "score": 65.29,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.11808608058608058,
+    "score": 57.23,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.28600347468431436,
+    "score": 66.4,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "INSUFFICIENT",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "NON_ACTIONABLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "BECTON DICKINSON & CO",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 49.66,
+  "score_sensitivity": 49.66,
+  "ticker": "BDX",
+  "validated_coverage": 0.6525,
+  "weight_set": "B1"
+ },
+ "0000080420": {
+  "D1": 82.24,
+  "D2": 45.05,
+  "D3": 48.25,
+  "D4": 58.54,
+  "activation_eligible_coverage": 0.8032,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": null,
+     "net_debt_to_operating_income": null
+    },
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 2.087238203621521,
+    "score": 99.13,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": 35079000.0,
+     "diluted_share_cagr": 0.007979995990521571,
+     "raw_reported_shares": 11693000.0,
+     "sbc_to_revenue": 0.00419716060047921,
+     "split_adjusted": true,
+     "split_adjustment_factor": 3.0
+    },
+    "score": 73.03,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 3.82,
+     "raw_score_0_10_c2": 5.55
+    },
+    "score": 55.5,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 0.5632506027196501,
+    "score": 24.49,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "CLEAN",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "PricewaterhouseCoopers LLP",
+     "auditor_firm_id": "238",
+     "auditor_location": "Houston, Texas",
+     "base_score": 90.0,
+     "evidence_sha256": "1adbf159c1b49aaead3a1946ef141c5a49ddcbbfc4af507c07812206a9d6cfb0",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2025-11-19",
+     "latest_annual_form": "10-K",
+     "restatement_5y": false
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [
+      "FY2021: Negative operating cash flow (-30,461,000)",
+      "FY2022: Negative operating cash flow (-3,582,000)"
+     ],
+     "stress_event_count": 2
+    },
+    "score": 50.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.09245919471397245,
+    "score": 77.26,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.16309303726919067,
+     "incremental_fcf_conversion": 0.14946084029367432,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 32.62,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.279582436211135,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 0.8,
+    "score": 80.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.16326024956646012,
+    "score": 96.33,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.293738760031078,
+    "score": 40.62,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.19728013126653735,
+    "score": 77.09,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 1.1610417164859401,
+    "score": 0.0,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "LIMITED",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "POWELL INDUSTRIES INC",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 58.0,
+  "score_sensitivity": 58.0,
+  "ticker": "POWL",
+  "validated_coverage": 0.755,
+  "weight_set": "B1"
+ },
+ "0000769397": {
+  "D1": 86.1,
+  "D2": 81.69,
+  "D3": 76.47,
+  "D4": 59.5,
+  "activation_eligible_coverage": 0.867,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": 19.725,
+     "net_debt_to_operating_income": null
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 0.8508953168044077,
+    "score": 37.11,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": -0.00638812507694686,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.10935331668054399,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 73.19,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 7.26,
+     "raw_score_0_10_c2": 7.48
+    },
+    "score": 74.8,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 1.3696983305724673,
+    "score": 97.83,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "CLEAN",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "Ernst & Young LLP",
+     "auditor_firm_id": "42",
+     "auditor_location": "San Francisco, California",
+     "base_score": 90.0,
+     "evidence_sha256": "23c04f9d7838b7fc102b6dc6bbe14ca09e3cefba3dfe8ed6843a1ae5f9c3f654",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": true,
+     "late_penalty": -20.0,
+     "latest_annual_filed_at": "2026-03-03",
+     "latest_annual_form": "10-K",
+     "restatement_5y": false
+    },
+    "score": 70.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.29713114754098363,
+     "incremental_fcf_conversion": 0.31118266978922715,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 59.43,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.1368285034695127,
+    "score": 91.05,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 1.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.13714934239747434,
+    "score": 91.14,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.9097973910630031,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.2189841798501249,
+    "score": 80.35,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.36782478777706706,
+    "score": 58.22,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "HIGH",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
+  "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
+  "fast_result_status": "CANARY_ELIGIBLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "Autodesk, Inc.",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 76.78,
+  "score_sensitivity": 76.78,
+  "ticker": "ADSK",
+  "validated_coverage": 0.815,
+  "weight_set": "B1"
+ },
+ "0000789019": {
+  "D1": 94.11,
+  "D2": 87.01,
+  "D3": 83.81,
+  "D4": 66.5,
+  "activation_eligible_coverage": 0.867,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": 50.880694854146185,
+     "net_debt_to_operating_income": null
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 1.2303272619576484,
+    "score": 73.43,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": -0.004108752834855678,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.0373825861336371,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 87.05,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 8.07,
+     "raw_score_0_10_c2": 8.43
+    },
+    "score": 84.3,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 1.0208424018116269,
+    "score": 81.56,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "CLEAN",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "DELOITTE & TOUCHE LLP",
+     "auditor_firm_id": "34",
+     "auditor_location": "Seattle, Washington",
+     "base_score": 90.0,
+     "evidence_sha256": "02361ffbd085bb81889dae31d3faad09775e13ce38e9188c0fa899ccbdef5ef3",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-07-29",
+     "latest_annual_form": "10-K",
+     "restatement_5y": false
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.6485151235717644,
+     "incremental_fcf_conversion": 0.06637516717455161,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 92.43,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.14245433766525206,
+    "score": 92.74,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 1.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.1457372115117812,
+    "score": 93.72,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.6794409337058032,
+    "score": 87.94,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.4678081840892722,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.3006485524616209,
+    "score": 64.94,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "HIGH",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "CANARY_ELIGIBLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "MICROSOFT CORP",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 83.72,
+  "score_sensitivity": 83.72,
+  "ticker": "MSFT",
+  "validated_coverage": 0.815,
+  "weight_set": "B1"
+ },
+ "0000849399": {
+  "D1": 87.46,
+  "D2": 89.0,
+  "D3": 43.96,
+  "D4": 49.0,
+  "activation_eligible_coverage": 0.867,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": 3.725834797891037,
+     "net_debt_to_operating_income": null
+    },
+    "score": 45.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 0.3988929889298893,
+    "score": 0.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": 0.006251897980300125,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.0474,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 70.62,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 3.23,
+     "raw_score_0_10_c2": 4.0
+    },
+    "score": 40.0,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 0.7610539596273291,
+    "score": 54.16,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "RESTATEMENT",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "KPMG LLP",
+     "auditor_firm_id": "185",
+     "auditor_location": "Santa Clara, CA",
+     "base_score": 40.0,
+     "evidence_sha256": "2043992571e7e2d697d8cb7827a975474a8c80501dec6f8fe7271fe43c80d513",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-05-21",
+     "latest_annual_form": "10-K",
+     "restatement_5y": true
+    },
+    "score": 40.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [
+      "FY2023: Elevated leverage (Net Debt / OI = 7.47x > 4.0x)",
+      "FY2024: Elevated leverage (Net Debt / OI = 6.99x > 4.0x)",
+      "FY2025: Elevated leverage (Net Debt / OI = 4.50x > 4.0x)"
+     ],
+     "stress_event_count": 3
+    },
+    "score": 25.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.342588811759902,
+     "incremental_fcf_conversion": 0.3360555328705594,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 68.52,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.12370591481360482,
+    "score": 87.11,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 1.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.14400181730611128,
+    "score": 93.2,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.7846,
+    "score": 98.46,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.424,
+    "score": 98.7,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.34764135491811515,
+    "score": 60.24,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "HIGH",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "CANARY_ELIGIBLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "Gen Digital Inc.",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 67.1,
+  "score_sensitivity": 67.1,
+  "ticker": "GEN",
+  "validated_coverage": 0.815,
+  "weight_set": "B1"
+ },
+ "0001001838": {
+  "D1": null,
+  "D2": null,
+  "D3": null,
+  "D4": null,
+  "activation_eligible_coverage": 0.0,
+  "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
+  "components": {},
+  "coverage_tier": "BLOCKED",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "BLOCKED",
+  "final_gate_status": "BLOCKED_UNSUPPORTED_PROFILE",
+  "name": "SOUTHERN COPPER CORP/",
+  "population_bucket": "OUT_OF_SCOPE",
+  "profile_applicability_status": "BLOCKED_UNSUPPORTED_PROFILE",
+  "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+  "score_primary": null,
+  "score_sensitivity": null,
+  "ticker": "SCCO",
+  "validated_coverage": 0.0,
+  "weight_set": "B1"
+ },
+ "0001045810": {
+  "D1": 96.73,
+  "D2": 71.87,
+  "D3": 85.92,
+  "D4": 66.5,
+  "activation_eligible_coverage": 0.867,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": 503.42471042471044,
+     "net_debt_to_operating_income": null
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 3.905263812455306,
+    "score": 80.95,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": 25100000000.0,
+     "diluted_share_cagr": -0.004729600249879229,
+     "raw_reported_shares": 2510000000.0,
+     "sbc_to_revenue": 0.029573303448211987,
+     "split_adjusted": true,
+     "split_adjustment_factor": 10.0
+    },
+    "score": 87.36,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 8.9,
+     "raw_score_0_10_c2": 10.0
+    },
+    "score": 100.0,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 0.8653676317369319,
+    "score": 66.54,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "CLEAN",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "PricewaterhouseCoopers LLP",
+     "auditor_firm_id": "238",
+     "auditor_location": "San Jose, California",
+     "base_score": 90.0,
+     "evidence_sha256": "31887be91f985f540ac7bfacfd0ae453d83338baac1bab44a3bb88a335559ecc",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-02-25",
+     "latest_annual_form": "10-K",
+     "restatement_5y": false
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.4862719119957042,
+     "incremental_fcf_conversion": null,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 83.63,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.7164282101712081,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 1.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.6719064759265774,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.7106808435754708,
+    "score": 91.07,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.6038168363141272,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 1.1730233941880823,
+    "score": 0.0,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "HIGH",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "CANARY_ELIGIBLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "NVIDIA CORP",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 81.23,
+  "score_sensitivity": 81.23,
+  "ticker": "NVDA",
+  "validated_coverage": 0.815,
+  "weight_set": "B1"
+ },
+ "0001136893": {
+  "D1": 34.23,
+  "D2": 62.06,
+  "D3": 54.41,
+  "D4": 22.33,
+  "activation_eligible_coverage": 0.867,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": 4.452685421994885,
+     "net_debt_to_operating_income": null
+    },
+    "score": 65.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 0.5892857142857143,
+    "score": 8.93,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": -0.03489057281932473,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.016952327432799476,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 97.48,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 0.0,
+     "raw_score_0_10_c2": 0.23
+    },
+    "score": 2.3,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 3.165334153702946,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "RESTATEMENT",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "KPMG LLP",
+     "auditor_firm_id": "185",
+     "auditor_location": "Jacksonville, Florida",
+     "base_score": 40.0,
+     "evidence_sha256": "172569c805800d11c889090aa5669e3d6fb66a6eb4a5351c42a74fe53f115c77",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-02-24",
+     "latest_annual_form": "10-K",
+     "restatement_5y": true
+    },
+    "score": 40.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [
+      "FY2020: Elevated leverage (Net Debt / OI = 27.73x > 4.0x)",
+      "FY2021: Elevated leverage (Net Debt / OI = 13.88x > 4.0x)",
+      "FY2022: Elevated leverage (Net Debt / OI = 13.50x > 4.0x)",
+      "FY2023: Elevated leverage (Net Debt / OI = 9.59x > 4.0x)",
+      "FY2024: Elevated leverage (Net Debt / OI = 5.75x > 4.0x)",
+      "FY2025: Elevated leverage (Net Debt / OI = 5.60x > 4.0x)"
+     ],
+     "stress_event_count": 6
+    },
+    "score": 25.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.2559751434034417,
+    "score": 23.8,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": null,
+    "score": null,
+    "status": "IMPLEMENTED_UNRELIABLE"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": -0.013089406670960257,
+    "score": 36.73,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 0.8,
+    "score": 80.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": -0.03184336294051415,
+    "score": 32.04,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.36864287721270017,
+    "score": 52.49,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.16306078486466236,
+    "score": 71.96,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.35403998593515307,
+    "score": 59.6,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "HIGH",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "CANARY_ELIGIBLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "Fidelity National Information Services, Inc.",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 44.86,
+  "score_sensitivity": 44.86,
+  "ticker": "FIS",
+  "validated_coverage": 0.815,
+  "weight_set": "B1"
+ },
+ "0001164727": {
+  "D1": null,
+  "D2": null,
+  "D3": null,
+  "D4": null,
+  "activation_eligible_coverage": 0.0,
+  "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
+  "components": {},
+  "coverage_tier": "BLOCKED",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "BLOCKED",
+  "final_gate_status": "BLOCKED_UNSUPPORTED_PROFILE",
+  "name": "NEWMONT Corp /DE/",
+  "population_bucket": "OUT_OF_SCOPE",
+  "profile_applicability_status": "BLOCKED_UNSUPPORTED_PROFILE",
+  "result_status": "BLOCKED_UNSUPPORTED_PROFILE",
+  "score_primary": null,
+  "score_sensitivity": null,
+  "ticker": "NEM",
+  "validated_coverage": 0.0,
+  "weight_set": "B1"
+ },
+ "0001280452": {
+  "D1": 91.72,
+  "D2": 73.04,
+  "D3": 64.1,
+  "D4": 45.5,
+  "activation_eligible_coverage": 0.8032,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": null,
+     "net_debt_to_operating_income": null
+    },
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 5.912314377377391,
+    "score": 70.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": 0.005449919310939189,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.08152458072309968,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 61.83,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 8.24,
+     "raw_score_0_10_c2": 8.79
+    },
+    "score": 87.9,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 1.2777431042429992,
+    "score": 96.3,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "ADVERSE_ICFR",
+     "active_adverse_icfr": true,
+     "active_going_concern": false,
+     "active_material_weakness": true,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "Ernst & Young LLP",
+     "auditor_firm_id": "42",
+     "auditor_location": "San Jose, California",
+     "base_score": 30.0,
+     "evidence_sha256": "53cfcf82d0e6e208bc467d09df9eda3d4438103722421a189710f72fa9f89290",
+     "icfr_status": "ADVERSE_ICFR",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-02-27",
+     "latest_annual_form": "10-K",
+     "restatement_5y": true
+    },
+    "score": 30.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 6
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.2931125119282716,
+     "incremental_fcf_conversion": 0.23329618033234206,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 58.62,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.2700856468124253,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 1.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.27008333461063594,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.551787716644466,
+    "score": 75.18,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.26111689868942706,
+    "score": 86.11,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.45845333938522254,
+    "score": 49.15,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "LIMITED",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
+  "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
+  "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "MONOLITHIC POWER SYSTEMS, INC.",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 69.52,
+  "score_sensitivity": 69.52,
+  "ticker": "MPWR",
+  "validated_coverage": 0.755,
+  "weight_set": "B1"
+ },
+ "0001389050": {
+  "D1": 57.62,
+  "D2": 23.83,
+  "D3": 21.66,
+  "D4": 56.79,
+  "activation_eligible_coverage": 0.4867,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": null,
+     "net_debt_to_operating_income": null
+    },
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 1.5428312012417194,
+    "score": 90.86,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": 0.029888056751529835,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.012771358649177281,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 40.17,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "CLEAN",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "DELOITTE & TOUCHE LLP",
+     "auditor_firm_id": "34",
+     "auditor_location": "Houston, Texas",
+     "base_score": 90.0,
+     "evidence_sha256": "b8131e91079601d16f6069647904ccf318e6e15149ac400199ccb291eed6cca5",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-02-26",
+     "latest_annual_form": "10-K",
+     "restatement_5y": false
+    },
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.10687109272317909,
+    "score": 72.25,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.46650391641511396,
+     "incremental_fcf_conversion": -0.12252459144373894,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 81.65,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 0.8,
+    "score": 80.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.11232933452646177,
+    "score": 83.7,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.4857183897630449,
+    "score": 68.1,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   }
+  },
+  "coverage_tier": "INSUFFICIENT",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
+  "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
+  "fast_result_status": "NON_ACTIONABLE",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "Archrock, Inc.",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 38.23,
+  "score_sensitivity": 38.23,
+  "ticker": "AROC",
+  "validated_coverage": 0.4575,
+  "weight_set": "B1"
+ },
+ "0001529864": {
+  "D1": null,
+  "D2": null,
+  "D3": null,
+  "D4": null,
+  "activation_eligible_coverage": 0.0,
+  "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
+  "components": {},
+  "coverage_tier": "BLOCKED",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "BLOCKED",
+  "final_gate_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+  "name": "Enova International, Inc.",
+  "population_bucket": "OUT_OF_SCOPE",
+  "profile_applicability_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+  "result_status": "OUT_OF_SCOPE_COMMERCIAL_BANK",
+  "score_primary": null,
+  "score_sensitivity": null,
+  "ticker": "ENVA",
+  "validated_coverage": 0.0,
+  "weight_set": "B1"
+ },
+ "0001535527": {
+  "D1": 80.0,
+  "D2": 40.52,
+  "D3": 19.78,
+  "D4": 49.0,
+  "activation_eligible_coverage": 0.7394,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": null,
+     "net_debt_to_operating_income": null
+    },
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 1.773130630716755,
+    "score": 95.46,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": 871024000.0,
+     "diluted_share_cagr": 0.028478665998978858,
+     "raw_reported_shares": 217756000.0,
+     "sbc_to_revenue": 0.22790479228512855,
+     "split_adjusted": true,
+     "split_adjustment_factor": 4.0
+    },
+    "score": 27.28,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 0.0,
+     "raw_score_0_10_c2": 0.0
+    },
+    "score": 0.0,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": {
+     "accounting_integrity_category": "RESTATEMENT",
+     "active_adverse_icfr": false,
+     "active_going_concern": false,
+     "active_material_weakness": false,
+     "audit_opinion": "UNQUALIFIED",
+     "auditor": "PricewaterhouseCoopers LLP",
+     "auditor_firm_id": "238",
+     "auditor_location": "San Jose, California",
+     "base_score": 40.0,
+     "evidence_sha256": "7355d4621c2c86f72ca8a9de9a3e6f7362dd7dd61fb696cc10145abd855b98ac",
+     "icfr_status": "EFFECTIVE",
+     "late_filing_5y": false,
+     "late_penalty": 0.0,
+     "latest_annual_filed_at": "2026-03-05",
+     "latest_annual_form": "10-K",
+     "restatement_5y": true
+    },
+    "score": 40.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 6,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 1.0,
+     "operating_loss_periods": 6,
+     "total_periods": 6
+    },
+    "score": 0.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": null,
+    "score": null,
+    "status": "IMPLEMENTED_UNRELIABLE"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.4099805138974302,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 1.0,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.4064899939956763,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.7466899972049074,
+    "score": 94.67,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": -0.06095006135696035,
+    "score": 0.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.6545543132724819,
+    "score": 29.54,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "LIMITED",
+  "distress_evidence_coverage": "COMPLETE",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "CrowdStrike Holdings, Inc.",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 45.86,
+  "score_sensitivity": 45.86,
+  "ticker": "CRWD",
+  "validated_coverage": 0.695,
+  "weight_set": "B1"
+ },
+ "0001973239": {
+  "D1": 90.58,
+  "D2": 76.41,
+  "D3": 41.8,
+  "D4": 34.38,
+  "activation_eligible_coverage": 0.7287,
+  "blocking_reason": null,
+  "components": {
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
+    "input_value": {
+     "interest_coverage": null,
+     "net_debt_to_operating_income": null
+    },
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
+    "input_value": 5.996153846153846,
+    "score": 70.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/net_dilution_and_sbc": {
+    "input_value": {
+     "adjusted_shares": null,
+     "diluted_share_cagr": 0.010268872216675273,
+     "raw_reported_shares": null,
+     "sbc_to_revenue": 0.2138211382113821,
+     "split_adjusted": false,
+     "split_adjustment_factor": null
+    },
+    "score": 54.599999999999994,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
+    "input_value": {
+     "median_roic": 3.19,
+     "raw_score_0_10_c2": 4.27
+    },
+    "score": 42.7,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/working_capital_adjusted_cash_conversion": {
+    "input_value": 0.7235387045813586,
+    "score": 48.53,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/accounting_and_disclosure_integrity": {
+    "input_value": null,
+    "score": null,
+    "status": "INSUFFICIENT_DATA"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
+    "input_value": {
+     "observable_stress_periods": 5,
+     "stress_details": [],
+     "stress_event_count": 0
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
+    "input_value": {
+     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
+     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
+    },
+    "score": null,
+    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
+    "input_value": 0.008879023307436182,
+    "score": 98.22,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
+    "input_value": {
+     "loss_frequency": 0.0,
+     "operating_loss_periods": 0,
+     "total_periods": 5
+    },
+    "score": 100.0,
+    "status": "DIAGNOSTIC_ONLY"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+    "input_value": {
+     "incremental_cash_conversion": 0.480829950383401,
+     "incremental_fcf_conversion": 0.2503382949932341,
+     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
+    },
+    "score": 83.08,
+    "status": "IMPLEMENTED_PROVISIONAL"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+    "input_value": 0.16874174355501337,
+    "score": 96.87,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+    "input_value": 0.75,
+    "score": 75.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+    "input_value": 0.1615246448538623,
+    "score": 96.15,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
+    "input_value": 0.9754065040650407,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin": {
+    "input_value": 0.18292682926829268,
+    "score": 74.94,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/operating_margin_stability": {
+    "input_value": 0.4926563161970882,
+    "score": 45.73,
+    "status": "IMPLEMENTED_VALID"
+   }
+  },
+  "coverage_tier": "LIMITED",
+  "distress_evidence_coverage": "PARTIAL",
+  "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
+  "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
+  "fast_result_status": "SHADOW_REVIEW_REQUIRED",
+  "final_gate_status": "ELIGIBLE_FAST_STANDARD",
+  "name": "ARM HOLDINGS PLC /UK",
+  "population_bucket": "SCORED",
+  "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
+  "result_status": "SCORED",
+  "score_primary": 61.16,
+  "score_sensitivity": 61.16,
+  "ticker": "ARM",
+  "validated_coverage": 0.685,
+  "weight_set": "B1"
+ }
+}

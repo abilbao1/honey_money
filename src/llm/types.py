@@ -32,7 +32,8 @@ class LLMMessage:
 
 @dataclass
 class LLMRequest:
-    agent_name: str
+    agent_name: str  # label of the caller, used in logs
+    profile: str = "standard"  # "fast", "standard" or "deep"
     messages: List[LLMMessage] = field(default_factory=list)
     system_instruction: Optional[str] = None
     prompt: Optional[str] = None  # Shorthand for a single user prompt

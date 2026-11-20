@@ -1,8 +1,0 @@
-{
-  "artifact_id": "validation_seal_selection_substitution_test",
-  "scenario": "SELECTION_ARTIFACT_SUBSTITUTION",
-  "expected_status": "ARTIFACT_HASH_MISMATCH",
-  "actual_status": "ARTIFACT_HASH_MISMATCH",
-  "first_invalid_event": 1,
-  "passed": true
-}

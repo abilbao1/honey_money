@@ -1,16 +1,14 @@
 """
 src.llm.config
 ==============
-Declarative configuration management for agents, profiles, and LLM providers.
-Loads from config/agents.yaml, agent front matter, and environment variables.
+LLM configuration: three built-in profiles (fast, standard, deep) plus environment
+overrides from .env (provider order, fallback mode and model per profile).
 """
 
 from __future__ import annotations
 import os
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Dict, List, Optional
-import yaml
 
 
 @dataclass
@@ -35,8 +33,6 @@ class ResolvedAgentConfig:
     timeout_seconds: float = 120.0
     max_retries: int = 2
     tools_allowed: ToolsAllowed = field(default_factory=ToolsAllowed)
-    invokes_llm: bool = True
-    migration_status: str = "phase_1"
 
 
 class LLMConfigManager:
@@ -44,21 +40,10 @@ class LLMConfigManager:
 
     _instance: Optional["LLMConfigManager"] = None
 
-    def __init__(self, config_path: Optional[Path] = None):
-        self.project_root = Path(__file__).resolve().parent.parent.parent
-        self.config_path = config_path or (self.project_root / "config" / "agents.yaml")
-        self.raw_config: Dict[str, Any] = {}
-        self._load_config_file()
-
-    def _load_config_file(self) -> None:
-        if self.config_path.exists():
-            try:
-                with open(self.config_path, "r", encoding="utf-8") as f:
-                    self.raw_config = yaml.safe_load(f) or {}
-            except Exception:
-                self.raw_config = {}
-        else:
-            self.raw_config = {}
+    def __init__(self, overrides: Optional[Dict[str, Any]] = None):
+        # Optional in-code overrides with the same shape as the built-in defaults
+        # ({"defaults": {...}, "profiles": {...}, "qwen_defaults": {...}}); mainly for tests.
+        self.raw_config: Dict[str, Any] = dict(overrides or {})
 
     @classmethod
     def get_instance(cls) -> "LLMConfigManager":
@@ -159,64 +144,29 @@ class LLMConfigManager:
                 "tools_allowed": {"web": False, "write": False, "mcp": False},
             }
 
-    def resolve_agent_config(self, agent_name: str) -> ResolvedAgentConfig:
-        agent_data = self.raw_config.get("agents", {}).get(agent_name, {})
-        profile_name = agent_data.get("profile", "standard")
-        profile_defs = self.get_profile_defaults(profile_name)
-
-        # Merge profile defaults with agent-specific overrides
-        merged = dict(profile_defs)
-        agent_llm = agent_data.get("llm", {})
-        merged.update(agent_llm)
-
-        tools_data = agent_data.get("tools_allowed", merged.get("tools_allowed", {}))
+    def resolve_agent_config(self, agent_name: str, profile: str = "standard") -> ResolvedAgentConfig:
+        """Resolve the configuration of one call. `agent_name` is only a label for logs."""
+        merged = self.get_profile_defaults(profile)
+        tools_data = merged.get("tools_allowed", {})
         tools = ToolsAllowed(
             web=bool(tools_data.get("web", False)),
             write=bool(tools_data.get("write", False)),
             mcp=bool(tools_data.get("mcp", False)),
         )
 
-        # Environment variable overrides
         resolved_provider = self.primary_provider
         resolved_model = merged.get("model", "openai/gpt-oss-120b")
-
-        # Map environment model overrides
         if resolved_provider == "groq":
-            if profile_name == "deep":
-                resolved_model = os.getenv("GROQ_DEEP_MODEL", resolved_model)
-            elif profile_name == "fast":
-                resolved_model = os.getenv("GROQ_FAST_MODEL", resolved_model)
-            else:
-                resolved_model = os.getenv("GROQ_DEFAULT_MODEL", resolved_model)
+            env_key = {"deep": "GROQ_DEEP_MODEL", "fast": "GROQ_FAST_MODEL"}.get(profile, "GROQ_DEFAULT_MODEL")
+            resolved_model = os.getenv(env_key, resolved_model)
         elif resolved_provider == "gemini":
-            # Gemini fallback model mapping
-            if agent_name == "context_fast":
-                resolved_model = os.getenv("CONTEXT_MODEL", "gemini-3.6-flash")
-            elif agent_name == "synthesizer_fast":
-                resolved_model = os.getenv("SYNTHESIZER_MODEL", "gemini-3.6-flash")
-            elif agent_name == "validator":
-                resolved_model = os.getenv("VALIDATOR_MODEL", "gemini-3.6-flash")
+            resolved_model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 
-        # Determine fallback model if Groq is primary
-        fallback_model = None
-        if "gemini" in self.fallback_providers:
-            if agent_name == "context_fast":
-                fallback_model = os.getenv("CONTEXT_MODEL", "gemini-3.6-flash")
-            elif agent_name == "synthesizer_fast":
-                fallback_model = os.getenv("SYNTHESIZER_MODEL", "gemini-3.6-flash")
-            elif agent_name == "validator":
-                fallback_model = os.getenv("VALIDATOR_MODEL", "gemini-3.6-flash")
-            else:
-                fallback_model = "gemini-3.6-flash"
-
-        # Special architectural constraint for synthesizer_deep:
-        # MUST NEVER allow web, write, or mcp tools
-        if agent_name == "synthesizer_deep":
-            tools = ToolsAllowed(web=False, write=False, mcp=False)
+        fallback_model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash") if "gemini" in self.fallback_providers else None
 
         return ResolvedAgentConfig(
             agent_name=agent_name,
-            profile=profile_name,
+            profile=profile,
             provider=resolved_provider,
             model=resolved_model,
             secondary_model=self.secondary_model,
@@ -228,6 +178,4 @@ class LLMConfigManager:
             timeout_seconds=float(merged.get("timeout_seconds", 120.0)),
             max_retries=int(merged.get("max_retries", 2)),
             tools_allowed=tools,
-            invokes_llm=bool(agent_data.get("invokes_llm", True)),
-            migration_status=agent_data.get("migration_status", "phase_1"),
         )

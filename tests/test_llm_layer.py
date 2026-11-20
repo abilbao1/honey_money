@@ -47,28 +47,28 @@ class TestLLMConfigAndTaxonomy(unittest.TestCase):
         self.config_manager = LLMConfigManager()
 
     def test_profile_inheritance_deep(self):
-        cfg = self.config_manager.resolve_agent_config("synthesizer_deep")
+        cfg = self.config_manager.resolve_agent_config("deep_caller", "deep")
         self.assertEqual(cfg.profile, "deep")
         self.assertEqual(cfg.model, "openai/gpt-oss-120b")
         self.assertEqual(cfg.reasoning_effort, "high")
         self.assertEqual(cfg.reasoning_format, "hidden")
         self.assertEqual(cfg.temperature, 0.1)
 
-    def test_synthesizer_deep_tool_restrictions(self):
-        """synthesizer_deep MUST strictly prohibit web, write, and mcp tools."""
-        cfg = self.config_manager.resolve_agent_config("synthesizer_deep")
+    def test_deep_profile_tool_restrictions(self):
+        """The deep profile allows no web, write or mcp tools."""
+        cfg = self.config_manager.resolve_agent_config("deep_caller", "deep")
         self.assertFalse(cfg.tools_allowed.web)
         self.assertFalse(cfg.tools_allowed.write)
         self.assertFalse(cfg.tools_allowed.mcp)
 
     def test_profile_inheritance_fast(self):
-        cfg = self.config_manager.resolve_agent_config("validator")
+        cfg = self.config_manager.resolve_agent_config("fast_caller", "fast")
         self.assertEqual(cfg.profile, "fast")
         self.assertEqual(cfg.model, "openai/gpt-oss-20b")
-        self.assertEqual(cfg.temperature, 0.1)
+        self.assertEqual(cfg.temperature, 0.2)
 
     def test_profile_inheritance_standard(self):
-        cfg = self.config_manager.resolve_agent_config("synthesizer_fast")
+        cfg = self.config_manager.resolve_agent_config("standard_caller")
         self.assertEqual(cfg.profile, "standard")
         self.assertEqual(cfg.model, "openai/gpt-oss-120b")
 

@@ -1,7 +1,0 @@
-{
-  "artifact_id": "validation_seal_multi_validation_isolation_test",
-  "scenario": "CROSS_VALIDATION_PARENT_REFERENCE_REJECTION",
-  "expected_status": "CROSS_VALIDATION_PARENT_REFERENCE",
-  "actual_status": "BROKEN_HASH_CHAIN",
-  "passed": true
-}

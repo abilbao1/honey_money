@@ -17,7 +17,6 @@ from src.llm.exceptions import (
     LLMAuthenticationError,
     LLMCapacityError,
     LLMDailyQuotaError,
-    LLMError,
     LLMInvalidRequestError,
     LLMProviderUnavailableError,
     LLMRateLimitError,
@@ -85,7 +84,7 @@ class LLMRouter:
         2. qwen/qwen3.8-27b on Groq if failure is model/structured output/quality specific.
         3. Gemini provider fallback if Groq has capacity/availability/exhausted quota errors.
         """
-        agent_cfg: ResolvedAgentConfig = self.config.resolve_agent_config(request.agent_name)
+        agent_cfg: ResolvedAgentConfig = self.config.resolve_agent_config(request.agent_name, request.profile)
 
         # Apply agent declarative config if request parameters were not explicitly customized
         if not request.model:
@@ -103,10 +102,6 @@ class LLMRouter:
             request.timeout_seconds = agent_cfg.timeout_seconds
         request.max_retries = min(request.max_retries, agent_cfg.max_retries)
 
-        # Enforcement: Synthesizer Deep MUST NOT receive tools or web access
-        if request.agent_name == "synthesizer_deep":
-            request.tools = None
-            request.tool_choice = None
 
         provider_order = self._resolve_provider_order()
         last_error: Optional[Exception] = None
