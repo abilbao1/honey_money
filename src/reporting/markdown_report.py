@@ -1,40 +1,52 @@
 # -*- coding: utf-8 -*-
-"""Deterministic Fast Results Markdown Renderer.
+"""Markdown reports for a FAST run.
 
-Transforms canonical FAST JSON evaluation outputs into human-readable Markdown reports.
-Strictly adheres to governance constraints:
-- Zero LLM usage (100% deterministic Jinja2 templates with StrictUndefined).
-- Zero economic recalculation.
-- Zero gate inferences.
-- Isolation: reads only from run directory.
-- Fixed primary sort by canonical_ticker ASC, secondary by CIK ASC.
-- Strict distinction between null ("No calculado") and absent ("Campo no incluido...").
+Reads company_scores.json from a run directory and writes, into <run_dir>/reports,
+one report per company plus a run summary. Deterministic Jinja2 templates; no
+recalculation. The summary table is sorted by ticker and CIK, not by score.
 """
 
 import os
 import json
-import hashlib
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
 from typing import Dict, Any, List, Optional
 
 import jinja2
-
-from src.reporting.fast_result_contract_validator import (
-    FastResultContractValidator,
-    ContractValidationResult,
-)
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(MODULE_DIR, "templates")
 DICTIONARY_PATH = os.path.join(MODULE_DIR, "status_display_dictionary.json")
 
 
-def compute_string_sha256(content: str) -> str:
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+@dataclass
+class RunInfo:
+    run_id: str
+    data_cutoff: str
+    strategy_id: str
+    policy_version: str
+    weight_set: str
+    scores_data: List[Dict[str, Any]] = field(default_factory=list)
 
 
-class FastResultsMarkdownRenderer:
-    """Renders deterministic Markdown reports for FAST runs."""
+def load_run(run_dir: str) -> RunInfo:
+    run_dir = os.path.abspath(run_dir)
+    with open(os.path.join(run_dir, "company_scores.json"), "r", encoding="utf-8") as f:
+        payload = json.load(f)
+    records = payload.get("scores", [])
+    if not records:
+        raise ValueError(f"company_scores.json in {run_dir} has no records")
+    return RunInfo(
+        run_id=os.path.basename(run_dir),
+        data_cutoff=payload.get("data_cutoff") or records[0].get("data_cutoff", ""),
+        strategy_id=payload.get("strategy") or records[0].get("strategy_id", ""),
+        policy_version=payload.get("policy_version") or records[0].get("policy_version", ""),
+        weight_set=payload.get("weight_set") or records[0].get("weight_set", "B1"),
+        scores_data=records,
+    )
+
+
+class MarkdownReportRenderer:
+    """Renders Markdown reports for FAST runs."""
 
     def __init__(self, templates_dir: Optional[str] = None, dictionary_path: Optional[str] = None):
         self.templates_dir = templates_dir or TEMPLATES_DIR
@@ -95,7 +107,7 @@ class FastResultsMarkdownRenderer:
     def render_entity_report(
         self,
         record: Dict[str, Any],
-        validation_result: ContractValidationResult,
+        run: RunInfo,
     ) -> str:
         """Renders individual entity report using either scored or blocked template."""
         res_status = record.get("result_status", "")
@@ -111,25 +123,16 @@ class FastResultsMarkdownRenderer:
         # Basic identification
         context = {
             "status_display": self.status_display,
-            "report_profile": validation_result.report_profile,
             "cik": record.get("cik", "0000000000"),
             "canonical_ticker": record.get("canonical_ticker", "UNKNOWN"),
             "legal_entity_name": str(record.get("legal_entity_name", "Unknown Entity")).replace("\n", " ").replace("\r", " "),
-            "run_id": record.get("run_id") or validation_result.run_id,
-            "data_cutoff": record.get("data_cutoff") or validation_result.data_cutoff,
+            "run_id": record.get("run_id") or run.run_id,
+            "data_cutoff": record.get("data_cutoff") or run.data_cutoff,
             "strategy_id": record.get("strategy_id", "mid-large"),
             "strategy_version": record.get("strategy_version", "1.0.0"),
-            "strategy_hash": record.get("strategy_hash", "UNKNOWN_STRATEGY_HASH"),
-            "universe_hash": record.get("universe_hash", "UNKNOWN_UNIVERSE_HASH"),
-            "preliminary_output_hash": record.get("preliminary_output_hash", "UNKNOWN_PRELIM_HASH"),
-            "policy_version": validation_result.policy_version,
-            "policy_payload_hash": validation_result.policy_hash,
-            "runtime_bundle_hash": record.get("runtime_bundle_hash") or validation_result.runtime_bundle_hash or "Campo no incluido en el artefacto histórico de la corrida",
+            "policy_version": run.policy_version,
             "weight_set": record.get("weight_set", "B1"),
             "adapter_version": record.get("adapter_version", "1.0.0"),
-            "calculated_at": record.get("calculated_at", "Fecha no registrada en el artefacto"),
-            "policy_verdict": validation_result.policy_verdict,
-            "source_policy_version": validation_result.source_policy_version,
             "result_status": res_status,
             "fast_result_status": record.get("fast_result_status", "UNKNOWN"),
             "coverage_tier": record.get("coverage_tier", "UNKNOWN"),
@@ -139,8 +142,6 @@ class FastResultsMarkdownRenderer:
             "routing_eligibility_reason": str(record.get("routing_eligibility_reason", "Sin especificar")).replace("\n", " ").replace("\r", " "),
             "blocking_reason": str(record.get("blocking_reason", "Entidad bloqueada")).replace("\n", " ").replace("\r", " "),
             "warning_summary": str(record.get("warning_summary", "Ninguna")).replace("\n", " ").replace("\r", " "),
-            "input_bundle_hash": record.get("input_bundle_hash", "N/A"),
-            "output_payload_hash": record.get("output_payload_hash", "N/A"),
             "profile_applicability_status_fmt": prof_app_fmt,
             "distress_status_fmt": distress_fmt,
             "final_gate_status_fmt": final_gate_fmt,
@@ -232,10 +233,7 @@ class FastResultsMarkdownRenderer:
 
                     # Determine score formatting according to profile (Req 7)
                     if m_stat == "NOT_APPLICABLE":
-                        if validation_result.report_profile == "FAST_2_1_1_REPORT_PROFILE" or c_score is None:
-                            score_fmt = "No calculado"
-                        else:
-                            score_fmt = f"{c_score:.2f}"
+                        score_fmt = "No calculado"
                     elif c_score is None:
                         score_fmt = "No calculado"
                     else:
@@ -307,10 +305,10 @@ class FastResultsMarkdownRenderer:
 
     def render_run_summary(
         self,
-        validation_result: ContractValidationResult,
+        run: RunInfo,
     ) -> str:
         """Renders run summary strictly sorted by canonical_ticker ASC, CIK ASC."""
-        scores_records = validation_result.scores_data
+        scores_records = run.scores_data
 
         # Strict sort: primary canonical_ticker ASC, secondary CIK ASC. Empty tickers at end.
         def _sort_key(r: Dict[str, Any]):
@@ -386,23 +384,13 @@ class FastResultsMarkdownRenderer:
         pct_scored = f"{(scored_cand / total_cand * 100):.2f}" if total_cand > 0 else "0.00"
         pct_blocked = f"{(blocked_cand / total_cand * 100):.2f}" if total_cand > 0 else "0.00"
 
-        # Deterministic generation timestamp: derived from frozen run artifact (Req 9)
-        gen_timestamp = (
-            validation_result.manifest_data.get("created_at_utc")
-            or (scores_records[0].get("calculated_at") if scores_records else None)
-            or "Fecha no registrada en el artefacto"
-        )
 
         context = {
-            "run_id": validation_result.run_id,
-            "data_cutoff": validation_result.data_cutoff,
-            "strategy_id": validation_result.manifest_data.get("strategy_id", "mid-large"),
-            "policy_version": validation_result.policy_version,
-            "report_profile": validation_result.report_profile,
-            "policy_payload_hash": validation_result.policy_hash,
-            "runtime_bundle_hash": validation_result.runtime_bundle_hash or "Campo no incluido en el artefacto histórico de la corrida",
-            "weight_set": validation_result.manifest_data.get("primary_weight_set", "B1"),
-            "generated_at": gen_timestamp,
+            "run_id": run.run_id,
+            "data_cutoff": run.data_cutoff,
+            "strategy_id": run.strategy_id,
+            "policy_version": run.policy_version,
+            "weight_set": run.weight_set,
             "total_selected": total_cand,
             "total_scored": scored_cand,
             "total_blocked": blocked_cand,
@@ -415,141 +403,52 @@ class FastResultsMarkdownRenderer:
             "route_pcts": route_pcts,
             "consolidated_table": consolidated_table,
             "blocked_entities": blocked_entities,
-            "output_hashes": validation_result.manifest_data.get("output_hashes", {}),
-            "execution_manifest_hash": compute_string_sha256(json.dumps(validation_result.manifest_data, sort_keys=True)),
         }
 
         return self.summary_template.render(context)
 
-    def render_run(
-        self,
-        run_dir: str,
-        output_reports_dir: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """Renders all reports for a given run directory and generates generation manifest."""
-        validator = FastResultContractValidator(run_dir)
-        val_res = validator.validate()
-
-        if not val_res.is_valid:
-            return {
-                "status": "FAILED_CONTRACT_VALIDATION",
-                "run_id": val_res.run_id,
-                "errors": val_res.errors,
-                "warnings": val_res.warnings,
-                "total_reports_generated": 0,
-            }
-
-        reports_dir = output_reports_dir or os.path.join(validator.run_dir, "reports")
+    def render_run(self, run_dir: str, output_reports_dir: Optional[str] = None) -> Dict[str, Any]:
+        """Renders every company report and the run summary for a run directory."""
+        run = load_run(run_dir)
+        run_dir = os.path.abspath(run_dir)
+        reports_dir = output_reports_dir or os.path.join(run_dir, "reports")
         os.makedirs(reports_dir, exist_ok=True)
 
-        manifest_reports: List[Dict[str, Any]] = []
-
-        # Enrich records with foreign metadata if fast_input.parquet exists
-        fast_input_p = os.path.join(validator.run_dir, "fast_input.parquet")
+        # Issuer profile metadata (foreign issuers) lives in fast_input.parquet
+        fast_input_p = os.path.join(run_dir, "fast_input.parquet")
         fast_input_meta: Dict[str, Dict[str, Any]] = {}
         if os.path.exists(fast_input_p):
-            try:
-                import pyarrow.parquet as pq
-                fi_tbl = pq.read_table(fast_input_p)
-                for r in fi_tbl.to_pylist():
-                    c = str(r.get("cik") or "").zfill(10)
+            import pyarrow.parquet as pq
+            for r in pq.read_table(fast_input_p).to_pylist():
+                c = str(r.get("cik") or "").zfill(10)
+                raw_meta = r.get("precomputed_meta_json")
+                try:
+                    meta_d = (json.loads(raw_meta) if isinstance(raw_meta, str) else raw_meta) or {}
+                except ValueError:
                     meta_d = {}
-                    raw_meta = r.get("precomputed_meta_json")
-                    if raw_meta:
-                        try:
-                            meta_d = json.loads(raw_meta) if isinstance(raw_meta, str) else raw_meta
-                        except Exception:
-                            meta_d = {}
-                    fast_input_meta[c] = {
-                        "reporting_profile": r.get("reporting_profile") or meta_d.get("reporting_profile"),
-                        "accounting_taxonomy": r.get("accounting_taxonomy") or meta_d.get("accounting_taxonomy"),
-                        "reporting_currency": r.get("reporting_currency") or meta_d.get("reporting_currency"),
-                    }
-            except Exception:
-                pass
+                fast_input_meta[c] = {
+                    k: r.get(k) or meta_d.get(k)
+                    for k in ("reporting_profile", "accounting_taxonomy", "reporting_currency")
+                }
 
-        # 1. Render entity reports
-        for rec in val_res.scores_data:
+        written = []
+        for rec in run.scores_data:
             ticker = rec.get("canonical_ticker") or "UNKNOWN"
             cik = rec.get("cik") or "0000000000"
-            res_status = rec.get("result_status", "UNKNOWN")
-
-            if cik in fast_input_meta:
-                f_m = fast_input_meta[cik]
-                for k in ("reporting_profile", "accounting_taxonomy", "reporting_currency"):
-                    if not rec.get(k) and f_m.get(k):
-                        rec[k] = f_m[k]
-
-            md_content = self.render_entity_report(rec, val_res)
+            for k, v in fast_input_meta.get(cik, {}).items():
+                if not rec.get(k) and v:
+                    rec[k] = v
             filename = f"FAST_REPORT_{ticker}_{cik}.md"
-            filepath = os.path.join(reports_dir, filename)
+            with open(os.path.join(reports_dir, filename), "w", encoding="utf-8") as f:
+                f.write(self.render_entity_report(rec, run))
+            written.append(filename)
 
-            with open(filepath, "w", encoding="utf-8") as f:
-                f.write(md_content)
-
-            sha = compute_string_sha256(md_content)
-            manifest_reports.append({
-                "type": "ENTITY_REPORT",
-                "ticker": ticker,
-                "cik": cik,
-                "result_status": res_status,
-                "filename": filename,
-                "filepath": filepath,
-                "sha256": sha,
-            })
-
-        # 2. Render summary report
-        summary_md = self.render_run_summary(val_res)
-        summary_filename = f"FAST_RUN_SUMMARY_{val_res.run_id}.md"
-        summary_filepath = os.path.join(reports_dir, summary_filename)
-
+        summary_filepath = os.path.join(reports_dir, "run_summary.md")
         with open(summary_filepath, "w", encoding="utf-8") as f:
-            f.write(summary_md)
+            f.write(self.render_run_summary(run))
+        written.append("run_summary.md")
+        return {"run_id": run.run_id, "reports_dir": reports_dir, "files": written}
 
-        summary_sha = compute_string_sha256(summary_md)
-        manifest_reports.append({
-            "type": "RUN_SUMMARY",
-            "run_id": val_res.run_id,
-            "filename": summary_filename,
-            "filepath": summary_filepath,
-            "sha256": summary_sha,
-        })
 
-        # Deterministic generation timestamp: derived from frozen run artifact
-        gen_timestamp = (
-            val_res.manifest_data.get("created_at_utc")
-            or (val_res.scores_data[0].get("calculated_at") if val_res.scores_data else None)
-            or datetime.now(timezone.utc).isoformat()
-        )
-
-        manifest_data = {
-            "artifact_id": "fast_report_generation_manifest",
-            "version": "1.0.0",
-            "run_id": val_res.run_id,
-            "policy_version": val_res.policy_version,
-            "report_profile": val_res.report_profile,
-            "policy_payload_hash": val_res.policy_hash,
-            "runtime_bundle_hash": val_res.runtime_bundle_hash,
-            "generated_at_utc": gen_timestamp,
-            "validation_status": "PASSED",
-            "total_reports_generated": len(manifest_reports),
-            "reports": manifest_reports,
-        }
-
-        manifest_filename = f"FAST_REPORT_GENERATION_MANIFEST_{val_res.run_id}.json"
-        manifest_filepath = os.path.join(reports_dir, manifest_filename)
-
-        with open(manifest_filepath, "w", encoding="utf-8") as f:
-            json.dump(manifest_data, f, indent=2)
-
-        return {
-            "status": "SUCCESS",
-            "run_id": val_res.run_id,
-            "policy_version": val_res.policy_version,
-            "report_profile": val_res.report_profile,
-            "total_reports_generated": len(manifest_reports),
-            "reports_dir": reports_dir,
-            "manifest_filepath": manifest_filepath,
-            "summary_filepath": summary_filepath,
-            "warnings": val_res.warnings,
-        }
+def render_run(run_dir: str) -> Dict[str, Any]:
+    return MarkdownReportRenderer().render_run(run_dir)

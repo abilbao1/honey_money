@@ -1,6 +1,6 @@
 # Informe FAST (Entidad Bloqueada): {{ legal_entity_name }} ({{ canonical_ticker }})
 
-> **Aviso de Bloqueo**: Esta entidad ha sido excluida del cálculo de Company Score por el pipeline determinista de FAST. No se calcula puntuación numérica para empresas bloqueadas. Los consumidores downstream permanecen `BLOCKED`.
+> Esta empresa ha quedado fuera del cálculo del Company Score de FAST. No se calcula puntuación para empresas bloqueadas.
 
 ---
 
@@ -14,8 +14,6 @@
 | **ID de Corrida (Run ID)** | `{{ run_id }}` |
 | **Fecha de Corte (Data Cutoff)** | `{{ data_cutoff }}` |
 | **Versión de Política FAST** | `{{ policy_version }}` |
-| **Hash de Política (Payload SHA-256)** | `{{ policy_payload_hash }}` |
-| **Hash de Runtime Activo** | `{{ runtime_bundle_hash }}` |
 | **Conjunto de Ponderación** | `{{ weight_set }}` |
 
 ---
@@ -53,24 +51,14 @@
 
 ---
 
-## 5. Trazabilidad Criptográfica y Metadatos
+## 5. Metadatos
 
-| Atributo de Auditoría | Hash SHA-256 / Valor |
+| Atributo | Valor |
 | :--- | :--- |
 | **Estrategia** | `{{ strategy_id }}` (v{{ strategy_version }}) |
 | **Versión del Adaptador** | `{{ adapter_version }}` |
-| **Perfil de Reporte** | `{{ report_profile }}` |
-| **Fecha de generación del resultado FAST** | `{{ calculated_at }}` |
 | **Resumen de Advertencias** | {{ warning_summary }} |
-| **Hash del Bundle de Entrada** | `{{ input_bundle_hash }}` |
-| **Hash del Payload de Salida** | `{{ output_payload_hash }}` |
-| **Hash de la Estrategia** | `{{ strategy_hash }}` |
-| **Hash del Universo** | `{{ universe_hash }}` |
-| **Hash de la Salida Preliminar** | `{{ preliminary_output_hash }}` |
-| **Hash de la Política FAST** | `{{ policy_payload_hash }}` |
-| **Hash del Runtime Verificado** | `{{ runtime_bundle_hash }}` |
-| **Estado Normativo** | `BLOCKED_FAIL_CLOSED` |
-| **Consumidores Downstream Autorizados** | `NINGUNO` (Todos los consumidores permanecen `BLOCKED`) |
 
 ---
-*Informe generado determinísticamente bajo la política FAST {{ policy_version }}. Fecha de generación del resultado FAST: {{ calculated_at }}.*
+
+*Informe generado con la política FAST {{ policy_version }}.*

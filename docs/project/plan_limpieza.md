@@ -162,6 +162,7 @@ Cada corte: borrar o simplificar → tests → FAST mid/large + filtro small →
 | C1 | Vaciar la raíz (131 ficheros) y `legacy/`. | nulo (nada lo lee) |
 | C2 | Crear los dos tests nuevos (golden de scoring y filtro) **antes** de tocar código vivo. | nulo |
 | C3 | Quitar la maquinaria de gobernanza del camino vivo: runtime manifest, hashes de fuentes, gate H8, manifiesto de política, independencia de snapshots, requisitos de security master. **Debe ir antes de borrar código**: hoy el runtime manifest hashea 72 ficheros que no se importan y fallaría al faltar. | medio |
+| | *Ajuste en ejecución:* el runner, el script de scoring y el reporter estaban tan acoplados a esa maquinaria (gate H8, registro de hashes de política, manifiestos que lee el reporter) que C3 se hace escribiendo directamente el flujo limpio: `src/pipeline.py` (`screen`, `score`), CLI `src/cli.py` (`federales screen/score/run`) y el reporter simplificado `src/reporting/markdown_report.py`. Se adelanta así la parte de C10 que mueve la lógica económica a `src/` (sin cambiar valores). Los scripts antiguos quedan sin uso y se borran en C4. | |
 | C4 | Borrar scripts muertos (52). | bajo |
 | C5 | Borrar módulos muertos de `src` (orchestration, orchestrator, synthesizer, business, growth_moat, integrity, adapters, auditors…). | bajo |
 | C6 | Desacoplar `FastScoringEntityInput` y `src/engine/__init__.py`; borrar la cadena de valoración (según D1). | bajo |

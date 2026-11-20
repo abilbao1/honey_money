@@ -295,19 +295,6 @@ class UpstreamSecurityMaster:
         else:
             self.loaded_environment = "PRODUCTION"
             self.is_test_fixture = False
-            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            req_path = os.path.join(base_dir, "data", "manifests", "security_master_requirement.json")
-            if os.path.exists(req_path):
-                with open(req_path, "r", encoding="utf-8") as rf:
-                    req = json.load(rf)
-                if req.get("snapshot_hash") and expected_hash != req["snapshot_hash"]:
-                    raise ValueError(
-                        f"ERR_SECURITY_MASTER_HASH_MISMATCH: Snapshot hash {expected_hash} does not match requirement {req['snapshot_hash']}."
-                    )
-                if req.get("version") and self.version != req["version"]:
-                    raise ValueError(
-                        f"ERR_SECURITY_MASTER_VERSION_MISMATCH: Snapshot version {self.version} does not match requirement {req['version']}."
-                    )
 
         raw_entities = data.get("entities", {})
         self._entities_by_ticker.clear()

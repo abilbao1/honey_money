@@ -11,10 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from scripts.run_company_score_from_parquet import run_company_score_from_parquet
+from src.pipeline import score
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scoring"
-REPO = Path(__file__).resolve().parents[2]
 
 STATUS_KEYS = [
     "population_bucket", "result_status", "final_gate_status", "fast_result_status",
@@ -63,18 +62,13 @@ def _extract(scores):
 @pytest.fixture(scope="module")
 def scored(tmp_path_factory):
     out = tmp_path_factory.mktemp("golden") / "run"
-    rc = run_company_score_from_parquet(
-        parquet_path=str(FIXTURES / "fast_input_sample.parquet"),
+    payload = score(
+        str(out),
         data_cutoff="2026-10-08",
-        output_dir=str(out),
-        policy_manifest_path=str(REPO / "governance" / "fast_211_production_policy_manifest.json"),
-        policy_file_path=str(REPO / "config" / "policies" / "fast_scoring_v2_1_1.json"),
-        policy_version="2.1.1",
-        strategy_id="mid-large",
-        primary_weight_set="B1",
+        strategy="mid-large",
+        input_parquet=str(FIXTURES / "fast_input_sample.parquet"),
     )
-    assert rc == 0
-    payload = json.loads((out / "company_scores.json").read_text(encoding="utf-8"))
+    assert (out / "reports" / "run_summary.md").is_file()
     return _extract(payload["scores"])
 
 

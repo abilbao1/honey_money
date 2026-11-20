@@ -1,21 +1,18 @@
 # Resumen de Corrida FAST: {{ run_id }}
 
-> **Aviso de Gobernanza**: Informe consolidado de corrida generado de forma determinista por `fast-results-reporter`. Este documento consolida los resultados técnicos de evaluación bajo la política FAST {{ policy_version }}. La tabla consolidada sigue un ordenamiento canónico alfabético por Ticker y CIK para garantizar reproducibilidad e impedir rankings implícitos o no autorizados. El enrutamiento a producción permanece `DISABLED` y todos los consumidores downstream permanecen `BLOCKED`.
+> Resumen de la corrida FAST con la política {{ policy_version }}. La tabla está ordenada por ticker y CIK, no por score.
 
 ---
 
-## 1. Parámetros y Gobernanza de la Corrida
+## 1. Parámetros de la Corrida
 
 | Parámetro | Valor Registrado |
 | :--- | :--- |
 | **Identificador de Corrida (Run ID)** | `{{ run_id }}` |
 | **Fecha de Corte (Data Cutoff)** | `{{ data_cutoff }}` |
 | **Estrategia** | `{{ strategy_id }}` |
-| **Versión de Política FAST** | `{{ policy_version }}` (Perfil: `{{ report_profile }}`) |
-| **Hash de Política (Payload SHA-256)** | `{{ policy_payload_hash }}` |
-| **Hash de Runtime Activo** | `{{ runtime_bundle_hash }}` |
+| **Versión de Política FAST** | `{{ policy_version }}` |
 | **Conjunto de Ponderación** | `{{ weight_set }}` |
-| **Fecha de generación del resultado FAST** | `{{ generated_at }}` |
 
 ---
 
@@ -75,23 +72,3 @@
 {% else %}
 *(No se registraron entidades bloqueadas en esta corrida).*
 {% endif %}
-
----
-
-## 6. Integridad de Artefactos y Hashes de Salida
-
-| Artefacto Generado / Auditado | Hash SHA-256 |
-| :--- | :--- |
-| **company_scores.json** | `{{ output_hashes.get('company_scores_json_sha256', 'N/A') }}` |
-| **company_scores.parquet** | `{{ output_hashes.get('company_scores_parquet_sha256', 'N/A') }}` |
-| **screen_and_score_population_reconciliation.json** | `{{ output_hashes.get('population_reconciliation_json_sha256', 'N/A') }}` |
-| **screen_and_score_execution_manifest.json** | `{{ execution_manifest_hash }}` |
-
----
-
-## 7. Cláusula de Gobernanza y Estado Normativo
-
-- **Naturaleza del Informe**: Informativa, diagnóstica y documental.
-- **Autorización de Enrutamiento**: `PRODUCTION_ROUTING = DISABLED`.
-- **Consumidores Downstream**: `BLOCKED` (Portfolio Optimizer, Investment Recommendations, Execution Engine).
-- **Invariante de Idempotencia**: La regeneración de este informe con idénticos artefactos fuente produce idéntico contenido hash byte a byte.

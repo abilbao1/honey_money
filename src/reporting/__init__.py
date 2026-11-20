@@ -1,14 +1,4 @@
-# -*- coding: utf-8 -*-
-"""FAST Results Markdown Reporting Package."""
+"""Markdown reports for FAST runs."""
+from src.reporting.markdown_report import MarkdownReportRenderer, render_run
 
-from src.reporting.fast_result_contract_validator import (
-    FastResultContractValidator,
-    ContractValidationResult,
-)
-from src.reporting.fast_results_markdown_renderer import FastResultsMarkdownRenderer
-
-__all__ = [
-    "FastResultContractValidator",
-    "ContractValidationResult",
-    "FastResultsMarkdownRenderer",
-]
+__all__ = ["MarkdownReportRenderer", "render_run"]

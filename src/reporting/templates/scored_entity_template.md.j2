@@ -1,6 +1,6 @@
 # Informe FAST: {{ legal_entity_name }} ({{ canonical_ticker }})
 
-> **Aviso de Gobernanza**: Documento determinista generado automáticamente por `fast-results-reporter`. Este informe tiene carácter estrictamente analítico e informativo interno. No constituye recomendación de inversión ni autoriza operaciones de asignación de capital. Los consumidores downstream permanecen `BLOCKED`.
+> Informe generado automáticamente por FAST. Es analítico e interno; no constituye una recomendación de inversión.
 
 ---
 
@@ -14,8 +14,6 @@
 | **ID de Corrida (Run ID)** | `{{ run_id }}` |
 | **Fecha de Corte (Data Cutoff)** | `{{ data_cutoff }}` |
 | **Versión de Política FAST** | `{{ policy_version }}` |
-| **Hash de Política (Payload SHA-256)** | `{{ policy_payload_hash }}` |
-| **Hash de Runtime Activo** | `{{ runtime_bundle_hash }}` |
 | **Conjunto de Ponderación** | `{{ weight_set }}` |
 
 ---
@@ -31,13 +29,8 @@
 | **Tier de Cobertura** | `{{ coverage_tier }}` | Categoría FAST | {{ status_display.statuses.get(coverage_tier, coverage_tier) }} |
 | **Banda Interna de Cobertura** | `{{ internal_coverage_band }}` | Umbral de Activación | {{ status_display.statuses.get(internal_coverage_band, internal_coverage_band) }} |
 | **Estado del Resultado FAST** | `{{ fast_result_status }}` | Estado Normativo | {{ status_display.statuses.get(fast_result_status, fast_result_status) }} |
-{% if report_profile == "FAST_2_0_REPORT_PROFILE" %}
-| **Ruta diagnóstica registrada en la corrida** | `{{ score_route }}` | Guía Analítica | {{ status_display.statuses.get(score_route, score_route) }} |
-| **Ruta productiva efectiva** | `BLOCKED` | Enrutamiento Efectivo | *La ruta diagnóstica histórica no constituye routing autorizado.* |
-{% else %}
 | **Ruta Preliminar por Score** | `{{ score_route }}` | Guía Analítica | {{ status_display.statuses.get(score_route, score_route) }} |
 | **Ruta Simulada de Producción** | `{{ production_route }}` | Enrutamiento Teórico | {{ status_display.statuses.get(production_route, production_route) }} |
-{% endif %}
 | **Motivo de Elegibilidad de Ruta** | {{ routing_eligibility_reason }} | Regla Decisoria | Regla determinista aplicada |
 
 ---
@@ -100,23 +93,13 @@
 
 ---
 
-## 8. Trazabilidad Criptográfica y Metadatos
+## 8. Metadatos
 
-| Atributo de Auditoría | Hash SHA-256 / Valor |
+| Atributo | Valor |
 | :--- | :--- |
 | **Estrategia** | `{{ strategy_id }}` (v{{ strategy_version }}) |
 | **Versión del Adaptador** | `{{ adapter_version }}` |
-| **Perfil de Reporte** | `{{ report_profile }}` |
-| **Fecha de generación del resultado FAST** | `{{ calculated_at }}` |
-| **Hash del Bundle de Entrada** | `{{ input_bundle_hash }}` |
-| **Hash del Payload de Salida** | `{{ output_payload_hash }}` |
-| **Hash de la Estrategia** | `{{ strategy_hash }}` |
-| **Hash del Universo** | `{{ universe_hash }}` |
-| **Hash de la Salida Preliminar** | `{{ preliminary_output_hash }}` |
-| **Hash de la Política FAST** | `{{ policy_payload_hash }}` |
-| **Hash del Runtime Verificado** | `{{ runtime_bundle_hash }}` |
-| **Estado de Enrutamiento en Producción** | `DISABLED` (Incondicional) |
-| **Consumidores Downstream Autorizados** | `NINGUNO` (Todos los consumidores permanecen `BLOCKED`) |
 
 ---
-*Informe generado determinísticamente bajo la política FAST {{ policy_version }}. Fecha de generación del resultado FAST: {{ calculated_at }}.*
+
+*Informe generado con la política FAST {{ policy_version }}.*

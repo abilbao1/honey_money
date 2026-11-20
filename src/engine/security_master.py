@@ -329,18 +329,6 @@ class SecurityMaster:
         else:
             cls.loaded_environment = "PRODUCTION"
             cls.is_test_fixture = False
-            req_path = os.path.join(cls._BASE_DIR, "data", "manifests", "security_master_requirement.json")
-            if os.path.exists(req_path):
-                with open(req_path, "r", encoding="utf-8") as rf:
-                    req = json.load(rf)
-                if req.get("snapshot_hash") and expected_hash != req["snapshot_hash"]:
-                    raise ValueError(
-                        f"ERR_SECURITY_MASTER_HASH_MISMATCH: Snapshot hash {expected_hash} does not match requirement {req['snapshot_hash']}."
-                    )
-                if req.get("version") and cls.version != req["version"]:
-                    raise ValueError(
-                        f"ERR_SECURITY_MASTER_VERSION_MISMATCH: Snapshot version {cls.version} does not match requirement {req['version']}."
-                    )
 
         cls._entities_by_ticker.clear()
         cls._entities_by_cik.clear()
