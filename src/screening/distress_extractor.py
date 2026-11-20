@@ -26,7 +26,6 @@ import logging
 import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
-import zipfile
 
 from src.scoring.contracts.distress_evidence import (
     DistressCoverageEnum,
@@ -37,6 +36,8 @@ from src.scoring.contracts.distress_evidence import (
     IssuerReportingProfileEnum,
     resolve_distress_coverage_for_profile,
 )
+
+from src.screening.facts_cache import read_company_facts, read_json_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -147,24 +148,21 @@ class SecDistressEvidenceExtractor:
         self._snapshot_cache: Optional[Dict[str, Any]] = None
         if os.path.exists(self.distress_snapshot_path):
             try:
-                with open(self.distress_snapshot_path, "r", encoding="utf-8") as f:
-                    self._snapshot_cache = json.load(f)
+                self._snapshot_cache = read_json_snapshot(self.distress_snapshot_path)
             except Exception as e:
                 logger.warning(f"Could not load pre-sealed distress snapshot from {self.distress_snapshot_path}: {e}")
 
         self._doc_snapshot_cache: Optional[Dict[str, Any]] = None
         if self.documentary_snapshot_path and os.path.exists(self.documentary_snapshot_path):
             try:
-                with open(self.documentary_snapshot_path, "r", encoding="utf-8") as f:
-                    self._doc_snapshot_cache = json.load(f)
+                self._doc_snapshot_cache = read_json_snapshot(self.documentary_snapshot_path)
             except Exception as e:
                 logger.warning(f"Could not load documentary snapshot from {self.documentary_snapshot_path}: {e}")
 
         self._foreign_doc_snapshot_cache: Optional[Dict[str, Any]] = None
         if self.foreign_documentary_snapshot_path and os.path.exists(self.foreign_documentary_snapshot_path):
             try:
-                with open(self.foreign_documentary_snapshot_path, "r", encoding="utf-8") as f:
-                    self._foreign_doc_snapshot_cache = json.load(f)
+                self._foreign_doc_snapshot_cache = read_json_snapshot(self.foreign_documentary_snapshot_path)
             except Exception as e:
                 logger.warning(f"Could not load foreign documentary snapshot from {self.foreign_documentary_snapshot_path}: {e}")
 
@@ -177,8 +175,7 @@ class SecDistressEvidenceExtractor:
             if os.path.exists(cutoff_path):
                 if cutoff_path not in self._distress_caches_by_path:
                     try:
-                        with open(cutoff_path, "r", encoding="utf-8") as f:
-                            self._distress_caches_by_path[cutoff_path] = json.load(f)
+                        self._distress_caches_by_path[cutoff_path] = read_json_snapshot(cutoff_path)
                     except Exception as e:
                         logger.warning(f"Could not load cutoff distress snapshot from {cutoff_path}: {e}")
                 if cutoff_path in self._distress_caches_by_path:
@@ -194,8 +191,7 @@ class SecDistressEvidenceExtractor:
             if os.path.exists(cutoff_path):
                 if cutoff_path not in self._doc_caches_by_path:
                     try:
-                        with open(cutoff_path, "r", encoding="utf-8") as f:
-                            self._doc_caches_by_path[cutoff_path] = json.load(f)
+                        self._doc_caches_by_path[cutoff_path] = read_json_snapshot(cutoff_path)
                     except Exception as e:
                         logger.warning(f"Could not load cutoff documentary snapshot from {cutoff_path}: {e}")
                 if cutoff_path in self._doc_caches_by_path:
@@ -353,12 +349,9 @@ class SecDistressEvidenceExtractor:
         emergence_milestones: List[Dict[str, Any]] = []
         if os.path.exists(self.companyfacts_zip_path):
             try:
-                with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
-                    entry_name = f"CIK{norm_cik}.json"
-                    if entry_name in z.namelist():
-                        raw_bytes = z.read(entry_name)
-                        company_facts = json.loads(raw_bytes.decode("utf-8"))
-                        inspected_sources.append("XBRL_COMPANYFACTS")
+                company_facts = read_company_facts(self.companyfacts_zip_path, norm_cik)
+                if company_facts is not None:
+                    inspected_sources.append("XBRL_COMPANYFACTS")
             except Exception as e:
                 logger.error(f"Error reading facts for CIK {norm_cik} from {self.companyfacts_zip_path}: {e}")
 

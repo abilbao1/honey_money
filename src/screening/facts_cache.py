@@ -18,6 +18,8 @@ import json
 import logging
 import os
 import pickle
+import threading
+import zipfile
 from bisect import bisect_right
 from functools import lru_cache
 from pathlib import Path
@@ -106,3 +108,42 @@ class FactsCache:
         with open(tmp, "wb") as f:
             pickle.dump(entry, f, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------------------
+# Shared readers: companyfacts.zip and JSON snapshots, opened once per process
+# ---------------------------------------------------------------------------
+
+_OPEN_ZIPS: Dict[tuple, tuple] = {}
+_JSON_FILES: Dict[tuple, Any] = {}
+_LOCK = threading.Lock()
+
+
+def _file_key(path) -> tuple:
+    st = os.stat(path)
+    return (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+
+
+def read_company_facts(zip_path, cik: str) -> Optional[Dict[str, Any]]:
+    """Parsed companyfacts JSON of one CIK (a new dict on every call), or None if absent."""
+    key = _file_key(zip_path)
+    with _LOCK:
+        if key not in _OPEN_ZIPS:
+            z = zipfile.ZipFile(zip_path, "r")
+            _OPEN_ZIPS[key] = (z, set(z.namelist()))
+        z, names = _OPEN_ZIPS[key]
+        name = f"CIK{str(cik).strip().zfill(10)}.json"
+        if name not in names:
+            return None
+        raw = z.read(name)
+    return json.loads(raw.decode("utf-8"))
+
+
+def read_json_snapshot(path) -> Any:
+    """Parsed JSON file, read once per process while the file is unchanged. Treat as read-only."""
+    key = _file_key(path)
+    with _LOCK:
+        if key not in _JSON_FILES:
+            with open(path, "r", encoding="utf-8") as f:
+                _JSON_FILES[key] = json.load(f)
+        return _JSON_FILES[key]

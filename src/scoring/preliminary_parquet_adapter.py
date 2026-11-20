@@ -23,6 +23,8 @@ import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple, Union
 
+from src.screening.facts_cache import read_company_facts
+
 logger = logging.getLogger(__name__)
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -687,10 +689,7 @@ class PreliminaryParquetToFastInputAdapter:
             try:
                 raw_data = None
                 if os.path.exists(self.companyfacts_zip_path):
-                    with zipfile.ZipFile(self.companyfacts_zip_path, "r") as z:
-                        if target_fname in z.namelist():
-                            with z.open(target_fname) as f:
-                                raw_data = json.load(f)
+                    raw_data = read_company_facts(self.companyfacts_zip_path, cik)
                 if raw_data is None:
                     facts_dir = os.path.join(FEDERALES_DIR, "data", "sec_edgar", "companyfacts")
                     json_path = os.path.join(facts_dir, target_fname)
