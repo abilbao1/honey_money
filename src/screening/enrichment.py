@@ -1,6 +1,7 @@
 
 import math
 import json
+from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any, Tuple
 from src.screening.models import ScreeningResult
@@ -113,6 +114,7 @@ def yf_status(val):
         return {"value": None, "status": "MISSING", "source": "YAHOO_FINANCE"}
     return {"value": val, "status": "MARKET_SOURCE", "source": "YAHOO_FINANCE"}
 
+@lru_cache(maxsize=1)
 def _enrichment_config() -> dict:
     from pathlib import Path
     path = Path(__file__).resolve().parents[2] / "config" / "enrichment.json"

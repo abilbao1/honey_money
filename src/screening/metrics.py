@@ -200,7 +200,7 @@ def _build_discrete_quarters(facts: List[dict], is_average: bool = False) -> Lis
     return final_quarters
 
 
-def calculate_multiyear_avg_flow(facts: List[dict], years: int = 5) -> Optional[float]:
+def calculate_multiyear_avg_flow(facts: List[dict], years: int) -> Optional[float]:
     qs = build_discrete_quarters(facts, is_average=False)
     if not qs or len(qs) < 12: # Require at least 3 years
         return None
@@ -993,15 +993,17 @@ def calculate_edgar_metrics(
 
 
     # Cyclical Normalization (Mining/Energy/Utilities)
-    op_inc_norm = calculate_multiyear_avg_flow(get_q('operating_income'), 5)
-    da_norm = calculate_multiyear_avg_flow(get_q('depreciation_and_amortization'), 5)
+    from src.screening.strategy_loader import sector_profiles
+    norm_years = sector_profiles()["CYCLICAL"]["normalization_years"]
+    op_inc_norm = calculate_multiyear_avg_flow(get_q('operating_income'), norm_years)
+    da_norm = calculate_multiyear_avg_flow(get_q('depreciation_and_amortization'), norm_years)
     if op_inc_norm is not None and da_norm is not None:
         m.normalized_ebitda = op_inc_norm + da_norm
         
-    m.normalized_revenue = calculate_multiyear_avg_flow(get_q('revenues'), 5)
+    m.normalized_revenue = calculate_multiyear_avg_flow(get_q('revenues'), norm_years)
     
-    cfo_norm = calculate_multiyear_avg_flow(get_q('operating_cash_flow'), 5)
-    capex_norm = calculate_multiyear_avg_flow(get_q('capex'), 5)
+    cfo_norm = calculate_multiyear_avg_flow(get_q('operating_cash_flow'), norm_years)
+    capex_norm = calculate_multiyear_avg_flow(get_q('capex'), norm_years)
     if cfo_norm is not None and capex_norm is not None:
         m.normalized_fcf = cfo_norm - capex_norm
 

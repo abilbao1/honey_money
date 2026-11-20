@@ -43,9 +43,7 @@ class FastScoringEngineV2:
 
     def _piecewise_linear(self, value: float, curve_name: str) -> float:
         """Evaluates value against piecewise linear curve nodes defined in policy."""
-        nodes = self.policy.dimension_scoring_rules.get(curve_name, [])
-        if not nodes:
-            return 50.0
+        nodes = self.policy.dimension_scoring_rules[curve_name]
 
         if value <= nodes[0][0]:
             return float(nodes[0][1])
@@ -1692,7 +1690,7 @@ class FastScoringEngineV2:
             cash_conversion_of_growth_status="IMPLEMENTED_UNRELIABLE" if ccg_blocked else "IMPLEMENTED_PROVISIONAL",
             accounting_integrity_status=v1_status,
             accounting_integrity_curve_version="v2_adverse_discriminating",
-            lookback_period=5,
+            lookback_period=self.policy.requested_history_years,
             facts_checked=["Item 8 Auditor Opinion", "Item 9A Internal Controls ICFR", "Restatements", "Late Filings"],
             missing_checks=[],
             missing_components=missing_comps,

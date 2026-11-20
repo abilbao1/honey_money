@@ -229,6 +229,7 @@ class FastScoringPolicyV2(BaseModel):
     requested_history_years: int
     coverage: Dict[str, Any]
     applicability: Dict[str, Any]
+    distress_warnings: Dict[str, Any]
 
 
 class FastScoringEntityInput(BaseModel):

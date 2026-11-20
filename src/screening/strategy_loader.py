@@ -9,6 +9,7 @@ Two rule formats are supported:
 
 import os
 import json
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Any, Union
 
@@ -118,6 +119,7 @@ def _parse_rule_v1(d: Dict[str, Any], params: Dict[str, Any]) -> FilterRule:
     )
 
 
+@lru_cache(maxsize=1)
 def sector_profiles() -> Dict[str, Any]:
     """Sector profiles by SIC code (config/sectors.json)."""
     path = STRATEGIES_DIR.parent / "sectors.json"

@@ -99,9 +99,13 @@ def _interpolate_piecewise_linear(x: float, nodes: List[tuple[float, float]]) ->
             return y0 + (x - x0) / (x1 - x0) * (y1 - y0)
     return nodes[-1][1]
 
-def _roic_inputs() -> Dict[str, Any]:
+def load_policy_rules() -> Dict[str, Any]:
     from src.scoring.policy import load_policy
-    return load_policy().component_rules["roic_inputs"]
+    return load_policy().component_rules
+
+
+def _roic_inputs() -> Dict[str, Any]:
+    return load_policy_rules()["roic_inputs"]
 
 
 def calculate_roic_scoring_curves(
@@ -254,10 +258,6 @@ def calculate_roic_scoring_curves(
             "roic_periods_tax_blocked": roic_periods_tax_blocked,
             "operating_loss_years": operating_loss_years,
             "status": "SHADOW_MODE",
-            # Backwards compatibility aliases
-            "base_score": score_a,
-            "spread_modifier": round(score_b - 5.0, 2),
-            "persistence_modifier": 1.0 if persistence_score == 10.0 else (-2.0 if persistence_score < 6.0 else -1.0),
         },
         "level_score": score_a,
         "spread_score": score_b,
@@ -315,7 +315,7 @@ def calculate_fast_metrics(
             return p.get("period_end_date", "")
         return ""
 
-    has_5y = n_periods >= 5
+    has_5y = n_periods >= load_policy_rules()["minimum_periods"]["multi_year_growth"]
     d0_str = get_period_date(periods[0]) if n_periods > 0 else ""
     dn_str = get_period_date(periods[-1]) if n_periods > 0 else ""
     elapsed_years = calculate_elapsed_years(d0_str, dn_str) if has_5y and d0_str and dn_str else 0.0
@@ -1705,7 +1705,7 @@ def calculate_fast_metrics(
         )
 
     op_vals = [get_period_metric(p, "operating_income") for p in periods if get_period_metric(p, "operating_income") is not None]
-    if len(op_vals) >= 5 and sum(op_vals) != 0:
+    if len(op_vals) >= load_policy_rules()["minimum_periods"]["operating_margin_stability"] and sum(op_vals) != 0:
         mean_op = sum(op_vals) / len(op_vals)
         var_op = sum((v - mean_op) ** 2 for v in op_vals) / (len(op_vals) - 1)
         std_op = math.sqrt(var_op)
