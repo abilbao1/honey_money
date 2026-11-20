@@ -454,16 +454,16 @@ def score(
     is_self_contained = "is_self_contained_fast_input" in source_tbl.column_names
     companyfacts_zip = str(settings.FACTS_ZIP_PATH)
 
-    master_file = security_master_file(data_cutoff)
-    SecurityMaster.load(str(master_file))
-    logger.info(f"Security master: {master_file}")
-
     fast_input_file = run_path / "fast_input.parquet"
     work_dir = run_path / ".work"
     if is_self_contained:
+        # Identity was already resolved when the self-contained input was built.
         if Path(input_parquet).resolve() != fast_input_file.resolve():
             pq.write_table(source_tbl, fast_input_file)
     else:
+        master_file = security_master_file(data_cutoff)
+        SecurityMaster.load(str(master_file))
+        logger.info(f"Security master: {master_file}")
         FastInputBuilder.build_fast_input_parquet(
             source_parquet_path=input_parquet,
             output_parquet_path=str(fast_input_file),
