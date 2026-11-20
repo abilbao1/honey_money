@@ -221,7 +221,7 @@ def test_candidate_loader_preserves_stage1_candidates(tmp_path):
         run_id="run_h3b_test_001",
     )
 
-    loader = CandidateLoader()
+    loader = CandidateLoader(output_dir=str(tmp_path))
     out_file = loader.save_stage1_candidates(
         [r1, r2],
         strategy="mid-large",
