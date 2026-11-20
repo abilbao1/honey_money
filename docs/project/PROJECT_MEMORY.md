@@ -3,7 +3,7 @@
 > **Solo la edita la sesión central.** Las demás sesiones la leen como contexto, pero no la modifican; si una decisión suya cambia el rumbo, la proponen a la sesión central.
 > Se actualiza cada vez que se toma una decisión que altera el rumbo del proyecto. Las decisiones nuevas se añaden al registro (sección 7); si una invalida otra anterior, se marca la anterior como sustituida.
 
-Última actualización: 2026-11-19
+Última actualización: 2026-11-20
 
 ---
 
@@ -76,9 +76,11 @@ Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima
 
 ## 6. Estado actual (2026-11-20)
 
-- **Fase 0 cerrada.** FAST queda en unas 24.700 líneas en `src` y 113 ficheros versionados, con un único comando `federales` (`screen`, `score`, `run`, `fetch`). Produce los mismos resultados a 2026-10-08. Está en la rama `claude/federales-fase-0-cleanup-5d2021`, sin fusionar; el tag `pre-cleanup` solo existe en local.
-- **Limitaciones conocidas:** FAST solo es reproducible a 2026-10-08, porque faltan productores para tres snapshots de entrada. Una ejecución completa tarda unos 12 minutos. Solo el 26 % del universo tiene SIC.
-- **Prioridad actual: Fase 0.5 (FAST rápido y actualizable).** Ver `docs/project/ROADMAP.md`.
+- **Fases 0 y 0.5 cerradas.** FAST se ejecuta con `federales run --strategy mid-large|small`: descarga lo último de la SEC y de Yahoo y recalcula solo lo que ha cambiado (1–1,5 min desde cero, 30–40 s con caché; la primera instalación tarda unos 27 min por la ficha de sector). `--offline --cutoff` reproduce fechas pasadas. Toda la estrategia vive en `config/`.
+- La reproducción exacta del 2026-10-08 usa una copia archivada de `companyfacts.zip` (la SEC corrige datos antiguos en copias posteriores).
+- Selección para DEEP a hoy: MSFT, NVDA, ADBE, DXCM, DECK.
+- **Prioridad actual: Fase 0.6 (recalibración del score).** Después, Fase 0.7 (base de datos local, propuesta) y DEEP. Ver `docs/project/ROADMAP.md`.
+- **Lección de las fases 0 y 0.5:** la gobernanza antigua describía cosas que el código no hacía (curvas de la política, Opción C, crecimiento V2 "promovidos" pero nunca programados). La fuente de verdad es lo que se ejecuta y lo que está en `config/`, no los documentos antiguos.
 - `tecnica` (unas 2.400 líneas, limpio) tiene cuatro fallos conocidos: beta falsa, secciones vacías, `requirements.txt` con codificación rota y `__pycache__` en git.
 
 ## 7. Registro de decisiones
@@ -104,4 +106,9 @@ Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima
 | 2026-11-20 | Hashes: se admiten los que tienen función técnica (detectar cambios en descargas, claves de caché); se quitan los de "gobernanza". |
 | 2026-11-20 | Git: una sola línea de trabajo (`main`) y una fase cada vez. Commits locales como puntos de control; fusión y push solo al cerrar una fase. |
 | 2026-11-20 | Las fases se encargan con contexto, objetivo y criterios de éxito, sin pasos cerrados. La sesión que ejecuta tiene autonomía para decidir el cómo y para aplicar mejoras dentro del objetivo. |
+| 2026-11-20 | Fase 0.5 cerrada y aprobada. Decisiones: se mantienen las reglas de scoring que se aplicaban (las curvas descritas se estudian en la 0.6); el coste de capital se unifica con la política de descuento de DEEP; los emisores extranjeros (20-F/40-F) no pasan a DEEP y la salida lo indica; se quita el PER en vivo de Yahoo y su peso; se incluye la bolsa de Texas (TXSE); se borran los snapshots antiguos de `data/`. |
+| 2026-11-20 | La selección para DEEP exige score ≥ 80 **y** cobertura HIGH. |
+| 2026-11-20 | No se archiva `companyfacts.zip` por defecto: el pasado se reproduce con los datos corregidos por la SEC. Solo se conserva la copia de referencia del 2026-10-26 para las pruebas. |
+| 2026-11-20 | Nueva Fase 0.6 antes de DEEP: recalibración del Company Score, empezando por recuperar la ponderación por antigüedad (Opción C: 35/25/20/12/8 % por año; 40/30/20/10 % por transición), diseñada en septiembre y nunca programada. Cada cambio se decide con comparación antes/después. |
+| 2026-11-20 | Se propone una Fase 0.7 de base de datos local (SQLite) antes de DEEP, para que DEEP, el portfolio y el registro del motor escriban en un único almacén. Alcance a confirmar. |
 | 2026-11-19 | Existe una conversación previa de DEEP con una arquitectura de 9 etapas selladas, mandatos y ejecución mediante sesiones de Claude Code. Se reencauza tras la Fase 0: dos pasadas de LLM gratuito vía `src/llm`, sin sellos ni mandatos. |

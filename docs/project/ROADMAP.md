@@ -13,23 +13,27 @@ Estados: `[ ]` pendiente · `[~]` en curso · `[x]` hecha
 Hecha en la rama `claude/federales-fase-0-cleanup-5d2021`. Detalle: `docs/audits/fase0.md`, `docs/project/plan_limpieza.md`, `docs/project/hallazgos_fase0.md`.
 Resultado: de 1.139 a 113 ficheros versionados; `src` de 62.700 a 24.700 líneas; scripts eliminados; un único comando `federales`; mismos resultados que la ejecución de referencia a 2026-10-08.
 
-## Fase 0.5 — Cierre de FAST: rápido, actualizable y desacoplado  ← PRIORIDAD ACTUAL
+## Fase 0.5 — Cierre de FAST: rápido, actualizable y desacoplado  ✔ CERRADA (2026-11-20)
 
-Objetivo: dejar FAST **cerrado**. Debe ejecutarse en pocos minutos, en cualquier fecha y con datos recientes de la SEC por defecto; las ejecuciones siguientes solo recalculan lo que ha cambiado; las estrategias viven enteras en la configuración; y los sectores son correctos. Prompt: `docs/project/prompts/fase0_5_cierre_fast.md`.
+Detalle: `docs/audits/fase0_5.md`. Resultado: `federales run` descarga los datos de hoy y ejecuta el embudo; `--offline --cutoff` reproduce el pasado. Ejecución completa en 1–1,5 min y con caché en 30–40 s (antes, 10–11 min); test "incremental = completa"; SIC en 5.494 de 5.890 emisores; toda la estrategia en `config/`; selección para DEEP con score ≥ 80 y cobertura HIGH (hoy: MSFT, NVDA, ADBE, DXCM, DECK).
 
-Bloques (orientativos; la sesión decide el orden y el cómo):
-- [ ] Rendimiento: mejoras rápidas (perfilado de 2026-11-20 en el prompt); quitar los hashes sin función técnica.
-- [ ] Datos de entrada con productor para cualquier fecha: security master, distress y emisores extranjeros (hallazgos 24 y 30); verificar `fetch` y `screen --online` con red; quitar el respaldo de `tests/fixtures` (hallazgo 26).
-- [ ] Sector (SIC) correcto para todo el universo (hallazgo 18).
-- [ ] Estrategia desacoplada del código: pesos B1/B2 (hallazgo 27), umbrales de small (hallazgo 29) y cualquier otro parámetro económico escrito en Python.
-- [ ] Selección para DEEP configurable por el usuario; por defecto, score ≥ 80. Sustituye los textos de enrutado antiguos (hallazgo 22).
-- [ ] Almacén de hechos en Parquet, caché por empresa y ejecución incremental, con resultado idéntico al de una ejecución completa.
-- [ ] Por defecto, `run` descarga lo último de la SEC y actualiza de forma incremental; el modo offline con fecha de corte sirve para reproducir ejecuciones pasadas.
-- [ ] **Auditoría de cierre**; después, commit y push.
+## Fase 0.6 — Recalibración del Company Score  ← PRIORIDAD ACTUAL
+
+Objetivo: que el score aplique la metodología que se diseñó y el usuario aprueba, empezando por la **ponderación por antigüedad** (Opción C: años recientes pesan más), que se diseñó y validó en septiembre pero nunca se programó. Cada cambio se decide con una comparación antes/después sobre datos reales. Prompt: `docs/project/prompts/fase0_6_recalibracion.md`.
+
+- [ ] Inventario de lo diseñado y no aplicado (Opción C, curvas de la decisión 1 de la auditoría 0.5, dimensión de crecimiento V2 de shadow.4, componentes descritos sin implementar).
+- [ ] Propuestas con comparación antes/después (scores, ranking, selección para DEEP, estabilidad entre fechas de corte); el usuario decide cada una.
+- [ ] Aplicar lo aprobado como política nueva (versión incrementada), todo en `config/`.
+- [ ] Los emisores extranjeros aparecen explícitamente como "fuera de alcance" en la selección para DEEP (decisión 2026-11-20), si no lo dejó hecho la 0.5.
+- [ ] **Auditoría de cierre**; después, push.
+
+## Fase 0.7 — Base de datos local (propuesta)
+
+Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo que el usuario consulta y lo que se acumula en el tiempo: empresas (por CIK), ejecuciones con su procedencia, resultados de FAST por ejecución y selección para DEEP. DEEP escribirá en ella desde el principio, y las fases 3 y 6 añadirán sus tablas. Las cachés y descargas siguen siendo ficheros. Solo se crean las tablas que algo usa ya. Alcance a confirmar con el usuario antes de encargarla.
 
 ## Fase 1 — DEEP (valoración por escenarios)
 
-- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST, supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. La v1 puede usar el corte 2026-10-08 sin esperar a la Fase 0.5. Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
+- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST, supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. Política de tasa de descuento única: unifica también las tres hipótesis de coste de capital de FAST (filtro 4,0 % + 5,0 %; enriquecimiento 4,5 % + 4,42 %; referencia ROIC 8,5 %). Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
 - [ ] 1.2 Ingesta documental desde EDGAR (10-K, 10-Q, 8-K, Form 4) con troceo para modelos de contexto limitado.
 - [ ] 1.3 Pasada 1 del LLM: supuestos por escenario (bajista / normal / alcista), cada uno justificado con cita a la fuente.
 - [ ] 1.4 Motor en Python: DCF por escenario → valor por acción; DCF inverso (crecimiento implícito en el precio actual). Partir del inventario de la valoración borrada (hallazgo 25 de la Fase 0, recuperable del tag `pre-cleanup`).
@@ -49,7 +53,7 @@ Bloques (orientativos; la sesión decide el orden y el cómo):
 
 ## Fase 3 — Interfaz, portfolio, watchlist y diario
 
-- [ ] 3.1 Base de datos local (SQLite) para portfolio, watchlist y diario.
+- [ ] 3.1 Ampliar la base de datos local (Fase 0.7) con portfolio, watchlist y diario.
 - [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería.
 - [ ] 3.3 Watchlist (entrada desde FAST/DEEP o manual).
 - [ ] 3.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
@@ -81,6 +85,10 @@ Bloques (orientativos; la sesión decide el orden y el cómo):
 
 - Averiguar qué librería cambia las métricas de Stage 1 con versiones nuevas de pandas o edgartools (hallazgo 2).
 - Textos de salida con códigos internos antiguos (hallazgo 33).
+- Validar la extracción de distress con casos reales (hallazgo 11; p. ej., un "Chapter 11" detectado en AMD por un dato XBRL). Necesario antes de que DEEP use "sin distress" como evidencia.
+- Descarga incremental de precios (hoy 6,5 min al día con Yahoo, con reintentos).
+- Inspección de los 6-K de emisores extranjeros (solo si se decide ampliar el alcance fuera de EE. UU.).
+- Unificar los dos motores de reglas del filtro (árbol declarativo en mid/large y `rules_v1` en small).
 
 - Fiscalidad española básica (FIFO, regla de los dos meses).
 - Uso compartido con amigos: instalación sencilla, cada uno con sus propias claves gratuitas.
