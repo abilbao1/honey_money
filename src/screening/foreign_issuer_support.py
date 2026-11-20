@@ -11,6 +11,7 @@ Provides:
 6. Multi-periodicity interim and TTM derivation engine.
 """
 
+from functools import lru_cache
 from dataclasses import dataclass
 from datetime import datetime, date
 from typing import Optional, Dict, Any, List, Set, Tuple
@@ -849,6 +850,8 @@ def resolve_issuer_reporting_profile(
         has_us_gaap_facts = True
 
     # Scan all taxonomy unit facts to collect annual filings
+    annual_forms = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
+    norm_forms: Dict[Any, str] = {}
     for tax_key in ("dei", "us-gaap", "ifrs-full"):
         tax_node = facts_dict.get(tax_key, {})
         for tag_name, concept_node in tax_node.items():
@@ -857,12 +860,16 @@ def resolve_issuer_reporting_profile(
             units_dict = concept_node.get("units", {})
             for unit_name, items in units_dict.items():
                 for item in items:
-                    form = str(item.get("form") or "").upper().strip()
+                    raw_form = item.get("form")
+                    form = norm_forms.get(raw_form)
+                    if form is None:
+                        form = norm_forms[raw_form] = str(raw_form or "").upper().strip()
+                    if form not in annual_forms:
+                        continue
                     filed = str(item.get("filed") or "")[:10]
                     if filed and filed > norm_cutoff:
                         continue
-                    if form in {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}:
-                        annual_forms_found.append((filed, form))
+                    annual_forms_found.append((filed, form))
 
     # Also incorporate external submission forms if provided
     if submission_forms:
@@ -1104,7 +1111,11 @@ def resolve_homogeneous_standard_and_currency(
 
 
 def _parse_iso_date(val: Any) -> Optional[date]:
-    s = str(val or "")[:10].strip()
+    return _parse_iso_day(str(val or "")[:10].strip())
+
+
+@lru_cache(maxsize=None)
+def _parse_iso_day(s: str) -> Optional[date]:
     if len(s) != 10:
         return None
     try:

@@ -995,6 +995,60 @@ class EdgarProvider:
         split_facts.sort(key=lambda x: (str(x.get('end') or ''), str(x.get('filed') or '')))
         return split_facts
 
+    def _facts_targets(self, universe: List[dict]) -> List[Dict[str, Any]]:
+        """Zip entries of the universe's CIKs (zip order) with their symbols and share classes."""
+        from src.screening.multiclass_capitalization import resolve_common_share_classes_from_universe_entry
+
+        by_file: Dict[str, Dict[str, Any]] = {}
+        for u in universe:
+            raw_cik = str(u.get('cik', '')).strip().zfill(10)
+            filename = f"CIK{raw_cik}.json"
+            sym = u.get('symbol') or u.get('ticker') or ''
+            t = by_file.setdefault(filename, {"filename": filename, "symbols": [], "canonical_issuer_key": raw_cik})
+            t["symbols"].append(sym)
+            t["classes_included"] = resolve_common_share_classes_from_universe_entry(u) or ([sym] if sym else [])
+        with zipfile.ZipFile(self.facts_zip_path, 'r') as z:
+            infos = [i for i in z.infolist() if i.filename in by_file]
+        targets = []
+        for info in infos:
+            t = by_file[info.filename]
+            t["crc"] = info.CRC
+            targets.append(t)
+        return targets
+
+    def prepare_company_facts(
+        self,
+        universe: List[dict],
+        concepts: Optional[List[str]] = None,
+        data_cutoff: Optional[str] = None,
+        requested_years: Optional[int] = None,
+    ) -> Dict[str, bool]:
+        """Makes sure every company's facts are extracted into the facts cache.
+
+        Companies already cached for the same facts are skipped; the rest are extracted in
+        parallel worker processes. Returns {symbol: has annual or quarterly facts} for the
+        companies found in companyfacts.zip (parse errors are logged and left out).
+        """
+        self.download_companyfacts_zip()
+        try:
+            targets = self._facts_targets(universe)
+        except Exception as e:
+            logger.error(f"Error processing zip file: {e}")
+            return {}
+        logger.info(f"Extracting financial facts for {len(targets)} companies from {self.facts_zip_path}...")
+        out: Dict[str, bool] = {}
+        extracted = 0
+        for t, status in _run_workers(_prepare_chunk, str(self.facts_zip_path), targets, concepts, data_cutoff, requested_years):
+            if isinstance(status, str):
+                logger.error(f"Error parsing {t['filename']} for {t['symbols']}: {status}")
+                continue
+            has_data, was_extracted = status
+            extracted += was_extracted
+            for sym in t["symbols"]:
+                out[sym] = has_data
+        logger.info(f"Facts cache: {len(targets) - extracted} companies reused, {extracted} extracted.")
+        return out
+
     def process_company_facts_bulk(
         self,
         universe: List[dict],
@@ -1006,179 +1060,178 @@ class EdgarProvider:
         Reads companyfacts.zip and extracts financial statements for all CIKs in the universe.
         Returns a dict: { ticker: { "annual": {...}, "quarterly": {...}, "split_facts": [...], "split_events": [...] } }
         """
-        self.download_companyfacts_zip()
-        
-        # We need a fast lookup mapping CIK (zero-padded) -> list of tickers
-        from src.screening.multiclass_capitalization import resolve_common_share_classes_from_universe_entry
+        from src.screening.facts_cache import FactsCache
 
-        cik_to_tickers = {}
-        cik_to_classes = {}
-        cik_to_raw_cik = {}
-        for u in universe:
-            raw_cik = str(u.get('cik', '')).strip().zfill(10)
-            padded_cik = f"CIK{raw_cik}.json"
-            sym = u.get('symbol') or u.get('ticker') or ''
-            cik_to_tickers.setdefault(padded_cik, []).append(sym)
-            cik_to_classes[padded_cik] = resolve_common_share_classes_from_universe_entry(u) or ([sym] if sym else [])
-            cik_to_raw_cik[padded_cik] = raw_cik
-            
+        found = self.prepare_company_facts(universe, concepts, data_cutoff, requested_years)
+        if not found:
+            return {}
+        cache = FactsCache(concepts, requested_years)
         results = {}
-        logger.info(f"Extracting financial facts for {len(cik_to_tickers)} companies from {self.facts_zip_path}...")
-        
-        try:
-            with zipfile.ZipFile(self.facts_zip_path, 'r') as z:
-                target_files = [f for f in z.namelist() if f in cik_to_tickers]
-                
-                count = 0
-                for filename in target_files:
-                    symbols = cik_to_tickers[filename]
-                    try:
-                        with z.open(filename) as f:
-                            data = json.load(f)
-                            
-                        profile_info = resolve_issuer_reporting_profile(data, data_cutoff=data_cutoff or "")
-                        is_fpi = (profile_info.get("filer_category") == "FOREIGN_PRIVATE_ISSUER")
-
-                        mapped = {
-                            "annual": {},
-                            "quarterly": {},
-                            "split_facts": [],
-                            "split_events": [],
-                            "reporting_profile_info": profile_info,
-                        }
-                        
-                        all_split_facts = []
-                        taxonomy_names = ('us-gaap', 'dei', 'ifrs-full')
-                        for tax_name in taxonomy_names:
-                            tax_node = data.get('facts', {}).get(tax_name, {})
-                            if not tax_node:
-                                continue
-                            if tax_name == 'ifrs-full':
-                                tax_meta = 'IFRS'
-                                concept_map = self.ifrs_tag_to_concept
-                            elif tax_name == 'dei':
-                                tax_meta = 'DEI'
-                                concept_map = self.tag_to_concept
-                            else:
-                                tax_meta = 'US_GAAP'
-                                concept_map = self.tag_to_concept
-
-                            for tag, node in tax_node.items():
-                                tag_lower = tag.lower()
-                                if tag_lower in (
-                                    'stockholdersequitynotestocksplitconversionratio1',
-                                    'stockholdersequitynotestocksplitconversionratio',
-                                ):
-                                    split_f = self._extract_split_facts(node, source_tag=tag, data_cutoff=data_cutoff)
-                                    all_split_facts.extend(split_f)
-
-                                concept = concept_map.get(tag_lower)
-                                if concept:
-                                    if concepts is not None and concept not in concepts:
-                                        continue
-                                    annual = self._extract_annual_fact(
-                                        node,
-                                        source_tag=tag,
-                                        concept=concept,
-                                        data_cutoff=data_cutoff,
-                                        limit_years=requested_years,
-                                        taxonomy=tax_meta,
-                                    )
-                                    if annual:
-                                        if concept not in mapped["annual"]:
-                                            mapped["annual"][concept] = []
-                                        mapped["annual"][concept].extend(annual)
-                                        if tag_lower not in mapped["annual"]:
-                                            mapped["annual"][tag_lower] = []
-                                        mapped["annual"][tag_lower].extend(annual)
-                                    
-                                    quarterly = self._extract_quarterly_fact(
-                                        node,
-                                        source_tag=tag,
-                                        concept=concept,
-                                        data_cutoff=data_cutoff,
-                                        taxonomy=tax_meta,
-                                        allow_foreign_6k=is_fpi,
-                                    )
-                                    if quarterly:
-                                        if concept not in mapped["quarterly"]:
-                                            mapped["quarterly"][concept] = []
-                                        mapped["quarterly"][concept].extend(quarterly)
-                                        if tag_lower not in mapped["quarterly"]:
-                                            mapped["quarterly"][tag_lower] = []
-                                        mapped["quarterly"][tag_lower].extend(quarterly)
-
-                        mapped["split_facts"] = all_split_facts
-                        if all_split_facts:
-                            mapped["annual"]["stock_split_ratio"] = all_split_facts
-                            mapped["quarterly"]["stock_split_ratio"] = all_split_facts
-
-                        from src.screening.split_normalizer import discover_split_events, normalize_share_facts
-                        all_shares_for_discovery = []
-                        for share_concept in (
-                            'shares_diluted_weighted_avg',
-                            'shares_basic_weighted_avg',
-                            'shares_outstanding_point_in_time',
-                        ):
-                            all_shares_for_discovery.extend(mapped["annual"].get(share_concept, []))
-                            all_shares_for_discovery.extend(mapped["quarterly"].get(share_concept, []))
-
-                        split_events = discover_split_events(
-                            all_split_facts,
-                            share_facts=all_shares_for_discovery,
-                            data_cutoff=data_cutoff or "",
-                        )
-                        mapped["split_events"] = split_events
-
-                        share_concept_bases = {
-                            'shares_diluted_weighted_avg': 'DILUTED_WEIGHTED_AVG',
-                            'weightedaveragenumberofdilutedsharesoutstanding': 'DILUTED_WEIGHTED_AVG',
-                            'weightedaveragenumberofsharesoutstandingdiluted': 'DILUTED_WEIGHTED_AVG',
-                            'adjustedweightedaverageshares': 'DILUTED_WEIGHTED_AVG',
-                            'shares_basic_weighted_avg': 'BASIC_WEIGHTED_AVG',
-                            'weightedaveragenumberofsharesoutstandingbasic': 'BASIC_WEIGHTED_AVG',
-                            'weightedaveragenumberofsharesoutstanding': 'BASIC_WEIGHTED_AVG',
-                            'weightedaverageshares': 'BASIC_WEIGHTED_AVG',
-                            'shares_outstanding_point_in_time': 'POINT_IN_TIME_OUTSTANDING',
-                            'commonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
-                            'entitycommonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
-                            'numberofsharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
-                            'numberofordinaryshares': 'POINT_IN_TIME_OUTSTANDING',
-                        }
-                        for sc_name, sc_basis in share_concept_bases.items():
-                            if sc_name in mapped["annual"]:
-                                normalize_share_facts(
-                                    mapped["annual"][sc_name],
-                                    split_events,
-                                    share_basis=sc_basis,
-                                    data_cutoff=data_cutoff or "",
-                                )
-                            if sc_name in mapped["quarterly"]:
-                                normalize_share_facts(
-                                    mapped["quarterly"][sc_name],
-                                    split_events,
-                                    share_basis=sc_basis,
-                                    data_cutoff=data_cutoff or "",
-                                )
-
-                        classes_for_cik = cik_to_classes.get(filename, symbols)
-                        canonical_cik = cik_to_raw_cik.get(filename, "")
-                        mapped["canonical_issuer_key"] = canonical_cik
-                        mapped["classes_included"] = classes_for_cik
-
-                        for sym in symbols:
-                            results[sym] = dict(mapped)
-                    except Exception as e:
-                        logger.error(f"Error parsing {filename} for {symbols}: {e}")
-                        
-                    count += 1
-                    if count % 100 == 0:
-                        logger.info(f"Processed {count}/{len(target_files)} companies from zip...")
-                        
-        except Exception as e:
-            logger.error(f"Error processing zip file: {e}")
-            
+        for t in self._facts_targets(universe):
+            if not any(sym in found for sym in t["symbols"]):
+                continue
+            mapped = cache.get(t["filename"], t["crc"], data_cutoff)
+            mapped["canonical_issuer_key"] = t["canonical_issuer_key"]
+            mapped["classes_included"] = t["classes_included"]
+            for sym in t["symbols"]:
+                results[sym] = dict(mapped)
         return results
+
+    def calculate_metrics_bulk(
+        self,
+        universe: List[dict],
+        market_data: Dict[str, Dict[str, Any]],
+        concepts: Optional[List[str]] = None,
+        data_cutoff: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """calculate_edgar_metrics for every symbol of universe, in worker processes.
+
+        Facts come from the facts cache (call prepare_company_facts first); only the
+        resulting metrics travel back to this process.
+        """
+        targets = self._facts_targets(universe)
+        wanted = {u.get('symbol') or u.get('ticker') or '' for u in universe}
+        for t in targets:
+            t["market"] = {sym: market_data.get(sym, {}) for sym in t["symbols"] if sym in wanted}
+        out: Dict[str, Any] = {}
+        for t, metrics in _run_workers(_metrics_chunk, str(self.facts_zip_path), targets, concepts, data_cutoff, None):
+            out.update(metrics)
+        return out
+
+    def map_company_facts(
+        self,
+        data: Dict[str, Any],
+        concepts: Optional[List[str]] = None,
+        data_cutoff: Optional[str] = None,
+        requested_years: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Annual / quarterly facts, split facts and events of one company's companyfacts JSON."""
+        profile_info = resolve_issuer_reporting_profile(data, data_cutoff=data_cutoff or "")
+        is_fpi = (profile_info.get("filer_category") == "FOREIGN_PRIVATE_ISSUER")
+
+        mapped = {
+            "annual": {},
+            "quarterly": {},
+            "split_facts": [],
+            "split_events": [],
+            "reporting_profile_info": profile_info,
+        }
+        
+        all_split_facts = []
+        taxonomy_names = ('us-gaap', 'dei', 'ifrs-full')
+        for tax_name in taxonomy_names:
+            tax_node = data.get('facts', {}).get(tax_name, {})
+            if not tax_node:
+                continue
+            if tax_name == 'ifrs-full':
+                tax_meta = 'IFRS'
+                concept_map = self.ifrs_tag_to_concept
+            elif tax_name == 'dei':
+                tax_meta = 'DEI'
+                concept_map = self.tag_to_concept
+            else:
+                tax_meta = 'US_GAAP'
+                concept_map = self.tag_to_concept
+
+            for tag, node in tax_node.items():
+                tag_lower = tag.lower()
+                if tag_lower in (
+                    'stockholdersequitynotestocksplitconversionratio1',
+                    'stockholdersequitynotestocksplitconversionratio',
+                ):
+                    split_f = self._extract_split_facts(node, source_tag=tag, data_cutoff=data_cutoff)
+                    all_split_facts.extend(split_f)
+
+                concept = concept_map.get(tag_lower)
+                if concept:
+                    if concepts is not None and concept not in concepts:
+                        continue
+                    annual = self._extract_annual_fact(
+                        node,
+                        source_tag=tag,
+                        concept=concept,
+                        data_cutoff=data_cutoff,
+                        limit_years=requested_years,
+                        taxonomy=tax_meta,
+                    )
+                    if annual:
+                        if concept not in mapped["annual"]:
+                            mapped["annual"][concept] = []
+                        mapped["annual"][concept].extend(annual)
+                        if tag_lower not in mapped["annual"]:
+                            mapped["annual"][tag_lower] = []
+                        mapped["annual"][tag_lower].extend(annual)
+                    
+                    quarterly = self._extract_quarterly_fact(
+                        node,
+                        source_tag=tag,
+                        concept=concept,
+                        data_cutoff=data_cutoff,
+                        taxonomy=tax_meta,
+                        allow_foreign_6k=is_fpi,
+                    )
+                    if quarterly:
+                        if concept not in mapped["quarterly"]:
+                            mapped["quarterly"][concept] = []
+                        mapped["quarterly"][concept].extend(quarterly)
+                        if tag_lower not in mapped["quarterly"]:
+                            mapped["quarterly"][tag_lower] = []
+                        mapped["quarterly"][tag_lower].extend(quarterly)
+
+        mapped["split_facts"] = all_split_facts
+        if all_split_facts:
+            mapped["annual"]["stock_split_ratio"] = all_split_facts
+            mapped["quarterly"]["stock_split_ratio"] = all_split_facts
+
+        from src.screening.split_normalizer import discover_split_events, normalize_share_facts
+        all_shares_for_discovery = []
+        for share_concept in (
+            'shares_diluted_weighted_avg',
+            'shares_basic_weighted_avg',
+            'shares_outstanding_point_in_time',
+        ):
+            all_shares_for_discovery.extend(mapped["annual"].get(share_concept, []))
+            all_shares_for_discovery.extend(mapped["quarterly"].get(share_concept, []))
+
+        split_events = discover_split_events(
+            all_split_facts,
+            share_facts=all_shares_for_discovery,
+            data_cutoff=data_cutoff or "",
+        )
+        mapped["split_events"] = split_events
+
+        share_concept_bases = {
+            'shares_diluted_weighted_avg': 'DILUTED_WEIGHTED_AVG',
+            'weightedaveragenumberofdilutedsharesoutstanding': 'DILUTED_WEIGHTED_AVG',
+            'weightedaveragenumberofsharesoutstandingdiluted': 'DILUTED_WEIGHTED_AVG',
+            'adjustedweightedaverageshares': 'DILUTED_WEIGHTED_AVG',
+            'shares_basic_weighted_avg': 'BASIC_WEIGHTED_AVG',
+            'weightedaveragenumberofsharesoutstandingbasic': 'BASIC_WEIGHTED_AVG',
+            'weightedaveragenumberofsharesoutstanding': 'BASIC_WEIGHTED_AVG',
+            'weightedaverageshares': 'BASIC_WEIGHTED_AVG',
+            'shares_outstanding_point_in_time': 'POINT_IN_TIME_OUTSTANDING',
+            'commonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+            'entitycommonstocksharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+            'numberofsharesoutstanding': 'POINT_IN_TIME_OUTSTANDING',
+            'numberofordinaryshares': 'POINT_IN_TIME_OUTSTANDING',
+        }
+        for sc_name, sc_basis in share_concept_bases.items():
+            if sc_name in mapped["annual"]:
+                normalize_share_facts(
+                    mapped["annual"][sc_name],
+                    split_events,
+                    share_basis=sc_basis,
+                    data_cutoff=data_cutoff or "",
+                )
+            if sc_name in mapped["quarterly"]:
+                normalize_share_facts(
+                    mapped["quarterly"][sc_name],
+                    split_events,
+                    share_basis=sc_basis,
+                    data_cutoff=data_cutoff or "",
+                )
+
+        return mapped
 
     def get_submission_details(self, cik: str, strict_online_required: bool = False, data_cutoff: str = "") -> dict:
         padded_cik = str(cik).zfill(10)
@@ -1334,3 +1387,81 @@ class EdgarProvider:
                 }
         except Exception as e:
             return {}
+
+
+# ---------------------------------------------------------------------------
+# Worker processes (each opens the zip once, only if it has to extract)
+# ---------------------------------------------------------------------------
+
+_WORKER: Dict[str, Any] = {}
+
+
+def _worker_init(zip_path: str) -> None:
+    _WORKER.clear()
+    _WORKER["zip_path"] = zip_path
+
+
+def _company_facts(t: Dict[str, Any], concepts, data_cutoff, requested_years) -> Tuple[Dict[str, Any], bool]:
+    """(mapped facts, extracted now) for one zip entry, from the facts cache or the zip."""
+    from src.screening.facts_cache import FactsCache, filed_dates
+
+    key = (tuple(sorted(concepts)) if concepts is not None else None, requested_years)
+    caches = _WORKER.setdefault("caches", {})
+    if key not in caches:
+        caches[key] = FactsCache(concepts, requested_years)
+    cache = caches[key]
+    mapped = cache.get(t["filename"], t["crc"], data_cutoff)
+    if mapped is not None:
+        return mapped, False
+    if "zip" not in _WORKER:
+        _WORKER["zip"] = zipfile.ZipFile(_WORKER["zip_path"], "r")
+        _WORKER["provider"] = EdgarProvider(offline_mode=True)
+    with _WORKER["zip"].open(t["filename"]) as f:
+        data = json.load(f)
+    mapped = _WORKER["provider"].map_company_facts(data, concepts, data_cutoff, requested_years)
+    cache.put(t["filename"], t["crc"], filed_dates(data), data_cutoff, mapped)
+    return mapped, True
+
+
+def _prepare_chunk(args) -> List[tuple]:
+    targets, concepts, data_cutoff, requested_years = args
+    out = []
+    for t in targets:
+        try:
+            mapped, extracted = _company_facts(t, concepts, data_cutoff, requested_years)
+            out.append((t, (bool(mapped["annual"] or mapped["quarterly"]), extracted)))
+        except Exception as e:
+            out.append((t, str(e)))
+    return out
+
+
+def _metrics_chunk(args) -> List[tuple]:
+    from src.screening.metrics import calculate_edgar_metrics
+
+    targets, concepts, data_cutoff, _ = args
+    out = []
+    for t in targets:
+        mapped, _ = _company_facts(t, concepts, data_cutoff, None)
+        mapped["canonical_issuer_key"] = t["canonical_issuer_key"]
+        mapped["classes_included"] = t["classes_included"]
+        metrics = {
+            sym: calculate_edgar_metrics(sym, dict(mapped), mkt, data_cutoff=data_cutoff)
+            for sym, mkt in t["market"].items()
+        }
+        out.append((t, metrics))
+    return out
+
+
+def _run_workers(fn, zip_path, targets, concepts, data_cutoff, requested_years):
+    """Yields fn's (target, result) pairs in the order of targets."""
+    from src.screening.parallel import chunked, parallel_map
+
+    if not targets:
+        return
+    chunks = [(c, concepts, data_cutoff, requested_years) for c in chunked(targets)]
+    done = 0
+    for res in parallel_map(fn, chunks, initializer=_worker_init, initargs=(zip_path,)):
+        yield from res
+        prev, done = done, done + len(res)
+        if done // 1000 != prev // 1000 or done == len(targets):
+            logger.info(f"Processed {done}/{len(targets)} companies...")

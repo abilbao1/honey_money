@@ -1,4 +1,5 @@
 import logging
+from functools import lru_cache
 from typing import Optional, Dict, Any, List, Tuple
 from datetime import datetime
 
@@ -14,7 +15,9 @@ from src.screening.foreign_issuer_support import (
     derive_foreign_interim_and_ttm_series,
 )
 
+@lru_cache(maxsize=None)
 def parse_date(d_str: str) -> datetime:
+    # Filing dates repeat millions of times; datetime is immutable, so caching is safe.
     return datetime.strptime(d_str, "%Y-%m-%d")
 
 def days_between(start: str, end: str) -> int:
@@ -58,7 +61,33 @@ def get_latest_balance_sheet_val(facts: List[dict], offset_years: int = 0) -> Op
     return total_val
 
 
+# Results of build_discrete_quarters keyed by the content of the facts that feed it.
+# calculate_edgar_metrics asks for the same series many times per company; the cache is
+# cleared at the start of every company so it never grows beyond one company.
+_QUARTERS_CACHE: Dict[Tuple, List[dict]] = {}
+
+
+def _facts_key(facts: List[dict], is_average: bool) -> Tuple:
+    return (is_average, tuple(
+        (f.get('start'), f.get('end'), f.get('shares_adjusted', f.get('val')), f.get('unit'), f.get('fy'),
+         f.get('source_tag'), f.get('filed', ''), f.get('form', ''))
+        for f in facts
+    ))
+
+
 def build_discrete_quarters(facts: List[dict], is_average: bool = False) -> List[dict]:
+    if not facts: return []
+    key = _facts_key(facts, is_average)
+    cached = _QUARTERS_CACHE.get(key)
+    if cached is None:
+        cached = _build_discrete_quarters(facts, is_average)
+        if len(_QUARTERS_CACHE) > 2000:
+            _QUARTERS_CACHE.clear()
+        _QUARTERS_CACHE[key] = cached
+    return list(cached)
+
+
+def _build_discrete_quarters(facts: List[dict], is_average: bool = False) -> List[dict]:
     """
     Reconstructs a sequence of discrete ~3-month quarters (80-105 days).
     Uses explicitly reported 3-month periods where available.
@@ -430,6 +459,7 @@ def calculate_edgar_metrics(
     data_cutoff: str = "",
 ) -> MetricsTTM:
     from src.screening.models import MetricsTTM, GateStatus, ConfidenceLevel, EvaluationStatus
+    _QUARTERS_CACHE.clear()
     annual = sec_data.get('annual', {})
     quarterly = sec_data.get('quarterly', {})
     
@@ -985,4 +1015,5 @@ def calculate_edgar_metrics(
                 m.financing_cash_per_new_share = m.cash_from_financing_ttm / new_shares
 
     return m
+
 

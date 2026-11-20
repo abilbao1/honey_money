@@ -18,6 +18,8 @@ class Config:
     DATA_DIR = Path(os.getenv("FEDERALES_DATA_DIR", str(FEDERALES_ROOT / "data")))
     SEC_DIR = Path(os.getenv("SEC_EDGAR_DIR", str(DATA_DIR / "sec_edgar")))
     FACTS_ZIP_PATH = SEC_DIR / "companyfacts.zip"
+    # Recomputable per-company results (safe to delete)
+    CACHE_DIR = Path(os.getenv("FEDERALES_CACHE_DIR", str(DATA_DIR / "cache")))
     
     # Market Cap Categories
     CAP_MID_LARGE_THRESHOLD = 3_600_000_000   # $3.6B

@@ -119,15 +119,10 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
 
     required_concepts = strat_config.get_required_concepts()
     logger.info(f"Paso 2: Extraer datos JSON de SEC EDGAR (solo {len(required_concepts)} conceptos requeridos, PIT cutoff: {data_cutoff})...")
-    sec_data = edgar.process_company_facts_bulk(universe, concepts=required_concepts, data_cutoff=data_cutoff)
+    has_facts = edgar.prepare_company_facts(universe, concepts=required_concepts, data_cutoff=data_cutoff)
 
     logger.info("Paso 3: Pre-filtro Contable (SEC)...")
-    pre_candidates = []
-    for u in universe:
-        data = sec_data.get(u["symbol"])
-        if not data or (not data["annual"] and not data["quarterly"]):
-            continue
-        pre_candidates.append(u)
+    pre_candidates = [u for u in universe if has_facts.get(u["symbol"])]
     logger.info(f"Superan el pre-filtro contable: {len(pre_candidates)} empresas.")
     if not pre_candidates:
         logger.warning("Ninguna empresa superó el pre-filtro.")
@@ -140,9 +135,10 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, offline_mode: bool
     candidates_passed_quality = []
     borderline_candidates = []
     logger.info("Paso 5: Evaluación Final (Market Cap)...")
+    all_metrics = edgar.calculate_metrics_bulk(pre_candidates, bulk_prices, concepts=required_concepts, data_cutoff=data_cutoff)
     for u in pre_candidates:
         ticker = u["symbol"]
-        metrics = calculate_edgar_metrics(ticker, sec_data.get(ticker), bulk_prices.get(ticker, {}), data_cutoff=data_cutoff)
+        metrics = all_metrics[ticker]
         cand_mcap = (
             None
             if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"

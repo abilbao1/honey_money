@@ -353,6 +353,10 @@ METRIC_TO_CONCEPT = {
     'other_operating_current_assets': 'other_operating_current_assets',
 }
 
+# sha256 of a source file, computed once per process (the file is ~1.4 GB).
+_SOURCE_HASHES: Dict[tuple, str] = {}
+
+
 class HistoricalExporter:
     IS_CANONICAL_EXPORTER = True
     CANONICAL_CONTRACT_VERSION = "1.5.0"
@@ -366,11 +370,15 @@ class HistoricalExporter:
             return self._source_hash
         if not os.path.exists(self.source_dataset_path):
             return "SOURCE_DATASET_NOT_FOUND"
-        h = hashlib.sha256()
-        with open(self.source_dataset_path, "rb") as f:
-            while chunk := f.read(10 * 1024 * 1024):
-                h.update(chunk)
-        self._source_hash = h.hexdigest()
+        st = os.stat(self.source_dataset_path)
+        key = (os.path.abspath(self.source_dataset_path), st.st_size, st.st_mtime_ns)
+        if key not in _SOURCE_HASHES:
+            h = hashlib.sha256()
+            with open(self.source_dataset_path, "rb") as f:
+                while chunk := f.read(10 * 1024 * 1024):
+                    h.update(chunk)
+            _SOURCE_HASHES[key] = h.hexdigest()
+        self._source_hash = _SOURCE_HASHES[key]
         return self._source_hash
 
     def _resolve_debt_for_year(

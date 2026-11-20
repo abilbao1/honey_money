@@ -1,10 +1,13 @@
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
 
 # Tests use the security master fixture in tests/fixtures unless told otherwise.
 os.environ.setdefault("SECURITY_MASTER_ENV", "TEST")
+# Per-company caches go to a temporary folder, never into data/.
+os.environ.setdefault("FEDERALES_CACHE_DIR", tempfile.mkdtemp(prefix="federales_cache_"))
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 LOCAL_SNAPSHOTS = [
