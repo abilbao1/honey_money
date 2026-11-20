@@ -37,7 +37,12 @@ def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limi
     if online:
         from src.fetch import companyfacts, market_data, sec_universe
 
-        sec_universe.run(data_cutoff)
+        # Universe and prices are downloaded once per date, so the two always match.
+        universe_file = sec_universe.universe_dir() / f"universe_snapshot_{data_cutoff}.json"
+        if universe_file.is_file():
+            logger.info(f"Universe of {data_cutoff} already downloaded: {universe_file}")
+        else:
+            sec_universe.run(data_cutoff)
         companyfacts.run()
         market_file = settings.DATA_DIR / "market_data" / f"preliminary_market_data_snapshot_{data_cutoff}.parquet"
         if market_file.is_file():

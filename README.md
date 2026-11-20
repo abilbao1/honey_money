@@ -29,11 +29,11 @@ federales run --strategy mid-large
 federales run --strategy small
 ```
 
-Descarga los datos de hoy y ejecuta FAST. El resultado queda en `data/runs/<fecha>_<estrategia>/`.
+Descarga los datos de hoy y ejecuta FAST. El resultado queda en `data/runs/<fecha>_<estrategia>/`. El universo y los precios se descargan una vez por fecha (las ejecuciones siguientes del mismo día los reutilizan, para que ambos casen); `companyfacts.zip` y los documentos SEC se actualizan en cada ejecución si hay algo nuevo.
 
 | Paso | Qué hace | Primera vez | Siguientes |
 |---|---|---|---|
-| Universo | Lista de valores cotizados de la SEC, security master y sector (SIC) de cada empresa | ~20 min (5.900 fichas de la SEC) | segundos (solo empresas nuevas) |
+| Universo | Lista de valores cotizados de la SEC, security master y sector (SIC) de cada empresa | ~20 min (5.900 fichas de la SEC) | nada el mismo día; otro día, segundos (solo SIC de empresas nuevas) |
 | companyfacts.zip | Hechos XBRL de todas las empresas (1,4 GB) | ~1 min | nada si la SEC no ha publicado uno nuevo |
 | Precios | Histórico de 3 años de Yahoo Finance hasta la fecha | ~6 min | nada si ya se descargó ese día |
 | Filtro | Métricas y reglas de la estrategia | ~1 min | ~30 s (solo empresas que han cambiado) |
