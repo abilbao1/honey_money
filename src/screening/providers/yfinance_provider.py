@@ -3,7 +3,7 @@ import yfinance as yf
 import pandas as pd
 import warnings
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Optional
 
 from src.screening.offline import OfflineIsolationError
 

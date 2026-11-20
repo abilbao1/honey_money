@@ -18,10 +18,8 @@ from src.screening.historical_contracts import (
     HistoricalCoverageReport,
 )
 from src.screening.foreign_issuer_support import (
-    IFRS_TAG_PRECEDENCE,
     resolve_homogeneous_standard_and_currency,
     is_monetary_currency_unit,
-    SUPPORTED_REPORTING_CURRENCIES,
 )
 
 # Canonical Historical Exporter Authority (DEC-20261017-036 / WP-H2A)

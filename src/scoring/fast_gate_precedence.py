@@ -18,8 +18,8 @@ Preserves both axes on every evaluated entity:
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, field
 
-from src.scoring.fast_distress_gate import FastDistressGate, DistressGateResult
-from src.scoring.fast_applicability_gate import FastApplicabilityGate, ApplicabilityGateResult
+from src.scoring.fast_distress_gate import FastDistressGate
+from src.scoring.fast_applicability_gate import FastApplicabilityGate
 
 
 @dataclass

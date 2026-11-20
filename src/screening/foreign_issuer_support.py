@@ -13,7 +13,7 @@ Provides:
 6. Multi-periodicity interim and TTM derivation engine.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, date
 from typing import Optional, Dict, Any, List, Set, Tuple
 

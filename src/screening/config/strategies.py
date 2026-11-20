@@ -1,10 +1,9 @@
 import typing
 from enum import Enum
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Callable, Optional, Union
+from typing import List, Dict, Any, Callable, Optional
 from src.screening.models import (
-    GateStatus, GroupType, RuleOperator, AtomicRule, LogicalGroup,
-    EvaluationStatus
+    GateStatus, AtomicRule, LogicalGroup
 )
 
 class Operator(Enum):

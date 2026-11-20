@@ -31,17 +31,12 @@ Missing / Incomplete Evidence (When enforce_complete_distress_evidence = True):
   distress_gate_result = "DISTRESS_EVIDENCE_INCOMPLETE".
 """
 
-from typing import Dict, Any, Optional, List, Tuple, Union
+from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, field
-import json
 import logging
-import os
 
 from src.scoring.contracts.distress_evidence import (
     DistressCoverageEnum,
-    DistressGateResultEnum,
-    DistressLifecycleStatusEnum,
-    DistressEvidenceSignal,
     DistressEvidenceLedger,
 )
 from src.screening.distress_extractor import (

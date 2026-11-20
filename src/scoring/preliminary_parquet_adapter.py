@@ -15,7 +15,6 @@ Responsibilities per DEC-20260923-020:
 """
 
 import os
-import sys
 import json
 import hashlib
 import zipfile
@@ -28,16 +27,14 @@ logger = logging.getLogger(__name__)
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-from src.scoring.contracts.fast_scoring import FastScoringPolicyV2
 from src.scoring.contracts.fast_scoring import FastScoringEntityInput
 from src.scoring.contracts.historical_consumption import HistoricalFinancialSeriesInput
 from src.scoring.identity_gate import EntityIdentityGate
 from src.screening.historical_exporter import HistoricalExporter
 from src.screening.fast_metrics import calculate_fast_metrics
 from src.screening.providers.edgar_provider import EdgarProvider
-from src.scoring.fast_distress_gate import FastDistressGate
 from src.scoring.fast_applicability_gate import FastApplicabilityGate
-from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver, CombinedGateResolution
+from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver
 from src.screening.accounting_integrity_extractor import SecAccountingIntegrityExtractor
 from src.screening.foreign_issuer_support import SUPPORTED_REPORTING_CURRENCIES
 

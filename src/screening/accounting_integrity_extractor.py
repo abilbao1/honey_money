@@ -17,8 +17,8 @@ Fulfills FAST-INC-01 Option B:
 import os
 import json
 import hashlib
-from datetime import datetime, date
-from typing import Dict, Any, List, Optional, Tuple
+from datetime import datetime
+from typing import Dict, Any, List, Optional
 
 FEDERALES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 

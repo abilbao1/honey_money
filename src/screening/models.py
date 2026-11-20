@@ -6,12 +6,6 @@ class StrategyType(Enum):
     MID_LARGE_CAP = "mid_large"
     SMALL_CAP = "small"
 
-class DataState(Enum):
-    VALID = "VALID"
-    MISSING = "MISSING"
-    INSUFFICIENT_HISTORY = "INSUFFICIENT_HISTORY"
-    INCONSISTENT = "INCONSISTENT"
-    NOT_APPLICABLE = "NOT_APPLICABLE"
 
 class GateStatus(Enum):
     PASS = "PASS"

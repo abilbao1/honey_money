@@ -17,7 +17,6 @@ from src.llm.exceptions import (
     LLMAuthenticationError,
     LLMCapacityError,
     LLMDailyQuotaError,
-    LLMError,
     LLMInvalidRequestError,
     LLMProviderUnavailableError,
     LLMRateLimitError,

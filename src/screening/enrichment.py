@@ -2,11 +2,9 @@
 import math
 import json
 from dataclasses import dataclass, field
-from typing import Optional, List, Dict, Any
-from datetime import datetime
-import pandas as pd
-from src.screening.models import ScreeningResult, GateStatus, ConfidenceLevel
-from src.screening.metrics import calculate_strict_ttm, build_discrete_quarters, parse_date, get_latest_balance_sheet_val, resolve_ttm_and_annual_flow
+from typing import Optional, List, Dict, Any, Tuple
+from src.screening.models import ScreeningResult
+from src.screening.metrics import calculate_strict_ttm, resolve_ttm_and_annual_flow
 from src.screening.historical_exporter import HistoricalExporter
 from src.screening.fast_metrics import calculate_fast_metrics
 
@@ -155,7 +153,6 @@ def calc_trend_stability(values: list):
         "volatility_5y": vol if len(valid) >= 5 else None,
         "trend_status": status
     }
-
 
 
 def solve_reverse_dcf(ev, rev_t0, fcf_margin, wacc, terminal_growth=0.02, years=10):
@@ -876,21 +873,4 @@ def build_failed_missing_full_sec_candidate(
     )
     return e
 
-def get_cost_of_debt(interest_coverage_ratio: float, risk_free_rate: float = 0.042) -> float:
-    """
-    Damodaran synthetic rating spread based on interest coverage ratio (large cap).
-    """
-    if interest_coverage_ratio > 8.5:
-        spread = 0.0069 # AAA
-    elif interest_coverage_ratio > 6.5:
-        spread = 0.0085 # AA
-    elif interest_coverage_ratio > 2.5:
-        spread = 0.0108 # A- to A+
-    elif interest_coverage_ratio > 2.0:
-        spread = 0.0162 # BBB
-    elif interest_coverage_ratio > 1.25:
-        spread = 0.0336 # BB
-    else:
-        spread = 0.0754 # B or worse
-    return risk_free_rate + spread
 

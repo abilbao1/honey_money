@@ -23,10 +23,10 @@ Precedence Rules:
 
 import re
 from enum import Enum
-from typing import Dict, List, Optional, Any, Tuple
+from typing import List, Optional, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.scoring.security_master import SecurityMaster, CanonicalSecurityIdentity
+from src.scoring.security_master import SecurityMaster
 
 
 class SecurityClassEnum(str, Enum):

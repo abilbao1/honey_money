@@ -6,17 +6,15 @@ Translates LLMRequest into Gemini models.generate_content calls.
 """
 
 from __future__ import annotations
-import json
 import logging
 import os
 import re
 import time
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from google import genai
 from google.genai import types
-from google.genai.errors import APIError
 
 from src.llm.exceptions import (
     LLMAuthenticationError,
@@ -24,10 +22,9 @@ from src.llm.exceptions import (
     LLMInvalidRequestError,
     LLMRateLimitError,
     LLMStructuredOutputError,
-    LLMTimeoutError,
 )
 from src.llm.providers.base import LLMProvider
-from src.llm.types import LLMMessage, LLMRequest, LLMResponse, LLMUsage
+from src.llm.types import LLMRequest, LLMResponse, LLMUsage
 
 logger = logging.getLogger("src.llm.gemini")
 

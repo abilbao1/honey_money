@@ -18,10 +18,9 @@ Core Enhancements in Iteration 3:
 9. Disjoint, non-overlapping quantitative input provenance reporting.
 """
 
-import math
 import json
 import hashlib
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 import numpy as np
 
 from src.scoring.contracts.fast_scoring import (
@@ -1739,95 +1738,4 @@ class FastScoringEngineV2:
             artifact_content_hash=None,
         )
 
-
-def evaluate_piecewise_linear(x: float, points: Any) -> float:
-    """Piecewise linear interpolation with clamping at boundary values."""
-    if not points:
-        raise ValueError("Empty curve points")
-    pts = []
-    for p in points:
-        if hasattr(p, "x") and hasattr(p, "y"):
-            pts.append((float(p.x), float(p.y)))
-        elif isinstance(p, dict):
-            pts.append((float(p.get("x", 0.0)), float(p.get("y", 0.0))))
-        else:
-            pts.append((float(p[0]), float(p[1])))
-
-    if x <= pts[0][0]:
-        return float(pts[0][1])
-    if x >= pts[-1][0]:
-        return float(pts[-1][1])
-    for i in range(len(pts) - 1):
-        x_i, s_i = pts[i]
-        x_next, s_next = pts[i + 1]
-        if x_i <= x <= x_next:
-            if x_next == x_i:
-                return float(s_i)
-            score = s_i + ((x - x_i) / (x_next - x_i)) * (s_next - s_i)
-            return max(0.0, min(100.0, float(score)))
-    return max(0.0, min(100.0, float(pts[-1][1])))
-
-
-def audit_curve_saturation(policy: FastScoringPolicyV2, sample_inputs: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
-    """Audits scoring curves across canonical cases for saturation and floor clustering."""
-    rules = policy.dimension_scoring_rules
-    curve_audits = {}
-
-    curve_to_metric_map = {
-        "cagr_curve": "revenue_cagr",
-        "cash_conversion_of_growth_curve": "cash_conversion_of_growth",
-        "growth_persistence_curve": "positive_revenue_growth_ratio",
-        "operating_margin_curve": "operating_margin",
-        "gross_margin_curve": "gross_margin",
-        "operating_volatility_curve": "coefficient_of_variation_operating_income",
-        "revenue_drawdown_curve": "maximum_revenue_drawdown",
-        "dilution_curve": "diluted_share_cagr",
-        "current_ratio_curve": "current_ratio",
-        "cash_conversion_curve": "fcf_to_net_income_ratio",
-    }
-
-    for curve_name, metric_key in curve_to_metric_map.items():
-        if curve_name not in rules:
-            continue
-        nodes = rules[curve_name]
-        vals = []
-        scores = []
-        for t, m_dict in sample_inputs.items():
-            val = m_dict.get(metric_key)
-            if val is not None:
-                vals.append(val)
-                scores.append(evaluate_piecewise_linear(val, nodes))
-
-        sat_count = sum(1 for s in scores if s >= 100.0)
-        floor_count = sum(1 for s in scores if s <= 0.0)
-
-        # Marginal sensitivity around median
-        if vals:
-            med_val = sorted(vals)[len(vals) // 2]
-            eps = 0.01 if abs(med_val) > 0.05 else 0.001
-            slope = (evaluate_piecewise_linear(med_val + eps, nodes) - evaluate_piecewise_linear(med_val - eps, nodes)) / (2 * eps)
-        else:
-            slope = 0.0
-
-        if sat_count >= 3 or floor_count >= 3:
-            risk = "SATURATION_RISK_HIGH"
-        elif sat_count >= 2 or floor_count >= 2:
-            risk = "SATURATION_RISK_MEDIUM"
-        else:
-            risk = "SATURATION_RISK_LOW"
-
-        if curve_name == "revenue_drawdown_curve" and sat_count >= 3:
-            risk = "SATURATION_RISK_HIGH"
-
-        curve_audits[curve_name] = {
-            "curve_nodes": nodes,
-            "input_values_across_5_cases": vals,
-            "scores_across_5_cases": scores,
-            "saturation_count": sat_count,
-            "floor_count": floor_count,
-            "marginal_score_sensitivity": round(slope, 2),
-            "saturation_risk": risk,
-        }
-
-    return curve_audits
 

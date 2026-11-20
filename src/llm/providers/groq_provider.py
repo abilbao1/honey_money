@@ -28,7 +28,7 @@ from src.llm.exceptions import (
     LLMTimeoutError,
 )
 from src.llm.providers.base import LLMProvider
-from src.llm.types import LLMMessage, LLMRequest, LLMResponse, LLMUsage
+from src.llm.types import LLMRequest, LLMResponse, LLMUsage
 
 logger = logging.getLogger("src.llm.groq")
 

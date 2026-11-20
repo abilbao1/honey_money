@@ -7,9 +7,7 @@ Provides:
 - get_macro_data: returns complete macro parameters (Rf, ERP, CRP) anchored to data_cutoff.
 """
 
-import os
 from typing import Optional
-from datetime import datetime
 from src.screening.config.settings import FRED_API_KEY, VALUATION_PARAMS
 
 

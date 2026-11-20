@@ -1,12 +1,10 @@
 """Offline guard: blocks network access while FAST runs against local snapshots."""
 
-import socket
 from typing import Optional
 
 
 class OfflineIsolationError(RuntimeError):
     """Raised when an unauthorized live network call is attempted during offline analytical runtime."""
-    pass
 
 
 class OfflineNetworkGuard:

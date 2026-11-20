@@ -1,5 +1,4 @@
 import logging
-from dataclasses import dataclass
 from typing import Optional, Dict, Any, List, Tuple
 from datetime import datetime
 
@@ -7,13 +6,12 @@ from src.screening.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
-from src.screening.models import MetricsTTM, EvaluationStatus, GateStatus, ConfidenceLevel
+from src.screening.models import MetricsTTM
 from src.screening.foreign_issuer_support import (
     resolve_homogeneous_standard_and_currency,
     resolve_canonical_monetary_unit,
     filter_concept_to_canonical_unit,
     derive_foreign_interim_and_ttm_series,
-    is_monetary_currency_unit,
 )
 
 def parse_date(d_str: str) -> datetime:
@@ -59,35 +57,6 @@ def get_latest_balance_sheet_val(facts: List[dict], offset_years: int = 0) -> Op
             
     return total_val
 
-def get_latest_average_shares(facts: List[dict], offset_years: int = 0) -> Optional[float]:
-    """For weighted average shares, we just want the latest reported average (e.g. YTD or FY)."""
-    if not facts: return None
-    
-    if offset_years > 0:
-        latest_end_date = parse_date(facts[0]['end'])
-        target_days_shift = offset_years * 365
-        
-        filtered = []
-        for f in facts:
-            d = parse_date(f['end'])
-            if (latest_end_date - d).days >= target_days_shift - 15:
-                filtered.append(f)
-        facts = filtered
-        
-    if not facts: return 0.0
-    
-    # Pick the fact with the longest duration ending on the latest date (prefer YTD/FY over QTR)
-    latest_end = facts[0]['end']
-    best_fact = facts[0]
-    best_days = 0
-    for f in facts:
-        if f['end'] == latest_end and f.get('start'):
-            d = days_between(f['start'], f['end'])
-            if d > best_days:
-                best_days = d
-                best_fact = f
-                
-    return best_fact['val']
 
 def build_discrete_quarters(facts: List[dict], is_average: bool = False) -> List[dict]:
     """
@@ -384,7 +353,7 @@ def calculate_strict_ttm(facts: List[dict], is_average: bool = False, offset_yea
     Returns (ttm_value, quarter_count, status).
     Requires exactly 4 discrete quarters in the requested window.
     """
-    from src.screening.models import GateStatus, ConfidenceLevel
+    from src.screening.models import GateStatus
     
     qs = build_discrete_quarters(facts, is_average=is_average)
     if not qs:

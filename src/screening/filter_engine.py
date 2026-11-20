@@ -1,12 +1,12 @@
 import hashlib
 import logging
 from datetime import datetime, timezone
-from typing import List, Tuple, Dict, Any, Optional, Union
+from typing import List, Dict, Any, Union
 from src.screening.models import (
-    MetricsTTM, ScreeningResult, Candidate, StrategyType,
-    EvaluationStatus, GroupType, RuleOperator,
-    RuleEvaluationResult, GateEvaluationResult, StrategyEvaluationResult,
-    AtomicRule, LogicalGroup
+    MetricsTTM, ScreeningResult, Candidate, EvaluationStatus,
+    GroupType, RuleOperator, RuleEvaluationResult,
+    GateEvaluationResult, StrategyEvaluationResult, AtomicRule,
+    LogicalGroup
 )
 from src.screening.config.strategies import StrategyConfig, FilterRule, Operator
 

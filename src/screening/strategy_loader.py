@@ -10,10 +10,10 @@ Two rule formats are supported:
 import os
 import json
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Union, Tuple
+from typing import Dict, Any, Union
 
 from src.screening.models import (
-    AtomicRule, LogicalGroup, GroupType, RuleOperator, EvaluationStatus
+    AtomicRule, LogicalGroup, GroupType, RuleOperator
 )
 from src.screening.config.strategies import CUSTOM_EVALUATORS, FilterRule, Operator, StrategyConfig
 
@@ -41,7 +41,6 @@ SUPPORTED_GROUP_TYPES = {
 
 class StrategyValidationError(ValueError):
     """Raised when a strategy fails schema, operator, type, or semantic validation."""
-    pass
 
 
 def _parse_node(node_dict: Dict[str, Any], path: str = "$") -> Union[AtomicRule, LogicalGroup]:

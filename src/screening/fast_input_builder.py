@@ -7,11 +7,10 @@ FAST scoring execution.
 """
 
 import os
-import sys
 import json
 import hashlib
 import logging
-from typing import Dict, Any, List, Optional, Tuple, Union
+from typing import Dict, Any, List, Optional, Tuple
 
 import pyarrow as pa
 import pyarrow.parquet as pq

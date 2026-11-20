@@ -1,12 +1,10 @@
 import json
 import hashlib
-from datetime import datetime, timezone
 from typing import List, Dict, Optional, Any
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from src.scoring.contracts.enums import (
     AvailabilityStatusEnum,
-    HistoricalSeriesStatusEnum,
 )
 
 class FactObservationRef(BaseModel):
@@ -349,48 +347,4 @@ class HistoricalFinancialSeriesInput(BaseModel):
         canonical_bytes = json.dumps(dump, sort_keys=True, indent=2).encode("utf-8")
         return hashlib.sha256(canonical_bytes).hexdigest()
 
-class HistoricalArtifactReference(BaseModel):
-    model_config = ConfigDict(extra="forbid")
 
-    upstream_historical_artifact_reference: str
-    upstream_historical_artifact_hash: str
-    upstream_historical_contract_version: str = "1.0.0"
-    historical_adapter_version: str = "1.0.0"
-    historical_data_cutoff: str
-    historical_series_status: HistoricalSeriesStatusEnum = HistoricalSeriesStatusEnum.AVAILABLE
-
-class HistoricalContractAuditResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    ticker: str
-    cik: str
-    upstream_run_id: str
-    contract_version: str
-    contract_file_path: str
-    artifact_content_hash: str
-    calculated_content_hash: str
-    hash_verified: bool
-    ticker_cik_verified: bool = True
-    cutoff_verified: bool
-    is_compatible: bool = True
-    source_dataset_hash: str
-    data_cutoff: str
-    valuation_data_cutoff: Optional[str] = None
-    years_received: List[int] = Field(default_factory=list)
-    years_comparable: List[int] = Field(default_factory=list)
-    years_excluded: List[int] = Field(default_factory=list)
-    coverage_by_metric_family: Dict[str, Dict[str, int]] = Field(default_factory=dict)
-    unresolved_observations_count: int = 0
-    blocking_issues: List[str] = Field(default_factory=list)
-    warning_issues: List[str] = Field(default_factory=list)
-    info_issues: List[str] = Field(default_factory=list)
-    has_blocking: bool = False
-    historical_series_status: HistoricalSeriesStatusEnum = HistoricalSeriesStatusEnum.AVAILABLE
-    adapter_version: str = "1.0.0"
-    audited_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    
-    # Backwards-compatibility fields
-    periods_count: Optional[int] = None
-    fiscal_years: Optional[List[int]] = None
-    coverage_status: Optional[str] = None
-    audit_findings: List[str] = Field(default_factory=list)

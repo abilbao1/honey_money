@@ -4,8 +4,8 @@ import logging
 import zipfile
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, Any, Optional
-from datetime import datetime, date, timezone
+from typing import Dict, List, Any, Optional, Tuple
+from datetime import datetime, timezone
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -13,10 +13,7 @@ from src.screening.config.settings import settings
 from src.screening.offline import OfflineIsolationError
 from src.screening.foreign_issuer_support import (
     IFRS_TAG_TO_STAGE1_CONCEPT,
-    IFRS_TAG_PRECEDENCE,
     resolve_issuer_reporting_profile,
-    classify_6k_filing_facts,
-    is_monetary_currency_unit,
 )
 
 logger = logging.getLogger(__name__)

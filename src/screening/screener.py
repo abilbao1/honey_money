@@ -1,7 +1,6 @@
 import logging
 from typing import List, Optional, Tuple
-from src.screening.models import MetricsTTM, ScreeningResult, StrategyType, Candidate, GateStatus, ConfidenceLevel
-from src.screening.config.settings import settings
+from src.screening.models import ScreeningResult, StrategyType
 
 logger = logging.getLogger(__name__)
 

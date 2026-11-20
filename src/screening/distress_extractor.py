@@ -25,7 +25,7 @@ import json
 import logging
 import os
 import re
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
 import zipfile
 
 from src.scoring.contracts.distress_evidence import (
@@ -35,8 +35,6 @@ from src.scoring.contracts.distress_evidence import (
     DistressGateResultEnum,
     DistressLifecycleStatusEnum,
     IssuerReportingProfileEnum,
-    MANDATORY_DISTRESS_SOURCES_BY_PROFILE,
-    DOCUMENTARY_MANDATORY_SOURCES,
     resolve_distress_coverage_for_profile,
 )
 

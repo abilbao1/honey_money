@@ -19,7 +19,6 @@ Invariants:
 - Canonical content hash (SHA-256) ensures immutability.
 """
 
-import os
 import json
 import math
 import hashlib
