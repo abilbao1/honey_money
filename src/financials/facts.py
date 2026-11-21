@@ -1,0 +1,387 @@
+"""Extraction of one company's facts from its companyfacts JSON.
+
+For every concept of config/financial_data.json and every period, ONE value:
+- only facts filed on or before the cutoff, in the reporting currency (or shares);
+- for each tag and period, the latest filed version;
+- among tags, those of the latest report that gives the period (restatements win), and of them
+  the first one in the concept's order of precedence; tags are never added together, except the
+  concept's "parts" when none of its total tags is reported.
+
+Result (CompanyFacts):
+- annual:    {concept: {fiscal year end: Fact}} from annual reports (10-K, 20-F, 40-F);
+- quarters:  {concept: [discrete quarters, latest first]} for flows, rebuilt from quarterly and
+             year-to-date facts (12 to 17 week quarters, so 52-53 week years fit);
+- instants:  {concept: {date: Fact}} balance sheet values of every report;
+- latest_period_end: end of the latest period the company has reported. A value only counts
+  as current if its date is within one quarter of it (see `is_current`).
+"""
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from functools import lru_cache
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.financials.config import Concept, load_config, param
+
+CORE_FLOWS = ("revenue", "operating_income", "net_income", "operating_cash_flow")
+
+
+@lru_cache(maxsize=None)
+def to_date(s: str) -> date:
+    return date.fromisoformat(s[:10])
+
+
+def days_between(start: str, end: str) -> int:
+    return (to_date(end) - to_date(start)).days
+
+
+@dataclass(slots=True)
+class Fact:
+    val: float
+    end: str
+    start: Optional[str] = None
+    tag: str = ""
+    form: str = ""
+    filed: str = ""
+    accn: str = ""
+    fy: Optional[int] = None
+    how: str = "reported"           # reported | parts | partial | derived
+    raw: Optional[float] = None     # shares before the split adjustment
+    split_factor: float = 1.0
+
+    @property
+    def days(self) -> int:
+        return days_between(self.start, self.end) if self.start else 0
+
+
+@dataclass
+class CompanyFacts:
+    cik: str
+    standard: str                   # us-gaap | ifrs-full
+    currency: str
+    filer_category: str             # DOMESTIC_SEC_FILER | FOREIGN_PRIVATE_ISSUER | NO_RECENT_ANNUAL_REPORT
+    latest_period_end: Optional[str]
+    fiscal_years: List[Tuple[int, str, str]]                       # (fiscal year, start, end), latest first
+    annual: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
+    quarters: Dict[str, List[Fact]] = field(default_factory=dict)
+    periods: Dict[str, List[Fact]] = field(default_factory=dict)   # year-to-date and annual flows, latest end first
+    instants: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
+    split_events: List[Dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def has_data(self) -> bool:
+        return bool(self.annual or self.quarters or self.instants)
+
+    @property
+    def is_foreign(self) -> bool:
+        return self.filer_category == "FOREIGN_PRIVATE_ISSUER"
+
+    def is_current(self, end: Optional[str]) -> bool:
+        """True if a value dated `end` belongs to the company's latest period (one quarter of tolerance)."""
+        if not end or not self.latest_period_end:
+            return False
+        return days_between(end, self.latest_period_end) <= param("staleness_tolerance_days")
+
+
+# ---------------------------------------------------------------------------
+# Raw facts
+# ---------------------------------------------------------------------------
+
+def _forms() -> Tuple[set, set]:
+    return set(param("annual_report_forms")), set(param("interim_report_forms"))
+
+
+def _filer_category(facts_root: Dict[str, Any], cutoff: str) -> str:
+    """Latest annual form filed by the cutoff: 10-K -> domestic, unless it ever filed 20-F / 40-F."""
+    latest: Tuple[str, str] = ("", "")
+    foreign_ever = False
+    nodes = list(facts_root.get("dei", {}).values())
+    nodes += [facts_root.get(tax, {}).get(tag, {}) for tax in ("us-gaap", "ifrs-full")
+              for tag in ("Assets", "NetIncomeLoss", "ProfitLoss")]
+    for node in nodes:
+        for items in node.get("units", {}).values():
+            for u in items:
+                form = str(u.get("form") or "")
+                if not (form.startswith("10-K") or form.startswith("20-F") or form.startswith("40-F")):
+                    continue
+                filed = str(u.get("filed") or "")[:10]
+                if filed > cutoff:
+                    continue
+                foreign_ever = foreign_ever or not form.startswith("10-K")
+                if (filed, form) > latest:
+                    latest = (filed, form)
+    if not latest[1]:
+        return "NO_RECENT_ANNUAL_REPORT"
+    if latest[1].startswith("10-K") and not foreign_ever:
+        return "DOMESTIC_SEC_FILER"
+    return "FOREIGN_PRIVATE_ISSUER"
+
+
+def _standard_and_currency(facts_root: Dict[str, Any], cutoff: str) -> Tuple[str, str]:
+    """Taxonomy and currency of the latest Assets / revenue facts filed by the cutoff."""
+    best: Tuple[str, str, str] = ("", "us-gaap", "USD")
+    for tax, tags in (("us-gaap", ("Assets", "Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax")),
+                      ("ifrs-full", ("Assets", "Revenue"))):
+        node = facts_root.get(tax, {})
+        for tag in tags:
+            for unit, items in node.get(tag, {}).get("units", {}).items():
+                for u in items:
+                    filed = str(u.get("filed") or "")[:10]
+                    if filed <= cutoff and filed > best[0]:
+                        best = (filed, tax, unit)
+    return best[1], best[2]
+
+
+def _raw_facts(node: Dict[str, Any], unit_ok, forms: set, cutoff: str, tag: str) -> List[Dict[str, Any]]:
+    out = []
+    for unit, items in node.get("units", {}).items():
+        if not unit_ok(unit):
+            continue
+        for u in items:
+            if u.get("val") is None or not u.get("end"):
+                continue
+            filed = str(u.get("filed") or "")[:10]
+            if filed > cutoff or str(u.get("form") or "") not in forms:
+                continue
+            start = u.get("start")
+            out.append({
+                "val": float(u["val"]), "start": start if start and start != u["end"] else None, "end": u["end"],
+                "filed": filed, "form": u.get("form", ""), "accession_number": u.get("accn", ""),
+                "fy": u.get("fy"), "source_tag": tag,
+            })
+    return out
+
+
+def _latest_version(raw: List[Dict[str, Any]]) -> Dict[Tuple, Dict[str, Any]]:
+    """{(start, end): latest filed fact} of one tag (amendment wins a tie)."""
+    best: Dict[Tuple, Dict[str, Any]] = {}
+    for f in raw:
+        key = (f["start"], f["end"])
+        rank = (f["filed"], "/A" in f["form"], f["accession_number"])
+        cur = best.get(key)
+        if cur is None or rank > (cur["filed"], "/A" in cur["form"], cur["accession_number"]):
+            best[key] = f
+    return best
+
+
+def _to_fact(f: Dict[str, Any], how: str = "reported") -> Fact:
+    shares_adj = f.get("shares_adjusted")
+    return Fact(
+        val=float(shares_adj if shares_adj is not None else f["val"]), end=f["end"], start=f["start"],
+        tag=f["source_tag"], form=f["form"], filed=f["filed"], accn=f["accession_number"], fy=f.get("fy"), how=how,
+        raw=float(f["val"]) if shares_adj is not None else None,
+        split_factor=float(f.get("split_adjustment_factor") or 1.0),
+    )
+
+
+def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], taxonomy: str) -> Dict[Tuple, Fact]:
+    """One fact per period: first total tag by precedence; else the parts added together."""
+    totals = [t for t in concept.tags.get(taxonomy, ()) if t in by_tag]
+    if concept.kind == "shares_instant" and "dei" in concept.tags:
+        totals = [t for t in concept.tags["dei"] if t in by_tag] + totals
+    parts = [t for t in concept.parts.get(taxonomy, ()) if t in by_tag]
+    periods = {k for t in totals + parts for k in by_tag[t]}
+    out: Dict[Tuple, Fact] = {}
+    for key in periods:
+        # the latest report that gives the period wins (restatements); within it, precedence
+        latest = max(by_tag[t][key]["filed"] for t in totals + parts if key in by_tag[t])
+        same_report = [by_tag[t][key] for t in totals if key in by_tag[t] and by_tag[t][key]["filed"] == latest]
+        chosen = (max(same_report, key=lambda f: abs(f["val"])) if concept.largest_total else same_report[0]) if same_report else None
+        if chosen is not None:
+            out[key] = _to_fact(chosen)
+            continue
+        present = [by_tag[t][key] for t in parts if key in by_tag[t] and by_tag[t][key]["filed"] == latest]
+        if not present:
+            continue
+        if len(present) == len(concept.parts[taxonomy]):
+            fact = _to_fact(present[0], how="parts")
+            fact.val = sum(p["val"] for p in present)
+            fact.tag = "+".join(p["source_tag"] for p in present)
+            fact.filed = max(p["filed"] for p in present)
+            out[key] = fact
+        elif len(present) == 1:
+            out[key] = _to_fact(present[0], how="partial" if concept.single_part == "partial" else "reported")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Quarters
+# ---------------------------------------------------------------------------
+
+def discrete_quarters(periods: List[Fact], is_average: bool = False) -> List[Fact]:
+    """Discrete quarters, latest first: reported quarters, or the difference of two year-to-date
+    periods with the same start (for the fourth quarter: the fiscal year minus nine months)."""
+    q_lo, q_hi = param("quarter_period_days")
+    flows = [(p, to_date(p.start).toordinal(), p.days) for p in periods if p.start]
+    by_end: Dict[str, List[Tuple[Fact, int, int]]] = {}
+    by_start: Dict[int, List[Tuple[Fact, int, int]]] = {}
+    for item in flows:
+        by_end.setdefault(item[0].end, []).append(item)
+        by_start.setdefault(item[1], []).append(item)
+    quarters: List[Fact] = []
+    for end in sorted(by_end, reverse=True):
+        cands = by_end[end]
+        explicit = [c for c in cands if q_lo <= c[2] <= q_hi]
+        if explicit:
+            quarters.append(max(explicit, key=lambda c: (c[2], c[0].filed))[0])
+            continue
+        ytds = sorted((c for c in cands if c[2] > q_hi), key=lambda c: c[0].filed, reverse=True)
+        if not ytds:
+            continue
+        ytd, ytd_start, ytd_days = min(ytds, key=lambda c: c[2])
+        prior = None
+        for s in range(ytd_start - 5, ytd_start + 6):
+            for p, _, p_days in by_start.get(s, ()):
+                if p.end < ytd.end and q_lo <= ytd_days - p_days <= q_hi and (prior is None or p.end > prior[0].end):
+                    prior = (p, p_days)
+        if prior is None:
+            continue
+        p, p_days = prior
+        gap = ytd_days - p_days
+        val = ((ytd.val * ytd_days - p.val * p_days) / gap) if is_average else (ytd.val - p.val)
+        quarters.append(Fact(val=val, end=ytd.end, start=p.end, tag=ytd.tag, form=ytd.form, filed=ytd.filed,
+                             accn=ytd.accn, how="derived" if ytd.how == "reported" else ytd.how))
+    final: List[Fact] = []
+    for q in quarters:  # one quarter per ~3 months (quarters are sorted latest first)
+        if not final or days_between(q.end, final[-1].end) >= 45:
+            final.append(q)
+    return final
+
+
+# ---------------------------------------------------------------------------
+# Fiscal years
+# ---------------------------------------------------------------------------
+
+def _fiscal_year_label(f: Fact) -> int:
+    end = to_date(f.end)
+    if end.month in (1, 2) and f.fy in (end.year, end.year - 1):
+        return int(f.fy)
+    return end.year
+
+
+def _fiscal_years(annual_flows: Dict[str, Dict[Tuple, Fact]]) -> List[Tuple[int, str, str]]:
+    by_label: Dict[int, Tuple[str, str]] = {}
+    for c in CORE_FLOWS:
+        for f in annual_flows.get(c, {}).values():
+            label = _fiscal_year_label(f)
+            if label not in by_label or f.end > by_label[label][1]:
+                by_label[label] = (f.start, f.end)
+    years = sorted(((fy, s, e) for fy, (s, e) in by_label.items()), key=lambda x: x[2], reverse=True)
+    return years[:12]
+
+
+def _match_end(target: str, ends, tolerance: int = 7) -> Optional[str]:
+    if target in ends:
+        return target
+    near = [e for e in ends if abs(days_between(e, target)) <= tolerance]
+    return min(near, key=lambda e: abs(days_between(e, target))) if near else None
+
+
+# ---------------------------------------------------------------------------
+# Extraction
+# ---------------------------------------------------------------------------
+
+def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> CompanyFacts:
+    from src.screening.split_normalizer import discover_split_events, normalize_share_facts
+
+    cfg = load_config()
+    cutoff = (cutoff or "9999-12-31")[:10]
+    root = data.get("facts", {})
+    filer = _filer_category(root, cutoff)
+    standard, currency = _standard_and_currency(root, cutoff)
+    annual_forms, interim_forms = _forms()
+    if filer != "FOREIGN_PRIVATE_ISSUER":
+        interim_forms = {f for f in interim_forms if not f.startswith("6-K")}
+    all_forms = annual_forms | interim_forms
+
+    # Split events (for share counts)
+    split_raw = []
+    for qualified in param("split_ratio_tags"):
+        tax, tag = qualified.split(":")
+        split_raw += _raw_facts(root.get(tax, {}).get(tag, {}), lambda u: True, all_forms | {"8-K"}, cutoff, tag)
+    share_raw_all: Dict[str, List[Dict[str, Any]]] = {}
+
+    raw_by_concept: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+    for c in cfg.concepts.values():
+        by_tag: Dict[str, List[Dict[str, Any]]] = {}
+        taxes = [standard] + (["dei"] if c.kind == "shares_instant" else [])
+        for tax in taxes:
+            for tag in c.tags.get(tax, ()) + c.parts.get(tax, ()):
+                node = root.get(tax, {}).get(tag)
+                if not node:
+                    continue
+                if c.is_shares:
+                    unit_ok = lambda u: u == "shares"
+                elif c.kind == "per_share":
+                    unit_ok = lambda u, cur=currency: u == f"{cur}/shares"
+                else:
+                    unit_ok = lambda u, cur=currency: u == cur
+                raw = _raw_facts(node, unit_ok, all_forms, cutoff, tag)
+                if raw:
+                    by_tag[tag] = raw
+        if by_tag:
+            raw_by_concept[c.name] = by_tag
+            if c.is_shares:
+                share_raw_all[c.name] = [f for v in by_tag.values() for f in v]
+
+    split_events = discover_split_events(
+        split_raw, share_facts=[f for v in share_raw_all.values() for f in v], data_cutoff=cutoff)
+    basis = {"shares_diluted_weighted_avg": "DILUTED_WEIGHTED_AVG", "shares_basic_weighted_avg": "BASIC_WEIGHTED_AVG",
+             "shares_outstanding_point_in_time": "POINT_IN_TIME_OUTSTANDING"}
+    for name, by_tag in raw_by_concept.items():
+        if cfg.concepts[name].is_shares:
+            for raw in by_tag.values():
+                normalize_share_facts(raw, split_events, share_basis=basis.get(name, "DILUTED_WEIGHTED_AVG"),
+                                      data_cutoff=cutoff)
+
+    out = CompanyFacts(cik=cik, standard=standard, currency=currency, filer_category=filer,
+                       latest_period_end=None, fiscal_years=[], split_events=split_events)
+    a_lo, a_hi = param("annual_period_days")
+    annual_flows: Dict[str, Dict[Tuple, Fact]] = {}
+    annual_instants: Dict[str, Dict[str, Fact]] = {}
+    for name, by_tag_raw in raw_by_concept.items():
+        c = cfg.concepts[name]
+        latest_all = {t: _latest_version(v) for t, v in by_tag_raw.items()}
+        latest_annual = {t: _latest_version([f for f in v if f["form"] in annual_forms]) for t, v in by_tag_raw.items()}
+        latest_annual = {t: v for t, v in latest_annual.items() if v}
+        sel_all = _select(c, latest_all, standard)
+        sel_annual = _select(c, latest_annual, standard)
+        if c.is_flow:
+            periods = [f for f in sel_all.values() if f.start]
+            if periods and c.kind == "per_share":  # not additive: only reported quarters
+                q_lo, q_hi = param("quarter_period_days")
+                out.quarters[name] = sorted((f for f in periods if q_lo <= f.days <= q_hi), key=lambda f: f.end, reverse=True)
+            elif periods:
+                out.quarters[name] = discrete_quarters(periods, is_average=(c.kind == "shares_avg"))
+                q_hi = param("quarter_period_days")[1]
+                out.periods[name] = sorted((f for f in periods if f.days > q_hi), key=lambda f: (f.end, f.days), reverse=True)
+            yearly = {k: f for k, f in sel_annual.items() if f.start and a_lo <= f.days <= a_hi}
+            if yearly:
+                annual_flows[name] = yearly
+        else:
+            inst = {f.end: f for k, f in sel_all.items() if not f.start}
+            if inst:
+                out.instants[name] = inst
+            yearly_inst = {f.end: f for k, f in sel_annual.items() if not f.start}
+            if yearly_inst:
+                annual_instants[name] = yearly_inst
+
+    out.fiscal_years = _fiscal_years(annual_flows)
+    for fy, start, end in out.fiscal_years:
+        for name, periods in annual_flows.items():
+            by_end = {}
+            for f in periods.values():
+                by_end.setdefault(f.end, []).append(f)
+            m = _match_end(end, by_end)
+            if m:
+                f = max(by_end[m], key=lambda x: (x.days, x.filed))
+                out.annual.setdefault(name, {})[end] = f
+        for name, inst in annual_instants.items():
+            m = _match_end(end, inst)
+            if m:
+                out.annual.setdefault(name, {})[end] = inst[m]
+
+    ends = [q.end for c in CORE_FLOWS for q in out.quarters.get(c, [])[:1]]
+    ends += [e for e in out.instants.get("total_assets", {})]
+    ends += [e for _, _, e in out.fiscal_years[:1]]
+    out.latest_period_end = max(ends) if ends else None
+    return out

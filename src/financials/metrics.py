@@ -1,0 +1,943 @@
+"""The metrics of the catalog (see src/financials/catalog.py).
+
+Names match the fields the filter rules already use (MetricsTTM), so the strategies did not change.
+Conventions: TTM = sum of the last four quarters; LATEST = latest balance sheet; LATEST_FY = latest
+fiscal year; capex, repurchases and dividends are positive amounts (cash paid).
+"""
+from typing import Any, Dict, List, Optional
+
+from src.financials.catalog import (
+    NOT_APPLICABLE, NOT_COMPUTABLE, NOT_REPORTED, OK, STALE, Company, Value, first_missing, metric, missing,
+)
+from src.financials.config import param
+from src.financials.facts import days_between, to_date
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _ratio(num: Value, den: Value, positive_den: bool = True, note: str = "") -> Value:
+    if not (num.ok and den.ok):
+        return first_missing(num, den)
+    if den.value == 0 or (positive_den and den.value < 0):
+        return missing(NOT_COMPUTABLE, f"denominator {den.value:,.0f}")
+    return Value(num.value / den.value, OK, num.as_of, note)
+
+
+def _growth(cur: Value, prior: Value) -> Value:
+    if not (cur.ok and prior.ok):
+        return first_missing(cur, prior)
+    if prior.value <= 0:
+        return missing(NOT_COMPUTABLE, "non-positive base")
+    return Value(cur.value / prior.value - 1.0, OK, cur.as_of)
+
+
+def _cagr(cur: Value, prior: Value, years: float) -> Value:
+    if not (cur.ok and prior.ok):
+        return first_missing(cur, prior)
+    if prior.value <= 0 or cur.value <= 0:
+        return missing(NOT_COMPUTABLE, "non-positive value")
+    return Value((cur.value / prior.value) ** (1.0 / years) - 1.0, OK, cur.as_of)
+
+
+def _abs(v: Value) -> Value:
+    return Value(abs(v.value), v.status, v.as_of, v.note) if v.ok else v
+
+
+def _sub(a: Value, b: Value, note: str = "") -> Value:
+    if not (a.ok and b.ok):
+        return first_missing(a, b)
+    return Value(a.value - b.value, OK, a.as_of, note or a.note)
+
+
+def _shares_ttm(c: Company, years_back: int = 0) -> Value:
+    """Diluted weighted average shares over the TTM (basic if diluted is not reported)."""
+    v = c.ttm("shares_diluted_weighted_avg", years_back=years_back, average=True)
+    if v.status in (NOT_REPORTED, STALE):
+        basic = c.ttm("shares_basic_weighted_avg", years_back=years_back, average=True)
+        if basic.ok:
+            return Value(basic.value, OK, basic.as_of, "basic shares (diluted not reported): " + basic.note)
+    return v
+
+
+# ---------------------------------------------------------------------------
+# Flows over the last twelve months
+# ---------------------------------------------------------------------------
+
+def _simple_ttm(name: str, concept: str, definition: str, positive: bool = False):
+    @metric(name, window="TTM", unit="USD", definition=definition)
+    def _fn(c: Company, concept=concept, positive=positive) -> Value:
+        v = c.ttm(concept)
+        return _abs(v) if positive else v
+
+
+_simple_ttm("revenue_ttm", "revenue", "Ingresos de los últimos cuatro trimestres.")
+_simple_ttm("net_income_ttm", "net_income", "Beneficio neto de los últimos cuatro trimestres.")
+_simple_ttm("depreciation_and_amortization_ttm", "depreciation_and_amortization",
+            "Amortización y depreciación TTM (total; si no hay total, suma de sus dos partes; una parte sola se marca 'partial').")
+_simple_ttm("operating_cash_flow_ttm", "operating_cash_flow", "Flujo de caja operativo TTM.")
+_simple_ttm("capex_ttm", "capex", "Inversión en inmovilizado (capex) TTM, en positivo.", positive=True)
+_simple_ttm("investing_cash_flow_ttm", "investing_cash_flow", "Flujo de caja de inversión TTM (con signo).")
+_simple_ttm("financing_cash_flow_ttm", "financing_cash_flow", "Flujo de caja de financiación TTM (con signo).")
+_simple_ttm("share_repurchases_ttm", "share_repurchases", "Recompras de acciones pagadas TTM, en positivo.", positive=True)
+_simple_ttm("dividends_paid_ttm", "dividends_paid", "Dividendos pagados TTM, en positivo.", positive=True)
+_simple_ttm("share_issuance_proceeds_ttm", "share_issuance_proceeds", "Cobros por emisión de acciones TTM.")
+_simple_ttm("stock_based_compensation_ttm", "stock_based_compensation", "Remuneración en acciones TTM.")
+_simple_ttm("research_and_development_ttm", "research_and_development", "Gasto en I+D TTM.")
+_simple_ttm("income_tax_expense_ttm", "income_tax_expense", "Impuesto sobre beneficios TTM.")
+_simple_ttm("pretax_income_ttm", "pretax_income", "Beneficio antes de impuestos TTM.")
+_simple_ttm("provision_for_credit_losses_ttm", "provision_for_credit_losses", "Bancos: provisiones por insolvencias TTM.")
+_simple_ttm("noninterest_expense_ttm", "noninterest_expense", "Bancos: gastos no financieros TTM.")
+_simple_ttm("noninterest_income_ttm", "noninterest_income", "Bancos: ingresos no financieros TTM.")
+_simple_ttm("interest_income_ttm", "interest_and_dividend_income", "Bancos: ingresos por intereses y dividendos TTM.")
+_simple_ttm("incurred_claims_ttm", "incurred_claims", "Aseguradoras: siniestralidad TTM.")
+_simple_ttm("premiums_earned_ttm", "premiums_earned", "Aseguradoras: primas imputadas TTM.")
+
+
+def gross_profit_ttm_value(c: Company, years_back: int = 0) -> Value:
+    """GrossProfit reported; else revenue minus cost of revenue of the same quarters (D1a)."""
+    gp = c.ttm("gross_profit", years_back=years_back)
+    if gp.ok:
+        return gp
+    rev = c.ttm("revenue", years_back=years_back)
+    cor = c.ttm("cost_of_revenue", years_back=years_back)
+    if rev.ok and cor.ok and rev.as_of == cor.as_of:
+        return Value(rev.value - abs(cor.value), OK, rev.as_of, "derived: revenue - cost of revenue")
+    return gp if gp.status != NOT_REPORTED else first_missing(rev, cor)
+
+
+@metric("gross_profit_ttm", window="TTM", unit="USD",
+        definition="Beneficio bruto TTM; si no se declara, ingresos menos coste de ventas (D1a).")
+def _gross_profit_ttm(c: Company) -> Value:
+    return gross_profit_ttm_value(c)
+
+
+OPINC_INPUTS = ("revenue", "cost_of_revenue", "costs_and_expenses", "operating_expenses", "research_and_development",
+                "selling_general_and_administrative", "impairment_charges", "pretax_income", "nonoperating_income",
+                "interest_expense")
+
+
+def derive_operating_income(v: Dict[str, Optional[float]]) -> Optional[float]:
+    """Operating income when the line is not reported (D1b), from the lines of the income statement:
+    revenue - costs and expenses; or revenue - cost of revenue - operating expenses; or revenue - cost of
+    revenue - R&D - SG&A - impairments. Only used if it reconciles with pretax income: operating income
+    + non-operating items (- interest expense when it is a separate line) = pretax income."""
+    rev, pretax = v.get("revenue"), v.get("pretax_income")
+    if rev is None or pretax is None:
+        return None
+    cor = abs(v["cost_of_revenue"]) if v.get("cost_of_revenue") is not None else None
+    candidates = []
+    if v.get("costs_and_expenses") is not None:
+        candidates.append(rev - v["costs_and_expenses"])
+    if cor is not None and v.get("operating_expenses") is not None:
+        candidates.append(rev - cor - v["operating_expenses"])
+    if cor is not None and (v.get("research_and_development") is not None or v.get("selling_general_and_administrative") is not None):
+        candidates.append(rev - cor - (v.get("research_and_development") or 0.0)
+                          - (v.get("selling_general_and_administrative") or 0.0) - (v.get("impairment_charges") or 0.0))
+    tol = param("derived_operating_income_tolerance") * max(abs(rev), 1.0)
+    non_op = v.get("nonoperating_income") or 0.0
+    interest = abs(v.get("interest_expense") or 0.0)
+    for derived in candidates:
+        if abs(derived + non_op - pretax) <= tol or abs(derived + non_op - interest - pretax) <= tol:
+            return derived
+    return None
+
+
+def operating_income_ttm_value(c: Company, years_back: int = 0, quarters_back: int = 0) -> Value:
+    op = c.ttm("operating_income", years_back=years_back, quarters_back=quarters_back)
+    if op.ok or op.status not in (NOT_REPORTED, STALE):
+        return op
+    vals = {k: c.ttm(k, years_back=years_back, quarters_back=quarters_back) for k in OPINC_INPUTS}
+    as_of = vals["revenue"].as_of
+    derived = derive_operating_income({k: (v.value if (v.ok and v.as_of == as_of) else None) for k, v in vals.items()})
+    if derived is None:
+        return op if op.status != NOT_REPORTED else missing(NOT_REPORTED, "operating income not reported nor derivable")
+    return Value(derived, OK, as_of, "derived: revenue - costs and expenses (reconciled with pretax income)")
+
+
+@metric("operating_income_ttm", window="TTM", unit="USD",
+        definition="Beneficio operativo TTM; si la línea no existe, ingresos menos costes y gastos, solo si cuadra con el beneficio antes de impuestos (D1b).")
+def _operating_income_ttm(c: Company) -> Value:
+    return operating_income_ttm_value(c)
+
+
+@metric("interest_expense_ttm", window="TTM", unit="USD",
+        definition="Gasto por intereses TTM; si no se publica, intereses pagados del flujo de caja (D1d).")
+def _interest_expense_ttm(c: Company) -> Value:
+    v = c.ttm("interest_expense")
+    if v.ok:
+        return _abs(v)
+    paid = c.ttm("interest_paid")
+    if paid.ok:
+        return Value(abs(paid.value), OK, paid.as_of, "fallback: interest paid (" + paid.note + ")")
+    return v
+
+
+@metric("ebitda_ttm", window="TTM", unit="USD",
+        definition="Beneficio operativo TTM + amortización TTM (sin amortización, el beneficio operativo).")
+def _ebitda_ttm(c: Company) -> Value:
+    op = c.get("operating_income_ttm")
+    da = c.get("depreciation_and_amortization_ttm")
+    if not op.ok:
+        return op
+    return Value(op.value + da.value, OK, op.as_of, da.note) if da.ok else op
+
+
+def fcf_ttm_value(c: Company, years_back: int = 0) -> Value:
+    cfo = c.ttm("operating_cash_flow", years_back=years_back)
+    capex = c.ttm("capex", years_back=years_back)
+    if not (cfo.ok and capex.ok):
+        return first_missing(cfo, capex)
+    return Value(cfo.value - abs(capex.value), OK, cfo.as_of)
+
+
+@metric("fcf_ttm", window="TTM", unit="USD", definition="Flujo de caja libre TTM: flujo operativo − capex.")
+def _fcf_ttm(c: Company) -> Value:
+    return fcf_ttm_value(c)
+
+
+# ---------------------------------------------------------------------------
+# Growth and per share
+# ---------------------------------------------------------------------------
+
+@metric("revenue_ttm_prior", window="1Y", unit="USD", definition="Ingresos TTM de hace un año.")
+def _revenue_ttm_prior(c: Company) -> Value:
+    return c.ttm("revenue", years_back=1)
+
+
+@metric("revenue_growth_ttm_yoy", window="1Y", unit="RATIO", definition="Crecimiento de los ingresos TTM frente a los de hace un año.")
+def _revenue_growth(c: Company) -> Value:
+    return _growth(c.get("revenue_ttm"), c.get("revenue_ttm_prior"))
+
+
+@metric("revenue_growth_ttm_yoy_previous_quarter_window", window="1Y", unit="RATIO",
+        definition="Crecimiento de los ingresos TTM terminados un trimestre antes, frente al año anterior.")
+def _revenue_growth_prev_window(c: Company) -> Value:
+    return _growth(c.ttm("revenue", quarters_back=1), c.ttm("revenue", quarters_back=5))
+
+
+@metric("revenue_growth_acceleration", window="1Y", unit="RATIO",
+        definition="Crecimiento TTM actual menos el crecimiento TTM de hace un año (aceleración).")
+def _revenue_acceleration(c: Company) -> Value:
+    now = c.get("revenue_growth_ttm_yoy")
+    before = _growth(c.ttm("revenue", years_back=1), c.ttm("revenue", years_back=2))
+    return _sub(now, before) if (now.ok and before.ok) else first_missing(now, before)
+
+
+@metric("revenue_cagr_3y", window="3Y", unit="RATIO", definition="Crecimiento anual compuesto de los ingresos TTM en 3 años.")
+def _revenue_cagr_3y(c: Company) -> Value:
+    return _cagr(c.get("revenue_ttm"), c.ttm("revenue", years_back=3), 3)
+
+
+@metric("gross_profit_cagr_3y", window="3Y", unit="RATIO", definition="Crecimiento anual compuesto del beneficio bruto TTM en 3 años.")
+def _gross_profit_cagr_3y(c: Company) -> Value:
+    return _cagr(c.get("gross_profit_ttm"), gross_profit_ttm_value(c, years_back=3), 3)
+
+
+@metric("diluted_shares_ttm", window="TTM", unit="SHARES", definition="Acciones diluidas medias de los últimos cuatro trimestres (ajustadas por desdoblamientos).")
+def _diluted_shares_ttm(c: Company) -> Value:
+    return _shares_ttm(c)
+
+
+@metric("diluted_shares_ttm_prior", window="1Y", unit="SHARES", definition="Acciones diluidas medias TTM de hace un año.")
+def _diluted_shares_prior(c: Company) -> Value:
+    return _shares_ttm(c, years_back=1)
+
+
+@metric("diluted_shares_growth_yoy", window="1Y", unit="RATIO", definition="Variación de las acciones diluidas medias TTM en un año.")
+def _dilution(c: Company) -> Value:
+    return _growth(c.get("diluted_shares_ttm"), c.get("diluted_shares_ttm_prior"))
+
+
+def _per_share_cagr_3y(c: Company, now: Value, then: Value) -> Value:
+    s_now, s_then = c.get("diluted_shares_ttm"), _shares_ttm(c, years_back=3)
+    if not (s_now.ok and s_then.ok):
+        return first_missing(s_now, s_then)
+    ratio = s_now.value / s_then.value if s_then.value else 0
+    if ratio >= 2.0 or ratio <= 0.5:
+        return missing(NOT_COMPUTABLE, "share series discontinuity (x2 or /2 in 3 years)")
+    if not (now.ok and then.ok):
+        return first_missing(now, then)
+    return _cagr(Value(now.value / s_now.value, OK, now.as_of), Value(then.value / s_then.value, OK), 3)
+
+
+@metric("revenue_per_share_cagr_3y", window="3Y", unit="RATIO", definition="Crecimiento anual compuesto de los ingresos por acción diluida en 3 años.")
+def _rps_cagr(c: Company) -> Value:
+    return _per_share_cagr_3y(c, c.get("revenue_ttm"), c.ttm("revenue", years_back=3))
+
+
+@metric("fcf_share_cagr_3y", window="3Y", unit="RATIO", definition="Crecimiento anual compuesto del flujo de caja libre por acción en 3 años.")
+def _fcfps_cagr(c: Company) -> Value:
+    return _per_share_cagr_3y(c, c.get("fcf_ttm"), fcf_ttm_value(c, years_back=3))
+
+
+@metric("is_turnaround", window="3Y", unit="BOOL", definition="Flujo de caja libre por acción negativo hace 3 años y positivo hoy.")
+def _turnaround(c: Company) -> Value:
+    now, then = c.get("fcf_ttm"), fcf_ttm_value(c, years_back=3)
+    if not (now.ok and then.ok):
+        return first_missing(now, then)
+    return Value(then.value <= 0 < now.value, OK, now.as_of)
+
+
+@metric("rnd_growth_ttm_yoy", window="1Y", unit="RATIO", definition="Crecimiento del gasto en I+D TTM en un año.")
+def _rnd_growth(c: Company) -> Value:
+    return _growth(c.get("research_and_development_ttm"), c.ttm("research_and_development", years_back=1))
+
+
+# ---------------------------------------------------------------------------
+# Margins and intensities
+# ---------------------------------------------------------------------------
+
+@metric("gross_margin_ttm", window="TTM", unit="RATIO", definition="Beneficio bruto TTM / ingresos TTM.")
+def _gm(c: Company) -> Value:
+    return _ratio(c.get("gross_profit_ttm"), c.get("revenue_ttm"))
+
+
+@metric("operating_margin_ttm", window="TTM", unit="RATIO", definition="Beneficio operativo TTM / ingresos TTM.")
+def _om(c: Company) -> Value:
+    return _ratio(c.get("operating_income_ttm"), c.get("revenue_ttm"))
+
+
+@metric("operating_margin_change_yoy", window="1Y", unit="RATIO", definition="Margen operativo TTM menos el de hace un año.")
+def _om_change(c: Company) -> Value:
+    before = _ratio(operating_income_ttm_value(c, years_back=1), c.ttm("revenue", years_back=1))
+    return _sub(c.get("operating_margin_ttm"), before)
+
+
+@metric("fcf_margin", window="TTM", unit="RATIO", definition="Flujo de caja libre TTM / ingresos TTM.")
+def _fcf_margin(c: Company) -> Value:
+    return _ratio(c.get("fcf_ttm"), c.get("revenue_ttm"))
+
+
+@metric("sbc_to_revenue_ttm", window="TTM", unit="RATIO", definition="Remuneración en acciones TTM / ingresos TTM.")
+def _sbc_rev(c: Company) -> Value:
+    return _ratio(c.get("stock_based_compensation_ttm"), c.get("revenue_ttm"))
+
+
+@metric("rnd_intensity_ttm", window="TTM", unit="RATIO", definition="Gasto en I+D TTM / ingresos TTM.")
+def _rnd_int(c: Company) -> Value:
+    return _ratio(c.get("research_and_development_ttm"), c.get("revenue_ttm"))
+
+
+@metric("capex_intensity_ttm", window="TTM", unit="RATIO", definition="Capex TTM / ingresos TTM.")
+def _capex_int(c: Company) -> Value:
+    return _ratio(c.get("capex_ttm"), c.get("revenue_ttm"))
+
+
+# ---------------------------------------------------------------------------
+# Balance sheet (latest date)
+# ---------------------------------------------------------------------------
+
+def _simple_balance(name: str, concept: str, definition: str):
+    @metric(name, window="LATEST", unit="USD", definition=definition)
+    def _fn(c: Company, concept=concept) -> Value:
+        return c.balance(concept)
+
+
+_simple_balance("cash_and_equivalents", "cash_and_equivalents", "Caja y equivalentes en el último balance.")
+_simple_balance("total_assets", "total_assets", "Activos totales en el último balance.")
+_simple_balance("total_current_assets", "total_current_assets", "Activo corriente en el último balance.")
+_simple_balance("total_current_liabilities", "total_current_liabilities", "Pasivo corriente en el último balance.")
+_simple_balance("stockholders_equity", "stockholders_equity", "Patrimonio neto en el último balance.")
+_simple_balance("goodwill", "goodwill", "Fondo de comercio en el último balance.")
+_simple_balance("intangible_assets", "intangible_assets", "Intangibles sin fondo de comercio en el último balance.")
+_simple_balance("loans_and_leases", "loans_and_leases", "Bancos: préstamos a clientes en el último balance.")
+
+
+@metric("short_term_investments", window="LATEST", unit="USD", definition="Inversiones financieras a corto plazo en el último balance.")
+def _sti(c: Company) -> Value:
+    v = c.balance("short_term_investments")
+    return v
+
+
+def _cash_and_sti(c: Company) -> Value:
+    cash, sti = c.get("cash_and_equivalents"), c.get("short_term_investments")
+    if cash.ok:
+        return Value(cash.value + (sti.value if sti.ok else 0.0), OK, cash.as_of)
+    combined = c.balance("cash_and_short_term_investments")
+    return combined if combined.ok else cash
+
+
+@metric("total_financial_debt", window="LATEST", unit="USD",
+        definition="Deuda financiera del último balance, sin dobles conteos, con convertibles, bonos, papel comercial y arrendamientos financieros (D1f). Sin deuda declarada en el último balance: 0.")
+def _debt(c: Company) -> Value:
+    date = c.balance_date()
+    if date is None or not c.facts.is_current(date):
+        return missing(STALE if date else NOT_REPORTED, "no current balance sheet", date)
+    d = c.debt(date)
+    if d.total is None:
+        history = any(c.facts.instants.get(k) for k in (
+            "debt_total", "debt_current", "short_term_borrowings", "long_term_debt_current",
+            "long_term_debt_noncurrent", "long_term_debt", "finance_lease_liability"))
+        note = "no debt in the latest balance sheet" + (" (debt reported in older ones)" if history else "")
+        return Value(0.0, OK, date, note + "; assumed 0")
+    return Value(d.total, OK, date, f"{d.method}: {', '.join(d.tags)}" + ("; " + "; ".join(d.warnings) if d.warnings else ""))
+
+
+@metric("finance_lease_liability", window="LATEST", unit="USD", definition="Arrendamientos financieros del último balance.")
+def _fl(c: Company) -> Value:
+    date = c.balance_date()
+    d = c.debt(date) if date and c.facts.is_current(date) else None
+    if d is None or d.finance_leases is None:
+        return missing(NOT_REPORTED, "finance_lease_liability")
+    return Value(d.finance_leases, OK, date)
+
+
+@metric("current_financial_debt", window="LATEST", unit="USD", definition="Deuda financiera corriente (sin arrendamientos) del último balance.")
+def _cur_debt(c: Company) -> Value:
+    date = c.balance_date()
+    d = c.debt(date) if date and c.facts.is_current(date) else None
+    if d is None or d.current is None:
+        return missing(NOT_REPORTED, "current debt")
+    return Value(d.current, OK, date)
+
+
+@metric("net_debt", window="LATEST", unit="USD", definition="Deuda financiera (con arrendamientos financieros) − caja − inversiones a corto plazo.")
+def _net_debt(c: Company) -> Value:
+    debt, liquid = c.get("total_financial_debt"), _cash_and_sti(c)
+    if not debt.ok:
+        return debt
+    return Value(debt.value - (liquid.value if liquid.ok else 0.0), OK, debt.as_of, debt.note)
+
+
+@metric("average_total_assets", window="1Y", unit="USD", definition="Media de los activos totales del último balance y el de hace un año.")
+def _avg_assets(c: Company) -> Value:
+    now, before = c.get("total_assets"), c.balance("total_assets", years_back=1)
+    if not (now.ok and before.ok):
+        return first_missing(now, before)
+    return Value((now.value + before.value) / 2.0, OK, now.as_of)
+
+
+def invested_capital_value(c: Company) -> Value:
+    """Activos − caja − (pasivo corriente − deuda financiera corriente): the filter's ROIC base."""
+    assets, cl = c.get("total_assets"), c.get("total_current_liabilities")
+    if not (assets.ok and cl.ok):
+        return first_missing(assets, cl)
+    cash = c.get("cash_and_equivalents")
+    cur_debt = c.get("current_financial_debt")
+    ic = assets.value - (cash.value if cash.ok else 0.0) - (cl.value - (cur_debt.value if cur_debt.ok else 0.0))
+    return Value(ic, OK, assets.as_of)
+
+
+@metric("invested_capital", window="LATEST", unit="USD",
+        definition="Capital invertido del filtro: activos − caja − (pasivo corriente − deuda financiera corriente).")
+def _ic(c: Company) -> Value:
+    return invested_capital_value(c)
+
+
+@metric("operating_working_capital", window="LATEST", unit="USD",
+        definition="Circulante operativo: (activo corriente − caja − inversiones a corto) − (pasivo corriente − deuda financiera corriente).")
+def _owc(c: Company) -> Value:
+    ca, cl = c.get("total_current_assets"), c.get("total_current_liabilities")
+    if not (ca.ok and cl.ok):
+        return first_missing(ca, cl)
+    liquid = _cash_and_sti(c)
+    cur_debt = c.get("current_financial_debt")
+    return Value((ca.value - (liquid.value if liquid.ok else 0.0)) - (cl.value - (cur_debt.value if cur_debt.ok else 0.0)), OK, ca.as_of)
+
+
+def _tbv(c: Company, years_back: int) -> Value:
+    eq = c.balance("stockholders_equity", years_back=years_back)
+    if not eq.ok:
+        return eq
+    if not eq.value:
+        return missing(NOT_COMPUTABLE, "zero equity")
+    gw = c.balance("goodwill", years_back=years_back)
+    ia = c.balance("intangible_assets", years_back=years_back)
+    return Value(eq.value - (gw.value if gw.ok else 0.0) - (ia.value if ia.ok else 0.0), OK, eq.as_of)
+
+
+@metric("tangible_book_value", window="LATEST", unit="USD", definition="Patrimonio neto − fondo de comercio − intangibles.")
+def _tbv_now(c: Company) -> Value:
+    return _tbv(c, 0)
+
+
+@metric("tbv_per_share_growth_yoy", window="1Y", unit="RATIO", definition="Crecimiento del valor contable tangible por acción diluida en un año.")
+def _tbv_growth(c: Company) -> Value:
+    t0, t1 = _tbv(c, 0), _tbv(c, 1)
+    s0, s1 = c.get("diluted_shares_ttm"), c.get("diluted_shares_ttm_prior")
+    if not (t0.ok and t1.ok and s0.ok and s1.ok):
+        return first_missing(t0, t1, s0, s1)
+    if t1.value <= 0 or not t0.value:
+        return missing(NOT_COMPUTABLE, "non-positive tangible book value a year ago")
+    return _growth(Value(t0.value / s0.value, OK, t0.as_of), Value(t1.value / s1.value, OK))
+
+
+# ---------------------------------------------------------------------------
+# Leverage, liquidity, returns
+# ---------------------------------------------------------------------------
+
+@metric("net_debt_to_ebitda", window="TTM", unit="RATIO", definition="Deuda neta / EBITDA TTM (0 si la deuda neta es negativa; no se calcula con EBITDA ≤ 0).")
+def _nd_ebitda(c: Company) -> Value:
+    nd, e = c.get("net_debt"), c.get("ebitda_ttm")
+    if not (nd.ok and e.ok):
+        return first_missing(nd, e)
+    if e.value <= 0:
+        return missing(NOT_APPLICABLE, "EBITDA <= 0")
+    return Value(0.0 if nd.value <= 0 else nd.value / e.value, OK, nd.as_of)
+
+
+def burn_quarters(c: Company) -> Dict[str, Any]:
+    """Free cash flow of the last four quarters where both operating cash flow and capex exist."""
+    cfo = {q.end: q for q in c.quarters("operating_cash_flow")[:4]}
+    capex = {q.end: q for q in c.quarters("capex")[:4]}
+    fcfs = [cfo[e].val - abs(capex[e].val) for e in cfo if e in capex]
+    return {"valid": len(fcfs), "burn": [abs(f) for f in fcfs if f < 0]}
+
+
+@metric("cash_runway_months", window="TTM", unit="MONTHS",
+        definition="Meses de caja (caja + inversiones a corto) al ritmo medio de los trimestres con flujo libre negativo; solo si la empresa quema caja.")
+def _runway(c: Company) -> Value:
+    bq = burn_quarters(c)
+    fcf = c.get("fcf_ttm")
+    if bq["valid"] < 3 or not fcf.ok:
+        return missing(NOT_COMPUTABLE, "fewer than 3 quarters with cash flow and capex")
+    if fcf.value >= 0:
+        return missing(NOT_APPLICABLE, "does not burn cash")
+    avg_burn = sum(bq["burn"]) / len(bq["burn"]) if bq["burn"] else abs(fcf.value) / 4.0
+    if avg_burn <= 0:
+        return missing(NOT_COMPUTABLE, "zero burn")
+    liquid = _cash_and_sti(c)
+    return Value((liquid.value if liquid.ok else 0.0) / avg_burn * 3.0, OK, fcf.as_of)
+
+
+def _tax_rate(tax: Value, pretax: Value, default: float) -> float:
+    if tax.ok and pretax.ok and pretax.value > 0:
+        return max(0.0, min(1.0, tax.value / pretax.value))
+    return default
+
+
+@metric("roic", window="TTM", unit="RATIO",
+        definition="ROIC del filtro: beneficio operativo TTM × (1 − tipo impositivo TTM) / capital invertido del filtro (último balance).")
+def _roic(c: Company) -> Value:
+    from src.screening.providers.macro_provider import screening_wacc
+    op = c.get("operating_income_ttm")
+    ic = c.get("invested_capital")
+    if not (op.ok and ic.ok):
+        return first_missing(op, ic)
+    if ic.value <= 0:
+        return missing(NOT_COMPUTABLE, "non-positive invested capital")
+    tax = c.ttm("income_tax_expense")
+    rate = _tax_rate(Value(tax.value if tax.ok else 0.0, OK), c.ttm("pretax_income"), screening_wacc()["default_tax_rate"])
+    return Value(op.value * (1.0 - rate) / ic.value, OK, ic.as_of)
+
+
+@metric("wacc", window="MARKET", unit="RATIO",
+        definition="Coste de capital del filtro (config/macro.json: screening_wacc) con la beta de mercado, la capitalización y la deuda.")
+def _wacc(c: Company) -> Value:
+    from src.screening.providers.macro_provider import screening_wacc
+    cfg = screening_wacc()
+    beta = c.market.get("beta")
+    mcap = c.value("market_cap")
+    if not (beta and beta > 0 and mcap and mcap > 0):
+        return Value(cfg["default_wacc"], OK, None, "default WACC")
+    tax = c.ttm("income_tax_expense")
+    rate = _tax_rate(Value(tax.value if tax.ok else 0.0, OK), c.ttm("pretax_income"), cfg["default_tax_rate"])
+    coe = cfg["risk_free_rate"] + beta * cfg["equity_risk_premium"]
+    debt = c.value("total_financial_debt") or 0.0
+    interest = c.value("interest_expense_ttm") or 0.0
+    cod = cfg["default_cost_of_debt"]
+    if debt > 0 and interest > 0:
+        lo, hi = cfg["cost_of_debt_bounds"]
+        cod = max(lo, min(hi, interest / debt))
+    return Value(mcap / (mcap + debt) * coe + debt / (mcap + debt) * cod * (1.0 - rate), OK, None)
+
+
+@metric("roic_wacc_spread", window="TTM", unit="RATIO", definition="ROIC del filtro − WACC.")
+def _spread(c: Company) -> Value:
+    return _sub(c.get("roic"), c.get("wacc"))
+
+
+def annual_roic_observations(c: Company, years: int = 3) -> List[tuple]:
+    """(fiscal year end, ROIC) of the latest fiscal years: operating income × (1 − tax rate) /
+    (assets − cash − (current liabilities − current financial debt))."""
+    from src.screening.providers.macro_provider import screening_wacc
+    default_rate = screening_wacc()["default_tax_rate"]
+    obs = []
+    for _, _, end in c.fiscal_years(years):
+        op = c.annual("operating_income", end)
+        assets = c.annual("total_assets", end)
+        if op is None or assets is None:
+            continue
+        tax = c.annual("income_tax_expense", end)
+        pre = c.annual("pretax_income", end)
+        pre_val = pre.val if pre else op.val
+        rate = max(0.0, min(1.0, (tax.val if tax else 0.0) / pre_val)) if pre_val and pre_val > 0 else default_rate
+        cash = c.annual("cash_and_equivalents", end)
+        cl = c.annual("total_current_liabilities", end)
+        cur_debt = c.annual_debt(end).current
+        ic = assets.val - (cash.val if cash else 0.0) - ((cl.val if cl else 0.0) - (cur_debt or 0.0))
+        if ic > 0:
+            obs.append((end, op.val * (1.0 - rate) / ic))
+    return obs
+
+
+@metric("roic_historical_stability", window="3Y", unit="BOOL",
+        definition="ROIC anual ≥ el mínimo de config/macro.json (roic_stability_min) en los últimos 3 ejercicios (al menos 2 medibles).")
+def _roic_stab(c: Company) -> Value:
+    from src.screening.providers.macro_provider import screening_wacc
+    obs = annual_roic_observations(c)
+    if len(obs) < 2:
+        return missing(NOT_COMPUTABLE, "fewer than 2 measurable fiscal years")
+    return Value(all(r >= screening_wacc()["roic_stability_min"] for _, r in obs), OK, obs[0][0])
+
+
+# ---------------------------------------------------------------------------
+# Market (price, capitalization, enterprise value)
+# ---------------------------------------------------------------------------
+
+def capitalization(c: Company) -> Dict[str, Any]:
+    """Market capitalization: point-in-time shares × price (all common classes); if it cannot be
+    resolved, diluted weighted average shares of the latest quarter × price (D1c), only if that quarter
+    ended at most `fallback_market_cap_max_age_days` before the cutoff and its shares are within
+    `fallback_market_cap_max_deviation` of the latest fiscal year's."""
+    if "_cap" in c.market:
+        return c.market["_cap"]
+    from src.screening.multiclass_capitalization import resolve_issuer_capitalization
+
+    def as_dicts(facts, concept):
+        return [{"val": f.raw if f.raw is not None else f.val, "shares_adjusted": f.val, "end": f.end,
+                 "filed": f.filed, "source_tag": f.tag, "concept": concept} for f in facts]
+
+    pit = as_dicts(c.facts.instants.get("shares_outstanding_point_in_time", {}).values(), "shares_outstanding_point_in_time")
+    basic = as_dicts(c.quarters("shares_basic_weighted_avg")[:1], "shares_basic_weighted_avg")
+    diluted = as_dicts(c.quarters("shares_diluted_weighted_avg")[:1], "shares_diluted_weighted_avg")
+    price = c.market.get("price") or 0.0
+    res = resolve_issuer_capitalization(
+        canonical_issuer_key=c.facts.cik, canonical_security_key=c.ticker,
+        classes_included=c.market.get("classes_included") or [c.ticker],
+        class_shares=c.market.get("class_shares"), class_prices=c.market.get("class_prices"),
+        unlisted_convertible_classes=c.market.get("unlisted_convertible_classes"),
+        point_in_time_share_facts=pit, basic_weighted_avg_share_facts=basic,
+        diluted_weighted_avg_share_facts=diluted, primary_price=price,
+        primary_price_effective_at=c.market.get("price_effective_at", ""),
+        primary_price_source=c.market.get("price_source", "MARKET_DATA"), data_cutoff=c.cutoff,
+    )
+    res["fallback_note"] = ""
+    if not (res["issuer_market_cap"] and res["issuer_market_cap"] > 0) and price > 0:
+        q = (c.quarters("shares_diluted_weighted_avg") or [None])[0]
+        fys = c.fiscal_years(1)
+        annual = c.annual("shares_diluted_weighted_avg", fys[0][2]) if fys else None
+        age = days_between(q.end, c.cutoff) if (q and c.cutoff) else None
+        if q is None:
+            res["fallback_note"] = "fallback not possible: no diluted shares"
+        elif age is None or age > param("fallback_market_cap_max_age_days"):
+            res["fallback_note"] = f"fallback not possible: diluted shares of {q.end} too old"
+        elif annual is None or annual.val <= 0 or abs(q.val / annual.val - 1.0) > param("fallback_market_cap_max_deviation"):
+            res["fallback_note"] = f"fallback rejected: quarterly diluted shares {q.val:,.0f} vs annual {annual.val if annual else None}"
+        elif not _eps_consistent(c, q):
+            res["fallback_note"] = f"fallback rejected: net income / diluted shares of {q.end} does not match the reported diluted EPS"
+        else:
+            res["issuer_market_cap"] = q.val * price
+            res["issuer_total_shares"] = q.val
+            res["market_cap_reconciliation_status"] = "FALLBACK_DILUTED_WEIGHTED_AVERAGE"
+            res["calculation_source"] = "DILUTED_WEIGHTED_AVERAGE_SHARES_TIMES_PRICE"
+            res["fallback_note"] = f"D1c: diluted weighted average shares of {q.end} × price"
+    c.market["_cap"] = res
+    return res
+
+
+def _eps_consistent(c: Company, shares) -> bool:
+    """Net income of the quarter / its diluted shares must match the reported diluted EPS (when both exist):
+    catches share counts tagged with the wrong scale."""
+    ni = next((q for q in c.quarters("net_income") if q.end == shares.end), None)
+    eps = next((q for q in c.quarters("eps_diluted") if q.end == shares.end), None)
+    if ni is None or eps is None or not shares.val:
+        return True
+    implied = ni.val / shares.val
+    return abs(implied - eps.val) <= max(param("fallback_market_cap_max_deviation") * abs(eps.val), 0.02)
+
+
+@metric("price", window="MARKET", unit="USD_PER_SHARE", definition="Precio de cierre de la fecha de corte (Yahoo).")
+def _price(c: Company) -> Value:
+    p = c.market.get("price")
+    return Value(float(p), OK, c.market.get("price_effective_at")) if p else missing(NOT_REPORTED, "no price")
+
+
+@metric("market_cap", window="MARKET", unit="USD",
+        definition="Capitalización: acciones vigentes × precio (todas las clases); respaldo con acciones diluidas medias del último trimestre, con control y aviso (D1c).")
+def _mcap(c: Company) -> Value:
+    res = capitalization(c)
+    mc = res["issuer_market_cap"]
+    if mc and mc > 0:
+        return Value(float(mc), OK, c.market.get("price_effective_at"),
+                     res["fallback_note"] or res["calculation_source"])
+    return missing(NOT_COMPUTABLE, f"{res['market_cap_reconciliation_status']}; {res['fallback_note']}".strip("; "))
+
+
+@metric("enterprise_value", window="MARKET", unit="USD", definition="Valor de empresa: capitalización + deuda neta.")
+def _ev(c: Company) -> Value:
+    mc, nd = c.get("market_cap"), c.get("net_debt")
+    if not (mc.ok and nd.ok):
+        return first_missing(mc, nd)
+    return Value(mc.value + nd.value, OK, mc.as_of)
+
+
+@metric("adv_20d", window="MARKET", unit="USD", definition="Volumen medio negociado en dólares de las últimas 20 sesiones.")
+def _adv(c: Company) -> Value:
+    v = c.market.get("adv20d")
+    return Value(float(v), OK) if v is not None else missing(NOT_REPORTED, "no volume")
+
+
+# ---------------------------------------------------------------------------
+# Sector metrics
+# ---------------------------------------------------------------------------
+
+@metric("efficiency_ratio_ttm", window="TTM", unit="RATIO", definition="Bancos: gastos no financieros / (ingresos no financieros + ingresos por intereses).")
+def _eff(c: Company) -> Value:
+    exp, inc, intr = c.get("noninterest_expense_ttm"), c.get("noninterest_income_ttm"), c.get("interest_income_ttm")
+    if not (exp.ok and inc.ok and intr.ok):
+        return first_missing(exp, inc, intr)
+    return _ratio(exp, Value(inc.value + intr.value, OK))
+
+
+@metric("provision_to_loans", window="TTM", unit="RATIO", definition="Bancos: provisiones TTM / préstamos.")
+def _prov(c: Company) -> Value:
+    return _ratio(c.get("provision_for_credit_losses_ttm"), c.get("loans_and_leases"))
+
+
+@metric("combined_ratio_ttm", window="TTM", unit="RATIO",
+        definition="Aseguradoras: (siniestralidad + gastos no financieros) / primas (definición actual; se revisa en el rediseño).")
+def _combined(c: Company) -> Value:
+    cl, exp, prem = c.get("incurred_claims_ttm"), c.get("noninterest_expense_ttm"), c.get("premiums_earned_ttm")
+    if not (cl.ok and exp.ok and prem.ok):
+        return first_missing(cl, exp, prem)
+    return _ratio(Value(cl.value + exp.value, OK), prem)
+
+
+@metric("financing_cash_per_new_share", window="TTM", unit="USD_PER_SHARE",
+        definition="Biotech: flujo de financiación TTM / acciones diluidas nuevas en un año (solo si ambos son positivos).")
+def _fin_per_share(c: Company) -> Value:
+    fin, s0, s1 = c.get("financing_cash_flow_ttm"), c.get("diluted_shares_ttm"), c.get("diluted_shares_ttm_prior")
+    if not (fin.ok and s0.ok and s1.ok):
+        return first_missing(fin, s0, s1)
+    new = s0.value - s1.value
+    if fin.value <= 0 or new <= 0:
+        return missing(NOT_APPLICABLE, "no positive financing or no new shares")
+    return Value(fin.value / new, OK, fin.as_of)
+
+
+def _multiyear_avg(c: Company, concept: str, years: int) -> Value:
+    qs = c.quarters(concept)
+    if len(qs) < 12:
+        return missing(NOT_COMPUTABLE, f"{concept}: fewer than 12 quarters")
+    if not c.facts.is_current(qs[0].end):
+        return missing(STALE, f"{concept}: last quarter {qs[0].end}", qs[0].end)
+    use = qs[:years * 4]
+    return Value(sum(q.val for q in use) / (len(use) / 4.0), OK, qs[0].end)
+
+
+def _norm_years() -> int:
+    from src.screening.strategy_loader import sector_profiles
+    return sector_profiles()["CYCLICAL"]["normalization_years"]
+
+
+@metric("normalized_revenue", window="5Y", unit="USD", definition="Cíclicas: ingresos medios anuales de los últimos N años (config/sectors.json).")
+def _norm_rev(c: Company) -> Value:
+    return _multiyear_avg(c, "revenue", _norm_years())
+
+
+@metric("normalized_ebitda", window="5Y", unit="USD", definition="Cíclicas: beneficio operativo + amortización medios anuales de los últimos N años.")
+def _norm_ebitda(c: Company) -> Value:
+    op, da = _multiyear_avg(c, "operating_income", _norm_years()), _multiyear_avg(c, "depreciation_and_amortization", _norm_years())
+    if not (op.ok and da.ok):
+        return first_missing(op, da)
+    return Value(op.value + da.value, OK, op.as_of)
+
+
+@metric("normalized_fcf", window="5Y", unit="USD", definition="Cíclicas: flujo operativo − capex medios anuales de los últimos N años.")
+def _norm_fcf(c: Company) -> Value:
+    cfo, cpx = _multiyear_avg(c, "operating_cash_flow", _norm_years()), _multiyear_avg(c, "capex", _norm_years())
+    if not (cfo.ok and cpx.ok):
+        return first_missing(cfo, cpx)
+    return Value(cfo.value - cpx.value, OK, cfo.as_of)
+
+
+# ---------------------------------------------------------------------------
+# Annual: latest fiscal year, F-score type signals, series
+# ---------------------------------------------------------------------------
+
+def annual_value(c: Company, concept: str, end: str) -> Optional[float]:
+    """Annual value with the data that are derived when not reported (D1a, D1b, D1d)."""
+    f = c.annual(concept, end)
+    if f is not None:
+        return abs(f.val) if concept in ("capex", "share_repurchases", "dividends_paid") else f.val
+    if concept == "gross_profit":
+        rev, cor = c.annual("revenue", end), c.annual("cost_of_revenue", end)
+        return rev.val - abs(cor.val) if (rev and cor) else None
+    if concept == "operating_income":
+        return derive_operating_income({k: (c.annual(k, end).val if c.annual(k, end) else None) for k in OPINC_INPUTS})
+    if concept == "interest_expense":
+        paid = c.annual("interest_paid", end)
+        return abs(paid.val) if paid else None
+    return None
+
+
+def _latest_fy(name: str, concept: str, definition: str):
+    @metric(name, window="LATEST_FY", unit="USD", definition=definition)
+    def _fn(c: Company, concept=concept) -> Value:
+        fys = c.fiscal_years(1)
+        if not fys:
+            return missing(NOT_REPORTED, "no annual report")
+        end = fys[0][2]
+        v = annual_value(c, concept, end)
+        if v is None:
+            older = [e for e in c.facts.annual.get(concept, {}) if e < end]
+            return missing(STALE if older else NOT_REPORTED, concept, max(older) if older else None)
+        f = c.annual(concept, end)
+        return Value(v, OK, end, (f.tag + ("" if f.how == "reported" else f" ({f.how})")) if f else "derived")
+
+
+_latest_fy("revenue_latest_annual", "revenue", "Ingresos del último ejercicio.")
+_latest_fy("operating_income_latest_annual", "operating_income", "Beneficio operativo del último ejercicio (calculado si no se declara, D1b).")
+_latest_fy("gross_profit_latest_annual", "gross_profit", "Beneficio bruto del último ejercicio (calculado si no se declara, D1a).")
+
+
+def _fy_pair(c: Company):
+    fys = c.fiscal_years(3)
+    return fys if len(fys) >= 2 else None
+
+
+def _fscore(name: str, definition: str, unit: str = "RATIO"):
+    def register(fn):
+        @metric(name, window="LATEST_FY", unit=unit, definition=definition)
+        def _wrapped(c: Company) -> Value:
+            fys = _fy_pair(c)
+            if not fys:
+                return missing(NOT_COMPUTABLE, "fewer than 2 fiscal years")
+            try:
+                v = fn(c, fys)
+            except (TypeError, ZeroDivisionError):
+                v = None
+            return Value(v, OK, fys[0][2]) if v is not None else missing(NOT_COMPUTABLE, "inputs missing for the two fiscal years")
+        return fn
+    return register
+
+
+def _a(c, concept, i, fys):
+    return annual_value(c, concept, fys[i][2]) if i < len(fys) else None
+
+
+def _roa(c, i, fys):
+    ni, assets = _a(c, "net_income", i, fys), _a(c, "total_assets", i + 1, fys)
+    return ni / assets if (ni is not None and assets) else None
+
+
+@_fscore("roa", "Rentabilidad sobre activos: beneficio neto del último ejercicio / activos al inicio del ejercicio.")
+def _f_roa(c, fys):
+    return _roa(c, 0, fys)
+
+
+@_fscore("roa_change", "Variación de la rentabilidad sobre activos frente al ejercicio anterior.")
+def _f_droa(c, fys):
+    return _roa(c, 0, fys) - _roa(c, 1, fys)
+
+
+@_fscore("cfo_to_assets", "Flujo operativo del último ejercicio / activos al inicio del ejercicio.")
+def _f_cfo(c, fys):
+    return _a(c, "operating_cash_flow", 0, fys) / _a(c, "total_assets", 1, fys)
+
+
+@_fscore("accruals_to_assets", "Devengos: (beneficio neto − flujo operativo) / activos al inicio del ejercicio.")
+def _f_accr(c, fys):
+    return (_a(c, "net_income", 0, fys) - _a(c, "operating_cash_flow", 0, fys)) / _a(c, "total_assets", 1, fys)
+
+
+def _lev(c, i, fys):
+    d = c.annual_debt(fys[i][2])
+    assets = _a(c, "total_assets", i, fys)
+    return (d.noncurrent or 0.0) / assets if assets else None
+
+
+@_fscore("leverage_change", "Variación de la deuda financiera no corriente / activos frente al ejercicio anterior.")
+def _f_lev(c, fys):
+    return _lev(c, 0, fys) - _lev(c, 1, fys)
+
+
+def _cr(c, i, fys):
+    return _a(c, "total_current_assets", i, fys) / _a(c, "total_current_liabilities", i, fys)
+
+
+@_fscore("current_ratio_change", "Variación del ratio corriente (activo / pasivo corriente) frente al ejercicio anterior.")
+def _f_cr(c, fys):
+    return _cr(c, 0, fys) - _cr(c, 1, fys)
+
+
+def _gm_a(c, i, fys):
+    return _a(c, "gross_profit", i, fys) / _a(c, "revenue", i, fys)
+
+
+@_fscore("gross_margin_change", "Variación del margen bruto anual frente al ejercicio anterior.")
+def _f_gm(c, fys):
+    return _gm_a(c, 0, fys) - _gm_a(c, 1, fys)
+
+
+def _turn(c, i, fys):
+    return _a(c, "revenue", i, fys) / _a(c, "total_assets", i + 1, fys)
+
+
+@_fscore("asset_turnover_change", "Variación de la rotación (ingresos / activos al inicio) frente al ejercicio anterior.")
+def _f_turn(c, fys):
+    return _turn(c, 0, fys) - _turn(c, 1, fys)
+
+
+@_fscore("shares_issued", "Las acciones diluidas medias del último ejercicio superan las del anterior.", unit="BOOL")
+def _f_issue(c, fys):
+    s0, s1 = _a(c, "shares_diluted_weighted_avg", 0, fys), _a(c, "shares_diluted_weighted_avg", 1, fys)
+    return (s0 > s1) if (s0 is not None and s1 is not None) else None
+
+
+SERIES_CONCEPTS = {
+    "revenue": "Ingresos", "cost_of_revenue": "Coste de ventas", "gross_profit": "Beneficio bruto (calculado si no se declara)",
+    "operating_income": "Beneficio operativo (calculado si no se declara)", "net_income": "Beneficio neto",
+    "pretax_income": "Beneficio antes de impuestos", "income_tax_expense": "Impuesto sobre beneficios",
+    "interest_expense": "Gasto por intereses (intereses pagados si no se publica)", "interest_paid": "Intereses pagados",
+    "depreciation_and_amortization": "Amortización y depreciación", "stock_based_compensation": "Remuneración en acciones",
+    "research_and_development": "Gasto en I+D", "operating_cash_flow": "Flujo operativo", "capex": "Capex (positivo)",
+    "investing_cash_flow": "Flujo de inversión", "financing_cash_flow": "Flujo de financiación",
+    "share_repurchases": "Recompras (positivo)", "dividends_paid": "Dividendos pagados (positivo)",
+    "share_issuance_proceeds": "Emisión de acciones", "shares_diluted_weighted_avg": "Acciones diluidas medias",
+    "cash_and_equivalents": "Caja", "short_term_investments": "Inversiones a corto plazo", "total_assets": "Activos totales",
+    "total_current_assets": "Activo corriente", "total_current_liabilities": "Pasivo corriente",
+    "stockholders_equity": "Patrimonio neto", "goodwill": "Fondo de comercio", "intangible_assets": "Intangibles",
+}
+
+
+def annual_series(c: Company, concept: str, years: Optional[int] = None) -> List[tuple]:
+    years = years or param("annual_history_years")
+    return [(fy, end, annual_value(c, concept, end)) for fy, _, end in c.fiscal_years(years)]
+
+
+def _series_metric(concept: str, label: str):
+    @metric(f"{concept}_annual", window="ANNUAL_SERIES", unit="SERIES",
+            definition=f"{label}: serie de los últimos ejercicios (config: annual_history_years), del más reciente al más antiguo.")
+    def _fn(c: Company, concept=concept) -> Value:
+        s = annual_series(c, concept)
+        if not s:
+            return missing(NOT_REPORTED, "no annual report")
+        if s[0][2] is None:
+            return missing(STALE if any(v is not None for *_, v in s) else NOT_REPORTED, concept, s[0][1])
+        return Value(s, OK, s[0][1])
+
+
+for _concept, _label in SERIES_CONCEPTS.items():
+    _series_metric(_concept, _label)
+
+
+@metric("total_debt_annual", window="ANNUAL_SERIES", unit="SERIES",
+        definition="Deuda financiera (con arrendamientos financieros) al cierre de cada ejercicio.")
+def _debt_series(c: Company) -> Value:
+    s = [(fy, end, c.annual_debt(end).total) for fy, _, end in c.fiscal_years(param("annual_history_years"))]
+    if not s:
+        return missing(NOT_REPORTED, "no annual report")
+    return Value(s, OK, s[0][1])
+
+
+@metric("revenue_cagr_5y", window="5Y", unit="RATIO", definition="Crecimiento anual compuesto de los ingresos anuales en 5 ejercicios.")
+def _rev_cagr_5y(c: Company) -> Value:
+    s = annual_series(c, "revenue", 6)
+    if len(s) < 6 or s[0][2] is None or s[5][2] is None:
+        return missing(NOT_COMPUTABLE, "fewer than 6 fiscal years of revenue")
+    years = days_between(s[5][1], s[0][1]) / 365.25
+    return _cagr(Value(s[0][2], OK, s[0][1]), Value(s[5][2], OK), years)

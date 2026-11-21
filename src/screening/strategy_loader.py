@@ -95,7 +95,6 @@ def _parse_node(node_dict: Dict[str, Any], path: str = "$") -> Union[AtomicRule,
             threshold=threshold,
             period=node_dict.get("period", "TTM"),
             failure_reason_template=node_dict.get("failure_reason_template", f"{field} failed threshold"),
-            required_concepts=node_dict.get("required_concepts", []),
             warning_only=node_dict.get("warning_only", False)
         )
 
@@ -114,7 +113,6 @@ def _parse_rule_v1(d: Dict[str, Any], params: Dict[str, Any]) -> FilterRule:
         value=d.get("value"),
         failure_type=d.get("failure_type", "ECONOMIC"),
         failure_reason_template=d.get("failure_reason_template", "{field} failed"),
-        required_concepts=list(d.get("required_concepts", [])),
         custom_eval=evaluator,
     )
 

@@ -7,11 +7,10 @@ reused when all of these match:
 
 - the CRC-32 of the company's entry in companyfacts.zip (changes when the SEC updates it);
 - the latest filing date visible at the cutoff;
-- the concepts requested (set by the strategy) and the number of years;
-- the code signature (source files and pinned requirements), so any code change
-  recomputes everything.
+- the code signature (source files, pinned requirements and config/financial_data.json), so any
+  change of the code or of the tag list recomputes everything.
 
-One file per company and concept set: data/cache/sec_facts/<concept set>/<CIK>.pkl.
+One file per company: data/cache/sec_facts/financial_data_v<version>/<CIK>.pkl.
 """
 import hashlib
 import json
@@ -36,9 +35,10 @@ EXTRACTED_TAXONOMIES = ("dei", "us-gaap", "ifrs-full")
 
 @lru_cache(maxsize=1)
 def code_signature() -> str:
-    """sha256 of the Python sources and the pinned requirements (cache key)."""
+    """sha256 of the Python sources, the pinned requirements and the tag list (cache key)."""
     h = hashlib.sha256()
-    files = sorted((REPO_ROOT / "src").rglob("*.py")) + [REPO_ROOT / "requirements.txt"]
+    files = sorted((REPO_ROOT / "src").rglob("*.py")) + [REPO_ROOT / "requirements.txt",
+                                                        REPO_ROOT / "config" / "financial_data.json"]
     for f in files:
         h.update(str(f.relative_to(REPO_ROOT)).encode())
         h.update(f.read_bytes())
@@ -72,11 +72,9 @@ def visible_max(dates: Sequence[str], data_cutoff: Optional[str]) -> str:
 
 
 class FactsCache:
-    def __init__(self, concepts: Optional[Iterable[str]], requested_years: Optional[int],
-                 root: Optional[Path] = None) -> None:
-        spec = {"concepts": sorted(concepts) if concepts is not None else None, "years": requested_years}
-        spec_id = hashlib.sha256(json.dumps(spec).encode()).hexdigest()[:16]
-        self.dir = Path(root or settings.CACHE_DIR / "sec_facts") / spec_id
+    def __init__(self, spec: str, root: Optional[Path] = None) -> None:
+        """spec: what is extracted (the version of config/financial_data.json); one folder per spec."""
+        self.dir = Path(root or settings.CACHE_DIR / "sec_facts") / spec
         self.code = code_signature()
 
     def _path(self, entry_name: str) -> Path:

@@ -66,10 +66,7 @@
         "field": "market_cap",
         "operator": "GTE",
         "threshold": 3600000000,
-        "failure_reason_template": "Market Cap < $3.6B",
-        "required_concepts": [
-          "shares_outstanding_point_in_time"
-        ]
+        "failure_reason_template": "Market Cap < $3.6B"
       },
       {
         "group_id": "ml_growth_gate",
@@ -86,41 +83,28 @@
                 "field": "revenue_cagr_3y",
                 "operator": "GTE",
                 "threshold": 0.1,
-                "failure_reason_template": "Rev CAGR 3Y < 10%",
-                "required_concepts": [
-                  "revenue"
-                ]
+                "failure_reason_template": "Rev CAGR 3Y < 10%"
               },
               {
                 "rule_id": "ml_rev_growth_ttm_yoy",
                 "field": "revenue_growth_ttm_yoy",
                 "operator": "GTE",
                 "threshold": 0.05,
-                "failure_reason_template": "Rev Growth TTM YoY < 5%",
-                "required_concepts": [
-                  "revenue"
-                ]
+                "failure_reason_template": "Rev Growth TTM YoY < 5%"
               },
               {
                 "rule_id": "ml_rev_per_share_cagr_3y",
                 "field": "revenue_per_share_cagr_3y",
                 "operator": "GT",
                 "threshold": 0.0,
-                "failure_reason_template": "Rev/Share CAGR 3Y <= 0%",
-                "required_concepts": [
-                  "revenue",
-                  "shares_diluted_weighted_avg"
-                ]
+                "failure_reason_template": "Rev/Share CAGR 3Y <= 0%"
               },
               {
                 "rule_id": "ml_gp_cagr_3y",
                 "field": "gross_profit_cagr_3y",
                 "operator": "GT",
                 "threshold": 0.0,
-                "failure_reason_template": "Gross Profit CAGR 3Y <= 0%",
-                "required_concepts": [
-                  "gross_profit"
-                ]
+                "failure_reason_template": "Gross Profit CAGR 3Y <= 0%"
               }
             ]
           },
@@ -134,41 +118,28 @@
                 "field": "revenue_growth_ttm_yoy",
                 "operator": "GTE",
                 "threshold": 0.15,
-                "failure_reason_template": "Rev Growth TTM YoY < 15%",
-                "required_concepts": [
-                  "revenue"
-                ]
+                "failure_reason_template": "Rev Growth TTM YoY < 15%"
               },
               {
                 "rule_id": "ml_rev_growth_prev_q_b",
                 "field": "revenue_growth_ttm_yoy_previous_quarter_window",
                 "operator": "GTE",
                 "threshold": 0.1,
-                "failure_reason_template": "Rev Growth Previous Quarter Window < 10%",
-                "required_concepts": [
-                  "revenue"
-                ]
+                "failure_reason_template": "Rev Growth Previous Quarter Window < 10%"
               },
               {
                 "rule_id": "ml_rev_per_share_cagr_3y_b",
                 "field": "revenue_per_share_cagr_3y",
                 "operator": "GT",
                 "threshold": 0.0,
-                "failure_reason_template": "Rev/Share CAGR 3Y <= 0%",
-                "required_concepts": [
-                  "revenue",
-                  "shares_diluted_weighted_avg"
-                ]
+                "failure_reason_template": "Rev/Share CAGR 3Y <= 0%"
               },
               {
                 "rule_id": "ml_gp_cagr_3y_b",
                 "field": "gross_profit_cagr_3y",
                 "operator": "GT",
                 "threshold": 0.0,
-                "failure_reason_template": "Gross Profit CAGR 3Y <= 0%",
-                "required_concepts": [
-                  "gross_profit"
-                ]
+                "failure_reason_template": "Gross Profit CAGR 3Y <= 0%"
               }
             ]
           }
@@ -179,11 +150,7 @@
         "field": "diluted_shares_growth_yoy",
         "operator": "LTE",
         "threshold": 0.02,
-        "failure_reason_template": "Dilution > 2%",
-        "required_concepts": [
-          "shares_diluted_weighted_avg",
-          "shares_basic_weighted_avg"
-        ]
+        "failure_reason_template": "Dilution > 2%"
       },
       {
         "group_id": "ml_fcf_roic_gate",
@@ -200,12 +167,7 @@
                 "field": "fcf_margin",
                 "operator": "GTE",
                 "threshold": 0.12,
-                "failure_reason_template": "FCF Margin < 12%",
-                "required_concepts": [
-                  "operating_cash_flow",
-                  "capex",
-                  "revenue"
-                ]
+                "failure_reason_template": "FCF Margin < 12%"
               }
             ]
           },
@@ -219,47 +181,28 @@
                 "field": "fcf_margin",
                 "operator": "GTE",
                 "threshold": 0.08,
-                "failure_reason_template": "FCF Margin < 8%",
-                "required_concepts": [
-                  "operating_cash_flow",
-                  "capex",
-                  "revenue"
-                ]
+                "failure_reason_template": "FCF Margin < 8%"
               },
               {
                 "rule_id": "ml_fcf_margin_lt_12",
                 "field": "fcf_margin",
                 "operator": "LT",
                 "threshold": 0.12,
-                "failure_reason_template": "FCF Margin >= 12%",
-                "required_concepts": [
-                  "operating_cash_flow",
-                  "capex",
-                  "revenue"
-                ]
+                "failure_reason_template": "FCF Margin >= 12%"
               },
               {
                 "rule_id": "ml_roic_wacc_spread_gte_3",
                 "field": "roic_wacc_spread",
                 "operator": "GTE",
                 "threshold": 0.03,
-                "failure_reason_template": "ROIC-WACC Spread < 3pp",
-                "required_concepts": [
-                  "operating_income",
-                  "total_assets",
-                  "cash_and_equivalents"
-                ]
+                "failure_reason_template": "ROIC-WACC Spread < 3pp"
               },
               {
                 "rule_id": "ml_roic_historical_stability",
                 "field": "roic_historical_stability",
                 "operator": "EQ",
                 "threshold": true,
-                "failure_reason_template": "Historical ROIC stability not met (requires >= 10% in last 3 FY)",
-                "required_concepts": [
-                  "operating_income",
-                  "total_assets"
-                ]
+                "failure_reason_template": "Historical ROIC stability not met (requires >= 10% in last 3 FY)"
               }
             ]
           }

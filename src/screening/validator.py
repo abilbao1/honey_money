@@ -242,8 +242,6 @@ def validate_record(record: dict) -> list[dict]:
     revenue = unwrap_value(get_nested(baseline, "business_metrics", "revenue"))
     fcf = unwrap_value(get_nested(baseline, "business_metrics", "fcf"))
     net_debt = unwrap_value(get_nested(baseline, "financial_resilience", "net_debt"))
-    yf_market_cap = unwrap_value(get_nested(baseline, "market_reconciliation", "yf_market_cap"))
-    yf_shares = unwrap_value(get_nested(baseline, "market_reconciliation", "yf_shares"))
 
     price = record.get("current_price")
     market_cap = record.get("market_cap_internal")
@@ -267,32 +265,6 @@ def validate_record(record: dict) -> list[dict]:
                     error_threshold=0.15,
                     message="Multi-class market cap does not reconcile with sum(class_shares × class_prices).",
                 )
-    else:
-        if all(finite_number(x) for x in [price, yf_shares, market_cap]):
-            expected_market_cap = price * yf_shares
-            add_reconciliation_issue(
-                issues,
-                rule_id="VAL_MARKET_CAP_PRICE_SHARES",
-                field="market_cap_internal",
-                observed=market_cap,
-                expected=expected_market_cap,
-                warning_threshold=0.05,
-                error_threshold=0.15,
-                message="Market cap does not reconcile with price × shares.",
-            )
-
-    # 4. Internal market cap versus market-source cap
-    if all(finite_number(x) for x in [market_cap, yf_market_cap]):
-        add_reconciliation_issue(
-            issues,
-            rule_id="VAL_MARKET_CAP_EXTERNAL",
-            field="market_cap_internal",
-            observed=market_cap,
-            expected=yf_market_cap,
-            warning_threshold=0.03,
-            error_threshold=0.10,
-            message="Internal market cap differs from market-source cap.",
-        )
 
     # 5. EV = market cap + net debt
     if all(finite_number(x) for x in [enterprise_value, market_cap, net_debt]):
@@ -368,74 +340,6 @@ def validate_record(record: dict) -> list[dict]:
             message="EV/Sales does not reconcile with EV / revenue.",
         )
 
-    # 10. Consensus revenue growth
-    rev_0y = unwrap_value(get_nested(baseline, "consensus_estimates", "rev_0y"))
-    rev_1y = unwrap_value(get_nested(baseline, "consensus_estimates", "rev_1y"))
-    revenue_growth = record.get("consensus_revenue_growth_next_year")
-
-    if all(finite_number(x) for x in [rev_0y, rev_1y, revenue_growth]) and rev_0y > 0:
-        expected_growth = rev_1y / rev_0y - 1
-        add_reconciliation_issue(
-            issues,
-            rule_id="VAL_CONSENSUS_REVENUE_GROWTH",
-            field="consensus_revenue_growth_next_year",
-            observed=revenue_growth,
-            expected=expected_growth,
-            warning_threshold=0.01,
-            error_threshold=0.03,
-            message="Revenue growth estimate does not reconcile with consensus revenues.",
-        )
-
-    # 11. Analyst median target return
-    target_median = unwrap_value(get_nested(baseline, "analyst_targets", "target_median"))
-    target_return = record.get("analyst_target_median_return")
-
-    if all(finite_number(x) for x in [target_median, price, target_return]) and price > 0:
-        expected_target_return = target_median / price - 1
-        add_reconciliation_issue(
-            issues,
-            rule_id="VAL_ANALYST_TARGET_RETURN",
-            field="analyst_target_median_return",
-            observed=target_return,
-            expected=expected_target_return,
-            warning_threshold=0.01,
-            error_threshold=0.03,
-            message="Median target return does not reconcile with target and price.",
-        )
-
-    # 12. Target ordering
-    target_low = unwrap_value(get_nested(baseline, "analyst_targets", "target_low"))
-    target_mean = unwrap_value(get_nested(baseline, "analyst_targets", "target_mean"))
-    target_high = unwrap_value(get_nested(baseline, "analyst_targets", "target_high"))
-
-    targets = [target_low, target_median, target_mean, target_high]
-    if all(finite_number(x) for x in targets):
-        if not target_low <= target_median <= target_high:
-            issues.append(
-                ValidationIssue(
-                    rule_id="VAL_ANALYST_TARGET_MEDIAN_ORDER",
-                    severity=Severity.ERROR,
-                    field="target_median",
-                    observed=target_median,
-                    expected=f"[{target_low}, {target_high}]",
-                    message="Median target is outside the low-high range.",
-                    category="RECONCILIATION",
-                )
-            )
-
-        if not target_low <= target_mean <= target_high:
-            issues.append(
-                ValidationIssue(
-                    rule_id="VAL_ANALYST_TARGET_MEAN_ORDER",
-                    severity=Severity.ERROR,
-                    field="target_mean",
-                    observed=target_mean,
-                    expected=f"[{target_low}, {target_high}]",
-                    message="Mean target is outside the low-high range.",
-                    category="RECONCILIATION",
-                )
-            )
-
     # 13. Extreme-value rules
     extreme_rules = {
         "revenue_cagr_3y": (-0.70, 1.00),
@@ -446,8 +350,6 @@ def validate_record(record: dict) -> list[dict]:
         "fcf_margin": (-2.00, 1.00),
         "roic": (-2.00, 2.00),
         "sbc_as_pct_revenue": (0.00, 0.50),
-        "consensus_revenue_growth_next_year": (-0.70, 1.00),
-        "analyst_target_median_return": (-0.80, 2.00),
     }
 
     for field, (lower, upper) in extreme_rules.items():
@@ -468,7 +370,6 @@ def validate_record(record: dict) -> list[dict]:
     # 14. Coverage coherence
     valuation_fields = [
         "trailing_pe_sec",
-        "yf_forward_pe",
         "price_to_fcf_sec",
         "fcf_yield_sec",
         "ev_to_sales_sec",

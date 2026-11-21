@@ -1,0 +1,66 @@
+"""config/financial_data.json: the tags of every concept and the extraction parameters."""
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+CONFIG_FILE = Path(__file__).resolve().parents[2] / "config" / "financial_data.json"
+TAXONOMIES = ("us-gaap", "ifrs-full", "dei")
+KINDS = ("flow", "instant", "shares_avg", "shares_instant", "per_share")
+
+
+@dataclass(frozen=True)
+class Concept:
+    name: str
+    kind: str
+    tags: Dict[str, Tuple[str, ...]]   # taxonomy -> tags in order of precedence
+    parts: Dict[str, Tuple[str, ...]]  # taxonomy -> tags added together when no total tag is reported
+    single_part: str                   # "total": one part alone is the concept; "partial": it is flagged partial
+    largest_total: bool = False        # several total tags in one period: the largest wins
+
+    @property
+    def is_flow(self) -> bool:
+        return self.kind in ("flow", "shares_avg", "per_share")
+
+    @property
+    def is_shares(self) -> bool:
+        return self.kind.startswith("shares")
+
+
+@dataclass(frozen=True)
+class FinancialDataConfig:
+    version: str
+    params: Dict
+    concepts: Dict[str, Concept]
+
+    def tags_of(self, taxonomy: str) -> Dict[str, List[str]]:
+        """{tag: [concepts]} of one taxonomy (a tag may serve several concepts)."""
+        out: Dict[str, List[str]] = {}
+        for c in self.concepts.values():
+            for t in c.tags.get(taxonomy, ()) + c.parts.get(taxonomy, ()):
+                out.setdefault(t, []).append(c.name)
+        return out
+
+
+@lru_cache(maxsize=1)
+def load_config() -> FinancialDataConfig:
+    data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    concepts = {}
+    for name, spec in data["concepts"].items():
+        if spec["kind"] not in KINDS:
+            raise ValueError(f"{CONFIG_FILE.name}: concept {name!r} has unknown kind {spec['kind']!r}")
+        parts = spec.get("parts", {})
+        concepts[name] = Concept(
+            name=name,
+            kind=spec["kind"],
+            tags={t: tuple(spec.get(t, ())) for t in TAXONOMIES if spec.get(t)},
+            parts={t: tuple(parts.get(t, ())) for t in TAXONOMIES if parts.get(t)},
+            single_part=parts.get("single_part", "total"),
+            largest_total=bool(spec.get("largest_total", False)),
+        )
+    return FinancialDataConfig(version=str(data["version"]), params=data["parameters"], concepts=concepts)
+
+
+def param(name: str):
+    return load_config().params[name]

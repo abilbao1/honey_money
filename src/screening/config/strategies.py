@@ -23,7 +23,6 @@ class FilterRule:
     value: Any = None
     failure_type: str = "ECONOMIC"
     failure_reason_template: str = "{field} failed"
-    required_concepts: List[str] = field(default_factory=list)
     custom_eval: typing.Optional[Callable] = None
 
 @dataclass
@@ -52,25 +51,25 @@ class StrategyConfig:
         cap = spec.get("max_revenue_ttm_usd")
         return cap is None or revenue_ttm is None or revenue_ttm < cap
     
-    def get_required_concepts(self) -> List[str]:
-        concepts = set()
+    def metric_fields(self) -> List[str]:
+        """Metrics the rules read (custom evaluators excluded): they must exist in the catalog."""
+        fields = set()
+
+        def _collect(node):
+            if isinstance(node, AtomicRule):
+                fields.add(node.field)
+            elif isinstance(node, LogicalGroup):
+                for child in node.rules:
+                    _collect(child)
         if self.root_group:
-            def _collect(node):
-                if isinstance(node, AtomicRule):
-                    concepts.update(node.required_concepts)
-                elif isinstance(node, LogicalGroup):
-                    for child in node.rules:
-                        _collect(child)
             _collect(self.root_group)
-            
-        for rules in self.market_cap_rules:
-            concepts.update(rules.required_concepts)
-            
-        for rule_dict in [self.growth_rules, self.dilution_rules, self.solvency_rules]:
+        for r in self.market_cap_rules:
+            if r.operator != Operator.CUSTOM:
+                fields.add(r.field)
+        for rule_dict in (self.growth_rules, self.dilution_rules, self.solvency_rules):
             for rules in rule_dict.values():
-                for r in rules:
-                    concepts.update(r.required_concepts)
-        return sorted(list(concepts))
+                fields.update(r.field for r in rules if r.operator != Operator.CUSTOM)
+        return sorted(fields)
 
 # --- Custom rule evaluators referenced by name from config/strategies/*.json (rules_v1) ---
 # Each evaluator receives the strategy's metric_gates and evaluator_params.

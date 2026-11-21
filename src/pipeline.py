@@ -120,165 +120,121 @@ def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
     }
 
 
+def _sic_details(cik: str) -> Dict[str, Any]:
+    from src.fetch.sec_universe import load_sic_codes
+
+    rec = load_sic_codes().get(str(cik).zfill(10), {})
+    return {"sic": rec.get("sic") or None, "sic_description": rec.get("description") or None}
+
+
 def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> None:
+    from src.financials import coverage, store
+    from src.financials.catalog import Company, require
     from src.fetch.sec_universe import load_universe
     from src.screening.candidate_loader import CandidateLoader
-    from src.screening.enrichment import build_failed_missing_full_sec_candidate, enrich_candidate
+    from src.screening.enrichment import enrich_candidate
     from src.screening.filter_engine import FilterEngine
-    from src.screening.metrics import calculate_edgar_metrics
+    from src.screening.metrics import screen_company
     from src.screening.models import Candidate
-    from src.screening.providers.edgar_provider import EdgarProvider
-    from src.screening.providers.macro_provider import get_macro_data
     from src.screening.providers.yfinance_provider import YFinanceProvider
     from src.screening.screener import ValuationScreener, select_top_candidates
 
     run_id = f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     if not data_cutoff:
         data_cutoff = date.today().isoformat()
-    logger.info(f"run_id = {run_id}")
-    logger.info(f"data_cutoff = {data_cutoff}")
+    logger.info(f"run_id = {run_id}, data_cutoff = {data_cutoff}")
 
     strat_config = _load_strategy_config(strategy)
     strat_meta = _load_strategy_meta(strategy)
     strategy_id = strat_config.strategy_id or strat_meta["strategy_id"]
     strategy_version = strat_config.version or strat_meta["strategy_version"]
     logger.info(f"Strategy: {strategy_id} v{strategy_version}")
+    require(strat_config.metric_fields(), f"Strategy {strategy_id}")
     is_mid_large = strategy == "mid-large"
 
-    edgar = EdgarProvider()
-    yf_provider = YFinanceProvider()
     q_screener = FilterEngine(strat_config)
-    v_screener = ValuationScreener()
     loader = CandidateLoader(output_dir=output_dir)
 
-    logger.info("Paso 1: Universo de la fecha...")
+    logger.info("Step 1: universe of the cutoff and sector exclusions")
     universe = load_universe(data_cutoff)
     if limit > 0:
-        logger.info(f"Modo de prueba: limitando a las primeras {limit} empresas.")
+        logger.info(f"Test mode: first {limit} issuers only.")
         universe = universe[:limit]
-
     excluded_codes = set(strat_config.excluded_sic_codes)
-    logger.info(f"Paso 1.5: Filtro Sectorial (excluye SIC {sorted(excluded_codes)})...")
-    universe_filtered = []
-    excluded_sic = []
-    for u in universe:
-        if str(u.get("sic", "")) in excluded_codes:
-            u["exclusion_reason"] = f"SIC {u.get('sic')} excluded by the strategy"
-            excluded_sic.append(u)
-        else:
-            universe_filtered.append(u)
-    logger.info(f"Empresas excluidas por sector: {len(excluded_sic)}")
-    universe = universe_filtered
-    logger.info(f"Universo: {len(universe)} emisores")
+    universe = [u for u in universe if str(u.get("sic", "")) not in excluded_codes]
+    logger.info(f"Universe: {len(universe)} issuers (SIC {sorted(excluded_codes)} excluded)")
 
-    required_concepts = strat_config.get_required_concepts()
-    logger.info(f"Paso 2: Extraer datos JSON de SEC EDGAR (solo {len(required_concepts)} conceptos requeridos, PIT cutoff: {data_cutoff})...")
-    has_facts = edgar.prepare_company_facts(universe, concepts=required_concepts, data_cutoff=data_cutoff)
-
-    logger.info("Paso 3: Pre-filtro Contable (SEC)...")
+    logger.info(f"Step 2: financial facts from SEC EDGAR (all concepts, filed <= {data_cutoff})")
+    has_facts = store.prepare(universe, data_cutoff)
     pre_candidates = [u for u in universe if has_facts.get(u["symbol"])]
-    logger.info(f"Superan el pre-filtro contable: {len(pre_candidates)} empresas.")
+    logger.info(f"With financial facts: {len(pre_candidates)} issuers")
     if not pre_candidates:
-        logger.warning("Ninguna empresa superó el pre-filtro.")
+        logger.warning("No company has financial facts.")
         return
 
-    pre_tickers = [u["symbol"] for u in pre_candidates]
-    logger.info(f"Paso 4: Descargando datos de mercado (3y) solo para supervivientes (cutoff: {data_cutoff})...")
-    bulk_prices = yf_provider.get_market_data(pre_tickers, data_cutoff=data_cutoff)
+    logger.info("Step 3: market data of the cutoff (local snapshot)")
+    bulk_prices = YFinanceProvider().get_market_data([u["symbol"] for u in pre_candidates], data_cutoff=data_cutoff)
 
-    candidates_passed_quality = []
-    borderline_candidates = []
-    logger.info("Paso 5: Evaluación Final (Market Cap)...")
-    all_metrics = edgar.calculate_metrics_bulk(
-        pre_candidates, bulk_prices, concepts=required_concepts, data_cutoff=data_cutoff, gates=strat_config.metric_gates
-    )
+    logger.info("Step 4: metrics of the catalog and filter rules")
+    extra = {}
+    for t in store.targets(pre_candidates):
+        extra[t["filename"]] = {"market": {sym: bulk_prices.get(sym, {}) for sym in t["symbols"]},
+                                "gates": strat_config.metric_gates, "cutoff": data_cutoff}
+    all_metrics, universe_status = {}, {}
+    for t, per_symbol in store.map_companies(screen_company, pre_candidates, data_cutoff, extra):
+        for sym, (metrics, st) in per_symbol.items():
+            all_metrics[sym] = metrics
+            universe_status[sym] = st
+
+    passed, borderline = [], []
     for u in pre_candidates:
         ticker = u["symbol"]
-        metrics = all_metrics[ticker]
-        cand_mcap = (
-            None
-            if getattr(metrics, "market_cap_reconciliation_status", "") == "INSUFFICIENT_MULTI_CLASS_DATA"
-            else metrics.market_cap
-        )
+        metrics = all_metrics.get(ticker)
+        if metrics is None:
+            continue
+        cand_mcap = None if metrics.market_cap_reconciliation_status == "INSUFFICIENT_MULTI_CLASS_DATA" else metrics.market_cap
         cand = Candidate(
-            ticker=ticker,
-            company_name=u["name"],
-            market_cap=cand_mcap,
-            cik=str(u.get("cik", "")).zfill(10),
-            sic_code=str(u.get("sic", "")),
-            sic_description="",
-            exchange=u.get("exchange", ""),
-            strategy_id=strategy_id,
-            strategy_version=strategy_version,
-            run_id=run_id,
-            price_effective_at=metrics.price_effective_at,
+            ticker=ticker, company_name=u["name"], market_cap=cand_mcap, cik=str(u.get("cik", "")).zfill(10),
+            sic_code=str(u.get("sic", "")), exchange=u.get("exchange", ""), strategy_id=strategy_id,
+            strategy_version=strategy_version, run_id=run_id, price_effective_at=metrics.price_effective_at,
             market_cap_effective_at=metrics.market_cap_effective_at,
         )
         res = q_screener.evaluate(cand, metrics, run_id=run_id)
         if res.passed_fundamental_filter:
-            candidates_passed_quality.append(res)
-        elif len(res.borderline_flags) > 0:
-            borderline_candidates.append(res)
-    logger.info(f"Han superado el Filtro Fundamental: {len(candidates_passed_quality)} empresas.")
+            passed.append(res)
+        elif res.borderline_flags:
+            borderline.append(res)
+    logger.info(f"Passed the filter: {len(passed)} companies")
+    coverage.write(output_dir, "universe", universe_status.values())
+    coverage.write(output_dir, "survivors", [universe_status[r.candidate.ticker] for r in passed])
 
-    if candidates_passed_quality:
-        logger.info("Paso 5.5: Cumplimentación posterior (Descargando todos los campos para supervivientes)...")
-        survivors_universe = [
-            {
-                "symbol": r.candidate.ticker,
-                "cik": r.candidate.cik,
-                "classes_included": list(getattr(r.metrics, "classes_included", None) or [r.candidate.ticker]),
-            }
-            for r in candidates_passed_quality
-        ]
-        full_sec_data = edgar.process_company_facts_bulk(survivors_universe, concepts=None, data_cutoff=data_cutoff)
-        for r in candidates_passed_quality:
-            ticker = r.candidate.ticker
-            data = full_sec_data.get(ticker)
-            if data and (data.get("annual") or data.get("quarterly")):
-                r.metrics = calculate_edgar_metrics(
-                    ticker, data, bulk_prices.get(ticker, {}), data_cutoff=data_cutoff, gates=strat_config.metric_gates
-                )
-
-        logger.info("Paso 6: Aplicando Selección Canónica / Filtro de Valoración...")
-        val_data = {}
+    if passed:
+        logger.info("Step 5: ordering")
         if is_mid_large:
-            max_cands = strat_config.metadata.get("maximum_candidates") if getattr(strat_config, "metadata", None) else None
-            top_50, leftover = select_top_candidates(candidates_passed_quality, max_candidates=max_cands)
-            final_candidates = top_50 + leftover
+            top, leftover = select_top_candidates(passed, max_candidates=strat_config.metadata.get("maximum_candidates"))
+            final_candidates = top + leftover
         else:
-            final_candidates = v_screener.score_candidates(candidates_passed_quality, val_data, strat_config.valuation_ranking)
-            top_50 = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
+            final_candidates = ValuationScreener().score_candidates(passed, {}, strat_config.valuation_ranking)
+            top = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
 
-        logger.info("Paso 7: Enriqueciendo TOP 50 con datos brutos...")
-        yf_enriched_data = {}
-        macro_data = get_macro_data(data_cutoff=data_cutoff)
-        enriched_candidates = []
-        for res in top_50:
-            t = res.candidate.ticker
-            s_data = full_sec_data.get(t)
-            sub_data = edgar.get_submission_details(res.candidate.cik, data_cutoff=data_cutoff)
-            if not s_data or not (s_data.get("annual") or s_data.get("quarterly")):
-                enriched = build_failed_missing_full_sec_candidate(
-                    res, sub_data=sub_data, strategy_id=strategy_id,
-                    strategy_version=strategy_version, data_cutoff=data_cutoff,
-                )
-            else:
-                enriched = enrich_candidate(
-                    res, s_data, yf_enriched_data.get(t, {}), macro_data, sub_data,
-                    strategy_id=strategy_id, strategy_version=strategy_version, data_cutoff=data_cutoff,
-                )
-            enriched_candidates.append(enriched)
+        logger.info(f"Step 6: enriching {len(top)} candidates")
+        enriched = []
+        for res in top:
+            facts = store.load(res.candidate.cik, data_cutoff)
+            market = dict(bulk_prices.get(res.candidate.ticker, {}), classes_included=res.metrics.classes_included)
+            c = Company(facts, market, res.candidate.ticker, data_cutoff)
+            enriched.append(enrich_candidate(res, c, _sic_details(res.candidate.cik), strategy_id=strategy_id,
+                                             strategy_version=strategy_version, data_cutoff=data_cutoff))
 
-        logger.info("Paso 8: Guardando resultados...")
+        logger.info("Step 7: saving results")
         loader.save_stage1_candidates(final_candidates, strategy, data_cutoff=data_cutoff)
         loader.save_candidates(final_candidates, strategy, data_cutoff=data_cutoff)
-        loader.save_enriched_candidates(enriched_candidates, strategy, data_cutoff=data_cutoff)
-        logger.info(f"Proceso completado. Se han guardado {len(enriched_candidates)} empresas TOP enriquecidas.")
+        loader.save_enriched_candidates(enriched, strategy, data_cutoff=data_cutoff)
+        logger.info(f"Saved {len(enriched)} enriched candidates.")
 
-    if borderline_candidates:
-        loader.save_borderline(borderline_candidates, strategy)
-        logger.info(f"Se han guardado {len(borderline_candidates)} candidatos borderline.")
+    if borderline:
+        loader.save_borderline(borderline, strategy)
+        logger.info(f"Saved {len(borderline)} borderline candidates.")
 
 
 # ---------------------------------------------------------------------------

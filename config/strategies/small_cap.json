@@ -13,10 +13,7 @@
         "field": "market_cap",
         "operator": "NOT_NONE",
         "failure_type": "DATA_QUALITY",
-        "failure_reason_template": "Market Cap missing",
-        "required_concepts": [
-          "shares_outstanding_point_in_time"
-        ]
+        "failure_reason_template": "Market Cap missing"
       },
       {
         "field": "market_cap",
@@ -44,14 +41,7 @@
           "field": "tbv_per_share_growth_yoy",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "TBV Growth missing",
-          "required_concepts": [
-            "stockholders_equity",
-            "goodwill",
-            "intangible_assets",
-            "shares_diluted_weighted_avg",
-            "shares_basic_weighted_avg"
-          ]
+          "failure_reason_template": "TBV Growth missing"
         },
         {
           "field": "tbv_per_share_growth_yoy",
@@ -65,14 +55,7 @@
           "field": "tbv_per_share_growth_yoy",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "TBV Growth missing",
-          "required_concepts": [
-            "stockholders_equity",
-            "goodwill",
-            "intangible_assets",
-            "shares_diluted_weighted_avg",
-            "shares_basic_weighted_avg"
-          ]
+          "failure_reason_template": "TBV Growth missing"
         },
         {
           "field": "tbv_per_share_growth_yoy",
@@ -86,10 +69,7 @@
           "field": "rnd_growth_ttm_yoy",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "R&D Growth missing (Biotech)",
-          "required_concepts": [
-            "research_and_development"
-          ]
+          "failure_reason_template": "R&D Growth missing (Biotech)"
         },
         {
           "field": "rnd_growth_ttm_yoy",
@@ -103,30 +83,19 @@
           "field": "normalized_ebitda",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)",
-          "required_concepts": [
-            "operating_income",
-            "depreciation_and_amortization"
-          ]
+          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)"
         },
         {
           "field": "normalized_revenue",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)",
-          "required_concepts": [
-            "revenues"
-          ]
+          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)"
         },
         {
           "field": "normalized_fcf",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)",
-          "required_concepts": [
-            "operating_cash_flow",
-            "capex"
-          ]
+          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)"
         },
         {
           "field": "normalized_revenue",
@@ -144,9 +113,6 @@
         {
           "field": "revenue_gate_status",
           "operator": "CUSTOM",
-          "required_concepts": [
-            "revenue"
-          ],
           "custom_eval": "eval_revenue_gate"
         }
       ]
@@ -156,12 +122,6 @@
         {
           "field": "financing_cash_per_new_share",
           "operator": "CUSTOM",
-          "required_concepts": [
-            "cash_from_financing",
-            "shares_outstanding_point_in_time",
-            "shares_diluted_weighted_avg",
-            "shares_basic_weighted_avg"
-          ],
           "custom_eval": "eval_biotech_dilution"
         }
       ],
@@ -170,10 +130,6 @@
         {
           "field": "dilution_gate_status",
           "operator": "CUSTOM",
-          "required_concepts": [
-            "shares_diluted_weighted_avg",
-            "shares_basic_weighted_avg"
-          ],
           "custom_eval": "eval_dilution_gate"
         }
       ]
@@ -184,12 +140,7 @@
           "field": "efficiency_ratio_ttm",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Efficiency Ratio missing (Bank)",
-          "required_concepts": [
-            "noninterest_expense",
-            "noninterest_income",
-            "interest_and_dividend_income"
-          ]
+          "failure_reason_template": "Efficiency Ratio missing (Bank)"
         },
         {
           "field": "efficiency_ratio_ttm",
@@ -201,11 +152,7 @@
           "field": "provision_to_loans",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Provision/Loans missing (Bank)",
-          "required_concepts": [
-            "provision_for_credit_losses",
-            "loans_and_leases"
-          ]
+          "failure_reason_template": "Provision/Loans missing (Bank)"
         },
         {
           "field": "provision_to_loans",
@@ -219,12 +166,7 @@
           "field": "combined_ratio_ttm",
           "operator": "NOT_NONE",
           "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Combined Ratio missing (Insurance)",
-          "required_concepts": [
-            "incurred_claims",
-            "noninterest_expense",
-            "premiums_earned"
-          ]
+          "failure_reason_template": "Combined Ratio missing (Insurance)"
         },
         {
           "field": "combined_ratio_ttm",
@@ -238,17 +180,6 @@
         {
           "field": "solvency_gate_status",
           "operator": "CUSTOM",
-          "required_concepts": [
-            "operating_income",
-            "depreciation_and_amortization",
-            "cash_and_equivalents",
-            "short_term_investments",
-            "short_term_debt",
-            "long_term_debt",
-            "finance_lease_liability",
-            "operating_cash_flow",
-            "capex"
-          ],
           "custom_eval": "eval_solvency_gate"
         }
       ]

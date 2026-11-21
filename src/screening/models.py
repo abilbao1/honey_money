@@ -68,7 +68,6 @@ class AtomicRule:
     period: str = "TTM"
     failure_type: str = "ECONOMIC"
     failure_reason_template: str = "{field} failed"
-    required_concepts: List[str] = field(default_factory=list)
     warning_only: bool = False
 
     def __post_init__(self):
