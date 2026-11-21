@@ -56,10 +56,20 @@ def _quarter_ends(last_end, n):
 
 
 def test_synonyms_are_never_added_and_precedence_wins():
+    f = Facts().quarters("PaymentsToAcquirePropertyPlantAndEquipment", [10, 10, 10, 10])
+    f.quarters("PaymentsToAcquireProductiveAssets", [99, 99, 99, 99])
+    assert f.company().get("capex_ttm").value == 40
+
+
+def test_revenue_is_the_top_line_when_two_revenue_tags_differ():
+    # Revenues 999 (total) and revenue from contracts with customers 100 (a part): the total wins
     f = Facts().quarters("RevenueFromContractWithCustomerExcludingAssessedTax", [100, 100, 100, 100])
     f.quarters("Revenues", [999, 999, 999, 999])
-    c = f.company()
-    assert c.get("revenue_ttm").value == 400
+    assert f.company().get("revenue_ttm").value == 3996
+    # ...but revenue including excise taxes only counts when nothing else is reported
+    g = Facts().quarters("RevenueFromContractWithCustomerExcludingAssessedTax", [100] * 4)
+    g.quarters("RevenueFromContractWithCustomerIncludingAssessedTax", [120] * 4)
+    assert g.company().get("revenue_ttm").value == 400
 
 
 def test_latest_report_wins_a_restatement_with_another_tag():

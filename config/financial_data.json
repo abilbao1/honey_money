@@ -46,7 +46,7 @@
     ]
   },
   "concepts": {
-    "revenue": {"kind": "flow", "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax", "Revenues", "SalesRevenueGoodsNet", "SalesRevenueServicesNet", "RevenueMineralSales", "OilAndGasRevenue"], "ifrs-full": ["Revenue", "RevenueFromContractsWithCustomers"]},
+    "revenue": {"kind": "flow", "largest_total": true, "fallback_tags": ["RevenueFromContractWithCustomerIncludingAssessedTax"], "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax", "Revenues", "SalesRevenueGoodsNet", "SalesRevenueServicesNet", "RevenueMineralSales", "OilAndGasRevenue"], "ifrs-full": ["Revenue", "RevenueFromContractsWithCustomers"]},
     "cost_of_revenue": {"kind": "flow", "us-gaap": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"], "parts": {"us-gaap": ["CostOfGoodsSold", "CostOfServices"], "single_part": "total"}, "ifrs-full": ["CostOfSales"]},
     "gross_profit": {"kind": "flow", "us-gaap": ["GrossProfit"], "ifrs-full": ["GrossProfit"]},
     "operating_income": {"kind": "flow", "us-gaap": ["OperatingIncomeLoss"], "ifrs-full": ["ProfitLossFromOperatingActivities"]},
@@ -84,7 +84,7 @@
     "shares_outstanding_point_in_time": {"kind": "shares_instant", "dei": ["EntityCommonStockSharesOutstanding"], "us-gaap": ["CommonStockSharesOutstanding"], "ifrs-full": ["NumberOfSharesOutstanding"]},
     "cash_and_equivalents": {"kind": "instant", "us-gaap": ["CashAndCashEquivalentsAtCarryingValue", "Cash", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"], "ifrs-full": ["CashAndCashEquivalents"]},
     "cash_and_short_term_investments": {"kind": "instant", "us-gaap": ["CashCashEquivalentsAndShortTermInvestments"]},
-    "short_term_investments": {"kind": "instant", "us-gaap": ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent", "AvailableForSaleSecuritiesCurrent"], "ifrs-full": ["OtherCurrentFinancialAssets"]},
+    "short_term_investments": {"kind": "instant", "us-gaap": ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent", "DebtSecuritiesCurrent", "AvailableForSaleSecuritiesCurrent"], "ifrs-full": ["OtherCurrentFinancialAssets"]},
     "total_assets": {"kind": "instant", "us-gaap": ["Assets"], "ifrs-full": ["Assets"]},
     "total_current_assets": {"kind": "instant", "us-gaap": ["AssetsCurrent"], "ifrs-full": ["CurrentAssets"]},
     "total_current_liabilities": {"kind": "instant", "us-gaap": ["LiabilitiesCurrent"], "ifrs-full": ["CurrentLiabilities"]},

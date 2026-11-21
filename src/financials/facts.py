@@ -186,7 +186,11 @@ def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], ta
         # the latest report that gives the period wins (restatements); within it, precedence
         latest = max(by_tag[t][key]["filed"] for t in totals + parts if key in by_tag[t])
         same_report = [by_tag[t][key] for t in totals if key in by_tag[t] and by_tag[t][key]["filed"] == latest]
-        chosen = (max(same_report, key=lambda f: abs(f["val"])) if concept.largest_total else same_report[0]) if same_report else None
+        if concept.largest_total and same_report:
+            main = [f for f in same_report if f["source_tag"] not in concept.fallback_tags] or same_report
+            chosen = max(main, key=lambda f: abs(f["val"]))
+        else:
+            chosen = same_report[0] if same_report else None
         if chosen is not None:
             out[key] = _to_fact(chosen)
             continue

@@ -18,6 +18,7 @@ class Concept:
     parts: Dict[str, Tuple[str, ...]]  # taxonomy -> tags added together when no total tag is reported
     single_part: str                   # "total": one part alone is the concept; "partial": it is flagged partial
     largest_total: bool = False        # several total tags in one period: the largest wins
+    fallback_tags: Tuple[str, ...] = ()  # totals that only count when no other total is reported
 
     @property
     def is_flow(self) -> bool:
@@ -58,6 +59,7 @@ def load_config() -> FinancialDataConfig:
             parts={t: tuple(parts.get(t, ())) for t in TAXONOMIES if parts.get(t)},
             single_part=parts.get("single_part", "total"),
             largest_total=bool(spec.get("largest_total", False)),
+            fallback_tags=tuple(spec.get("fallback_tags", ())),
         )
     return FinancialDataConfig(version=str(data["version"]), params=data["parameters"], concepts=concepts)
 
