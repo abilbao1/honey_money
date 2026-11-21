@@ -64,6 +64,7 @@ class CompanyFacts:
     annual: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
     quarters: Dict[str, List[Fact]] = field(default_factory=dict)
     periods: Dict[str, List[Fact]] = field(default_factory=dict)   # year-to-date and annual flows, latest end first
+    equivalent_tags: Dict[str, set] = field(default_factory=dict)  # tag pairs reported with the same value
     instants: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
     split_events: List[Dict[str, Any]] = field(default_factory=list)
 
@@ -207,9 +208,32 @@ def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], ta
 # Quarters
 # ---------------------------------------------------------------------------
 
-def discrete_quarters(periods: List[Fact], is_average: bool = False) -> List[Fact]:
+def equivalent_tags(by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], tolerance: float = 0.01) -> set:
+    """Pairs of tags that the company reports with the same value for a same period: for it they are
+    the same line, so one period can be subtracted from the other."""
+    pairs = set()
+    tags = list(by_tag)
+    for i, a in enumerate(tags):
+        for b in tags[i + 1:]:
+            for key in by_tag[a].keys() & by_tag[b].keys():
+                va, vb = by_tag[a][key]["val"], by_tag[b][key]["val"]
+                if abs(va - vb) <= tolerance * max(abs(va), abs(vb), 1.0):
+                    pairs.add((a, b))
+                    pairs.add((b, a))
+                    break
+    return pairs
+
+
+def comparable(a: Fact, b: Fact, equivalent: set) -> bool:
+    return a.tag == b.tag or (a.tag, b.tag) in equivalent
+
+
+def discrete_quarters(periods: List[Fact], is_average: bool = False, equivalent: Optional[set] = None) -> List[Fact]:
     """Discrete quarters, latest first: reported quarters, or the difference of two year-to-date
-    periods with the same start (for the fourth quarter: the fiscal year minus nine months)."""
+    periods with the same start (for the fourth quarter: the fiscal year minus nine months).
+    Two periods are only subtracted if they carry the same tag, or tags the company reports with
+    the same value (`equivalent`): never two different lines."""
+    equivalent = equivalent or set()
     q_lo, q_hi = param("quarter_period_days")
     flows = [(p, to_date(p.start).toordinal(), p.days) for p in periods if p.start]
     by_end: Dict[str, List[Tuple[Fact, int, int]]] = {}
@@ -231,7 +255,8 @@ def discrete_quarters(periods: List[Fact], is_average: bool = False) -> List[Fac
         prior = None
         for s in range(ytd_start - 5, ytd_start + 6):
             for p, _, p_days in by_start.get(s, ()):
-                if p.end < ytd.end and q_lo <= ytd_days - p_days <= q_hi and (prior is None or p.end > prior[0].end):
+                if (p.end < ytd.end and q_lo <= ytd_days - p_days <= q_hi and comparable(ytd, p, equivalent)
+                        and (prior is None or p.end > prior[0].end)):
                     prior = (p, p_days)
         if prior is None:
             continue
@@ -351,7 +376,9 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
                 q_lo, q_hi = param("quarter_period_days")
                 out.quarters[name] = sorted((f for f in periods if q_lo <= f.days <= q_hi), key=lambda f: f.end, reverse=True)
             elif periods:
-                out.quarters[name] = discrete_quarters(periods, is_average=(c.kind == "shares_avg"))
+                eq = equivalent_tags(latest_all)
+                out.quarters[name] = discrete_quarters(periods, is_average=(c.kind == "shares_avg"), equivalent=eq)
+                out.equivalent_tags[name] = eq
                 q_hi = param("quarter_period_days")[1]
                 out.periods[name] = sorted((f for f in periods if f.days > q_hi), key=lambda f: (f.end, f.days), reverse=True)
             yearly = {k: f for k, f in sel_annual.items() if f.start and a_lo <= f.days <= a_hi}

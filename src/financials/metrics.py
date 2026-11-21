@@ -941,3 +941,53 @@ def _rev_cagr_5y(c: Company) -> Value:
         return missing(NOT_COMPUTABLE, "fewer than 6 fiscal years of revenue")
     years = days_between(s[5][1], s[0][1]) / 365.25
     return _cagr(Value(s[0][2], OK, s[0][1]), Value(s[5][2], OK), years)
+
+
+@metric("fcf_annual", window="ANNUAL_SERIES", unit="SERIES", definition="Flujo de caja libre (flujo operativo − capex) de cada ejercicio.")
+def _fcf_series(c: Company) -> Value:
+    s = []
+    for fy, _, end in c.fiscal_years(param("annual_history_years")):
+        cfo, capex = annual_value(c, "operating_cash_flow", end), annual_value(c, "capex", end)
+        s.append((fy, end, cfo - capex if (cfo is not None and capex is not None) else None))
+    if not s:
+        return missing(NOT_REPORTED, "no annual report")
+    return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, "latest fiscal year incomplete", s[0][1])
+
+
+def _score_series(c: Company, field: str) -> Value:
+    """Fields of the Company Score's annual series (src/financials/annual_series.py)."""
+    from src.financials.annual_series import build_series
+    from src.scoring.policy import load_policy
+
+    policy = load_policy()
+    series = build_series(c, policy.requested_history_years + 1, c.cutoff or "",
+                          policy.component_rules["roic_inputs"]["operating_cash_to_revenue"])
+    s = [(p.fiscal_year, p.period_end_date, getattr(p, field)) for p in series.annual_periods]
+    if not s:
+        return missing(NOT_REPORTED, "no annual report")
+    return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, f"{field} of the latest fiscal year", s[0][1])
+
+
+@metric("operating_invested_capital_annual", window="ANNUAL_SERIES", unit="SERIES",
+        definition="Capital invertido operativo del score por ejercicio: activos − caja excedente − pasivos operativos sin coste (base del ROIC del score; distinto del ROIC del filtro).")
+def _oic_series(c: Company) -> Value:
+    return _score_series(c, "operating_invested_capital")
+
+
+@metric("nopat_annual", window="ANNUAL_SERIES", unit="SERIES",
+        definition="NOPAT del score por ejercicio: beneficio operativo × (1 − tipo impositivo del año o mediana de años anteriores).")
+def _nopat_series(c: Company) -> Value:
+    return _score_series(c, "nopat")
+
+
+@metric("net_debt_annual", window="ANNUAL_SERIES", unit="SERIES",
+        definition="Deuda neta al cierre de cada ejercicio: deuda con arrendamientos financieros − caja − inversiones a corto plazo.")
+def _nd_series(c: Company) -> Value:
+    s = []
+    for fy, _, end in c.fiscal_years(param("annual_history_years")):
+        d = c.annual_debt(end).total
+        cash, sti = annual_value(c, "cash_and_equivalents", end), annual_value(c, "short_term_investments", end)
+        s.append((fy, end, (d or 0.0) - (cash or 0.0) - (sti or 0.0) if (d is not None or cash is not None) else None))
+    if not s:
+        return missing(NOT_REPORTED, "no annual report")
+    return Value(s, OK, s[0][1])

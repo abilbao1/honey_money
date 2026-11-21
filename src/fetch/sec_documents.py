@@ -184,7 +184,9 @@ def analyze_periodic_filing_html(
         for start, w in report_windows:
             w_low = w.lower()
             for gc_m in re.finditer(
-                r"(?:substantial doubt[^.]{0,140}going concern|going concern[^.]{0,140}substantial doubt|prepared assuming that the (?:company|organization|entity) will continue as a going concern)",
+                # the auditor's doubt itself; "prepared assuming that the company will continue as a going
+                # concern" alone is boilerplate of the notes, not a doubt (DSGN 10-K 2026)
+                r"(?:substantial doubt[^.]{0,140}going concern|going concern[^.]{0,140}substantial doubt|material uncertainty[^.]{0,160}going concern)",
                 w_low,
             ):
                 ctx_before = w_low[max(0, gc_m.start() - 90) : gc_m.start()]

@@ -201,3 +201,21 @@ def test_coverage_counts_reasons():
     assert out["companies"] == 2
     assert out["metrics"]["revenue_ttm"] == {OK: 2}
     assert out["metrics"]["gross_profit_ttm"] == {"NOT_REPORTED": 2}
+
+
+def test_year_to_date_of_two_different_lines_is_never_subtracted():
+    # The 10-K gives the year with one tag, the 10-Q the nine months with another and different values:
+    # the fourth quarter is not derived from them (it would mix two lines).
+    f = Facts()
+    f.add("RevenueFromContractWithCustomerIncludingAssessedTax", 3000.0, "2025-12-31", "2025-01-01", form="10-K")
+    f.add("RevenueFromContractWithCustomerExcludingAssessedTax", 900.0, "2025-09-30", "2025-01-01")
+    c = f.company()
+    assert not [q for q in c.facts.quarters.get("revenue", []) if q.end == "2025-12-31"]
+    # With a period both tags report with the same value, they are the same line for the company
+    g = Facts()
+    g.add("RevenueFromContractWithCustomerIncludingAssessedTax", 3000.0, "2025-12-31", "2025-01-01", form="10-K")
+    g.add("RevenueFromContractWithCustomerExcludingAssessedTax", 2200.0, "2025-09-30", "2025-01-01")
+    g.add("RevenueFromContractWithCustomerIncludingAssessedTax", 2800.0, "2024-12-31", "2024-01-01", form="10-K")
+    g.add("RevenueFromContractWithCustomerExcludingAssessedTax", 2800.0, "2024-12-31", "2024-01-01", form="10-K", filed="2025-02-01")
+    q4 = [q for q in g.company().facts.quarters["revenue"] if q.end == "2025-12-31"]
+    assert q4 and q4[0].val == 800.0

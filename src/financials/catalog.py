@@ -187,9 +187,12 @@ class Company:
         for p in (x for x in periods if x.end == end):
             if a_lo <= p.days <= a_hi:
                 return Value(p.val, OK, end, _note([p]) + " (fiscal year)")
-            fy = next((x for x in periods if a_lo <= x.days <= a_hi and abs(days_between(x.end, p.start)) <= tol), None)
+            eq = self.facts.equivalent_tags.get(concept, set())
+            same = lambda x, y: x.tag == y.tag or (x.tag, y.tag) in eq
+            fy = next((x for x in periods if a_lo <= x.days <= a_hi and abs(days_between(x.end, p.start)) <= tol
+                       and same(x, p)), None)
             prior = next((x for x in periods if abs(x.days - p.days) <= tol and abs(days_between(x.end, end) - 365) <= 20
-                          and fy is not None and abs(days_between(fy.start, x.start)) <= tol), None)
+                          and fy is not None and abs(days_between(fy.start, x.start)) <= tol and same(x, p)), None)
             if fy is not None and prior is not None:
                 if average:  # day-weighted: shares × days add up like flows
                     days = fy.days + p.days - prior.days
