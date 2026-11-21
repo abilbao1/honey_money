@@ -3,8 +3,8 @@
   "D1": 38.79,
   "D2": 46.82,
   "D3": 55.86,
-  "D4": 65.83,
-  "activation_eligible_coverage": 0.7606,
+  "D4": 94.04,
+  "activation_eligible_coverage": 0.775,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -67,43 +67,10 @@
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [
-      "FY2020: Elevated leverage (Net Debt / OI = 16.56x > 4.0x)",
-      "FY2021: Elevated leverage (Net Debt / OI = 6.81x > 4.0x)",
-      "FY2022: Elevated leverage (Net Debt / OI = 6.60x > 4.0x)",
-      "FY2023: Elevated leverage (Net Debt / OI = 6.85x > 4.0x)",
-      "FY2024: Elevated leverage (Net Debt / OI = 7.67x > 4.0x)",
-      "FY2025: Elevated leverage (Net Debt / OI = 7.19x > 4.0x)"
-     ],
-     "stress_event_count": 6
-    },
-    "score": 25.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.013642778736082798,
     "score": 98.09,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": null,
@@ -150,18 +117,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 51.34,
-  "score_sensitivity": 51.34,
+  "score_primary": 56.98,
+  "score_sensitivity": 56.98,
   "ticker": "BDX",
-  "validated_coverage": 0.715,
+  "validated_coverage": 0.775,
   "weight_set": "B1"
  },
  "0000080420": {
   "D1": 86.77,
   "D2": 46.54,
   "D3": 75.15,
-  "D4": 61.73,
-  "activation_eligible_coverage": 0.9202,
+  "D4": 88.18,
+  "activation_eligible_coverage": 0.925,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -224,39 +191,10 @@
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [
-      "FY2021: Negative operating cash flow (-30,461,000)",
-      "FY2022: Negative operating cash flow (-3,582,000)"
-     ],
-     "stress_event_count": 2
-    },
-    "score": 50.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.09245919471397245,
     "score": 86.36,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 3.9395874306195737,
@@ -303,18 +241,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 68.22,
-  "score_sensitivity": 68.22,
+  "score_primary": 73.51,
+  "score_sensitivity": 73.51,
   "ticker": "POWL",
-  "validated_coverage": 0.865,
+  "validated_coverage": 0.925,
   "weight_set": "B1"
  },
  "0000769397": {
   "D1": 80.16,
   "D2": 88.87,
   "D3": 74.63,
-  "D4": 59.5,
-  "activation_eligible_coverage": 0.9202,
+  "D4": 85.0,
+  "activation_eligible_coverage": 0.925,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -377,36 +315,10 @@
     "score": 70.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 0.1380515166093907,
@@ -453,18 +365,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 76.55,
-  "score_sensitivity": 76.55,
+  "score_primary": 81.65,
+  "score_sensitivity": 81.65,
   "ticker": "ADSK",
-  "validated_coverage": 0.865,
+  "validated_coverage": 0.925,
   "weight_set": "B1"
  },
  "0000789019": {
   "D1": 85.26,
   "D2": 95.05,
   "D3": 83.52,
-  "D4": 66.5,
-  "activation_eligible_coverage": 0.9202,
+  "D4": 95.0,
+  "activation_eligible_coverage": 0.925,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -527,36 +439,10 @@
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": -0.2831540692097688,
@@ -603,18 +489,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 83.44,
-  "score_sensitivity": 83.44,
+  "score_primary": 89.14,
+  "score_sensitivity": 89.14,
   "ticker": "MSFT",
-  "validated_coverage": 0.865,
+  "validated_coverage": 0.925,
   "weight_set": "B1"
  },
  "0000849399": {
   "D1": 71.11,
   "D2": 95.09,
   "D3": 43.93,
-  "D4": 49.0,
-  "activation_eligible_coverage": 0.9202,
+  "D4": 70.0,
+  "activation_eligible_coverage": 0.925,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -677,40 +563,10 @@
     "score": 40.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [
-      "FY2023: Elevated leverage (Net Debt / OI = 7.47x > 4.0x)",
-      "FY2024: Elevated leverage (Net Debt / OI = 6.99x > 4.0x)",
-      "FY2025: Elevated leverage (Net Debt / OI = 4.50x > 4.0x)"
-     ],
-     "stress_event_count": 3
-    },
-    "score": 25.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": -1.4628336798485249,
@@ -757,10 +613,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 64.53,
-  "score_sensitivity": 64.53,
+  "score_primary": 68.73,
+  "score_sensitivity": 68.73,
   "ticker": "GEN",
-  "validated_coverage": 0.865,
+  "validated_coverage": 0.925,
   "weight_set": "B1"
  },
  "0001001838": {
@@ -790,8 +646,8 @@
   "D1": 96.31,
   "D2": 88.11,
   "D3": 84.63,
-  "D4": 66.5,
-  "activation_eligible_coverage": 0.9202,
+  "D4": 95.0,
+  "activation_eligible_coverage": 0.925,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -854,36 +710,10 @@
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 2.588028763446056,
@@ -930,18 +760,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 84.8,
-  "score_sensitivity": 84.8,
+  "score_primary": 90.5,
+  "score_sensitivity": 90.5,
   "ticker": "NVDA",
-  "validated_coverage": 0.865,
+  "validated_coverage": 0.925,
   "weight_set": "B1"
  },
  "0001136893": {
   "D1": 42.15,
   "D2": 68.15,
   "D3": 48.28,
-  "D4": 29.38,
-  "activation_eligible_coverage": 0.8404,
+  "D4": 41.97,
+  "activation_eligible_coverage": 0.85,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1004,43 +834,10 @@
     "score": 40.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [
-      "FY2020: Elevated leverage (Net Debt / OI = 27.73x > 4.0x)",
-      "FY2021: Elevated leverage (Net Debt / OI = 13.88x > 4.0x)",
-      "FY2022: Elevated leverage (Net Debt / OI = 13.50x > 4.0x)",
-      "FY2023: Elevated leverage (Net Debt / OI = 9.59x > 4.0x)",
-      "FY2024: Elevated leverage (Net Debt / OI = 5.75x > 4.0x)",
-      "FY2025: Elevated leverage (Net Debt / OI = 5.60x > 4.0x)"
-     ],
-     "stress_event_count": 6
-    },
-    "score": 25.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.2559751434034417,
     "score": 43.95,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 0.29284942840651496,
@@ -1078,7 +875,7 @@
     "status": "IMPLEMENTED_VALID"
    }
   },
-  "coverage_tier": "LIMITED",
+  "coverage_tier": "HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -1087,10 +884,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 47.94,
-  "score_sensitivity": 47.94,
+  "score_primary": 50.45,
+  "score_sensitivity": 50.45,
   "ticker": "FIS",
-  "validated_coverage": 0.79,
+  "validated_coverage": 0.85,
   "weight_set": "B1"
  },
  "0001164727": {
@@ -1120,8 +917,8 @@
   "D1": 77.37,
   "D2": 84.09,
   "D3": 64.17,
-  "D4": 45.5,
-  "activation_eligible_coverage": 0.8564,
+  "D4": 65.0,
+  "activation_eligible_coverage": 0.865,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1184,36 +981,10 @@
     "score": 30.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 6
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": -0.6695514893748441,
@@ -1260,18 +1031,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 68.71,
-  "score_sensitivity": 68.71,
+  "score_primary": 72.61,
+  "score_sensitivity": 72.61,
   "ticker": "MPWR",
-  "validated_coverage": 0.805,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0001389050": {
   "D1": 96.17,
   "D2": 21.06,
   "D3": 24.7,
-  "D4": 60.67,
-  "activation_eligible_coverage": 0.6197,
+  "D4": 86.67,
+  "activation_eligible_coverage": 0.6425,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1331,36 +1102,10 @@
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.10687109272317909,
     "score": 83.35,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 5.709311966842346,
@@ -1407,10 +1152,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 48.84,
-  "score_sensitivity": 48.84,
+  "score_primary": 54.05,
+  "score_sensitivity": 54.05,
   "ticker": "AROC",
-  "validated_coverage": 0.5825,
+  "validated_coverage": 0.6425,
   "weight_set": "B1"
  },
  "0001529864": {
@@ -1440,8 +1185,8 @@
   "D1": 77.33,
   "D2": 41.59,
   "D3": 37.44,
-  "D4": 49.0,
-  "activation_eligible_coverage": 0.8564,
+  "D4": 70.0,
+  "activation_eligible_coverage": 0.865,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1504,36 +1249,10 @@
     "score": 40.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 6,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 1.0,
-     "operating_loss_periods": 6,
-     "total_periods": 6
-    },
-    "score": 0.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 0.2957955424525819,
@@ -1580,18 +1299,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 50.76,
-  "score_sensitivity": 50.76,
+  "score_primary": 54.96,
+  "score_sensitivity": 54.96,
   "ticker": "CRWD",
-  "validated_coverage": 0.805,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0001973239": {
   "D1": 88.35,
   "D2": 77.54,
   "D3": 67.23,
-  "D4": 34.57,
-  "activation_eligible_coverage": 0.8457,
+  "D4": 49.38,
+  "activation_eligible_coverage": 0.825,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1638,36 +1357,10 @@
     "score": null,
     "status": "INSUFFICIENT_DATA"
    },
-   "GOVERNANCE_EXECUTION_AND_RISK/balance_sheet_stress": {
-    "input_value": {
-     "observable_stress_periods": 5,
-     "stress_details": [],
-     "stress_event_count": 0
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/customer_or_channel_concentration": {
-    "input_value": {
-     "concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-     "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."
-    },
-    "score": null,
-    "status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY"
-   },
    "GOVERNANCE_EXECUTION_AND_RISK/observed_revenue_drawdown_resilience": {
     "input_value": 0.008879023307436182,
     "score": 98.76,
     "status": "IMPLEMENTED_VALID"
-   },
-   "GOVERNANCE_EXECUTION_AND_RISK/operating_loss_frequency": {
-    "input_value": {
-     "loss_frequency": 0.0,
-     "operating_loss_periods": 0,
-     "total_periods": 5
-    },
-    "score": 100.0,
-    "status": "DIAGNOSTIC_ONLY"
    },
    "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": 0.6535049070225869,
@@ -1714,10 +1407,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 68.55,
-  "score_sensitivity": 68.55,
+  "score_primary": 71.52,
+  "score_sensitivity": 71.52,
   "ticker": "ARM",
-  "validated_coverage": 0.795,
+  "validated_coverage": 0.825,
   "weight_set": "B1"
  }
 }

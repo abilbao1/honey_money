@@ -128,7 +128,6 @@ class FastCompanyScoreV2(BaseModel):
     company_score_v2_capped_partial_redistribution: Optional[float] = None
     unallocated_reporting_model_weight: float = 0.0
     score_weight_set_b1: float
-    score_weight_set_b2: float
     company_score_v2_validated_coverage: float
     company_score_v2_provisional_coverage: float
     company_score_v2_total_coverage: float

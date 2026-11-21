@@ -210,8 +210,6 @@ class MarkdownReportRenderer:
                             "incremental_cash_conversion",
                             "diluted_share_cagr",
                             "audit_opinion",
-                            "loss_frequency",
-                            "concentration_status",
                         ]
                         found = None
                         for pk in primary_keys:

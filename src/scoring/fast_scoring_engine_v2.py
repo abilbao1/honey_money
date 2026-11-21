@@ -1,21 +1,11 @@
-"""Fast Scoring Engine v2 (Shadow Mode - Iteration 3).
+"""FAST Company Score (mid/large).
 
-Core Enhancements in Iteration 3:
-1. Recovers cash_conversion as median(operating_cash_flow / operating_income) across valid annual periods,
-   with denominator guards (OI > 0, |OI|/Revenue >= 0.01) and full metadata lineage.
-2. Refreshes MCFT to FY2025 window (FY2020-FY2025) and regenerates all metrics with delta audit.
-3. Formalizes MNST split adjustment status to SPLIT_ADJUSTED_VERIFIED with full split parameters.
-4. Corrects cash_conversion_of_growth to incremental_cash_conversion (delta_cfo / delta_rev) over multi-year
-   window, with mandatory guards that set contribution=0, coverage=0, and status=IMPLEMENTED_UNRELIABLE on distortion.
-5. Reclassifies FICO single-step missing metrics as ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED,
-   caps comparability redistribution (max 40% dimension weight, max 50% increase, cluster limit),
-   and delivers 3 sensitivities: raw_observed, full_redistribution_diagnostic, capped_partial_redistribution.
-6. Redesigns Governance, Execution & Risk with 5 deterministic components (weights summing to 1.00):
-   accounting_and_disclosure_integrity (0.25), maximum_revenue_drawdown (0.20), operating_loss_frequency (0.20),
-   balance_sheet_stress (0.20), customer_or_channel_concentration (0.15). Dilution removed.
-7. Formalizes accounting integrity curve handling adverse cases.
-8. Selects WEIGHT_SET_B1 as PRIMARY_SHADOW_WEIGHT_SET, retaining B2 as diagnostic sensitivity.
-9. Disjoint, non-overlapping quantitative input provenance reporting.
+Four dimensions, each a weighted sum of components scored 0-100 with the curves of
+config/policies/fast_scoring.json. Multi-year metrics are recency weighted (policy
+recency_weighting, see src/scoring/recency.py and src/screening/fast_metrics.py).
+A component that cannot be measured contributes 0 points and 0 coverage; a component that is
+economically applicable but not reported (gross profit in single-step statements) leaves its
+weight unallocated. Weights, curves and rules come only from the policy.
 """
 
 from typing import Dict, Any, Optional
@@ -34,7 +24,7 @@ from src.scoring.recency import drawdown_decay, drawdown_events, weighted_ratio
 
 
 class FastScoringEngineV2:
-    """Deterministic Fast Scoring v2 Engine (Shadow Mode - Iteration 3)."""
+    """Deterministic FAST scoring engine; everything it applies comes from the policy."""
 
     def __init__(self, policy: FastScoringPolicyV2):
         self.policy = policy
@@ -969,173 +959,6 @@ class FastScoringEngineV2:
             )
             d4_metrics[v2_metric_id] = m_obj2
 
-        # 4.3 operating_loss_frequency (Weight: 0.20 in Dim 4 v1; 0.0 in Non-Overlapping It4)
-        v3_w = comp_weights[d4_id].get("operating_loss_frequency", 0.0)
-        v3_full_w = d4_w * v3_w
-        v3_eligibility = (v3_w > 0.0)
-        ois = [_get_metric_val(p, "operating_income") for p in periods if _get_metric_val(p, "operating_income") is not None]
-        loss_periods = sum(1 for oi in ois if oi <= 0)
-        total_periods_oi = len(ois)
-        loss_freq = loss_periods / total_periods_oi if total_periods_oi > 0 else 0.0
-
-        loss_nodes = curves["operating_loss_frequency_curve"]
-        if loss_freq <= loss_nodes[0][0]:
-            v3_score = loss_nodes[0][1]
-        elif loss_freq >= loss_nodes[-1][0]:
-            v3_score = loss_nodes[-1][1]
-        else:
-            for i in range(len(loss_nodes) - 1):
-                x1, y1 = loss_nodes[i]
-                x2, y2 = loss_nodes[i + 1]
-                if x1 <= loss_freq <= x2:
-                    v3_score = y1 + (loss_freq - x1) * (y2 - y1) / (x2 - x1)
-                    break
-            else:
-                v3_score = rules["unresolved_curve_score"]
-
-        v3_score = round(v3_score, 2)
-        v3_status = ComponentStatusEnum.IMPLEMENTED_VALID if v3_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
-        v3_contrib = round(v3_score * v3_full_w, 4) if v3_eligibility else 0.0
-        v3_cov = v3_full_w if v3_eligibility else 0.0
-        d4_metrics["operating_loss_frequency"] = FastScoringMetricV2(
-            component_id="operating_loss_frequency",
-            dimension_id=d4_id,
-            input_value={"operating_loss_periods": loss_periods, "total_periods": total_periods_oi, "loss_frequency": loss_freq},
-            input_status="AVAILABLE",
-            raw_score_0_100=v3_score,
-            component_score=v3_score,
-            weight_in_dimension=v3_w,
-            overall_weight=v3_full_w,
-            weighted_contribution=v3_contrib,
-            coverage_contribution=v3_cov,
-            status=v3_status,
-            confidence=ConfidenceEnum.HIGH,
-            curve_version="operating_loss_frequency_curve_v1",
-            is_provisional=False,
-            scoring_eligibility=v3_eligibility,
-            input_provenance="DETERMINISTICALLY_CALCULATED",
-            warnings=["OVERLAP_AUDIT: Measures operational going-concern frequency risk; diagnostic only in Non-Overlapping Governance."],
-        )
-
-        # 4.4 balance_sheet_stress (Weight: 0.20 in Dim 4 v1; 0.0 in Non-Overlapping It4)
-        v4_w = comp_weights[d4_id].get("balance_sheet_stress", 0.0)
-        v4_full_w = d4_w * v4_w
-        v4_eligibility = (v4_w > 0.0)
-
-        max_nd_oi = rules["balance_sheet_stress"]["max_net_debt_to_operating_income"]
-        stress_events = 0
-        stress_details = []
-        observable_stress_periods = 0
-        for p in periods:
-            fy_p = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else (p.get("fiscal_year") if isinstance(p, dict) else None)
-            oi_p = _get_metric_val(p, "operating_income")
-            cfo_p = _get_metric_val(p, "operating_cash_flow")
-            if cfo_p is None:
-                cfo_p = _get_metric_val(p, "cfo")
-
-            tot_d_p = _get_metric_val(p, "total_financial_debt")
-            lt_d_p = _get_metric_val(p, "long_term_debt")
-            st_d_p = _get_metric_val(p, "short_term_debt")
-            if tot_d_p is not None:
-                debt_p = tot_d_p
-            elif lt_d_p is not None or st_d_p is not None:
-                debt_p = (lt_d_p or 0.0) + (st_d_p or 0.0)
-            else:
-                debt_p = None
-
-            cash_p = _get_metric_val(p, "cash_and_equivalents")
-            if cash_p is None:
-                cash_p = _get_metric_val(p, "cash")
-
-            net_debt_p = (debt_p - cash_p) if (debt_p is not None and cash_p is not None) else None
-
-            period_observed = False
-            if cfo_p is not None:
-                period_observed = True
-                if cfo_p < 0:
-                    stress_events += 1
-                    stress_details.append(f"FY{fy_p}: Negative operating cash flow ({cfo_p:,.0f})")
-
-            if oi_p is not None and net_debt_p is not None:
-                period_observed = True
-                if oi_p > 0 and net_debt_p > 0 and (net_debt_p / oi_p) > max_nd_oi:
-                    stress_events += 1
-                    stress_details.append(f"FY{fy_p}: Elevated leverage (Net Debt / OI = {net_debt_p/oi_p:.2f}x > {max_nd_oi}x)")
-                elif oi_p <= 0 and net_debt_p > 0:
-                    stress_events += 1
-                    stress_details.append(f"FY{fy_p}: Operating loss with net debt ({net_debt_p:,.0f})")
-
-            if period_observed:
-                observable_stress_periods += 1
-
-        if observable_stress_periods == 0:
-            v4_score = None
-            v4_status = ComponentStatusEnum.INSUFFICIENT_DATA
-            v4_contrib = 0.0
-            v4_cov = 0.0
-            v4_input_status = "INSUFFICIENT_DATA"
-        else:
-            by_events = rules["balance_sheet_stress"]["score_by_stress_events"]
-            v4_score = by_events[min(stress_events, len(by_events) - 1)]
-
-            v4_status = ComponentStatusEnum.IMPLEMENTED_VALID if v4_eligibility else ComponentStatusEnum.DIAGNOSTIC_ONLY
-            v4_contrib = round(v4_score * v4_full_w, 4) if v4_eligibility else 0.0
-            v4_cov = v4_full_w if v4_eligibility else 0.0
-            v4_input_status = "AVAILABLE"
-
-        d4_metrics["balance_sheet_stress"] = FastScoringMetricV2(
-            component_id="balance_sheet_stress",
-            dimension_id=d4_id,
-            input_value={
-                "stress_event_count": stress_events if observable_stress_periods > 0 else None,
-                "stress_details": stress_details,
-                "observable_stress_periods": observable_stress_periods,
-            },
-            input_status=v4_input_status,
-            raw_score_0_100=v4_score,
-            component_score=v4_score,
-            weight_in_dimension=v4_w,
-            overall_weight=v4_full_w,
-            weighted_contribution=v4_contrib,
-            coverage_contribution=v4_cov,
-            status=v4_status,
-            confidence=ConfidenceEnum.HIGH if observable_stress_periods > 0 else ConfidenceEnum.LOW,
-            curve_version="balance_sheet_stress_curve_v1",
-            is_provisional=False,
-            scoring_eligibility=v4_eligibility and (observable_stress_periods > 0),
-            input_provenance="DETERMINISTICALLY_CALCULATED",
-            warnings=["STRESS_EVENTS_AUDIT: Acute financial distress triggers; diagnostic only in Non-Overlapping Governance."] if observable_stress_periods > 0 else ["INSUFFICIENT_STRESS_OBSERVATIONS: Zero observable debt, cash, CFO or operating income periods."],
-        )
-
-        # 4.5 customer_or_channel_concentration
-        v5_w = 0.0
-        v5_full_w = 0.0
-
-        # Customer and channel concentration is delegated exclusively to Deep Research Evidence Ledger.
-        # Excluded from score_primary .
-        # Neutral value 50.0 exists exclusively in sensitivity modeling / diagnostic lineage.
-        d4_metrics["customer_or_channel_concentration"] = FastScoringMetricV2(
-            component_id="customer_or_channel_concentration",
-            dimension_id=d4_id,
-            input_value={"concentration_status": "NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY", "disclosure_summary": "Customer and channel concentration excluded from primary FAST score; delegated to Deep Research."},
-            input_status="NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY",
-            raw_score_0_100=None,
-            component_score=None,
-            weight_in_dimension=0.0,
-            overall_weight=0.0,
-            weighted_contribution=0.0,
-            coverage_contribution=0.0,
-            status=ComponentStatusEnum.NOT_IMPLEMENTED_OUT_OF_SCOPE_FOR_FAST_PRIMARY,
-            confidence=ConfidenceEnum.HIGH,
-            curve_version="concentration_profile_v1_deprecated",
-            is_provisional=False,
-            scoring_eligibility=False,
-            input_provenance="DIRECTLY_REPORTED",
-            warnings=["CUSTOMER_OR_CHANNEL_CONCENTRATION: Removed from the primary score. Sensitivity neutral scenario = 50.0."],
-            lineage={"sensitivity_neutral_scenario_score": 50.0},
-        )
-
-
         d4_weighted = sum(m_obj.weighted_contribution for m_obj in d4_metrics.values())
         d4_cov = sum(m_obj.coverage_contribution for m_obj in d4_metrics.values())
         d4_val_cov = sum(m_obj.coverage_contribution for m_obj in d4_metrics.values() if m_obj.status == ComponentStatusEnum.IMPLEMENTED_VALID and m_obj.scoring_eligibility)
@@ -1251,10 +1074,7 @@ class FastScoringEngineV2:
             d3_id: d3_raw_dim,
             d4_id: d4_raw_dim,
         }
-        weight_set_b1 = self.policy.dimension_weight_sets["B1"]
-        weight_set_b2 = self.policy.dimension_weight_sets["B2"]
-        score_b1 = round(sum(dim_raw_scores[k] * weight_set_b1[k] for k in weight_set_b1), 2)
-        score_b2 = round(sum(dim_raw_scores[k] * weight_set_b2[k] for k in weight_set_b2), 2)
+        score_b1 = round(sum(dim_raw_scores[k] * dim_weights[k] for k in dim_weights), 2)
 
         # -------------------------------------------------------------
         # MCFT Refreshed Status & Delta Audit
@@ -1338,7 +1158,6 @@ class FastScoringEngineV2:
             company_score_v2_capped_partial_redistribution=company_score_v2_capped_partial,
             unallocated_reporting_model_weight=round(total_unallocated_reporting_weight, 4),
             score_weight_set_b1=score_b1,
-            score_weight_set_b2=score_b2,
             company_score_v2_validated_coverage=total_validated_coverage,
             company_score_v2_provisional_coverage=total_provisional_coverage,
             company_score_v2_total_coverage=total_scoring_coverage,

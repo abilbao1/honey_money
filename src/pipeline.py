@@ -302,17 +302,11 @@ def classify_scored(
 
     cov = policy.coverage
     val_cov = score_eval.company_score_v2_validated_coverage
-    d3 = score_eval.dimensions.get("FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY")
-    m_lev = d3.metrics.get("leverage_and_interest_capacity") if (d3 and d3.metrics) else None
-    is_debt_free = (
-        m_lev is not None
-        and m_lev.status == ComponentStatusEnum.NOT_APPLICABLE
-        and m_lev.component_status_reason == "CERTIFIED_DEBT_FREE"
+    # Every weighted component is computed, so coverage is measured over the whole weight.
+    applicable_data_denominator = round(
+        sum(m.overall_weight for d in score_eval.dimensions.values() for m in d.metrics.values()), 4
     )
-    # Debt-free companies have one component (leverage) structurally not applicable,
-    # so their activation denominator excludes it.
-    applicable_data_denominator = cov["applicable_data_denominator"]
-    activation_eligible_denominator = cov["debt_free_denominator"] if is_debt_free else cov["applicable_data_denominator"]
+    activation_eligible_denominator = applicable_data_denominator
     act_cov = round(val_cov / activation_eligible_denominator, 4)
 
     acct_metric = None

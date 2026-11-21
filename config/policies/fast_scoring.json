@@ -40,12 +40,6 @@
       "GROWTH_QUALITY_AND_PERSISTENCE": 0.25,
       "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
       "GOVERNANCE_EXECUTION_AND_RISK": 0.2
-    },
-    "B2": {
-      "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
-      "GROWTH_QUALITY_AND_PERSISTENCE": 0.3,
-      "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": 0.25,
-      "GOVERNANCE_EXECUTION_AND_RISK": 0.15
     }
   },
   "primary_weight_set": "B1",
@@ -69,9 +63,8 @@
       "operating_margin_stability": 0.25
     },
     "GOVERNANCE_EXECUTION_AND_RISK": {
-      "accounting_and_disclosure_integrity": 0.35,
-      "observed_revenue_drawdown_resilience": 0.35,
-      "customer_or_channel_concentration": 0.3
+      "accounting_and_disclosure_integrity": 0.5,
+      "observed_revenue_drawdown_resilience": 0.5
     }
   },
   "dimension_scoring_rules": {
@@ -547,24 +540,6 @@
         0.5,
         10.0
       ]
-    ],
-    "operating_loss_frequency_curve": [
-      [
-        0.0,
-        100.0
-      ],
-      [
-        0.2,
-        60.0
-      ],
-      [
-        0.4,
-        25.0
-      ],
-      [
-        0.6,
-        0.0
-      ]
     ]
   },
   "component_rules": {
@@ -600,15 +575,6 @@
       "min_weighted_growth_to_base_revenue": 0.05,
       "max_acquisitions_to_revenue_growth": 0.5
     },
-    "balance_sheet_stress": {
-      "max_net_debt_to_operating_income": 4.0,
-      "score_by_stress_events": [
-        100.0,
-        75.0,
-        50.0,
-        25.0
-      ]
-    },
     "sensitivity_reweighting": {
       "max_component_weight": 0.4,
       "max_weight_increase_factor": 1.5
@@ -628,11 +594,9 @@
   },
   "minimum_annual_periods": 6,
   "coverage": {
-    "description": "activation_eligible_coverage = validated_coverage / denominator; tiers HIGH >= high, LIMITED >= low, else INSUFFICIENT",
+    "description": "activation_eligible_coverage = validated coverage over the total weight of the components; tiers HIGH >= high, LIMITED >= low, else INSUFFICIENT",
     "high": 0.85,
-    "low": 0.7,
-    "applicable_data_denominator": 0.94,
-    "debt_free_denominator": 0.88
+    "low": 0.7
   },
   "applicability": {
     "description": "Profiles FAST does not score (SIC codes from the SEC; ranges are inclusive).",
