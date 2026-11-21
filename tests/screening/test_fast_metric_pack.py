@@ -81,7 +81,7 @@ def test_fast_metric_pack_null_preservation_and_cv():
     # Invariants
     assert pack.ticker == "TEST"
     assert pack.metrics["revenue_cagr"].value is not None
-    assert pack.metrics["gross_profit_cagr"].value is not None
+    assert pack.metrics["gross_margin_trend"].value == pytest.approx(0.0, abs=1e-9)  # constant 50 % margin
     assert pack.metrics["revenue_per_diluted_share_cagr"].value is not None
     assert pack.metrics["positive_revenue_growth_ratio"].value == 1.0  # all positive
     assert pack.metrics["maximum_revenue_drawdown"].value == 0.0  # monotonic growth

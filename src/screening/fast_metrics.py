@@ -1,8 +1,8 @@
 """FastMetricPackV1 contract and calculator.
 
 Calculates and strictly validates all quantitative variables required by FAST:
-- Growth: revenue_cagr, gross_profit_cagr, revenue_per_diluted_share_cagr,
-          positive_revenue_growth_ratio, recent_growth_delta, cash_conversion_of_growth
+- Growth: revenue_cagr, revenue_per_diluted_share_cagr, positive_revenue_growth_ratio,
+          recent_growth_delta, gross_margin_trend
 - Profitability & Cash: roic, mean_cfo_to_operating_income, historical_fcff_coverage,
                         operating_margin, gross_margin
 - Financial Health: net_debt_to_operating_income, interest_coverage, current_ratio
@@ -201,7 +201,7 @@ def calculate_fast_metrics(
     dn_str = get_period_date(periods[-1]) if n_periods > 0 else ""
     elapsed_years = calculate_elapsed_years(d0_str, dn_str) if has_5y and d0_str and dn_str else 0.0
 
-    from src.scoring.recency import blended_cagr, weighted_cv, weighted_mean, weighted_share
+    from src.scoring.recency import blended_cagr, weighted_cv, weighted_mean, weighted_share, weighted_slope
 
     period_dates = [get_period_date(p) for p in periods]
 
@@ -231,22 +231,6 @@ def calculate_fast_metrics(
             unit="PERCENTAGE",
             period="5Y_CAGR",
             calculation_method="(revenue_n / revenue_0) ** (1 / elapsed_years) - 1",
-            inputs={"available_periods": n_periods},
-            availability_status="INSUFFICIENT_DATA",
-            confidence="INSUFFICIENT",
-            limitations=["Fewer than 5 annual periods available."],
-        )
-
-    # 1.2 gross_profit_cagr
-    if has_5y:
-        metrics["gross_profit_cagr"] = _blended("gross_profit")
-    else:
-        metrics["gross_profit_cagr"] = FastMetricItem(
-            metric_id="gross_profit_cagr",
-            value=None,
-            unit="PERCENTAGE",
-            period="5Y_CAGR",
-            calculation_method="(gross_profit_n / gross_profit_0) ** (1 / elapsed_years) - 1",
             inputs={"available_periods": n_periods},
             availability_status="INSUFFICIENT_DATA",
             confidence="INSUFFICIENT",
@@ -350,51 +334,6 @@ def calculate_fast_metrics(
             availability_status="INSUFFICIENT_DATA",
             confidence="INSUFFICIENT",
             limitations=["Fewer than 4 annual growth intervals available."],
-        )
-
-    # 1.5 cash_conversion_of_growth
-    if has_5y:
-        cfo0 = get_period_metric(periods[0], "cfo")
-        cfon = get_period_metric(periods[-1], "cfo")
-        op0 = get_period_metric(periods[0], "operating_income")
-        opn = get_period_metric(periods[-1], "operating_income")
-        if cfo0 is not None and cfon is not None and op0 is not None and opn is not None:
-            cum_cfo_growth = cfon - cfo0
-            cum_op_growth = opn - op0
-            if cum_cfo_growth > 0 and cum_op_growth > 0:
-                conv_val = cum_cfo_growth / cum_op_growth
-                status = "AVAILABLE"
-                limits = []
-            else:
-                conv_val = None
-                status = "NOT_APPLICABLE"
-                limits = ["Cumulative CFO or Operating Income growth non-positive; metric not economically meaningful."]
-        else:
-            conv_val = None
-            status = "INSUFFICIENT_DATA"
-            limits = ["Missing CFO or Operating Income in start or end period."]
-        metrics["cash_conversion_of_growth"] = FastMetricItem(
-            metric_id="cash_conversion_of_growth",
-            value=conv_val,
-            unit="RATIO",
-            period=f"{n_periods}Y_CUMULATIVE",
-            calculation_method="(cfo_n - cfo_0) / (opinc_n - opinc_0)",
-            inputs={"cfo_start": cfo0, "cfo_end": cfon, "opinc_start": op0, "opinc_end": opn},
-            availability_status=status,
-            confidence="HIGH" if status == "AVAILABLE" else "INSUFFICIENT",
-            limitations=limits,
-        )
-    else:
-        metrics["cash_conversion_of_growth"] = FastMetricItem(
-            metric_id="cash_conversion_of_growth",
-            value=None,
-            unit="RATIO",
-            period="5Y_CUMULATIVE",
-            calculation_method="(cfo_n - cfo_0) / (opinc_n - opinc_0)",
-            inputs={"available_periods": n_periods},
-            availability_status="INSUFFICIENT_DATA",
-            confidence="INSUFFICIENT",
-            limitations=["Fewer than 5 annual periods available."],
         )
 
     # 2. Profitability & Cash Metrics: Operating Invested Capital & ROIC Suite
@@ -1257,6 +1196,18 @@ def calculate_fast_metrics(
     gp_margins = _margins("gross_profit")
     op_margin_level = weighted_mean(op_margins, "period")
     gp_margin_level = weighted_mean(gp_margins, "period")
+    gm_trend = weighted_slope([None if g is None else 100.0 * g for g in gp_margins])
+    metrics["gross_margin_trend"] = FastMetricItem(
+        metric_id="gross_margin_trend",
+        value=gm_trend,
+        unit="PERCENTAGE_POINTS_PER_YEAR",
+        period="RECENCY_WEIGHTED",
+        calculation_method="recency-weighted least-squares slope of the gross margin (points per year)",
+        inputs={"margins": gp_margins},
+        availability_status="AVAILABLE" if gm_trend is not None else "INSUFFICIENT_DATA",
+        confidence="HIGH" if gm_trend is not None else "INSUFFICIENT",
+        limitations=[] if gm_trend is not None else ["Fewer than two years with gross margin."],
+    )
 
     if op_margin_level is not None and latest_rev and latest_op is not None and latest_rev > 0:
         metrics["operating_margin"] = FastMetricItem(

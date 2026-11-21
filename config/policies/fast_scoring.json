@@ -58,10 +58,10 @@
       "net_dilution_and_sbc": 0.2
     },
     "GROWTH_QUALITY_AND_PERSISTENCE": {
-      "revenue_cagr": 0.35,
-      "gross_profit_cagr": 0.3,
-      "cash_conversion_of_growth": 0.2,
-      "positive_revenue_growth_ratio": 0.15
+      "revenue_growth": 0.3,
+      "gross_margin_trend": 0.25,
+      "incremental_cash_conversion": 0.3,
+      "positive_revenue_growth_persistence": 0.15
     },
     "OPERATING_ECONOMICS_AND_VALUE_CAPTURE": {
       "operating_margin": 0.4,
@@ -75,33 +75,93 @@
     }
   },
   "dimension_scoring_rules": {
-    "cagr_curve": [
+    "revenue_growth_curve": [
       [
-        -0.2,
+        -0.05,
         0.0
       ],
       [
-        -0.1,
-        15.0
+        0.0,
+        20.0
       ],
       [
-        0.0,
+        0.03,
         40.0
       ],
       [
-        0.05,
+        0.06,
         60.0
       ],
       [
         0.1,
-        80.0
+        78.0
       ],
       [
         0.15,
-        95.0
+        90.0
+      ],
+      [
+        0.25,
+        100.0
+      ]
+    ],
+    "gross_margin_trend_curve": [
+      [
+        -3.0,
+        0.0
+      ],
+      [
+        -2.0,
+        15.0
+      ],
+      [
+        -1.0,
+        35.0
+      ],
+      [
+        0.0,
+        60.0
+      ],
+      [
+        0.5,
+        75.0
+      ],
+      [
+        1.0,
+        88.0
+      ],
+      [
+        2.0,
+        100.0
+      ]
+    ],
+    "incremental_cash_conversion_curve": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.05,
+        15.0
+      ],
+      [
+        0.1,
+        30.0
       ],
       [
         0.2,
+        50.0
+      ],
+      [
+        0.35,
+        70.0
+      ],
+      [
+        0.5,
+        85.0
+      ],
+      [
+        0.75,
         100.0
       ]
     ],
@@ -112,11 +172,11 @@
       ],
       [
         0.25,
-        20.0
+        25.0
       ],
       [
         0.5,
-        45.0
+        50.0
       ],
       [
         0.75,
@@ -488,32 +548,6 @@
         10.0
       ]
     ],
-    "cash_conversion_of_growth_curve": [
-      [
-        0.0,
-        0.0
-      ],
-      [
-        0.2,
-        40.0
-      ],
-      [
-        0.35,
-        70.0
-      ],
-      [
-        0.5,
-        85.0
-      ],
-      [
-        0.7,
-        95.0
-      ],
-      [
-        1.0,
-        100.0
-      ]
-    ],
     "operating_loss_frequency_curve": [
       [
         0.0,
@@ -560,16 +594,11 @@
         "sbc": 0.5
       }
     },
-    "cash_conversion_of_growth": {
-      "max_acquisitions_to_revenue_growth": 0.5,
-      "min_revenue_growth_usd": 10000000.0,
-      "min_revenue_growth_ratio": 0.05,
-      "min_operating_income_growth_usd": 5000000.0,
-      "ratio_bounds": [
-        -5.0,
-        10.0
-      ],
-      "max_working_capital_to_cfo_growth": 1.0
+    "incremental_cash_conversion": {
+      "description": "recency-weighted (transition_weights) change in operating cash flow adjusted for working capital, over the recency-weighted change in revenue; not scored with fewer transitions than min_transitions, non-positive weighted revenue growth, weighted revenue growth / base revenue below min_weighted_growth_to_base_revenue, or acquisitions above max_acquisitions_to_revenue_growth of the revenue growth",
+      "min_transitions": 2,
+      "min_weighted_growth_to_base_revenue": 0.05,
+      "max_acquisitions_to_revenue_growth": 0.5
     },
     "balance_sheet_stress": {
       "max_net_debt_to_operating_income": 4.0,

@@ -1,10 +1,10 @@
 {
  "0000010795": {
-  "D1": 34.18,
+  "D1": 38.79,
   "D2": 46.82,
   "D3": 55.86,
   "D4": 65.83,
-  "activation_eligible_coverage": 0.6941,
+  "activation_eligible_coverage": 0.7606,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -105,28 +105,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": -0.018903919528269163,
-     "incremental_fcf_conversion": -0.01734304543877905,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 0.0,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
     "input_value": null,
     "score": null,
     "status": "INSUFFICIENT_DATA"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.11244775206443063,
+    "score": 32.49,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 0.9,
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.047703832255425474,
-    "score": 59.08,
+    "score": 51.8,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -145,7 +141,7 @@
     "status": "IMPLEMENTED_VALID"
    }
   },
-  "coverage_tier": "INSUFFICIENT",
+  "coverage_tier": "LIMITED",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -154,18 +150,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 50.18,
-  "score_sensitivity": 50.18,
+  "score_primary": 51.34,
+  "score_sensitivity": 51.34,
   "ticker": "BDX",
-  "validated_coverage": 0.6525,
+  "validated_coverage": 0.715,
   "weight_set": "B1"
  },
  "0000080420": {
-  "D1": 86.52,
+  "D1": 86.77,
   "D2": 46.54,
   "D3": 75.15,
   "D4": 61.73,
-  "activation_eligible_coverage": 0.867,
+  "activation_eligible_coverage": 0.9202,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -262,28 +258,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.16309303726919067,
-     "incremental_fcf_conversion": 0.14946084029367432,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 32.62,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.4696695159102885,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 3.9395874306195737,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.2507355502338665,
+    "score": 56.76,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.24151251253253014,
-    "score": 100.0,
+    "score": 99.15,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -311,18 +303,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 68.16,
-  "score_sensitivity": 68.16,
+  "score_primary": 68.22,
+  "score_sensitivity": 68.22,
   "ticker": "POWL",
-  "validated_coverage": 0.815,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0000769397": {
-  "D1": 85.2,
+  "D1": 80.16,
   "D2": 88.87,
   "D3": 74.63,
   "D4": 59.5,
-  "activation_eligible_coverage": 0.867,
+  "activation_eligible_coverage": 0.9202,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -416,28 +408,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.29713114754098363,
-     "incremental_fcf_conversion": 0.31118266978922715,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 59.43,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.1332466790205968,
-    "score": 89.97,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 0.1380515166093907,
+    "score": 64.14,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.4315054452274183,
+    "score": 78.15,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.1316491333377259,
-    "score": 89.49,
+    "score": 85.6,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -465,18 +453,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 77.81,
-  "score_sensitivity": 77.81,
+  "score_primary": 76.55,
+  "score_sensitivity": 76.55,
   "ticker": "ADSK",
-  "validated_coverage": 0.815,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0000789019": {
-  "D1": 95.0,
+  "D1": 85.26,
   "D2": 95.05,
   "D3": 83.52,
   "D4": 66.5,
-  "activation_eligible_coverage": 0.867,
+  "activation_eligible_coverage": 0.9202,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -570,28 +558,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.6485151235717644,
-     "incremental_fcf_conversion": 0.06637516717455161,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 92.43,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.14698661891896972,
-    "score": 94.1,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": -0.2831540692097688,
+    "score": 52.92,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.8831973355537053,
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.15096829824541733,
-    "score": 95.1,
+    "score": 90.1,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -619,18 +603,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 85.87,
-  "score_sensitivity": 85.87,
+  "score_primary": 83.44,
+  "score_sensitivity": 83.44,
   "ticker": "MSFT",
-  "validated_coverage": 0.815,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0000849399": {
-  "D1": 88.38,
+  "D1": 71.11,
   "D2": 95.09,
   "D3": 43.93,
   "D4": 49.0,
-  "activation_eligible_coverage": 0.867,
+  "activation_eligible_coverage": 0.9202,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -728,28 +712,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.342588811759902,
-     "incremental_fcf_conversion": 0.3360555328705594,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 68.52,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.1284846187325783,
-    "score": 88.55,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": -1.4628336798485249,
+    "score": 25.74,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.40897269180754225,
+    "score": 75.9,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.14871208763014868,
-    "score": 94.61,
+    "score": 89.69,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -777,10 +757,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 68.85,
-  "score_sensitivity": 68.85,
+  "score_primary": 64.53,
+  "score_sensitivity": 64.53,
   "ticker": "GEN",
-  "validated_coverage": 0.815,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0001001838": {
@@ -807,11 +787,11 @@
   "weight_set": "B1"
  },
  "0001045810": {
-  "D1": 96.73,
+  "D1": 96.31,
   "D2": 88.11,
   "D3": 84.63,
   "D4": 66.5,
-  "activation_eligible_coverage": 0.867,
+  "activation_eligible_coverage": 0.9202,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -905,26 +885,22 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.4862719119957042,
-     "incremental_fcf_conversion": null,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 83.63,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.9404967272703848,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 2.588028763446056,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.5449684288821156,
+    "score": 87.7,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.8427790956010689,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
@@ -954,18 +930,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 84.9,
-  "score_sensitivity": 84.9,
+  "score_primary": 84.8,
+  "score_sensitivity": 84.8,
   "ticker": "NVDA",
-  "validated_coverage": 0.815,
+  "validated_coverage": 0.865,
   "weight_set": "B1"
  },
  "0001136893": {
-  "D1": 47.56,
+  "D1": 42.15,
   "D2": 68.15,
   "D3": 48.28,
   "D4": 29.38,
-  "activation_eligible_coverage": 0.867,
+  "activation_eligible_coverage": 0.8404,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1066,24 +1042,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 0.29284942840651496,
+    "score": 68.79,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
     "input_value": null,
     "score": null,
     "status": "IMPLEMENTED_UNRELIABLE"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.031637537250165514,
-    "score": 52.66,
-    "status": "IMPLEMENTED_VALID"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.019737589236545783,
-    "score": 47.9,
+    "score": 33.16,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -1102,7 +1078,7 @@
     "status": "IMPLEMENTED_VALID"
    }
   },
-  "coverage_tier": "HIGH",
+  "coverage_tier": "LIMITED",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -1111,10 +1087,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 49.29,
-  "score_sensitivity": 49.29,
+  "score_primary": 47.94,
+  "score_sensitivity": 47.94,
   "ticker": "FIS",
-  "validated_coverage": 0.815,
+  "validated_coverage": 0.79,
   "weight_set": "B1"
  },
  "0001164727": {
@@ -1141,11 +1117,11 @@
   "weight_set": "B1"
  },
  "0001280452": {
-  "D1": 91.41,
+  "D1": 77.37,
   "D2": 84.09,
   "D3": 64.17,
   "D4": 45.5,
-  "activation_eligible_coverage": 0.8032,
+  "activation_eligible_coverage": 0.8564,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1239,28 +1215,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.2931125119282716,
-     "incremental_fcf_conversion": 0.23329618033234206,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 58.62,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.18958464897894928,
-    "score": 98.96,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": -0.6695514893748441,
+    "score": 43.26,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.4153596639460873,
+    "score": 76.54,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.20316494288060108,
-    "score": 100.0,
+    "score": 95.32,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -1279,7 +1251,7 @@
     "status": "IMPLEMENTED_VALID"
    }
   },
-  "coverage_tier": "LIMITED",
+  "coverage_tier": "HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
   "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
@@ -1288,18 +1260,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 72.22,
-  "score_sensitivity": 72.22,
+  "score_primary": 68.71,
+  "score_sensitivity": 68.71,
   "ticker": "MPWR",
-  "validated_coverage": 0.755,
+  "validated_coverage": 0.805,
   "weight_set": "B1"
  },
  "0001389050": {
-  "D1": 95.59,
+  "D1": 96.17,
   "D2": 21.06,
   "D3": 24.7,
   "D4": 60.67,
-  "activation_eligible_coverage": 0.5665,
+  "activation_eligible_coverage": 0.6197,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1390,28 +1362,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.46650391641511396,
-     "incremental_fcf_conversion": -0.12252459144373894,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 81.65,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.40324108909800116,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 5.709311966842346,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.655799186472647,
+    "score": 94.35,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.17885127325434041,
-    "score": 97.89,
+    "score": 92.89,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -1439,10 +1407,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 48.7,
-  "score_sensitivity": 48.7,
+  "score_primary": 48.84,
+  "score_sensitivity": 48.84,
   "ticker": "AROC",
-  "validated_coverage": 0.5325,
+  "validated_coverage": 0.5825,
   "weight_set": "B1"
  },
  "0001529864": {
@@ -1469,11 +1437,11 @@
   "weight_set": "B1"
  },
  "0001535527": {
-  "D1": 80.0,
+  "D1": 77.33,
   "D2": 41.59,
   "D3": 37.44,
   "D4": 49.0,
-  "activation_eligible_coverage": 0.8032,
+  "activation_eligible_coverage": 0.8564,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1567,22 +1535,22 @@
     "score": 0.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": null,
-    "score": null,
-    "status": "IMPLEMENTED_UNRELIABLE"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.3376114350443469,
-    "score": 100.0,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 0.2957955424525819,
+    "score": 68.87,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.2028778104778943,
+    "score": 50.38,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 1.0,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.33108990627717655,
     "score": 100.0,
     "status": "IMPLEMENTED_VALID"
@@ -1603,7 +1571,7 @@
     "status": "IMPLEMENTED_VALID"
    }
   },
-  "coverage_tier": "LIMITED",
+  "coverage_tier": "HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -1612,18 +1580,18 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 51.43,
-  "score_sensitivity": 51.43,
+  "score_primary": 50.76,
+  "score_sensitivity": 50.76,
   "ticker": "CRWD",
-  "validated_coverage": 0.755,
+  "validated_coverage": 0.805,
   "weight_set": "B1"
  },
  "0001973239": {
-  "D1": 95.12,
+  "D1": 88.35,
   "D2": 77.54,
   "D3": 67.23,
   "D4": 34.57,
-  "activation_eligible_coverage": 0.7926,
+  "activation_eligible_coverage": 0.8457,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
@@ -1701,28 +1669,24 @@
     "score": 100.0,
     "status": "DIAGNOSTIC_ONLY"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/cash_conversion_of_growth": {
-    "input_value": {
-     "incremental_cash_conversion": 0.480829950383401,
-     "incremental_fcf_conversion": 0.2503382949932341,
-     "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE"
-    },
-    "score": 83.08,
-    "status": "IMPLEMENTED_PROVISIONAL"
-   },
-   "GROWTH_QUALITY_AND_PERSISTENCE/gross_profit_cagr": {
-    "input_value": 0.20757609383977588,
-    "score": 100.0,
+   "GROWTH_QUALITY_AND_PERSISTENCE/gross_margin_trend": {
+    "input_value": 0.6535049070225869,
+    "score": 78.99,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_ratio": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/incremental_cash_conversion": {
+    "input_value": 0.5595876870940413,
+    "score": 88.58,
+    "status": "IMPLEMENTED_VALID"
+   },
+   "GROWTH_QUALITY_AND_PERSISTENCE/positive_revenue_growth_persistence": {
     "input_value": 0.9,
     "score": 90.0,
     "status": "IMPLEMENTED_VALID"
    },
-   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_cagr": {
+   "GROWTH_QUALITY_AND_PERSISTENCE/revenue_growth": {
     "input_value": 0.20091383789633563,
-    "score": 100.0,
+    "score": 95.09,
     "status": "IMPLEMENTED_VALID"
    },
    "OPERATING_ECONOMICS_AND_VALUE_CAPTURE/gross_margin": {
@@ -1750,10 +1714,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 70.24,
-  "score_sensitivity": 70.24,
+  "score_primary": 68.55,
+  "score_sensitivity": 68.55,
   "ticker": "ARM",
-  "validated_coverage": 0.745,
+  "validated_coverage": 0.795,
   "weight_set": "B1"
  }
 }

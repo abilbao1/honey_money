@@ -102,13 +102,9 @@ class FastScoringEngineV2:
             metrics_dict = getattr(p, "metrics", {}) if hasattr(p, "metrics") else p.get("metrics", {}) if isinstance(p, dict) else {}
             return metrics_dict.get(key)
 
-        # Check reporting format: single-step detection (e.g. FICO)
-        is_single_step_statement = False
-        rev_val = m.get("revenue_cagr", {}).get("value")
-        gp_val = m.get("gross_profit_cagr", {}).get("value")
-        if gp_val is None and rev_val is not None:
-            if periods and all(_get_metric_val(p, "gross_profit") is None for p in periods):
-                is_single_step_statement = True
+        # Single-step income statement (no gross profit line, e.g. FICO): gross-profit components are
+        # economically applicable but not reported; their weight stays unallocated.
+        is_single_step_statement = bool(periods) and all(_get_metric_val(p, "gross_profit") is None for p in periods)
 
         # -------------------------------------------------------------
         # 1. FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY (Weight: 0.30)
@@ -524,310 +520,109 @@ class FastScoringEngineV2:
         d2_w = dim_weights[d2_id]
         d2_metrics: Dict[str, FastScoringMetricV2] = {}
 
-        # 2.1 revenue_cagr (Weight: 0.35 in Dim 2)
-        g1_w = comp_weights[d2_id]["revenue_cagr"]
-        g1_full_w = d2_w * g1_w
-        if rev_val is not None:
-            g1_score = round(self._piecewise_linear(rev_val, "cagr_curve"), 2)
-            g1_status = ComponentStatusEnum.IMPLEMENTED_VALID
-            g1_contrib = round(g1_score * g1_full_w, 4)
-            g1_cov = g1_full_w
-            d2_metrics["revenue_cagr"] = FastScoringMetricV2(
-                component_id="revenue_cagr",
-                dimension_id=d2_id,
-                input_value=rev_val,
-                input_status="AVAILABLE",
-                raw_score_0_100=g1_score,
-                component_score=g1_score,
-                weight_in_dimension=g1_w,
-                overall_weight=g1_full_w,
-                weighted_contribution=g1_contrib,
-                coverage_contribution=g1_cov,
-                status=g1_status,
-                confidence=ConfidenceEnum.HIGH,
-                curve_version="cagr_curve_v1",
-                is_provisional=False,
-                scoring_eligibility=True,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
-        else:
-            d2_metrics["revenue_cagr"] = FastScoringMetricV2(
-                component_id="revenue_cagr",
-                dimension_id=d2_id,
-                input_status="MISSING",
-                weight_in_dimension=g1_w,
-                overall_weight=g1_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=ComponentStatusEnum.INSUFFICIENT_DATA,
-                confidence=ConfidenceEnum.INSUFFICIENT,
-                scoring_eligibility=False,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
-
-        # 2.2 gross_profit_cagr (Weight: 0.30 in Dim 2)
-        g2_w = comp_weights[d2_id]["gross_profit_cagr"]
-        g2_full_w = d2_w * g2_w
-        if gp_val is not None:
-            g2_score = round(self._piecewise_linear(gp_val, "cagr_curve"), 2)
-            g2_status = ComponentStatusEnum.IMPLEMENTED_VALID
-            g2_contrib = round(g2_score * g2_full_w, 4)
-            g2_cov = g2_full_w
-            d2_metrics["gross_profit_cagr"] = FastScoringMetricV2(
-                component_id="gross_profit_cagr",
-                dimension_id=d2_id,
-                input_value=gp_val,
-                input_status="AVAILABLE",
-                raw_score_0_100=g2_score,
-                component_score=g2_score,
-                weight_in_dimension=g2_w,
-                overall_weight=g2_full_w,
-                weighted_contribution=g2_contrib,
-                coverage_contribution=g2_cov,
-                status=g2_status,
-                confidence=ConfidenceEnum.HIGH,
-                curve_version="cagr_curve_v1",
-                is_provisional=False,
-                scoring_eligibility=True,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
-        elif is_single_step_statement:
-            d2_metrics["gross_profit_cagr"] = FastScoringMetricV2(
-                component_id="gross_profit_cagr",
-                dimension_id=d2_id,
-                input_status="ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
-                applicability_status="ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED",
-                weight_in_dimension=g2_w,
-                overall_weight=g2_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=ComponentStatusEnum.ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED,
-                confidence=ConfidenceEnum.HIGH,
-                scoring_eligibility=False,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-                blocking_reasons=["Single-step income statement format under US-GAAP without separate Cost of Revenues / Gross Profit line item."],
-                warnings=["ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED: Concept is economically applicable but not separately reported; partial capped sensitivity applied, unallocated weight preserved."],
-            )
-        else:
-            d2_metrics["gross_profit_cagr"] = FastScoringMetricV2(
-                component_id="gross_profit_cagr",
-                dimension_id=d2_id,
-                input_status="INSUFFICIENT_DATA",
-                weight_in_dimension=g2_w,
-                overall_weight=g2_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=ComponentStatusEnum.INSUFFICIENT_DATA,
-                confidence=ConfidenceEnum.INSUFFICIENT,
-                scoring_eligibility=False,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
-
-        # 2.3 cash_conversion_of_growth
-        ccg_rules = rules["cash_conversion_of_growth"]
-        # Evaluated as multi-year incremental cash conversion: delta_cfo / delta_revenue
-        g3_w = comp_weights[d2_id]["cash_conversion_of_growth"]
-        g3_full_w = d2_w * g3_w
-
-        inc_cc_val = None
-        inc_fcf_val = None
-        ccg_blocked = False
-        ccg_block_reasons = []
-        ccg_warnings = []
-
-        if len(periods) >= 2:
-            p_start = periods[0]
-            p_end = periods[-1]
-            rev_start = _get_metric_val(p_start, "revenue")
-            rev_end = _get_metric_val(p_end, "revenue")
-            cfo_start = _get_metric_val(p_start, "operating_cash_flow")
-            if cfo_start is None:
-                cfo_start = _get_metric_val(p_start, "cfo")
-            cfo_end = _get_metric_val(p_end, "operating_cash_flow")
-            if cfo_end is None:
-                cfo_end = _get_metric_val(p_end, "cfo")
-            capex_start = _get_metric_val(p_start, "capex")
-            capex_end = _get_metric_val(p_end, "capex")
-            oi_start = _get_metric_val(p_start, "operating_income")
-            oi_end = _get_metric_val(p_end, "operating_income")
-            d_opinc = (oi_end - oi_start) if (oi_start is not None and oi_end is not None) else None
-
-            if rev_start is not None and rev_end is not None and cfo_start is not None and cfo_end is not None:
-                d_rev = rev_end - rev_start
-                d_cfo = cfo_end - cfo_start
-                if capex_start is not None and capex_end is not None:
-                    fcf_start = cfo_start - capex_start
-                    fcf_end = cfo_end - capex_end
-                    d_fcf = fcf_end - fcf_start
-                else:
-                    fcf_start = None
-                    fcf_end = None
-                    d_fcf = None
-
-                # 6-component working capital cash inflow calculation
-                def _get_wc_components(p):
-                    cl = getattr(p, "total_contract_liabilities", None)
-                    if cl is None:
-                        cl_c = _get_metric_val(p, "deferred_revenue_current") or _get_metric_val(p, "contract_liabilities_current") or _get_metric_val(p, "contract_liabilities") or 0.0
-                        cl_nc = _get_metric_val(p, "noncurrent_deferred_revenue") or _get_metric_val(p, "contract_liabilities_noncurrent") or 0.0
-                        cl = cl_c + cl_nc if (cl_c or cl_nc) else 0.0
-                    ap = _get_metric_val(p, "accounts_payable") or 0.0
-                    acc = _get_metric_val(p, "accrued_operating_liabilities") or _get_metric_val(p, "accrued_expenses") or 0.0
-                    ar = _get_metric_val(p, "accounts_receivable") or _get_metric_val(p, "receivables") or 0.0
-                    inv = _get_metric_val(p, "inventory") or 0.0
-                    oca = _get_metric_val(p, "other_operating_current_assets") or _get_metric_val(p, "other_current_assets") or 0.0
-                    return cl, ap, acc, ar, inv, oca
-
-                cl_s, ap_s, acc_s, ar_s, inv_s, oca_s = _get_wc_components(p_start)
-                cl_e, ap_e, acc_e, ar_e, inv_e, oca_e = _get_wc_components(p_end)
-                wc_inflow_cum = (cl_e - cl_s) + (ap_e - ap_s) + (acc_e - acc_s) - (ar_e - ar_s) - (inv_e - inv_s) - (oca_e - oca_s)
-
-                p_prev = periods[-2]
-                cl_p, ap_p, acc_p, ar_p, inv_p, oca_p = _get_wc_components(p_prev)
-                wc_inflow_end = (cl_e - cl_p) + (ap_e - ap_p) + (acc_e - acc_p) - (ar_e - ar_p) - (inv_e - inv_p) - (oca_e - oca_p)
-
-                is_ma_distorted = bool(m.get("perimeter_restatement_distorted", {}).get("value") or m.get("is_ma_distorted", {}).get("value"))
-                if not is_ma_distorted and d_rev > 0:
-                    acq_total = sum((_get_metric_val(p, "acquisitions") or _get_metric_val(p, "business_acquisitions") or 0.0) for p in periods[1:])
-                    if acq_total > ccg_rules["max_acquisitions_to_revenue_growth"] * d_rev:
-                        is_ma_distorted = True
-
-                # Certified Guard Set (GUARD_1..GUARD_5 from fast_scoring_v2_1_1 policy)
-                if d_rev <= 0 or (d_opinc is not None and d_opinc <= 0):
-                    ccg_blocked = True
-                    ccg_block_reasons.append(f"GUARD_2_GROWTH_CONTRACTION: NOT_INTERPRETABLE_AS_GROWTH_CONVERSION: Multi-year delta revenue <= 0 ({d_rev:,.0f}) or delta operating income <= 0 ({d_opinc}).")
-                elif abs(d_rev) < ccg_rules["min_revenue_growth_usd"] or (rev_start > 0 and (abs(d_rev) / rev_start) < ccg_rules["min_revenue_growth_ratio"]) or (d_opinc is not None and abs(d_opinc) < ccg_rules["min_operating_income_growth_usd"]):
-                    ccg_blocked = True
-                    ccg_block_reasons.append(f"GUARD_1_IMMATERIAL_DENOMINATOR: UNRELIABLE_GROWTH_DENOMINATOR: |delta_revenue| ({abs(d_rev):,.0f}) < ${ccg_rules['min_revenue_growth_usd'] / 1e6:.0f}M or |delta_revenue|/base < {ccg_rules['min_revenue_growth_ratio']} or |delta_opinc| < ${ccg_rules['min_operating_income_growth_usd'] / 1e6:.0f}M.")
-                else:
-                    raw_ratio = d_cfo / d_rev
-                    raw_fcf_ratio = (d_fcf / d_rev) if (d_fcf is not None and d_rev != 0) else None
-                    lo, hi = ccg_rules["ratio_bounds"]
-                    max_wc = ccg_rules["max_working_capital_to_cfo_growth"]
-                    if raw_ratio < lo or raw_ratio > hi:
-                        ccg_blocked = True
-                        ccg_block_reasons.append(f"GUARD_3_EXTREME_OUTLIER: Incremental cash conversion ratio ({raw_ratio:.4f}) outside bounds [{lo}, {hi}].")
-                    elif d_cfo > 0 and ((wc_inflow_end is not None and wc_inflow_end > max_wc * d_cfo) or (wc_inflow_cum is not None and wc_inflow_cum > max_wc * d_cfo)):
-                        ccg_blocked = True
-                        ccg_block_reasons.append("GUARD_4_WORKING_CAPITAL_REVERSAL: WORKING_CAPITAL_DISTORTION: Working capital cash inflow exceeds 100% of delta operating cash flow.")
-                    elif is_ma_distorted:
-                        ccg_blocked = True
-                        ccg_block_reasons.append("GUARD_5_PERIMETER_RESTATEMENT: Material perimeter/M&A restructuring shift distorts growth cash conversion.")
-                    else:
-                        inc_cc_val = raw_ratio
-                        inc_fcf_val = raw_fcf_ratio
+        def _curve_component(comp_id, value, curve, method, unreported=False, blocked_reasons=None, lineage=None):
+            w = comp_weights[d2_id][comp_id]
+            full_w = d2_w * w
+            if value is not None and not blocked_reasons:
+                score = round(self._piecewise_linear(value, curve), 2)
+                return FastScoringMetricV2(
+                    component_id=comp_id, dimension_id=d2_id, input_value=value, input_status="AVAILABLE",
+                    raw_score_0_100=score, component_score=score, weight_in_dimension=w, overall_weight=full_w,
+                    weighted_contribution=round(score * full_w, 4), coverage_contribution=full_w,
+                    status=ComponentStatusEnum.IMPLEMENTED_VALID, confidence=ConfidenceEnum.HIGH,
+                    curve_version=curve, is_provisional=False, scoring_eligibility=True,
+                    input_provenance="DETERMINISTICALLY_CALCULATED", lineage={"method": method, **(lineage or {})},
+                )
+            if unreported:
+                status = ComponentStatusEnum.ECONOMICALLY_APPLICABLE_NOT_SEPARATELY_REPORTED
+                reasons = ["Single-step income statement without a separate gross profit line."]
+            elif blocked_reasons:
+                status, reasons = ComponentStatusEnum.IMPLEMENTED_UNRELIABLE, blocked_reasons
             else:
-                ccg_blocked = True
-                ccg_block_reasons.append("MISSING_DATA_FOR_INCREMENTAL_CASH_CONVERSION")
+                status, reasons = ComponentStatusEnum.INSUFFICIENT_DATA, ["MISSING_INPUT"]
+            return FastScoringMetricV2(
+                component_id=comp_id, dimension_id=d2_id, input_value=value, input_status=str(status.value),
+                weight_in_dimension=w, overall_weight=full_w, weighted_contribution=0.0, coverage_contribution=0.0,
+                status=status, confidence=ConfidenceEnum.INSUFFICIENT, curve_version=curve, scoring_eligibility=False,
+                input_provenance="DETERMINISTICALLY_CALCULATED", blocking_reasons=reasons, lineage=lineage or {},
+            )
+
+        # 2.1 revenue_growth: recency blend of the 3/4/5-year revenue CAGRs
+        rev_metric = m.get("revenue_cagr", {})
+        d2_metrics["revenue_growth"] = _curve_component(
+            "revenue_growth", rev_metric.get("value"), "revenue_growth_curve", "RECENCY_BLENDED_CAGR",
+            lineage={"span_cagrs": (rev_metric.get("inputs") or {}).get("span_cagrs")},
+        )
+
+        # 2.2 gross_margin_trend: recency-weighted least-squares slope of the gross margin (points per year)
+        d2_metrics["gross_margin_trend"] = _curve_component(
+            "gross_margin_trend", m.get("gross_margin_trend", {}).get("value"), "gross_margin_trend_curve",
+            "RECENCY_WEIGHTED_SLOPE_PP_PER_YEAR", unreported=is_single_step_statement,
+        )
+
+        # 2.3 incremental_cash_conversion: recency-weighted change in working-capital-adjusted operating
+        # cash flow over the recency-weighted change in revenue, on the last transitions.
+        icc_rules = rules["incremental_cash_conversion"]
+        tw = self.policy.recency_weighting["transition_weights"]
+
+        def _wc_inflow(p_now, p_prev):
+            def comps(p):
+                cl = getattr(p, "total_contract_liabilities", None)
+                if cl is None:
+                    cl_c = _get_metric_val(p, "deferred_revenue_current") or _get_metric_val(p, "contract_liabilities_current") or _get_metric_val(p, "contract_liabilities") or 0.0
+                    cl_nc = _get_metric_val(p, "noncurrent_deferred_revenue") or _get_metric_val(p, "contract_liabilities_noncurrent") or 0.0
+                    cl = cl_c + cl_nc
+                return (
+                    cl,
+                    _get_metric_val(p, "accounts_payable") or 0.0,
+                    _get_metric_val(p, "accrued_operating_liabilities") or _get_metric_val(p, "accrued_expenses") or 0.0,
+                    -(_get_metric_val(p, "accounts_receivable") or _get_metric_val(p, "receivables") or 0.0),
+                    -(_get_metric_val(p, "inventory") or 0.0),
+                    -(_get_metric_val(p, "other_operating_current_assets") or _get_metric_val(p, "other_current_assets") or 0.0),
+                )
+            return sum(x - y for x, y in zip(comps(p_now), comps(p_prev)))
+
+        revs = [_get_metric_val(p, "revenue") for p in periods]
+        cfos = [_get_metric_val(p, "operating_cash_flow") if _get_metric_val(p, "operating_cash_flow") is not None else _get_metric_val(p, "cfo") for p in periods]
+        adj_cfos = [None] + [
+            (cfos[i] - _wc_inflow(periods[i], periods[i - 1])) if cfos[i] is not None else None
+            for i in range(1, len(periods))
+        ]
+        n_trans = min(len(periods) - 2, len(tw))
+        icc_val, icc_block, icc_lineage = None, [], {}
+        if n_trans < icc_rules["min_transitions"]:
+            icc_block = ["INSUFFICIENT_TRANSITIONS"]
         else:
-            ccg_blocked = True
-            ccg_block_reasons.append("INSUFFICIENT_ANNUAL_PERIODS")
-
-        ccg_nodes = curves["cash_conversion_of_growth_curve"]
-
-        if not ccg_blocked and inc_cc_val is not None:
-            # Piecewise linear interpolation
-            if inc_cc_val <= ccg_nodes[0][0]:
-                g3_score = ccg_nodes[0][1]
-            elif inc_cc_val >= ccg_nodes[-1][0]:
-                g3_score = ccg_nodes[-1][1]
+            idx = list(range(len(periods) - n_trans, len(periods)))
+            if any(revs[i] is None or revs[i - 1] is None or adj_cfos[i] is None or adj_cfos[i - 1] is None for i in idx):
+                icc_block = ["WORKING_CAPITAL_UNRELIABLE: missing revenue or operating cash flow"]
             else:
-                for i in range(len(ccg_nodes) - 1):
-                    x1, y1 = ccg_nodes[i]
-                    x2, y2 = ccg_nodes[i + 1]
-                    if x1 <= inc_cc_val <= x2:
-                        g3_score = y1 + (inc_cc_val - x1) * (y2 - y1) / (x2 - x1)
-                        break
+                w_chrono = [x / sum(tw[:n_trans]) for x in reversed(tw[:n_trans])]
+                w_drev = sum(w * (revs[i] - revs[i - 1]) for w, i in zip(w_chrono, idx))
+                w_dcfo = sum(w * (adj_cfos[i] - adj_cfos[i - 1]) for w, i in zip(w_chrono, idx))
+                base_rev = revs[idx[0] - 1]
+                acq = sum((_get_metric_val(periods[i], "acquisitions") or _get_metric_val(periods[i], "business_acquisitions") or 0.0) for i in idx)
+                is_ma = bool(m.get("perimeter_restatement_distorted", {}).get("value") or m.get("is_ma_distorted", {}).get("value"))
+                icc_lineage = {"weighted_delta_revenue": w_drev, "weighted_delta_adjusted_cfo": w_dcfo, "transitions": n_trans}
+                if w_drev <= 0:
+                    icc_block = [f"NEGATIVE_REVENUE_GROWTH: weighted revenue change {w_drev:,.0f}"]
+                elif base_rev and base_rev > 0 and w_drev / base_rev < icc_rules["min_weighted_growth_to_base_revenue"]:
+                    icc_block = [f"UNRELIABLE_GROWTH_DENOMINATOR: weighted revenue change / base revenue {w_drev / base_rev:.4f}"]
+                elif is_ma or acq > icc_rules["max_acquisitions_to_revenue_growth"] * (revs[idx[-1]] - base_rev):
+                    icc_block = ["M_AND_A_DISTORTED: acquisitions explain a material part of the revenue growth"]
                 else:
-                    g3_score = rules["unresolved_curve_score"]
+                    icc_val = w_dcfo / w_drev
+        d2_metrics["incremental_cash_conversion"] = _curve_component(
+            "incremental_cash_conversion", icc_val, "incremental_cash_conversion_curve",
+            "RECENCY_WEIGHTED_DELTA_ADJUSTED_CFO_OVER_DELTA_REVENUE", blocked_reasons=icc_block, lineage=icc_lineage,
+        )
+        ccg_blocked = bool(icc_block)
 
-            g3_score = round(g3_score, 2)
-            g3_status = ComponentStatusEnum.IMPLEMENTED_PROVISIONAL
-            g3_contrib = round(g3_score * g3_full_w, 4)
-            g3_cov = g3_full_w
-            d2_metrics["cash_conversion_of_growth"] = FastScoringMetricV2(
-                component_id="cash_conversion_of_growth",
-                dimension_id=d2_id,
-                input_value={
-                    "incremental_cash_conversion": inc_cc_val,
-                    "incremental_fcf_conversion": inc_fcf_val,
-                    "method": "MULTI_YEAR_DELTA_OCF_OVER_DELTA_REVENUE",
-                },
-                input_status="AVAILABLE",
-                raw_score_0_100=g3_score,
-                component_score=g3_score,
-                weight_in_dimension=g3_w,
-                overall_weight=g3_full_w,
-                weighted_contribution=g3_contrib,
-                coverage_contribution=g3_cov,
-                status=g3_status,
-                confidence=ConfidenceEnum.MEDIUM,
-                curve_version="incremental_cash_conversion_v2",
-                is_provisional=True,
-                scoring_eligibility=True,
-                input_provenance="PROVISIONAL_POLICY_DERIVED",
-                warnings=[f"DIAGNOSTIC_INCREMENTAL_FCF_CONVERSION = {inc_fcf_val:.4f}" if inc_fcf_val is not None else "FCF diagnostic unavailable"],
-            )
-        else:
-            # When blocked: contribution = 0, coverage = 0, status = IMPLEMENTED_UNRELIABLE
-            d2_metrics["cash_conversion_of_growth"] = FastScoringMetricV2(
-                component_id="cash_conversion_of_growth",
-                dimension_id=d2_id,
-                input_status="IMPLEMENTED_UNRELIABLE",
-                weight_in_dimension=g3_w,
-                overall_weight=g3_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=ComponentStatusEnum.IMPLEMENTED_UNRELIABLE,
-                confidence=ConfidenceEnum.INSUFFICIENT,
-                scoring_eligibility=False,
-                is_provisional=True,
-                input_provenance="PROVISIONAL_POLICY_DERIVED",
-                blocking_reasons=ccg_block_reasons,
-                warnings=ccg_block_reasons + ["CASH_CONVERSION_OF_GROWTH_BLOCKED: Contribution=0 and Coverage=0 due to invalid growth denominator or cyclical working capital distortion."],
-            )
-
-        # 2.4 positive_revenue_growth_ratio (Weight: 0.15 in Dim 2)
-        g4_w = comp_weights[d2_id]["positive_revenue_growth_ratio"]
-        g4_full_w = d2_w * g4_w
-        prg_val = m.get("positive_revenue_growth_ratio", {}).get("value")
-        if prg_val is not None:
-            g4_score = round(self._piecewise_linear(prg_val, "growth_persistence_curve"), 2)
-            g4_status = ComponentStatusEnum.IMPLEMENTED_VALID
-            g4_contrib = round(g4_score * g4_full_w, 4)
-            g4_cov = g4_full_w
-            d2_metrics["positive_revenue_growth_ratio"] = FastScoringMetricV2(
-                component_id="positive_revenue_growth_ratio",
-                dimension_id=d2_id,
-                input_value=prg_val,
-                input_status="AVAILABLE",
-                raw_score_0_100=g4_score,
-                component_score=g4_score,
-                weight_in_dimension=g4_w,
-                overall_weight=g4_full_w,
-                weighted_contribution=g4_contrib,
-                coverage_contribution=g4_cov,
-                status=g4_status,
-                confidence=ConfidenceEnum.HIGH,
-                curve_version="growth_persistence_curve_v1",
-                is_provisional=False,
-                scoring_eligibility=True,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
-        else:
-            d2_metrics["positive_revenue_growth_ratio"] = FastScoringMetricV2(
-                component_id="positive_revenue_growth_ratio",
-                dimension_id=d2_id,
-                input_status="MISSING",
-                weight_in_dimension=g4_w,
-                overall_weight=g4_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=ComponentStatusEnum.INSUFFICIENT_DATA,
-                confidence=ConfidenceEnum.INSUFFICIENT,
-                scoring_eligibility=False,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
+        # 2.4 positive_revenue_growth_persistence: recency-weighted share of years with revenue growth
+        d2_metrics["positive_revenue_growth_persistence"] = _curve_component(
+            "positive_revenue_growth_persistence", m.get("positive_revenue_growth_ratio", {}).get("value"),
+            "growth_persistence_curve", "RECENCY_WEIGHTED_TRANSITIONS",
+        )
 
         d2_weighted = sum(m_obj.weighted_contribution for m_obj in d2_metrics.values())
         d2_cov = sum(m_obj.coverage_contribution for m_obj in d2_metrics.values())
@@ -1602,7 +1397,7 @@ class FastScoringEngineV2:
             previous_metric_window=prev_metric_window,
             corrected_metric_window=corr_metric_window,
             mcft_refresh_metrics_delta=mcft_delta_dict,
-            cash_conversion_of_growth_status="IMPLEMENTED_UNRELIABLE" if ccg_blocked else "IMPLEMENTED_PROVISIONAL",
+            cash_conversion_of_growth_status="IMPLEMENTED_UNRELIABLE" if ccg_blocked else "IMPLEMENTED_VALID",
             accounting_integrity_status=v1_status,
             accounting_integrity_curve_version="v2_adverse_discriminating",
             lookback_period=self.policy.requested_history_years,
