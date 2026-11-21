@@ -21,30 +21,29 @@ Detalle: `docs/audits/fase0_5.md`. Resultado: `federales run` descarga los datos
 
 Detalle: `docs/audits/fase0_6.md`. Política `fast_scoring` 3.1.0: ponderación por antigüedad (Opción C), curvas continuas de apalancamiento y remuneración en acciones, crecimiento V2, sin la concentración de clientes que nunca se calculaba, empresas sin deuda declarada como caja neta y ROIC validado. Estrategia mid/large 1.5.0: umbral de DEEP en 85 y emisores extranjeros fuera con motivo explícito. Universo con TXSE. Selección para DEEP hoy (12): ADBE, ANET, DECK, DOCS, FTNT, MNST, MSFT, NVDA, PCTY, QLYS, RMBS, VEEV.
 
-## Fase 0.7 — Diagnóstico integral de FAST  ← PRIORIDAD ACTUAL
+## Fase 0.7 — Diagnóstico integral de FAST  ✔ CERRADA (2026-11-21)
 
-Objetivo: **encontrar de una vez todo lo que falta por cerrar en FAST** antes de corregir nada más. Revisión de cada etapa (universo, datos de mercado, extracción, métricas, filtro, perfiles, score, cobertura, selección para DEEP, salidas): qué datos usa, si se obtienen todos los que existen en la fuente (y, si faltan, demostrar que es porque no vienen), en qué se basa cada decisión, qué reglas no discriminan y qué contradicciones internas hay. Incluye si el marco de estrategias permite definir una estrategia small completa (filtro y score) solo con configuración. Sin cambios de código: un único documento con los hallazgos, sus decisiones y el plan de la fase siguiente. Prompt: `docs/project/prompts/fase0_7_diagnostico_fast.md`.
+Detalle: `docs/audits/fase0_7.md`. 31 hallazgos, cinco críticos: deuda inflada por etiquetas que se solapan, datos sin control de antigüedad, ROIC sin calcular en el filtro mid/large, beneficio bruto dependiente de la etiqueta `GrossProfit` y empresas con varias clases de acciones sin capitalización (META, GOOGL, MA…). Las cifras extraídas del 10-K coinciden al dólar en 18 empresas. Decisiones: se aceptan D1a–D1f (datos que no se declaran) y D5 (distress); las de método (D2, D3, D4, D6) pasan al rediseño del método.
 
-Problemas ya conocidos que entran en el diagnóstico (no se arreglan por separado):
-- Extracción de intereses y deuda en la serie anual (24 empresas sin gasto por intereses); FCFS, AROC y KLAC sin beneficio operativo.
-- Integridad contable: da 90 a casi todas y pesa la mitad de la dimensión de gobierno.
-- Extracción de distress sin validar con casos reales (hallazgo 11; p. ej., el "Chapter 11" de AMD).
-- Etiquetas antiguas en las salidas (hallazgo 33) y umbrales escritos en plantillas de informes.
-- Dos motores de reglas del filtro (árbol declarativo en mid/large y `rules_v1` en small).
-- Arquetipo económico del enriquecimiento sin sector; rama muerta de emisores extranjeros en el adaptador.
-- Librería que altera métricas al cambiar versiones de pandas o edgartools (hallazgo 2).
+## Fase 0.8 — Datos fiables  ← PRIORIDAD ACTUAL
 
-## Fase 0.8 — Correcciones finales de FAST
+Objetivo: que FAST trabaje con **una sola extracción de datos, correcta y con control de antigüedad**, que usen a la vez el filtro y el score, y con un catálogo de métricas sobre el que se pueda construir cualquier método. No cambia el método: las reglas y el score actuales se mantienen hasta la 0.9. Alcance aprobado: sección 8 de `docs/audits/fase0_7.md` (H1–H16, H31, D1a–D1f, D5, errores que no cambian el método). Prompt: `docs/project/prompts/fase0_8_datos.md`.
 
-Aplicar lo decidido en el diagnóstico de la 0.7, en una sola fase, y dar FAST por terminado. Alcance según el documento de la 0.7.
+## Diseño del método de valoración por estrategia (sesión central, en paralelo con la 0.8)
 
-## Fase 0.9 — Base de datos local (propuesta)
+Sin código. La sesión central y el usuario deciden el método del Company Score por estrategia: arquitectura común (filtro de higiene, calidad por tipo de negocio, penalizaciones que no se compensan, eje de precio, selección para DEEP), parámetros en el `.json` de cada estrategia y cómo encajan mid/large y la estrategia small del usuario. Propuesta: `docs/scoring/metodo_por_estrategia.md`. Incluye las decisiones de método aplazadas de la 0.7 (D2, D3, D4, D6).
+
+## Fase 0.9 — Método nuevo por estrategia
+
+Aplicar el método aprobado como un motor genérico parametrizado por la estrategia, con mid/large y small definidas solo con configuración, sobre el catálogo de métricas de la 0.8. Un solo motor de reglas. Comparación antes/después con datos reales (quién entra en DEEP y por qué), calibración de los umbrales y ejecución completa online y offline. Al cerrarla, FAST queda terminado.
+
+## Fase 0.10 — Base de datos local (propuesta)
 
 Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo que el usuario consulta y lo que se acumula en el tiempo: empresas (por CIK), ejecuciones con su procedencia, resultados de FAST por ejecución y selección para DEEP. DEEP escribirá en ella desde el principio, y las fases 3 y 6 añadirán sus tablas. Las cachés y descargas siguen siendo ficheros. Solo se crean las tablas que algo usa ya. Alcance a confirmar con el usuario antes de encargarla.
 
 ## Fase 1 — DEEP (valoración por escenarios)
 
-- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST, supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. Política de tasa de descuento única: unifica también las tres hipótesis de coste de capital de FAST (filtro 4,0 % + 5,0 %; enriquecimiento 4,5 % + 4,42 %; referencia ROIC 8,5 %). Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
+- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST (incluido el eje de precio de FAST, para no duplicar la valoración: FAST ordena con múltiplos simples, DEEP valora por escenarios), supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. Política de tasa de descuento única: unifica también las tres hipótesis de coste de capital de FAST (filtro 4,0 % + 5,0 %; enriquecimiento 4,5 % + 4,42 %; referencia ROIC 8,5 %). Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
 - [ ] 1.2 Ingesta documental desde EDGAR (10-K, 10-Q, 8-K, Form 4) con troceo para modelos de contexto limitado.
 - [ ] 1.3 Pasada 1 del LLM: supuestos por escenario (bajista / normal / alcista), cada uno justificado con cita a la fuente.
 - [ ] 1.4 Motor en Python: DCF por escenario → valor por acción; DCF inverso (crecimiento implícito en el precio actual). Partir del inventario de la valoración borrada (hallazgo 25 de la Fase 0, recuperable del tag `pre-cleanup`).
@@ -64,7 +63,7 @@ Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo 
 
 ## Fase 3 — Interfaz, portfolio, watchlist y diario
 
-- [ ] 3.1 Ampliar la base de datos local (Fase 0.9) con portfolio, watchlist y diario.
+- [ ] 3.1 Ampliar la base de datos local (Fase 0.10) con portfolio, watchlist y diario.
 - [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería.
 - [ ] 3.3 Watchlist (entrada desde FAST/DEEP o manual).
 - [ ] 3.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
@@ -73,10 +72,9 @@ Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo 
 
 ## Fase 4 — Estrategias
 
-- [ ] 4.1 La estrategia como objeto único que configura todas las etapas (filtro, scoring, DEEP, tamaño de posición, venta, alertas). Parte de la estrategia ya desacoplada en la Fase 0.5.
-- [ ] 4.2 Estrategia small completa (filtro y score), definida por el usuario y aplicada solo con configuración si el diagnóstico de la 0.7 lo hace posible.
-- [ ] 4.3 Asistente para que el usuario defina o ajuste una estrategia.
-- [ ] 4.4 **Auditoría de cierre**.
+- [ ] 4.1 La estrategia como objeto único que configura el resto de etapas (DEEP, tamaño de posición, venta, alertas). El filtro y el score por estrategia quedan hechos en la Fase 0.9.
+- [ ] 4.2 Asistente para que el usuario defina o ajuste una estrategia.
+- [ ] 4.3 **Auditoría de cierre**.
 
 ## Fase 5 — Noticias, seguimiento y calendario
 
