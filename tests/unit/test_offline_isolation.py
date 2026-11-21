@@ -93,9 +93,10 @@ def test_market_snapshot_is_required():
         assert mkt[t]["price"] is not None
         assert mkt[t]["price_source"] == "FROZEN_MARKET_DATA_SNAPSHOT"
 
-    with pytest.raises(OfflineIsolationError, match="missing or incomplete"):
-        yf.get_market_data(["NON_EXISTENT_UNKNOWN_TICKER_12345"], data_cutoff="2026-10-08")
-    with pytest.raises(OfflineIsolationError, match="missing or incomplete"):
+    # A ticker without a price (e.g. newly listed) is left out instead of stopping the filter.
+    mkt = yf.get_market_data(["MSFT", "NON_EXISTENT_UNKNOWN_TICKER_12345"], data_cutoff="2026-10-08")
+    assert "NON_EXISTENT_UNKNOWN_TICKER_12345" not in mkt and mkt["MSFT"]["price"] is not None
+    with pytest.raises(OfflineIsolationError, match="missing or unreadable"):
         yf.get_market_data(["MSFT"], data_cutoff="1999-01-01")
 
 

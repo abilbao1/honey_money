@@ -87,11 +87,14 @@ class YFinanceProvider:
                                     "terminal_market_status": term_status,
                                     "price_source": "FROZEN_MARKET_DATA_SNAPSHOT",
                                 }
-                        if all(t in results for t in tickers if t != "SPY"):
-                            return results
+                        missing = sorted(t for t in tickers if t != "SPY" and t not in results)
+                        if missing:
+                            # Securities without a price (e.g. newly listed) are screened as unpriced, not fatal.
+                            logger.warning(f"No market data for {len(missing)} tickers: {', '.join(missing[:20])}")
+                        return results
                 except Exception as e:
                     logger.warning(f"Could not load frozen market snapshot from {p}: {e}")
 
         raise OfflineIsolationError(
-            f"Market data snapshot for {cutoff_date} missing or incomplete; run `federales fetch market --cutoff {cutoff_date}`."
+            f"Market data snapshot for {cutoff_date} missing or unreadable; run `federales fetch market --cutoff {cutoff_date}`."
         )
