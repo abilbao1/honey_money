@@ -63,6 +63,7 @@ ENRICHED_CANDIDATE_SCHEMA = pa.schema([
     ("accounting_flag_count", pa.int64()),
     ("valuation_data_coverage", pa.float64()),
     ("quantitative_baseline", pa.string()),
+    ("distress_status", pa.string()),
     ("validation_issues", pa.string()),
     ("validation_error_count", pa.int64()),
     ("validation_warning_count", pa.int64()),

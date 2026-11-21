@@ -49,14 +49,10 @@ def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limi
             logger.info(f"Market data of {data_cutoff} already downloaded: {market_file}")
         else:
             market_data.run(data_cutoff)
-    screen(strategy, data_cutoff, run_dir, limit=limit)
+    screen(strategy, data_cutoff, run_dir, limit=limit, fetch_documents=online)
     if strategy != "mid-large":
         logger.info("Scoring is only defined for mid-large; stopping after screen.")
         return
-    if online:
-        from src.fetch import sec_documents
-
-        sec_documents.run(run_dir, data_cutoff)
     score(run_dir, data_cutoff=data_cutoff, strategy=strategy)
 
 
@@ -81,15 +77,27 @@ def _load_strategy_config(strategy: str):
     return get_strategy(strategy)
 
 
-def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0) -> int:
-    """Run the Stage 1 filter on the local data of the cutoff and write the candidates into run_dir."""
+def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0, fetch_documents: bool = False) -> int:
+    """Stage 1 filter on the local data of the cutoff, distress of the survivors and enrichment.
+
+    fetch_documents (online run): downloads the SEC documents of the survivors between the filter
+    and the distress check; otherwise the documentary snapshot of the cutoff already on disk is used.
+    """
     from src.screening.offline import OfflineNetworkGuard
 
     if strategy not in SUPPORTED_STRATEGIES:
         raise ValueError(f"Unsupported strategy {strategy!r}; use one of {SUPPORTED_STRATEGIES}")
     os.makedirs(run_dir, exist_ok=True)
     with OfflineNetworkGuard():
-        _screen(strategy, data_cutoff, run_dir, limit=limit)
+        state = _screen(strategy, data_cutoff, run_dir, limit=limit)
+    if state and fetch_documents and state["passed"]:
+        from src.fetch import sec_documents
+
+        sec_documents.run_for({r.candidate.cik: (r.candidate.ticker, r.candidate.company_name)
+                               for r in state["passed"]}, data_cutoff)
+    if state:
+        with OfflineNetworkGuard():
+            _finish_screen(state)
     Path(run_dir, "run.json").write_text(json.dumps(_provenance(strategy, data_cutoff), indent=2), encoding="utf-8")
     return 0
 
@@ -127,17 +135,15 @@ def _sic_details(cik: str) -> Dict[str, Any]:
     return {"sic": rec.get("sic") or None, "sic_description": rec.get("description") or None}
 
 
-def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> None:
+def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Optional[Dict[str, Any]]:
+    """Filter: universe, single extraction, metrics of the catalog and the strategy's rules."""
     from src.financials import coverage, store
-    from src.financials.catalog import Company, require
+    from src.financials.catalog import require
     from src.fetch.sec_universe import load_universe
-    from src.screening.candidate_loader import CandidateLoader
-    from src.screening.enrichment import enrich_candidate
     from src.screening.filter_engine import FilterEngine
     from src.screening.metrics import screen_company
     from src.screening.models import Candidate
     from src.screening.providers.yfinance_provider import YFinanceProvider
-    from src.screening.screener import ValuationScreener, select_top_candidates
 
     run_id = f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
     if not data_cutoff:
@@ -153,7 +159,6 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
     is_mid_large = strategy == "mid-large"
 
     q_screener = FilterEngine(strat_config)
-    loader = CandidateLoader(output_dir=output_dir)
 
     logger.info("Step 1: universe of the cutoff and sector exclusions")
     universe = load_universe(data_cutoff)
@@ -170,7 +175,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
     logger.info(f"With financial facts: {len(pre_candidates)} issuers")
     if not pre_candidates:
         logger.warning("No company has financial facts.")
-        return
+        return None
 
     logger.info("Step 3: market data of the cutoff (local snapshot)")
     bulk_prices = YFinanceProvider().get_market_data([u["symbol"] for u in pre_candidates], data_cutoff=data_cutoff)
@@ -208,33 +213,72 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Non
     coverage.write(output_dir, "universe", universe_status.values())
     coverage.write(output_dir, "survivors", [universe_status[r.candidate.ticker] for r in passed])
 
+    return {"strategy": strategy, "strategy_id": strategy_id, "strategy_version": strategy_version,
+            "is_mid_large": is_mid_large, "config": strat_config, "cutoff": data_cutoff, "run_dir": output_dir,
+            "passed": passed, "borderline": borderline, "prices": bulk_prices}
+
+
+def _finish_screen(st: Dict[str, Any]) -> None:
+    """Distress of the survivors (D5), ordering, enrichment and outputs."""
+    from src.fetch.sec_documents import load_documentary_snapshot
+    from src.financials import store
+    from src.financials.catalog import Company
+    from src.screening import distress
+    from src.screening.candidate_loader import CandidateLoader
+    from src.screening.enrichment import enrich_candidate
+    from src.screening.screener import ValuationScreener, select_top_candidates
+
+    strategy, data_cutoff, output_dir = st["strategy"], st["cutoff"], st["run_dir"]
+    strat_config, strategy_id, strategy_version = st["config"], st["strategy_id"], st["strategy_version"]
+    loader = CandidateLoader(output_dir=output_dir)
+
+    logger.info("Step 5: distress of the survivors (bankruptcy, going concern, liquidation)")
+    entities = (load_documentary_snapshot(data_cutoff) or {}).get("entities") or {}
+    passed, report = [], []
+    for res in st["passed"]:
+        d = distress.evaluate(entities.get(res.candidate.cik), data_cutoff, res.candidate.company_name)
+        res.distress = d
+        report.append({"cik": res.candidate.cik, "ticker": res.candidate.ticker, "status": d.status,
+                       "reason": d.reason, "evidence": d.evidence})
+        if d.status == distress.BLOCKED:
+            logger.warning(f"  {res.candidate.ticker}: blocked by distress ({d.reason}): {'; '.join(d.evidence)}")
+        else:
+            passed.append(res)
+    counts = {k: sum(r["status"] == k for r in report) for k in (distress.BLOCKED, distress.CLEAR, distress.NO_EVIDENCE)}
+    Path(output_dir, "distress.json").write_text(json.dumps(
+        {"data_cutoff": data_cutoff, "documentary_snapshot": bool(entities), "counts": counts,
+         "companies": report}, indent=1), encoding="utf-8")
+    logger.info(f"Distress: {counts}")
+
     if passed:
-        logger.info("Step 5: ordering")
-        if is_mid_large:
+        logger.info("Step 6: ordering")
+        if st["is_mid_large"]:
             top, leftover = select_top_candidates(passed, max_candidates=strat_config.metadata.get("maximum_candidates"))
             final_candidates = top + leftover
         else:
             final_candidates = ValuationScreener().score_candidates(passed, {}, strat_config.valuation_ranking)
             top = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
 
-        logger.info(f"Step 6: enriching {len(top)} candidates")
+        logger.info(f"Step 7: enriching {len(top)} candidates")
         enriched = []
         for res in top:
             facts = store.load(res.candidate.cik, data_cutoff)
-            market = dict(bulk_prices.get(res.candidate.ticker, {}), classes_included=res.metrics.classes_included)
+            market = dict(st["prices"].get(res.candidate.ticker, {}), classes_included=res.metrics.classes_included)
             c = Company(facts, market, res.candidate.ticker, data_cutoff)
-            enriched.append(enrich_candidate(res, c, _sic_details(res.candidate.cik), strategy_id=strategy_id,
-                                             strategy_version=strategy_version, data_cutoff=data_cutoff))
+            e = enrich_candidate(res, c, _sic_details(res.candidate.cik), strategy_id=strategy_id,
+                                 strategy_version=strategy_version, data_cutoff=data_cutoff)
+            e.distress_status = res.distress.status
+            enriched.append(e)
 
-        logger.info("Step 7: saving results")
+        logger.info("Step 8: saving results")
         loader.save_stage1_candidates(final_candidates, strategy, data_cutoff=data_cutoff)
         loader.save_candidates(final_candidates, strategy, data_cutoff=data_cutoff)
         loader.save_enriched_candidates(enriched, strategy, data_cutoff=data_cutoff)
         logger.info(f"Saved {len(enriched)} enriched candidates.")
 
-    if borderline:
-        loader.save_borderline(borderline, strategy)
-        logger.info(f"Saved {len(borderline)} borderline candidates.")
+    if st["borderline"]:
+        loader.save_borderline(st["borderline"], strategy)
+        logger.info(f"Saved {len(st['borderline'])} borderline candidates.")
 
 
 # ---------------------------------------------------------------------------
@@ -352,8 +396,7 @@ SCORES_SCHEMA = pa.schema([
     ("cik", pa.string()), ("canonical_ticker", pa.string()), ("legal_entity_name", pa.string()),
     ("data_cutoff", pa.string()), ("strategy_id", pa.string()), ("strategy_version", pa.string()),
     ("policy_version", pa.string()), ("adapter_version", pa.string()),
-    ("distress_evidence_coverage", pa.string()), ("distress_gate_result", pa.string()),
-    ("distress_lifecycle_status", pa.string()), ("distress_status", pa.string()),
+    ("distress_status", pa.string()),
     ("score_primary", pa.float64()), ("score_sensitivity", pa.float64()),
     ("D1", pa.float64()), ("D2", pa.float64()), ("D3", pa.float64()), ("D4", pa.float64()),
     ("validated_coverage", pa.float64()), ("activation_eligible_coverage", pa.float64()),
@@ -361,6 +404,24 @@ SCORES_SCHEMA = pa.schema([
     ("deep_selected", pa.bool_()), ("deep_selection_reason", pa.string()),
     ("blocking_reason", pa.string()), ("warning_summary", pa.string()), ("warnings", pa.string()),
 ])
+
+
+def _scored_coverage(run_path: Path, candidates_df, records: List[Dict[str, Any]], data_cutoff: str) -> None:
+    """Coverage of the catalog metrics among the scored companies (metric_coverage.json)."""
+    from src.financials import coverage, store
+    from src.financials.catalog import Company
+
+    prices = {str(r.get("cik", "")).zfill(10): r.get("current_price") for _, r in candidates_df.iterrows()}
+    per_company = []
+    for r in records:
+        if r["population_bucket"] != "SCORED":
+            continue
+        facts = store.load(r["cik"], data_cutoff[:10])
+        if facts is not None:
+            price = prices.get(r["cik"])
+            c = Company(facts, {"price": price if price == price else None}, r["canonical_ticker"], data_cutoff[:10])
+            per_company.append(coverage.statuses(c.all_values()))
+    coverage.write(str(run_path), "scored", per_company)
 
 
 def _check_input(df) -> None:
@@ -461,10 +522,7 @@ def score(
                 "policy_version": policy.version,
                 "weight_set": weight_set,
                 "adapter_version": adapter.ADAPTER_VERSION,
-                "distress_evidence_coverage": _clean_opt_str(cand_meta.get("distress_evidence_coverage")),
-                "distress_gate_result": _clean_opt_str(cand_meta.get("distress_gate_result")),
-                "distress_lifecycle_status": _clean_opt_str(cand_meta.get("distress_lifecycle_status")),
-                "distress_status": _clean_opt_str(cand_meta.get("distress_status") or cand_meta.get("distress_gate_result")),
+                "distress_status": _clean_opt_str(cand_meta.get("distress_status")),
             }
 
             if ent_in is None:
@@ -486,8 +544,7 @@ def score(
                 "GROWTH_QUALITY_AND_PERSISTENCE", "OPERATING_ECONOMICS_AND_VALUE_CAPTURE",
                 "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY", "GOVERNANCE_EXECUTION_AND_RISK")]
             d_scores = [d.raw_dimension_score if d else None for d in dims]
-            distress_warns = [str(w) for w in cand_meta.get("warnings", []) if "DISTRESS" in str(w)]
-            all_warns = list(score_eval.warnings) + [w for w in distress_warns if w not in score_eval.warnings]
+            all_warns = list(score_eval.warnings)
             rec = {
                 **base,
                 "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
@@ -513,6 +570,7 @@ def score(
                 f"ValidatedCoverage={rec['validated_coverage']:.2%}, Tier={rec['coverage_tier']}"
             )
 
+    _scored_coverage(run_path, candidates_df, records, data_cutoff)
     buckets = [r["population_bucket"] for r in records]
     counts = {
         "selected_count": selected_count,

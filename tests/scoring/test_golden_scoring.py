@@ -3,8 +3,9 @@
 Scores 14 companies taken from the 2026-10-08 mid/large run and checks that
 statuses, coverage, scores, dimensions D1-D4 and every component match the
 values that run produced. The sample covers: high / limited / insufficient
-coverage, accounting integrity 90 / 70 / 40 / 30 / no data, partial distress
-evidence and the three out-of-scope profiles (two mining, one bank).
+coverage, accounting integrity 90 / 70 / 40 / 30 / no data and the three
+out-of-scope profiles (two mining, one bank). Distress is checked after the filter
+(src/screening/distress.py), not by the score.
 """
 import json
 from pathlib import Path
@@ -17,7 +18,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scoring"
 
 STATUS_KEYS = [
     "population_bucket", "result_status", "final_gate_status",
-    "coverage_tier", "distress_evidence_coverage", "distress_gate_result", "distress_status",
+    "coverage_tier",
     "profile_applicability_status", "blocking_reason", "weight_set", "deep_selected", "deep_selection_reason",
 ]
 NUM_KEYS = ["score_primary", "score_sensitivity", "D1", "D2", "D3", "D4",

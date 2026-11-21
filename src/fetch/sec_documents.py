@@ -570,16 +570,19 @@ def collect_target_ciks(run_dir: str) -> Dict[str, Tuple[str, str]]:
 
 
 def run(run_dir: str, cutoff: str, workers: int = 4) -> str:
-    """Acquire the documentary evidence of the companies of run_dir into the snapshot of the cutoff.
+    """Acquire the documentary evidence of the companies of run_dir into the snapshot of the cutoff."""
+    return run_for(collect_target_ciks(run_dir), cutoff, workers)
 
-    Companies already in that snapshot from another run are kept; the run's companies are
-    refreshed. Returns the snapshot path.
+
+def run_for(target_ciks: Dict[str, Tuple[str, str]], cutoff: str, workers: int = 4) -> str:
+    """Acquire the documentary evidence of {cik: (ticker, name)} into the snapshot of the cutoff.
+
+    Companies already in that snapshot from another run are kept; these are refreshed.
+    Returns the snapshot path.
     """
     global REFERENCE_DATE
     REFERENCE_DATE = cutoff
     output = documentary_snapshot_path(cutoff)
-
-    target_ciks = collect_target_ciks(run_dir)
     entities_out: Dict[str, Any] = {}
     if output.is_file():
         entities_out = dict(json.loads(output.read_text(encoding="utf-8")).get("entities", {}))

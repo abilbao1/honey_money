@@ -78,6 +78,7 @@ class EnrichedCandidate:
     is_valid_for_analysis: bool = True
     enrichment_status: Optional[str] = None
     stage1_enrichment_status: str = "SUCCESS"
+    distress_status: Optional[str] = None     # CLEAR / NO_EVIDENCE (blocked companies are not enriched)
 
 
 def safe_div(a, b):

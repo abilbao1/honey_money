@@ -16,7 +16,6 @@ from src.financials.catalog import Company
 from src.scoring.contracts.fast_scoring import FastScoringEntityInput
 from src.scoring.contracts.historical_consumption import HistoricalFinancialSeriesInput
 from src.scoring.fast_applicability_gate import FastApplicabilityGate
-from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver
 from src.scoring.identity_gate import EntityIdentityGate
 from src.scoring.policy import load_policy
 from src.screening.accounting_integrity_extractor import SecAccountingIntegrityExtractor
@@ -361,13 +360,8 @@ class PreliminaryParquetToFastInputAdapter:
             precomputed_status = c_dict.get("precomputed_result_status") or meta.get("result_status")
             fin_series_json = c_dict.get("financial_series_json")
 
-            # Preserve H4 distress metadata from self-contained row
-            for fld in (
-                "distress_evidence_coverage",
-                "distress_gate_result",
-                "distress_lifecycle_status",
-                "distress_evidence_ledger_json",
-            ):
+            # Distress status decided after the filter
+            for fld in ("distress_status",):
                 val = c_dict.get(fld)
                 if val is not None and not (isinstance(val, float) and val != val):
                     meta[fld] = val
@@ -509,63 +503,25 @@ class PreliminaryParquetToFastInputAdapter:
 
         candidate_dict = dict(c_dict)
 
-        # 2. Combined Gate Resolution with Deterministic Precedence
-        gate_res = FastGatePrecedenceResolver.resolve(
-            candidate_dict,
-            data_cutoff=self.data_cutoff,
-            enforce_complete_distress_evidence=explicit_fpi_cand,
-        )
-        meta["profile_applicability_status"] = gate_res.profile_applicability_status
-        meta["distress_status"] = gate_res.distress_status
-        meta["final_gate_status"] = gate_res.final_gate_status
-        meta["final_status_authority"] = gate_res.final_status_authority
-        meta["secondary_statuses"] = gate_res.secondary_statuses
-        meta["resolved_profile"] = gate_res.resolved_profile
-        meta["business_stage"] = gate_res.business_stage
-        meta["evidence_trail"] = gate_res.evidence_trail
-        if gate_res.warnings:
-            meta["warnings"].extend(gate_res.warnings)
-
-        # Populate H4 distress evidence metadata
-        meta["distress_evidence_coverage"] = gate_res.distress_evidence_coverage
-        meta["distress_gate_result"] = gate_res.distress_gate_result
-        life_status = gate_res.distress_lifecycle_status
-        if life_status == "RESOLVED":
-            ledger_sigs = getattr(gate_res.distress_evidence_ledger, "signals", []) if gate_res.distress_evidence_ledger else []
-            if any(getattr(s, "lifecycle_status", None) == "SUPERSEDED" or (isinstance(s, dict) and s.get("lifecycle_status") == "SUPERSEDED") for s in ledger_sigs):
-                life_status = "SUPERSEDED"
-        meta["distress_lifecycle_status"] = life_status
-
-        ledger_obj = gate_res.distress_evidence_ledger
-        if ledger_obj is not None:
-            if hasattr(ledger_obj, "to_json"):
-                meta["distress_evidence_ledger_json"] = ledger_obj.to_json()
-            elif isinstance(ledger_obj, dict):
-                meta["distress_evidence_ledger_json"] = json.dumps(ledger_obj, sort_keys=True, separators=(",", ":"))
-            else:
-                meta["distress_evidence_ledger_json"] = str(ledger_obj)
-        else:
-            meta["distress_evidence_ledger_json"] = candidate_dict.get("distress_evidence_ledger_json")
-
-        meta["distress_snapshot_provenance"] = candidate_dict.get("distress_snapshot_provenance")
-
-        if not gate_res.is_eligible_for_fast_standard:
-            if gate_res.final_gate_status == "BLOCKED_INPUT_FAILED":
-                meta["result_status"] = "BLOCKED_INPUT_FAILED"
-                meta["population_bucket"] = "INPUT_FAILED"
-                meta["blocking_reason"] = gate_res.blocking_reason or "DISTRESS_EVIDENCE_INCOMPLETE"
-            elif gate_res.final_gate_status in ("BLOCKED_BANKRUPTCY", "BLOCKED_LIQUIDATION", "BLOCKED_CESSATION"):
-                meta["result_status"] = gate_res.final_gate_status
-                meta["population_bucket"] = "GATE_BLOCKED"
-                meta["blocking_reason"] = gate_res.blocking_reason
-            elif str(gate_res.final_gate_status).startswith("OUT_OF_SCOPE") or gate_res.final_gate_status in ("BLOCKED_UNSUPPORTED_PROFILE", "PROFILE_UNRESOLVED"):
-                meta["result_status"] = gate_res.final_gate_status
-                meta["population_bucket"] = "OUT_OF_SCOPE"
-                meta["blocking_reason"] = gate_res.blocking_reason
-            else:
-                meta["result_status"] = gate_res.final_gate_status
-                meta["population_bucket"] = "GATE_BLOCKED"
-                meta["blocking_reason"] = gate_res.blocking_reason
+        # 2. Applicability of the score (sector profiles). Distress was checked after the filter
+        # (src/screening/distress.py); blocked companies never reach the score.
+        app_res = FastApplicabilityGate.evaluate(candidate_dict)
+        meta["profile_applicability_status"] = app_res.result_status
+        meta["final_gate_status"] = app_res.result_status
+        meta["final_status_authority"] = "FastApplicabilityGate"
+        meta["secondary_statuses"] = []
+        meta["resolved_profile"] = app_res.resolved_profile
+        meta["business_stage"] = app_res.business_stage
+        meta["evidence_trail"] = app_res.evidence_trail
+        meta["warnings"].extend(app_res.warnings)
+        status = c_dict.get("distress_status")
+        meta["distress_status"] = status if isinstance(status, str) and status else None
+        if not app_res.is_eligible:
+            meta["result_status"] = app_res.result_status
+            out_of_scope = str(app_res.result_status).startswith("OUT_OF_SCOPE") or app_res.result_status in (
+                "BLOCKED_UNSUPPORTED_PROFILE", "PROFILE_UNRESOLVED")
+            meta["population_bucket"] = "OUT_OF_SCOPE" if out_of_scope else "GATE_BLOCKED"
+            meta["blocking_reason"] = app_res.blocking_reason
             return None, meta
 
         # 4. Validate entity identity gate
@@ -612,12 +568,6 @@ class PreliminaryParquetToFastInputAdapter:
 
         # Check fail-closed invariants for FOREIGN_PRIVATE_ISSUER
         if resolved_reporting_profile == "FOREIGN_PRIVATE_ISSUER":
-            if meta.get("distress_evidence_coverage") in ("PARTIAL", "UNAVAILABLE"):
-                meta["result_status"] = "BLOCKED_INPUT_FAILED"
-                meta["population_bucket"] = "INPUT_FAILED"
-                meta["blocking_reason"] = "DISTRESS_EVIDENCE_INCOMPLETE"
-                return None, meta
-
             min_periods = load_policy().minimum_annual_periods
             if len(annual_periods) < min_periods:
                 meta["result_status"] = "BLOCKED_INPUT_FAILED"

@@ -45,7 +45,7 @@ def _setup_production_security_master():
 @pytest.mark.local_data
 def test_fast_input_parquet_schema_zero_null_columns():
     """Test 1: FAST_INPUT_PARQUET_SCHEMA has 0 pa.null() columns and matches contract."""
-    assert len(FAST_INPUT_PARQUET_SCHEMA) == 76  # 8 always-empty enrichment fields removed (H28)
+    assert len(FAST_INPUT_PARQUET_SCHEMA) == 73  # 8 always-empty enrichment fields (H28) and 4 old distress columns removed, distress_status added
     null_cols = [f.name for f in FAST_INPUT_PARQUET_SCHEMA if pa.types.is_null(f.type)]
     assert null_cols == [], f"Prohibited pa.null() columns found: {null_cols}"
 
@@ -68,11 +68,8 @@ def test_fast_input_parquet_schema_zero_null_columns():
     assert field_map["precomputed_population_bucket"] == pa.string()
     assert field_map["precomputed_final_gate_status"] == pa.string()
 
-    # Verify H4 distress columns
-    assert field_map["distress_evidence_coverage"] == pa.string()
-    assert field_map["distress_gate_result"] == pa.string()
-    assert field_map["distress_lifecycle_status"] == pa.string()
-    assert field_map["distress_evidence_ledger_json"] == pa.string()
+    # Distress status decided after the filter
+    assert field_map["distress_status"] == pa.string()
 
 
 

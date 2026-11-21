@@ -36,10 +36,6 @@ FAST_INPUT_ADDITIONAL_COLUMNS: List[Tuple[str, pa.DataType]] = [
     ("precomputed_final_gate_status", pa.string()),
     ("precomputed_blocking_reason", pa.string()),
     ("precomputed_meta_json", pa.string()),
-    ("distress_evidence_coverage", pa.string()),
-    ("distress_gate_result", pa.string()),
-    ("distress_lifecycle_status", pa.string()),
-    ("distress_evidence_ledger_json", pa.string()),
 ]
 
 # Explicit pyarrow schema combining ENRICHED_CANDIDATE_SCHEMA + FAST_INPUT_ADDITIONAL_COLUMNS
@@ -182,14 +178,6 @@ class FastInputBuilder:
                     row_dict[fname] = precomputed_blocking_reason
                 elif fname == "precomputed_meta_json":
                     row_dict[fname] = precomputed_meta_json
-                elif fname == "distress_evidence_coverage":
-                    row_dict[fname] = meta.get("distress_evidence_coverage")
-                elif fname == "distress_gate_result":
-                    row_dict[fname] = meta.get("distress_gate_result")
-                elif fname == "distress_lifecycle_status":
-                    row_dict[fname] = meta.get("distress_lifecycle_status")
-                elif fname == "distress_evidence_ledger_json":
-                    row_dict[fname] = meta.get("distress_evidence_ledger_json")
                 # 2. Stage 1 base columns
                 elif pa.types.is_float64(ftype):
                     val = row.get(fname)
