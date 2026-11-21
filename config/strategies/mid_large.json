@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "1.4.0",
+  "strategy_version": "1.5.0",
   "schema_version": "2.0.0",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
   "universe": {
@@ -269,7 +269,7 @@
   },
   "deep_selection": {
     "description": "Companies that go on to DEEP: scored by FAST, score >= min_score, data coverage in one of the tiers and, if exclude_foreign_issuers, not a foreign private issuer (20-F / 40-F filer).",
-    "min_score": 80.0,
+    "min_score": 85.0,
     "exclude_foreign_issuers": true,
     "coverage_tiers": [
       "HIGH"
