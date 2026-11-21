@@ -74,12 +74,12 @@ FAST → DEEP (escenarios y `maximum_acceptable_price`) → Técnico (cuándo y 
 
 Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima durante el trabajo; auditoría profunda solo al cerrar cada fase; limpieza y orden; nada de burocracia (sellos, veredictos, manifiestos).
 
-## 6. Estado actual (2026-11-20)
+## 6. Estado actual (2026-11-21)
 
-- **Fases 0 y 0.5 cerradas.** FAST se ejecuta con `federales run --strategy mid-large|small`: descarga lo último de la SEC y de Yahoo y recalcula solo lo que ha cambiado (1–1,5 min desde cero, 30–40 s con caché; la primera instalación tarda unos 27 min por la ficha de sector). `--offline --cutoff` reproduce fechas pasadas. Toda la estrategia vive en `config/`.
+- **Fases 0, 0.5 y 0.6 cerradas.** FAST se ejecuta con `federales run --strategy mid-large|small`: descarga lo último de la SEC y de Yahoo y recalcula solo lo que ha cambiado (1–1,5 min desde cero, 30–40 s con caché; la primera instalación tarda unos 27 min por la ficha de sector). `--offline --cutoff` reproduce fechas pasadas. Toda la estrategia vive en `config/`.
 - La reproducción exacta del 2026-10-08 usa una copia archivada de `companyfacts.zip` (la SEC corrige datos antiguos en copias posteriores).
-- Selección para DEEP a hoy: MSFT, NVDA, ADBE, DXCM, DECK.
-- **Prioridad actual: Fase 0.6 (recalibración del score).** Después, Fase 0.7 (base de datos local, propuesta) y DEEP. Ver `docs/project/ROADMAP.md`.
+- Company Score con política 3.1.0 (ponderación por antigüedad, curvas continuas, crecimiento V2). Selección para DEEP: score ≥ 85 y cobertura HIGH, sin emisores extranjeros; hoy 12 empresas (ADBE, ANET, DECK, DOCS, FTNT, MNST, MSFT, NVDA, PCTY, QLYS, RMBS, VEEV).
+- **Prioridad actual: Fase 0.7 (diagnóstico integral de FAST)**, después 0.8 (correcciones finales) y 0.9 (base de datos local, propuesta); luego DEEP. Ver `docs/project/ROADMAP.md`.
 - **Lección de las fases 0 y 0.5:** la gobernanza antigua describía cosas que el código no hacía (curvas de la política, Opción C, crecimiento V2 "promovidos" pero nunca programados). La fuente de verdad es lo que se ejecuta y lo que está en `config/`, no los documentos antiguos.
 - `tecnica` (unas 2.400 líneas, limpio) tiene cuatro fallos conocidos: beta falsa, secciones vacías, `requirements.txt` con codificación rota y `__pycache__` en git.
 
@@ -111,4 +111,9 @@ Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima
 | 2026-11-20 | No se archiva `companyfacts.zip` por defecto: el pasado se reproduce con los datos corregidos por la SEC. Solo se conserva la copia de referencia del 2026-10-26 para las pruebas. |
 | 2026-11-20 | Nueva Fase 0.6 antes de DEEP: recalibración del Company Score, empezando por recuperar la ponderación por antigüedad (Opción C: 35/25/20/12/8 % por año; 40/30/20/10 % por transición), diseñada en septiembre y nunca programada. Cada cambio se decide con comparación antes/después. |
 | 2026-11-20 | Se propone una Fase 0.7 de base de datos local (SQLite) antes de DEEP, para que DEEP, el portfolio y el registro del motor escriban en un único almacén. Alcance a confirmar. |
+| 2026-11-21 | Fase 0.6 cerrada: política `fast_scoring` 3.1.0 y estrategia mid/large 1.5.0. Se aceptan las nueve decisiones de diseño de la sesión (mezcla de CAGR 3/4/5 años, estabilidad sobre el margen, curvas nuevas y antiguas al 50/50, etc.). |
+| 2026-11-21 | Umbral de DEEP: 85 (antes 80). El reparto del peso de la concentración de clientes subió casi todos los scores unos 5,7 puntos, así que 85 equivale aproximadamente al 80 anterior. |
+| 2026-11-21 | Empresa que nunca ha declarado deuda ni gasto por intereses y tiene caja: cuenta como caja neta. El ROIC deja de ser "provisional". |
+| 2026-11-21 | Antes de seguir corrigiendo FAST, un **diagnóstico integral** (Fase 0.7, sin cambios de código) de todas las etapas, datos y lógica, y después una única fase de correcciones (0.8). Los problemas conocidos (intereses y deuda, integridad contable, distress, etiquetas) se resuelven ahí, no por separado. La base de datos local pasa a 0.9. |
+| 2026-11-21 | El usuario diseñará una estrategia small completa (filtro y score). El marco de estrategias debe permitir aplicarla solo con configuración. |
 | 2026-11-19 | Existe una conversación previa de DEEP con una arquitectura de 9 etapas selladas, mandatos y ejecución mediante sesiones de Claude Code. Se reencauza tras la Fase 0: dos pasadas de LLM gratuito vía `src/llm`, sin sellos ni mandatos. |
