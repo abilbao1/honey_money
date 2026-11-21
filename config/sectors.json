@@ -1,12 +1,6 @@
 {
-  "version": "1.0.0",
-  "description": "Sector profiles by SEC SIC code. The small filter applies the rule set of the first match in rule_order; mid-large only uses CYCLICAL (normalized metrics). Normalized metrics (used for cyclicals) average the last CYCLICAL.normalization_years years.",
-  "rule_order": [
-    "BANK",
-    "INSURANCE",
-    "BIOTECH",
-    "CYCLICAL"
-  ],
+  "version": "1.0.1",
+  "description": "Sector profiles by SEC SIC code. The small filter applies the rule set of the first match, in this order: BANK, INSURANCE, BIOTECH, CYCLICAL; mid-large only uses CYCLICAL (normalized metrics). Normalized metrics (used for cyclicals) average the last CYCLICAL.normalization_years years.",
   "profiles": {
     "BANK": {
       "sic_prefixes": [

@@ -35,9 +35,9 @@
 ### Distribución por Tier de Cobertura
 | Tier de Cobertura | Conteo | Porcentaje | Descripción |
 | :--- | :---: | :---: | :--- |
-| **HIGH (>= 85%)** | {{ tier_counts.get('HIGH', 0) }} | {{ tier_pcts.get('HIGH', '0.00') }}% | Cobertura suficiente para compuerta de activación |
-| **LIMITED (70% - 85%)** | {{ tier_counts.get('LIMITED', 0) }} | {{ tier_pcts.get('LIMITED', '0.00') }}% | Requiere revisión analítica en Shadow |
-| **INSUFFICIENT (< 70%)** | {{ tier_counts.get('INSUFFICIENT', 0) }} | {{ tier_pcts.get('INSUFFICIENT', '0.00') }}% | Datos insuficientes para activación |
+| **HIGH (>= {{ tier_high }}%)** | {{ tier_counts.get('HIGH', 0) }} | {{ tier_pcts.get('HIGH', '0.00') }}% | Cobertura suficiente para la selección de DEEP |
+| **LIMITED ({{ tier_low }}% - {{ tier_high }}%)** | {{ tier_counts.get('LIMITED', 0) }} | {{ tier_pcts.get('LIMITED', '0.00') }}% | Datos incompletos: revisar antes de usar el score |
+| **INSUFFICIENT (< {{ tier_low }}%)** | {{ tier_counts.get('INSUFFICIENT', 0) }} | {{ tier_pcts.get('INSUFFICIENT', '0.00') }}% | Datos insuficientes para el score |
 | **BLOCKED** | {{ tier_counts.get('BLOCKED', 0) }} | {{ tier_pcts.get('BLOCKED', '0.00') }}% | Excluidas por compuertas previas al cálculo |
 
 ### Selección para DEEP (criterio de la estrategia)
@@ -53,7 +53,7 @@
 
 *Nota: La ordenación de esta tabla es estrictamente alfabética por Ticker y CIK para prevenir inferencias de prelación o rankings prematuros.*
 
-| Ticker | CIK | Razón Social | Score Primario | Cobertura de Activación | Tier | Estado | DEEP | Informe |
+| Ticker | CIK | Razón Social | Score Primario | Cobertura validada | Tier | Estado | DEEP | Informe |
 | :--- | :---: | :--- | :---: | :---: | :---: | :--- | :--- | :---: |
 {% for row in consolidated_table %}
 | **`{{ row.ticker }}`** | `{{ row.cik }}` | {{ row.legal_name }} | {{ row.score_fmt }} | {{ row.act_cov_fmt }} | `{{ row.coverage_tier }}` | {{ row.result_status_label }} | {{ row.deep_selected }} | [Ver informe](FAST_REPORT_{{ row.ticker }}_{{ row.cik }}.md) |

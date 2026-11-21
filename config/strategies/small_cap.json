@@ -1,6 +1,6 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "1.2.1",
+  "strategy_version": "1.2.2",
   "description": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
   "filter_engine": "rules_v1",
   "dual_zone_market_cap_usd": [

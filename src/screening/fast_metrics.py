@@ -510,8 +510,6 @@ def calculate_fast_metrics(
         op_roic_avg_status = "AVAILABLE"
         op_roic_avg_conf = "HIGH"
         op_roic_avg_limits = [
-            "ROIC_FAST_SCORING = SHADOW_MODE",
-            "ROIC_SCORING_CURVE = NOT_AUTHORIZED",
             "PRIMARY_CANDIDATE",
             "OPERATING_APPROACH_V2_TOTAL_NIBOL",
         ]
@@ -520,8 +518,6 @@ def calculate_fast_metrics(
         op_roic_avg_status = denom_status if denom_status in ["NEGATIVE_INVESTED_CAPITAL", "NEAR_ZERO_INVESTED_CAPITAL"] else "INSUFFICIENT_DATA"
         op_roic_avg_conf = "INSUFFICIENT"
         op_roic_avg_limits = [
-            "ROIC_FAST_SCORING = SHADOW_MODE",
-            "ROIC_SCORING_CURVE = NOT_AUTHORIZED",
             f"DENOMINATOR_STATUS = {denom_status}",
             "OPERATING_APPROACH_V2_TOTAL_NIBOL",
         ]
@@ -634,7 +630,7 @@ def calculate_fast_metrics(
         recon_status = "EQUITY_DATA_NOT_AVAILABLE"
         recon_limit = "Stockholders' equity not observed in primary balance sheet facts."
 
-    # Multi-year ROIC series and FAST Scoring v2 Shadow Curves
+    # Multi-year ROIC series and scoring curves
     chronological_periods = sorted(
         periods,
         key=lambda p: getattr(p, "period_end_date", "") or str(getattr(p, "fiscal_year", 0)) if hasattr(p, "period_end_date") else p.get("period_end_date", "") or str(p.get("fiscal_year", 0)) if isinstance(p, dict) else ""
@@ -898,7 +894,7 @@ def calculate_fast_metrics(
         inputs={"nopat": nopat_latest, "average_operating_invested_capital_total_nibol": avg_op_ic},
         availability_status="AVAILABLE" if op_roic_avg_val is not None else "INSUFFICIENT_DATA",
         confidence="HIGH" if op_roic_avg_val is not None else "INSUFFICIENT",
-        limitations=["CANONICAL_FAST_V2_TOTAL_NIBOL", "ROIC_FAST_SCORING = SHADOW_MODE"],
+        limitations=["CANONICAL_FAST_V2_TOTAL_NIBOL"],
     )
 
     metrics["roic_absolute_delta"] = FastMetricItem(
@@ -946,7 +942,7 @@ def calculate_fast_metrics(
         inputs={"denominator_status": denom_status},
         availability_status=denom_status,
         confidence="HIGH",
-        limitations=[f"ROIC_FAST_SCORING = SHADOW_MODE", f"STATUS = {denom_status}"],
+        limitations=[f"STATUS = {denom_status}"],
     )
 
     metrics["invested_capital_method"] = FastMetricItem(
@@ -1102,8 +1098,6 @@ def calculate_fast_metrics(
         availability_status=op_roic_avg_status,
         confidence=op_roic_avg_conf,
         limitations=[
-            "ROIC_FAST_SCORING = SHADOW_MODE",
-            "ROIC_SCORING_CURVE = NOT_AUTHORIZED",
             "OPERATING_APPROACH_V2_TOTAL_NIBOL",
         ],
     )

@@ -136,10 +136,10 @@ class FastCompanyScoreV2(BaseModel):
     missing_coverage: float = 0.0
     stale_input_coverage: float = 0.0
     company_score_v2_coverage_normalized_diagnostic: float
-    status: str = "SHADOW"
+    status: str = "ACTIVE"
     strategy: str = "MID_LARGE_CAP_V2"
     policy_id: str = "fast_scoring_v2"
-    policy_version: str = "2.0.0-shadow.1"
+    policy_version: str = ""
     shadow_iteration: int = 3
     primary_weight_set: str = "B1"
     input_series_end_date: Optional[str] = None

@@ -194,20 +194,6 @@ def load_declarative_strategy(json_path: str) -> StrategyConfig:
     if max_candidates is not None and (isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or max_candidates <= 0):
         raise StrategyValidationError(f"maximum_candidates must be null or a positive integer, got {max_candidates}")
 
-    # 2. Missing Data Policy Validation
-    missing_policy = data.get("missing_data_policy")
-    if not missing_policy or not isinstance(missing_policy, dict):
-        raise StrategyValidationError("Missing mandatory configuration 'missing_data_policy'")
-    if missing_policy.get("on_missing_metric") != "NOT_EVALUABLE":
-        raise StrategyValidationError(f"Invalid missing_data_policy on_missing_metric: must be 'NOT_EVALUABLE'")
-
-    # 3. Sorting Rules Validation
-    sorting_rules = data.get("sorting_rules")
-    if not sorting_rules or not isinstance(sorting_rules, dict):
-        raise StrategyValidationError("Missing mandatory configuration 'sorting_rules'")
-    if sorting_rules.get("direction") not in {"DESCENDING", "ASCENDING"}:
-        raise StrategyValidationError("sorting_rules requires explicit direction: 'DESCENDING' or 'ASCENDING'")
-
     # 4. Rule tree
     if not isinstance(data.get("declarative_root_group"), dict):
         raise StrategyValidationError("Missing mandatory 'declarative_root_group'")
@@ -218,8 +204,6 @@ def load_declarative_strategy(json_path: str) -> StrategyConfig:
         "strategy_version": strategy_version,
         "schema_version": schema_version,
         "maximum_candidates": max_candidates,
-        "sorting_rules": sorting_rules,
-        "missing_data_policy": missing_policy,
         "dual_zone_market_cap_usd": data["dual_zone_market_cap_usd"],
     }
 

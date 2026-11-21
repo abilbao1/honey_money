@@ -298,6 +298,14 @@ class MarkdownReportRenderer:
 
         return rendered
 
+    @staticmethod
+    def _tiers() -> Dict[str, float]:
+        """Coverage tiers of the scoring policy (config/policies/fast_scoring.json)."""
+        import json
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[3] / "config" / "policies" / "fast_scoring.json"
+        return json.loads(path.read_text(encoding="utf-8"))["coverage"]
+
     def render_run_summary(
         self,
         run: RunInfo,
@@ -394,6 +402,8 @@ class MarkdownReportRenderer:
             "pct_blocked": pct_blocked,
             "tier_counts": tier_counts,
             "tier_pcts": tier_pcts,
+            "tier_high": f"{self._tiers()['high'] * 100:g}",
+            "tier_low": f"{self._tiers()['low'] * 100:g}",
             "deep_counts": deep_counts,
             "deep_pcts": deep_pcts,
             "consolidated_table": consolidated_table,

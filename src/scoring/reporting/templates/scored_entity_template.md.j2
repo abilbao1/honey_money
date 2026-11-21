@@ -25,7 +25,7 @@
 | **FAST Company Score v2 (Primario)** | **{{ score_primary_fmt }}** | 0.00 a 100.00 | **{{ status_display.statuses.get(result_status, result_status) }}** |
 | **Score Sensibilidad (Ajustado)** | {{ score_sensitivity_fmt }} | 0.00 a 100.00 | Sensibilidad a modelos contables |
 | **Cobertura Validada (Datos Observados)** | {{ validated_coverage_fmt }} | 0.0% a 100.0% | Completitud de métricas observadas |
-| **Cobertura Elegible para Activación** | {{ activation_eligible_coverage_fmt }} | 0.0% a 100.0% | Base para compuerta de activación |
+| **Cobertura validada** | {{ activation_eligible_coverage_fmt }} | 0.0% a 100.0% | Base del nivel de cobertura (HIGH / LIMITED / INSUFFICIENT) |
 | **Tier de Cobertura** | `{{ coverage_tier }}` | Categoría FAST | {{ status_display.statuses.get(coverage_tier, coverage_tier) }} |
 | **Seleccionada para DEEP** | **{{ deep_selected }}** | Criterio de la estrategia | {{ deep_selection_reason }} |
 
@@ -59,7 +59,7 @@
 | Concepto de Cobertura | Numerador Obtenido | Denominador Aplicable | Cobertura Resultante | Tratamiento de Política |
 | :--- | :---: | :---: | :---: | :--- |
 | **Cobertura de Datos Observados** | {{ val_cov_num_fmt }} | {{ applicable_data_denom_fmt }} | {{ validated_coverage_fmt }} | Medición de completitud de datos |
-| **Cobertura Elegible de Activación** | {{ act_cov_num_fmt }} | {{ activation_eligible_denom_fmt }} | {{ activation_eligible_coverage_fmt }} | Base de elegibilidad (Umbral: 85%) |
+| **Cobertura validada** | {{ act_cov_num_fmt }} | {{ activation_eligible_denom_fmt }} | {{ activation_eligible_coverage_fmt }} | Base de elegibilidad (Umbral: 85%) |
 | **Madurez de la Política FAST** | {{ applicable_data_denom_fmt }} | {{ policy_maturity_denom_fmt }} | {{ policy_maturity_cov_fmt }} | Métricas implementadas sobre política total |
 
 ---

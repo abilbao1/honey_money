@@ -1,61 +1,12 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "1.5.0",
+  "strategy_version": "1.5.1",
   "schema_version": "2.0.0",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
   "universe": {
     "min_market_cap_millions": 3600
   },
   "maximum_candidates": null,
-  "missing_data_policy": {
-    "policy_id": "EXCLUDE_AS_NOT_EVALUABLE",
-    "on_missing_metric": "NOT_EVALUABLE",
-    "on_unreliable_metric": "NOT_EVALUABLE",
-    "candidate_selection_status": "EXCLUDED_INSUFFICIENT_DATA"
-  },
-  "sorting_rules": {
-    "primary_field": "market_cap",
-    "direction": "DESCENDING",
-    "tie_breaker_field": "cik",
-    "tie_breaker_direction": "ASCENDING"
-  },
-  "required_preliminary_fields": [
-    "market_cap",
-    "revenue_growth_ttm_yoy",
-    "revenue_cagr_3y",
-    "revenue_per_share_cagr_3y",
-    "gross_profit_cagr_3y",
-    "diluted_shares_growth_yoy",
-    "fcf_margin",
-    "roic_wacc_spread",
-    "roic_historical_stability"
-  ],
-  "required_enrichment_fields": [
-    "revenue_cagr_3y",
-    "revenue_per_share_cagr_3y",
-    "fcf_per_share_cagr_3y",
-    "diluted_shares_cagr_3y",
-    "gross_margin",
-    "operating_margin",
-    "fcf_margin",
-    "roic",
-    "net_debt_to_fcf",
-    "cash_runway_months_average_negative_quarters",
-    "sbc_as_pct_revenue",
-    "current_price",
-    "market_cap_internal",
-    "enterprise_value_internal",
-    "trailing_pe_sec",
-    "yf_forward_pe",
-    "price_to_fcf_sec",
-    "fcf_yield_sec",
-    "ev_to_sales_sec",
-    "ev_to_ebitda_sec",
-    "consensus_revenue_growth_next_year",
-    "consensus_eps_growth_next_year",
-    "analyst_target_median_return",
-    "analyst_target_dispersion"
-  ],
   "declarative_root_group": {
     "group_id": "mid_large_v2_root",
     "group_type": "ALL",
@@ -226,7 +177,7 @@
     4400000000.0
   ],
   "metric_gates": {
-    "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity). Informational for mid-large: its rules do not use them.",
+    "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity). Mid-large rules do not use them; the statuses are kept in the outputs.",
     "min_revenue_growth_ttm_yoy": 0.15,
     "max_dilution_ttm_yoy": 0.06,
     "max_net_debt_to_ebitda": 3.0,
