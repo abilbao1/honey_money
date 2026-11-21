@@ -119,6 +119,20 @@ En la sección 8, priorizado.
 - las etiquetas propias de cada empresa;
 - el universo, que solo existe tal como es hoy.
 
+### Decisiones tomadas (2026-11-21)
+
+- **Aceptadas, entran en la Fase 0.8:**
+  - **D1a–D1f**, los datos que no se declaran: beneficio bruto y beneficio operativo calculados, capitalización de respaldo con control, intereses pagados como respaldo, antigüedad máxima de un dato y arrendamientos financieros dentro de la deuda neta;
+  - **D5**, distress: la salvedad del auditor sobre continuidad (going concern), la quiebra y la liquidación recientes bloquean, y los avisos falsos se quitan.
+- **Pasan a una fase posterior de diseño:** las decisiones de método **D2, D3, D4 y D6**. Hasta entonces se mantienen las reglas actuales:
+  - la regla del beneficio bruto sin coste de ventas;
+  - los perfiles que llegan al score;
+  - un componente sin dato vale 0;
+  - la integridad contable, con su peso;
+  - el umbral de DEEP en 85;
+  - los bancos y las aseguradoras de small;
+  - los dos motores de reglas.
+
 ---
 
 ## 1. Cómo se ha medido
@@ -600,7 +614,25 @@ El score genérico por estrategia puede esperar a la Fase 4, cuando exista tu es
 
 ## 8. Alcance propuesto para la Fase 0.8
 
-### Antes de DEEP (imprescindible)
+### Alcance aprobado (2026-11-21)
+
+Errores de datos y de cálculo, más D1 y D5. Las decisiones de método (D2, D3, D4 y D6) quedan para la fase de diseño.
+
+1. **Una sola extracción y un solo cálculo de cada métrica** (H1, H2, H3, H14, H15, H16, H31), con la deuda de la serie anual más convertibles y arrendamientos (H6, D1f), y el control de antigüedad (D1e).
+2. **Etiquetas y mapeos** (H6, H9, H10).
+3. **Datos calculados** (D1a–D1d) y la tolerancia de 52–53 semanas (H13).
+4. **Distress (D5):** bloquean la quiebra (8-K Item 1.03), la salvedad del auditor sobre continuidad y la liquidación, con un máximo de 18 meses de antigüedad. Se quitan los avisos de patrimonio negativo, del Item 2.04 y de las etiquetas XBRL de compromiso. Tiene que haber un test con un caso real.
+5. **Errores que no cambian el método** (H8, H19, H27, H28 y, con tu permiso, H29).
+6. **Comparación antes/después** con la salida de hoy y ejecución completa online y offline, como exige `AGENTS.md`.
+
+Tres consecuencias que conviene tener presentes:
+- **La rama B vuelve a funcionar.** Al corregir H3 (extraer todos los conceptos), el filtro aplica la rama B tal como está configurada. Hoy entrarían EXLS y STRL. Es un error del código, no un cambio de método.
+- **Cambia la selección para DEEP aunque el umbral siga en 85.** La prueba con las correcciones de datos da 15 empresas en lugar de 12 (entran EXEL, FICO y MELI). La recalibración del umbral (D3e) se hará en la fase de diseño.
+- **Dos correcciones de error dentro de decisiones aplazadas.** Quitar la penalización por NT 11-K (H23) y excluir a los extranjeros de small con motivo explícito (H21) son errores, pero forman parte de D3b y D4. Las dejo en la fase de diseño, salvo que prefieras corregirlas ya.
+
+### Propuesta original (referencia)
+
+#### Antes de DEEP (imprescindible)
 
 1. **Una sola extracción y un solo cálculo de cada métrica** (H1, H2, H3, H14, H16, H31):
    - una lista de etiquetas propia en `config/`, sin edgartools (H15);
@@ -620,13 +652,13 @@ El score genérico por estrategia puede esperar a la Fase 4, cuando exista tu es
 
 Criterio de cierre: el contraste con el 10-K de este diagnóstico (Anexo B) repetido como test, con deuda incluida, y todas las diferencias con la salida de hoy explicadas.
 
-### Puede esperar (Fase 4, con tu estrategia small)
+#### Puede esperar (Fase 4, con tu estrategia small)
 
 - Score por estrategia y política elegida por la estrategia (D6, la parte genérica).
 - Reglas de bancos, aseguradoras, cíclicas y biotech (H7, H20).
 - Costes de capital (H18), con DEEP.
 
-### Se acepta como limitación de la fuente
+#### Se acepta como limitación de la fuente
 
 - Gasto por intereses no publicado (H11), con el respaldo de D1d.
 - Etiquetas propias de la empresa, que no están en companyfacts (por ejemplo, la amortización de MSFT).
