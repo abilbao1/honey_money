@@ -1,6 +1,6 @@
 # Método de valoración de FAST por estrategia — propuesta
 
-Estado: **propuesta para decidir** (2026-11-21). La redacta la sesión central. Las decisiones de método son del usuario (sección 8). Cuando estén tomadas, este documento se convierte en el diseño de la Fase 0.9.
+Estado: **decidido en lo esencial** (2026-11-21). Lo redacta la sesión central. Las decisiones del usuario están en la sección 9 y prevalecen sobre la propuesta de las secciones 3 a 8 donde la contradigan. Es el diseño de partida de la Fase 0.9.
 
 Las cifras de la sección 1 salen de una ejecución offline de mid/large a 2026-11-21 con el código actual (86 candidatas, 81 puntuadas). Ojo: esa ejecución todavía tiene los errores de datos de la 0.7, como la deuda inflada o el beneficio bruto antiguo, que se corrigen en la 0.8. Sirve para ver el **comportamiento del método**, no para sacar conclusiones sobre empresas concretas.
 
@@ -378,6 +378,73 @@ Decisiones aplazadas de la 0.7 y cómo quedan con esta propuesta:
 
 ---
 
+## 9. Decisiones del usuario (2026-11-21)
+
+- **Aceptadas tal como se recomiendan:** M1, M2, M4, M5, M6, M7, M8, M9 y M10.
+- **La higiene va en el filtro previo.** La capa 0 es el filtro de cada estrategia, con sus exclusiones, su política de datos insuficientes y el distress (quiebra, going concern y liquidación), aplicado en las dos estrategias antes del score.
+- **Dos scores en lugar de tres capas visibles:**
+  - **Calidad**, que ya incluye las penalizaciones: $Q_{aj} = Q \times \prod_j M_j$;
+  - **Valoración** (V).
+
+  La selección para DEEP los combina (M9). La salida enseña los dos, y dentro de la calidad, cuánto ha restado cada penalización.
+- **Rescatar lo que funciona.** La calidad de mid/large se construye sobre los componentes actuales, reorganizados en pilares (ver la tabla siguiente). La calidad de small, las penalizaciones y la valoración de las dos estrategias se diseñan en la 0.9.
+- **M3, tipo de negocio: pendiente de viabilidad.** Medido en la sección 10. La decisión final se toma en el plan de la 0.9.
+
+Punto de partida para la calidad de mid/large, a partir de los 14 componentes actuales:
+
+| Pilar | Componentes actuales que se rescatan | Cambio |
+|---|---|---|
+| Rentabilidad | ROIC (curva C), margen operativo, margen bruto | Se queda el nivel del ROIC y se quita el diferencial, que repite la misma medida. Los márgenes pasan a mezcla absoluta y relativa (M4) y se añade el beneficio bruto sobre activos (M5) |
+| Crecimiento | crecimiento de ingresos (mezcla de CAGR 3/4/5 con ponderación por antigüedad), tendencia del margen bruto, persistencia del crecimiento | La persistencia y la resistencia a caídas se funden en una (0.7, D3c) |
+| Solidez | apalancamiento y cobertura de intereses, estabilidad del margen operativo, resistencia a caídas de ingresos, liquidez | La liquidez se rediseña o se quita, porque castiga el circulante negativo. La estabilidad del margen deja de duplicar el nivel del margen |
+| Reinversión | conversión incremental de caja, conversión de caja ajustada | La conversión ajustada se rehace con el FCF menos la remuneración en acciones frente al beneficio operativo más amortización (0.7, D3d) |
+| Asignación | dilución neta y remuneración en acciones | La dilución pasa a ser neta de recompras |
+| — | integridad contable | Deja de tener peso y pasa a penalización (M6) |
+
+## 10. Viabilidad de clasificar el tipo de negocio (M3)
+
+Medido sobre `companyfacts.zip` del 2026-11-21: último 10-K presentado en los 18 meses anteriores. La capitalización sale del snapshot de mercado de la misma fecha. Los datos son los de hoy, antes de las correcciones de la 0.8.
+
+**¿Cuántos tipos de negocio hay?** Depende de la clasificación:
+
+| Clasificación | Tipos | ¿Gratis con nuestros datos? |
+|---|---|---|
+| SIC de la SEC (la que ya usamos) | en nuestro universo, 391 códigos de 4 cifras distintos y 71 grupos de 2 cifras (de 5.595 emisores con SIC); 10 divisiones | Sí: el 100 % de los emisores con 10-K tiene SIC |
+| Industrias de Fama y French, construidas sobre el SIC | 5, 10, 12, 17, 30, 38, 48 o 49 grupos | Sí: es una tabla pública de rangos SIC (web de Kenneth French) |
+| GICS (MSCI y S&P) | 11 sectores, 25 grupos, 74 industrias, 163 subindustrias | **No:** es de pago |
+| Ciclo de vida de Dickinson | 5 etapas | Sí, con los tres flujos de caja |
+| Modelo económico (propuesta) | 3: ligero en activos, rotación alta, intensivo en capital | Sí, con ventas, activos y capex |
+
+No se cruzan las tres. Cada una tiene un papel distinto:
+- **el perfil sectorial decide qué se excluye o tiene reglas propias:** bancos, seguros, REIT, materias primas, biotech;
+- **el grupo de industria o el modelo económico es el grupo de comparación** para normalizar los márgenes;
+- **la etapa decide si se puntúa y con qué pesos.**
+
+Con 1.300 empresas en mid/large, 12 grupos de Fama y French dan unas 100 por grupo. Con 49 grupos serían unas 25, muchas con menos.
+
+**Cobertura de los datos necesarios** (% de emisores con 10-K reciente):
+
+| Grupo | Emisores con 10-K | SIC | Los tres flujos (Dickinson) | Ventas y activos (rotación) | Capex y ventas |
+|---|---|---|---|---|---|
+| Mid/large (≥ 3.600 M$) | 1.128 | 100 | **98,2** | 93,0 | 78,7 |
+| Small (300–4.400 M$) | 1.257 | 100 | **94,3** | 79,5 | 66,4 |
+| Universo | 4.177 | 100 | 91,5 | 79,3 | 65,1 |
+
+Donde faltan los flujos, casi siempre falta el flujo de inversión. La rotación y el capex bajan por las financieras (sin «ventas» ni capex en el sentido habitual) y por las etiquetas de ingresos que la 0.8 corrige.
+
+**Distribución por etapa (Dickinson literal, último año):**
+- **mid/large:** madurez 60 %, crecimiento 24 %, sacudida 8 %, introducción 5 %, declive 1,5 %;
+- **small:** madurez 39 %, crecimiento 25 %, introducción 16 %, sacudida 13 %, declive 8 %.
+
+**El problema.** La versión literal tiene ruido en empresas sanas con mucha caja. Entre las 80 puntuadas, 13 salen en «sacudida», entre ellas DOCS, CBOE, ISRG, DXCM y POWL. Les pasa porque su flujo de inversión es positivo al vencer o venderse sus inversiones financieras, no porque vendan el negocio. DOCS, seleccionada para DEEP, saldría como «sacudida».
+
+**Conclusión sobre M3:**
+- **El sector es viable ya.** Recomendación: perfiles sectoriales para exclusiones y reglas propias, y las 12 industrias de Fama y French como grupo de comparación, con el modelo económico como alternativa a medir.
+- **El ciclo de vida es viable en datos, pero no en su versión literal.** Recomendación: una versión ajustada, con el flujo de inversión sin compras ni ventas de inversiones financieras (capex más adquisiciones) y la suma de 3 años en lugar de uno. La 0.9 mide cuántas empresas cambian de etapa respecto a la literal y si las etapas son estables entre cortes. Hasta que se demuestre estable, la etapa se muestra en la salida, pero no decide.
+- **El modelo económico es viable** (93 % en mid/large, 80 % en small). Los umbrales de los tres grupos se calibran en la 0.9. Con la regla provisional (capex/ventas > 10 % o rotación ≥ 1), mid/large queda en 62 % ligero, 18 % rotación alta, 13 % intensivo y 7 % sin dato.
+
+---
+
 ## Fuentes
 
 - Asness, Frazzini y Pedersen, [*Quality Minus Junk*](https://research-api.cbs.dk/ws/portalfiles/portal/60211462/lasse_heje_pedersen_et_al_quality_minus_junk_publishersversion.pdf), Review of Accounting Studies (2019).
@@ -392,4 +459,5 @@ Decisiones aplazadas de la 0.7 y cómo quedan con esta propuesta:
 - MSCI, [*Quality Indexes Methodology*](https://www.msci.com/indexes/documents/methodology/2_MSCI_Quality_Indexes_Methodology_20250520.pdf) (2025).
 - Rappaport y Mauboussin, [*Expectations Investing*](https://business.columbia.edu/faculty/research/expectations-investing-reading-stock-prices-better-returns-revised-and-updated) (2021).
 - McKinsey, [*SaaS and the Rule of 40*](https://www.mckinsey.com/industries/technology-media-and-telecommunications/our-insights/saas-and-the-rule-of-40-keys-to-the-critical-value-creation-metric).
+- Kenneth R. French, [definiciones de industrias por SIC](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) (Data Library).
 - Piotroski, *Value Investing: The Use of Historical Financial Statement Information to Separate Winners from Losers*, Journal of Accounting Research (2000).

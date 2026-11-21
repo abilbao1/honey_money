@@ -35,7 +35,7 @@ Sin código. La sesión central y el usuario deciden el método del Company Scor
 
 ## Fase 0.9 — Método nuevo por estrategia
 
-Aplicar el método aprobado como un motor genérico parametrizado por la estrategia, con mid/large y small definidas solo con configuración, sobre el catálogo de métricas de la 0.8. Un solo motor de reglas. Comparación antes/después con datos reales (quién entra en DEEP y por qué), calibración de los umbrales y ejecución completa online y offline. Al cerrarla, FAST queda terminado.
+Aplicar el método aprobado como un motor genérico parametrizado por la estrategia, con mid/large y small definidas solo con configuración, sobre el catálogo de métricas de la 0.8. Un solo motor de reglas. Comparación antes/después con datos reales (quién entra en DEEP y por qué), calibración de los umbrales y ejecución completa online y offline. Al cerrarla, FAST queda terminado. Decisiones del usuario: sección 9 de `docs/scoring/metodo_por_estrategia.md` (higiene en el filtro; dos scores, calidad con penalizaciones y valoración; M3 se decide con datos en esta fase). Se lanza al cerrar la 0.8. Prompt: `docs/project/prompts/fase0_9_metodo.md`.
 
 ## Fase 0.10 — Base de datos local (propuesta)
 
