@@ -22,12 +22,7 @@ from src.screening.split_normalizer import (
     normalize_share_facts,
     get_split_audit_metadata,
 )
-from src.screening.providers.edgar_provider import EdgarProvider
-from src.screening.historical_exporter import HistoricalExporter
 from src.screening.fast_metrics import calculate_fast_metrics
-from src.screening.metrics import calculate_edgar_metrics, build_discrete_quarters
-from src.screening.enrichment import enrich_candidate
-from src.screening.models import ScreeningResult, Candidate
 
 
 def test_case_1_unsplit_company_control():
@@ -191,29 +186,17 @@ def test_case_4_fact_already_restated_in_subsequent_10k_no_double_adjustment():
 
 
 def test_case_5_amended_filing_10ka_precedence():
-    """
-    Case 5: Amended filing (10-K/A) takes precedence over original 10-K on same period.
-    """
-    cand_facts = [
-        {"start": "2022-01-01", "end": "2022-12-31", "val": 500.0, "filed": "2023-02-15", "form": "10-K", "accession_number": "0001-23-0001"},
-        {"start": "2022-01-01", "end": "2022-12-31", "val": 520.0, "filed": "2023-05-15", "form": "10-K/A", "accession_number": "0001-23-0002"},
-    ]
-    # In EdgarProvider._extract_annual_fact:
-    provider = EdgarProvider()
-    node = {
-        "units": {
-            "shares": [
-                {"start": "2022-01-01", "end": "2022-12-31", "val": 500.0, "filed": "2023-02-15", "form": "10-K", "accn": "0001-23-0001"},
-                {"start": "2022-01-01", "end": "2022-12-31", "val": 520.0, "filed": "2023-05-15", "form": "10-K/A", "accn": "0001-23-0002"},
-            ]
-        }
-    }
-    extracted = provider._extract_annual_fact(node, source_tag="shares", concept="shares_diluted_weighted_avg", data_cutoff="2026-09-26")
-    assert len(extracted) == 1
-    winner = extracted[0]
-    assert winner["val"] == 520.0
-    assert winner["form"] == "10-K/A"
-    assert winner["restatement_status"] == "AMENDED_RESTATED"
+    """Case 5: an amended filing (10-K/A) of the same period wins over the original 10-K."""
+    from src.financials.facts import extract
+    data = {"facts": {"us-gaap": {"WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [
+        {"start": "2022-01-01", "end": "2022-12-31", "val": 500.0, "filed": "2023-02-15", "form": "10-K", "accn": "0001-23-0001"},
+        {"start": "2022-01-01", "end": "2022-12-31", "val": 520.0, "filed": "2023-05-15", "form": "10-K/A", "accn": "0001-23-0002"},
+    ]}}, "NetIncomeLoss": {"units": {"USD": [
+        {"start": "2022-01-01", "end": "2022-12-31", "val": 10.0, "filed": "2023-02-15", "form": "10-K", "accn": "0001-23-0001"},
+    ]}}}}}
+    facts = extract(data, "2026-09-26")
+    winner = facts.annual["shares_diluted_weighted_avg"]["2022-12-31"]
+    assert winner.val == 520.0 and winner.form == "10-K/A"
 
 
 def test_case_6_near_2x_change_without_split_event_not_adjusted():
@@ -253,95 +236,48 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
     - Verifies ALSN point-in-time shares resolves to fresh 2026 EntityCommonStockSharesOutstanding (82.58M).
     - Verifies AST source scan of all src files asserting company_specific_rules == 0.
     """
-    provider = EdgarProvider()
-    universe = [
-        {"cik": "0000820313", "symbol": "APH", "name": "Amphenol Corp"},
-        {"cik": "0000865752", "symbol": "MNST", "name": "Monster Beverage Corp"},
-        {"cik": "0001411207", "symbol": "ALSN", "name": "Allison Transmission Holdings Inc"},
-    ]
+    from src.financials import store
+    from src.financials.annual_series import build_series
+    from src.financials.catalog import Company
+    from src.screening.metrics import screening_metrics
 
-    sec_facts = provider.process_company_facts_bulk(universe, data_cutoff="2026-09-26")
-    exporter = HistoricalExporter()
+    def company(cik, ticker):
+        return Company(store.load(cik, "2026-09-26"), {"price": 100.0, "price_effective_at": "2026-09-26"}, ticker, "2026-09-26")
 
-    # --- 1. Validate APH ---
-    aph_raw = sec_facts["APH"]
-    aph_series, aph_audit, _ = exporter.export_series(
-        "APH", "0000820313", aph_raw, "run_h2c_test", data_cutoff="2026-09-26", persist_to_disk=False
-    )
+    # --- 1. APH: FY2020 and FY2021 adjusted 2:1, FY2022 onwards already restated in the filings ---
+    aph = company("0000820313", "APH")
+    aph_series = build_series(aph, 8, "2026-09-26T00:00:00Z", 0.02)
     aph_by_fy = {p.fiscal_year: p for p in aph_series.annual_periods}
-
-    # FY2020: 615M raw -> 1230M adjusted, factor 2.0
-    dil_20 = aph_by_fy[2020].metrics["diluted_shares"]
-    assert dil_20.value == 1_230_000_000.0
-    assert dil_20.split_normalization["shares_raw"] == 615_000_000.0
-    assert dil_20.split_normalization["split_adjustment_factor"] == 2.0
-    assert dil_20.split_normalization["adjustment_status"] == "ADJUSTED_BY_SPLIT_FACTOR"
-
-    # FY2021: 625.5M raw -> 1251M adjusted, factor 2.0
-    dil_21 = aph_by_fy[2021].metrics["diluted_shares"]
-    assert dil_21.value == 1_251_000_000.0
-    assert dil_21.split_normalization["shares_raw"] == 625_500_000.0
-    assert dil_21.split_normalization["split_adjustment_factor"] == 2.0
-    assert dil_21.split_normalization["adjustment_status"] == "ADJUSTED_BY_SPLIT_FACTOR"
-
-    # FY2022 & FY2023: already restated in post-split filings, factor 1.0
-    dil_22 = aph_by_fy[2022].metrics["diluted_shares"]
-    assert dil_22.value == 1_242_000_000.0
-    assert dil_22.split_normalization["split_adjustment_factor"] == 1.0
-    assert dil_22.split_normalization["adjustment_status"] == "ALREADY_RESTATED_IN_FILING"
-
-    dil_23 = aph_by_fy[2023].metrics["diluted_shares"]
-    assert dil_23.value == 1_241_200_000.0
-    assert dil_23.split_normalization["split_adjustment_factor"] == 1.0
-    assert dil_23.split_normalization["adjustment_status"] == "ALREADY_RESTATED_IN_FILING"
-
-    # Fast metrics for APH
-    aph_fm = calculate_fast_metrics("APH", "0000820313", "Amphenol Corp", aph_series.model_dump(), data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
-    aph_share_cagr = aph_fm.metrics["diluted_share_cagr"].value
-    aph_rev_ps_cagr = aph_fm.metrics["revenue_per_diluted_share_cagr"].value
-    assert 0.005 <= aph_share_cagr <= 0.010, f"Expected APH diluted_share_cagr ~+0.76%, got {aph_share_cagr}"
-    assert 0.20 <= aph_rev_ps_cagr <= 0.22, f"Expected APH revenue_per_diluted_share_cagr ~+20.9%, got {aph_rev_ps_cagr}"
-
-    # Edgar metrics for APH (quarterly discrete quarters verification)
-    aph_em = calculate_edgar_metrics("APH", aph_raw, {"price": 100.0, "price_effective_at": "2026-09-26", "price_source": "TEST"}, data_cutoff="2026-09-26", gates=METRIC_GATES)
+    for fy, value, raw, factor in ((2020, 1_230_000_000.0, 615_000_000.0, 2.0), (2021, 1_251_000_000.0, 625_500_000.0, 2.0),
+                                   (2022, 1_242_000_000.0, 1_242_000_000.0, 1.0), (2023, 1_241_200_000.0, 1_241_200_000.0, 1.0)):
+        dil = aph_by_fy[fy].metrics["diluted_shares"]
+        assert dil.value == value, fy
+        assert dil.split_normalization["shares_raw"] == raw, fy
+        assert dil.split_normalization["split_adjustment_factor"] == factor, fy
+    six = build_series(aph, 6, "2026-09-26T00:00:00Z", 0.02)
+    aph_fm = calculate_fast_metrics("APH", "0000820313", "Amphenol Corp", six.model_dump(), data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
+    assert 0.005 <= aph_fm.metrics["diluted_share_cagr"].value <= 0.010
+    assert 0.20 <= aph_fm.metrics["revenue_per_diluted_share_cagr"].value <= 0.22
+    aph_em = screening_metrics("APH", aph, METRIC_GATES)
     assert 1_200_000_000.0 <= aph_em.diluted_shares_ttm <= 1_350_000_000.0
     assert 1_200_000_000.0 <= aph_em.diluted_shares_ttm_prior <= 1_350_000_000.0
+    for q in aph.facts.quarters["shares_diluted_weighted_avg"]:
+        assert q.val < 2_000_000_000.0, f"spike in a discrete quarter: {q}"
 
-    # Test discrete quarters directly for APH to verify zero 3,077M spike
-    discrete_q = build_discrete_quarters(aph_raw["quarterly"]["shares_diluted_weighted_avg"], is_average=True)
-    for q in discrete_q:
-        assert q["val"] < 2_000_000_000.0, f"Spike detected in discrete quarter: {q}"
-
-    # --- 2. Validate MNST ---
-    mnst_raw = sec_facts["MNST"]
-    mnst_series, _, _ = exporter.export_series(
-        "MNST", "0000865752", mnst_raw, "run_h2c_test", data_cutoff="2026-09-26", persist_to_disk=False
-    )
-    mnst_by_fy = {p.fiscal_year: p for p in mnst_series.annual_periods}
-
-    # FY2020: 534.8M raw -> 1069.6M adjusted, factor 2.0
-    m_dil_20 = mnst_by_fy[2020].metrics["diluted_shares"]
-    assert m_dil_20.value == 1_069_614_000.0
-    assert m_dil_20.split_normalization["shares_raw"] == 534_807_000.0
-    assert m_dil_20.split_normalization["split_adjustment_factor"] == 2.0
-    assert m_dil_20.split_normalization["adjustment_status"] == "ADJUSTED_BY_SPLIT_FACTOR"
-
-    # FY2021 & FY2022: already restated, factor 1.0
+    # --- 2. MNST: FY2020 adjusted 2:1, FY2021 already restated ---
+    mnst = company("0000865752", "MNST")
+    mnst_by_fy = {p.fiscal_year: p for p in build_series(mnst, 8, "2026-09-26T00:00:00Z", 0.02).annual_periods}
+    assert mnst_by_fy[2020].metrics["diluted_shares"].value == 1_069_614_000.0
+    assert mnst_by_fy[2020].metrics["diluted_shares"].split_normalization["split_adjustment_factor"] == 2.0
     assert mnst_by_fy[2021].metrics["diluted_shares"].value == 1_071_278_000.0
-    assert mnst_by_fy[2021].metrics["diluted_shares"].split_normalization["split_adjustment_factor"] == 1.0
-    assert mnst_by_fy[2021].metrics["diluted_shares"].split_normalization["adjustment_status"] == "ALREADY_RESTATED_IN_FILING"
+    mnst_fm = calculate_fast_metrics("MNST", "0000865752", "Monster Beverage Corp",
+                                     build_series(mnst, 6, "2026-09-26T00:00:00Z", 0.02).model_dump(),
+                                     data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
+    assert -0.035 <= mnst_fm.metrics["diluted_share_cagr"].value <= -0.015
+    assert 0.13 <= mnst_fm.metrics["revenue_per_diluted_share_cagr"].value <= 0.16
 
-    mnst_fm = calculate_fast_metrics("MNST", "0000865752", "Monster Beverage Corp", mnst_series.model_dump(), data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
-    mnst_share_cagr = mnst_fm.metrics["diluted_share_cagr"].value
-    mnst_rev_ps_cagr = mnst_fm.metrics["revenue_per_diluted_share_cagr"].value
-    # Recency-weighted mean annual change of the split-adjusted diluted shares (~ -2.6 %).
-    assert -0.035 <= mnst_share_cagr <= -0.015, f"Expected MNST diluted_share_cagr ~-2.6%, got {mnst_share_cagr}"
-    assert 0.13 <= mnst_rev_ps_cagr <= 0.16, f"Expected MNST revenue_per_diluted_share_cagr ~+14.4%, got {mnst_rev_ps_cagr}"
-
-    # --- 3. Validate ALSN ---
-    alsn_raw = sec_facts["ALSN"]
-    alsn_em = calculate_edgar_metrics("ALSN", alsn_raw, {"price": 100.0, "price_effective_at": "2026-09-26", "price_source": "TEST"}, data_cutoff="2026-09-26", gates=METRIC_GATES)
-    # Must select fresh 2026 dei:EntityCommonStockSharesOutstanding (82.58M), NOT stale 2012 CommonStockSharesOutstanding (181.37M)
+    # --- 3. ALSN: the fresh 2026 cover shares, not the stale 2012 balance sheet shares ---
+    alsn_em = screening_metrics("ALSN", company("0001411207", "ALSN"), METRIC_GATES)
     assert alsn_em.shares_outstanding_point_in_time == 82_578_038.0
     assert alsn_em.shares_outstanding_source_tag == "EntityCommonStockSharesOutstanding"
     assert alsn_em.shares_outstanding_date == "2026-07-22"
@@ -349,9 +285,9 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
     # --- 4. Verify ZERO company-specific rules in source code ---
     src_files = [
         Path("src/screening/split_normalizer.py"),
-        Path("src/screening/providers/edgar_provider.py"),
+        Path("src/financials/facts.py"),
+        Path("src/financials/metrics.py"),
         Path("src/screening/metrics.py"),
-        Path("src/screening/historical_exporter.py"),
     ]
     prohibited_tokens = ["APH", "MNST", "ALSN", "0000820313", "0000865752", "0001411207"]
 

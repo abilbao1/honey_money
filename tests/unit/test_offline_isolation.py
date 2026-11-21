@@ -5,7 +5,7 @@ and Preservation of candidates_stage1.parquet.
 
 Verifies:
 1. OfflineNetworkGuard intercepts socket, urllib and requests calls.
-2. EdgarProvider only reads local files (companyfacts.zip, universe, SIC codes).
+2. The financial facts only come from local files (companyfacts.zip, universe).
 3. Market data comes only from the snapshot of the cutoff; a missing snapshot or ticker is an error.
 4. Macro parameters come from config/macro.json.
 5. CandidateLoader.save_stage1_candidates writes candidates_stage1.parquet with STAGE1_CANDIDATES_SCHEMA.
@@ -23,7 +23,6 @@ import pyarrow.parquet as pq
 
 from src.screening.offline import OfflineNetworkGuard, OfflineIsolationError
 from src.fetch.sec_universe import load_universe
-from src.screening.providers.edgar_provider import EdgarProvider
 from src.screening.providers.yfinance_provider import YFinanceProvider
 from src.screening.providers.macro_provider import get_macro_data, get_risk_free_rate
 from src.screening.candidate_loader import (
@@ -65,21 +64,18 @@ def test_offline_network_guard_blocks_network_calls():
 
 
 @pytest.mark.local_data
-def test_edgar_provider_reads_local_files_only(tmp_path):
-    """EdgarProvider only reads local files: a missing companyfacts.zip is an explicit error."""
-    ep = EdgarProvider()
-    ep.require_companyfacts_zip()
-
-    ep.facts_zip_path = tmp_path / "missing_companyfacts.zip"
-    with pytest.raises(FileNotFoundError, match="companyfacts.zip not found"):
-        ep.require_companyfacts_zip()
-
-    univ = load_universe("2026-10-08")
-    assert len(univ) > 1000
-    assert any(u["symbol"] == "MSFT" for u in univ)
+def test_financial_facts_read_local_files_only(tmp_path, monkeypatch):
+    """The extraction only reads companyfacts.zip: a missing file is an explicit error."""
+    from src.financials import store
+    from src.screening.config.settings import settings
 
     with OfflineNetworkGuard():
-        assert isinstance(EdgarProvider().get_submission_details("0000789019"), dict)
+        assert store.load("0000789019", "2026-10-08").has_data
+    univ = load_universe("2026-10-08")
+    assert len(univ) > 1000 and any(u["symbol"] == "MSFT" for u in univ)
+    monkeypatch.setattr(settings, "FACTS_ZIP_PATH", tmp_path / "missing_companyfacts.zip")
+    with pytest.raises(FileNotFoundError, match="companyfacts.zip not found"):
+        store.require_companyfacts_zip()
 
 
 @pytest.mark.local_data
@@ -216,10 +212,10 @@ def test_candidate_loader_preserves_stage1_candidates(tmp_path):
 
 
 @pytest.mark.local_data
-def test_screener_regression_baseline_runs_under_network_guard():
-    """Gate 6: Confirms the official screener regression baseline executes 100% offline under OfflineNetworkGuard."""
+def test_financial_data_tests_run_under_network_guard():
+    """The extraction and catalog tests (contrast with the 10-K included) run with the network blocked."""
     repo_root = Path(__file__).resolve().parent.parent.parent
-    baseline_test_path = repo_root / "tests" / "screening" / "test_screener_regression_baseline.py"
+    baseline_test_path = repo_root / "tests" / "financials"
     assert baseline_test_path.exists()
 
     with OfflineNetworkGuard():

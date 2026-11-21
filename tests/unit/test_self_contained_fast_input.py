@@ -45,7 +45,7 @@ def _setup_production_security_master():
 @pytest.mark.local_data
 def test_fast_input_parquet_schema_zero_null_columns():
     """Test 1: FAST_INPUT_PARQUET_SCHEMA has 0 pa.null() columns and matches contract."""
-    assert len(FAST_INPUT_PARQUET_SCHEMA) == 84
+    assert len(FAST_INPUT_PARQUET_SCHEMA) == 76  # 8 always-empty enrichment fields removed (H28)
     null_cols = [f.name for f in FAST_INPUT_PARQUET_SCHEMA if pa.types.is_null(f.type)]
     assert null_cols == [], f"Prohibited pa.null() columns found: {null_cols}"
 
@@ -82,11 +82,7 @@ def test_fast_input_parquet_schema_zero_null_columns():
 @pytest.mark.local_data
 def test_forbid_raw_sec_access_prohibits_legacy_rows():
     """Test 4: PreliminaryParquetToFastInputAdapter raises RuntimeError on legacy row when forbid_raw_sec_access=True."""
-    adapter = PreliminaryParquetToFastInputAdapter(
-        data_cutoff="2026-10-08",
-        companyfacts_zip_path="/nonexistent/companyfacts.zip",
-        forbid_raw_sec_access=True,
-    )
+    adapter = PreliminaryParquetToFastInputAdapter(data_cutoff="2026-10-08", forbid_raw_sec_access=True)
     legacy_row = {
         "ticker": "TEST",
         "cik": "0001000000",

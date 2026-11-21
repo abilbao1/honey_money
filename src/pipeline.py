@@ -411,10 +411,8 @@ def score(
     source_tbl = pq.read_table(input_parquet)
     _check_input(source_tbl.to_pandas())
     is_self_contained = "is_self_contained_fast_input" in source_tbl.column_names
-    companyfacts_zip = str(settings.FACTS_ZIP_PATH)
 
     fast_input_file = run_path / "fast_input.parquet"
-    work_dir = run_path / ".work"
     if is_self_contained:
         # Identity was already resolved when the self-contained input was built.
         if Path(input_parquet).resolve() != fast_input_file.resolve():
@@ -427,19 +425,12 @@ def score(
             source_parquet_path=input_parquet,
             output_parquet_path=str(fast_input_file),
             data_cutoff=data_cutoff,
-            companyfacts_zip_path=companyfacts_zip,
-            staging_dir=str(work_dir / "builder"),
         )
     candidates_df = pq.read_table(fast_input_file).to_pandas()
     selected_count = len(candidates_df)
     logger.info(f"Selected population: {selected_count} candidates")
 
-    adapter = PreliminaryParquetToFastInputAdapter(
-        data_cutoff=data_cutoff,
-        companyfacts_zip_path=companyfacts_zip,
-        staging_dir=str(work_dir / "adapter"),
-        forbid_raw_sec_access=True,
-    )
+    adapter = PreliminaryParquetToFastInputAdapter(data_cutoff=data_cutoff, forbid_raw_sec_access=True)
     policy = load_policy()
     deep_selection = _load_strategy_json(strategy)["deep_selection"]
     engine = FastScoringEngineV2(policy=policy)
@@ -548,9 +539,6 @@ def score(
     }
     (run_path / "company_scores.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    if work_dir.exists():
-        import shutil
-        shutil.rmtree(work_dir, ignore_errors=True)
 
     if render_reports:
         from src.scoring.reporting.markdown_report import render_run

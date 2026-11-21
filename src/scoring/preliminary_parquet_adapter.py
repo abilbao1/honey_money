@@ -1,91 +1,43 @@
 # -*- coding: utf-8 -*-
-"""Preliminary Parquet to FAST Input Adapter.
+"""From the enriched candidates of the filter to the input of the Company Score.
 
-Certified mechanical adapter that transforms candidate identities from preliminary
-filtering Parquet into fully typed FastScoringEntityInput contracts.
-
-Responsibilities :
-- Preserves exact selected candidate identity from preliminary Parquet (candidates_enriched_mid-large.parquet).
-- Reconciles canonical identity via EntityIdentityGate and SecurityMaster.
-- Extracts point-in-time SEC raw facts from companyfacts.zip using certified EdgarProvider parser without network downloads.
-- Builds 5-year chronological HistoricalFinancialSeriesContract via production HistoricalExporter.
-- Calculates certified FastMetricPackV1 via production calculate_fast_metrics.
-- Maps missing or unobservable items into explicit statuses without zero-imputation.
+For each candidate: identity, applicability and distress gates, the annual series and the net debt
+from the catalog of metrics (src/financials, the same extraction the filter used), the FAST metric
+pack and the accounting integrity evidence. Missing data stay missing (never zero-imputed).
 """
 
-import os
 import json
-import tempfile
 import logging
-from datetime import datetime
-from typing import Dict, Any, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
-from src.screening.config.settings import settings
-from src.screening.facts_cache import read_company_facts
+from src.financials import store
+from src.financials.annual_series import build_series
+from src.financials.catalog import Company
+from src.scoring.contracts.fast_scoring import FastScoringEntityInput
+from src.scoring.contracts.historical_consumption import HistoricalFinancialSeriesInput
+from src.scoring.fast_applicability_gate import FastApplicabilityGate
+from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver
+from src.scoring.identity_gate import EntityIdentityGate
 from src.scoring.policy import load_policy
-from src.screening.strategy_loader import get_strategy
+from src.screening.accounting_integrity_extractor import SecAccountingIntegrityExtractor
+from src.screening.fast_metrics import calculate_fast_metrics
 
 logger = logging.getLogger(__name__)
 
 
-from src.scoring.contracts.fast_scoring import FastScoringEntityInput
-from src.scoring.contracts.historical_consumption import HistoricalFinancialSeriesInput
-from src.scoring.identity_gate import EntityIdentityGate
-from src.screening.historical_exporter import HistoricalExporter
-from src.screening.fast_metrics import calculate_fast_metrics
-from src.screening.providers.edgar_provider import EdgarProvider
-from src.scoring.fast_applicability_gate import FastApplicabilityGate
-from src.scoring.fast_gate_precedence import FastGatePrecedenceResolver
-from src.screening.accounting_integrity_extractor import SecAccountingIntegrityExtractor
-from src.screening.foreign_issuer_support import SUPPORTED_REPORTING_CURRENCIES
-
-
-
-def _stage1_capital_structure(c_dict: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Debt and cash of the latest quarter at the cutoff, as measured by the Stage 1 filter."""
-    raw = c_dict.get("quantitative_baseline")
-    try:
-        fr = (json.loads(raw) if isinstance(raw, str) else (raw or {})).get("financial_resilience") or {}
-    except (TypeError, ValueError):
+def _capital_structure(c: Company) -> Optional[Dict[str, Any]]:
+    """Net debt of the latest balance sheet (catalog: debt with finance leases − cash − short-term investments)."""
+    nd = c.get("net_debt")
+    if not nd.ok:
         return None
-    if fr.get("net_debt") is None:
-        return None
-    return {
-        "net_debt": fr["net_debt"],
-        "total_debt": fr.get("total_financial_debt"),
-        "cash_and_equivalents": fr.get("cash_and_equivalents"),
-    }
+    return {"net_debt": nd.value, "total_debt": c.value("total_financial_debt"),
+            "cash_and_equivalents": c.value("cash_and_equivalents")}
 
 
 class PreliminaryParquetToFastInputAdapter:
     """Certified mechanical adapter from preliminary parquet to FastScoringEntityInput."""
 
     ADAPTER_VERSION = "1.0.0"
-    BALANCE_SHEET_TAXONOMY_VERSION = "1.0.0"
-
-    BALANCE_SHEET_CONCEPT_PRECEDENCE = {
-        "retained_earnings": ["RetainedEarningsAccumulatedDeficit", "RetainedEarningsUnappropriated"],
-        "accounts_receivable": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
-        "inventory": ["InventoryNet", "InventoryGross"],
-        "accounts_payable": ["AccountsPayableCurrent", "AccountsPayableAndAccruedLiabilitiesCurrent"],
-        "contract_liabilities": ["ContractWithCustomerLiabilityCurrent", "DeferredRevenueCurrent"],
-        "accrued_operating_liabilities": [
-            "AccruedLiabilitiesCurrent",
-            "OtherAccruedLiabilitiesCurrent",
-            "OtherLiabilitiesCurrent",
-            "EmployeeRelatedLiabilitiesCurrent",
-        ],
-        "other_operating_current_assets": [
-            "OtherAssetsCurrent",
-            "PrepaidExpenseAndOtherAssetsCurrent",
-        ],
-    }
-
-    BALANCE_SHEET_TAG_TO_CONCEPT = {
-        tag.lower(): concept
-        for concept, tags in BALANCE_SHEET_CONCEPT_PRECEDENCE.items()
-        for tag in tags
-    }
 
     @staticmethod
     def verify_six_period_series(annual_periods: List[Any], data_cutoff: str) -> Dict[str, Any]:
@@ -181,7 +133,7 @@ class PreliminaryParquetToFastInputAdapter:
             if end_str:
                 prev_end = end_str
 
-            # Check units: allow SUPPORTED_REPORTING_CURRENCIES with strict homogeneity
+            # Check units: one currency (ISO code) for every monetary line
             primary_currency = None
             if isinstance(metrics, dict):
                 for m_key, m_val in metrics.items():
@@ -190,7 +142,7 @@ class PreliminaryParquetToFastInputAdapter:
                     if val is not None and unit:
                         if unit in ["shares", "PURE", "ratio", "pure"]:
                             continue
-                        if unit not in SUPPORTED_REPORTING_CURRENCIES:
+                        if not (len(unit) == 3 and unit.isalpha() and unit.isupper()):
                             return {
                                 "status": "UNIT_MISMATCH",
                                 "observations_count": len(sorted_periods),
@@ -299,8 +251,6 @@ class PreliminaryParquetToFastInputAdapter:
     def __init__(
         self,
         data_cutoff: str,
-        companyfacts_zip_path: Optional[str] = None,
-        staging_dir: Optional[str] = None,
         forbid_raw_sec_access: bool = False,
     ):
         self.data_cutoff = data_cutoff
@@ -310,15 +260,7 @@ class PreliminaryParquetToFastInputAdapter:
         else:
             self.data_cutoff_iso = data_cutoff
 
-        if companyfacts_zip_path:
-            self.companyfacts_zip_path = companyfacts_zip_path
-        else:
-            self.companyfacts_zip_path = str(settings.FACTS_ZIP_PATH)
-
-        self.staging_dir = staging_dir or tempfile.mkdtemp(prefix="fast_adapter_staging_")
         self.forbid_raw_sec_access = forbid_raw_sec_access
-        self.exporter = HistoricalExporter()
-        self.provider = EdgarProvider()
         self.accounting_extractor = SecAccountingIntegrityExtractor() if not self.forbid_raw_sec_access else None
 
     def _evaluate_stage1_input_validity(
@@ -378,52 +320,8 @@ class PreliminaryParquetToFastInputAdapter:
                 return False, "STAGE1_INVALID_FOR_ANALYSIS"
             return True, None
 
-        # 4. Legacy pre-H2E row where stage1_enrichment_status is absent
+        # 4. Rows without stage1_enrichment_status
         if is_valid is False or (legacy_status is not None and legacy_status not in ("SUCCESS", "VALID")):
-            # Check if legacy row failed solely due to pre-H2 split/share tag reconciliation
-            raw_issues = c_dict.get("validation_issues")
-            parsed_issues = []
-            if isinstance(raw_issues, str) and raw_issues.strip():
-                try:
-                    parsed_issues = json.loads(raw_issues)
-                except Exception:
-                    parsed_issues = []
-            elif isinstance(raw_issues, list):
-                parsed_issues = raw_issues
-
-            error_rules = [
-                iss.get("rule_id")
-                for iss in parsed_issues
-                if isinstance(iss, dict) and iss.get("severity") == "ERROR"
-            ]
-            only_legacy_mcap_rules = (
-                len(error_rules) > 0
-                and all(r in ("VAL_MARKET_CAP_PRICE_SHARES", "VAL_MARKET_CAP_EXTERNAL") for r in error_rules)
-            )
-            cur_price = c_dict.get("current_price")
-            if only_legacy_mcap_rules and cur_price is not None:
-                try:
-                    price_f = float(cur_price)
-                    if price_f > 0 and os.path.exists(self.companyfacts_zip_path):
-                        from src.screening.metrics import calculate_edgar_metrics
-                        sec_map = self.provider.process_company_facts_bulk(
-                            [{"cik": cik, "symbol": ticker}],
-                            data_cutoff=self.data_cutoff[:10],
-                        )
-                        if ticker in sec_map:
-                            m_eval = calculate_edgar_metrics(
-                                ticker,
-                                sec_map[ticker],
-                                {"price": price_f, "ticker": ticker},
-                                data_cutoff=self.data_cutoff[:10], gates=get_strategy("mid-large").metric_gates
-                            )
-                            m_stat = getattr(m_eval, "market_cap_reconciliation_status", "UNRECONCILED")
-                            if m_stat in ("RECONCILED_SINGLE_CLASS", "RECONCILED_MULTI_CLASS_SUM"):
-                                return True, None
-                            return False, f"STAGE1_INVALID_FOR_ANALYSIS: {m_stat}"
-                except Exception:
-                    pass
-
             if legacy_status is not None and legacy_status not in ("SUCCESS", "VALID"):
                 return False, f"STAGE1_ENRICHMENT_FAILED: enrichment_status={legacy_status}"
             return False, "STAGE1_INVALID_FOR_ANALYSIS"
@@ -526,7 +424,7 @@ class PreliminaryParquetToFastInputAdapter:
                 fast_metric_pack=fmp_dump,
                 accounting_integrity_evidence=acct_ev,
                 source_references={
-                    "sec_facts": target_fname,
+                    "sec_facts": f"CIK{cik}.json",
                     "candidates_parquet": "candidates_enriched_mid-large.parquet",
                 },
             )
@@ -570,36 +468,15 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Invalid CIK format '{raw_cik}': must be exactly 10 digits"
             return None, meta
 
-        # Sector (SIC) of the company
-        sub_details = self.provider.get_submission_details(cik) if hasattr(self, "provider") and self.provider else {}
-        # Files 20-F / 40-F with the SEC (foreign private issuer), whatever its accounting standard.
-        from src.fetch.sec_documents import load_documentary_snapshot
-
-        doc_entity = ((load_documentary_snapshot(self.data_cutoff[:10]) or {}).get("entities") or {}).get(cik) or {}
-        meta["foreign_issuer"] = doc_entity.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER"
-        explicit_fpi_cand = (
-            str(c_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
-            or str(c_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
-            or str(c_dict.get("industry", "")).strip() == "Foreign Private Issuer"
-            or str(c_dict.get("sic_description", "")).strip() == "Foreign Private Issuer"
-        )
-
-        if not c_dict.get("reporting_profile") and not c_dict.get("issuer_reporting_profile"):
-            if sub_details and sub_details.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER":
-                if explicit_fpi_cand:
-                    c_dict["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
-                meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER"
-                meta["accounting_taxonomy"] = sub_details.get("primary_accounting_standard") or "IFRS"
-                meta["reporting_currency"] = sub_details.get("primary_reporting_currency") or "USD"
-            else:
-                meta["reporting_profile"] = "DOMESTIC_SEC_FILER"
-                meta["accounting_taxonomy"] = "US_GAAP"
-                meta["reporting_currency"] = "USD"
-        else:
-            prof = c_dict.get("reporting_profile") or c_dict.get("issuer_reporting_profile")
-            meta["reporting_profile"] = prof
-            meta["accounting_taxonomy"] = c_dict.get("accounting_taxonomy") or (sub_details.get("primary_accounting_standard") if sub_details else None) or ("US_GAAP" if prof == "DOMESTIC_SEC_FILER" else "IFRS")
-            meta["reporting_currency"] = c_dict.get("reporting_currency") or (sub_details.get("primary_reporting_currency") if sub_details else None) or "USD"
+        facts = store.load(cik, self.data_cutoff[:10])
+        # Files (or filed) 20-F / 40-F with the SEC: not selected for DEEP (strategy deep_selection).
+        meta["foreign_issuer"] = bool(facts and facts.is_foreign)
+        # The FPI-specific checks below apply to IFRS filers, as before.
+        ifrs = bool(facts and facts.standard == "ifrs-full")
+        explicit_fpi_cand = str(c_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
+        meta["reporting_profile"] = "FOREIGN_PRIVATE_ISSUER" if (ifrs or explicit_fpi_cand) else "DOMESTIC_SEC_FILER"
+        meta["accounting_taxonomy"] = "IFRS" if ifrs else "US_GAAP"
+        meta["reporting_currency"] = facts.currency if facts else "USD"
 
         # Stage 1 Input Validity Pre-Gate (BEFORE FastGatePrecedenceResolver and EntityIdentityGate)
         is_input_valid, input_fail_reason = self._evaluate_stage1_input_validity(c_dict, cik=cik, ticker=ticker)
@@ -631,128 +508,6 @@ class PreliminaryParquetToFastInputAdapter:
             return None, meta
 
         candidate_dict = dict(c_dict)
-
-        def _has_valid_num(val: Any) -> bool:
-            if val is None or isinstance(val, bool):
-                return False
-            try:
-                f = float(val)
-                return f == f
-            except (ValueError, TypeError):
-                return False
-
-        sec_facts_prepared = None
-        target_fname = f"CIK{cik}.json"
-
-        def _extract_sec_facts_for_candidate() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-            try:
-                raw_data = None
-                if os.path.exists(self.companyfacts_zip_path):
-                    raw_data = read_company_facts(self.companyfacts_zip_path, cik)
-
-                if not raw_data:
-                    return None, None
-
-                mapped: Dict[str, Dict[str, List[Dict[str, Any]]]] = {"annual": {}, "quarterly": {}}
-                facts_all = raw_data.get("facts", {})
-                us_gaap = facts_all.get("us-gaap", {})
-                ifrs_full = facts_all.get("ifrs-full", {})
-                dei = facts_all.get("dei", {})
-                cutoff_date_str = self.data_cutoff[:10]
-
-                taxonomies = [("us-gaap", us_gaap), ("ifrs-full", ifrs_full), ("dei", dei)]
-                for tax_name, tax_dict in taxonomies:
-                    for tag, node in tax_dict.items():
-                        concept = self.provider.tag_to_concept.get(tag.lower()) or self.BALANCE_SHEET_TAG_TO_CONCEPT.get(tag.lower())
-                        if not concept:
-                            concept = getattr(self.exporter, "TAG_TO_METRIC", {}).get(tag.lower()) or getattr(self.exporter, "TAG_TO_METRIC", {}).get(tag)
-                        if concept:
-                            ann = self.provider._extract_annual_fact(
-                                node,
-                                source_tag=tag,
-                                concept=concept,
-                                data_cutoff=cutoff_date_str,
-                                limit_years=None,
-                                taxonomy=tax_name.upper().replace("-", "_"),
-                            )
-                            if ann:
-                                mapped["annual"].setdefault(concept, []).extend(ann)
-                                mapped["annual"].setdefault(tag.lower(), []).extend(ann)
-                            qtr = self.provider._extract_quarterly_fact(
-                                node,
-                                source_tag=tag,
-                                concept=concept,
-                                data_cutoff=cutoff_date_str,
-                            )
-                            if qtr:
-                                mapped["quarterly"].setdefault(concept, []).extend(qtr)
-                                mapped["quarterly"].setdefault(tag.lower(), []).extend(qtr)
-                return mapped, None
-            except Exception as exc:
-                return None, str(exc)
-
-        # If Parquet row predates H2B and lacks explicit revenue_ttm / revenue_latest_annual columns,
-        # resolve them deterministically from SEC facts before ApplicabilityGate evaluation.
-        if (
-            not _has_valid_num(candidate_dict.get("revenue_ttm"))
-            and not _has_valid_num(candidate_dict.get("revenue_latest_annual"))
-            and os.path.exists(self.companyfacts_zip_path)
-        ):
-            sec_facts_prepared, _early_err = _extract_sec_facts_for_candidate()
-            if sec_facts_prepared and sec_facts_prepared.get("annual"):
-                try:
-                    from src.screening.metrics import resolve_ttm_and_annual_flow
-                    rev_flow = resolve_ttm_and_annual_flow(
-                        quarterly_facts=sec_facts_prepared["quarterly"].get("revenue", []),
-                        annual_facts=sec_facts_prepared["annual"].get("revenue", []),
-                        data_cutoff=self.data_cutoff[:10],
-                    )
-                    if not _has_valid_num(candidate_dict.get("revenue_ttm")):
-                        candidate_dict["revenue_ttm"] = rev_flow.get("ttm_value")
-                        candidate_dict["revenue_ttm_status"] = rev_flow.get("ttm_status")
-                    if not _has_valid_num(candidate_dict.get("revenue_latest_annual")):
-                        candidate_dict["revenue_latest_annual"] = rev_flow.get("latest_annual_value")
-                        candidate_dict["revenue_latest_annual_status"] = rev_flow.get("latest_annual_status")
-                except Exception:
-                    pass
-
-        if candidate_dict.get("revenue_ttm") is not None:
-            meta["resolved_revenue_ttm"] = candidate_dict.get("revenue_ttm")
-            meta["resolved_revenue_ttm_status"] = candidate_dict.get("revenue_ttm_status")
-        if candidate_dict.get("revenue_latest_annual") is not None:
-            meta["resolved_revenue_latest_annual"] = candidate_dict.get("revenue_latest_annual")
-            meta["resolved_revenue_latest_annual_status"] = candidate_dict.get("revenue_latest_annual_status")
-
-        if (
-            not _has_valid_num(candidate_dict.get("operating_income_ttm"))
-            and not _has_valid_num(candidate_dict.get("operating_income_latest_annual"))
-            and os.path.exists(self.companyfacts_zip_path)
-        ):
-            if sec_facts_prepared is None:
-                sec_facts_prepared, _early_err = _extract_sec_facts_for_candidate()
-            if sec_facts_prepared and sec_facts_prepared.get("annual"):
-                try:
-                    from src.screening.metrics import resolve_ttm_and_annual_flow
-                    op_flow = resolve_ttm_and_annual_flow(
-                        quarterly_facts=sec_facts_prepared["quarterly"].get("operating_income", []),
-                        annual_facts=sec_facts_prepared["annual"].get("operating_income", []),
-                        data_cutoff=self.data_cutoff[:10],
-                    )
-                    if not _has_valid_num(candidate_dict.get("operating_income_ttm")):
-                        candidate_dict["operating_income_ttm"] = op_flow.get("ttm_value")
-                        candidate_dict["operating_income_ttm_status"] = op_flow.get("ttm_status")
-                    if not _has_valid_num(candidate_dict.get("operating_income_latest_annual")):
-                        candidate_dict["operating_income_latest_annual"] = op_flow.get("latest_annual_value")
-                        candidate_dict["operating_income_latest_annual_status"] = op_flow.get("latest_annual_status")
-                except Exception:
-                    pass
-
-        if candidate_dict.get("operating_income_ttm") is not None:
-            meta["resolved_operating_income_ttm"] = candidate_dict.get("operating_income_ttm")
-            meta["resolved_operating_income_ttm_status"] = candidate_dict.get("operating_income_ttm_status")
-        if candidate_dict.get("operating_income_latest_annual") is not None:
-            meta["resolved_operating_income_latest_annual"] = candidate_dict.get("operating_income_latest_annual")
-            meta["resolved_operating_income_latest_annual_status"] = candidate_dict.get("operating_income_latest_annual_status")
 
         # 2. Combined Gate Resolution with Deterministic Precedence
         gate_res = FastGatePrecedenceResolver.resolve(
@@ -827,45 +582,18 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Identity gate exception: {str(e)}"
             return None, meta
 
-        # 4. Load raw SEC facts from companyfacts.zip and normalize into annual/quarterly buckets
-        if not os.path.exists(self.companyfacts_zip_path):
-            meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
-            meta["population_bucket"] = "GATE_BLOCKED"
-            meta["blocking_reason"] = f"companyfacts.zip missing at {self.companyfacts_zip_path}"
-            return None, meta
-
-        if sec_facts_prepared is None:
-            sec_facts_prepared, read_err = _extract_sec_facts_for_candidate()
-            if read_err is not None:
-                meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
-                meta["population_bucket"] = "GATE_BLOCKED"
-                meta["blocking_reason"] = f"Failed to read {target_fname} from zip: {read_err}"
-                return None, meta
-
-        if not sec_facts_prepared or not sec_facts_prepared.get("annual"):
+        # 5. Annual series from the catalog (the extraction the filter used)
+        if facts is None or not facts.has_data:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
             meta["population_bucket"] = "GATE_BLOCKED"
             meta["blocking_reason"] = f"SEC facts not found or empty for CIK {cik} in companyfacts.zip"
             return None, meta
-
-        # 5. Extract historical financial series via HistoricalExporter
-        hist_out_dir = os.path.join(self.staging_dir, ticker)
-        try:
-            series_contract, audit_report, details = self.exporter.export_series(
-                ticker=ticker,
-                cik=cik,
-                sec_raw_facts=sec_facts_prepared,
-                upstream_run_id=f"run_score_{ticker}",
-                data_cutoff=self.data_cutoff_iso,
-                output_base_dir=self.staging_dir,
-                requested_years=load_policy().requested_history_years,
-            )
-        except Exception as e:
-            meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
-            meta["population_bucket"] = "GATE_BLOCKED"
-            meta["blocking_reason"] = f"Historical series extraction failed: {str(e)}"
-            return None, meta
-
+        price = c_dict.get("current_price")
+        price = float(price) if (price is not None and price == price) else None
+        company = Company(facts, {"price": price}, ticker, self.data_cutoff[:10])
+        policy = load_policy()
+        series_contract = build_series(company, policy.requested_history_years + 1, self.data_cutoff_iso,
+                                       policy.component_rules["roic_inputs"]["operating_cash_to_revenue"])
         annual_periods = getattr(series_contract, "annual_periods", [])
         if len(annual_periods) < 3:
             meta["result_status"] = "BLOCKED_INSUFFICIENT_INPUTS"
@@ -873,20 +601,7 @@ class PreliminaryParquetToFastInputAdapter:
             meta["blocking_reason"] = f"Insufficient annual history: {len(annual_periods)} periods (minimum 3 required)"
             return None, meta
 
-        homog_profile = details.get("homogeneity_profile", {}) if details else {}
-        primary_standard = homog_profile.get("primary_standard", "US_GAAP")
-        primary_currency = homog_profile.get("primary_currency", "USD")
-
-        resolved_reporting_profile = (
-            c_dict.get("reporting_profile")
-            or c_dict.get("issuer_reporting_profile")
-            or meta.get("resolved_profile")
-            or ("FOREIGN_PRIVATE_ISSUER" if primary_standard == "IFRS" else "DOMESTIC_SEC_FILER")
-        )
-
-        meta["reporting_profile"] = resolved_reporting_profile
-        meta["accounting_taxonomy"] = primary_standard
-        meta["reporting_currency"] = primary_currency
+        resolved_reporting_profile = meta["reporting_profile"]
 
         # Validate 6-period historical series and calculate working capital deltas
         series_verification = self.verify_six_period_series(annual_periods, self.data_cutoff)
@@ -935,7 +650,7 @@ class PreliminaryParquetToFastInputAdapter:
                 legal_name=legal_name,
                 financial_series=series_contract,
                 market_data=market_data,
-                capital_structure=_stage1_capital_structure(c_dict),
+                capital_structure=_capital_structure(company),
                 data_cutoff=self.data_cutoff_iso,
                 strategy="MID_LARGE_CAP_V1",
             )
@@ -980,7 +695,7 @@ class PreliminaryParquetToFastInputAdapter:
             fast_metric_pack=fmp_dump,
             accounting_integrity_evidence=acct_ev,
             source_references={
-                "sec_facts": target_fname,
+                "sec_facts": f"CIK{cik}.json",
                 "candidates_parquet": "candidates_enriched_mid-large.parquet",
             },
         )

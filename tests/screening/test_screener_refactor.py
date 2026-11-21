@@ -24,28 +24,3 @@ def test_small_cap_strategy():
     
     res = engine.evaluate(cand, m)
     assert res.passed_fundamental_filter
-
-
-def test_small_cap_required_concepts_completeness():
-    """
-    Regression test: Ensures essential concepts for small-cap solvency and dilution gates are declared.
-    """
-    strat = get_strategy("small")
-    concepts = set(strat.get_required_concepts())
-    
-    essential_concepts = [
-        "shares_outstanding_point_in_time",
-        "revenue",
-        "shares_diluted_weighted_avg",
-        "operating_income",
-        "depreciation_and_amortization",
-        "cash_and_equivalents",
-        "short_term_debt",
-        "long_term_debt",
-        "operating_cash_flow",
-        "capex"
-    ]
-    missing = [c for c in essential_concepts if c not in concepts]
-    assert not missing, f"Strategy 'small' is missing essential concepts: {missing}"
-
-

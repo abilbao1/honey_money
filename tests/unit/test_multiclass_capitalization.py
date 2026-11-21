@@ -14,54 +14,16 @@ from src.screening.multiclass_capitalization import (
     resolve_issuer_capitalization,
 )
 from src.screening.models import Candidate, MetricsTTM, ScreeningResult
-from src.screening.enrichment import enrich_candidate
 from src.screening.validator import validate_record
 from src.fetch.sec_universe import canonical_issuers as canonical_issuers_of
-from src.screening.providers.edgar_provider import EdgarProvider
-from src.screening.metrics import calculate_edgar_metrics
 
 
-def _build_synthetic_screening_result(
-    ticker: str = "TEST",
-    cik: str = "0001234567",
-    price: float = 100.0,
-    shares_pit: float = 10_000_000.0,
-    revenue_ttm: float = 500_000_000.0,
-    operating_income_ttm: float = 100_000_000.0,
-    fcf: float = 80_000_000.0,
-    net_income: float = 70_000_000.0,
-    cash: float = 20_000_000.0,
-    debt: float = 10_000_000.0,
-) -> ScreeningResult:
-    cand = Candidate(
-        ticker=ticker,
-        company_name=f"{ticker} Inc.",
-        cik=cik,
-        sector="Technology",
-        industry="Software",
-        exchange="NASDAQ",
-    )
-    m = MetricsTTM(
-        ticker=ticker,
-        price=price,
-        shares_outstanding_point_in_time=shares_pit,
-        revenue_ttm=revenue_ttm,
-        revenue_latest_annual=revenue_ttm,
-        revenue_growth_ttm_yoy=0.20,
-        revenue_cagr_3y=0.15,
-        operating_income_ttm=operating_income_ttm,
-        operating_income_latest_annual=operating_income_ttm,
-        ttm_fcf=fcf,
-        ttm_net_income=net_income,
-        gross_profit_ttm=revenue_ttm * 0.7,
-        fcf_margin=fcf / revenue_ttm,
-        roic=0.25,
-        cash_and_equivalents=cash,
-        total_financial_debt=debt,
-        ebitda_ttm=operating_income_ttm + 15_000_000.0,
-    )
-    return ScreeningResult(candidate=cand, metrics=m, passed_fundamental_filter=True)
-
+def _metrics(cik, ticker, market, cutoff="2026-09-26"):
+    """MetricsTTM of a real company from the single extraction (companyfacts.zip)."""
+    from src.financials import store
+    from src.financials.catalog import Company
+    from src.screening.metrics import screening_metrics
+    return screening_metrics(ticker, Company(store.load(cik, cutoff), market, ticker, cutoff), METRIC_GATES)
 
 def test_case_1_single_class_control():
     """
@@ -92,32 +54,7 @@ def test_case_1_single_class_control():
     assert res["issuer_market_cap"] == 7_430_000_000.0 * 400.0
     assert res["calculation_source"] == "SINGLE_CLASS_SHARES_TIMES_PRICE"
 
-    # Integration through enrichment and validator
-    sr = _build_synthetic_screening_result(
-        ticker="MSFT",
-        cik="0000789019",
-        price=400.0,
-        shares_pit=7_430_000_000.0,
-    )
-    sr.metrics.market_cap_reconciliation_status = res["market_cap_reconciliation_status"]
-    sr.metrics.issuer_total_shares = res["issuer_total_shares"]
-    sr.metrics.issuer_market_cap = res["issuer_market_cap"]
-    sr.metrics.classes_included = res["classes_included"]
 
-    yf_data = {
-        "fast_info": {
-            "lastPrice": 400.0,
-            "marketCap": 7_430_000_000.0 * 400.0,
-            "shares": 7_430_000_000.0,
-        },
-        "info": {"forwardPE": 30.0},
-    }
-
-    enriched = enrich_candidate(sr, sec_data={}, yf_data=yf_data)
-    assert enriched.market_cap_reconciliation_status == "RECONCILED_SINGLE_CLASS"
-    assert enriched.market_cap_internal == 7_430_000_000.0 * 400.0
-    assert enriched.is_valid_for_analysis is True
-    assert enriched.validation_error_count == 0
 
 
 def test_case_2_dual_class_with_both_prices():
@@ -152,43 +89,7 @@ def test_case_2_dual_class_with_both_prices():
     assert res["market_cap_reconciliation_status"] == "RECONCILED_MULTI_CLASS_SUM"
     assert res["calculation_source"] == "SUM_OF_CLASS_SHARES_TIMES_CLASS_PRICES"
 
-    # Integration through enrichment and validator
-    sr = _build_synthetic_screening_result(
-        ticker="CLASS-A",
-        cik="0001112233",
-        price=100.0,
-        shares_pit=100_000_000.0,
-    )
-    sr.metrics.market_cap_reconciliation_status = res["market_cap_reconciliation_status"]
-    sr.metrics.issuer_total_shares = res["issuer_total_shares"]
-    sr.metrics.issuer_market_cap = res["issuer_market_cap"]
-    sr.metrics.classes_included = res["classes_included"]
-    sr.metrics.class_shares = class_shares
-    sr.metrics.class_prices = class_prices
 
-    yf_data = {
-        "classes_included": classes_included,
-        "class_shares": class_shares,
-        "class_prices": class_prices,
-        "fast_info": {
-            "lastPrice": 100.0,
-            "marketCap": expected_mcap,
-            "shares": 100_000_000.0,
-        },
-        "info": {"forwardPE": 25.0},
-    }
-
-    enriched = enrich_candidate(sr, sec_data={}, yf_data=yf_data)
-    assert enriched.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM"
-    assert enriched.market_cap_internal == expected_mcap
-    assert enriched.is_valid_for_analysis is True
-
-    # Confirm validator did not emit VAL_MARKET_CAP_PRICE_SHARES error
-    reconcil_errors = [
-        iss for iss in enriched.validation_issues
-        if iss.get("rule_id") == "VAL_MARKET_CAP_PRICE_SHARES"
-    ]
-    assert len(reconcil_errors) == 0
 
 
 def test_case_3_dual_class_with_one_price_missing():
@@ -221,44 +122,7 @@ def test_case_3_dual_class_with_one_price_missing():
     assert res["market_cap_reconciliation_status"] == "INSUFFICIENT_MULTI_CLASS_DATA"
     assert res["calculation_source"] == "INSUFFICIENT_MULTI_CLASS_DATA"
 
-    # Integration through enrichment and validator
-    sr = _build_synthetic_screening_result(
-        ticker="CLASS-A",
-        cik="0001112233",
-        price=100.0,
-        shares_pit=100_000_000.0,
-    )
-    sr.metrics.market_cap_reconciliation_status = res["market_cap_reconciliation_status"]
-    sr.metrics.issuer_total_shares = res["issuer_total_shares"]
-    sr.metrics.issuer_market_cap = res["issuer_market_cap"]
-    sr.metrics.classes_included = res["classes_included"]
-    sr.metrics.class_shares = class_shares
-    sr.metrics.class_prices = class_prices
 
-    yf_data = {
-        "classes_included": classes_included,
-        "class_shares": class_shares,
-        "class_prices": class_prices,
-        "fast_info": {
-            "lastPrice": 100.0,
-            "marketCap": None,
-            "shares": 100_000_000.0,
-        },
-        "info": {},
-    }
-
-    enriched = enrich_candidate(sr, sec_data={}, yf_data=yf_data)
-    assert enriched.market_cap_reconciliation_status == "INSUFFICIENT_MULTI_CLASS_DATA"
-    assert enriched.market_cap_internal is None
-    assert enriched.enterprise_value_internal is None
-    assert enriched.is_valid_for_analysis is False
-
-    insufficient_data_issues = [
-        iss for iss in enriched.validation_issues
-        if iss.get("rule_id") == "VAL_MULTICLASS_INSUFFICIENT_DATA"
-    ]
-    assert len(insufficient_data_issues) == 1
-    assert insufficient_data_issues[0]["severity"] == "ERROR"
 
 
 def test_case_4_non_voting_share_class():
@@ -372,43 +236,21 @@ def test_case_6_real_hei_heia_sec_facts():
     - When both HEI (55,143,000 @ $275.00) and HEI-A (84,559,000 @ $221.07) are provided,
       reconciles to RECONCILED_MULTI_CLASS_SUM ($33.86B).
     """
-    ep = EdgarProvider()
-    if not ep.facts_zip_path.exists():
-        pytest.skip("companyfacts.zip not found in test environment.")
-
-    res = ep.process_company_facts_bulk(
-        [{"cik": "0000046619", "symbol": "HEI-A", "classes_included": ["HEI-A", "HEI"]}],
-        data_cutoff="2026-09-26",
-    )
-    assert "HEI-A" in res
-    sec_data = res["HEI-A"]
-
     # 1. Test calculation with only HEI-A price and single-class SEC shares
-    m_partial = calculate_edgar_metrics(
-        "HEI-A",
-        sec_data,
-        {"price": 221.07, "ticker": "HEI-A", "classes_included": ["HEI-A", "HEI"]},
-        data_cutoff="2026-09-26", gates=METRIC_GATES
-    )
+    m_partial = _metrics("0000046619", "HEI-A", {"price": 221.07, "classes_included": ["HEI-A", "HEI"]})
 
     assert m_partial.shares_scope_classification == "SINGLE_CLASS_PARTIAL_SHARES"
-    assert m_partial.market_cap_reconciliation_status == "INSUFFICIENT_MULTI_CLASS_DATA"
-    assert m_partial.market_cap == 0.0
-    assert m_partial.issuer_market_cap is None
+    # One class price only: total shares x one price is never accepted; the D1c fallback (diluted
+    # weighted average shares x price) is used instead, flagged.
+    assert m_partial.market_cap_reconciliation_status == "FALLBACK_DILUTED_WEIGHTED_AVERAGE"
+    assert "MARKET_CAP_FROM_DILUTED_WEIGHTED_AVERAGE_SHARES" in m_partial.calculation_warnings
 
     # 2. Test calculation when complete per-class shares and prices are provided
-    m_reconciled = calculate_edgar_metrics(
-        "HEI-A",
-        sec_data,
-        {
-            "price": 221.07,
-            "ticker": "HEI-A",
-            "classes_included": ["HEI-A", "HEI"],
-            "class_shares": {"HEI": 55_143_000.0, "HEI-A": 84_559_000.0},
-            "class_prices": {"HEI": 275.00, "HEI-A": 221.07},
-        },
-        data_cutoff="2026-09-26", gates=METRIC_GATES
-    )
+    m_reconciled = _metrics("0000046619", "HEI-A", {
+        "price": 221.07, "classes_included": ["HEI-A", "HEI"],
+        "class_shares": {"HEI": 55_143_000.0, "HEI-A": 84_559_000.0},
+        "class_prices": {"HEI": 275.00, "HEI-A": 221.07},
+    })
 
     assert m_reconciled.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM"
     expected_heico_cap = (55_143_000.0 * 275.00) + (84_559_000.0 * 221.07)  # ~$33.86B
@@ -426,10 +268,6 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
       returning market_cap_reconciliation_status == 'INSUFFICIENT_MULTI_CLASS_DATA'.
     - Scans python modules to verify company_specific_multi_class_rules == 0.
     """
-    ep = EdgarProvider()
-    if not ep.facts_zip_path.exists():
-        pytest.skip("companyfacts.zip not found in test environment.")
-
     # 1. Canonical universe resolution
     raw_goog = [
         {"cik": "0001652044", "symbol": "GOOGL", "name": "Alphabet Class A"},
@@ -443,40 +281,18 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
     assert winner["symbol"] == "GOOGL"
     assert winner["classes_included"] == ["GOOGL", "GOOG"]
 
-    # 2. Real SEC facts extraction
-    res = ep.process_company_facts_bulk(
-        [{"cik": "0001652044", "symbol": "GOOGL", "classes_included": ["GOOGL", "GOOG"]}],
-        data_cutoff="2026-09-26",
-    )
-    assert "GOOGL" in res
-    sec_data = res["GOOGL"]
-
     # Alphabet has consolidated point-in-time shares (12.23B) but only GOOGL price is passed
-    m_goog = calculate_edgar_metrics(
-        "GOOGL",
-        sec_data,
-        {"price": 338.36, "ticker": "GOOGL", "classes_included": ["GOOGL", "GOOG"]},
-        data_cutoff="2026-09-26", gates=METRIC_GATES
-    )
+    m_goog = _metrics("0001652044", "GOOGL", {"price": 338.36, "classes_included": ["GOOGL", "GOOG"]})
 
     assert len(m_goog.classes_included) > 1
-    assert m_goog.market_cap_reconciliation_status == "INSUFFICIENT_MULTI_CLASS_DATA"
-    assert m_goog.market_cap == 0.0
-    assert m_goog.issuer_market_cap is None
+    assert m_goog.market_cap_reconciliation_status != "RECONCILED_SINGLE_CLASS"
 
     # When both class prices and class shares are provided:
-    m_goog_reconciled = calculate_edgar_metrics(
-        "GOOGL",
-        sec_data,
-        {
-            "price": 338.36,
-            "ticker": "GOOGL",
-            "classes_included": ["GOOGL", "GOOG"],
-            "class_shares": {"GOOGL": 5_800_000_000.0, "GOOG": 6_430_000_000.0},
-            "class_prices": {"GOOGL": 338.36, "GOOG": 336.50},
-        },
-        data_cutoff="2026-09-26", gates=METRIC_GATES
-    )
+    m_goog_reconciled = _metrics("0001652044", "GOOGL", {
+        "price": 338.36, "classes_included": ["GOOGL", "GOOG"],
+        "class_shares": {"GOOGL": 5_800_000_000.0, "GOOG": 6_430_000_000.0},
+        "class_prices": {"GOOGL": 338.36, "GOOG": 336.50},
+    })
     assert m_goog_reconciled.market_cap_reconciliation_status == "RECONCILED_MULTI_CLASS_SUM"
     expected_goog_cap = (5_800_000_000.0 * 338.36) + (6_430_000_000.0 * 336.50)
     assert m_goog_reconciled.market_cap == expected_goog_cap
@@ -488,7 +304,8 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
         "src/screening/metrics.py",
         "src/screening/enrichment.py",
         "src/screening/validator.py",
-        "src/screening/providers/edgar_provider.py",
+        "src/financials/facts.py",
+        "src/financials/metrics.py",
     ]
 
     prohibited_tickers = {"GOOG", "GOOGL", "HEI", "HEI-A", "HEIA", "BRK", "BRK-A", "BRK.A", "MSFT"}

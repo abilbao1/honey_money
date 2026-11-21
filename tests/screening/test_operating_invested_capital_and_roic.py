@@ -8,7 +8,7 @@ Covers all 23 scenarios requested in the FAST v2 specification:
 
 import pytest
 from src.screening.fast_metrics import FastMetricPackV1, FastMetricItem, calculate_fast_metrics
-from src.screening.historical_contracts import HistoricalAnnualPeriod, MetricObservation, FactObservationRef
+from src.scoring.contracts.historical_consumption import HistoricalYearInput as HistoricalAnnualPeriod, HistoricalObservationInput as MetricObservation, FactObservationRef
 
 class MockPeriodMetric:
     def __init__(self, val, tag="standard_tag"):
@@ -336,7 +336,7 @@ def test_incremental_roic_small_delta_denominator_blocked():
 
 
 def test_roic_coverage_distinguishes_balance_years_from_calculable_years():
-    from src.screening.historical_contracts import HistoricalCoverageSummary
+    from src.scoring.contracts.historical_consumption import HistoricalCoverageSummaryInput as HistoricalCoverageSummary
     cov = HistoricalCoverageSummary(
         requested_years=5,
         available_years_count=5,
@@ -483,7 +483,7 @@ def test_current_only_vs_total_nibol_roic_comparison():
 
 
 def test_six_balance_periods_produce_five_average_roic_periods():
-    from src.screening.historical_contracts import HistoricalCoverageSummary
+    from src.scoring.contracts.historical_consumption import HistoricalCoverageSummaryInput as HistoricalCoverageSummary
     cov = HistoricalCoverageSummary(
         requested_years=5,
         available_years_count=6,
@@ -621,7 +621,7 @@ def test_curve_c_discriminates_profiles_without_saturation():
 
 
 def test_total_assets_selection_stable_across_regeneration():
-    from src.screening.historical_contracts import HistoricalAnnualPeriod, MetricObservation
+    from src.scoring.contracts.historical_consumption import HistoricalYearInput as HistoricalAnnualPeriod, HistoricalObservationInput as MetricObservation
     # Verify expected canonical values for latest periods
     canonical_assets = {
         "MSFT": 758376000000.0,
@@ -641,7 +641,7 @@ def test_total_assets_selection_stable_across_regeneration():
 
 
 def test_total_assets_period_and_accession_match():
-    from src.screening.historical_contracts import HistoricalAnnualPeriod, MetricObservation
+    from src.scoring.contracts.historical_consumption import HistoricalYearInput as HistoricalAnnualPeriod, HistoricalObservationInput as MetricObservation
     # MSFT FY2026 10-K filed on 2026-07-29 with end date 2026-06-30
     p = HistoricalAnnualPeriod(
         fiscal_year=2026,
@@ -723,7 +723,7 @@ def test_tax_blocked_loss_year_does_not_improve_persistence():
 
 
 def test_customer_funded_profile_independent_of_positive_denominator():
-    from src.screening.historical_contracts import HistoricalAnnualPeriod
+    from src.scoring.contracts.historical_consumption import HistoricalYearInput as HistoricalAnnualPeriod
     # FTNT style: Total contract liabilities = $7.1B, Rev = $6.8B (ratio > 100%)
     # Average IC = $2.2B (positive under Method B)
     p = HistoricalAnnualPeriod(
@@ -742,7 +742,7 @@ def test_customer_funded_profile_independent_of_positive_denominator():
 
 
 def test_deferred_tax_liability_defaults_to_mixed():
-    from src.screening.historical_contracts import HistoricalAnnualPeriod
+    from src.scoring.contracts.historical_consumption import HistoricalYearInput as HistoricalAnnualPeriod
     p = HistoricalAnnualPeriod(
         fiscal_year=2025,
         period_end_date="2025-12-31",

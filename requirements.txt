@@ -11,7 +11,6 @@ cramjam==2.12.1
 cryptography==50.0.1
 curl_cffi==0.16.2
 distro==1.9.0
-edgartools==5.53.0
 fastparquet==2026.5.0
 filelock==3.32.4
 finvizfinance==1.4.0

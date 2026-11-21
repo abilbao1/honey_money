@@ -27,7 +27,7 @@ def test_visible_max_and_filed_dates():
 
 
 def test_cache_reused_only_when_visible_facts_are_the_same(tmp_path):
-    cache = FactsCache(["revenue"], None, root=tmp_path)
+    cache = FactsCache("financial_data_v1", root=tmp_path)
     dates = ["2024-02-01", "2025-02-01"]
     cache.put("CIK0000000001.json", crc=123, dates=dates, data_cutoff="2024-06-30", mapped={"annual": {"x": 1}})
 
@@ -37,37 +37,38 @@ def test_cache_reused_only_when_visible_facts_are_the_same(tmp_path):
     assert cache.get("CIK0000000001.json", 123, "2025-06-30") is None
     # The SEC updated the company's facts (different CRC in the zip): recomputed
     assert cache.get("CIK0000000001.json", 999, "2024-06-30") is None
-    # Another concept set never reads this entry
-    assert FactsCache(["revenue", "capex"], None, root=tmp_path).get("CIK0000000001.json", 123, "2024-06-30") is None
+    # Another version of the tag list never reads this entry
+    assert FactsCache("financial_data_v2", root=tmp_path).get("CIK0000000001.json", 123, "2024-06-30") is None
 
 
 @pytest.mark.local_data
 def test_cached_extraction_equals_fresh_extraction_at_another_cutoff(tmp_path, monkeypatch):
     """Facts extracted at one cutoff and reused at another equal a fresh extraction there."""
-    from src.screening.providers.edgar_provider import EdgarProvider
+    from dataclasses import asdict
+    from src.financials import store
     from src.fetch.sec_universe import load_universe
 
     monkeypatch.setenv("FEDERALES_WORKERS", "1")
     universe = load_universe("2026-10-08")[:60]
-    concepts = ["revenue", "operating_income", "shares_diluted_weighted_avg", "capex"]
 
     def extract(cache_dir, cutoff):
         monkeypatch.setattr(settings, "CACHE_DIR", cache_dir)
-        return EdgarProvider().process_company_facts_bulk(universe, concepts=concepts, data_cutoff=cutoff)
+        store.prepare(universe, cutoff)
+        return {t["cik"]: json.dumps(asdict(store.load(t["cik"], cutoff)), sort_keys=True, default=str)
+                for t in store.targets(universe)}
 
     extract(tmp_path / "shared", "2026-09-01")             # fills the cache at another cutoff
     reused = extract(tmp_path / "shared", "2026-10-08")    # reuses what did not change
     fresh = extract(tmp_path / "fresh", "2026-10-08")      # from scratch
     assert reused.keys() == fresh.keys()
-    differ = [sym for sym in fresh
-              if json.dumps(reused[sym], sort_keys=True, default=str) != json.dumps(fresh[sym], sort_keys=True, default=str)]
+    differ = [cik for cik in fresh if reused[cik] != fresh[cik]]
     assert not differ, f"{len(differ)} companies differ from a fresh extraction: {differ[:5]}"
 
     # Some companies really were reused (no filing between the cutoffs) and some recomputed
     with zipfile.ZipFile(settings.FACTS_ZIP_PATH) as z:
         crcs = {i.filename: i.CRC for i in z.infolist()}
-    cache = FactsCache(concepts, None, root=tmp_path / "shared" / "sec_facts")
-    hits = [u for u in universe if cache.get(f"CIK{u['cik']}.json", crcs.get(f"CIK{u['cik']}.json"), "2026-09-01")]
+    cache = FactsCache(store._cache().dir.name, root=tmp_path / "shared" / "sec_facts")
+    hits = [u for u in universe if cache.get(f"CIK{str(u['cik']).zfill(10)}.json", crcs.get(f"CIK{str(u['cik']).zfill(10)}.json"), "2026-09-01")]
     assert 0 < len(hits) < len(universe)
 
 

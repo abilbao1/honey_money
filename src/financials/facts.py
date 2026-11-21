@@ -168,7 +168,7 @@ def _to_fact(f: Dict[str, Any], how: str = "reported") -> Fact:
     return Fact(
         val=float(shares_adj if shares_adj is not None else f["val"]), end=f["end"], start=f["start"],
         tag=f["source_tag"], form=f["form"], filed=f["filed"], accn=f["accession_number"], fy=f.get("fy"), how=how,
-        raw=float(f["val"]) if shares_adj is not None else None,
+        raw=float(f.get("shares_raw", f["val"])) if shares_adj is not None else None,
         split_factor=float(f.get("split_adjustment_factor") or 1.0),
     )
 

@@ -47,5 +47,5 @@ def _metric_gates():
     return get_strategy("small").metric_gates
 
 
-# Gate thresholds for tests that call calculate_edgar_metrics directly.
+# Gate thresholds for tests that build the filter metrics directly.
 METRIC_GATES = _metric_gates()

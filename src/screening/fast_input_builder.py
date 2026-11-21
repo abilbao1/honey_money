@@ -67,8 +67,6 @@ class FastInputBuilder:
         source_parquet_path: str,
         output_parquet_path: str,
         data_cutoff: str,
-        companyfacts_zip_path: Optional[str] = None,
-        staging_dir: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Builds a self-contained fast_input.parquet from an enriched Stage 1 Parquet.
 
@@ -82,12 +80,7 @@ class FastInputBuilder:
         source_table = pq.read_table(source_parquet_path)
         source_df = source_table.to_pandas()
 
-        adapter = PreliminaryParquetToFastInputAdapter(
-            data_cutoff=data_cutoff,
-            companyfacts_zip_path=companyfacts_zip_path,
-            staging_dir=staging_dir,
-            forbid_raw_sec_access=False,
-        )
+        adapter = PreliminaryParquetToFastInputAdapter(data_cutoff=data_cutoff, forbid_raw_sec_access=False)
 
         rows_count = len(source_df)
         eligible_rows_count = 0
