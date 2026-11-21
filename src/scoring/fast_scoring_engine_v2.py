@@ -288,108 +288,58 @@ class FastScoringEngineV2:
             d1_metrics[cc_metric_id] = metric_obj
 
 
-        # 1.3 leverage_and_interest_capacity (Weight: 0.20 in Dim 1)
+        # 1.3 leverage_and_interest_capacity: interest coverage curve and net debt / operating income curve,
+        # combined with the sub-weights of the policy; a part that cannot be measured leaves the other alone.
         c3_w = comp_weights[d1_id]["leverage_and_interest_capacity"]
         c3_full_w = d1_w * c3_w
-        ic_val = m.get("interest_coverage", {}).get("value")
-        ic_status = m.get("interest_coverage", {}).get("availability_status") or m.get("interest_coverage", {}).get("applicability_status") or "MISSING"
-        nd_ebitda = m.get("net_debt_to_operating_income", {}).get("value")
-        if ic_val is not None:
-            ic_rules = rules["interest_coverage"]
-            c3_score = next((score for threshold, score in ic_rules["steps"] if ic_val > threshold), ic_rules["floor_score"])
-            if nd_ebitda is not None and nd_ebitda <= 0.0:
-                c3_score = min(100.0, c3_score + ic_rules["net_cash_bonus"])
+        ic_metric = m.get("interest_coverage", {})
+        ic_val = ic_metric.get("value")
+        ic_status = ic_metric.get("availability_status") or "MISSING"
+        nd_metric = m.get("net_debt_to_operating_income", {})
+        nd_ebitda = nd_metric.get("value")
+        nd_inputs = nd_metric.get("inputs") or {}
+        net_debt = nd_inputs.get("net_debt")
+        latest_oi = nd_inputs.get("operating_income")
+        lev_rules = rules["leverage_and_interest_capacity"]
 
-            c3_status = ComponentStatusEnum.IMPLEMENTED_VALID
-            c3_contrib = round(c3_score * c3_full_w, 4)
-            c3_cov = c3_full_w
+        parts = {}
+        if ic_val is not None:
+            parts["interest_coverage"] = self._piecewise_linear(ic_val, "interest_coverage_curve")
+        if nd_ebitda is not None:
+            parts["net_debt"] = self._piecewise_linear(nd_ebitda, "net_debt_to_opinc_curve")
+        elif net_debt is not None and latest_oi is not None:
+            # Operating income <= 0: net debt cannot be serviced from earnings; net cash is not leverage.
+            parts["net_debt"] = 0.0 if net_debt > 0 else self._piecewise_linear(0.0, "net_debt_to_opinc_curve")
+
+        if parts:
+            sub_w = {k: lev_rules["sub_weights"][k] for k in parts}
+            c3_score = round(sum(parts[k] * sub_w[k] for k in parts) / sum(sub_w.values()), 2)
             d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
                 component_id="leverage_and_interest_capacity",
                 dimension_id=d1_id,
-                input_value={"interest_coverage": ic_val, "net_debt_to_operating_income": nd_ebitda},
+                input_value={"interest_coverage": ic_val, "net_debt_to_operating_income": nd_ebitda, "net_debt": net_debt},
                 input_status="AVAILABLE",
                 raw_score_0_100=c3_score,
                 component_score=c3_score,
                 weight_in_dimension=c3_w,
                 overall_weight=c3_full_w,
-                weighted_contribution=c3_contrib,
-                coverage_contribution=c3_cov,
-                status=c3_status,
+                weighted_contribution=round(c3_score * c3_full_w, 4),
+                coverage_contribution=c3_full_w,
+                status=ComponentStatusEnum.IMPLEMENTED_VALID,
                 confidence=ConfidenceEnum.HIGH,
-                curve_version="interest_coverage_v1",
+                curve_version="interest_coverage_curve+net_debt_to_opinc_curve",
                 is_provisional=False,
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
-            )
-        elif ic_status in ("NOT_APPLICABLE_CERTIFIED_DEBT_FREE", "STANDARD_RATIO_NOT_MEANINGFUL_NET_FINANCIAL_INCOME", "NET_FINANCIAL_INCOME_WITH_GROSS_DEBT", "NET_FINANCIAL_INCOME_WITH_NET_CASH"):
-            # Mandatory Governance Directive &
-            # Zero-interest / debt-free entities receive NO artificial substitute score (no 70.0, no 80.0).
-            # Certified debt-free is NOT_APPLICABLE.
-            # Net financial income with debt is POLICY_TREATMENT_UNDEFINED (debt capacity remains applicable).
-            is_debt_free = (ic_status == "NOT_APPLICABLE_CERTIFIED_DEBT_FREE")
-            comp_status = ComponentStatusEnum.NOT_APPLICABLE if is_debt_free else ComponentStatusEnum.POLICY_TREATMENT_UNDEFINED
-            comp_reason = "CERTIFIED_DEBT_FREE" if is_debt_free else "STANDARD_INTEREST_COVERAGE_NOT_MEANINGFUL"
-            ev_status = "CERTIFIED_ZERO_DEBT_BALANCE_SHEET" if is_debt_free else "INTEREST_INCOME_EXCEEDS_INTEREST_EXPENSE"
-            debt_rec = "VERIFIED_TOTAL_DEBT_ZERO" if is_debt_free else "LEVERED_NET_INTEREST_RECEIVER"
-
-            d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
-                component_id="leverage_and_interest_capacity",
-                dimension_id=d1_id,
-                input_value={"interest_coverage": None, "net_debt_to_operating_income": nd_ebitda},
-                input_status=ic_status,
-                raw_score_0_100=None,
-                component_score=None,
-                weight_in_dimension=c3_w,
-                overall_weight=c3_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=comp_status,
-                confidence=ConfidenceEnum.HIGH if is_debt_free else ConfidenceEnum.INSUFFICIENT,
-                curve_version="interest_coverage_v1",
-                is_provisional=False,
-                scoring_eligibility=False,
-                component_status_reason=comp_reason,
-                evidence_status=ev_status,
-                debt_reconciliation_status=debt_rec,
-                interest_semantics_status=ic_status,
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-                warnings=[f"{ic_status}: Standard interest coverage ratio not meaningful; zero substitute score awarded."],
-                lineage={
-                    "component_status_reason": comp_reason,
-                    "evidence_status": ev_status,
-                    "debt_reconciliation_status": debt_rec,
-                    "interest_semantics_status": ic_status,
-                },
-            )
-        elif ic_status in ("ZERO_INTEREST_WITH_GROSS_DEBT", "UNRELIABLE_ZERO_DENOMINATOR"):
-            d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
-                component_id="leverage_and_interest_capacity",
-                dimension_id=d1_id,
-                input_value={"interest_coverage": None, "net_debt_to_operating_income": nd_ebitda},
-                input_status=ic_status,
-                raw_score_0_100=None,
-                component_score=None,
-                weight_in_dimension=c3_w,
-                overall_weight=c3_full_w,
-                weighted_contribution=0.0,
-                coverage_contribution=0.0,
-                status=ComponentStatusEnum.IMPLEMENTED_UNRELIABLE,
-                confidence=ConfidenceEnum.INSUFFICIENT,
-                curve_version="interest_coverage_v1",
-                is_provisional=False,
-                scoring_eligibility=False,
-                component_status_reason="ZERO_DENOMINATOR_WITH_DEBT" if ic_status == "ZERO_INTEREST_WITH_GROSS_DEBT" else "UNRELIABLE_ZERO_DENOMINATOR",
-                input_provenance="DETERMINISTICALLY_CALCULATED",
-                warnings=[f"{ic_status}: Zero denominator with debt obligations."],
+                warnings=[] if "interest_coverage" in parts else [f"{ic_status}: interest coverage not measurable; leverage scored on net debt only."],
+                lineage={"part_scores": {k: round(v, 2) for k, v in parts.items()}, "interest_coverage_status": ic_status},
             )
         else:
             d1_metrics["leverage_and_interest_capacity"] = FastScoringMetricV2(
                 component_id="leverage_and_interest_capacity",
                 dimension_id=d1_id,
-                input_value={"interest_coverage": None, "net_debt_to_operating_income": nd_ebitda},
-                input_status=ic_status or "MISSING",
-                raw_score_0_100=None,
-                component_score=None,
+                input_value={"interest_coverage": None, "net_debt_to_operating_income": None, "net_debt": net_debt},
+                input_status=ic_status,
                 weight_in_dimension=c3_w,
                 overall_weight=c3_full_w,
                 weighted_contribution=0.0,
@@ -485,12 +435,14 @@ class FastScoringEngineV2:
                             split_ratio = factor
                         break
 
+        dil_parts = {}
         if dil_val is not None:
-            c5_score = round(self._piecewise_linear(dil_val, "dilution_curve"), 2)
-            if sbc_val is not None:
-                penalty = next((pts for threshold, pts in rules["sbc_penalty"]["steps"] if sbc_val > threshold), None)
-                if penalty is not None:
-                    c5_score = max(0.0, c5_score - penalty)
+            dil_parts["dilution"] = self._piecewise_linear(dil_val, "dilution_curve")
+        if sbc_val is not None:
+            dil_parts["sbc"] = self._piecewise_linear(sbc_val, "sbc_to_revenue_curve")
+        if dil_parts:
+            dil_w = {k: rules["net_dilution_and_sbc"]["sub_weights"][k] for k in dil_parts}
+            c5_score = round(sum(dil_parts[k] * dil_w[k] for k in dil_parts) / sum(dil_w.values()), 2)
 
             c5_status = ComponentStatusEnum.IMPLEMENTED_VALID
             c5_contrib = round(c5_score * c5_full_w, 4)
@@ -522,7 +474,7 @@ class FastScoringEngineV2:
                 coverage_contribution=c5_cov,
                 status=c5_status,
                 confidence=ConfidenceEnum.HIGH,
-                curve_version="dilution_curve_v1",
+                curve_version="dilution_curve+sbc_to_revenue_curve",
                 is_provisional=False,
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",

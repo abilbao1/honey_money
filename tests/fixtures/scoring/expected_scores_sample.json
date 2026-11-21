@@ -2,7 +2,7 @@
  "0000010795": {
   "D1": 34.18,
   "D2": 46.82,
-  "D3": 61.13,
+  "D3": 55.86,
   "D4": 65.83,
   "activation_eligible_coverage": 0.6941,
   "blocking_reason": null,
@@ -10,9 +10,10 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": 4.207177814029364,
-     "net_debt_to_operating_income": null
+     "net_debt": 16100000000.0,
+     "net_debt_to_operating_income": 6.242729740209383
     },
-    "score": 65.0,
+    "score": 34.53,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
@@ -29,7 +30,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 85.81,
+    "score": 89.95,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -153,8 +154,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 51.76,
-  "score_sensitivity": 51.76,
+  "score_primary": 50.18,
+  "score_sensitivity": 50.18,
   "ticker": "BDX",
   "validated_coverage": 0.6525,
   "weight_set": "B1"
@@ -162,18 +163,19 @@
  "0000080420": {
   "D1": 86.52,
   "D2": 46.54,
-  "D3": 53.07,
+  "D3": 75.15,
   "D4": 61.73,
-  "activation_eligible_coverage": 0.8032,
+  "activation_eligible_coverage": 0.867,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": null,
-     "net_debt_to_operating_income": null
+     "net_debt": -633545000.0,
+     "net_debt_to_operating_income": -2.908037271642339
     },
-    "score": null,
-    "status": "INSUFFICIENT_DATA"
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
     "input_value": 2.087238203621521,
@@ -189,7 +191,7 @@
      "split_adjusted": true,
      "split_adjustment_factor": 3.0
     },
-    "score": 77.1,
+    "score": 87.5,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -300,7 +302,7 @@
     "status": "IMPLEMENTED_VALID"
    }
   },
-  "coverage_tier": "LIMITED",
+  "coverage_tier": "HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -309,16 +311,16 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 61.54,
-  "score_sensitivity": 61.54,
+  "score_primary": 68.16,
+  "score_sensitivity": 68.16,
   "ticker": "POWL",
-  "validated_coverage": 0.755,
+  "validated_coverage": 0.815,
   "weight_set": "B1"
  },
  "0000769397": {
   "D1": 85.2,
   "D2": 88.87,
-  "D3": 75.85,
+  "D3": 74.63,
   "D4": 59.5,
   "activation_eligible_coverage": 0.867,
   "blocking_reason": null,
@@ -326,9 +328,10 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": 19.725,
-     "net_debt_to_operating_income": null
+     "net_debt": -105000000.0,
+     "net_debt_to_operating_income": -0.06653992395437262
     },
-    "score": 90.0,
+    "score": 95.2,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
@@ -345,7 +348,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 72.97,
+    "score": 61.65,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -462,8 +465,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 78.18,
-  "score_sensitivity": 78.18,
+  "score_primary": 77.81,
+  "score_sensitivity": 77.81,
   "ticker": "ADSK",
   "validated_coverage": 0.815,
   "weight_set": "B1"
@@ -471,7 +474,7 @@
  "0000789019": {
   "D1": 95.0,
   "D2": 95.05,
-  "D3": 83.75,
+  "D3": 83.52,
   "D4": 66.5,
   "activation_eligible_coverage": 0.867,
   "blocking_reason": null,
@@ -479,9 +482,10 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": 50.880694854146185,
-     "net_debt_to_operating_income": null
+     "net_debt": 49404000000.0,
+     "net_debt_to_operating_income": 0.3182488710809923
     },
-    "score": 90.0,
+    "score": 92.61,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
@@ -498,7 +502,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 85.89,
+    "score": 82.15,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -615,8 +619,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 85.94,
-  "score_sensitivity": 85.94,
+  "score_primary": 85.87,
+  "score_sensitivity": 85.87,
   "ticker": "MSFT",
   "validated_coverage": 0.815,
   "weight_set": "B1"
@@ -624,7 +628,7 @@
  "0000849399": {
   "D1": 88.38,
   "D2": 95.09,
-  "D3": 46.72,
+  "D3": 43.93,
   "D4": 49.0,
   "activation_eligible_coverage": 0.867,
   "blocking_reason": null,
@@ -632,9 +636,10 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": 3.725834797891037,
-     "net_debt_to_operating_income": null
+     "net_debt": 15779000000.0,
+     "net_debt_to_operating_income": 7.442924528301887
     },
-    "score": 45.0,
+    "score": 32.72,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
@@ -651,7 +656,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 80.13,
+    "score": 78.43,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -772,8 +777,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 69.69,
-  "score_sensitivity": 69.69,
+  "score_primary": 68.85,
+  "score_sensitivity": 68.85,
   "ticker": "GEN",
   "validated_coverage": 0.815,
   "weight_set": "B1"
@@ -804,7 +809,7 @@
  "0001045810": {
   "D1": 96.73,
   "D2": 88.11,
-  "D3": 84.71,
+  "D3": 84.63,
   "D4": 66.5,
   "activation_eligible_coverage": 0.867,
   "blocking_reason": null,
@@ -812,9 +817,10 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": 503.42471042471044,
-     "net_debt_to_operating_income": null
+     "net_debt": 45289000000.0,
+     "net_debt_to_operating_income": 0.34734290995267936
     },
-    "score": 90.0,
+    "score": 92.39,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
@@ -831,7 +837,7 @@
      "split_adjusted": true,
      "split_adjustment_factor": 10.0
     },
-    "score": 89.23,
+    "score": 86.42,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -948,8 +954,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 84.92,
-  "score_sensitivity": 84.92,
+  "score_primary": 84.9,
+  "score_sensitivity": 84.9,
   "ticker": "NVDA",
   "validated_coverage": 0.815,
   "weight_set": "B1"
@@ -957,7 +963,7 @@
  "0001136893": {
   "D1": 47.56,
   "D2": 68.15,
-  "D3": 54.99,
+  "D3": 48.28,
   "D4": 29.38,
   "activation_eligible_coverage": 0.867,
   "blocking_reason": null,
@@ -965,9 +971,10 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": 4.452685421994885,
-     "net_debt_to_operating_income": null
+     "net_debt": 52819200000.0,
+     "net_debt_to_operating_income": 30.33842619184377
     },
-    "score": 65.0,
+    "score": 35.45,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
@@ -984,7 +991,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 99.49,
+    "score": 95.51,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -1104,8 +1111,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 51.31,
-  "score_sensitivity": 51.31,
+  "score_primary": 49.29,
+  "score_sensitivity": 49.29,
   "ticker": "FIS",
   "validated_coverage": 0.815,
   "weight_set": "B1"
@@ -1136,7 +1143,7 @@
  "0001280452": {
   "D1": 91.41,
   "D2": 84.09,
-  "D3": 64.62,
+  "D3": 64.17,
   "D4": 45.5,
   "activation_eligible_coverage": 0.8032,
   "blocking_reason": null,
@@ -1144,6 +1151,7 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": null,
+     "net_debt": null,
      "net_debt_to_operating_income": null
     },
     "score": null,
@@ -1163,7 +1171,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 70.61,
+    "score": 68.35,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -1280,8 +1288,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 72.36,
-  "score_sensitivity": 72.36,
+  "score_primary": 72.22,
+  "score_sensitivity": 72.22,
   "ticker": "MPWR",
   "validated_coverage": 0.755,
   "weight_set": "B1"
@@ -1289,7 +1297,7 @@
  "0001389050": {
   "D1": 95.59,
   "D2": 21.06,
-  "D3": 17.04,
+  "D3": 24.7,
   "D4": 60.67,
   "activation_eligible_coverage": 0.5665,
   "blocking_reason": null,
@@ -1297,6 +1305,7 @@
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": null,
+     "net_debt": 2345810000.0,
      "net_debt_to_operating_income": null
     },
     "score": null,
@@ -1316,7 +1325,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 17.05,
+    "score": 55.33,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -1430,8 +1439,8 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 46.4,
-  "score_sensitivity": 46.4,
+  "score_primary": 48.7,
+  "score_sensitivity": 48.7,
   "ticker": "AROC",
   "validated_coverage": 0.5325,
   "weight_set": "B1"
@@ -1462,18 +1471,19 @@
  "0001535527": {
   "D1": 80.0,
   "D2": 41.59,
-  "D3": 21.56,
+  "D3": 37.44,
   "D4": 49.0,
-  "activation_eligible_coverage": 0.7394,
+  "activation_eligible_coverage": 0.8032,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": null,
+     "net_debt": -4267631000.0,
      "net_debt_to_operating_income": null
     },
-    "score": null,
-    "status": "INSUFFICIENT_DATA"
+    "score": 90.0,
+    "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
     "input_value": 1.773130630716755,
@@ -1489,7 +1499,7 @@
      "split_adjusted": true,
      "split_adjustment_factor": 4.0
     },
-    "score": 36.19,
+    "score": 25.6,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -1602,27 +1612,28 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 46.67,
-  "score_sensitivity": 46.67,
+  "score_primary": 51.43,
+  "score_sensitivity": 51.43,
   "ticker": "CRWD",
-  "validated_coverage": 0.695,
+  "validated_coverage": 0.755,
   "weight_set": "B1"
  },
  "0001973239": {
   "D1": 95.12,
   "D2": 77.54,
-  "D3": 51.12,
+  "D3": 67.23,
   "D4": 34.57,
-  "activation_eligible_coverage": 0.7287,
+  "activation_eligible_coverage": 0.7926,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": null,
-     "net_debt_to_operating_income": null
+     "net_debt": -2999000000.0,
+     "net_debt_to_operating_income": -3.332222222222222
     },
-    "score": null,
-    "status": "INSUFFICIENT_DATA"
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
     "input_value": 5.996153846153846,
@@ -1638,7 +1649,7 @@
      "split_adjusted": false,
      "split_adjustment_factor": null
     },
-    "score": 53.91,
+    "score": 34.46,
     "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/operating_roic_curve_c": {
@@ -1739,10 +1750,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 65.41,
-  "score_sensitivity": 65.41,
+  "score_primary": 70.24,
+  "score_sensitivity": 70.24,
   "ticker": "ARM",
-  "validated_coverage": 0.685,
+  "validated_coverage": 0.745,
   "weight_set": "B1"
  }
 }

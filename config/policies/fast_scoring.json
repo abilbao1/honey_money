@@ -187,6 +187,66 @@
         70.0
       ]
     ],
+    "interest_coverage_curve": [
+      [
+        1.0,
+        0.0
+      ],
+      [
+        1.5,
+        20.0
+      ],
+      [
+        2.0,
+        40.0
+      ],
+      [
+        3.0,
+        60.0
+      ],
+      [
+        5.0,
+        75.0
+      ],
+      [
+        10.0,
+        90.0
+      ],
+      [
+        20.0,
+        100.0
+      ]
+    ],
+    "net_debt_to_opinc_curve": [
+      [
+        -1.0,
+        100.0
+      ],
+      [
+        0.0,
+        90.0
+      ],
+      [
+        1.0,
+        75.0
+      ],
+      [
+        2.0,
+        55.0
+      ],
+      [
+        3.0,
+        35.0
+      ],
+      [
+        4.0,
+        15.0
+      ],
+      [
+        5.0,
+        0.0
+      ]
+    ],
     "dilution_curve": [
       [
         -0.05,
@@ -214,6 +274,32 @@
       ],
       [
         0.1,
+        0.0
+      ]
+    ],
+    "sbc_to_revenue_curve": [
+      [
+        0.0,
+        100.0
+      ],
+      [
+        0.02,
+        90.0
+      ],
+      [
+        0.05,
+        70.0
+      ],
+      [
+        0.1,
+        40.0
+      ],
+      [
+        0.15,
+        15.0
+      ],
+      [
+        0.2,
         0.0
       ]
     ],
@@ -460,41 +546,19 @@
     "cash_conversion": {
       "min_abs_operating_income_to_revenue": 0.01
     },
-    "interest_coverage": {
-      "description": "score of the first step whose coverage threshold is exceeded; floor_score otherwise; plus net_cash_bonus when net debt <= 0",
-      "steps": [
-        [
-          15.0,
-          90.0
-        ],
-        [
-          8.0,
-          80.0
-        ],
-        [
-          4.0,
-          65.0
-        ],
-        [
-          2.0,
-          45.0
-        ]
-      ],
-      "floor_score": 20.0,
-      "net_cash_bonus": 10.0
+    "leverage_and_interest_capacity": {
+      "description": "sub-weighted mean of interest_coverage_curve(operating income / interest) and net_debt_to_opinc_curve(net debt / operating income); a part that cannot be measured (no interest expense, operating income <= 0) leaves the other alone; net debt > 0 with operating income <= 0 scores 0 on net debt",
+      "sub_weights": {
+        "interest_coverage": 0.5,
+        "net_debt": 0.5
+      }
     },
-    "sbc_penalty": {
-      "description": "points subtracted from the dilution score by the first SBC / revenue threshold exceeded",
-      "steps": [
-        [
-          0.08,
-          15.0
-        ],
-        [
-          0.04,
-          5.0
-        ]
-      ]
+    "net_dilution_and_sbc": {
+      "description": "sub-weighted mean of dilution_curve(recency-weighted annual change in diluted shares) and sbc_to_revenue_curve(latest stock-based compensation / revenue)",
+      "sub_weights": {
+        "dilution": 0.5,
+        "sbc": 0.5
+      }
     },
     "cash_conversion_of_growth": {
       "max_acquisitions_to_revenue_growth": 0.5,

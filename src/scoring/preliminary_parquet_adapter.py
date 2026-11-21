@@ -40,6 +40,23 @@ from src.screening.accounting_integrity_extractor import SecAccountingIntegrityE
 from src.screening.foreign_issuer_support import SUPPORTED_REPORTING_CURRENCIES
 
 
+
+def _stage1_capital_structure(c_dict: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Debt and cash of the latest quarter at the cutoff, as measured by the Stage 1 filter."""
+    raw = c_dict.get("quantitative_baseline")
+    try:
+        fr = (json.loads(raw) if isinstance(raw, str) else (raw or {})).get("financial_resilience") or {}
+    except (TypeError, ValueError):
+        return None
+    if fr.get("net_debt") is None:
+        return None
+    return {
+        "net_debt": fr["net_debt"],
+        "total_debt": fr.get("total_financial_debt"),
+        "cash_and_equivalents": fr.get("cash_and_equivalents"),
+    }
+
+
 class PreliminaryParquetToFastInputAdapter:
     """Certified mechanical adapter from preliminary parquet to FastScoringEntityInput."""
 
@@ -918,6 +935,7 @@ class PreliminaryParquetToFastInputAdapter:
                 legal_name=legal_name,
                 financial_series=series_contract,
                 market_data=market_data,
+                capital_structure=_stage1_capital_structure(c_dict),
                 data_cutoff=self.data_cutoff_iso,
                 strategy="MID_LARGE_CAP_V1",
             )

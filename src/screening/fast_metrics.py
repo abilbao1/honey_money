@@ -1314,6 +1314,14 @@ def calculate_fast_metrics(
         net_debt = capital_structure.get("net_debt")
     elif market_data and "net_debt" in market_data:
         net_debt = market_data.get("net_debt")
+    if net_debt is None and n_periods > 0:
+        # Latest balance sheet: financial debt minus cash and equivalents.
+        tot = get_period_metric(periods[-1], "total_debt")
+        lt, st = get_period_metric(periods[-1], "long_term_debt"), get_period_metric(periods[-1], "short_term_debt")
+        debt = tot if tot is not None else ((lt or 0.0) + (st or 0.0) if (lt is not None or st is not None) else None)
+        cash_latest = get_period_metric(periods[-1], "cash_and_equivalents")
+        if debt is not None and cash_latest is not None:
+            net_debt = debt - cash_latest
 
     if net_debt is not None and latest_op is not None and latest_op > 0:
         metrics["net_debt_to_operating_income"] = FastMetricItem(
