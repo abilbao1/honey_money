@@ -128,12 +128,12 @@ class FastScoringEngineV2:
                 overall_weight=c1_full_w,
                 weighted_contribution=round(c1_score * c1_full_w, 4),
                 coverage_contribution=c1_full_w,
-                status=ComponentStatusEnum.IMPLEMENTED_PROVISIONAL,
+                status=ComponentStatusEnum.IMPLEMENTED_VALID,
                 confidence=ConfidenceEnum.HIGH,
                 curve_version="roic_curve_c_recency_weighted",
-                is_provisional=True,
+                is_provisional=False,
                 scoring_eligibility=True,
-                input_provenance="PROVISIONAL_POLICY_DERIVED",
+                input_provenance="DETERMINISTICALLY_CALCULATED",
                 warnings=c1_warnings,
                 lineage={k: roic_inputs.get(k) for k in (
                     "level_score", "spread_score", "persistence_score", "loss_year_penalty", "roic_level",
@@ -153,7 +153,7 @@ class FastScoringEngineV2:
                 status=ComponentStatusEnum.INSUFFICIENT_DATA,
                 confidence=ConfidenceEnum.INSUFFICIENT,
                 scoring_eligibility=False,
-                input_provenance="PROVISIONAL_POLICY_DERIVED",
+                input_provenance="DETERMINISTICALLY_CALCULATED",
                 blocking_reasons=["ROIC_INSUFFICIENT_DATA"],
             )
 
@@ -1248,7 +1248,6 @@ class FastScoringEngineV2:
                 "FAST_ROUTING_POLICY = UNCHANGED",
                 "INVESTMENT_SCORE = UNCHANGED",
                 "100% of scoring inputs are quantitative primary filing facts or deterministic transformations.",
-                "Some inputs depend on provisional methodological assumptions.",
             ],
         )
 
