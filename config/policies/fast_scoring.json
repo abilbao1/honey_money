@@ -580,7 +580,6 @@
       "max_weight_increase_factor": 1.5
     },
     "dimension_high_confidence_min_coverage": 0.8,
-    "unresolved_curve_score": 50.0,
     "roic_inputs": {
       "description": "Operating invested capital: cash up to operating_cash_to_revenue x revenue is operating (not excess); ROIC is not computed when invested capital / revenue is below min_invested_capital_to_revenue.",
       "operating_cash_to_revenue": 0.02,

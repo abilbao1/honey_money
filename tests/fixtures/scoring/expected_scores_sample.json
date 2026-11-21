@@ -109,6 +109,8 @@
    }
   },
   "coverage_tier": "LIMITED",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 56.98 < 80; coverage LIMITED not in HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -233,6 +235,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 73.51 < 80",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -357,6 +361,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": true,
+  "deep_selection_reason": "SELECTED: score 81.65 >= 80, coverage HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
   "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
@@ -481,6 +487,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": true,
+  "deep_selection_reason": "SELECTED: score 89.14 >= 80, coverage HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -605,6 +613,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 68.73 < 80",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -628,6 +638,8 @@
   "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
   "components": {},
   "coverage_tier": "BLOCKED",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: BLOCKED_UNSUPPORTED_PROFILE: Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -752,6 +764,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": true,
+  "deep_selection_reason": "SELECTED: score 90.50 >= 80, coverage HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -876,6 +890,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 50.45 < 80",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -899,6 +915,8 @@
   "blocking_reason": "Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
   "components": {},
   "coverage_tier": "BLOCKED",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: BLOCKED_UNSUPPORTED_PROFILE: Mining / commodity producer (SIC 1000-1499, 2911) requires normalized EBITDA and AISC cost-curve valuation; unsupported by FAST operating model",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -1023,6 +1041,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 72.61 < 80",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
   "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
@@ -1144,6 +1164,8 @@
    }
   },
   "coverage_tier": "INSUFFICIENT",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 54.05 < 80; coverage INSUFFICIENT not in HIGH",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
   "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
@@ -1167,6 +1189,8 @@
   "blocking_reason": "Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
   "components": {},
   "coverage_tier": "BLOCKED",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: OUT_OF_SCOPE_COMMERCIAL_BANK: Commercial bank / depository or credit-lending financial institution (SIC 6000-6199) requires specialized financial equity / credit-loss valuation (P-TBV); unsupported by FAST operating model",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -1291,6 +1315,8 @@
    }
   },
   "coverage_tier": "HIGH",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: score 54.96 < 80",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",
@@ -1399,6 +1425,8 @@
    }
   },
   "coverage_tier": "LIMITED",
+  "deep_selected": false,
+  "deep_selection_reason": "NOT_SELECTED: FOREIGN_ISSUER: emisor extranjero (20-F/40-F), fuera de alcance; score 71.52 < 80; coverage LIMITED not in HIGH",
   "distress_evidence_coverage": "PARTIAL",
   "distress_gate_result": "NO_BLOCKING_EVIDENCE_FOUND",
   "distress_status": "NO_BLOCKING_EVIDENCE_FOUND",

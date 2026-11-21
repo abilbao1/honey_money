@@ -18,7 +18,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scoring"
 STATUS_KEYS = [
     "population_bucket", "result_status", "final_gate_status",
     "coverage_tier", "distress_evidence_coverage", "distress_gate_result", "distress_status",
-    "profile_applicability_status", "blocking_reason", "weight_set",
+    "profile_applicability_status", "blocking_reason", "weight_set", "deep_selected", "deep_selection_reason",
 ]
 NUM_KEYS = ["score_primary", "score_sensitivity", "D1", "D2", "D3", "D4",
             "validated_coverage", "activation_eligible_coverage"]
