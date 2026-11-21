@@ -327,7 +327,6 @@ class ScreeningResult:
     ebitda_yield: Optional[float] = None
     gp_yield: Optional[float] = None
     growth_adj_sales_yield: Optional[float] = None
-    forward_yield: Optional[float] = None
     
     # Legacy
     passed_quality: bool = False

@@ -15,7 +15,6 @@ class ValuationScreener:
     def score_candidates(self, results: List[ScreeningResult], market_data_dict: dict, ranking: dict) -> List[ScreeningResult]:
         """Harmonized Valuation Score (HVS); weights and thresholds: valuation_ranking of the strategy."""
         wa, wb = ranking["cohort_a_weights"], ranking["cohort_b_weights"]
-        w_base, w_fwd = ranking["base_weight_with_forward_yield"], ranking["forward_yield_weight"]
         # 1. Prerequisito: EV with clamp
         for r in results:
             m = r.metrics
@@ -26,11 +25,6 @@ class ValuationScreener:
                     m.ebitda_ttm = m.normalized_ebitda
                 if m.normalized_fcf is not None:
                     m.ttm_fcf = m.normalized_fcf
-            ticker = r.candidate.ticker
-            md = market_data_dict.get(ticker, {})
-            
-            # Forward PE from market data if available
-            r.forward_pe = md.get('forwardPE')
             
             net_debt = m.net_debt if m.net_debt is not None else 0.0
             m_cap = float(m.market_cap) if (m.market_cap is not None and m.market_cap > 0) else 0.0
@@ -73,11 +67,7 @@ class ValuationScreener:
             
             rev_growth = m.revenue_growth_ttm_yoy if m.revenue_growth_ttm_yoy else 0.0
             r.growth_adj_sales_yield = (rev_ttm * (1 + rev_growth)) / ev
-            
-            if r.forward_pe and r.forward_pe > 0:
-                r.forward_yield = 1.0 / r.forward_pe
-            else:
-                r.forward_yield = None
+
                 
         # 4. Percentiles
         cohort_A = [r for r in results if r.cohort == "A"]
@@ -124,13 +114,11 @@ class ValuationScreener:
         assign_percentiles(cohort_A, 'fcf_yield', '_p_fcf_yield')
         assign_percentiles(cohort_A, 'ebitda_yield', '_p_ebitda_yield')
         assign_subset_percentiles(cohort_A, 'gp_yield', '_p_gp_yield')
-        assign_subset_percentiles(cohort_A, 'forward_yield', '_p_forward_yield')
         
         assign_subset_percentiles(cohort_B, 'gp_yield', '_p_gp_yield')
         assign_percentiles(cohort_B, 'growth_adj_sales_yield', '_p_growth_adj_sales_yield')
-        assign_subset_percentiles(cohort_B, 'forward_yield', '_p_forward_yield')
         
-        # 5 & 6. Base Score & Forward Yield Modulator
+        # 5. Valuation score
         for r in cohort_A:
             if r._p_gp_yield is not None:
                 vs_base = wa["fcf_yield"] * r._p_fcf_yield + wa["ebitda_yield"] * r._p_ebitda_yield + wa["gp_yield"] * r._p_gp_yield
@@ -140,10 +128,7 @@ class ValuationScreener:
                 ebitda_w = wa["ebitda_yield"] / (wa["fcf_yield"] + wa["ebitda_yield"])
                 vs_base = fcf_w * r._p_fcf_yield + ebitda_w * r._p_ebitda_yield
                 
-            if r._p_forward_yield is not None:
-                r.hvs_score = w_base * vs_base + w_fwd * r._p_forward_yield
-            else:
-                r.hvs_score = vs_base
+            r.hvs_score = vs_base
             r.valuation_score = r.hvs_score
                 
         for r in cohort_B:
@@ -153,15 +138,12 @@ class ValuationScreener:
                 # Redistribute 60% weight entirely to growth adj sales yield
                 vs_base = 1.0 * r._p_growth_adj_sales_yield
                 
-            if r._p_forward_yield is not None:
-                r.hvs_score = w_base * vs_base + w_fwd * r._p_forward_yield
-            else:
-                r.hvs_score = vs_base
+            r.hvs_score = vs_base
             r.valuation_score = r.hvs_score
             
         # Clean temp attrs
         for r in results:
-            for attr in ['_p_fcf_yield', '_p_ebitda_yield', '_p_gp_yield', '_p_growth_adj_sales_yield', '_p_forward_yield']:
+            for attr in ['_p_fcf_yield', '_p_ebitda_yield', '_p_gp_yield', '_p_growth_adj_sales_yield']:
                 if hasattr(r, attr):
                     delattr(r, attr)
                     
