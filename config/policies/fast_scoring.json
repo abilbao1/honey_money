@@ -1,6 +1,6 @@
 {
   "policy_id": "fast_scoring",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "FAST Company Score (mid/large): dimension and component weights, scoring curves, component rules, coverage tiers and the applicability gate. Everything the scoring engine applies is here.",
   "recency_weighting": {
     "description": "Recent years weigh more in the multi-year metrics. Weights are most recent first and are renormalized over the years available. period_weights: levels (margins, ROIC, cash conversion), dispersion and ROIC persistence. transition_weights: year-over-year changes (growth persistence, dilution, incremental cash conversion). cagr_span_weights: [years, weight] of the CAGRs ending in the latest year that are blended. A revenue drawdown d years old counts with factor max(drawdown_min_factor, 1 - drawdown_decay_per_year * d).",
@@ -556,11 +556,12 @@
       "min_abs_operating_income_to_revenue": 0.01
     },
     "leverage_and_interest_capacity": {
-      "description": "sub-weighted mean of interest_coverage_curve(operating income / interest) and net_debt_to_opinc_curve(net debt / operating income); a part that cannot be measured (no interest expense, operating income <= 0) leaves the other alone; net debt > 0 with operating income <= 0 takes the worst point of net_debt_to_opinc_curve, net cash with operating income <= 0 its point at 0",
+      "description": "sub-weighted mean of interest_coverage_curve(operating income / interest) and net_debt_to_opinc_curve(net debt / operating income); a part that cannot be measured (no interest expense, operating income <= 0) leaves the other alone; net debt > 0 with operating income <= 0 takes the worst point of net_debt_to_opinc_curve, net cash with operating income <= 0 its point at 0; with never_reported_debt_is_net_cash, a company with no financial debt nor interest expense in any year of its series and cash reported counts as net cash: net debt = - latest cash and equivalents",
       "sub_weights": {
         "interest_coverage": 0.5,
         "net_debt": 0.5
-      }
+      },
+      "never_reported_debt_is_net_cash": true
     },
     "net_dilution_and_sbc": {
       "description": "sub-weighted mean of dilution_curve(recency-weighted annual change in diluted shares) and sbc_to_revenue_curve(latest stock-based compensation / revenue)",

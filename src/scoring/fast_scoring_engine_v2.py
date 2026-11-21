@@ -288,6 +288,21 @@ class FastScoringEngineV2:
         latest_oi = nd_inputs.get("operating_income")
         lev_rules = rules["leverage_and_interest_capacity"]
 
+        lev_warnings = []
+        if net_debt is None and lev_rules["never_reported_debt_is_net_cash"]:
+            # No financial debt nor interest expense in any year of the series, and cash reported:
+            # the company counts as debt-free, its net debt is minus its latest cash.
+            cash_latest = _get_metric_val(sorted_periods[-1], "cash_and_equivalents") if sorted_periods else None
+            never_debt = all(
+                not _get_metric_val(p, k)
+                for p in sorted_periods for k in ("total_debt", "long_term_debt", "short_term_debt", "interest_expense")
+            )
+            if never_debt and cash_latest is not None and cash_latest > 0:
+                net_debt = -cash_latest
+                if latest_oi is not None and latest_oi > 0:
+                    nd_ebitda = net_debt / latest_oi
+                lev_warnings.append("NO_DEBT_REPORTED_IN_SERIES: net debt = - cash and equivalents.")
+
         parts = {}
         if ic_val is not None:
             parts["interest_coverage"] = self._piecewise_linear(ic_val, "interest_coverage_curve")
@@ -318,7 +333,7 @@ class FastScoringEngineV2:
                 is_provisional=False,
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
-                warnings=[] if "interest_coverage" in parts else [f"{ic_status}: interest coverage not measurable; leverage scored on net debt only."],
+                warnings=lev_warnings + ([] if "interest_coverage" in parts else [f"{ic_status}: interest coverage not measurable; leverage scored on net debt only."]),
                 lineage={"part_scores": {k: round(v, 2) for k, v in parts.items()}, "interest_coverage_status": ic_status},
             )
         else:

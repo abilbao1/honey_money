@@ -934,19 +934,19 @@
  "0001280452": {
   "D1": 77.37,
   "D2": 84.09,
-  "D3": 64.17,
+  "D3": 84.17,
   "D4": 65.0,
-  "activation_eligible_coverage": 0.865,
+  "activation_eligible_coverage": 0.925,
   "blocking_reason": null,
   "components": {
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/leverage_and_interest_capacity": {
     "input_value": {
      "interest_coverage": null,
-     "net_debt": null,
-     "net_debt_to_operating_income": null
+     "net_debt": -1099302000.0,
+     "net_debt_to_operating_income": -1.508712169039136
     },
-    "score": null,
-    "status": "INSUFFICIENT_DATA"
+    "score": 100.0,
+    "status": "IMPLEMENTED_VALID"
    },
    "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY/liquidity_and_balance_resilience": {
     "input_value": 5.912314377377391,
@@ -1042,7 +1042,7 @@
   },
   "coverage_tier": "HIGH",
   "deep_selected": false,
-  "deep_selection_reason": "NOT_SELECTED: score 72.61 < 85",
+  "deep_selection_reason": "NOT_SELECTED: score 78.61 < 85",
   "distress_evidence_coverage": "COMPLETE",
   "distress_gate_result": "DISTRESS_WARNING_NON_BLOCKING",
   "distress_status": "DISTRESS_WARNING_NON_BLOCKING",
@@ -1051,10 +1051,10 @@
   "population_bucket": "SCORED",
   "profile_applicability_status": "ELIGIBLE_FAST_STANDARD",
   "result_status": "SCORED",
-  "score_primary": 72.61,
-  "score_sensitivity": 72.61,
+  "score_primary": 78.61,
+  "score_sensitivity": 78.61,
   "ticker": "MPWR",
-  "validated_coverage": 0.865,
+  "validated_coverage": 0.925,
   "weight_set": "B1"
  },
  "0001389050": {
