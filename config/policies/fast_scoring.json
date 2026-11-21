@@ -556,7 +556,7 @@
       "min_abs_operating_income_to_revenue": 0.01
     },
     "leverage_and_interest_capacity": {
-      "description": "sub-weighted mean of interest_coverage_curve(operating income / interest) and net_debt_to_opinc_curve(net debt / operating income); a part that cannot be measured (no interest expense, operating income <= 0) leaves the other alone; net debt > 0 with operating income <= 0 scores 0 on net debt",
+      "description": "sub-weighted mean of interest_coverage_curve(operating income / interest) and net_debt_to_opinc_curve(net debt / operating income); a part that cannot be measured (no interest expense, operating income <= 0) leaves the other alone; net debt > 0 with operating income <= 0 takes the worst point of net_debt_to_opinc_curve, net cash with operating income <= 0 its point at 0",
       "sub_weights": {
         "interest_coverage": 0.5,
         "net_debt": 0.5

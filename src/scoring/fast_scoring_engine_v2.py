@@ -294,8 +294,9 @@ class FastScoringEngineV2:
         if nd_ebitda is not None:
             parts["net_debt"] = self._piecewise_linear(nd_ebitda, "net_debt_to_opinc_curve")
         elif net_debt is not None and latest_oi is not None:
-            # Operating income <= 0: net debt cannot be serviced from earnings; net cash is not leverage.
-            parts["net_debt"] = 0.0 if net_debt > 0 else self._piecewise_linear(0.0, "net_debt_to_opinc_curve")
+            # Operating income <= 0: net debt cannot be serviced from earnings (worst point of the curve);
+            # net cash is no leverage (point of zero net debt).
+            parts["net_debt"] = self._piecewise_linear(float("inf") if net_debt > 0 else 0.0, "net_debt_to_opinc_curve")
 
         if parts:
             sub_w = {k: lev_rules["sub_weights"][k] for k in parts}

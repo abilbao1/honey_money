@@ -75,8 +75,8 @@ Todo parámetro económico vive en `config/`; el código no contiene umbrales, p
 
 | Fichero | Contenido |
 |---|---|
-| `config/strategies/mid_large.json`, `small_cap.json` | reglas del filtro, umbrales de los gates, SIC excluidos, zona dual, ordenación de valoración (small) y selección para DEEP (mid-large: score ≥ 80 y cobertura HIGH) |
-| `config/policies/fast_scoring.json` | Company Score: pesos, curvas, reglas por componente, años de historia, niveles de cobertura y puerta de aplicabilidad |
+| `config/strategies/mid_large.json`, `small_cap.json` | reglas del filtro, umbrales de los gates, SIC excluidos, zona dual, ordenación de valoración (small) y selección para DEEP (mid-large: score ≥ 80, cobertura HIGH y no ser emisor extranjero) |
+| `config/policies/fast_scoring.json` | Company Score: pesos, curvas, reglas por componente, ponderación por antigüedad de las métricas multianuales (`recency_weighting`), años de historia, niveles de cobertura y puerta de aplicabilidad |
 | `config/sectors.json` | perfiles por sector (SIC): banco, aseguradora, biotecnología, cíclica |
 | `config/universe.json` | bolsas que forman el universo |
 | `config/macro.json` | tipo libre de riesgo, prima de riesgo y demás hipótesis de coste de capital |
