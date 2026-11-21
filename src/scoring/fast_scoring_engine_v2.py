@@ -19,7 +19,6 @@ Core Enhancements in Iteration 3:
 """
 
 from typing import Dict, Any, Optional
-import numpy as np
 
 from src.scoring.contracts.fast_scoring import (
     FastScoringPolicyV2,
@@ -31,6 +30,7 @@ from src.scoring.contracts.fast_scoring import (
     ConfidenceEnum,
 )
 from src.scoring.contracts.fast_scoring import FastScoringEntityInput
+from src.scoring.recency import drawdown_decay, drawdown_events, weighted_ratio
 
 
 class FastScoringEngineV2:
@@ -123,73 +123,36 @@ class FastScoringEngineV2:
         roic_pack_metric = m.get("operating_roic_curve_c_score", {})
         roic_inputs = roic_pack_metric.get("inputs", {})
 
-        level_score = roic_inputs.get("level_score")
-        spread_score = roic_inputs.get("spread_score")
-        persistence_score = roic_inputs.get("persistence_score")
-        vol_pen = roic_inputs.get("volatility_penalty", 0.0) or 0.0
-        loss_pen = roic_inputs.get("loss_year_penalty", 0.0) or 0.0
+        roic_score_0_10 = roic_pack_metric.get("value")
 
-        curve_c1_score = None
-        curve_c2_score = None
-
-        if level_score is not None and spread_score is not None and persistence_score is not None:
-            rc = rules["roic_curve_c"]
-            raw_c1 = (rc["level_weight"] * level_score) + (rc["spread_weight"] * spread_score) + (rc["persistence_weight"] * persistence_score) - vol_pen - loss_pen
-            raw_0_10_c1 = round(max(0.0, min(rc["max_score"], raw_c1)), 2)
-            curve_c1_score = round(raw_0_10_c1 * 10.0, 2)
-
-            raw_c2 = (rc["level_weight"] * level_score) + (rc["spread_weight"] * spread_score) + (rc["persistence_weight"] * persistence_score) - loss_pen
-            raw_0_10_c2 = round(max(0.0, min(rc["max_score"], raw_c2)), 2)
-            curve_c2_score = round(raw_0_10_c2 * 10.0, 2)
-
-            c1_score = curve_c2_score  # PRIMARY SHADOW
-            c1_status = ComponentStatusEnum.IMPLEMENTED_PROVISIONAL
-            c1_contrib = round(c1_score * c1_full_w, 4)
-            c1_cov = c1_full_w
-            c1_conf = ConfidenceEnum.HIGH
-            c1_warnings = [
-                "ROIC_CURVE_C2: Primary shadow score excludes duplicate volatility penalty.",
-                f"ROIC_CURVE_C1_DIAGNOSTIC = {curve_c1_score:.2f} (volatility_penalty = {vol_pen:.2f})",
-            ]
+        if roic_score_0_10 is not None:
+            c1_score = round(roic_score_0_10 * 10.0, 2)
+            c1_warnings = []
             if roic_inputs.get("operating_loss_years", 0) > 0:
-                c1_warnings.append("TAX_METHOD: Methodological reconstruction for tax shield in loss periods")
-                c1_warnings.append(f"LOSS_YEAR_PENALTY = {loss_pen:.2f} (audited overlap with drawdown/loss frequency)")
-
+                c1_warnings.append(f"LOSS_YEAR_PENALTY = {roic_inputs.get('loss_year_penalty', 0.0):.2f}")
             d1_metrics["operating_roic_curve_c"] = FastScoringMetricV2(
                 component_id="operating_roic_curve_c",
                 dimension_id=d1_id,
-                input_value={"raw_score_0_10_c2": raw_0_10_c2, "median_roic": roic_inputs.get("score")},
-                input_status="AVAILABLE_SHADOW_CURVE_C2",
-                raw_score_0_10=raw_0_10_c2,
-                raw_score_0_100=curve_c2_score,
+                input_value={"raw_score_0_10": roic_score_0_10, "recency_weighted_roic": roic_inputs.get("roic_level")},
+                input_status="AVAILABLE",
+                raw_score_0_10=roic_score_0_10,
+                raw_score_0_100=c1_score,
                 component_score=c1_score,
                 weight_in_dimension=c1_w,
                 overall_weight=c1_full_w,
-                weighted_contribution=c1_contrib,
-                coverage_contribution=c1_cov,
-                status=c1_status,
-                confidence=c1_conf,
-                curve_version="CURVE_C2_WITHOUT_ROIC_VOLATILITY_PRIMARY_SHADOW",
+                weighted_contribution=round(c1_score * c1_full_w, 4),
+                coverage_contribution=c1_full_w,
+                status=ComponentStatusEnum.IMPLEMENTED_PROVISIONAL,
+                confidence=ConfidenceEnum.HIGH,
+                curve_version="roic_curve_c_recency_weighted",
                 is_provisional=True,
                 scoring_eligibility=True,
                 input_provenance="PROVISIONAL_POLICY_DERIVED",
                 warnings=c1_warnings,
-                lineage={
-                    "curve_c1_score": curve_c1_score,
-                    "curve_c2_score": curve_c2_score,
-                    "level_score": level_score,
-                    "spread_score": spread_score,
-                    "persistence_score": persistence_score,
-                    "volatility_penalty": vol_pen,
-                    "loss_year_penalty": loss_pen,
-                    "wacc": roic_inputs.get("wacc"),
-                    "spread_vs_wacc": roic_inputs.get("spread_vs_wacc"),
-                    "cv_roic": roic_inputs.get("cv_roic"),
-                    "operating_loss_years": roic_inputs.get("operating_loss_years", 0),
-                    "methodology": "CONTRACT_LIABILITY_ADJUSTED_PROXY_V2",
-                    "cash_linkage_status": "ASSUMED_FUNGIBLE_CASH",
-                },
-                limitations=["ROIC_SCORING_CURVE = PROVISIONAL_SHADOW", "ANALYTICAL_VALIDATION = PENDING"],
+                lineage={k: roic_inputs.get(k) for k in (
+                    "level_score", "spread_score", "persistence_score", "loss_year_penalty", "roic_level",
+                    "wacc", "spread_vs_wacc", "operating_loss_years", "roic_periods_calculable",
+                )},
                 blocking_reasons=[],
             )
         else:
@@ -222,6 +185,8 @@ class FastScoringEngineV2:
         cc_warnings = []
 
         sorted_periods = sorted(periods, key=lambda p: getattr(p, "fiscal_year", 0) if hasattr(p, "fiscal_year") else (p.get("fiscal_year", 0) if isinstance(p, dict) else 0))
+        cc_num = [None] * len(sorted_periods)
+        cc_den = [None] * len(sorted_periods)
 
         for i, p in enumerate(sorted_periods):
             fy = getattr(p, "fiscal_year", None) if hasattr(p, "fiscal_year") else (p.get("fiscal_year") if isinstance(p, dict) else None)
@@ -263,8 +228,10 @@ class FastScoringEngineV2:
                 cfo_effective = cfo_val - delta_cl
 
             cc_ratios.append(cfo_effective / oi_val)
+            cc_num[i], cc_den[i] = cfo_effective, oi_val
 
-        cc_val = float(np.median(cc_ratios)) if cc_ratios else None
+        # Recency-weighted aggregate: sum(w * CFO) / sum(w * operating income) over the valid years.
+        cc_val = weighted_ratio(cc_num, cc_den) if cc_ratios else None
         cc_periods_valid = len(cc_ratios)
 
         if cc_val is not None:
@@ -293,7 +260,7 @@ class FastScoringEngineV2:
                 lineage={
                     "cash_conversion_numerator": "operating_cash_flow_wc_adjusted" if is_wc_adjusted else "operating_cash_flow",
                     "cash_conversion_denominator": "operating_income",
-                    "cash_conversion_period_method": "MEDIAN_VALID_ANNUAL_PERIODS",
+                    "cash_conversion_period_method": "RECENCY_WEIGHTED_AGGREGATE",
                     "cash_conversion_periods_requested": cc_periods_requested,
                     "cash_conversion_periods_valid": cc_periods_valid,
                     "cash_conversion_periods_excluded": cc_excluded,
@@ -1042,7 +1009,7 @@ class FastScoringEngineV2:
         # 3.3 operating_margin_stability (Weight: 0.25 in Dim 3)
         e3_w = comp_weights[d3_id]["operating_margin_stability"]
         e3_full_w = d3_w * e3_w
-        cv_oi = m.get("coefficient_of_variation_operating_income", {}).get("value")
+        cv_oi = m.get("operating_margin_variability", {}).get("value")
         if cv_oi is not None:
             e3_score = round(self._piecewise_linear(cv_oi, "operating_volatility_curve"), 2)
             e3_status = ComponentStatusEnum.IMPLEMENTED_VALID
@@ -1065,7 +1032,6 @@ class FastScoringEngineV2:
                 is_provisional=False,
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
-                warnings=["OPERATING_MARGIN_STABILITY = IMPLEMENTED_VALID (explicit scoring component; separate loss penalty removed to prevent double-counting with ROIC)"],
             )
         else:
             d3_metrics["operating_margin_stability"] = FastScoringMetricV2(
@@ -1209,8 +1175,14 @@ class FastScoringEngineV2:
         v2_w = comp_weights[d4_id][v2_metric_id]
         v2_full_w = d4_w * v2_w
         dd_val = m.get("maximum_revenue_drawdown", {}).get("value")
+        dd_events = drawdown_events([_get_metric_val(p, "revenue") for p in periods])
         if dd_val is not None:
-            v2_score = round(self._piecewise_linear(dd_val, "revenue_drawdown_curve"), 2)
+            # Each year below its running peak costs (100 - curve(drawdown)) points, discounted by its age.
+            penalty = max(
+                ((100.0 - self._piecewise_linear(dd, "revenue_drawdown_curve")) * drawdown_decay(age) for dd, age in dd_events),
+                default=0.0,
+            )
+            v2_score = round(100.0 - penalty, 2)
             v2_status = ComponentStatusEnum.IMPLEMENTED_VALID
             v2_contrib = round(v2_score * v2_full_w, 4)
             v2_cov = v2_full_w
@@ -1231,7 +1203,7 @@ class FastScoringEngineV2:
                 is_provisional=False,
                 scoring_eligibility=True,
                 input_provenance="DETERMINISTICALLY_CALCULATED",
-                warnings=["CONCEPTUAL_LABEL: observed_revenue_drawdown_resilience_score. Score 100 indicates no revenue drawdown observed in lookback window."],
+                lineage={"drawdowns_and_age_years": [[round(dd, 4), age] for dd, age in dd_events]},
             )
             d4_metrics[v2_metric_id] = m_obj2
         else:
@@ -1649,11 +1621,9 @@ class FastScoringEngineV2:
             direct_single_fact_metric_share=direct_share,
             multi_fact_deterministic_metric_share=det_share,
             qualitative_judgment_share=0.0,
-            curve_c1_score=curve_c1_score,
-            curve_c2_score=curve_c2_score,
             cash_conversion_numerator="operating_cash_flow",
             cash_conversion_denominator="operating_income",
-            cash_conversion_period_method="MEDIAN_VALID_ANNUAL_PERIODS",
+            cash_conversion_period_method="RECENCY_WEIGHTED_AGGREGATE",
             cash_conversion_periods_requested=cc_periods_requested,
             cash_conversion_periods_valid=cc_periods_valid,
             cash_conversion_periods_excluded=cc_excluded,

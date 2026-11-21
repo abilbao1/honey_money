@@ -7,7 +7,8 @@ Calculates and strictly validates all quantitative variables required by FAST:
                         operating_margin, gross_margin
 - Financial Health: net_debt_to_operating_income, interest_coverage, current_ratio
 - Shareholder Economics: diluted_share_cagr, sbc_to_revenue
-- Quantitative Risk: maximum_revenue_drawdown, coefficient_of_variation_operating_income
+- Quantitative Risk: maximum_revenue_drawdown, operating_margin_variability
+- Multi-year metrics are recency weighted (src/scoring/recency.py, policy recency_weighting).
 - Valuation & Market: market_cap, market_enterprise_value, fcf_yield, p_to_fcf, ev_to_fcff
 
 Invariants:
@@ -96,168 +97,61 @@ def _roic_inputs() -> Dict[str, Any]:
 
 
 def calculate_roic_scoring_curves(
-    median_roic: Optional[float],
-    latest_roic: Optional[float] = None,
-    roic_series: Optional[List[float]] = None,
+    roic_level: Optional[float],
+    roic_series: Optional[List[Optional[float]]] = None,
     wacc: Optional[float] = None,
     operating_incomes: Optional[List[Optional[float]]] = None,
     blocked_years: Optional[List[int]] = None,
-    requested_operating_periods: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Calculates ROIC scoring under 3 candidate curves in SHADOW_MODE.
+    """ROIC score (0-10) of the policy (component_rules.roic_curve_c), recency weighted.
 
-    Curva A: Nivel absoluto continuo (0-10 pts) mediante interpolación lineal de 8 nodos.
-    Curva B: Spread vs WACC continuo (0-10 pts) mediante interpolación lineal de 7 nodos.
-    Curva C (Preferente): Combinación ponderada discriminante:
-        score_c = level_weight * level_score + spread_weight * spread_score + persistence_weight * persistence_score
-                  - volatility_penalty - loss_year_penalty
-    Curves, weights, penalties, benchmark WACC and periods: component_rules.roic_curve_c of the policy.
+    score = level_weight * level_curve(roic_level) + spread_weight * spread_curve(roic_level - wacc)
+            + persistence_weight * 10 * weighted share of years with ROIC > wacc
+            - loss_year_penalty_factor * weighted share of years with operating income <= 0
+    roic_level is the recency-weighted mean of the yearly ROICs (policy recency_weighting).
     """
     from src.scoring.policy import load_policy
+    from src.scoring.recency import weighted_share
 
     policy = load_policy()
     rc = policy.component_rules["roic_curve_c"]
     wacc = rc["wacc_benchmark"] if wacc is None else wacc
-    requested_operating_periods = rc["requested_periods"] if requested_operating_periods is None else requested_operating_periods
-    curve_a = policy.dimension_scoring_rules["roic_level_curve"]
-    curve_b = policy.dimension_scoring_rules["roic_spread_curve"]
-    if median_roic is None:
-        return {
-            "curve_a": {
-                "curve_name": "CURVE_A_CONTINUOUS_LEVEL",
-                "score": None,
-                "median_operating_roic": None,
-                "status": "INSUFFICIENT_DATA",
-            },
-            "curve_b": {
-                "curve_name": "CURVE_B_CONTINUOUS_WACC_SPREAD",
-                "score": None,
-                "median_operating_roic": None,
-                "wacc": wacc,
-                "spread_vs_wacc": None,
-                "status": "INSUFFICIENT_DATA",
-            },
-            "curve_c": {
-                "curve_name": "CURVE_C_MULTI_FACTOR_WEIGHTED_PREFERRED",
-                "score": None,
-                "level_score": None,
-                "spread_score": None,
-                "persistence_score": None,
-                "volatility_penalty": None,
-                "loss_year_penalty": None,
-                "final_shadow_roic_score": None,
-                "saturation_flag": False,
-                "cv_roic": None,
-                "wacc": wacc,
-                "spread_vs_wacc": None,
-                "blocked_years": blocked_years or [],
-                "roic_periods_requested": requested_operating_periods,
-                "roic_periods_calculable": 0,
-                "roic_periods_tax_blocked": len(blocked_years or []),
-                "roic_periods_denominator_blocked": 0,
-                "operating_loss_years": sum(1 for op in (operating_incomes or []) if op is not None and op <= 0),
-                "status": "INSUFFICIENT_DATA",
-            },
-            "level_score": None,
-            "spread_score": None,
-            "persistence_score": None,
-            "volatility_penalty": None,
-            "loss_year_penalty": None,
-            "final_shadow_roic_score": None,
-            "saturation_flag": False,
-            "blocked_years": blocked_years or [],
-        }
+    series = list(roic_series or [])
+    op_list = list(operating_incomes or [])
+    loss_years_count = sum(1 for op in op_list if op is not None and op <= 0)
+    empty = {
+        "score": None, "level_score": None, "spread_score": None, "persistence_score": None,
+        "loss_year_penalty": None, "roic_level": None, "wacc": wacc, "spread_vs_wacc": None,
+        "blocked_years": blocked_years or [], "roic_periods_calculable": 0,
+        "operating_loss_years": loss_years_count, "status": "INSUFFICIENT_DATA",
+    }
+    if roic_level is None:
+        return empty
 
-    # Curva A: Nivel absoluto continuo con interpolación lineal entre nodos
-    score_a = round(_interpolate_piecewise_linear(median_roic, curve_a), 2)
-    score_a = max(0.0, min(rc["max_score"], score_a))
+    level_score = max(0.0, min(rc["max_score"], round(_interpolate_piecewise_linear(roic_level, policy.dimension_scoring_rules["roic_level_curve"]), 2)))
+    spread = roic_level - wacc
+    spread_score = max(0.0, min(rc["max_score"], round(_interpolate_piecewise_linear(spread, policy.dimension_scoring_rules["roic_spread_curve"]), 2)))
+    # A year whose ROIC could not be computed (usually a loss year) counts as not creating value.
+    share_above = weighted_share([r is not None and r > wacc for r in series], "period")
+    persistence_score = round((share_above or 0.0) * rc["max_score"], 2)
+    loss_share = weighted_share([None if op is None else op <= 0 for op in op_list], "period")
+    loss_year_penalty = round((loss_share or 0.0) * rc["loss_year_penalty_factor"], 2)
 
-    # Curva B: Spread sobre WACC continuo con interpolación lineal entre nodos
-    spread = median_roic - wacc
-    score_b = round(_interpolate_piecewise_linear(spread, curve_b), 2)
-    score_b = max(0.0, min(rc["max_score"], score_b))
-
-    # Curva C: Combinación ponderada preferente (no suma aditiva fácilmente saturable)
-    # 1. Persistencia: value_creation_years / persistence_denominator (con requested_operating_periods)
-    valid_roics = [r for r in (roic_series or []) if r is not None]
-    if not valid_roics and median_roic is not None:
-        valid_roics = [median_roic]
-    value_creation_years = sum(1 for r in valid_roics if r > wacc)
-    pers_denom = max(requested_operating_periods, len(valid_roics), 1)
-    persistence_score = round((value_creation_years / pers_denom) * rc["max_score"], 2)
-
-    # 2. Penalización por dispersión / volatilidad: min(2.0, CV * provisional_factor=2.0)
-    if len(valid_roics) >= 2:
-        mean_r = sum(valid_roics) / len(valid_roics)
-        var_r = sum((r - mean_r) ** 2 for r in valid_roics) / len(valid_roics)
-        std_r = var_r ** 0.5
-        cv_r = (std_r / mean_r) if mean_r > 0 else 1.0
-        volatility_penalty = round(min(rc["volatility_penalty_cap"], float(cv_r * rc["volatility_penalty_factor"])), 2)
-    else:
-        cv_r = 0.0
-        volatility_penalty = 0.0
-
-    # 3. Penalización por pérdida operativa: (años con operating_income <= 0 / total) * provisional_factor=3.0
-    op_list = [op for op in (operating_incomes or []) if op is not None]
-    loss_years_count = sum(1 for op in op_list if op <= 0)
-    loss_year_penalty = round((loss_years_count / max(len(op_list), 1)) * rc["loss_year_penalty_factor"], 2) if op_list else 0.0
-
-    raw_score_c = (rc["level_weight"] * score_a) + (rc["spread_weight"] * score_b) + (rc["persistence_weight"] * persistence_score) - volatility_penalty - loss_year_penalty
-    final_score_c = round(max(0.0, min(rc["max_score"], raw_score_c)), 2)
-    saturation_flag = bool(final_score_c >= rc["max_score"])
-
-    roic_periods_requested = requested_operating_periods
-    roic_periods_calculable = len(valid_roics)
-    roic_periods_tax_blocked = len(blocked_years or [])
-    operating_loss_years = loss_years_count
-
+    raw = rc["level_weight"] * level_score + rc["spread_weight"] * spread_score + rc["persistence_weight"] * persistence_score - loss_year_penalty
+    final = round(max(0.0, min(rc["max_score"], raw)), 2)
     return {
-        "curve_a": {
-            "curve_name": "CURVE_A_CONTINUOUS_LEVEL",
-            "score": score_a,
-            "median_operating_roic": median_roic,
-            "status": "SHADOW_MODE",
-        },
-        "curve_b": {
-            "curve_name": "CURVE_B_CONTINUOUS_WACC_SPREAD",
-            "score": score_b,
-            "median_operating_roic": median_roic,
-            "wacc": wacc,
-            "spread_vs_wacc": round(spread, 4),
-            "status": "SHADOW_MODE",
-        },
-        "curve_c": {
-            "curve_name": "CURVE_C_MULTI_FACTOR_WEIGHTED_PREFERRED",
-            "score": final_score_c,
-            "level_score": score_a,
-            "spread_score": score_b,
-            "persistence_score": persistence_score,
-            "volatility_penalty": volatility_penalty,
-            "loss_year_penalty": loss_year_penalty,
-            "final_shadow_roic_score": final_score_c,
-            "saturation_flag": saturation_flag,
-            "cv_roic": round(cv_r, 4),
-            "wacc": wacc,
-            "spread_vs_wacc": round(spread, 4),
-            "blocked_years": blocked_years or [],
-            "roic_periods_requested": roic_periods_requested,
-            "roic_periods_calculable": roic_periods_calculable,
-            "roic_periods_tax_blocked": roic_periods_tax_blocked,
-            "operating_loss_years": operating_loss_years,
-            "status": "SHADOW_MODE",
-        },
-        "level_score": score_a,
-        "spread_score": score_b,
+        "score": final,
+        "level_score": level_score,
+        "spread_score": spread_score,
         "persistence_score": persistence_score,
-        "volatility_penalty": volatility_penalty,
         "loss_year_penalty": loss_year_penalty,
-        "final_shadow_roic_score": final_score_c,
-        "saturation_flag": saturation_flag,
+        "roic_level": roic_level,
+        "wacc": wacc,
+        "spread_vs_wacc": round(spread, 4),
         "blocked_years": blocked_years or [],
-        "roic_periods_requested": roic_periods_requested,
-        "roic_periods_calculable": roic_periods_calculable,
-        "roic_periods_tax_blocked": roic_periods_tax_blocked,
-        "operating_loss_years": operating_loss_years,
+        "roic_periods_calculable": sum(1 for r in series if r is not None),
+        "operating_loss_years": loss_years_count,
+        "status": "AVAILABLE",
     }
 
 
@@ -307,23 +201,29 @@ def calculate_fast_metrics(
     dn_str = get_period_date(periods[-1]) if n_periods > 0 else ""
     elapsed_years = calculate_elapsed_years(d0_str, dn_str) if has_5y and d0_str and dn_str else 0.0
 
+    from src.scoring.recency import blended_cagr, weighted_cv, weighted_mean, weighted_share
+
+    period_dates = [get_period_date(p) for p in periods]
+
+    def _blended(key: str) -> FastMetricItem:
+        series = [get_period_metric(p, key) for p in periods]
+        val, spans = blended_cagr(series, period_dates)
+        return FastMetricItem(
+            metric_id=f"{key}_cagr",
+            value=val,
+            unit="PERCENTAGE",
+            period="RECENCY_BLENDED_CAGR",
+            calculation_method="weighted blend of the CAGRs ending in the latest year (recency_weighting.cagr_span_weights)",
+            inputs={"span_cagrs": spans, "series": series, "dates": period_dates},
+            availability_status="AVAILABLE" if val is not None else "NEGATIVE_BASE",
+            confidence="HIGH" if val is not None else "INSUFFICIENT",
+            limitations=[] if val is not None else ["No span with positive start and end values."],
+        )
+
     # 1. Growth Metrics
     # 1.1 revenue_cagr
     if has_5y:
-        r0 = get_period_metric(periods[0], "revenue")
-        rn = get_period_metric(periods[-1], "revenue")
-        val, status, limits = calculate_cagr(r0, rn, elapsed_years)
-        metrics["revenue_cagr"] = FastMetricItem(
-            metric_id="revenue_cagr",
-            value=val,
-            unit="PERCENTAGE",
-            period=f"{n_periods}Y_CAGR",
-            calculation_method="(revenue_n / revenue_0) ** (1 / elapsed_years) - 1",
-            inputs={"revenue_start": r0, "revenue_end": rn, "elapsed_years": elapsed_years, "start_date": d0_str, "end_date": dn_str},
-            availability_status=status,
-            confidence="HIGH" if status == "AVAILABLE" else "INSUFFICIENT",
-            limitations=limits,
-        )
+        metrics["revenue_cagr"] = _blended("revenue")
     else:
         metrics["revenue_cagr"] = FastMetricItem(
             metric_id="revenue_cagr",
@@ -339,20 +239,7 @@ def calculate_fast_metrics(
 
     # 1.2 gross_profit_cagr
     if has_5y:
-        gp0 = get_period_metric(periods[0], "gross_profit")
-        gpn = get_period_metric(periods[-1], "gross_profit")
-        val, status, limits = calculate_cagr(gp0, gpn, elapsed_years)
-        metrics["gross_profit_cagr"] = FastMetricItem(
-            metric_id="gross_profit_cagr",
-            value=val,
-            unit="PERCENTAGE",
-            period=f"{n_periods}Y_CAGR",
-            calculation_method="(gross_profit_n / gross_profit_0) ** (1 / elapsed_years) - 1",
-            inputs={"gross_profit_start": gp0, "gross_profit_end": gpn, "elapsed_years": elapsed_years},
-            availability_status=status,
-            confidence="HIGH" if status == "AVAILABLE" else "INSUFFICIENT",
-            limitations=limits,
-        )
+        metrics["gross_profit_cagr"] = _blended("gross_profit")
     else:
         metrics["gross_profit_cagr"] = FastMetricItem(
             metric_id="gross_profit_cagr",
@@ -416,13 +303,13 @@ def calculate_fast_metrics(
 
     if len(rev_growths) >= 4:
         pos_count = sum(1 for g in rev_growths if g > 0)
-        persistence_ratio = pos_count / len(rev_growths)
+        persistence_ratio = weighted_share([g > 0 for g in rev_growths], "transition")
         metrics["positive_revenue_growth_ratio"] = FastMetricItem(
             metric_id="positive_revenue_growth_ratio",
             value=persistence_ratio,
             unit="RATIO",
-            period=f"{len(rev_growths)}_GROWTH_YEARS",
-            calculation_method="positive_growth_years / total_growth_years",
+            period="RECENCY_WEIGHTED_TRANSITIONS",
+            calculation_method="recency-weighted share of years with revenue growth (recency_weighting.transition_weights)",
             inputs={"positive_years": pos_count, "total_growth_years": len(rev_growths), "growths": rev_growths},
             availability_status="AVAILABLE",
             confidence="HIGH",
@@ -814,6 +701,7 @@ def calculate_fast_metrics(
         key=lambda p: getattr(p, "period_end_date", "") or str(getattr(p, "fiscal_year", 0)) if hasattr(p, "period_end_date") else p.get("period_end_date", "") or str(p.get("fiscal_year", 0)) if isinstance(p, dict) else ""
     )
     multi_year_roics = []
+    roic_by_year: List[Optional[float]] = []  # one per year after the first, None when blocked
     median_calculation_periods = []
     blocked_reasons: Dict[str, str] = {}
     blocked_years: List[int] = []
@@ -847,31 +735,34 @@ def calculate_fast_metrics(
         if nop_c is None:
             blocked_reasons[f"FY{cur_fy}"] = f"NOPAT_NOT_CALCULABLE ({tax_method_c})"
             blocked_years.append(cur_fy)
+            roic_by_year.append(None)
         elif ic_c is None or ic_p is None:
             blocked_reasons[f"FY{cur_fy}"] = "MISSING_INVESTED_CAPITAL"
             blocked_years.append(cur_fy)
+            roic_by_year.append(None)
         else:
             a_ic = (ic_c + ic_p) / 2.0
             if a_ic <= 0:
                 blocked_reasons[f"FY{cur_fy}"] = "NEGATIVE_INVESTED_CAPITAL"
                 blocked_years.append(cur_fy)
+                roic_by_year.append(None)
             elif p_rev and (abs(a_ic) / p_rev) < _roic_inputs()["min_invested_capital_to_revenue"]:
                 blocked_reasons[f"FY{cur_fy}"] = "NEAR_ZERO_INVESTED_CAPITAL"
                 blocked_years.append(cur_fy)
+                roic_by_year.append(None)
             else:
                 roic_val = nop_c / a_ic
                 multi_year_roics.append(roic_val)
+                roic_by_year.append(roic_val)
                 median_calculation_periods.append(cur_fy)
 
     periods_requested_cnt = total_requested_intervals
     periods_calculable_cnt = len(multi_year_roics)
     periods_blocked_cnt = len(blocked_years)
 
-    med_roic_val = None
-    if multi_year_roics:
-        s_roics = sorted(multi_year_roics)
-        m_len = len(s_roics)
-        med_roic_val = s_roics[m_len // 2] if m_len % 2 != 0 else (s_roics[m_len // 2 - 1] + s_roics[m_len // 2]) / 2.0
+    from src.scoring.recency import weighted_mean
+
+    roic_level = weighted_mean(roic_by_year, "period")
 
     # Diagnostics for cycle-adjusted ROIC
     loss_year_share = (sum(1 for op in operating_incomes_series if op is not None and op <= 0) / len(operating_incomes_series)) if operating_incomes_series else 0.0
@@ -887,9 +778,8 @@ def calculate_fast_metrics(
         wacc_benchmark = float(market_data["wacc"])
 
     curves_res = calculate_roic_scoring_curves(
-        median_roic=med_roic_val,
-        latest_roic=op_roic_avg_val,
-        roic_series=multi_year_roics,
+        roic_level=roic_level,
+        roic_series=roic_by_year,
         wacc=wacc_benchmark,
         operating_incomes=operating_incomes_series,
         blocked_years=blocked_years,
@@ -1096,41 +986,16 @@ def calculate_fast_metrics(
         limitations=["DIAGNOSTIC_ONLY"],
     )
 
-    # FAST Scoring v2 ROIC Candidate Curves (SHADOW_MODE)
-    metrics["operating_roic_curve_a_score"] = FastMetricItem(
-        metric_id="operating_roic_curve_a_score",
-        value=curves_res["curve_a"]["score"],
-        unit="COUNT",
-        period="MULTI_YEAR_MEDIAN",
-        calculation_method="CURVE_A_ABSOLUTE_LEVEL",
-        inputs=curves_res["curve_a"],
-        availability_status="AVAILABLE" if curves_res["curve_a"]["score"] is not None else "INSUFFICIENT_DATA",
-        confidence="HIGH" if curves_res["curve_a"]["score"] is not None else "INSUFFICIENT",
-        limitations=["ROIC_FAST_SCORING = SHADOW_MODE", "ROIC_SCORING_CURVE = NOT_AUTHORIZED_FOR_LIVE_SCORING"],
-    )
-
-    metrics["operating_roic_curve_b_score"] = FastMetricItem(
-        metric_id="operating_roic_curve_b_score",
-        value=curves_res["curve_b"]["score"],
-        unit="COUNT",
-        period="MULTI_YEAR_MEDIAN",
-        calculation_method="CURVE_B_WACC_SPREAD",
-        inputs=curves_res["curve_b"],
-        availability_status="AVAILABLE" if curves_res["curve_b"]["score"] is not None else "INSUFFICIENT_DATA",
-        confidence="HIGH" if curves_res["curve_b"]["score"] is not None else "INSUFFICIENT",
-        limitations=["ROIC_FAST_SCORING = SHADOW_MODE", "ROIC_SCORING_CURVE = NOT_AUTHORIZED_FOR_LIVE_SCORING"],
-    )
-
     metrics["operating_roic_curve_c_score"] = FastMetricItem(
         metric_id="operating_roic_curve_c_score",
-        value=curves_res["curve_c"]["score"],
+        value=curves_res["score"],
         unit="COUNT",
-        period="MULTI_YEAR_MEDIAN",
-        calculation_method="CURVE_C_MULTI_FACTOR_PREFERRED",
-        inputs=curves_res["curve_c"],
-        availability_status="AVAILABLE" if curves_res["curve_c"]["score"] is not None else "INSUFFICIENT_DATA",
-        confidence="HIGH" if curves_res["curve_c"]["score"] is not None else "INSUFFICIENT",
-        limitations=["ROIC_FAST_SCORING = SHADOW_MODE", "ROIC_SCORING_CURVE = NOT_AUTHORIZED_FOR_LIVE_SCORING", "CANDIDATA_PREFERENTE"],
+        period="MULTI_YEAR_RECENCY_WEIGHTED",
+        calculation_method="level, spread over WACC and persistence of the recency-weighted ROIC, minus loss-year penalty (0-10)",
+        inputs=curves_res,
+        availability_status=curves_res["status"],
+        confidence="HIGH" if curves_res["score"] is not None else "INSUFFICIENT",
+        limitations=[],
     )
 
     metrics["roic_status"] = FastMetricItem(
@@ -1207,7 +1072,7 @@ def calculate_fast_metrics(
             "roic_periods_blocked": periods_blocked_cnt,
             "blocked_reasons": blocked_reasons,
             "median_calculation_periods": median_calculation_periods,
-            "median_roic_valid_periods_only": med_roic_val,
+            "recency_weighted_roic": roic_level,
         },
         availability_status="AVAILABLE",
         confidence="HIGH",
@@ -1381,14 +1246,26 @@ def calculate_fast_metrics(
     latest_op = get_period_metric(periods[-1], "operating_income") if n_periods > 0 else None
     latest_gp = get_period_metric(periods[-1], "gross_profit") if n_periods > 0 else None
 
-    if latest_rev and latest_op is not None and latest_rev > 0:
+    def _margins(key: str) -> List[Optional[float]]:
+        out = []
+        for p in periods:
+            num, rev = get_period_metric(p, key), get_period_metric(p, "revenue")
+            out.append(num / rev if (num is not None and rev and rev > 0) else None)
+        return out
+
+    op_margins = _margins("operating_income")
+    gp_margins = _margins("gross_profit")
+    op_margin_level = weighted_mean(op_margins, "period")
+    gp_margin_level = weighted_mean(gp_margins, "period")
+
+    if op_margin_level is not None and latest_rev and latest_op is not None and latest_rev > 0:
         metrics["operating_margin"] = FastMetricItem(
             metric_id="operating_margin",
-            value=latest_op / latest_rev,
+            value=op_margin_level,
             unit="PERCENTAGE",
-            period="LATEST_ANNUAL",
-            calculation_method="operating_income / revenue",
-            inputs={"operating_income": latest_op, "revenue": latest_rev},
+            period="RECENCY_WEIGHTED",
+            calculation_method="recency-weighted mean of operating_income / revenue",
+            inputs={"margins": op_margins, "operating_income": latest_op, "revenue": latest_rev},
             availability_status="AVAILABLE",
             confidence="HIGH",
             limitations=[],
@@ -1406,14 +1283,14 @@ def calculate_fast_metrics(
             limitations=["Missing or non-positive revenue in latest annual period."],
         )
 
-    if latest_rev and latest_gp is not None and latest_rev > 0:
+    if gp_margin_level is not None and latest_rev and latest_gp is not None and latest_rev > 0:
         metrics["gross_margin"] = FastMetricItem(
             metric_id="gross_margin",
-            value=latest_gp / latest_rev,
+            value=gp_margin_level,
             unit="PERCENTAGE",
-            period="LATEST_ANNUAL",
-            calculation_method="gross_profit / revenue",
-            inputs={"gross_profit": latest_gp, "revenue": latest_rev},
+            period="RECENCY_WEIGHTED",
+            calculation_method="recency-weighted mean of gross_profit / revenue",
+            inputs={"margins": gp_margins, "gross_profit": latest_gp, "revenue": latest_rev},
             availability_status="AVAILABLE",
             confidence="HIGH",
             limitations=[],
@@ -1602,19 +1479,22 @@ def calculate_fast_metrics(
 
     # 4. Shareholder Economics
     if has_5y:
-        s0 = get_period_metric(periods[0], "diluted_shares")
-        sn = get_period_metric(periods[-1], "diluted_shares")
-        val, status, limits = calculate_cagr(s0, sn, elapsed_years)
+        shares = [get_period_metric(p, "diluted_shares") for p in periods]
+        changes = [
+            (b / a - 1.0) if (a and b and a > 0 and b > 0) else None
+            for a, b in zip(shares[:-1], shares[1:])
+        ]
+        val = weighted_mean(changes, "transition")
         metrics["diluted_share_cagr"] = FastMetricItem(
             metric_id="diluted_share_cagr",
             value=val,
             unit="PERCENTAGE",
-            period=f"{n_periods}Y_CAGR",
-            calculation_method="(diluted_shares_n / diluted_shares_0) ** (1 / elapsed_years) - 1",
-            inputs={"shares_start": s0, "shares_end": sn, "elapsed_years": elapsed_years},
-            availability_status=status,
-            confidence="HIGH" if status == "AVAILABLE" else "INSUFFICIENT",
-            limitations=limits,
+            period="RECENCY_WEIGHTED_TRANSITIONS",
+            calculation_method="recency-weighted mean of the annual change in diluted shares",
+            inputs={"diluted_shares": shares, "annual_changes": changes},
+            availability_status="AVAILABLE" if val is not None else "INSUFFICIENT_DATA",
+            confidence="HIGH" if val is not None else "INSUFFICIENT",
+            limitations=[] if val is not None else ["No consecutive years with positive diluted shares."],
         )
     else:
         metrics["diluted_share_cagr"] = FastMetricItem(
@@ -1691,35 +1571,19 @@ def calculate_fast_metrics(
             limitations=["Fewer than 3 revenue observations."],
         )
 
-    op_vals = [get_period_metric(p, "operating_income") for p in periods if get_period_metric(p, "operating_income") is not None]
-    if len(op_vals) >= load_policy_rules()["minimum_periods"]["operating_margin_stability"] and sum(op_vals) != 0:
-        mean_op = sum(op_vals) / len(op_vals)
-        var_op = sum((v - mean_op) ** 2 for v in op_vals) / (len(op_vals) - 1)
-        std_op = math.sqrt(var_op)
-        cv_op = std_op / abs(mean_op)
-        metrics["coefficient_of_variation_operating_income"] = FastMetricItem(
-            metric_id="coefficient_of_variation_operating_income",
-            value=cv_op,
-            unit="RATIO",
-            period=f"{len(op_vals)}Y_ANNUAL",
-            calculation_method="sample_std(operating_income) / abs(mean(operating_income))",
-            inputs={"op_values": op_vals, "mean": mean_op, "sample_std": std_op},
-            availability_status="AVAILABLE",
-            confidence="HIGH",
-            limitations=[],
-        )
-    else:
-        metrics["coefficient_of_variation_operating_income"] = FastMetricItem(
-            metric_id="coefficient_of_variation_operating_income",
-            value=None,
-            unit="RATIO",
-            period="ANNUAL",
-            calculation_method="sample_std / mean",
-            inputs={"available_periods": len(op_vals)},
-            availability_status="INSUFFICIENT_DATA",
-            confidence="INSUFFICIENT",
-            limitations=["Fewer than 5 operating income observations or zero mean."],
-        )
+    min_stab = load_policy_rules()["minimum_periods"]["operating_margin_stability"]
+    cv_margin = weighted_cv(op_margins) if n_periods >= min_stab else None
+    metrics["operating_margin_variability"] = FastMetricItem(
+        metric_id="operating_margin_variability",
+        value=cv_margin,
+        unit="RATIO",
+        period="RECENCY_WEIGHTED",
+        calculation_method="recency-weighted std(operating margin) / |recency-weighted mean(operating margin)|",
+        inputs={"margins": op_margins},
+        availability_status="AVAILABLE" if cv_margin is not None else "INSUFFICIENT_DATA",
+        confidence="HIGH" if cv_margin is not None else "INSUFFICIENT",
+        limitations=[] if cv_margin is not None else ["Too few operating margin observations or zero mean margin."],
+    )
 
     # 6. Valuation & Market Metrics
     market_cap = market_data.get("market_cap") if market_data else None

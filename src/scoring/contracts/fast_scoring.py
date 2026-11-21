@@ -158,8 +158,6 @@ class FastCompanyScoreV2(BaseModel):
     direct_single_fact_metric_share: float = 0.0
     multi_fact_deterministic_metric_share: float = 0.0
     qualitative_judgment_share: float = 0.0
-    curve_c1_score: Optional[float] = None
-    curve_c2_score: Optional[float] = None
     cash_conversion_numerator: str = "operating_cash_flow"
     cash_conversion_denominator: str = "operating_income"
     cash_conversion_period_method: str = "MEDIAN_VALID_ANNUAL_PERIODS"
@@ -207,6 +205,7 @@ class FastScoringPolicyV2(BaseModel):
     policy_id: str
     version: str
     description: str = ""
+    recency_weighting: Dict[str, Any]
     dimension_weight_sets: Dict[str, Dict[str, float]]
     primary_weight_set: str
     dimension_metric_weights: Dict[str, Dict[str, float]]

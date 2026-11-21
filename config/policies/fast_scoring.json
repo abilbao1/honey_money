@@ -1,7 +1,39 @@
 {
   "policy_id": "fast_scoring",
-  "version": "2.1.1",
+  "version": "3.0.0",
   "description": "FAST Company Score (mid/large): dimension and component weights, scoring curves, component rules, coverage tiers and the applicability gate. Everything the scoring engine applies is here.",
+  "recency_weighting": {
+    "description": "Recent years weigh more in the multi-year metrics. Weights are most recent first and are renormalized over the years available. period_weights: levels (margins, ROIC, cash conversion), dispersion and ROIC persistence. transition_weights: year-over-year changes (growth persistence, dilution, incremental cash conversion). cagr_span_weights: [years, weight] of the CAGRs ending in the latest year that are blended. A revenue drawdown d years old counts with factor max(drawdown_min_factor, 1 - drawdown_decay_per_year * d).",
+    "period_weights": [
+      0.35,
+      0.25,
+      0.2,
+      0.12,
+      0.08
+    ],
+    "transition_weights": [
+      0.4,
+      0.3,
+      0.2,
+      0.1
+    ],
+    "cagr_span_weights": [
+      [
+        3,
+        0.5
+      ],
+      [
+        4,
+        0.3
+      ],
+      [
+        5,
+        0.2
+      ]
+    ],
+    "drawdown_decay_per_year": 0.1,
+    "drawdown_min_factor": 0.5
+  },
   "dimension_weight_sets": {
     "B1": {
       "FINANCIAL_HEALTH_AND_CAPITAL_EFFICIENCY": 0.3,
@@ -417,15 +449,12 @@
   },
   "component_rules": {
     "roic_curve_c": {
-      "description": "score = level_weight * level + spread_weight * spread + persistence_weight * persistence - penalties (0-10 scale)",
+      "description": "score = level_weight * level + spread_weight * spread + persistence_weight * persistence - loss-year penalty (0-10 scale), on the recency-weighted ROIC series",
       "level_weight": 0.45,
       "spread_weight": 0.35,
       "persistence_weight": 0.2,
       "max_score": 10.0,
       "wacc_benchmark": 0.085,
-      "requested_periods": 5,
-      "volatility_penalty_factor": 2.0,
-      "volatility_penalty_cap": 2.0,
       "loss_year_penalty_factor": 3.0
     },
     "cash_conversion": {

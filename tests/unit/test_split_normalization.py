@@ -334,7 +334,8 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
     mnst_fm = calculate_fast_metrics("MNST", "0000865752", "Monster Beverage Corp", mnst_series.model_dump(), data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
     mnst_share_cagr = mnst_fm.metrics["diluted_share_cagr"].value
     mnst_rev_ps_cagr = mnst_fm.metrics["revenue_per_diluted_share_cagr"].value
-    assert -0.025 <= mnst_share_cagr <= -0.010, f"Expected MNST diluted_share_cagr ~-1.65%, got {mnst_share_cagr}"
+    # Recency-weighted mean annual change of the split-adjusted diluted shares (~ -2.6 %).
+    assert -0.035 <= mnst_share_cagr <= -0.015, f"Expected MNST diluted_share_cagr ~-2.6%, got {mnst_share_cagr}"
     assert 0.13 <= mnst_rev_ps_cagr <= 0.16, f"Expected MNST revenue_per_diluted_share_cagr ~+14.4%, got {mnst_rev_ps_cagr}"
 
     # --- 3. Validate ALSN ---

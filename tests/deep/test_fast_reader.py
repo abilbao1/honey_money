@@ -1,5 +1,7 @@
 """The DEEP reader returns FAST results exactly as FAST wrote them."""
 import json
+
+from src.scoring.policy import load_policy
 from pathlib import Path
 
 import pytest
@@ -21,7 +23,7 @@ def run_dir(tmp_path_factory):
 def test_reads_every_company_unchanged(run_dir):
     run = read_fast_run(str(run_dir))
     payload = json.loads((run_dir / "company_scores.json").read_text(encoding="utf-8"))
-    assert run.data_cutoff == "2026-10-08" and run.strategy == "mid-large" and run.policy_version == "2.1.1"
+    assert run.data_cutoff == "2026-10-08" and run.strategy == "mid-large" and run.policy_version == load_policy().version
     assert len(run.companies) == len(payload["scores"]) == 14
     for rec in payload["scores"]:
         res = run.get(rec["cik"])

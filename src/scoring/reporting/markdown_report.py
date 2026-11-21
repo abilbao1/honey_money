@@ -205,7 +205,7 @@ class MarkdownReportRenderer:
                         obs_val_fmt = f"{obs_val:.4f}"
                     elif isinstance(obs_val, dict):
                         primary_keys = [
-                            "median_roic",
+                            "recency_weighted_roic",
                             "interest_coverage",
                             "incremental_cash_conversion",
                             "diluted_share_cagr",

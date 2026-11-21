@@ -502,42 +502,22 @@ def test_six_balance_periods_produce_five_average_roic_periods():
 
 def test_roic_curve_uses_persistent_multi_year_metric():
     from src.screening.fast_metrics import calculate_roic_scoring_curves
-    persistent_series = [0.25, 0.28, 0.26, 0.27, 0.29]
-    res_persistent = calculate_roic_scoring_curves(
-        median_roic=0.27,
-        latest_roic=0.29,
-        roic_series=persistent_series,
-        wacc=0.085,
-    )
-    curve_c_persistent = res_persistent["curve_c"]
-    assert curve_c_persistent["persistence_score"] == 10.0
-    assert curve_c_persistent["volatility_penalty"] <= 0.20
-    assert curve_c_persistent["score"] >= 7.0
+    persistent = calculate_roic_scoring_curves(roic_level=0.27, roic_series=[0.25, 0.28, 0.26, 0.27, 0.29], wacc=0.085)
+    assert persistent["persistence_score"] == 10.0
+    assert persistent["score"] >= 7.0
 
-    inconsistent_series = [0.04, 0.25, 0.05, 0.20, 0.03]
-    res_inconsistent = calculate_roic_scoring_curves(
-        median_roic=0.05,
-        latest_roic=0.03,
-        roic_series=inconsistent_series,
-        wacc=0.085,
-    )
-    curve_c_inconsistent = res_inconsistent["curve_c"]
-    assert curve_c_inconsistent["persistence_score"] <= 5.0
-    assert curve_c_inconsistent["volatility_penalty"] >= 1.50
-    assert curve_c_inconsistent["score"] < curve_c_persistent["score"]
+    # Only the second and fourth years beat WACC: weights 0.12 + 0.25.
+    inconsistent = calculate_roic_scoring_curves(roic_level=0.05, roic_series=[0.04, 0.25, 0.05, 0.20, 0.03], wacc=0.085)
+    assert inconsistent["persistence_score"] == pytest.approx(10 * (0.12 + 0.25), abs=0.01)
+    assert inconsistent["score"] < persistent["score"]
 
 
-def test_roic_curve_remains_shadow_mode():
+def test_roic_curve_score_is_on_a_0_10_scale():
     p1 = MockPeriod(2023, revenue=1000, total_assets=2000, current_liabilities=500, operating_income=200)
     p2 = MockPeriod(2024, revenue=1000, total_assets=2000, current_liabilities=500, operating_income=200)
     pack = calculate_fast_metrics("TEST", "0001", "Test", MockSeries([p1, p2]))
-
-    for curve_metric_id in ["operating_roic_curve_a_score", "operating_roic_curve_b_score", "operating_roic_curve_c_score"]:
-        item = pack.metrics[curve_metric_id]
-        assert item.value is not None
-        assert 0.0 <= item.value <= 10.0
-        assert "ROIC_FAST_SCORING = SHADOW_MODE" in item.limitations
-        assert "ROIC_SCORING_CURVE = NOT_AUTHORIZED_FOR_LIVE_SCORING" in item.limitations
+    item = pack.metrics["operating_roic_curve_c_score"]
+    assert item.value is not None and 0.0 <= item.value <= 10.0
 
 
 def test_contract_backed_cash_reserve_mitigates_double_deduction():
@@ -608,26 +588,26 @@ def test_curve_c_discriminates_profiles_without_saturation():
     from src.screening.fast_metrics import calculate_roic_scoring_curves
     # MSFT: ~37% ROIC, no losses, low CV
     msft_res = calculate_roic_scoring_curves(
-        median_roic=0.3698, wacc=0.085,
+        roic_level=0.3698, wacc=0.085,
         roic_series=[0.34, 0.36, 0.37, 0.38, 0.37],
         operating_incomes=[50e9, 60e9, 70e9, 80e9, 90e9]
     )
     # MCFT: ~39% ROIC, 1 loss year, high CV
     mcft_res = calculate_roic_scoring_curves(
-        median_roic=0.3904, wacc=0.105,
+        roic_level=0.3904, wacc=0.105,
         roic_series=[0.18, 0.35, 0.43, 0.39],
         operating_incomes=[-10e6, 30e6, 70e6, 80e6, 40e6]
     )
     # FICO: ~49% ROIC, no losses
     fico_res = calculate_roic_scoring_curves(
-        median_roic=0.4891, wacc=0.085,
+        roic_level=0.4891, wacc=0.085,
         roic_series=[0.42, 0.45, 0.49, 0.52, 0.55],
         operating_incomes=[400e6, 500e6, 600e6, 700e6, 800e6]
     )
 
-    msft_c = msft_res["curve_c"]["score"]
-    mcft_c = mcft_res["curve_c"]["score"]
-    fico_c = fico_res["curve_c"]["score"]
+    msft_c = msft_res["score"]
+    mcft_c = mcft_res["score"]
+    fico_c = fico_res["score"]
 
     # None of them should saturate at 10.0
     assert msft_c < 10.0
@@ -714,42 +694,32 @@ def test_mcft_fy2020_blocks_if_only_one_prior_tax_year():
     assert roic is None
 
 
-def test_roic_persistence_denominator_includes_operating_loss_year():
+def test_roic_persistence_weighs_a_recent_loss_year():
     from src.screening.fast_metrics import calculate_roic_scoring_curves
-    # 4 positive years above WACC, 1 negative year below WACC
-    # requested_operating_periods = 5
+    # The latest year (weight 0.35) is below WACC: persistence = 10 * (1 - 0.35).
     res = calculate_roic_scoring_curves(
-        median_roic=0.35,
-        latest_roic=0.40,
+        roic_level=0.30,
         roic_series=[0.30, 0.35, 0.40, 0.45, -0.10],
         wacc=0.085,
         operating_incomes=[100.0, 120.0, 150.0, 180.0, -20.0],
-        requested_operating_periods=5,
     )
-    # Value creation years = 4 (only 4 > WACC)
-    # Persistence = (4 / 5) * 10 = 8.0 (NOT 10.0!)
-    assert res["curve_c"]["persistence_score"] == 8.0
-    assert res["curve_c"]["operating_loss_years"] == 1
+    assert res["persistence_score"] == 6.5
+    assert res["operating_loss_years"] == 1
+    assert res["loss_year_penalty"] == pytest.approx(0.35 * 3.0, abs=0.01)
 
 
 def test_tax_blocked_loss_year_does_not_improve_persistence():
     from src.screening.fast_metrics import calculate_roic_scoring_curves
-    # 4 valid ROIC years, 1 year blocked/null due to operating loss & missing tax history
+    # The latest year's ROIC could not be computed (loss, no tax history): it counts as not creating value.
     res = calculate_roic_scoring_curves(
-        median_roic=0.35,
-        latest_roic=0.40,
-        roic_series=[0.30, 0.35, 0.40, 0.45],  # 4 valid ROIC years
+        roic_level=0.38,
+        roic_series=[0.30, 0.35, 0.40, 0.45, None],
         wacc=0.085,
-        operating_incomes=[100.0, 120.0, 150.0, 180.0, -20.0],  # 5th year was loss
-        blocked_years=[2020],
-        requested_operating_periods=5,  # 5 periods requested
+        operating_incomes=[100.0, 120.0, 150.0, 180.0, -20.0],
+        blocked_years=[2024],
     )
-    # Persistence denominator is 5, NOT 4!
-    # value_creation_years = 4 (all 4 valid are > WACC)
-    # score = 4 / 5 * 10.0 = 8.0 (NOT 4/4 * 10.0 = 10.0!)
-    assert res["curve_c"]["persistence_score"] == 8.0
-    assert res["curve_c"]["operating_loss_years"] == 1
-    assert res["curve_c"]["roic_periods_tax_blocked"] == 1
+    assert res["persistence_score"] == 6.5
+    assert res["roic_periods_calculable"] == 4
 
 
 def test_customer_funded_profile_independent_of_positive_denominator():
