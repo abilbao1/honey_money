@@ -294,7 +294,9 @@ def _clean_opt_str(val: Any) -> Optional[str]:
     return s if s and s.lower() not in ("nan", "none") else None
 
 
-def classify_scored(score_eval, score_primary: float, policy, deep_selection: Dict[str, Any]) -> Dict[str, Any]:
+def classify_scored(
+    score_eval, score_primary: float, policy, deep_selection: Dict[str, Any], foreign_issuer: bool = False
+) -> Dict[str, Any]:
     """Coverage tier (policy) and DEEP selection (strategy) of a scored company."""
     from src.scoring.contracts.fast_scoring import ComponentStatusEnum
 
@@ -334,6 +336,8 @@ def classify_scored(score_eval, score_primary: float, policy, deep_selection: Di
 
     min_score, tiers = deep_selection["min_score"], deep_selection["coverage_tiers"]
     reasons = []
+    if foreign_issuer and deep_selection["exclude_foreign_issuers"]:
+        reasons.append("FOREIGN_ISSUER: emisor extranjero (20-F/40-F), fuera de alcance")
     if score_primary < min_score:
         reasons.append(f"score {score_primary:.2f} < {min_score:g}")
     if coverage_tier not in tiers:
@@ -552,7 +556,9 @@ def score(
                 "score_primary": float(score_primary),
                 "score_sensitivity": float(score_sensitivity) if score_sensitivity is not None else None,
                 **{f"D{i + 1}": (float(s) if s is not None else None) for i, s in enumerate(d_scores)},
-                **classify_scored(score_eval, score_primary, policy, deep_selection),
+                **classify_scored(
+                    score_eval, score_primary, policy, deep_selection, bool(cand_meta.get("foreign_issuer"))
+                ),
                 "result_status": "SCORED",
                 "population_bucket": "SCORED",
                 "blocking_reason": None,

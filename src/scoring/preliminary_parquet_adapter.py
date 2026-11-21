@@ -555,6 +555,11 @@ class PreliminaryParquetToFastInputAdapter:
 
         # Sector (SIC) of the company
         sub_details = self.provider.get_submission_details(cik) if hasattr(self, "provider") and self.provider else {}
+        # Files 20-F / 40-F with the SEC (foreign private issuer), whatever its accounting standard.
+        from src.fetch.sec_documents import load_documentary_snapshot
+
+        doc_entity = ((load_documentary_snapshot(self.data_cutoff[:10]) or {}).get("entities") or {}).get(cik) or {}
+        meta["foreign_issuer"] = doc_entity.get("issuer_reporting_profile") == "FOREIGN_PRIVATE_ISSUER"
         explicit_fpi_cand = (
             str(c_dict.get("reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
             or str(c_dict.get("issuer_reporting_profile", "")).upper() == "FOREIGN_PRIVATE_ISSUER"
