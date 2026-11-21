@@ -1,17 +1,21 @@
 # Auditoría de cierre — Fase 0.6 (recalibración del Company Score)
 
-Fecha: 2026-11-21 · Rama: `main` · commits locales, sin push.
+Fecha: 2026-11-21 · Rama: `main` · auditoría aprobada con tres ajustes (abajo), aplicados antes del push.
 
 ## Resultado
 
 El Company Score aplica ya la metodología que aprobaste como versión inicial. Toda está en la configuración y se puede ajustar:
 
-- **Política `fast_scoring` 3.0.0.** Ponderación por antigüedad (Opción C), curvas continuas de apalancamiento y remuneración en acciones, dimensión de crecimiento V2 y pesos de gobierno sin el hueco de la concentración de clientes.
-- **Estrategia mid/large 1.4.0.** Los emisores extranjeros quedan fuera de DEEP con motivo explícito.
-- **Configuración y motor coinciden.** El motor calcula exactamente lo que dice la configuración: todo componente con peso se calcula, y no queda nada descrito sin aplicar (lo comprueba un test).
+- **Política `fast_scoring` 3.1.0.** Ponderación por antigüedad (Opción C), curvas continuas de apalancamiento y remuneración en acciones, dimensión de crecimiento V2 y pesos de gobierno sin el hueco de la concentración de clientes. La 3.1.0 añade la regla de caja neta para empresas sin deuda declarada.
+- **Estrategia mid/large 1.5.0.** Los emisores extranjeros quedan fuera de DEEP con motivo explícito, y el umbral de DEEP es 85.
+- **Configuración y motor coinciden.** El motor calcula exactamente lo que dice la configuración: todo componente con peso se calcula, y no queda nada descrito sin aplicar (lo comprueba un test). Ningún componente queda ya como «provisional».
 - **Pendientes de la 0.5 hechos:** emisores extranjeros, PER de small, bolsa de Texas y borrado de ficheros antiguos.
 
-**Lo que preguntaste:** con la versión nueva, a 2026-10-08 hay **24 empresas con score ≥ 80**, y las 24 pasan a DEEP (antes eran 5). Hoy (online, 2026-11-21) son ****25**: AAPL, ADBE, ADSK, ANET, APH, AVGO, AWI, CBOE, DECK, DOCS, DXCM, FTNT, LRCX, MELI, MNST, MSFT, NVDA, PCTY, PLTR, POWL, QLYS, RMBS, SEIC, UI y VEEV; todas pasan a DEEP**. La subida viene sobre todo de dos cosas. Los 6 puntos de la concentración de clientes antes no los podía ganar nadie (+5,7 de media). Y el apalancamiento ya se mide en 66 de 74 empresas; antes, en 42, y las demás perdían 6 puntos. El umbral de 80 sigue en `config/strategies/mid_large.json` (`deep_selection.min_score`).
+**Lo que preguntaste:** con la versión 3.0.0, a 2026-10-08 había **24 empresas con score ≥ 80**, y las 24 pasaban a DEEP (antes eran 5). Hoy (online, 2026-11-21) eran 25. La subida venía sobre todo de dos cosas. Los 6 puntos de la concentración de clientes antes no los podía ganar nadie (+5,7 de media). Y el apalancamiento se medía ya en 66 de 74 empresas; antes, en 42, y las demás perdían 6 puntos.
+
+**Tras los tres ajustes de la revisión** (umbral 85, caja neta sin deuda declarada, ROIC validado):
+- **A 2026-10-08 pasan a DEEP 14 empresas:** ADBE, ANET, DECK, DOCS, FTNT, MELI, MNST, MSFT, NVDA, PCTY, QLYS, RMBS, RMD y VEEV. 26 tienen score ≥ 80.
+- **Hoy pasan 12**, las mismas salvo MELI (84,4) y RMD (hoy no es candidata). 27 tienen score ≥ 80.
 
 ## Criterios de éxito
 
@@ -22,7 +26,7 @@ El Company Score aplica ya la metodología que aprobaste como versión inicial. 
 | La configuración es la única fuente de pesos, curvas y ventanas | **Sí.** Pesos por año y por transición, plazos del CAGR, descuento de las caídas, curvas, subpesos y reglas de la conversión incremental viven en `config/policies/fast_scoring.json`. El único 0 que había escrito en el motor (deuda neta sin beneficio operativo) se sustituyó por el peor punto de la curva. |
 | Ejecución completa online y offline a 2026-10-08 con diferencias explicadas; incremental = completa | **Offline: sí**, con el `companyfacts.zip` archivado. Las diferencias son las buscadas (abajo). Repetida con caché, la salida es idéntica, y `test_incremental` sigue en verde. **Online (hoy): sí: `federales run --strategy mid-large` descargó el universo con TXSE, el `companyfacts.zip` nuevo de la SEC, los precios y los documentos, y puntuó 81 de 86 candidatas (5 fuera de alcance), sin errores; small también terminó sin errores.** |
 | Los tiempos no empeoran | **Sí.** Ver «Tiempos». |
-| Tests en verde | ****Sí.** 246 pasan con los datos locales. Sin la marca `local_data` (como en un clon limpio), pasan 204.** |
+| Tests en verde | **Sí.** 248 pasan con los datos locales. Sin la marca `local_data` (como en un clon limpio), pasan 206. |
 
 ## Pendientes de la Fase 0.5
 
@@ -137,9 +141,39 @@ Para medirla se puntúan las 74 empresas de 2026-10-08 con el motor real en **13
 - A cambio, el año nuevo pesa un 35 % (antes los márgenes eran solo el último año, pero el CAGR, la dilución y la estabilidad repartían por igual). Por eso **el cambio medio cada vez que llega un 10-K sube algo, de 4,2 a 4,9 puntos.** No es que el score sea más ruidoso: reacciona más a lo nuevo y menos a lo viejo, que era el objetivo.
 - Las entradas y salidas de DEEP dependen sobre todo de cuántas empresas haya cerca del umbral. Con el mismo número de seleccionadas, la versión final cambia igual o menos con las 5 o 10 primeras, y algo más con las 24.
 
-## Decisiones que tomé dentro del encargo (para que las valides)
+## Ajustes tras la revisión de la auditoría
 
-Aprobaste aplicar todo como versión inicial. Donde el diseño antiguo era ambiguo o contradictorio, elegí lo siguiente; todo está en la configuración:
+Pediste tres ajustes antes del push. Se aplicaron uno detrás de otro, cada uno con su commit, y se midieron a dos fechas:
+- **a 2026-10-08**, con el `companyfacts.zip` archivado;
+- **hoy, 2026-11-21**, con los mismos datos de la ejecución online de hoy, puntuados de nuevo con `federales score`.
+
+La ejecución completa offline a 2026-10-08 con el código final da exactamente lo mismo que la nueva puntuación.
+
+| Ajuste | Fecha | Cambia el score | Cambia la cobertura | DEEP |
+|---|---|---|---|---|
+| 1. Umbral de DEEP a 85 (estrategia 1.5.0) | 10-08 | ninguna | ninguna | 24 → 13. Salen ADSK, APH, AVGO, AWI, DOCS, DXCM, FSLR, LRCX, PLTR, PTC y UI |
+| | hoy | ninguna | ninguna | 25 → 11. Salen AAPL, ADSK, APH, AVGO, AWI, CBOE, DOCS, DXCM, LRCX, MELI, PLTR, POWL, SEIC y UI |
+| 2. Sin deuda declarada y con caja = caja neta (política 3.1.0) | 10-08 | DOCS 82,1 → 88,1; ISRG 77,8 → 83,8; GRMN 76,3 → 82,3; MPWR 72,6 → 78,6; AGX 69,2 → 75,2; CGNX 55,1 → 61,1 | las mismas 6, +0,06; CGNX pasa de LIMITED a HIGH | entra DOCS (13 → 14) |
+| | hoy | las mismas, salvo MPWR (hoy no es candidata) | las mismas 5, +0,06; CGNX pasa de LIMITED a HIGH | entra DOCS (11 → 12) |
+| 3. ROIC sin estado «provisional» | 10-08 | ninguna | las 70 empresas con ROIC, +0,075; pasan de LIMITED a HIGH NFLX, AMGN, BDX, ROL, FICO, EXEL, CORT y GMED | sin cambios (14) |
+| | hoy | ninguna | las 78 con ROIC, +0,075; las mismas 8 pasan a HIGH | sin cambios (12) |
+
+**Detalle de cada ajuste:**
+- **Umbral.** Solo cambia `deep_selection.min_score` en `config/strategies/mid_large.json`. MELI entra a 2026-10-08 (85,2) y no hoy (84,4). RMD no es candidata hoy.
+- **Caja neta.**
+  - **Cuándo se aplica:** la empresa no declara deuda financiera (total, a largo o a corto plazo) ni gasto por intereses en ningún año de su serie, y tiene caja en el último balance.
+  - **Cómo puntúa:** su deuda neta es la caja con signo negativo, y la curva de deuda neta la puntúa con 100 en los seis casos.
+  - **Dónde está la regla:** `never_reported_debt_is_net_cash`, en la regla de apalancamiento de la política.
+  - **FCFS, AROC y, hoy, KLAC** siguen igual. Declaran deuda, pero no tienen beneficio operativo en la serie.
+  - **Test de caso conocido:** `tests/scoring/test_leverage_net_cash.py` toma Microsoft sin deuda y obtiene caja neta. La misma empresa con deuda en un solo año antiguo no obtiene caja neta.
+  - **Detalle que añadí:** también exijo que no haya gasto por intereses, porque un gasto por intereses indica deuda aunque no esté etiquetada. No cambia ninguna de las seis.
+- **ROIC.** El componente pasa a validado y su cobertura cuenta como la del resto. El score no se mueve, porque el ROIC ya puntuaba; solo sube la cobertura validada. Tras el ajuste, a 2026-10-08 quedan 71 empresas en HIGH, 1 en LIMITED y 2 en INSUFFICIENT; hoy, 78, 1 y 2. Ninguna empresa con score ≥ 85 se queda fuera de DEEP por cobertura. También se ha borrado el aviso «algunas entradas dependen de supuestos provisionales», que ya no es cierto.
+
+**Limpieza:** se ha vaciado `data/runs/`: 67 ejecuciones antiguas, 227 MB, y el `INDEX.md` de la gobernanza vieja. Ningún test las usaba; las referencias de los tests están en `tests/fixtures/`. La carpeta queda vacía, porque es donde `federales run` deja sus resultados.
+
+## Decisiones que tomé dentro del encargo (validadas)
+
+Aprobaste aplicar todo como versión inicial y, en la revisión, aceptaste las nueve decisiones siguientes. Todas están en la configuración:
 
 1. **CAGR:** de las dos fórmulas del diseño, la mezcla de CAGR a 3, 4 y 5 años (50/30/20 %). Encaja con los 6 años de la ventana y es la que usaba el laboratorio de V2.
 2. **Estabilidad:** variabilidad del **margen** operativo, no del beneficio. El diseño hablaba de dispersión ponderada sin decir de qué; la del beneficio castigaba a las empresas que crecen.
@@ -171,16 +205,16 @@ Equipo de 16 núcleos, mid/large offline a 2026-10-08 con `--facts-zip` archivad
 ## Pendiente o sin verificar
 
 - **24 empresas no tienen gasto por intereses en su serie anual** (por ejemplo MELI y NOW): su apalancamiento se mide solo por la deuda neta.
-- **8 empresas pierden el componente entero (6 puntos).** Seis no declaran deuda (ISRG, MPWR, GRMN, CGNX, AGX, DOCS) y dos no tienen beneficio operativo en la serie (FCFS, AROC; tampoco tienen margen operativo).
-- Es un problema de extracción de datos, fuera de esta fase.
-- **El ROIC sigue como «provisional»** y no cuenta en la cobertura validada. Es herencia de la gobernanza antigua; no lo he tocado porque no estaba en el inventario.
+- **2 empresas a 2026-10-08 (FCFS, AROC) y 3 hoy (FCFS, KLAC) pierden el componente de apalancamiento (6 puntos):** declaran deuda pero no tienen beneficio operativo en la serie. Es un problema de extracción de datos, fuera de esta fase.
+- **El panel de estabilidad y la prueba del año malo** se midieron con la versión 3.0.0. Los dos ajustes que tocan el motor no cambian nada en el panel. La caja neta solo mueve un escalón fijo en seis empresas. El ROIC validado no cambia el score.
 - **El panel de estabilidad** usa las candidatas de hoy y su capitalización de 2026-10-08 para todas las fechas (ver los límites del panel).
 - **Código muerto:** el adaptador de scoring aún tiene una rama para emisores extranjeros que nunca se activa (esperaba un dato del sector que no llega). No cambia nada; lo anoto para una limpieza.
 
 ## Fuera de alcance (para el roadmap)
 
 - Extracción de gastos por intereses y deuda en la serie anual (ver arriba).
-- `data/runs/` conserva unas 60 ejecuciones antiguas y un `INDEX.md` de la gobernanza vieja.
+- Los campos de cobertura «provisional» del resultado (`provisional_coverage` y similares) valen siempre 0; podrían quitarse del contrato en una limpieza.
+- El estado de las dimensiones sigue siendo «PROVISIONAL» para todas, una etiqueta de la gobernanza antigua sin efecto en el cálculo.
 - El coste de capital de referencia del ROIC (8,5 %) se decide con DEEP.
 - Algunas plantillas de informes llevan escritos los umbrales de cobertura (por ejemplo «70 % - 85 %»): son solo etiquetas, que podrían leerse de la configuración.
 - Textos de salida con etiquetas antiguas («SHADOW», «NOT_AUTHORIZED»…), hallazgo 33 del backlog.
@@ -188,24 +222,26 @@ Equipo de 16 núcleos, mid/large offline a 2026-10-08 con `--facts-zip` archivad
 ## Propuestas para la sesión central
 
 - **`PROJECT_MEMORY.md`, estado actual:**
-  - política de scoring 3.0.0 (Opción C, curvas, crecimiento V2, pesos sin concentración);
-  - selección para DEEP de hoy: 25 empresas con score ≥ 80 y cobertura HIGH;
+  - política de scoring 3.1.0 (Opción C, curvas, crecimiento V2, pesos sin concentración, caja neta sin deuda declarada, ROIC validado);
+  - selección para DEEP de hoy: 12 empresas con score ≥ 85 y cobertura HIGH (estrategia mid/large 1.5.0);
   - los emisores extranjeros quedan fuera explícitamente;
-  - el universo incluye TXSE.
+  - el universo incluye TXSE;
+  - en la tabla de decisiones, que el umbral de DEEP sube de 80 a 85 (2026-11-21).
 - **`ROADMAP.md`:**
   - marcar la Fase 0.6 como cerrada;
-  - añadir al backlog la extracción de intereses y deuda en la serie anual, la limpieza de `data/runs/` y el estado «provisional» del ROIC.
-- **Antes de DEEP:** con 24–25 empresas por encima de 80, conviene decidir si el umbral sigue en 80 o se sube (hoy, 11 empresas quedan por encima de 85). DEEP gasta llamadas al LLM por empresa.
+  - añadir al backlog la extracción de intereses y deuda en la serie anual, y del beneficio operativo de FCFS, AROC y KLAC.
 
 ## Git
 
-Commits locales en `main`, uno por pieza:
+Commits en `main`, uno por pieza:
 - los tres pendientes de la 0.5;
 - la Opción C;
 - las curvas;
 - el crecimiento V2;
 - los pesos;
 - los tests;
-- este cierre.
+- el cierre;
+- los tres ajustes de la revisión: umbral 85, caja neta y ROIC validado;
+- esta actualización.
 
-Sin push, a la espera de que apruebes esta auditoría.
+Auditoría aprobada; push a `origin/main` hecho al cerrar.
