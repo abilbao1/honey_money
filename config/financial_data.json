@@ -1,5 +1,5 @@
 {
-  "version": "1",
+  "version": "2",
   "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up).",
   "parameters": {
     "staleness_tolerance_days": 100,
@@ -43,7 +43,19 @@
     "split_ratio_tags": [
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio1",
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio"
-    ]
+    ],
+    "reported_tax_rate_band": [0.10, 0.40],
+    "plausibility": {
+      "description": "Values that are left out with a reason (status IMPLAUSIBLE). scale: two total tags of one report that differ by a scale factor (x1000, x1000000) -> the one consistent with the company's other periods wins; a value of a scale concept whose rate differs from the two adjacent periods by a factor inside scale_band (those two consistent within scale_neighbour_max) -> left out. spike: a value of a scale concept that jumps by spike_factor or more against both adjacent periods in the same direction -> left out. Scale concepts are sizes that do not cross zero (revenue, assets, shares...). nonnegative: concepts that can never be negative; a negative value is left out when it is material (at least negative_materiality_to_assets of the latest total assets).",
+      "scale_factors": [1000, 1000000],
+      "scale_tolerance": 0.02,
+      "scale_band": [400, 2500],
+      "scale_neighbour_max": 3,
+      "spike_factor": 300,
+      "negative_materiality_to_assets": 0.001,
+      "nonnegative": ["revenue", "cost_of_revenue", "total_assets", "total_current_assets", "total_current_liabilities", "cash_and_equivalents", "short_term_investments", "capex", "depreciation_and_amortization", "research_and_development", "share_repurchases", "dividends_paid", "interest_expense", "interest_paid", "goodwill", "inventory", "accounts_receivable", "shares_diluted_weighted_avg", "shares_basic_weighted_avg", "shares_outstanding_point_in_time"],
+      "scale_concepts": ["revenue", "cost_of_revenue", "total_assets", "total_current_assets", "total_current_liabilities", "shares_diluted_weighted_avg", "shares_basic_weighted_avg", "shares_outstanding_point_in_time"]
+    }
   },
   "concepts": {
     "revenue": {"kind": "flow", "largest_total": true, "fallback_tags": ["RevenueFromContractWithCustomerIncludingAssessedTax"], "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax", "Revenues", "SalesRevenueGoodsNet", "SalesRevenueServicesNet", "RevenueMineralSales", "OilAndGasRevenue"], "ifrs-full": ["Revenue", "RevenueFromContractsWithCustomers"]},

@@ -13,8 +13,11 @@ Result (CompanyFacts):
              year-to-date facts (12 to 17 week quarters, so 52-53 week years fit);
 - instants:  {concept: {date: Fact}} balance sheet values of every report;
 - latest_period_end: end of the latest period the company has reported. A value only counts
-  as current if its date is within one quarter of it (see `is_current`).
+  as current if its date is within one quarter of it (see `is_current`);
+- rejected:  {concept: [values left out as implausible, with the reason]} (see `plausibility` in
+             the configuration): scale errors (x1000), spikes and impossible signs.
 """
+import math
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import lru_cache
@@ -67,6 +70,7 @@ class CompanyFacts:
     equivalent_tags: Dict[str, set] = field(default_factory=dict)  # tag pairs reported with the same value
     instants: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
     split_events: List[Dict[str, Any]] = field(default_factory=list)
+    rejected: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
 
     @property
     def has_data(self) -> bool:
@@ -174,18 +178,158 @@ def _to_fact(f: Dict[str, Any], how: str = "reported") -> Fact:
     )
 
 
-def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], taxonomy: str) -> Dict[Tuple, Fact]:
-    """One fact per period: first total tag by precedence; else the parts added together."""
+def _scale_related(a: float, b: float) -> bool:
+    """True if two values differ by one of the scale factors (x1000, x1000000) of the configuration."""
+    cfg = param("plausibility")
+    lo, hi = sorted((abs(a), abs(b)))
+    if lo == 0:
+        return False
+    return any(abs(hi / lo / f - 1.0) <= cfg["scale_tolerance"] for f in cfg["scale_factors"])
+
+
+def _rate(f: Fact) -> float:
+    """Size of a value comparable across periods of different length (flows per day)."""
+    return abs(f.val) / f.days if f.start and f.days > 0 else abs(f.val)
+
+
+def _resolve_scale_conflicts(out: Dict[Tuple, Fact], conflicts: Dict[Tuple, List[Dict[str, Any]]],
+                             rejected: List[Dict[str, Any]], reference: Optional[List[float]] = None) -> None:
+    """Two total tags of one report differ by x1000: the one closest to the company's other periods wins
+    (the periods without a conflict; else `reference`, the rates of the concept in every report)."""
+    ref = sorted(_rate(f) for k, f in out.items() if k not in conflicts and f.val) or sorted(reference or [])
+    for key, cands in conflicts.items():
+        if not ref:
+            out.pop(key, None)
+            rejected.append({"start": key[0], "end": key[1], "val": cands[0]["val"],
+                             "tag": "/".join(c["source_tag"] for c in cands),
+                             "reason": "scale conflict between tags of one report, no other period to compare"})
+            continue
+        median = ref[len(ref) // 2]
+        facts = [_to_fact(c) for c in cands]
+        best = min(facts, key=lambda f: abs(math.log(max(_rate(f), 1e-12) / median)))
+        for f in facts:
+            if f is not best and _scale_related(f.val, best.val):
+                rejected.append({"start": f.start, "end": f.end, "val": f.val, "tag": f.tag,
+                                 "reason": f"scale error: {f.tag} is x{abs(f.val / best.val):,.0f} of {best.tag} in the same report"})
+        out[key] = best
+
+
+def _series_groups(sel: Dict[Tuple, Fact]) -> List[List[Tuple[Tuple, Fact]]]:
+    """The values of one concept as series of comparable periods (instants; flows by length), oldest first."""
+    groups: Dict[int, List[Tuple[Tuple, Fact]]] = {}
+    for k, f in sel.items():
+        groups.setdefault(round(f.days / 91) if f.start else -1, []).append((k, f))
+    return [sorted(g, key=lambda kf: kf[1].end) for g in groups.values()]
+
+
+def _implausible(name: str, sel: Dict[Tuple, Fact], assets: float = 0.0) -> Dict[Tuple, str]:
+    """{period: reason} of the values of one concept that are left out (sign, spike, scale)."""
+    cfg = param("plausibility")
+    bad: Dict[Tuple, str] = {}
+    if name in cfg["nonnegative"]:
+        floor = cfg["negative_materiality_to_assets"] * abs(assets)
+        for k, f in sel.items():
+            if f.val < 0 and abs(f.val) >= floor:
+                bad[k] = f"negative value ({f.val:,.0f}) of a concept that cannot be negative"
+    if name not in cfg["scale_concepts"]:
+        return bad
+    spike = cfg["spike_factor"]
+    lo, hi = cfg["scale_band"]
+    near = cfg["scale_neighbour_max"]
+    for series in _series_groups({k: f for k, f in sel.items() if k not in bad}):
+        rates = [_rate(f) for _, f in series]
+        for i, (k, f) in enumerate(series):
+            r = rates[i]
+            if r == 0:
+                continue
+            if 0 < i < len(series) - 1 and rates[i - 1] > 0 and rates[i + 1] > 0:
+                up = r / rates[i - 1] >= spike and r / rates[i + 1] >= spike
+                down = rates[i - 1] / r >= spike and rates[i + 1] / r >= spike
+                if up or down:
+                    bad[k] = (f"spike: x{r / rates[i - 1]:,.4g} against the period before and "
+                              f"x{r / rates[i + 1]:,.4g} against the one after")
+                    continue
+            for side in ((i - 1, i - 2), (i + 1, i + 2)):
+                if not all(0 <= j < len(series) for j in side):
+                    continue
+                n1, n2 = rates[side[0]], rates[side[1]]
+                if n1 <= 0 or n2 <= 0 or max(n1, n2) / min(n1, n2) > near:
+                    continue
+                if all(lo <= r / n <= hi for n in (n1, n2)) or all(lo <= n / r <= hi for n in (n1, n2)):
+                    bad[k] = f"scale error: x{r / n1:,.4g} against the two adjacent periods"
+                    break
+    return bad
+
+
+def _share_scale(name: str, sel: Dict[Tuple, Fact], implied: Dict[Tuple, float],
+                 rejected: Dict[str, List[Dict[str, Any]]]) -> None:
+    """Weighted average shares reported in thousands (or x1000) in some reports: corrected when net income /
+    diluted EPS of the same period gives the same number x1000 (the error is then certain)."""
+    for k, f in sel.items():
+        ref = implied.get(k)
+        if not ref or not f.val:
+            continue
+        for factor in param("plausibility")["scale_factors"]:
+            for scale in (factor, 1.0 / factor):
+                if 0.8 <= f.val * scale / ref <= 1.25:
+                    rejected.setdefault(name, []).append({
+                        "start": f.start, "end": f.end, "val": f.val, "tag": f.tag, "action": "corrected",
+                        "reason": f"shares x{1 / scale:,.4g} of net income / diluted EPS: corrected"})
+                    f.val *= scale
+                    if f.raw is not None:
+                        f.raw *= scale
+                    break
+            else:
+                continue
+            break
+
+
+def _implied_shares(raw_by_concept, standard: str, cfg) -> Dict[Tuple, float]:
+    """{period: net income / diluted EPS} where both are reported and EPS is not tiny."""
+    sel = {}
+    for name in ("net_income", "eps_diluted"):
+        by_tag = raw_by_concept.get(name)
+        sel[name] = _select(cfg.concepts[name], {t: _latest_version(v) for t, v in by_tag.items()}, standard) if by_tag else {}
+    out = {}
+    for k, eps in sel["eps_diluted"].items():
+        ni = sel["net_income"].get(k)
+        if ni is not None and abs(eps.val) >= 0.05 and ni.val:
+            out[k] = abs(ni.val / eps.val)
+    return out
+
+
+def _reject(name: str, sel: Dict[Tuple, Fact], rejected: Dict[str, List[Dict[str, Any]]],
+            assets: float = 0.0) -> Dict[Tuple, Fact]:
+    bad = _implausible(name, sel, assets)
+    seen = {(r["start"], r["end"]) for r in rejected.get(name, []) if r.get("action") != "corrected"}
+    for k, reason in bad.items():
+        f = sel[k]
+        if (f.start, f.end) not in seen:
+            rejected.setdefault(name, []).append({"start": f.start, "end": f.end, "val": f.val, "tag": f.tag,
+                                                  "reason": reason})
+            seen.add((f.start, f.end))
+    return {k: f for k, f in sel.items() if k not in bad}
+
+
+def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], taxonomy: str,
+            rejected: Optional[List[Dict[str, Any]]] = None, reference: Optional[List[float]] = None) -> Dict[Tuple, Fact]:
+    """One fact per period: first total tag by precedence; else the parts added together.
+    Two total tags of one report that differ by a scale factor are resolved against the other periods."""
     totals = [t for t in concept.tags.get(taxonomy, ()) if t in by_tag]
     if concept.kind == "shares_instant" and "dei" in concept.tags:
         totals = [t for t in concept.tags["dei"] if t in by_tag] + totals
     parts = [t for t in concept.parts.get(taxonomy, ()) if t in by_tag]
     periods = {k for t in totals + parts for k in by_tag[t]}
     out: Dict[Tuple, Fact] = {}
+    conflicts: Dict[Tuple, List[Dict[str, Any]]] = {}
+    check_scale = concept.name in param("plausibility")["scale_concepts"]
     for key in periods:
         # the latest report that gives the period wins (restatements); within it, precedence
         latest = max(by_tag[t][key]["filed"] for t in totals + parts if key in by_tag[t])
         same_report = [by_tag[t][key] for t in totals if key in by_tag[t] and by_tag[t][key]["filed"] == latest]
+        if check_scale and len(same_report) > 1 and any(
+                _scale_related(a["val"], b["val"]) for i, a in enumerate(same_report) for b in same_report[i + 1:]):
+            conflicts[key] = same_report
         if concept.largest_total and same_report:
             main = [f for f in same_report if f["source_tag"] not in concept.fallback_tags] or same_report
             chosen = max(main, key=lambda f: abs(f["val"]))
@@ -205,6 +349,8 @@ def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], ta
             out[key] = fact
         elif len(present) == 1:
             out[key] = _to_fact(present[0], how="partial" if concept.single_part == "partial" else "reported")
+    if conflicts:
+        _resolve_scale_conflicts(out, conflicts, rejected if rejected is not None else [], reference)
     return out
 
 
@@ -229,7 +375,11 @@ def equivalent_tags(by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], tolerance: f
 
 
 def comparable(a: Fact, b: Fact, equivalent: set) -> bool:
-    return a.tag == b.tag or (a.tag, b.tag) in equivalent
+    """Same line: same tag, tags reported with the same value, or the total and the sum of all its parts."""
+    if a.tag == b.tag or (a.tag, b.tag) in equivalent:
+        return True
+    whole = ("reported", "derived", "parts")
+    return "parts" in (a.how, b.how) and a.how in whole and b.how in whole
 
 
 def discrete_quarters(periods: List[Fact], is_average: bool = False, equivalent: Optional[set] = None) -> List[Fact]:
@@ -269,11 +419,40 @@ def discrete_quarters(periods: List[Fact], is_average: bool = False, equivalent:
         val = ((ytd.val * ytd_days - p.val * p_days) / gap) if is_average else (ytd.val - p.val)
         quarters.append(Fact(val=val, end=ytd.end, start=p.end, tag=ytd.tag, form=ytd.form, filed=ytd.filed,
                              accn=ytd.accn, how="derived" if ytd.how == "reported" else ytd.how))
+    quarters += _fourth_quarters(flows, quarters, equivalent, is_average)
+    quarters.sort(key=lambda q: q.end, reverse=True)
     final: List[Fact] = []
     for q in quarters:  # one quarter per ~3 months (quarters are sorted latest first)
         if not final or days_between(q.end, final[-1].end) >= 45:
             final.append(q)
     return final
+
+
+def _fourth_quarters(flows, quarters: List[Fact], equivalent: set, is_average: bool) -> List[Fact]:
+    """Last quarter of a fiscal year without a nine-month period: the year minus its three quarters,
+    when they are the same line as the year and cover it without gaps."""
+    a_lo, a_hi = param("annual_period_days")
+    gap = param("ttm_max_gap_days")
+    have = {q.end for q in quarters}
+    out = []
+    for fy, _, fy_days in flows:
+        if not (a_lo <= fy_days <= a_hi) or fy.end in have:
+            continue
+        inside = sorted((q for q in quarters if q.start and fy.start <= q.start and q.end < fy.end
+                         and days_between(q.end, fy.end) >= 45 and comparable(fy, q, equivalent)), key=lambda q: q.end)
+        if len(inside) != 3 or abs(days_between(fy.start, inside[0].start)) > gap:
+            continue
+        if any(abs(days_between(a.end, b.start)) > gap for a, b in zip(inside, inside[1:])):
+            continue
+        last_days = days_between(inside[-1].end, fy.end)
+        if is_average:
+            val = (fy.val * fy_days - sum(q.val * q.days for q in inside)) / last_days if last_days > 0 else None
+        else:
+            val = fy.val - sum(q.val for q in inside)
+        if val is not None:
+            out.append(Fact(val=val, end=fy.end, start=inside[-1].end, tag=fy.tag, form=fy.form, filed=fy.filed,
+                            accn=fy.accn, how="derived" if fy.how == "reported" else fy.how))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -365,6 +544,9 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
     out = CompanyFacts(cik=cik, standard=standard, currency=currency, filer_category=filer,
                        latest_period_end=None, fiscal_years=[], split_events=split_events)
     a_lo, a_hi = param("annual_period_days")
+    assets_raw = [f for v in raw_by_concept.get("total_assets", {}).values() for f in v]
+    assets = max(assets_raw, key=lambda f: (f["end"], f["filed"]))["val"] if assets_raw else 0.0
+    implied = _implied_shares(raw_by_concept, standard, cfg)
     annual_flows: Dict[str, Dict[Tuple, Fact]] = {}
     annual_instants: Dict[str, Dict[str, Fact]] = {}
     for name, by_tag_raw in raw_by_concept.items():
@@ -372,8 +554,16 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
         latest_all = {t: _latest_version(v) for t, v in by_tag_raw.items()}
         latest_annual = {t: _latest_version([f for f in v if f["form"] in annual_forms]) for t, v in by_tag_raw.items()}
         latest_annual = {t: v for t, v in latest_annual.items() if v}
-        sel_all = _select(c, latest_all, standard)
-        sel_annual = _select(c, latest_annual, standard)
+        conflicts_rejected: List[Dict[str, Any]] = []
+        sel_all = _select(c, latest_all, standard, conflicts_rejected)
+        sel_annual = _select(c, latest_annual, standard, [], [_rate(f) for f in sel_all.values() if f.val])
+        if conflicts_rejected:
+            out.rejected.setdefault(name, []).extend(conflicts_rejected)
+        if c.kind == "shares_avg":
+            _share_scale(name, sel_all, implied, out.rejected)
+            _share_scale(name, sel_annual, implied, {})
+        sel_all = _reject(name, sel_all, out.rejected, assets)
+        sel_annual = _reject(name, sel_annual, out.rejected, assets)
         if c.is_flow:
             periods = [f for f in sel_all.values() if f.start]
             if periods and c.kind == "per_share":  # not additive: only reported quarters
@@ -381,7 +571,15 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
                 out.quarters[name] = sorted((f for f in periods if q_lo <= f.days <= q_hi), key=lambda f: f.end, reverse=True)
             elif periods:
                 eq = equivalent_tags(latest_all)
-                out.quarters[name] = discrete_quarters(periods, is_average=(c.kind == "shares_avg"), equivalent=eq)
+                qs = discrete_quarters(periods, is_average=(c.kind == "shares_avg"), equivalent=eq)
+                if name in param("plausibility")["nonnegative"]:
+                    floor = param("plausibility")["negative_materiality_to_assets"] * abs(assets)
+                    for q in (q for q in qs if q.val < 0 and abs(q.val) >= floor):
+                        out.rejected.setdefault(name, []).append({
+                            "start": q.start, "end": q.end, "val": q.val, "tag": q.tag,
+                            "reason": "negative quarter deduced from two year-to-date periods"})
+                    qs = [q for q in qs if q.val >= 0 or abs(q.val) < floor]
+                out.quarters[name] = qs
                 out.equivalent_tags[name] = eq
                 q_hi = param("quarter_period_days")[1]
                 out.periods[name] = sorted((f for f in periods if f.days > q_hi), key=lambda f: (f.end, f.days), reverse=True)

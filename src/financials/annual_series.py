@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from src.financials.catalog import Company
+from src.financials.config import param
 from src.financials.facts import days_between
 from src.financials.metrics import annual_value
 from src.scoring.contracts.historical_consumption import (
@@ -45,7 +46,7 @@ LINES = {
     "contract_liabilities": "deferred_revenue_current", "accrued_operating_liabilities": "accrued_operating_liabilities",
     "other_operating_current_assets": "other_operating_current_assets",
 }
-LOW_TAX, HIGH_TAX = 0.10, 0.40  # review band of the reported tax rate (score method, unchanged)
+LOW_TAX, HIGH_TAX = param("reported_tax_rate_band")  # review band of the reported tax rate
 
 
 def _obs(c: Company, field: str, concept: str, end: str) -> HistoricalObservationInput:

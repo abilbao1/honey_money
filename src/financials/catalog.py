@@ -7,6 +7,8 @@ one company's facts. Every value carries the date of its data and, when it is mi
     NOT_APPLICABLE  no aplica (e.g. runway of a company that does not burn cash)
     STALE           dato antiguo: the last value is older than the company's latest period
     NOT_COMPUTABLE  no se puede calcular (insufficient history, zero or negative base...)
+    IMPLAUSIBLE     dato inverosímil: left out by the plausibility controls of the extraction
+                    (scale error x1000, spike, impossible sign); the note says why
 
 A new metric is one function decorated with @metric in src/financials/metrics.py.
 """
@@ -22,8 +24,9 @@ NOT_REPORTED = "NOT_REPORTED"
 NOT_APPLICABLE = "NOT_APPLICABLE"
 STALE = "STALE"
 NOT_COMPUTABLE = "NOT_COMPUTABLE"
+IMPLAUSIBLE = "IMPLAUSIBLE"
 REASONS = {OK: "disponible", NOT_REPORTED: "no viene", NOT_APPLICABLE: "no aplica",
-           STALE: "dato antiguo", NOT_COMPUTABLE: "no se puede calcular"}
+           STALE: "dato antiguo", NOT_COMPUTABLE: "no se puede calcular", IMPLAUSIBLE: "dato inverosímil"}
 WINDOWS = ("TTM", "LATEST", "LATEST_FY", "1Y", "3Y", "5Y", "ANNUAL_SERIES", "MARKET")
 UNITS = ("USD", "RATIO", "SHARES", "MONTHS", "BOOL", "COUNT", "USD_PER_SHARE", "SERIES")
 
@@ -141,6 +144,26 @@ class Company:
     def ttm(self, concept: str, years_back: int = 0, quarters_back: int = 0, average: bool = False) -> Value:
         """Sum (or day-weighted average) of four consecutive quarters. The latest quarter must be
         current; years_back / quarters_back move the window back from it."""
+        v = self._ttm(concept, years_back, quarters_back, average)
+        if not v.ok:
+            since = self.facts.latest_period_end
+            rej = self.rejected(concept, since, 365 * (years_back + 1) + 100)
+            if rej:
+                return missing(IMPLAUSIBLE, f"{concept}: {rej}")
+        return v
+
+    def rejected(self, concept: str, until: Optional[str], window_days: int) -> str:
+        """Reason of the latest value of `concept` left out as implausible in the `window_days` before `until`."""
+        if not until:
+            return ""
+        rows = [r for r in self.facts.rejected.get(concept, ()) if r.get("action") != "corrected"
+                and r["end"] <= until and days_between(r["end"], until) <= window_days]
+        if not rows:
+            return ""
+        r = max(rows, key=lambda r: r["end"])
+        return f"{r['end']} {r['tag']} {r['val']:,.0f} left out ({r['reason']})"
+
+    def _ttm(self, concept: str, years_back: int, quarters_back: int, average: bool) -> Value:
         qs = self.facts.quarters.get(concept) or []
         if not qs:
             return missing(NOT_REPORTED, concept)
@@ -169,6 +192,8 @@ class Company:
         if idx is None or idx + 4 > len(qs):
             return f"{concept}: insufficient quarterly history"
         window = qs[idx:idx + 4]
+        if len({q.how == "partial" for q in window}) > 1:
+            return f"{concept}: the quarters mix the total and one of its parts"
         max_gap = param("ttm_max_gap_days")
         for newer, older in zip(window, window[1:]):
             if abs(days_between(older.end, newer.start)) > max_gap:
@@ -226,6 +251,9 @@ class Company:
     def balance(self, concept: str, years_back: int = 0) -> Value:
         """Value at the latest balance sheet date (must be current), or `years_back` years before."""
         series = self.facts.instants.get(concept)
+        rej = self.rejected(concept, self.facts.latest_period_end, param("staleness_tolerance_days"))
+        if rej and not years_back and (not series or not self.facts.is_current(max(series))):
+            return missing(IMPLAUSIBLE, f"{concept}: {rej}")
         if not series:
             return missing(NOT_REPORTED, concept)
         latest = max(series)
@@ -267,6 +295,9 @@ class Company:
             return missing(NOT_REPORTED, concept)
         f = series.get(fys[0][2])
         if f is None:
+            rej = self.rejected(concept, fys[0][2], 7)
+            if rej:
+                return missing(IMPLAUSIBLE, f"{concept}: {rej}")
             last = max(series)
             return missing(STALE, f"{concept}: last fiscal year {last}", last)
         return Value(f.val, OK, f.end, _note([f]))

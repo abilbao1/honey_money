@@ -74,8 +74,22 @@ def _simple_ttm(name: str, concept: str, definition: str, positive: bool = False
 
 _simple_ttm("revenue_ttm", "revenue", "Ingresos de los últimos cuatro trimestres.")
 _simple_ttm("net_income_ttm", "net_income", "Beneficio neto de los últimos cuatro trimestres.")
-_simple_ttm("depreciation_and_amortization_ttm", "depreciation_and_amortization",
-            "Amortización y depreciación TTM (total; si no hay total, suma de sus dos partes; una parte sola se marca 'partial').")
+
+
+@metric("depreciation_and_amortization_ttm", window="TTM", unit="USD",
+        definition="Amortización y depreciación TTM (total; si no hay total, suma de sus dos partes; una parte sola se marca "
+                   "'partial'). Si los trimestres no permiten el TTM (la empresa da el total solo en el 10-K y las partes en "
+                   "los 10-Q), la del último ejercicio, con aviso.")
+def _da_ttm(c: Company) -> Value:
+    v = c.ttm("depreciation_and_amortization")
+    if v.ok:
+        return v
+    fy = c.annual_latest("depreciation_and_amortization")
+    f = c.annual("depreciation_and_amortization", fy.as_of) if fy.ok else None
+    if f is not None and f.how != "partial":
+        return Value(fy.value, OK, fy.as_of, f"latest fiscal year ({fy.note}); TTM: {v.note}")
+    return v
+
 _simple_ttm("operating_cash_flow_ttm", "operating_cash_flow", "Flujo de caja operativo TTM.")
 _simple_ttm("capex_ttm", "capex", "Inversión en inmovilizado (capex) TTM, en positivo.", positive=True)
 _simple_ttm("investing_cash_flow_ttm", "investing_cash_flow", "Flujo de caja de inversión TTM (con signo).")
