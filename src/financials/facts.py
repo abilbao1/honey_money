@@ -459,10 +459,12 @@ def _fourth_quarters(flows, quarters: List[Fact], equivalent: set, is_average: b
 # ---------------------------------------------------------------------------
 
 def _fiscal_year_label(f: Fact) -> int:
+    """A fiscal year that ends in January or February is mostly the previous calendar year (retailers, and
+    52-53 week years that end on the first days of January). The "fy" of the fact is not used: the latest
+    version of a fact comes from a later report, whose fiscal year it carries (EXEL: the year ended
+    2025-01-03 is re-reported in the 10-K of 2026 with fy 2025, and collided with the year ended 2026-01-02)."""
     end = to_date(f.end)
-    if end.month in (1, 2) and f.fy in (end.year, end.year - 1):
-        return int(f.fy)
-    return end.year
+    return end.year - 1 if end.month in (1, 2) else end.year
 
 
 def _fiscal_years(annual_flows: Dict[str, Dict[Tuple, Fact]]) -> List[Tuple[int, str, str]]:

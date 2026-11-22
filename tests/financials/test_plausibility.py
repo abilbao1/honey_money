@@ -59,3 +59,13 @@ def test_shares_reported_in_thousands_are_corrected_with_the_eps():
 def _ends():
     from tests.financials.test_extraction_and_catalog import _quarter_ends
     return _quarter_ends("2026-09-30", 4)
+
+
+def test_years_that_end_in_early_january_are_not_merged():
+    # EXEL: the year ended 2025-01-03 is re-reported in the 10-K of 2026 with fy 2025, like the year ended 2026-01-02
+    f = Facts()
+    for start, end, val in (("2023-12-30", "2025-01-03", 2168.7e6), ("2025-01-04", "2026-01-02", 2320.1e6)):
+        f.add("Revenues", val, end, start, form="10-K", filed="2026-02-10")
+        f.root["facts"]["us-gaap"]["Revenues"]["units"]["USD"][-1]["fy"] = 2025
+    c = f.company()
+    assert [e for _, _, e in c.facts.fiscal_years[:2]] == ["2026-01-02", "2025-01-03"]
