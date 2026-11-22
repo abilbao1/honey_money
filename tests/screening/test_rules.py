@@ -1,0 +1,99 @@
+"""The one rule engine of the filter (src/screening/rules.py) and the strategy loader (src/strategy.py)."""
+import json
+
+import pytest
+
+from src.financials.catalog import NOT_APPLICABLE, NOT_REPORTED, OK, Value
+from src.screening import rules
+from src.screening.filter import decide
+from src.screening.sectors import profile_names, profile_of
+from src.strategy import StrategyError, load
+
+
+class Stub:
+    """A company of the catalog with given metric values (None = not reported)."""
+
+    def __init__(self, foreign=False, **values):
+        self.values = values
+        self.facts = type("F", (), {"is_foreign": foreign})()
+
+    def get(self, name):
+        v = self.values.get(name)
+        if isinstance(v, Value):
+            return v
+        return Value(v, OK) if v is not None else Value(None, NOT_REPORTED)
+
+    def value(self, name):
+        v = self.get(name)
+        return v.value if v.ok else None
+
+
+def r(metric, op, value, **kw):
+    return {"id": metric, "metric": metric, "op": op, "value": value, "reason": f"{metric} bad", **kw}
+
+
+def test_all_any_not_and_missing_data():
+    tree = {"id": "root", "all": [r("a", "GTE", 1), {"id": "x", "any": [r("b", "GT", 0), r("c", "LT", 5)]}]}
+    assert rules.evaluate(tree, Stub(a=1, b=-1, c=4), "DEFAULT").passed
+    out = rules.evaluate(tree, Stub(a=0, b=-1, c=9), "DEFAULT")
+    assert out.status == rules.FAIL and out.failed == ["a bad", "b bad", "c bad"]
+    out = rules.evaluate(tree, Stub(a=2, c=9), "DEFAULT")       # b missing, c fails: the ANY cannot decide
+    assert out.status == rules.INSUFFICIENT and "b missing" in out.missing[0]
+    assert rules.evaluate({"id": "n", "not": r("a", "GT", 0)}, Stub(a=1), "DEFAULT").status == rules.FAIL
+    assert rules.evaluate(r("a", "GT", 0, if_missing="pass"), Stub(), "DEFAULT").passed
+
+
+def test_if_then_else_and_profiles():
+    tree = {"id": "s", "if": r("ebitda", "GT", 0, if_missing="fail"), "then": r("lev", "LTE", 3),
+            "else": r("net_debt", "LTE", 0)}
+    assert rules.evaluate(tree, Stub(ebitda=10, lev=2), "DEFAULT").passed
+    assert rules.evaluate(tree, Stub(net_debt=-5), "DEFAULT").passed           # no EBITDA: the else branch
+    assert not rules.evaluate(tree, Stub(ebitda=-1, net_debt=5), "DEFAULT").passed
+    by = {"id": "p", "by_profile": {"BIOTECH": r("rnd", "GT", 0), "COMMODITY,CYCLICAL": None, "DEFAULT": r("g", "GT", 0.15)}}
+    assert rules.evaluate(by, Stub(), "CYCLICAL").passed
+    assert rules.evaluate(by, Stub(g=0.2), "BANK").passed
+    assert not rules.evaluate(by, Stub(rnd=-1), "BIOTECH").passed
+
+
+def test_not_applicable_metric_counts_as_missing():
+    v = Value(None, NOT_APPLICABLE, note="EBITDA <= 0")
+    assert rules.evaluate(r("nd", "LTE", 3), Stub(nd=v), "DEFAULT").status == rules.INSUFFICIENT
+
+
+def test_validation_errors():
+    with pytest.raises(rules.RuleError, match="operator"):
+        rules.validate({"id": "x", "metric": "a", "op": "ABOUT", "value": 1}, profile_names())
+    with pytest.raises(rules.RuleError, match="DEFAULT"):
+        rules.validate({"id": "x", "by_profile": {"BIOTECH": r("a", "GT", 0)}}, profile_names())
+    with pytest.raises(rules.RuleError, match="unknown"):
+        rules.validate({"id": "x", "by_profile": {"BANKS": None, "DEFAULT": None}}, profile_names())
+
+
+def test_hygiene_excludes_profiles_foreign_issuers_and_missing_required_metrics():
+    strat = {"hygiene": {"exclude_profiles": ["BANK"], "exclude_foreign_issuers": True, "required_metrics": ["fcf_ttm"]},
+             "mandate": r("revenue_ttm", "GT", 0)}
+    assert decide(Stub(revenue_ttm=5e9), "6022", strat)["failure_type"] == "HYGIENE"
+    assert decide(Stub(foreign=True, revenue_ttm=5e9, fcf_ttm=1), "7372", strat)["failure_type"] == "HYGIENE"
+    assert decide(Stub(revenue_ttm=5e9), "7372", strat)["failure_type"] == "DATA_QUALITY"
+    ok = decide(Stub(revenue_ttm=5e9, fcf_ttm=1), "7372", strat)
+    assert ok["passed"] and ok["profile"] == "DEFAULT"
+
+
+def test_one_sector_definition():
+    assert profile_of("6022") == "BANK" and profile_of("6712") == "BANK"
+    assert profile_of("1040") == "COMMODITY" and profile_of("2911") == "COMMODITY" and profile_of("2990") == "CYCLICAL"
+    assert profile_of("2834", 5e6) == "BIOTECH" and profile_of("2834", 5e9) == "DEFAULT"
+    assert profile_of("7372") == "DEFAULT"
+
+
+def test_strategy_file_errors_stop_the_run(tmp_path):
+    good = json.loads(json.dumps(load("mid-large")))
+    bad_metric = dict(good, mandate=r("revenue_cagr_7y", "GT", 0))
+    p = tmp_path / "bad_metric.json"
+    p.write_text(json.dumps(bad_metric), encoding="utf-8")
+    with pytest.raises(ValueError, match="revenue_cagr_7y"):
+        load(str(p))
+    p2 = tmp_path / "bad_hygiene.json"
+    p2.write_text(json.dumps(dict(good, hygiene={"exclude_profile": ["BANK"]})), encoding="utf-8")
+    with pytest.raises(StrategyError, match="unknown keys"):
+        load(str(p2))

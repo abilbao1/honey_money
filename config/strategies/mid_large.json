@@ -1,159 +1,150 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "1.5.1",
-  "schema_version": "2.0.0",
+  "strategy_version": "2.0.0",
+  "schema_version": "3",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
-  "universe": {
-    "min_market_cap_millions": 3600
+  "hygiene": {
+    "description": "What is not analysed: SIC codes and sector profiles (config/sectors.json) left out, foreign issuers (20-F / 40-F) and the metrics a company must have. Distress (bankruptcy, going concern, liquidation) is checked on the survivors of every strategy.",
+    "exclude_sic": [
+      "6798"
+    ],
+    "exclude_profiles": [],
+    "exclude_foreign_issuers": false,
+    "required_metrics": []
   },
-  "maximum_candidates": null,
-  "declarative_root_group": {
-    "group_id": "mid_large_v2_root",
-    "group_type": "ALL",
-    "description": "Mid/Large Cap Compounder Declarative Root Gate",
-    "rules": [
+  "mandate": {
+    "id": "mid_large_root",
+    "all": [
       {
-        "rule_id": "ml_market_cap_gte",
-        "field": "market_cap",
-        "operator": "GTE",
-        "threshold": 3600000000,
-        "failure_reason_template": "Market Cap < $3.6B"
+        "id": "ml_market_cap_gte",
+        "metric": "market_cap",
+        "op": "GTE",
+        "value": 3600000000,
+        "reason": "Market Cap < $3.6B"
       },
       {
-        "group_id": "ml_growth_gate",
-        "group_type": "ANY",
-        "description": "Growth Gate: Camino A (Compounder) or Camino B (High Growth)",
-        "rules": [
+        "id": "ml_growth_gate",
+        "any": [
           {
-            "group_id": "ml_growth_path_a",
-            "group_type": "ALL",
-            "description": "Camino A: CAGR 3y >= 10%, TTM >= 5%, Rev/Share CAGR > 0%, GP CAGR > 0%",
-            "rules": [
+            "id": "ml_growth_path_a",
+            "all": [
               {
-                "rule_id": "ml_rev_cagr_3y",
-                "field": "revenue_cagr_3y",
-                "operator": "GTE",
-                "threshold": 0.1,
-                "failure_reason_template": "Rev CAGR 3Y < 10%"
+                "id": "ml_rev_cagr_3y",
+                "metric": "revenue_cagr_3y",
+                "op": "GTE",
+                "value": 0.1,
+                "reason": "Rev CAGR 3Y < 10%"
               },
               {
-                "rule_id": "ml_rev_growth_ttm_yoy",
-                "field": "revenue_growth_ttm_yoy",
-                "operator": "GTE",
-                "threshold": 0.05,
-                "failure_reason_template": "Rev Growth TTM YoY < 5%"
+                "id": "ml_rev_growth_ttm_yoy",
+                "metric": "revenue_growth_ttm_yoy",
+                "op": "GTE",
+                "value": 0.05,
+                "reason": "Rev Growth TTM YoY < 5%"
               },
               {
-                "rule_id": "ml_rev_per_share_cagr_3y",
-                "field": "revenue_per_share_cagr_3y",
-                "operator": "GT",
-                "threshold": 0.0,
-                "failure_reason_template": "Rev/Share CAGR 3Y <= 0%"
+                "id": "ml_rev_per_share_cagr_3y",
+                "metric": "revenue_per_share_cagr_3y",
+                "op": "GT",
+                "value": 0.0,
+                "reason": "Rev/Share CAGR 3Y <= 0%"
               },
               {
-                "rule_id": "ml_gp_cagr_3y",
-                "field": "gross_profit_cagr_3y",
-                "operator": "GT",
-                "threshold": 0.0,
-                "failure_reason_template": "Gross Profit CAGR 3Y <= 0%"
+                "id": "ml_gp_cagr_3y",
+                "metric": "gross_profit_cagr_3y",
+                "op": "GT",
+                "value": 0.0,
+                "reason": "Gross Profit CAGR 3Y <= 0%"
               }
             ]
           },
           {
-            "group_id": "ml_growth_path_b",
-            "group_type": "ALL",
-            "description": "Camino B: TTM >= 15%, PrevQ Window >= 10%, Rev/Share CAGR > 0%, GP CAGR > 0%",
-            "rules": [
+            "id": "ml_growth_path_b",
+            "all": [
               {
-                "rule_id": "ml_rev_growth_ttm_b",
-                "field": "revenue_growth_ttm_yoy",
-                "operator": "GTE",
-                "threshold": 0.15,
-                "failure_reason_template": "Rev Growth TTM YoY < 15%"
+                "id": "ml_rev_growth_ttm_b",
+                "metric": "revenue_growth_ttm_yoy",
+                "op": "GTE",
+                "value": 0.15,
+                "reason": "Rev Growth TTM YoY < 15%"
               },
               {
-                "rule_id": "ml_rev_growth_prev_q_b",
-                "field": "revenue_growth_ttm_yoy_previous_quarter_window",
-                "operator": "GTE",
-                "threshold": 0.1,
-                "failure_reason_template": "Rev Growth Previous Quarter Window < 10%"
+                "id": "ml_rev_growth_prev_q_b",
+                "metric": "revenue_growth_ttm_yoy_previous_quarter_window",
+                "op": "GTE",
+                "value": 0.1,
+                "reason": "Rev Growth Previous Quarter Window < 10%"
               },
               {
-                "rule_id": "ml_rev_per_share_cagr_3y_b",
-                "field": "revenue_per_share_cagr_3y",
-                "operator": "GT",
-                "threshold": 0.0,
-                "failure_reason_template": "Rev/Share CAGR 3Y <= 0%"
+                "id": "ml_rev_per_share_cagr_3y_b",
+                "metric": "revenue_per_share_cagr_3y",
+                "op": "GT",
+                "value": 0.0,
+                "reason": "Rev/Share CAGR 3Y <= 0%"
               },
               {
-                "rule_id": "ml_gp_cagr_3y_b",
-                "field": "gross_profit_cagr_3y",
-                "operator": "GT",
-                "threshold": 0.0,
-                "failure_reason_template": "Gross Profit CAGR 3Y <= 0%"
+                "id": "ml_gp_cagr_3y_b",
+                "metric": "gross_profit_cagr_3y",
+                "op": "GT",
+                "value": 0.0,
+                "reason": "Gross Profit CAGR 3Y <= 0%"
               }
             ]
           }
         ]
       },
       {
-        "rule_id": "ml_dilution_lte_2",
-        "field": "diluted_shares_growth_yoy",
-        "operator": "LTE",
-        "threshold": 0.02,
-        "failure_reason_template": "Dilution > 2%"
+        "id": "ml_dilution_lte_2",
+        "metric": "diluted_shares_growth_yoy",
+        "op": "LTE",
+        "value": 0.02,
+        "reason": "Dilution > 2%"
       },
       {
-        "group_id": "ml_fcf_roic_gate",
-        "group_type": "ANY",
-        "description": "FCF & ROIC Gate: Rama A (High FCF) or Rama B (Mid FCF + High Quality Spread & ROIC Stability)",
-        "rules": [
+        "id": "ml_fcf_roic_gate",
+        "any": [
           {
-            "group_id": "ml_fcf_branch_a",
-            "group_type": "ALL",
-            "description": "Rama A: FCF Margin >= 12%",
-            "rules": [
+            "id": "ml_fcf_branch_a",
+            "all": [
               {
-                "rule_id": "ml_fcf_margin_gte_12",
-                "field": "fcf_margin",
-                "operator": "GTE",
-                "threshold": 0.12,
-                "failure_reason_template": "FCF Margin < 12%"
+                "id": "ml_fcf_margin_gte_12",
+                "metric": "fcf_margin",
+                "op": "GTE",
+                "value": 0.12,
+                "reason": "FCF Margin < 12%"
               }
             ]
           },
           {
-            "group_id": "ml_fcf_branch_b",
-            "group_type": "ALL",
-            "description": "Rama B: FCF Margin 8-12%, ROIC-WACC Spread >= 3pp, Historical ROIC stability == True",
-            "rules": [
+            "id": "ml_fcf_branch_b",
+            "all": [
               {
-                "rule_id": "ml_fcf_margin_gte_8",
-                "field": "fcf_margin",
-                "operator": "GTE",
-                "threshold": 0.08,
-                "failure_reason_template": "FCF Margin < 8%"
+                "id": "ml_fcf_margin_gte_8",
+                "metric": "fcf_margin",
+                "op": "GTE",
+                "value": 0.08,
+                "reason": "FCF Margin < 8%"
               },
               {
-                "rule_id": "ml_fcf_margin_lt_12",
-                "field": "fcf_margin",
-                "operator": "LT",
-                "threshold": 0.12,
-                "failure_reason_template": "FCF Margin >= 12%"
+                "id": "ml_fcf_margin_lt_12",
+                "metric": "fcf_margin",
+                "op": "LT",
+                "value": 0.12,
+                "reason": "FCF Margin >= 12%"
               },
               {
-                "rule_id": "ml_roic_wacc_spread_gte_3",
-                "field": "roic_wacc_spread",
-                "operator": "GTE",
-                "threshold": 0.03,
-                "failure_reason_template": "ROIC-WACC Spread < 3pp"
+                "id": "ml_roic_wacc_spread_gte_3",
+                "metric": "roic_wacc_spread",
+                "op": "GTE",
+                "value": 0.03,
+                "reason": "ROIC-WACC Spread < 3pp"
               },
               {
-                "rule_id": "ml_roic_historical_stability",
-                "field": "roic_historical_stability",
-                "operator": "EQ",
-                "threshold": true,
-                "failure_reason_template": "Historical ROIC stability not met (requires >= 10% in last 3 FY)"
+                "id": "ml_roic_historical_stability",
+                "metric": "roic_historical_stability",
+                "op": "EQ",
+                "value": true,
+                "reason": "Historical ROIC stability not met (requires >= 10% in last 3 FY)"
               }
             ]
           }
@@ -161,6 +152,7 @@
       }
     ]
   },
+  "maximum_candidates": null,
   "deep_selection": {
     "description": "Companies that go on to DEEP: scored by FAST, score >= min_score, data coverage in one of the tiers and, if exclude_foreign_issuers, not a foreign private issuer (20-F / 40-F filer).",
     "min_score": 85.0,
@@ -169,13 +161,6 @@
       "HIGH"
     ]
   },
-  "excluded_sic_codes": [
-    "6798"
-  ],
-  "dual_zone_market_cap_usd": [
-    3600000000.0,
-    4400000000.0
-  ],
   "metric_gates": {
     "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity). Mid-large rules do not use them; the statuses are kept in the outputs.",
     "min_revenue_growth_ttm_yoy": 0.15,

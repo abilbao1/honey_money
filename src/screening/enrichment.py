@@ -164,18 +164,12 @@ def _trajectory(v0, v3) -> str:
 
 
 def _sector_type(sic: str, revenue_ttm: Optional[float]) -> Dict[str, Any]:
-    from src.screening.strategy_loader import sector_profiles
+    from src.screening.sectors import profile_of
 
-    prof = sector_profiles()
-    flags = {
-        "is_bank": sic.startswith(tuple(prof["BANK"]["sic_prefixes"])),
-        "is_insurance": sic.startswith(tuple(prof["INSURANCE"]["sic_prefixes"])),
-        "is_cyclical": sic.startswith(tuple(prof["CYCLICAL"]["sic_prefixes"])),
-        "is_biotech": sic in prof["BIOTECH"]["sic_codes"] and bool(revenue_ttm and revenue_ttm < prof["BIOTECH"]["max_revenue_ttm_usd"]),
-    }
-    kind = next((k for k, f in (("BANK", "is_bank"), ("INSURANCE", "is_insurance"), ("CYCLICAL", "is_cyclical"),
-                                ("BIOTECH", "is_biotech")) if flags[f]), "STANDARD")
-    return {"sector_type": kind, **flags}
+    kind = profile_of(sic, revenue_ttm)
+    flags = {"is_bank": kind == "BANK", "is_insurance": kind == "INSURANCE",
+             "is_cyclical": kind in ("COMMODITY", "CYCLICAL"), "is_biotech": kind == "BIOTECH"}
+    return {"sector_type": "STANDARD" if kind == "DEFAULT" else kind, **flags}
 
 
 def enrich_candidate(res: ScreeningResult, c: Company, sub_data: Optional[dict] = None, strategy_id: str = "",

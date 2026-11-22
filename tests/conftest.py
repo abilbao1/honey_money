@@ -43,8 +43,8 @@ def _security_master_fixture():
 
 
 def _metric_gates():
-    from src.screening.strategy_loader import get_strategy
-    return get_strategy("small").metric_gates
+    from src.strategy import load
+    return load("small")["metric_gates"]
 
 
 # Gate thresholds for tests that build the filter metrics directly.

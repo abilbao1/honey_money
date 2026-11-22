@@ -210,12 +210,15 @@ def screening_metrics(ticker: str, c: Company, gates: Dict[str, Any]) -> Metrics
 
 
 def screen_company(t: Dict[str, Any], facts) -> Dict[str, tuple]:
-    """Worker function: {symbol: (MetricsTTM, {metric: status})} of one company (see src/financials/store)."""
+    """Worker function: {symbol: (MetricsTTM, {metric: status}, filter decision)} of one company
+    (see src/financials/store and src/screening/filter.py)."""
     from src.financials.coverage import statuses
+    from src.screening.filter import decide
 
     extra = t["extra"]
     out = {}
     for sym, market in extra["market"].items():
         c = Company(facts, dict(market, classes_included=t["classes_included"]), sym, extra["cutoff"])
-        out[sym] = (screening_metrics(sym, c, extra["gates"]), statuses(c.all_values()))
+        decision = decide(c, extra["sic"].get(sym, ""), extra["strategy"])
+        out[sym] = (screening_metrics(sym, c, extra["gates"]), statuses(c.all_values()), decision)
     return out

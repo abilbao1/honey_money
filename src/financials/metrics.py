@@ -500,6 +500,15 @@ def burn_quarters(c: Company) -> Dict[str, Any]:
     return {"valid": len(fcfs), "burn": [abs(f) for f in fcfs if f < 0]}
 
 
+@metric("cash_burning", window="TTM", unit="BOOL",
+        definition="Quema caja: FCF TTM negativo (con al menos 3 de los 4 últimos trimestres con flujo operativo y capex).")
+def _burning(c: Company) -> Value:
+    fcf = c.get("fcf_ttm")
+    if burn_quarters(c)["valid"] < 3 or not fcf.ok:
+        return missing(NOT_COMPUTABLE, "fewer than 3 quarters with cash flow and capex")
+    return Value(fcf.value < 0, OK, fcf.as_of)
+
+
 @metric("cash_runway_months", window="TTM", unit="MONTHS",
         definition="Meses de caja (caja + inversiones a corto) al ritmo medio de los trimestres con flujo libre negativo; solo si la empresa quema caja.")
 def _runway(c: Company) -> Value:
@@ -732,6 +741,18 @@ def _fin_per_share(c: Company) -> Value:
     return Value(fin.value / new, OK, fin.as_of)
 
 
+@metric("financing_cash_per_new_share_to_price", window="1Y", unit="RATIO",
+        definition="Financiación por acción nueva / precio medio de la acción (capitalización / acciones de todas las clases).")
+def _fin_per_share_to_price(c: Company) -> Value:
+    fin, mc = c.get("financing_cash_per_new_share"), c.get("market_cap")
+    shares = capitalization(c)["issuer_total_shares"]
+    if not (fin.ok and mc.ok):
+        return first_missing(fin, mc)
+    if not shares:
+        return missing(NOT_COMPUTABLE, "no shares outstanding")
+    return Value(fin.value / (mc.value / shares), OK, fin.as_of)
+
+
 def _multiyear_avg(c: Company, concept: str, years: int) -> Value:
     qs = c.quarters(concept)
     if len(qs) < 12:
@@ -743,8 +764,8 @@ def _multiyear_avg(c: Company, concept: str, years: int) -> Value:
 
 
 def _norm_years() -> int:
-    from src.screening.strategy_loader import sector_profiles
-    return sector_profiles()["CYCLICAL"]["normalization_years"]
+    from src.screening.sectors import normalization_years
+    return normalization_years()
 
 
 @metric("normalized_revenue", window="5Y", unit="USD", definition="Cíclicas: ingresos medios anuales de los últimos N años (config/sectors.json).")
@@ -766,6 +787,25 @@ def _norm_fcf(c: Company) -> Value:
     if not (cfo.ok and cpx.ok):
         return first_missing(cfo, cpx)
     return Value(cfo.value - cpx.value, OK, cfo.as_of)
+
+
+def _norm_margin(c: Company, name: str) -> Value:
+    num, rev = c.get(name), c.get("normalized_revenue")
+    if not (num.ok and rev.ok):
+        return first_missing(num, rev)
+    if rev.value <= 0:
+        return missing(NOT_COMPUTABLE, "normalized revenue <= 0")
+    return Value(num.value / rev.value, OK, rev.as_of)
+
+
+@metric("normalized_ebitda_margin", window="5Y", unit="RATIO", definition="Cíclicas: EBITDA normalizado / ingresos normalizados.")
+def _norm_ebitda_margin(c: Company) -> Value:
+    return _norm_margin(c, "normalized_ebitda")
+
+
+@metric("normalized_fcf_margin", window="5Y", unit="RATIO", definition="Cíclicas: FCF normalizado / ingresos normalizados.")
+def _norm_fcf_margin(c: Company) -> Value:
+    return _norm_margin(c, "normalized_fcf")
 
 
 # ---------------------------------------------------------------------------

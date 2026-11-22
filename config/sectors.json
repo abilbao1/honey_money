@@ -1,37 +1,14 @@
 {
-  "version": "1.0.1",
-  "description": "Sector profiles by SEC SIC code. The small filter applies the rule set of the first match, in this order: BANK, INSURANCE, BIOTECH, CYCLICAL; mid-large only uses CYCLICAL (normalized metrics). Normalized metrics (used for cyclicals) average the last CYCLICAL.normalization_years years.",
+  "version": "2.0.0",
+  "description": "Sector profiles by SEC SIC code: the only definition, used by the filter and the score of every strategy. A company gets the first profile of `order` that matches (SIC prefix, SIC code or SIC range; BIOTECH only below max_revenue_ttm_usd of revenue, or when revenue is unknown); otherwise DEFAULT. Each strategy decides which profiles it excludes and which rules apply to each one. CYCLICAL.normalization_years: years averaged by the normalized metrics of cyclical companies.",
+  "order": ["REIT", "SPAC", "BANK", "INSURANCE", "COMMODITY", "BIOTECH", "CYCLICAL"],
   "profiles": {
-    "BANK": {
-      "sic_prefixes": [
-        "60",
-        "61"
-      ]
-    },
-    "INSURANCE": {
-      "sic_prefixes": [
-        "63",
-        "64"
-      ]
-    },
-    "BIOTECH": {
-      "sic_codes": [
-        "2834",
-        "2835",
-        "2836"
-      ],
-      "max_revenue_ttm_usd": 10000000.0
-    },
-    "CYCLICAL": {
-      "sic_prefixes": [
-        "10",
-        "12",
-        "13",
-        "14",
-        "29",
-        "49"
-      ],
-      "normalization_years": 5
-    }
+    "REIT": {"sic_codes": ["6798"]},
+    "SPAC": {"sic_codes": ["6770"]},
+    "BANK": {"sic_prefixes": ["60", "61"], "sic_codes": ["6712"]},
+    "INSURANCE": {"sic_prefixes": ["63", "64"]},
+    "COMMODITY": {"sic_prefixes": ["10", "12", "13", "14"], "sic_codes": ["2911"]},
+    "BIOTECH": {"sic_codes": ["2834", "2835", "2836"], "max_revenue_ttm_usd": 10000000.0},
+    "CYCLICAL": {"sic_prefixes": ["29", "49"], "normalization_years": 5}
   }
 }

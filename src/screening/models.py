@@ -28,102 +28,6 @@ class EvaluationStatus(Enum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
     WARNING = "WARNING"
 
-class GroupType(Enum):
-    ALL = "ALL"
-    ANY = "ANY"
-    NOT = "NOT"
-
-class RuleOperator(Enum):
-    GT = "GT"
-    GTE = "GTE"
-    LT = "LT"
-    LTE = "LTE"
-    EQ = "EQ"
-    NE = "NE"
-    IN = "IN"
-    NOT_NONE = "NOT_NONE"
-
-PERCENTAGE_FIELDS = {
-    "roic_wacc_spread", "fcf_margin", "revenue_growth_yoy", "revenue_growth_ttm_yoy",
-    "diluted_shares_growth_yoy", "dilution_ttm_yoy", "revenue_cagr_3y",
-    "gross_profit_cagr_3y", "revenue_per_share_cagr_3y", "revenue_growth_ttm_yoy_previous_quarter_window"
-}
-
-STAGE1_FLOW_METRIC_STATUSES = (
-    "VALID_REPORTED",
-    "VALID_DERIVED",
-    "ANNUAL_FALLBACK_AVAILABLE",
-    "INSUFFICIENT_DATA",
-    "INSUFFICIENT_HISTORY",
-    "PERIOD_AMBIGUOUS",
-    "UNIT_CONFLICT",
-)
-
-@dataclass
-class AtomicRule:
-    rule_id: str
-    field: str
-    operator: RuleOperator
-    threshold: Any = None
-    period: str = "TTM"
-    failure_type: str = "ECONOMIC"
-    failure_reason_template: str = "{field} failed"
-    warning_only: bool = False
-
-    def __post_init__(self):
-        if self.field in PERCENTAGE_FIELDS and isinstance(self.threshold, (int, float)):
-            if self.threshold > 1.0:
-                raise ValueError(
-                    f"Rule '{self.rule_id}' has threshold {self.threshold} for rate field '{self.field}'. "
-                    f"Threshold must be in decimal form <= 1.0 (e.g. 0.12 for 12%)."
-                )
-
-@dataclass
-class LogicalGroup:
-    group_id: str
-    group_type: GroupType
-    rules: List[Any] = field(default_factory=list)
-    description: str = ""
-
-@dataclass
-class RuleEvaluationResult:
-    rule_id: str
-    metric: str
-    observed_value: Any
-    threshold: Any
-    period: str
-    status: EvaluationStatus
-    failure_reason: Optional[str] = None
-    missing_data: bool = False
-
-@dataclass
-class GateEvaluationResult:
-    gate_id: str
-    group_type: GroupType
-    status: EvaluationStatus
-    satisfied_branch: Optional[str] = None
-    children_results: List[Any] = field(default_factory=list)
-    failure_reasons: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
-    insufficient_data: List[str] = field(default_factory=list)
-
-@dataclass
-class StrategyEvaluationResult:
-    ticker: str
-    strategy_id: str
-    strategy_version: str
-    filter_engine_version: str
-    run_id: str
-    evaluated_at: str
-    overall_status: EvaluationStatus
-    gate_results: Dict[str, GateEvaluationResult] = field(default_factory=dict)
-    warnings: List[str] = field(default_factory=list)
-    insufficient_data: List[str] = field(default_factory=list)
-    satisfied_branches: List[str] = field(default_factory=list)
-    failure_reasons: List[str] = field(default_factory=list)
-    metrics_used: Dict[str, Any] = field(default_factory=dict)
-
-
 @dataclass
 class Candidate:
     ticker: str
@@ -338,5 +242,4 @@ class ScreeningResult:
     strategy_id: str = ""
     strategy_version: str = ""
     run_id: str = ""
-    strategy_evaluation: Optional[StrategyEvaluationResult] = None
 

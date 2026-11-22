@@ -199,10 +199,9 @@ def test_unknown_metric_stops_with_a_clear_error():
 
 
 def test_strategies_only_name_catalog_metrics():
-    from src.screening.strategy_loader import get_strategy
+    from src.strategy import load, metric_names
     for name in ("mid-large", "small"):
-        cfg = get_strategy(name)
-        require(cfg.metric_fields(), name)
+        require(metric_names(load(name)), name)
 
 
 def test_coverage_counts_reasons():

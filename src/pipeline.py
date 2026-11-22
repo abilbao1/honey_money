@@ -23,9 +23,6 @@ from src.screening.config.settings import settings
 logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-STRATEGIES_DIR = REPO_ROOT / "config" / "strategies"
-STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
-SUPPORTED_STRATEGIES = tuple(STRATEGY_FILES)
 
 
 # ---------------------------------------------------------------------------
@@ -61,20 +58,13 @@ def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limi
 # ---------------------------------------------------------------------------
 
 def _load_strategy_json(strategy: str) -> dict:
-    return json.loads((STRATEGIES_DIR / STRATEGY_FILES[strategy]).read_text(encoding="utf-8"))
+    from src.strategy import load
+    return load(strategy)
 
 
 def _load_strategy_meta(strategy: str) -> dict:
     data = _load_strategy_json(strategy)
-    return {
-        "strategy_id": data.get("strategy_id", strategy.upper()),
-        "strategy_version": data.get("strategy_version", "UNKNOWN"),
-    }
-
-
-def _load_strategy_config(strategy: str):
-    from src.screening.strategy_loader import get_strategy
-    return get_strategy(strategy)
+    return {"strategy_id": data["strategy_id"], "strategy_version": data["strategy_version"]}
 
 
 def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0, fetch_documents: bool = False) -> int:
@@ -85,8 +75,7 @@ def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0, fetch_
     """
     from src.screening.offline import OfflineNetworkGuard
 
-    if strategy not in SUPPORTED_STRATEGIES:
-        raise ValueError(f"Unsupported strategy {strategy!r}; use one of {SUPPORTED_STRATEGIES}")
+    _load_strategy_json(strategy)  # stops here if the strategy file is not valid
     os.makedirs(run_dir, exist_ok=True)
     with OfflineNetworkGuard():
         state = _screen(strategy, data_cutoff, run_dir, limit=limit)
@@ -138,11 +127,9 @@ def _sic_details(cik: str) -> Dict[str, Any]:
 def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Optional[Dict[str, Any]]:
     """Filter: universe, single extraction, metrics of the catalog and the strategy's rules."""
     from src.financials import coverage, store
-    from src.financials.catalog import require
     from src.fetch.sec_universe import load_universe
-    from src.screening.filter_engine import FilterEngine
     from src.screening.metrics import screen_company
-    from src.screening.models import Candidate
+    from src.screening.models import Candidate, ScreeningResult
     from src.screening.providers.yfinance_provider import YFinanceProvider
 
     run_id = f"run_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
@@ -150,22 +137,17 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Opt
         data_cutoff = date.today().isoformat()
     logger.info(f"run_id = {run_id}, data_cutoff = {data_cutoff}")
 
-    strat_config = _load_strategy_config(strategy)
-    strat_meta = _load_strategy_meta(strategy)
-    strategy_id = strat_config.strategy_id or strat_meta["strategy_id"]
-    strategy_version = strat_config.version or strat_meta["strategy_version"]
+    strat = _load_strategy_json(strategy)
+    strategy_id, strategy_version = strat["strategy_id"], strat["strategy_version"]
     logger.info(f"Strategy: {strategy_id} v{strategy_version}")
-    require(strat_config.metric_fields(), f"Strategy {strategy_id}")
     is_mid_large = strategy == "mid-large"
-
-    q_screener = FilterEngine(strat_config)
 
     logger.info("Step 1: universe of the cutoff and sector exclusions")
     universe = load_universe(data_cutoff)
     if limit > 0:
         logger.info(f"Test mode: first {limit} issuers only.")
         universe = universe[:limit]
-    excluded_codes = set(strat_config.excluded_sic_codes)
+    excluded_codes = set(strat["hygiene"].get("exclude_sic", []))
     universe = [u for u in universe if str(u.get("sic", "")) not in excluded_codes]
     logger.info(f"Universe: {len(universe)} issuers (SIC {sorted(excluded_codes)} excluded)")
 
@@ -181,17 +163,21 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Opt
     bulk_prices = YFinanceProvider().get_market_data([u["symbol"] for u in pre_candidates], data_cutoff=data_cutoff)
 
     logger.info("Step 4: metrics of the catalog and filter rules")
+    sic_of = {u["symbol"]: str(u.get("sic", "")) for u in pre_candidates}
+    filter_spec = {"hygiene": strat["hygiene"], "mandate": strat["mandate"]}
     extra = {}
     for t in store.targets(pre_candidates):
         extra[t["filename"]] = {"market": {sym: bulk_prices.get(sym, {}) for sym in t["symbols"]},
-                                "gates": strat_config.metric_gates, "cutoff": data_cutoff}
-    all_metrics, universe_status = {}, {}
+                                "sic": {sym: sic_of.get(sym, "") for sym in t["symbols"]},
+                                "gates": strat["metric_gates"], "cutoff": data_cutoff, "strategy": filter_spec}
+    all_metrics, universe_status, decisions = {}, {}, {}
     for t, per_symbol in store.map_companies(screen_company, pre_candidates, data_cutoff, extra):
-        for sym, (metrics, st) in per_symbol.items():
+        for sym, (metrics, st, decision) in per_symbol.items():
             all_metrics[sym] = metrics
             universe_status[sym] = st
+            decisions[sym] = decision
 
-    passed, borderline = [], []
+    passed = []
     for u in pre_candidates:
         ticker = u["symbol"]
         metrics = all_metrics.get(ticker)
@@ -204,18 +190,30 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Opt
             strategy_version=strategy_version, run_id=run_id, price_effective_at=metrics.price_effective_at,
             market_cap_effective_at=metrics.market_cap_effective_at,
         )
-        res = q_screener.evaluate(cand, metrics, run_id=run_id)
-        if res.passed_fundamental_filter:
-            passed.append(res)
-        elif res.borderline_flags:
-            borderline.append(res)
+        d = decisions[ticker]
+        if d["passed"]:
+            passed.append(ScreeningResult(
+                candidate=cand, metrics=metrics, passed_fundamental_filter=True, passed_quality=True,
+                candidate_selection_status="PASSED_FILTER", strategy_id=strategy_id,
+                strategy_version=strategy_version, run_id=run_id, data_warnings=d["missing"]))
     logger.info(f"Passed the filter: {len(passed)} companies")
+    _write_filter_decisions(output_dir, decisions)
     coverage.write(output_dir, "universe", universe_status.values())
     coverage.write(output_dir, "survivors", [universe_status[r.candidate.ticker] for r in passed])
 
     return {"strategy": strategy, "strategy_id": strategy_id, "strategy_version": strategy_version,
-            "is_mid_large": is_mid_large, "config": strat_config, "cutoff": data_cutoff, "run_dir": output_dir,
-            "passed": passed, "borderline": borderline, "prices": bulk_prices}
+            "is_mid_large": is_mid_large, "config": strat, "cutoff": data_cutoff, "run_dir": output_dir,
+            "passed": passed, "prices": bulk_prices}
+
+
+def _write_filter_decisions(output_dir: str, decisions: Dict[str, Dict[str, Any]]) -> None:
+    """filter.json: every company of the universe with its sector profile and why it passes or not."""
+    from collections import Counter
+
+    rows = [{"ticker": t, **d} for t, d in sorted(decisions.items())]
+    counts = Counter("PASS" if d["passed"] else d["failure_type"] for d in decisions.values())
+    Path(output_dir, "filter.json").write_text(json.dumps({"counts": dict(counts), "companies": rows}, indent=1),
+                                               encoding="utf-8")
 
 
 def _finish_screen(st: Dict[str, Any]) -> None:
@@ -253,10 +251,10 @@ def _finish_screen(st: Dict[str, Any]) -> None:
     if passed:
         logger.info("Step 6: ordering")
         if st["is_mid_large"]:
-            top, leftover = select_top_candidates(passed, max_candidates=strat_config.metadata.get("maximum_candidates"))
+            top, leftover = select_top_candidates(passed, max_candidates=strat_config.get("maximum_candidates"))
             final_candidates = top + leftover
         else:
-            final_candidates = ValuationScreener().score_candidates(passed, {}, strat_config.valuation_ranking)
+            final_candidates = ValuationScreener().score_candidates(passed, {}, strat_config["valuation_ranking"])
             top = [c for c in final_candidates if getattr(c, "selected_top_50", False)]
 
         logger.info(f"Step 7: enriching {len(top)} candidates")
@@ -276,9 +274,6 @@ def _finish_screen(st: Dict[str, Any]) -> None:
         loader.save_enriched_candidates(enriched, strategy, data_cutoff=data_cutoff)
         logger.info(f"Saved {len(enriched)} enriched candidates.")
 
-    if st["borderline"]:
-        loader.save_borderline(st["borderline"], strategy)
-        logger.info(f"Saved {len(st['borderline'])} borderline candidates.")
 
 
 # ---------------------------------------------------------------------------

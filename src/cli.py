@@ -30,7 +30,9 @@ from src import pipeline
 def _default_run_dir(cutoff: str, strategy: str) -> str:
     from src.screening.config.settings import settings
 
-    return str(settings.DATA_DIR / "runs" / f"{cutoff}_{strategy}")
+    from src.strategy import key_of
+
+    return str(settings.DATA_DIR / "runs" / f"{cutoff}_{key_of(strategy)}")
 
 
 def main(argv=None) -> int:
@@ -39,7 +41,7 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_run = sub.add_parser("run", help="Download today's data and run FAST (or reproduce a past run with --offline).")
-    p_run.add_argument("--strategy", choices=pipeline.SUPPORTED_STRATEGIES, required=True)
+    p_run.add_argument("--strategy", required=True, help="mid-large, small or the path of a strategy file.")
     p_run.add_argument("--offline", action="store_true", help="Use only local files (needs --cutoff).")
     p_run.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD; today when online.")
     p_run.add_argument("--run-dir", help="Defaults to data/runs/<cutoff>_<strategy>.")
@@ -47,7 +49,7 @@ def main(argv=None) -> int:
     p_run.add_argument("--facts-zip", help="An archived companyfacts.zip (offline), to reproduce a past run exactly.")
 
     p_screen = sub.add_parser("screen", help="Stage 1 filter on local files.")
-    p_screen.add_argument("--strategy", choices=pipeline.SUPPORTED_STRATEGIES, required=True)
+    p_screen.add_argument("--strategy", required=True, help="mid-large, small or the path of a strategy file.")
     p_screen.add_argument("--cutoff", required=True, help="Data cutoff YYYY-MM-DD.")
     p_screen.add_argument("--run-dir", required=True)
     p_screen.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")

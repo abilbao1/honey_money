@@ -1,193 +1,182 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "1.2.2",
+  "strategy_version": "2.0.0",
+  "schema_version": "3",
   "description": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
-  "filter_engine": "rules_v1",
-  "dual_zone_market_cap_usd": [
-    3600000000,
-    4400000000
-  ],
-  "rules_v1": {
-    "market_cap_rules": [
-      {
-        "field": "market_cap",
-        "operator": "NOT_NONE",
-        "failure_type": "DATA_QUALITY",
-        "failure_reason_template": "Market Cap missing"
-      },
-      {
-        "field": "market_cap",
-        "operator": "NEQ",
-        "value": 0.0,
-        "failure_type": "DATA_QUALITY",
-        "failure_reason_template": "Market Cap missing"
-      },
-      {
-        "field": "market_cap",
-        "operator": "GTE",
-        "value": 300000000,
-        "failure_reason_template": "Market Cap < $300M"
-      },
-      {
-        "field": "market_cap",
-        "operator": "LTE",
-        "value": 4400000000,
-        "failure_reason_template": "Market Cap > $4.4B"
-      }
+  "hygiene": {
+    "description": "What is not analysed: SIC codes and sector profiles (config/sectors.json) left out, foreign issuers (20-F / 40-F) and the metrics a company must have. Distress (bankruptcy, going concern, liquidation) is checked on the survivors of every strategy.",
+    "exclude_sic": [
+      "6798"
     ],
-    "growth_rules": {
-      "BANK": [
-        {
-          "field": "tbv_per_share_growth_yoy",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "TBV Growth missing"
-        },
-        {
-          "field": "tbv_per_share_growth_yoy",
-          "operator": "GT",
-          "value": 0.15,
-          "failure_reason_template": "TBV Growth <= 15% ({value:.2%})"
-        }
-      ],
-      "INSURANCE": [
-        {
-          "field": "tbv_per_share_growth_yoy",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "TBV Growth missing"
-        },
-        {
-          "field": "tbv_per_share_growth_yoy",
-          "operator": "GT",
-          "value": 0.15,
-          "failure_reason_template": "TBV Growth <= 15% ({value:.2%})"
-        }
-      ],
-      "BIOTECH": [
-        {
-          "field": "rnd_growth_ttm_yoy",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "R&D Growth missing (Biotech)"
-        },
-        {
-          "field": "rnd_growth_ttm_yoy",
-          "operator": "GT",
-          "value": 0.0,
-          "failure_reason_template": "R&D Spend decreasing (Biotech)"
-        }
-      ],
-      "CYCLICAL": [
-        {
-          "field": "normalized_ebitda",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)"
-        },
-        {
-          "field": "normalized_revenue",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)"
-        },
-        {
-          "field": "normalized_fcf",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Missing normalized multi-year metrics (Cyclical)"
-        },
-        {
-          "field": "normalized_revenue",
-          "operator": "GT",
-          "value": 0,
-          "failure_reason_template": "Normalized Revenue <= 0"
-        },
-        {
-          "field": "cyclical_margins_check",
-          "operator": "CUSTOM",
-          "custom_eval": "eval_cyclical_margins"
-        }
-      ],
-      "DEFAULT": [
-        {
-          "field": "revenue_gate_status",
-          "operator": "CUSTOM",
-          "custom_eval": "eval_revenue_gate"
-        }
-      ]
-    },
-    "dilution_rules": {
-      "BIOTECH": [
-        {
-          "field": "financing_cash_per_new_share",
-          "operator": "CUSTOM",
-          "custom_eval": "eval_biotech_dilution"
-        }
-      ],
-      "CYCLICAL": [],
-      "DEFAULT": [
-        {
-          "field": "dilution_gate_status",
-          "operator": "CUSTOM",
-          "custom_eval": "eval_dilution_gate"
-        }
-      ]
-    },
-    "solvency_rules": {
-      "BANK": [
-        {
-          "field": "efficiency_ratio_ttm",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Efficiency Ratio missing (Bank)"
-        },
-        {
-          "field": "efficiency_ratio_ttm",
-          "operator": "LTE",
-          "value": 0.65,
-          "failure_reason_template": "Efficiency Ratio > 65% ({value:.2%})"
-        },
-        {
-          "field": "provision_to_loans",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Provision/Loans missing (Bank)"
-        },
-        {
-          "field": "provision_to_loans",
-          "operator": "LTE",
-          "value": 0.03,
-          "failure_reason_template": "Provision / Loans > 3%"
-        }
-      ],
-      "INSURANCE": [
-        {
-          "field": "combined_ratio_ttm",
-          "operator": "NOT_NONE",
-          "failure_type": "DATA_QUALITY",
-          "failure_reason_template": "Combined Ratio missing (Insurance)"
-        },
-        {
-          "field": "combined_ratio_ttm",
-          "operator": "LT",
-          "value": 1.0,
-          "failure_reason_template": "Combined Ratio >= 100% ({value:.2%})"
-        }
-      ],
-      "CYCLICAL": [],
-      "DEFAULT": [
-        {
-          "field": "solvency_gate_status",
-          "operator": "CUSTOM",
-          "custom_eval": "eval_solvency_gate"
-        }
-      ]
-    }
+    "exclude_profiles": [],
+    "exclude_foreign_issuers": false,
+    "required_metrics": []
   },
-  "excluded_sic_codes": [
-    "6798"
-  ],
+  "mandate": {
+    "id": "small_root",
+    "all": [
+      {
+        "id": "sm_market_cap_gte",
+        "metric": "market_cap",
+        "op": "GTE",
+        "value": 300000000,
+        "reason": "Market Cap < $300M"
+      },
+      {
+        "id": "sm_market_cap_lte",
+        "metric": "market_cap",
+        "op": "LTE",
+        "value": 4400000000,
+        "reason": "Market Cap > $4.4B"
+      },
+      {
+        "id": "sm_growth",
+        "by_profile": {
+          "BANK,INSURANCE": {
+            "id": "sm_tbv_growth",
+            "metric": "tbv_per_share_growth_yoy",
+            "op": "GT",
+            "value": 0.15,
+            "reason": "TBV Growth <= 15%"
+          },
+          "BIOTECH": {
+            "id": "sm_rnd_growth",
+            "metric": "rnd_growth_ttm_yoy",
+            "op": "GT",
+            "value": 0.0,
+            "reason": "R&D Spend decreasing (Biotech)"
+          },
+          "COMMODITY,CYCLICAL": {
+            "id": "sm_cyclical_margins",
+            "all": [
+              {
+                "id": "sm_norm_revenue",
+                "metric": "normalized_revenue",
+                "op": "GT",
+                "value": 0.0,
+                "reason": "Normalized Revenue <= 0"
+              },
+              {
+                "id": "sm_norm_ebitda_margin",
+                "metric": "normalized_ebitda_margin",
+                "op": "GTE",
+                "value": 0.2,
+                "reason": "Normalized EBITDA margin < 20%"
+              },
+              {
+                "id": "sm_norm_fcf_margin",
+                "metric": "normalized_fcf_margin",
+                "op": "GTE",
+                "value": 0.05,
+                "reason": "Normalized FCF margin < 5%"
+              }
+            ]
+          },
+          "DEFAULT": {
+            "id": "sm_revenue_growth",
+            "metric": "revenue_growth_ttm_yoy",
+            "op": "GT",
+            "value": 0.15,
+            "reason": "Revenue Growth TTM YoY <= 15%"
+          }
+        }
+      },
+      {
+        "id": "sm_dilution",
+        "by_profile": {
+          "BIOTECH": {
+            "id": "sm_biotech_financing",
+            "metric": "financing_cash_per_new_share_to_price",
+            "op": "GTE",
+            "value": 0.25,
+            "reason": "Highly destructive dilution (Biotech)"
+          },
+          "COMMODITY,CYCLICAL": null,
+          "DEFAULT": {
+            "id": "sm_dilution_lte",
+            "metric": "diluted_shares_growth_yoy",
+            "op": "LTE",
+            "value": 0.06,
+            "reason": "Dilution TTM YoY > 6%"
+          }
+        }
+      },
+      {
+        "id": "sm_solvency_by_profile",
+        "by_profile": {
+          "BANK": {
+            "id": "sm_bank",
+            "all": [
+              {
+                "id": "sm_bank_efficiency",
+                "metric": "efficiency_ratio_ttm",
+                "op": "LTE",
+                "value": 0.65,
+                "reason": "Efficiency Ratio > 65%"
+              },
+              {
+                "id": "sm_bank_provision",
+                "metric": "provision_to_loans",
+                "op": "LTE",
+                "value": 0.03,
+                "reason": "Provision / Loans > 3%"
+              }
+            ]
+          },
+          "INSURANCE": {
+            "id": "sm_combined_ratio",
+            "metric": "combined_ratio_ttm",
+            "op": "LT",
+            "value": 1.0,
+            "reason": "Combined Ratio >= 100%"
+          },
+          "COMMODITY,CYCLICAL": null,
+          "DEFAULT": {
+            "id": "sm_solvency",
+            "if": {
+              "id": "sm_ebitda_positive",
+              "metric": "ebitda_ttm",
+              "op": "GT",
+              "value": 0,
+              "reason": "EBITDA <= 0",
+              "if_missing": "fail"
+            },
+            "then": {
+              "id": "sm_net_debt_to_ebitda",
+              "metric": "net_debt_to_ebitda",
+              "op": "LTE",
+              "value": 3.0,
+              "reason": "Net Debt / EBITDA >= 3x"
+            },
+            "else": {
+              "id": "sm_negative_ebitda",
+              "if": {
+                "id": "sm_cash_burning",
+                "metric": "cash_burning",
+                "op": "EQ",
+                "value": true,
+                "reason": "does not burn cash"
+              },
+              "then": {
+                "id": "sm_runway",
+                "metric": "cash_runway_months",
+                "op": "GTE",
+                "value": 18.0,
+                "reason": "Cash Runway < 18 months"
+              },
+              "else": {
+                "id": "sm_net_cash",
+                "metric": "net_debt",
+                "op": "LTE",
+                "value": 0.0,
+                "reason": "Net Debt > 0 (EBITDA <= 0)"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
   "metric_gates": {
     "description": "Thresholds of the gate statuses computed for every company (revenue, dilution, solvency, liquidity).",
     "min_revenue_growth_ttm_yoy": 0.15,
@@ -195,11 +184,6 @@
     "max_net_debt_to_ebitda": 3.0,
     "min_cash_runway_months": 18.0,
     "low_liquidity_adv_20d_usd": 2000000.0
-  },
-  "evaluator_params": {
-    "biotech_min_financing_cash_per_new_share_to_price": 0.25,
-    "cyclical_min_normalized_ebitda_margin": 0.2,
-    "cyclical_min_normalized_fcf_margin": 0.05
   },
   "valuation_ranking": {
     "description": "Harmonized valuation score: percentile-weighted yields per cohort (A: EBITDA > 0, B: otherwise).",
