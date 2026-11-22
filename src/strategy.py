@@ -35,7 +35,7 @@ KEYS = {
     "pillar": {"weight", "metrics"},
     "metric": {"weight", "input", "score", "missing"},
     "penalties": {"description", "floor", "lookback_years", "rules"},
-    "valuation": {"description", "yields", "yields_weight", "relative"},
+    "valuation": {"description", "yields", "yields_weight", "relative", "ev_floor_to_market_cap"},
     "relative": {"weight", "multiple", "drivers", "industry_dummies", "min_r2", "min_companies"},
     "selection": {"description", "min_quality", "quality_exponent", "max_companies", "retention_rank"},
 }

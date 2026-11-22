@@ -89,6 +89,7 @@ def synthetic_company(i, names, rnd):
         else:
             vals[n] = -0.05 + 0.4 * latent + rnd.gauss(0, 0.08) if rnd.random() < 0.9 else None
     vals["market_cap"] = 10 ** rnd.uniform(8, 11.5)
+    vals["enterprise_value"] = vals["market_cap"] * rnd.uniform(0.2, 1.5)
     vals["revenue_ttm"] = 10 ** rnd.uniform(6, 10)
     vals["cash_burning"] = rnd.random() < (0.8 if (vals.get("ebitda_ttm") or 0) <= 0 else 0.1)
     if vals["cash_burning"]:

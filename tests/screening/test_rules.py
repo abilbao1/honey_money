@@ -98,3 +98,16 @@ def test_strategy_file_errors_stop_the_run(tmp_path):
     p2.write_text(json.dumps(dict(good, hygiene={"exclude_profile": ["BANK"]})), encoding="utf-8")
     with pytest.raises(StrategyError, match="unknown keys"):
         load(str(p2))
+
+
+def test_transition_zone_passes_with_a_penalty():
+    rule = r("dilution", "LTE", 0.02, transition={"band": 0.02, "factor_at_band": 0.6})
+    assert rules.evaluate(rule, Stub(dilution=0.01), "DEFAULT").soft == []
+    mid = rules.evaluate(rule, Stub(dilution=0.03), "DEFAULT")
+    assert mid.passed and mid.soft[0][1] == pytest.approx(0.8)
+    assert not rules.evaluate(rule, Stub(dilution=0.045), "DEFAULT").passed
+    # an "any" keeps the branch that passes with the smallest penalty
+    tree = {"id": "x", "any": [rule, r("fcf", "GTE", 0.1)]}
+    assert rules.evaluate(tree, Stub(dilution=0.03, fcf=0.2), "DEFAULT").soft == []
+    with pytest.raises(rules.RuleError, match="transition"):
+        rules.validate(r("a", "EQ", 1, transition={"band": 1, "factor_at_band": 0.5}), profile_names())

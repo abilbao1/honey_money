@@ -5,19 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "federales"
 version = "0.1.0"
-description = "FAST: Stage 1 screening and FAST Company Score for US equities"
+description = "FAST: strategy filter, quality and valuation scores and DEEP selection for US equities"
 requires-python = ">=3.11"
 # Exact versions: FAST output depends on them (see requirements.txt for the full pinned set).
 dependencies = [
     "google-genai==2.21.0",
     "groq==1.7.0",
-    "jinja2==3.1.6",
     "numpy==2.5.2",
     "pandas==3.0.5",
     "pyarrow==25.0.1",
     "pydantic==2.13.5",
     "python-dotenv==1.2.3",
-    "pyyaml==6.0.3",
     "requests==2.34.2",
     "yfinance==1.7.0",
 ]
@@ -31,9 +29,6 @@ federales = "src.cli:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
-
-[tool.setuptools.package-data]
-"src.scoring.reporting" = ["templates/*.j2", "*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

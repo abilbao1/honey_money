@@ -5,6 +5,8 @@ strategy["valuation"]:
                       each yield is a percentile against the whole universe of the strategy (after hygiene); a
                       negative yield (losses, cash burn) is simply low. The yields part is their weighted mean,
                       with the weight of a missing yield given to the others.
+    ev_floor_to_market_cap   (optional) the enterprise value of the yields is at least this share of the market
+                      cap, so that a company whose cash is most of its value does not get an extreme yield
     yields_weight     weight of the yields part
     relative          price relative to quality, by a cross-sectional regression fitted in every run:
         {"weight": w, "multiple": "<catalog multiple, e.g. ev_to_gross_profit>",
@@ -22,15 +24,26 @@ import numpy as np
 from src.scoring.quality import percentile
 
 
+def _yield(r: Dict[str, Any], yid: str, floor: Optional[float]) -> Optional[float]:
+    """The yield of the catalog, on an enterprise value of at least floor × market cap."""
+    x = r["inputs"][f"yield:{yid}"][0]
+    if x is None or floor is None:
+        return x
+    ev, mc = r["inputs"]["valuation:enterprise_value"][0], r["inputs"]["valuation:market_cap"][0]
+    if ev is None or mc is None or ev <= 0 or ev >= floor * mc:
+        return x
+    return x * ev / (floor * mc)
+
+
 def _yields(rows: List[Dict[str, Any]], val: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-    tables = {}
-    for yid in val["yields"]:
-        tables[yid] = sorted(r["inputs"][f"yield:{yid}"][0] for r in rows if r["inputs"][f"yield:{yid}"][0] is not None)
+    floor = val.get("ev_floor_to_market_cap")
+    vals = {r["ticker"]: {yid: _yield(r, yid, floor) for yid in val["yields"]} for r in rows}
+    tables = {yid: sorted(v[yid] for v in vals.values() if v[yid] is not None) for yid in val["yields"]}
     out = {}
     for r in rows:
         parts, acc, w = {}, 0.0, 0.0
         for yid, y in val["yields"].items():
-            x = r["inputs"][f"yield:{yid}"][0]
+            x = vals[r["ticker"]][yid]
             pct = percentile(x, tables[yid]) if x is not None else None
             parts[yid] = {"value": x, "percentile": None if pct is None else round(pct, 2)}
             if pct is not None:

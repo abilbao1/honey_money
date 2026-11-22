@@ -194,7 +194,7 @@
       "capital_intensive_capex_to_revenue": 0.1,
       "high_turnover_min": 1.0
     },
-    "min_pillar_coverage": 0.6,
+    "min_pillar_coverage": 0.5,
     "pillars": {
       "profitability": {
         "weight": 0.3,
@@ -866,6 +866,7 @@
         "weight": 0.25
       }
     },
+    "ev_floor_to_market_cap": 0.5,
     "yields_weight": 0.7,
     "relative": {
       "weight": 0.3,

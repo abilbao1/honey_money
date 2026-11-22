@@ -12,6 +12,10 @@ A rule is a JSON node:
 
 Operators: GT, GTE, LT, LTE, EQ, NEQ. A metric without value gives INSUFFICIENT_DATA (with its catalog status
 in the reason), unless the rule says "if_missing": "fail" or "pass". Results: PASS, FAIL, INSUFFICIENT_DATA.
+
+Transition zone (optional, numeric GT/GTE/LT/LTE rules): "transition": {"band": b, "factor_at_band": f}. A value
+that misses the threshold by less than b passes, with a factor that goes from 1 at the threshold to f at the end
+of the band; the score multiplies the quality by it, like a penalty (src/scoring/penalties.py).
 """
 import operator
 from dataclasses import dataclass, field
@@ -34,6 +38,7 @@ class Outcome:
     failed: List[str] = field(default_factory=list)        # reasons of the rules that failed
     missing: List[str] = field(default_factory=list)       # rules without data
     branches: List[str] = field(default_factory=list)      # ids of the "any" children that passed
+    soft: List[List[Any]] = field(default_factory=list)    # [rule id, factor, reason] of the transition zones
 
     @property
     def passed(self) -> bool:
@@ -60,6 +65,10 @@ def validate(node: Dict[str, Any], profiles: Iterable[str], path: str = "$") -> 
             raise RuleError(f"{here}: missing 'value'")
         if node.get("if_missing", "insufficient") not in ("insufficient", "fail", "pass"):
             raise RuleError(f"{here}: if_missing must be insufficient, fail or pass")
+        tr = node.get("transition")
+        if tr is not None and (node["op"] not in ("GT", "GTE", "LT", "LTE") or set(tr) != {"band", "factor_at_band"}
+                               or not tr["band"] > 0 or not 0 <= tr["factor_at_band"] <= 1):
+            raise RuleError(f"{here}: transition needs a GT/GTE/LT/LTE rule and {{'band': > 0, 'factor_at_band': 0-1}}")
     elif kind in ("all", "any"):
         if not node[kind]:
             raise RuleError(f"{here}: empty '{kind}'")
@@ -124,10 +133,11 @@ def evaluate(node: Dict[str, Any], company, profile: str) -> Outcome:
         missing = [r for c in children for r in c.missing]
         branches = [b for c in children for b in c.branches]
         status = FAIL if failed else INSUFFICIENT if missing else PASS
-        return Outcome(status, failed, missing, branches)
+        return Outcome(status, failed, missing, branches, [x for c in children for x in c.soft])
     ok = [(child, c) for child, c in zip(node[kind], children) if c.passed]
     if ok:
-        return Outcome(PASS, branches=[ok[0][0].get("id", "")] + ok[0][1].branches)
+        best = min(ok, key=lambda oc: _product(oc[1].soft) * -1)   # the branch that passes with the least penalty
+        return Outcome(PASS, branches=[best[0].get("id", "")] + best[1].branches, soft=best[1].soft)
     if any(c.status == INSUFFICIENT for c in children):
         return Outcome(INSUFFICIENT, missing=[r for c in children for r in c.missing])
     return Outcome(FAIL, failed=[r for c in children for r in c.failed])
@@ -145,4 +155,18 @@ def _atomic(node: Dict[str, Any], company) -> Outcome:
         return Outcome(INSUFFICIENT, missing=[f"{node['metric']} missing ({v.status}: {v.note})"[:240]])
     if OPS[node["op"]](v.value, node["value"]):
         return Outcome(PASS)
+    tr = node.get("transition")
+    if tr and isinstance(v.value, (int, float)):
+        gap = abs(v.value - node["value"])
+        if gap < tr["band"]:
+            f = 1.0 - (1.0 - tr["factor_at_band"]) * gap / tr["band"]
+            return Outcome(PASS, soft=[[node.get("id", node["metric"]), round(f, 4),
+                                        f"{reason} ({node['metric']} {v.value:.4g}, in the transition zone)"]])
     return Outcome(FAIL, failed=[reason])
+
+
+def _product(soft) -> float:
+    out = 1.0
+    for _, f, _ in soft:
+        out *= f
+    return out

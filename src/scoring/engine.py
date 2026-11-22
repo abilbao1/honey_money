@@ -20,7 +20,8 @@ def score_universe(uni: List[Dict[str, Any]], strat: Dict[str, Any], survivors: 
         if r["ticker"] not in keep:
             continue
         sig = signals.get(r["ticker"], {})
-        pen = penalties.apply(qual[r["ticker"]]["quality_before_penalties"], strat["penalties"], r["inputs"], sig)
+        pen = penalties.apply(qual[r["ticker"]]["quality_before_penalties"], strat["penalties"], r["inputs"], sig,
+                              r.get("soft"))
         records.append({"ticker": r["ticker"], "cik": r["cik"], "name": r["name"], "sic": r["sic"],
                         "classification": r["classification"],
                         "quality": {"score": pen["quality"], **qual[r["ticker"]], "penalty_factor": pen["factor"],

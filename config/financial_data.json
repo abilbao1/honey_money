@@ -49,6 +49,11 @@
       "operating_cash_to_revenue": 0.02,
       "min_invested_capital_to_revenue": 0.01
     },
+    "ten_k_contrast": {
+      "description": "Contrast of the key figures of the companies that go to DEEP with the statements of their latest 10-K (src/scoring/contrast.py): a figure matches within half a unit of the statement's scale or `tolerance`; a gap up to `close` is reported as CLOSE (a definition difference), beyond it as MISMATCH.",
+      "tolerance": 0.005,
+      "close": 0.05
+    },
     "plausibility": {
       "description": "Values that are left out with a reason (status IMPLAUSIBLE). scale: two total tags of one report that differ by a scale factor (x1000, x1000000) -> the one consistent with the company's other periods wins; a value of a scale concept whose rate differs from the two adjacent periods by a factor inside scale_band (those two consistent within scale_neighbour_max) -> left out. spike: a value of a scale concept that jumps by spike_factor or more against both adjacent periods in the same direction -> left out. Scale concepts are sizes that do not cross zero (revenue, assets, shares...). nonnegative: concepts that can never be negative; a negative value is left out when it is material (at least negative_materiality_to_assets of the latest total assets).",
       "scale_factors": [1000, 1000000],

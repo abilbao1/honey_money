@@ -46,7 +46,7 @@ def decide(c, sic: str, strategy: Dict[str, Any]) -> Dict[str, Any]:
         out.update(failure_type=h[0], reasons=[h[1]])
         return out
     res = rules.evaluate(strategy["mandate"], c, profile)
-    out.update(passed=res.passed, universe=True, missing=res.missing, branches=res.branches,
+    out.update(passed=res.passed, universe=True, missing=res.missing, branches=res.branches, soft=res.soft,
                reasons=res.failed or res.missing,
                failure_type="" if res.passed else ("ECONOMIC" if res.status == rules.FAIL else "DATA_QUALITY"))
     out["classification"] = {

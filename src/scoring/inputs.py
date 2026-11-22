@@ -27,6 +27,9 @@ def specs(strategy: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     val = strategy["valuation"]
     for yid, y in val["yields"].items():
         out[f"yield:{yid}"] = {"metric": y["metric"]}
+    if "ev_floor_to_market_cap" in val:
+        out["valuation:enterprise_value"] = {"metric": "enterprise_value"}
+        out["valuation:market_cap"] = {"metric": "market_cap"}
     rel = val.get("relative")
     if rel:
         out["relative:multiple"] = {"metric": rel["multiple"]}

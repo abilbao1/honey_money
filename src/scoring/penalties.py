@@ -40,10 +40,15 @@ def factor(rule: Dict[str, Any], value: Optional[float], signals: Dict[str, Any]
     return (st["factor"], f"{value:.4g} {st['op']} {st['value']}") if hit else (1.0, "")
 
 
-def apply(q: Optional[float], rules: Dict[str, Any], inputs: Dict[str, Any], signals: Dict[str, Any]) -> Dict[str, Any]:
-    """Quality after penalties and the points each penalty took, in the order of the strategy."""
-    rows: List[Dict[str, Any]] = []
+def apply(q: Optional[float], rules: Dict[str, Any], inputs: Dict[str, Any], signals: Dict[str, Any],
+          soft: Optional[List[List[Any]]] = None) -> Dict[str, Any]:
+    """Quality after penalties and the points each penalty took, in the order of the strategy; `soft` are the
+    transition zones of the mandate rules the company passed by little (src/screening/rules.py)."""
+    rows: List[Dict[str, Any]] = [{"id": f"mandate:{rid}", "factor": f, "reason": why, "evaluated": True}
+                                  for rid, f, why in (soft or [])]
     product = 1.0
+    for r in rows:
+        product *= r["factor"]
     for rule in rules["rules"]:
         value = inputs.get(f"penalty:{rule['id']}", (None,))[0] if "input" in rule else None
         f, reason = factor(rule, value, signals)

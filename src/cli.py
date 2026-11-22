@@ -17,6 +17,7 @@
     federales fetch facts                     companyfacts.zip (only if the SEC has a newer one)
     federales fetch market    --cutoff D      market data snapshot of D
     federales fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
+    federales fetch statements --run-dir R             10-K statements of the companies R sends to DEEP
 
 screen / score always work on local files; only `fetch` and an online `run` use the network.
 """
@@ -70,6 +71,8 @@ def main(argv=None) -> int:
     p_docs.add_argument("--cutoff", required=True)
     p_docs.add_argument("--run-dir", required=True)
     p_docs.add_argument("--workers", type=int, default=4)
+    p_stm = fetch_sub.add_parser("statements", help="10-K statements of the companies a scored run sends to DEEP.")
+    p_stm.add_argument("--run-dir", required=True)
 
     args = parser.parse_args(argv)
     if getattr(args, "facts_zip", None):
@@ -117,6 +120,8 @@ def _fetch(args) -> None:
     elif args.what == "market":
         from src.fetch import market_data
         market_data.run(args.cutoff)
+    elif args.what == "statements":
+        pipeline.score(args.run_dir, fetch_statements=True)
     else:
         from src.fetch import sec_documents
         sec_documents.run(args.run_dir, args.cutoff, workers=args.workers)

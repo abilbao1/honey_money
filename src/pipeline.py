@@ -47,7 +47,7 @@ def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limi
         else:
             market_data.run(data_cutoff)
     screen(strategy, data_cutoff, run_dir, limit=limit, fetch_documents=online)
-    score(run_dir, data_cutoff=data_cutoff)
+    score(run_dir, data_cutoff=data_cutoff, fetch_statements=online)
 
 
 def _strategy(strategy: str) -> Dict[str, Any]:
@@ -162,7 +162,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
         indent=1), encoding="utf-8")
     uni = [d for d in rows if d["universe"]]
     Path(output_dir, "universe.json").write_text(json.dumps(
-        {"data_cutoff": data_cutoff, "companies": [{k: d[k] for k in ("ticker", "cik", "name", "sic", "passed",
+        {"data_cutoff": data_cutoff, "companies": [{k: d[k] for k in ("ticker", "cik", "name", "sic", "passed", "soft",
                                                                       "classification", "inputs")} for d in uni]}),
         encoding="utf-8")
     survivors = [d for d in rows if d["passed"]]
@@ -211,8 +211,9 @@ def _previous_selection(run_dir: Path, strategy_id: str, data_cutoff: str) -> Di
     return {"data_cutoff": best[0], "run_dir": best[1], "selected": best[2]} if best else {}
 
 
-def score(run_dir: str, data_cutoff: Optional[str] = None) -> Dict[str, Any]:
-    """Quality, valuation and DEEP selection of the survivors of a screened run."""
+def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: bool = False) -> Dict[str, Any]:
+    """Quality, valuation and DEEP selection of the survivors of a screened run, and the contrast of the
+    selected companies with their 10-K (fetch_statements: download the statements not cached yet)."""
     from src.fetch.sec_documents import load_documentary_snapshot
     from src.scoring import integrity
     from src.scoring.engine import score_universe
@@ -237,6 +238,7 @@ def score(run_dir: str, data_cutoff: Optional[str] = None) -> Dict[str, Any]:
         prev = _previous_selection(run_path, strat["strategy_id"], data_cutoff)
         records, fit = score_universe(uni, strat, [r["ticker"] for r in survivors], signals, prev.get("selected", []))
     records.sort(key=lambda x: (x["selection"]["rank"] is None, x["selection"]["rank"] or 0, x["ticker"]))
+    _contrast([x for x in records if x["selection"]["selected"]], data_cutoff, fetch_statements)
     out = {"data_cutoff": data_cutoff, "strategy_id": strat["strategy_id"], "strategy_version": strat["strategy_version"],
            "code_commit": meta.get("code_commit"), "universe_size": len(uni), "survivors": len(survivors),
            "distress_blocked": sorted(blocked), "previous_run": prev, "relative_fit": fit,
@@ -247,11 +249,38 @@ def score(run_dir: str, data_cutoff: Optional[str] = None) -> Dict[str, Any]:
     return out
 
 
+def _contrast(selected: List[Dict[str, Any]], data_cutoff: str, fetch: bool) -> None:
+    """Key figures of the companies that go to DEEP against the statements of their latest 10-K."""
+    from src.fetch import sec_statements
+    from src.financials import store
+    from src.financials.catalog import Company
+    from src.scoring import contrast
+
+    facts = {x["ticker"]: store.load(x["cik"], data_cutoff) for x in selected}
+    companies = {t: Company(f, {}, t, data_cutoff) for t, f in facts.items() if f is not None}
+    filings = {c.facts.cik: contrast.latest_accession(c) for c in companies.values()}
+    if fetch:
+        sec_statements.run_for(filings)
+    for x in selected:
+        c = companies.get(x["ticker"])
+        if c is None:
+            x["ten_k_check"] = {"status": "NOT_CHECKED", "reason": "no facts in companyfacts.zip", "figures": {}}
+            continue
+        acc = filings.get(c.facts.cik)
+        x["ten_k_check"] = contrast.check(c, sec_statements.load(acc) if acc else None)
+        if x["ten_k_check"]["status"] == "MISMATCH":
+            logger.warning(f"  10-K contrast of {x['ticker']}: figures to review {x['ten_k_check']['mismatches']}")
+    unchecked = [x["ticker"] for x in selected if x["ten_k_check"]["status"] == "NOT_CHECKED"]
+    if unchecked:
+        logger.warning(f"  10-K contrast not done (statements not downloaded; `federales fetch statements`): "
+                       f"{', '.join(unchecked)}")
+
+
 def _write_csv(path: Path, records: List[Dict[str, Any]], strat: Dict[str, Any]) -> None:
     pillars = list(strat["quality"]["pillars"])
     cols = (["rank", "selected", "ticker", "name", "quality", "quality_before_penalties", "penalty_factor", "valuation",
              "combined"] + [f"pillar_{p}" for p in pillars] + ["penalties", "industry", "business_model",
-                                                               "life_cycle_adjusted", "reason"])
+                                                               "life_cycle_adjusted", "ten_k_check", "reason"])
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(cols)
@@ -262,4 +291,5 @@ def _write_csv(path: Path, records: List[Dict[str, Any]], strat: Dict[str, Any])
                         q["penalty_factor"], x["valuation"]["score"], s["combined"]]
                        + [q["pillars"][p]["score"] for p in pillars]
                        + [pen, x["classification"].get("industry"), x["classification"].get("business_model"),
-                          x["classification"].get("life_cycle_adjusted"), s["reason"]])
+                          x["classification"].get("life_cycle_adjusted"),
+                          x.get("ten_k_check", {}).get("status", ""), s["reason"]])

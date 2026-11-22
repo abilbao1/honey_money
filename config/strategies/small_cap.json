@@ -175,7 +175,7 @@
       "capital_intensive_capex_to_revenue": 0.1,
       "high_turnover_min": 1.0
     },
-    "min_pillar_coverage": 0.6,
+    "min_pillar_coverage": 0.5,
     "pillars": {
       "growth": {
         "weight": 0.3,
@@ -220,7 +220,7 @@
         "weight": 0.2,
         "metrics": {
           "gross_profit_to_assets": {
-            "weight": 0.4,
+            "weight": 0.3,
             "input": {
               "series": "gross_profit_to_assets_annual",
               "aggregate": "recency_mean"
@@ -232,7 +232,7 @@
             "missing": "reweight"
           },
           "gross_margin": {
-            "weight": 0.3,
+            "weight": 0.2,
             "input": {
               "series": "gross_margin_annual",
               "aggregate": "recency_mean"
@@ -271,9 +271,21 @@
             "missing": "reweight"
           },
           "operating_margin_change": {
-            "weight": 0.3,
+            "weight": 0.25,
             "input": {
               "metric": "operating_margin_change_yoy"
+            },
+            "score": {
+              "normalization": "peer",
+              "higher_is_better": true
+            },
+            "missing": "reweight"
+          },
+          "cfo_to_assets": {
+            "weight": 0.25,
+            "input": {
+              "series": "cfo_to_assets_annual",
+              "aggregate": "recency_mean"
             },
             "score": {
               "normalization": "peer",
@@ -592,6 +604,7 @@
         "weight": 0.2
       }
     },
+    "ev_floor_to_market_cap": 0.5,
     "yields_weight": 0.6,
     "relative": {
       "weight": 0.4,
