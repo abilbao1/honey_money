@@ -322,7 +322,7 @@ def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], ta
     out: Dict[Tuple, Fact] = {}
     conflicts: Dict[Tuple, List[Dict[str, Any]]] = {}
     check_scale = concept.name in param("plausibility")["scale_concepts"]
-    for key in periods:
+    for key in sorted(periods, key=lambda k: tuple(str(x) for x in k)):   # fixed order: the result never depends on set order
         # the latest report that gives the period wins (restatements); within it, precedence
         latest = max(by_tag[t][key]["filed"] for t in totals + parts if key in by_tag[t])
         same_report = [by_tag[t][key] for t in totals if key in by_tag[t] and by_tag[t][key]["filed"] == latest]
