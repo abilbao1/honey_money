@@ -28,7 +28,7 @@ IMPLAUSIBLE = "IMPLAUSIBLE"
 REASONS = {OK: "disponible", NOT_REPORTED: "no viene", NOT_APPLICABLE: "no aplica",
            STALE: "dato antiguo", NOT_COMPUTABLE: "no se puede calcular", IMPLAUSIBLE: "dato inverosímil"}
 WINDOWS = ("TTM", "LATEST", "LATEST_FY", "1Y", "3Y", "5Y", "ANNUAL_SERIES", "MARKET")
-UNITS = ("USD", "RATIO", "SHARES", "MONTHS", "BOOL", "COUNT", "USD_PER_SHARE", "SERIES")
+UNITS = ("USD", "RATIO", "SHARES", "MONTHS", "BOOL", "COUNT", "USD_PER_SHARE", "SERIES", "LABEL")
 
 
 @dataclass(frozen=True)

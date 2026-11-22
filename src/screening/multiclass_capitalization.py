@@ -201,63 +201,6 @@ def resolve_common_share_classes_from_universe_entry(entry: Dict[str, Any]) -> L
     return resolved or ([primary] if primary else [])
 
 
-def deduplicate_candidates_by_cik(candidates: List[Any]) -> Tuple[List[Any], List[Dict[str, Any]]]:
-    """
-    Groups candidates by 10-digit normalized CIK and ensures strictly 1 candidate per unique CIK
-    using classify_and_resolve_issuer_securities.
-    """
-    from collections import defaultdict
-
-    def _get_item_cik_sym(item: Any) -> Tuple[str, str]:
-        if isinstance(item, dict):
-            sym = item.get("symbol") or item.get("ticker") or ""
-            cik = item.get("cik") or ""
-        elif hasattr(item, "candidate"):
-            sym = getattr(item.candidate, "ticker", "") or getattr(item.candidate, "symbol", "")
-            cik = getattr(item.candidate, "cik", "")
-        else:
-            sym = getattr(item, "ticker", "") or getattr(item, "symbol", "")
-            cik = getattr(item, "cik", "")
-        return str(cik or "").strip().zfill(10), str(sym or "").strip().upper()
-
-    by_cik = defaultdict(list)
-    for c in candidates:
-        cik_norm, sym = _get_item_cik_sym(c)
-        by_cik[cik_norm].append((c, sym))
-
-    deduplicated_candidates: List[Any] = []
-    excluded_duplicates: List[Dict[str, Any]] = []
-
-    for cik_norm in sorted(by_cik.keys()):
-        items_with_sym = by_cik[cik_norm]
-        sec_list = [{"symbol": sym, "_orig": item} for item, sym in items_with_sym]
-        res = classify_and_resolve_issuer_securities(sec_list, cik_norm)
-        winner_sym = res.get("canonical_security_key")
-
-        if winner_sym:
-            winner_item = next(item for item, sym in items_with_sym if sym == winner_sym)
-            deduplicated_candidates.append(winner_item)
-            for item, sym in items_with_sym:
-                if sym != winner_sym:
-                    reason = "SECONDARY_COMMON_CLASS" if sym in res["classes_included"] else "EXCLUDED_NON_COMMON"
-                    excluded_duplicates.append({
-                        "cik": cik_norm,
-                        "symbol": sym,
-                        "reason": reason,
-                        "canonical_security": winner_sym,
-                    })
-        else:
-            for item, sym in items_with_sym:
-                excluded_duplicates.append({
-                    "cik": cik_norm,
-                    "symbol": sym,
-                    "reason": "ALL_DERIVATIVES",
-                    "canonical_security": None,
-                })
-
-    return deduplicated_candidates, excluded_duplicates
-
-
 def resolve_issuer_capitalization(
     canonical_issuer_key: str,
     canonical_security_key: str,

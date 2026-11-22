@@ -36,3 +36,23 @@ def profile_of(sic: str, revenue_ttm: Optional[float] = None) -> str:
 
 def normalization_years() -> int:
     return sectors()["profiles"]["CYCLICAL"]["normalization_years"]
+
+
+INDUSTRIES_FILE = Path(__file__).resolve().parents[2] / "config" / "industries.json"
+
+
+@lru_cache(maxsize=1)
+def industries() -> Dict[str, Any]:
+    return json.loads(INDUSTRIES_FILE.read_text(encoding="utf-8"))
+
+
+def industry_of(sic: str) -> str:
+    """Fama-French 12 industry of a SIC code (config/industries.json)."""
+    try:
+        code = int(str(sic))
+    except ValueError:
+        return industries()["other"]
+    for name, ranges in industries()["industries"].items():
+        if any(lo <= code <= hi for lo, hi in ranges):
+            return name
+    return industries()["other"]

@@ -1,48 +1,57 @@
-"""The DEEP reader returns FAST results exactly as FAST wrote them."""
+"""The DEEP reader returns FAST results exactly as FAST wrote them; a strategy defined only by a file in a
+temporary folder runs end to end without touching the code."""
+import copy
 import json
-
-from src.scoring.policy import load_policy
-from pathlib import Path
 
 import pytest
 
+from src import pipeline
 from src.deep.fast_reader import read_fast_run
-from src.pipeline import score
+from src.scoring.inputs import compute_all, specs
+from src.strategy import load
+from tests.scoring.test_engine import Stub, universe_of
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scoring"
+
+def _third_strategy(tmp_path):
+    s = copy.deepcopy(load("mid-large"))
+    s["strategy_id"], s["strategy_version"] = "TEST_THIRD", "0.1.0"
+    s["selection"]["max_companies"], s["selection"]["min_quality"] = 5, 40
+    s["quality"]["pillars"].pop("shareholder")
+    path = tmp_path / "third.json"
+    path.write_text(json.dumps(s), encoding="utf-8")
+    return path, s
 
 
-@pytest.fixture(scope="module")
-def run_dir(tmp_path_factory):
-    out = tmp_path_factory.mktemp("deep") / "run"
-    score(str(out), data_cutoff="2026-10-08", strategy="mid-large",
-          input_parquet=str(FIXTURES / "fast_input_sample.parquet"), render_reports=False)
-    return out
+@pytest.fixture()
+def run_dir(tmp_path):
+    path, strat = _third_strategy(tmp_path)
+    rows = universe_of(strat, n=120)
+    sp, rec = specs(strat), strat["quality"]["recency"]
+    uni = [{"ticker": r["ticker"], "cik": r["cik"], "name": r["name"], "sic": r["sic"], "passed": i % 3 == 0,
+            "classification": {"industry": r["industry"], "profile": "DEFAULT", "business_model": "ASSET_LIGHT"},
+            "inputs": compute_all(Stub(r["vals"]), sp, rec)} for i, r in enumerate(rows)]
+    d = tmp_path / "2026-10-08_third"
+    d.mkdir()
+    (d / "run.json").write_text(json.dumps({"strategy": str(path), "data_cutoff": "2026-10-08"}), encoding="utf-8")
+    (d / "universe.json").write_text(json.dumps({"companies": uni}), encoding="utf-8")
+    (d / "distress.json").write_text(json.dumps({"companies": [
+        {"ticker": "T003", "cik": rows[3]["cik"], "status": "BLOCKED"}]}), encoding="utf-8")
+    pipeline.score(str(d))
+    return d
 
 
 def test_reads_every_company_unchanged(run_dir):
     run = read_fast_run(str(run_dir))
     payload = json.loads((run_dir / "company_scores.json").read_text(encoding="utf-8"))
-    assert run.data_cutoff == "2026-10-08" and run.strategy == "mid-large" and run.policy_version == load_policy().version
-    assert len(run.companies) == len(payload["scores"]) == 14
-    for rec in payload["scores"]:
+    assert run.strategy_id == "TEST_THIRD" and run.data_cutoff == "2026-10-08"
+    assert len(run.companies) == len(payload["companies"]) == 39       # 40 survivors, one blocked by distress
+    assert "T003" not in {c.ticker for c in run.companies.values()}
+    for rec in payload["companies"]:
         res = run.get(rec["cik"])
-        assert res.score_primary == rec["score_primary"]
-        assert res.coverage_tier == rec["coverage_tier"]
-        assert res.result_status == rec["result_status"]
-        assert res.dimension_scores["GOVERNANCE_EXECUTION_AND_RISK"] == rec["D4"]
-
-
-def test_components_and_lookup(run_dir):
-    run = read_fast_run(str(run_dir))
-    msft = run.get("msft")
-    assert msft.cik == "0000789019" and msft.is_scored
-    comp = {c.component_id: c for c in msft.components}
-    acct = comp["accounting_and_disclosure_integrity"]
-    assert acct.score == 90.0 and acct.dimension == "GOVERNANCE_EXECUTION_AND_RISK"
-    assert len(msft.components) > 10
-    nem = run.get("1164727")
-    assert not nem.is_scored and nem.population_bucket == "OUT_OF_SCOPE" and nem.components == ()
-    assert len(run.scored()) == 11
+        assert res.quality == rec["quality"]["score"] and res.valuation == rec["valuation"]["score"]
+        assert set(res.pillars) == {"profitability", "growth", "resilience", "reinvestment"}
+    sel = run.deep_selected()
+    assert len(sel) == 5 and [r.rank for r in sel] == sorted(r.rank for r in sel)
+    assert run.get(sel[0].ticker.lower()) is sel[0]
     with pytest.raises(KeyError):
         run.get("ZZZZ")

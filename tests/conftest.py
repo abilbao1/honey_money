@@ -10,7 +10,7 @@ os.environ.setdefault("FEDERALES_CACHE_DIR", tempfile.mkdtemp(prefix="federales_
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 LOCAL_SNAPSHOTS = [
     DATA_DIR / "sec_edgar" / "companyfacts.zip",
-    DATA_DIR / "security_master" / "security_master_2026-09-04.json",
+    DATA_DIR / "market_data" / "preliminary_market_data_snapshot_2026-10-08.parquet",
 ]
 
 
@@ -27,25 +27,3 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "local_data" in item.keywords:
             item.add_marker(skip)
-
-
-SECURITY_MASTER_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "security_master" / "security_master_fixture.json"
-REAL_SECURITY_MASTER = DATA_DIR / "security_master" / "security_master_2026-09-04.json"
-
-
-@pytest.fixture(autouse=True)
-def _security_master_fixture():
-    """Every test starts with the small security master fixture loaded."""
-    from src.scoring.security_master import SecurityMaster
-
-    SecurityMaster.load(str(SECURITY_MASTER_FIXTURE))
-    yield
-
-
-def _metric_gates():
-    from src.strategy import load
-    return load("small")["metric_gates"]
-
-
-# Gate thresholds for tests that build the filter metrics directly.
-METRIC_GATES = _metric_gates()

@@ -1,13 +1,7 @@
 {
-  "version": "1.0.0",
-  "description": "Market assumptions used by the enrichment (cost of capital inputs).",
-  "risk_free_rate": 0.045,
-  "equity_risk_premium": 0.0442,
-  "erp_as_of_date": "2026-07-01",
-  "erp_source": "DAMODARAN_US_IMPLIED_ERP",
-  "country_risk_premium": 0.0,
+  "version": "2.0.0",
+  "description": "Cost of capital of the mid/large filter's branch B (ROIC - WACC spread, src/financials/metrics.py: wacc).",
   "screening_wacc": {
-    "description": "Cost of capital used by the Stage 1 filter (ROIC - WACC spread). Differs from the enrichment values above.",
     "risk_free_rate": 0.04,
     "equity_risk_premium": 0.05,
     "default_wacc": 0.09,

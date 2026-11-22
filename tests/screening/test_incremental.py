@@ -3,7 +3,6 @@ result as a run from scratch."""
 import json
 import zipfile
 
-import pandas as pd
 import pytest
 
 from src.screening.config.settings import settings
@@ -72,43 +71,22 @@ def test_cached_extraction_equals_fresh_extraction_at_another_cutoff(tmp_path, m
     assert 0 < len(hits) < len(universe)
 
 
-_VOLATILE = ("run_id", "_at_utc", "generated_at", "_datetime")
-
-
-def _stable(value):
-    """Drops run ids and timestamps, also inside JSON strings."""
-    if isinstance(value, str) and value[:1] in "{[":
-        try:
-            return json.dumps(_stable(json.loads(value)), sort_keys=True)
-        except ValueError:
-            return value
-    if isinstance(value, dict):
-        return {k: _stable(v) for k, v in value.items() if not any(t in k for t in _VOLATILE)}
-    if isinstance(value, list):
-        return [_stable(v) for v in value]
-    return value
-
-
 @pytest.mark.local_data
-def test_incremental_screen_equals_full_screen(tmp_path, monkeypatch):
-    """screen with a warm cache writes exactly the same candidates as screen from scratch."""
+def test_incremental_run_equals_full_run(tmp_path, monkeypatch):
+    """screen + score with a warm cache write exactly the same files as from scratch."""
     from src import pipeline
 
     def run(name, cache_dir):
         monkeypatch.setattr(settings, "CACHE_DIR", cache_dir)
         monkeypatch.setenv("FEDERALES_CACHE_DIR", str(cache_dir))
-        run_dir = tmp_path / name
+        run_dir = tmp_path / name / "2026-10-08_small"
         pipeline.screen("small", "2026-10-08", str(run_dir), limit=400)
+        pipeline.score(str(run_dir))
         return run_dir
 
     full = run("full", tmp_path / "cache_full")
     run("warmup", tmp_path / "cache_inc")
     incremental = run("incremental", tmp_path / "cache_inc")
-
-    files = sorted(p.name for p in full.glob("*.parquet"))
-    assert files and files == sorted(p.name for p in incremental.glob("*.parquet"))
-    for name in files:
-        a, b = pd.read_parquet(full / name), pd.read_parquet(incremental / name)
-        drop = [c for c in a.columns if any(t in c for t in _VOLATILE)]
-        a, b = a.drop(columns=drop).map(_stable), b.drop(columns=drop).map(_stable)
-        pd.testing.assert_frame_equal(a.reset_index(drop=True), b.reset_index(drop=True), check_exact=True, obj=name)
+    for name in ("filter.json", "universe.json", "distress.json", "metric_coverage.json", "company_scores.json"):
+        a, b = json.loads((full / name).read_text(encoding="utf-8")), json.loads((incremental / name).read_text(encoding="utf-8"))
+        assert a == b, name

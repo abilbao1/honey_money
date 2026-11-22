@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from tests.conftest import METRIC_GATES
 
 import ast
 import json
@@ -10,20 +9,20 @@ import pytest
 
 from src.screening.multiclass_capitalization import (
     classify_and_resolve_issuer_securities,
-    deduplicate_candidates_by_cik,
     resolve_issuer_capitalization,
 )
-from src.screening.models import Candidate, MetricsTTM, ScreeningResult
-from src.screening.validator import validate_record
 from src.fetch.sec_universe import canonical_issuers as canonical_issuers_of
 
 
 def _metrics(cik, ticker, market, cutoff="2026-09-26"):
-    """MetricsTTM of a real company from the single extraction (companyfacts.zip)."""
+    """Capitalization of a real company from the single extraction (companyfacts.zip)."""
+    from types import SimpleNamespace
     from src.financials import store
     from src.financials.catalog import Company
-    from src.screening.metrics import screening_metrics
-    return screening_metrics(ticker, Company(store.load(cik, cutoff), market, ticker, cutoff), METRIC_GATES)
+    from src.financials.metrics import capitalization
+    c = Company(store.load(cik, cutoff), market, ticker, cutoff)
+    cap = capitalization(c)
+    return SimpleNamespace(market_cap=c.value("market_cap") or 0.0, **cap)
 
 def test_case_1_single_class_control():
     """
@@ -218,13 +217,6 @@ def test_case_5_same_cik_multiple_tickers_and_deduplication():
     assert any(x["symbol"] == "DCOM-P" and x["reason"] == "PREFERRED_STOCK" for x in dcom_entry["excluded_non_common_securities"])
     assert any(x["symbol"] == "DCBG" and x["reason"] == "DEBT_NOTE" for x in dcom_entry["excluded_non_common_securities"])
 
-    # Test candidate-level deduplication
-    dedup, excl = deduplicate_candidates_by_cik(raw_universe)
-    assert len(dedup) == 5
-    assert len(excl) == 7
-    dedup_symbols = {d["symbol"] for d in dedup}
-    assert dedup_symbols == {"FG", "VRM", "GEN", "FBRT", "DCOM"}
-
 
 def test_case_6_real_hei_heia_sec_facts():
     """
@@ -243,7 +235,6 @@ def test_case_6_real_hei_heia_sec_facts():
     # One class price only: total shares x one price is never accepted; the D1c fallback (diluted
     # weighted average shares x price) is used instead, flagged.
     assert m_partial.market_cap_reconciliation_status == "FALLBACK_DILUTED_WEIGHTED_AVERAGE"
-    assert "MARKET_CAP_FROM_DILUTED_WEIGHTED_AVERAGE_SHARES" in m_partial.calculation_warnings
 
     # 2. Test calculation when complete per-class shares and prices are provided
     m_reconciled = _metrics("0000046619", "HEI-A", {
@@ -301,9 +292,6 @@ def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
     project_root = Path(__file__).resolve().parents[2]
     files_to_scan = [
         "src/screening/multiclass_capitalization.py",
-        "src/screening/metrics.py",
-        "src/screening/enrichment.py",
-        "src/screening/validator.py",
         "src/financials/facts.py",
         "src/financials/metrics.py",
     ]

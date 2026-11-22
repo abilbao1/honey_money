@@ -44,7 +44,11 @@
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio1",
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio"
     ],
-    "reported_tax_rate_band": [0.10, 0.40],
+    "roic": {
+      "description": "Base of the score's ROIC (src/financials/annual_series.py): cash up to operating_cash_to_revenue of revenue is operating, not excess; the ROIC of a year is not computed when its average invested capital is below min_invested_capital_to_revenue of revenue.",
+      "operating_cash_to_revenue": 0.02,
+      "min_invested_capital_to_revenue": 0.01
+    },
     "plausibility": {
       "description": "Values that are left out with a reason (status IMPLAUSIBLE). scale: two total tags of one report that differ by a scale factor (x1000, x1000000) -> the one consistent with the company's other periods wins; a value of a scale concept whose rate differs from the two adjacent periods by a factor inside scale_band (those two consistent within scale_neighbour_max) -> left out. spike: a value of a scale concept that jumps by spike_factor or more against both adjacent periods in the same direction -> left out. Scale concepts are sizes that do not cross zero (revenue, assets, shares...). nonnegative: concepts that can never be negative; a negative value is left out when it is material (at least negative_materiality_to_assets of the latest total assets).",
       "scale_factors": [1000, 1000000],

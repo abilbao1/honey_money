@@ -1,12 +1,10 @@
-"""Universe, security master and sector (SIC) codes from SEC EDGAR.
+"""Universe and sector (SIC) codes from SEC EDGAR.
 
 `federales fetch universe` downloads the SEC list of listed securities
 (company_tickers_exchange.json) and writes, for the given date:
 
 - data/universe/universe_snapshot_<date>.json: one row per issuer (CIK) listed on the
   exchanges of config/universe.json, with its common share classes resolved;
-- data/security_master/security_master_<date>.json: ticker -> CIK and legal name for
-  every security in the SEC list (identity checks of the scoring stage);
 - data/sec_edgar/sic_codes.json: SIC code per CIK from each company's SEC submissions
   record. Only CIKs never fetched are requested; failed requests are retried next time.
 
@@ -32,10 +30,6 @@ UNIVERSE_CONFIG = REPO_ROOT / "config" / "universe.json"
 
 def universe_dir() -> Path:
     return settings.DATA_DIR / "universe"
-
-
-def security_master_dir() -> Path:
-    return settings.DATA_DIR / "security_master"
 
 
 def sic_path() -> Path:
@@ -118,7 +112,7 @@ def canonical_issuers(securities: List[dict]) -> Tuple[List[dict], int]:
 
 
 def run(on_date: Optional[str] = None) -> Dict[str, Path]:
-    """Downloads the SEC list of securities and writes universe, security master and SIC codes."""
+    """Downloads the SEC list of securities and writes the universe and the SIC codes."""
     on_date = on_date or date.today().isoformat()
     if on_date != date.today().isoformat():
         raise ValueError(f"The SEC list of securities is only available for today, not {on_date}.")
@@ -150,19 +144,9 @@ def run(on_date: Optional[str] = None) -> Dict[str, Path]:
         },
         "canonical_issuers": issuers,
     })
-    master_file = security_master_dir() / f"security_master_{on_date}.json"
-    _write_json(master_file, {
-        "date": on_date,
-        "source": settings.SEC_TICKERS_URL,
-        "securities": {
-            str(r["ticker"]).strip().upper(): {"cik": str(r["cik"]).zfill(10), "legal_name": r["name"]}
-            for r in rows if r.get("ticker")
-        },
-    })
     with_sic = sum(1 for i in issuers if i["sic"])
     logger.info(f"Universe {on_date}: {len(issuers)} issuers ({with_sic} with SIC) -> {universe_file}")
-    logger.info(f"Security master {on_date}: {len(rows)} securities -> {master_file}")
-    return {"universe": universe_file, "security_master": master_file}
+    return {"universe": universe_file}
 
 
 def load_universe(data_cutoff: str) -> List[dict]:
@@ -190,16 +174,6 @@ def load_universe(data_cutoff: str) -> List[dict]:
         universe.append(entry)
     universe.sort(key=lambda x: x["cik"])
     return universe
-
-
-def security_master_file(data_cutoff: str) -> Path:
-    """The latest security master dated on or before the cutoff."""
-    cutoff = data_cutoff[:10]
-    files = sorted(security_master_dir().glob("security_master_*.json"))
-    eligible = [f for f in files if f.stem.rsplit("_", 1)[-1] <= cutoff]
-    if not eligible:
-        raise FileNotFoundError(f"No security master dated on or before {cutoff} in {security_master_dir()}")
-    return eligible[-1]
 
 
 def _write_json(path: Path, payload: Any) -> None:

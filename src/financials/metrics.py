@@ -853,6 +853,23 @@ def _fy_pair(c: Company):
     return fys if len(fys) >= 2 else None
 
 
+def _latest_fy_metric(name: str, definition: str, unit: str = "RATIO"):
+    """A metric of the latest fiscal year: fn(c, fiscal years) -> value or None (not computable)."""
+    def register(fn):
+        @metric(name, window="LATEST_FY", unit=unit, definition=definition)
+        def _wrapped(c: Company) -> Value:
+            fys = c.fiscal_years(2)
+            if not fys:
+                return missing(NOT_REPORTED, "no annual report")
+            try:
+                v = fn(c, fys)
+            except (TypeError, ZeroDivisionError):
+                v = None
+            return Value(v, OK, fys[0][2]) if v is not None else missing(NOT_COMPUTABLE, f"{name}: inputs missing", fys[0][2])
+        return fn
+    return register
+
+
 def _fscore(name: str, definition: str, unit: str = "RATIO"):
     def register(fn):
         @metric(name, window="LATEST_FY", unit=unit, definition=definition)
@@ -955,6 +972,7 @@ SERIES_CONCEPTS = {
     "cash_and_equivalents": "Caja", "short_term_investments": "Inversiones a corto plazo", "total_assets": "Activos totales",
     "total_current_assets": "Activo corriente", "total_current_liabilities": "Pasivo corriente",
     "stockholders_equity": "Patrimonio neto", "goodwill": "Fondo de comercio", "intangible_assets": "Intangibles",
+    "acquisitions_net_of_cash": "Adquisiciones de negocios (netas de caja)",
 }
 
 
@@ -1008,30 +1026,164 @@ def _fcf_series(c: Company) -> Value:
     return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, "latest fiscal year incomplete", s[0][1])
 
 
-def _score_series(c: Company, field: str) -> Value:
-    """Fields of the Company Score's annual series (src/financials/annual_series.py)."""
-    from src.financials.annual_series import build_series
-    from src.scoring.policy import load_policy
+def _roic_rows(c: Company):
+    from src.financials.annual_series import invested_capital_and_nopat
+    key = "_roic_rows"
+    if key not in c._values:
+        c._values[key] = Value(invested_capital_and_nopat(c), OK)
+    return c._values[key].value
 
-    policy = load_policy()
-    series = build_series(c, policy.requested_history_years + 1, c.cutoff or "",
-                          policy.component_rules["roic_inputs"]["operating_cash_to_revenue"])
-    s = [(p.fiscal_year, p.period_end_date, getattr(p, field)) for p in series.annual_periods]
+
+def _row_series(c: Company, idx: int, label: str) -> Value:
+    s = [(fy, end, row[idx]) for fy, end, *row in ((r[0], r[1], r[2], r[3]) for r in _roic_rows(c))]
     if not s:
         return missing(NOT_REPORTED, "no annual report")
-    return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, f"{field} of the latest fiscal year", s[0][1])
+    return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, f"{label} of the latest fiscal year", s[0][1])
 
 
 @metric("operating_invested_capital_annual", window="ANNUAL_SERIES", unit="SERIES",
         definition="Capital invertido operativo del score por ejercicio: activos − caja excedente − pasivos operativos sin coste (base del ROIC del score; distinto del ROIC del filtro).")
 def _oic_series(c: Company) -> Value:
-    return _score_series(c, "operating_invested_capital")
+    return _row_series(c, 0, "operating invested capital")
 
 
 @metric("nopat_annual", window="ANNUAL_SERIES", unit="SERIES",
-        definition="NOPAT del score por ejercicio: beneficio operativo × (1 − tipo impositivo del año o mediana de años anteriores).")
+        definition="NOPAT del score por ejercicio: beneficio operativo × (1 − tipo impositivo del año o mediana de hasta 3 años anteriores).")
 def _nopat_series(c: Company) -> Value:
-    return _score_series(c, "nopat")
+    return _row_series(c, 1, "NOPAT")
+
+
+def _derived_series(name: str, definition: str):
+    """An annual series computed year by year: fn(c, end, previous end or None) -> value or None."""
+    def register(fn):
+        @metric(name, window="ANNUAL_SERIES", unit="SERIES", definition=definition)
+        def _wrapped(c: Company) -> Value:
+            fys = c.fiscal_years(param("annual_history_years"))
+            if not fys:
+                return missing(NOT_REPORTED, "no annual report")
+            s = []
+            for i, (fy, _, end) in enumerate(fys):
+                prev = fys[i + 1][2] if i + 1 < len(fys) else None
+                try:
+                    v = fn(c, end, prev)
+                except (TypeError, ZeroDivisionError):
+                    v = None
+                s.append((fy, end, v))
+            return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, f"{name}: latest fiscal year", s[0][1])
+        return fn
+    return register
+
+
+def _avg(c: Company, concept: str, end: str, prev: Optional[str]) -> Optional[float]:
+    now = annual_value(c, concept, end)
+    before = annual_value(c, concept, prev) if prev else None
+    return (now + before) / 2.0 if (now is not None and before is not None) else None
+
+
+def _pos_ratio(num, den):
+    return num / den if (num is not None and den is not None and den > 0) else None
+
+
+@_derived_series("operating_margin_annual", "Margen operativo de cada ejercicio: beneficio operativo / ingresos.")
+def _om_s(c, end, prev):
+    return _pos_ratio(annual_value(c, "operating_income", end), annual_value(c, "revenue", end))
+
+
+@_derived_series("gross_margin_annual", "Margen bruto de cada ejercicio: beneficio bruto / ingresos.")
+def _gm_s(c, end, prev):
+    return _pos_ratio(annual_value(c, "gross_profit", end), annual_value(c, "revenue", end))
+
+
+@_derived_series("roic_annual", "ROIC del score de cada ejercicio: NOPAT / capital invertido operativo medio (del año y del anterior). "
+                 "Sin valor si el capital medio es negativo o casi nulo (config: roic.min_invested_capital_to_revenue de los ingresos).")
+def _roic_s(c, end, prev):
+    rows = {r[1]: r for r in _roic_rows(c)}
+    if prev is None or end not in rows or prev not in rows:
+        return None
+    _, _, oic, nopat = rows[end]
+    oic_prev = rows[prev][2]
+    if nopat is None or oic is None or oic_prev is None:
+        return None
+    avg = (oic + oic_prev) / 2.0
+    rev = annual_value(c, "revenue", end)
+    if avg <= 0 or (rev and abs(avg) / rev < param("roic")["min_invested_capital_to_revenue"]):
+        return None
+    return nopat / avg
+
+
+@_derived_series("gross_profit_to_assets_annual", "Rentabilidad bruta (Novy-Marx): beneficio bruto / activos totales medios.")
+def _gpa_s(c, end, prev):
+    return _pos_ratio(annual_value(c, "gross_profit", end), _avg(c, "total_assets", end, prev))
+
+
+@_derived_series("cfo_to_assets_annual", "Rentabilidad en caja: flujo operativo / activos totales medios.")
+def _cfoa_s(c, end, prev):
+    return _pos_ratio(annual_value(c, "operating_cash_flow", end), _avg(c, "total_assets", end, prev))
+
+
+@_derived_series("fcf_after_sbc_to_ebitda_annual",
+                 "Conversión de caja: (flujo operativo − capex − remuneración en acciones) / (beneficio operativo + amortización); "
+                 "sin valor si el denominador no es positivo.")
+def _conv_s(c, end, prev):
+    cfo, capex = annual_value(c, "operating_cash_flow", end), annual_value(c, "capex", end)
+    sbc = annual_value(c, "stock_based_compensation", end) or 0.0
+    oi, da = annual_value(c, "operating_income", end), annual_value(c, "depreciation_and_amortization", end)
+    if cfo is None or capex is None or oi is None:
+        return None
+    return _pos_ratio(cfo - capex - sbc, oi + (da or 0.0))
+
+
+@_derived_series("sbc_to_revenue_annual", "Remuneración en acciones / ingresos de cada ejercicio (sin dato de remuneración: 0).")
+def _sbc_s(c, end, prev):
+    return _pos_ratio(annual_value(c, "stock_based_compensation", end) or 0.0, annual_value(c, "revenue", end))
+
+
+WC_PARTS = (("deferred_revenue_current", 1), ("deferred_revenue_noncurrent", 1), ("accounts_payable", 1),
+            ("accrued_operating_liabilities", 1), ("accounts_receivable", -1), ("inventory", -1),
+            ("other_operating_current_assets", -1))
+
+
+@_derived_series("cfo_before_working_capital_annual",
+                 "Flujo operativo sin la variación del circulante operativo (cobros anticipados, proveedores, devengos, "
+                 "clientes, existencias y otros activos corrientes) frente al ejercicio anterior.")
+def _cfo_wc_s(c, end, prev):
+    cfo = annual_value(c, "operating_cash_flow", end)
+    if cfo is None or prev is None:
+        return None
+    inflow = sum(sign * ((annual_value(c, k, end) or 0.0) - (annual_value(c, k, prev) or 0.0)) for k, sign in WC_PARTS)
+    return cfo - inflow
+
+
+@_derived_series("revenue_per_share_annual", "Ingresos por acción diluida media de cada ejercicio.")
+def _rps_s(c, end, prev):
+    return _pos_ratio(annual_value(c, "revenue", end), annual_value(c, "shares_diluted_weighted_avg", end))
+
+
+@_latest_fy_metric("net_debt_to_operating_income", "Deuda neta / beneficio operativo del último ejercicio (sin deuda declarada en "
+                   "toda la serie: deuda neta = − caja). Sin valor si el beneficio operativo no es positivo.")
+def _nd_oi(c, fys):
+    end = fys[0][2]
+    oi = annual_value(c, "operating_income", end)
+    nd = c.get("net_debt_annual")
+    if oi is None or oi <= 0 or not nd.ok or nd.value[0][2] is None:
+        return None
+    return nd.value[0][2] / oi
+
+
+@_latest_fy_metric("interest_coverage", "Beneficio operativo / gasto por intereses del último ejercicio (intereses pagados si no se "
+                   "publica el gasto). Sin valor si no hay gasto por intereses.")
+def _icov(c, fys):
+    end = fys[0][2]
+    oi, ie = annual_value(c, "operating_income", end), annual_value(c, "interest_expense", end)
+    if oi is None or not ie or ie <= 0:
+        return None
+    return oi / ie
+
+
+@_latest_fy_metric("operating_income_latest_fy_positive", "1 si el beneficio operativo del último ejercicio es positivo, 0 si no.")
+def _oi_pos(c, fys):
+    oi = annual_value(c, "operating_income", fys[0][2])
+    return None if oi is None else float(oi > 0)
 
 
 @metric("net_debt_annual", window="ANNUAL_SERIES", unit="SERIES",
@@ -1045,3 +1197,127 @@ def _nd_series(c: Company) -> Value:
     if not s:
         return missing(NOT_REPORTED, "no annual report")
     return Value(s, OK, s[0][1])
+
+
+# ---------------------------------------------------------------------------
+# Type of business: life cycle by cash flows (Dickinson, 2011) and capital intensity
+# ---------------------------------------------------------------------------
+
+DICKINSON = {
+    ("-", "-", "+"): "INTRODUCTION", ("+", "-", "+"): "GROWTH", ("+", "-", "-"): "MATURE",
+    ("-", "-", "-"): "SHAKE_OUT", ("+", "+", "+"): "SHAKE_OUT", ("+", "+", "-"): "SHAKE_OUT",
+    ("-", "+", "+"): "DECLINE", ("-", "+", "-"): "DECLINE",
+}
+
+
+def _sign(v: float) -> str:
+    return "+" if v > 0 else "-"
+
+
+def life_cycle(cfo: float, cfi: float, cff: float) -> str:
+    return DICKINSON[(_sign(cfo), _sign(cfi), _sign(cff))]
+
+
+@_latest_fy_metric("life_cycle_dickinson", "Etapa del ciclo de vida (Dickinson, 2011) por los signos de los flujos operativo, de inversión "
+                   "y de financiación del último ejercicio: INTRODUCTION, GROWTH, MATURE, SHAKE_OUT o DECLINE.", unit="LABEL")
+def _lc_literal(c, fys):
+    end = fys[0][2]
+    flows = [annual_value(c, k, end) for k in ("operating_cash_flow", "investing_cash_flow", "financing_cash_flow")]
+    return None if None in flows else life_cycle(*flows)
+
+
+@metric("life_cycle_adjusted", window="3Y", unit="LABEL",
+        definition="Etapa del ciclo de vida con los flujos de los 3 últimos ejercicios sumados y el flujo de inversión sin "
+                   "compras ni ventas de activos financieros (capex + adquisiciones). Sin flujo de inversión positivo, "
+                   "no distingue el declive.")
+def _lc_adjusted(c: Company) -> Value:
+    fys = c.fiscal_years(3)
+    if len(fys) < 3:
+        return missing(NOT_COMPUTABLE, "fewer than 3 fiscal years")
+    cfo = cff = cfi = 0.0
+    for _, _, end in fys:
+        o, f, capex = (annual_value(c, k, end) for k in ("operating_cash_flow", "financing_cash_flow", "capex"))
+        if None in (o, f, capex):
+            return missing(NOT_COMPUTABLE, f"cash flows of {end} incomplete", fys[0][2])
+        cfo, cff = cfo + o, cff + f
+        cfi -= capex + abs(annual_value(c, "acquisitions_net_of_cash", end) or 0.0)
+    return Value(life_cycle(cfo, cfi, cff), OK, fys[0][2])
+
+
+@_latest_fy_metric("asset_turnover", "Rotación de activos del último ejercicio: ingresos / activos totales medios.")
+def _turnover(c, fys):
+    end = fys[0][2]
+    prev = fys[1][2] if len(fys) > 1 else None
+    return _pos_ratio(annual_value(c, "revenue", end), _avg(c, "total_assets", end, prev))
+
+
+@_latest_fy_metric("capex_to_revenue", "Capex / ingresos del último ejercicio.")
+def _capex_rev(c, fys):
+    end = fys[0][2]
+    return _pos_ratio(annual_value(c, "capex", end), annual_value(c, "revenue", end))
+
+
+@metric("piotroski_f_score", window="LATEST_FY", unit="COUNT",
+        definition="F-score de Piotroski (0-9): ROA > 0, flujo operativo > 0, ROA mejora, flujo operativo > beneficio neto, "
+                   "baja el apalancamiento, sube el ratio corriente, no emite acciones, sube el margen bruto, sube la rotación. "
+                   "Una señal sin dato no suma; se calcula si hay al menos 7 de las 9.")
+def _fscore_total(c: Company) -> Value:
+    tests = [("roa", lambda v: v > 0), ("cfo_to_assets", lambda v: v > 0), ("roa_change", lambda v: v > 0),
+             ("accruals_to_assets", lambda v: v < 0), ("leverage_change", lambda v: v <= 0),
+             ("current_ratio_change", lambda v: v > 0), ("shares_issued", lambda v: not v),
+             ("gross_margin_change", lambda v: v > 0), ("asset_turnover_change", lambda v: v > 0)]
+    vals = [(c.get(n), f) for n, f in tests]
+    known = [(v, f) for v, f in vals if v.ok]
+    if len(known) < 7:
+        return missing(NOT_COMPUTABLE, f"only {len(known)} of the 9 signals")
+    return Value(float(sum(1 for v, f in known if f(v.value))), OK, known[0][0].as_of, f"{len(known)} signals")
+
+
+def _ev_yield(c: Company, numerator: str) -> Value:
+    num, ev = c.get(numerator), c.get("enterprise_value")
+    if not (num.ok and ev.ok):
+        return first_missing(num, ev)
+    if ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "enterprise value <= 0 (net cash above market cap)")
+    return Value(num.value / ev.value, OK, ev.as_of)
+
+
+@metric("fcf_to_ev", window="MARKET", unit="RATIO", definition="Rentabilidad de flujo de caja libre: FCF TTM / valor de empresa.")
+def _fcf_ev(c: Company) -> Value:
+    return _ev_yield(c, "fcf_ttm")
+
+
+@metric("operating_income_to_ev", window="MARKET", unit="RATIO", definition="Rentabilidad operativa: beneficio operativo TTM / valor de empresa.")
+def _oi_ev(c: Company) -> Value:
+    return _ev_yield(c, "operating_income_ttm")
+
+
+@metric("ebitda_to_ev", window="MARKET", unit="RATIO", definition="EBITDA TTM / valor de empresa.")
+def _ebitda_ev(c: Company) -> Value:
+    return _ev_yield(c, "ebitda_ttm")
+
+
+@metric("gross_profit_to_ev", window="MARKET", unit="RATIO", definition="Beneficio bruto TTM / valor de empresa.")
+def _gp_ev(c: Company) -> Value:
+    return _ev_yield(c, "gross_profit_ttm")
+
+
+@metric("growth_adjusted_sales_to_ev", window="MARKET", unit="RATIO",
+        definition="Ventas ajustadas por crecimiento: ingresos TTM × (1 + crecimiento TTM) / valor de empresa.")
+def _gas_ev(c: Company) -> Value:
+    rev, g, ev = c.get("revenue_ttm"), c.get("revenue_growth_ttm_yoy"), c.get("enterprise_value")
+    if not (rev.ok and g.ok and ev.ok):
+        return first_missing(rev, g, ev)
+    if ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "enterprise value <= 0")
+    return Value(rev.value * (1.0 + g.value) / ev.value, OK, ev.as_of)
+
+
+@metric("ev_to_gross_profit", window="MARKET", unit="RATIO", definition="Valor de empresa / beneficio bruto TTM (beneficio bruto positivo).")
+def _ev_gp(c: Company) -> Value:
+    gp, ev = c.get("gross_profit_ttm"), c.get("enterprise_value")
+    if not (gp.ok and ev.ok):
+        return first_missing(gp, ev)
+    if gp.value <= 0 or ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "gross profit or enterprise value <= 0")
+    return Value(ev.value / gp.value, OK, ev.as_of)

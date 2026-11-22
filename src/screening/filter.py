@@ -2,32 +2,71 @@
 
 decide() runs in the worker processes on one company of the catalog; the result says whether it passes
 and, if not, why:
-    HYGIENE       left out by the hygiene of the strategy (sector profile, foreign issuer)
+    HYGIENE       left out by the hygiene of the strategy (sector profile, foreign issuer, size)
     DATA_QUALITY  a required metric, or a metric a rule needs, has no value
     ECONOMIC      a rule of the mandate fails
+A company that passes the hygiene belongs to the universe of the strategy: the score computes its inputs
+(src/scoring/inputs.py) for the percentiles and the price regression, whether it passes the mandate or not.
 """
 from typing import Any, Dict
 
 from src.screening import rules
-from src.screening.sectors import profile_of
+from src.screening.sectors import industry_of, profile_of
+
+
+def _hygiene(c, profile: str, hyg: Dict[str, Any]):
+    """(failure type, reason) or None if the company belongs to the universe of the strategy."""
+    if profile in hyg.get("exclude_profiles", []):
+        return "HYGIENE", f"sector profile {profile} is not analysed by this strategy"
+    if hyg.get("exclude_foreign_issuers") and c.facts.is_foreign:
+        return "HYGIENE", "foreign private issuer (20-F / 40-F), out of scope"
+    lo, hi = hyg.get("market_cap_usd", [None, None])
+    if lo is not None or hi is not None:
+        mc = c.get("market_cap")
+        if not mc.ok:
+            return "DATA_QUALITY", f"market_cap missing ({mc.status}: {mc.note})"[:240]
+        if (lo is not None and mc.value < lo) or (hi is not None and mc.value > hi):
+            return "HYGIENE", f"market cap {mc.value / 1e6:,.0f} M$ outside {lo}-{hi}"
+    lacking = [f"{n} missing ({c.get(n).status})" for n in hyg.get("required_metrics", []) if not c.get(n).ok]
+    if lacking:
+        return "DATA_QUALITY", "; ".join(lacking)
+    return None
 
 
 def decide(c, sic: str, strategy: Dict[str, Any]) -> Dict[str, Any]:
-    hyg = strategy["hygiene"]
+    """strategy: {"hygiene", "mandate", "inputs" (specs), "recency", "business_model"} (see pipeline)."""
+    from src.scoring.inputs import compute_all
+    from src.scoring.quality import business_model
+
     profile = profile_of(sic, c.value("revenue_ttm"))
-    out = {"profile": profile, "passed": False, "failure_type": "", "reasons": [], "missing": [], "branches": []}
-    if profile in hyg.get("exclude_profiles", []):
-        out.update(failure_type="HYGIENE", reasons=[f"sector profile {profile} is not analysed by this strategy"])
-        return out
-    if hyg.get("exclude_foreign_issuers") and c.facts.is_foreign:
-        out.update(failure_type="HYGIENE", reasons=["foreign private issuer (20-F / 40-F), out of scope"])
-        return out
-    lacking = [f"{name} missing ({c.get(name).status})" for name in hyg.get("required_metrics", []) if not c.get(name).ok]
-    if lacking:
-        out.update(failure_type="DATA_QUALITY", missing=lacking, reasons=lacking)
+    out = {"profile": profile, "passed": False, "universe": False, "failure_type": "", "reasons": [], "missing": [],
+           "branches": []}
+    h = _hygiene(c, profile, strategy["hygiene"])
+    if h:
+        out.update(failure_type=h[0], reasons=[h[1]])
         return out
     res = rules.evaluate(strategy["mandate"], c, profile)
-    out.update(passed=res.passed, missing=res.missing, branches=res.branches,
+    out.update(passed=res.passed, universe=True, missing=res.missing, branches=res.branches,
                reasons=res.failed or res.missing,
                failure_type="" if res.passed else ("ECONOMIC" if res.status == rules.FAIL else "DATA_QUALITY"))
+    out["classification"] = {
+        "profile": profile, "industry": industry_of(sic),
+        "business_model": business_model(c.value("asset_turnover"), c.value("capex_to_revenue"), strategy["business_model"]),
+        "life_cycle_dickinson": c.value("life_cycle_dickinson"), "life_cycle_adjusted": c.value("life_cycle_adjusted"),
+    }
+    out["inputs"] = {k: (v, s, n[:160]) for k, (v, s, n) in compute_all(c, strategy["inputs"], strategy["recency"]).items()}
+    return out
+
+
+
+def screen_company(t: Dict[str, Any], facts) -> Dict[str, tuple]:
+    """Worker function (src/financials/store.map_companies): {symbol: (decision, {metric: catalog status})}."""
+    from src.financials.catalog import Company
+    from src.financials.coverage import statuses
+
+    extra = t["extra"]
+    out = {}
+    for sym, market in extra["market"].items():
+        c = Company(facts, dict(market, classes_included=t["classes_included"]), sym, extra["cutoff"])
+        out[sym] = (decide(c, extra["sic"].get(sym, ""), extra["strategy"]), statuses(c.all_values()))
     return out

@@ -10,14 +10,15 @@
 
     federales screen --strategy small --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_small
     federales score  --run-dir data/runs/2026-10-08_mid-large
+    federales run    --strategy path/to/my_strategy.json --offline --cutoff 2026-10-08
+        Any strategy file (config/strategies/*.json schema) runs without code changes.
 
-    federales fetch universe                  universe, security master and SIC codes (today)
+    federales fetch universe                  universe and SIC codes (today)
     federales fetch facts                     companyfacts.zip (only if the SEC has a newer one)
     federales fetch market    --cutoff D      market data snapshot of D
     federales fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
 
 screen / score always work on local files; only `fetch` and an online `run` use the network.
-Scoring is defined for mid-large only.
 """
 import argparse
 import logging
@@ -55,15 +56,13 @@ def main(argv=None) -> int:
     p_screen.add_argument("--limit", type=int, default=0, help="Only the first N issuers (quick test).")
     p_screen.add_argument("--facts-zip", help="An archived companyfacts.zip, to reproduce a past run exactly.")
 
-    p_score = sub.add_parser("score", help="FAST Company Score and reports for a screened run.")
+    p_score = sub.add_parser("score", help="Quality, valuation and DEEP selection of a screened run.")
     p_score.add_argument("--run-dir", required=True)
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
-    p_score.add_argument("--input", help="Input parquet; defaults to the enriched candidates of the run.")
-    p_score.add_argument("--facts-zip", help="An archived companyfacts.zip, to reproduce a past run exactly.")
 
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
-    fetch_sub.add_parser("universe", help="Universe, security master and SIC codes for today.")
+    fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
     fetch_sub.add_parser("facts", help="companyfacts.zip, if the SEC has a newer copy.")
     p_market = fetch_sub.add_parser("market", help="Market data snapshot (yfinance + SEC shares).")
     p_market.add_argument("--cutoff", required=True)
@@ -82,7 +81,7 @@ def main(argv=None) -> int:
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
-        pipeline.score(args.run_dir, data_cutoff=args.cutoff, input_parquet=args.input)
+        pipeline.score(args.run_dir, data_cutoff=args.cutoff)
     elif args.command == "run":
         if args.offline and not args.cutoff:
             parser.error("--offline needs --cutoff")

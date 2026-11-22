@@ -1,11 +1,16 @@
 """A strategy: one JSON file (config/strategies/<name>.json) that defines every stage of FAST for it.
 
-    hygiene   what is not analysed: sector profiles left out, foreign issuers, required metrics
-    mandate   the strategy's hard rules (src/screening/rules.py)
+    hygiene     what is not analysed: sector profiles, foreign issuers, size range, required metrics
+                (the companies that pass it are the universe of the strategy)
+    mandate     the strategy's hard rules (src/screening/rules.py)
+    quality     pillars of metrics (src/scoring/quality.py)
+    penalties   multiplicative penalties of the quality (src/scoring/penalties.py)
+    valuation   price ranking (src/scoring/valuation.py)
+    selection   who goes to DEEP (src/scoring/selection.py)
 
-The file is read and checked once: unknown keys of a section, malformed rules and metrics that are not in
-the catalog stop the run with a clear error. A strategy is named by its key (mid-large, small) or by the
-path of its file, so a new strategy needs no code.
+The file is read and checked once: an unknown key (a parameter that would do nothing), a malformed rule or
+a metric that is not in the catalog stops the run with a clear error. A strategy is named by its key
+(mid-large, small) or by the path of its file, so a new strategy needs no code.
 """
 import json
 from functools import lru_cache
@@ -19,7 +24,24 @@ from src.screening.sectors import profile_names
 STRATEGIES_DIR = Path(__file__).resolve().parents[1] / "config" / "strategies"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
 SCHEMA_VERSION = "3"
-HYGIENE_KEYS = {"description", "exclude_profiles", "exclude_foreign_issuers", "required_metrics"}
+TOP_KEYS = {"strategy_id", "strategy_version", "schema_version", "description", "hygiene", "mandate", "quality",
+            "penalties", "valuation", "selection"}
+KEYS = {
+    "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics"},
+    "quality": {"description", "recency", "peers", "business_model", "min_pillar_coverage", "pillars"},
+    "recency": {"period_weights", "transition_weights", "cagr_span_weights", "drawdown_decay_per_year", "drawdown_min_factor"},
+    "peers": {"group_by", "min_group_size"},
+    "business_model": {"capital_intensive_capex_to_revenue", "high_turnover_min"},
+    "pillar": {"weight", "metrics"},
+    "metric": {"weight", "input", "score", "missing"},
+    "penalties": {"description", "floor", "lookback_years", "rules"},
+    "valuation": {"description", "yields", "yields_weight", "relative"},
+    "relative": {"weight", "multiple", "drivers", "industry_dummies", "min_r2", "min_companies"},
+    "selection": {"description", "min_quality", "quality_exponent", "max_companies", "retention_rank"},
+}
+SCORE_KEYS = {"absolute": {"normalization", "curve"}, "peer": {"normalization", "higher_is_better"},
+              "blend": {"normalization", "curve", "higher_is_better", "absolute_weight"}}
+GROUPS = ("industry", "business_model", "profile", "none")
 
 
 class StrategyError(ValueError):
@@ -40,30 +62,121 @@ def key_of(name: str) -> str:
     return name if name in STRATEGY_FILES else Path(name).stem
 
 
+def _keys(d: Dict[str, Any], allowed: set, where: str, required: set = frozenset()) -> None:
+    if not isinstance(d, dict):
+        raise StrategyError(f"{where}: must be an object")
+    unknown = set(d) - allowed
+    if unknown:
+        raise StrategyError(f"{where}: unknown keys {sorted(unknown)} (allowed: {sorted(allowed)})")
+    lacking = set(required) - set(d)
+    if lacking:
+        raise StrategyError(f"{where}: missing {sorted(lacking)}")
+
+
+def _input(spec: Dict[str, Any], where: str) -> None:
+    from src.scoring.aggregate import AGGREGATES
+    if "metric" in spec:
+        _keys(spec, {"metric"}, where)
+    else:
+        _keys(spec, {"series", "aggregate", "base", "params"}, where, {"series", "aggregate"})
+        if spec["aggregate"] not in AGGREGATES:
+            raise StrategyError(f"{where}: unknown aggregate {spec['aggregate']!r}; use one of {sorted(AGGREGATES)}")
+
+
+def _curve(points, where: str) -> None:
+    if not points or any(len(p) != 2 for p in points) or [p[0] for p in points] != sorted(p[0] for p in points):
+        raise StrategyError(f"{where}: a curve is a list of [x, score] points with increasing x")
+
+
+def _check(d: Dict[str, Any], where: str) -> None:
+    _keys(d, TOP_KEYS, where, TOP_KEYS - {"description"})
+    if str(d["schema_version"]) != SCHEMA_VERSION:
+        raise StrategyError(f"{where}: schema_version {d['schema_version']!r}, expected {SCHEMA_VERSION!r}")
+    hyg = d["hygiene"]
+    _keys(hyg, KEYS["hygiene"], f"{where} hygiene")
+    bad = set(hyg.get("exclude_profiles", [])) - set(profile_names())
+    if bad:
+        raise StrategyError(f"{where}: hygiene.exclude_profiles names unknown profiles {sorted(bad)}")
+    try:
+        rules.validate(d["mandate"], profile_names(), "mandate")
+    except rules.RuleError as e:
+        raise StrategyError(f"{where}: {e}") from None
+    q = d["quality"]
+    _keys(q, KEYS["quality"], f"{where} quality", KEYS["quality"] - {"description"})
+    uses_drawdown = any(m["input"].get("aggregate") == "decayed_drawdown" for p in q["pillars"].values()
+                        for m in p["metrics"].values()) or any(
+        r.get("input", {}).get("aggregate") == "decayed_drawdown" for r in d["penalties"]["rules"])
+    needed = {"period_weights", "transition_weights", "cagr_span_weights"} | (
+        {"drawdown_decay_per_year", "drawdown_min_factor"} if uses_drawdown else set())
+    _keys(q["recency"], needed, f"{where} quality.recency (the drawdown weights only with the decayed_drawdown aggregate)",
+          needed)
+    _keys(q["peers"], KEYS["peers"], f"{where} quality.peers", KEYS["peers"])
+    _keys(q["business_model"], KEYS["business_model"], f"{where} quality.business_model", KEYS["business_model"])
+    if q["peers"]["group_by"] not in GROUPS:
+        raise StrategyError(f"{where}: quality.peers.group_by must be one of {GROUPS}")
+    ids = set()
+    for pid, p in q["pillars"].items():
+        _keys(p, KEYS["pillar"], f"{where} pillar {pid}", KEYS["pillar"])
+        for mid, m in p["metrics"].items():
+            w = f"{where} metric {pid}.{mid}"
+            if mid in ids:
+                raise StrategyError(f"{w}: metric id used twice")
+            ids.add(mid)
+            _keys(m, KEYS["metric"], w, {"weight", "input", "score"})
+            _input(m["input"], w)
+            kind = m["score"].get("normalization")
+            if kind not in SCORE_KEYS:
+                raise StrategyError(f"{w}: normalization must be one of {sorted(SCORE_KEYS)}")
+            _keys(m["score"], SCORE_KEYS[kind], w, SCORE_KEYS[kind])
+            if "curve" in m["score"]:
+                _curve(m["score"]["curve"], w)
+            miss = m.get("missing", "reweight")
+            if miss != "reweight" and not (isinstance(miss, dict) and "value" in miss and set(miss) <= {"value", "statuses"}):
+                raise StrategyError(f"{w}: missing must be 'reweight' or {{'value': v, 'statuses': [...]}}")
+    pen = d["penalties"]
+    _keys(pen, KEYS["penalties"], f"{where} penalties", {"floor", "lookback_years", "rules"})
+    from src.scoring.integrity import SIGNALS
+    for r in pen["rules"]:
+        w = f"{where} penalty {r.get('id')}"
+        if "signal" in r:
+            _keys(r, {"id", "signal", "factor"}, w, {"id", "signal", "factor"})
+            if r["signal"] not in SIGNALS:
+                raise StrategyError(f"{w}: unknown signal; use one of {SIGNALS}")
+        elif "ramp" in r:
+            _keys(r, {"id", "input", "ramp"}, w, {"id", "input", "ramp"})
+            _keys(r["ramp"], {"from", "to", "factor_at_to"}, w, {"from", "to", "factor_at_to"})
+            _input(r["input"], w)
+        else:
+            _keys(r, {"id", "input", "step"}, w, {"id", "input", "step"})
+            _keys(r["step"], {"op", "value", "factor"}, w, {"op", "value", "factor"})
+            _input(r["input"], w)
+    val = d["valuation"]
+    _keys(val, KEYS["valuation"], f"{where} valuation", {"yields", "yields_weight"})
+    for yid, y in val["yields"].items():
+        _keys(y, {"metric", "weight"}, f"{where} yield {yid}", {"metric", "weight"})
+    if "relative" in val:
+        rel = val["relative"]
+        _keys(rel, KEYS["relative"], f"{where} valuation.relative", KEYS["relative"] - {"industry_dummies"})
+        bad = [x for x in rel["drivers"] if x != "quality" and x not in ids]
+        if bad:
+            raise StrategyError(f"{where}: valuation.relative.drivers must be 'quality' or quality metric ids; unknown {bad}")
+    _keys(d["selection"], KEYS["selection"], f"{where} selection", KEYS["selection"] - {"description"})
+
+
 @lru_cache(maxsize=None)
 def load(name: str) -> Dict[str, Any]:
     path = path_of(name)
     data = json.loads(path.read_text(encoding="utf-8"))
     where = f"Strategy {path.name}"
-    for key in ("strategy_id", "strategy_version", "schema_version", "hygiene", "mandate"):
-        if key not in data:
-            raise StrategyError(f"{where}: missing '{key}'")
-    if str(data["schema_version"]) != SCHEMA_VERSION:
-        raise StrategyError(f"{where}: schema_version {data['schema_version']!r}, expected {SCHEMA_VERSION!r}")
-    hyg = data["hygiene"]
-    unknown = set(hyg) - HYGIENE_KEYS
-    if unknown:
-        raise StrategyError(f"{where}: unknown keys in hygiene: {sorted(unknown)}")
-    bad = set(hyg.get("exclude_profiles", [])) - set(profile_names())
-    if bad:
-        raise StrategyError(f"{where}: hygiene.exclude_profiles names unknown profiles {sorted(bad)}")
-    try:
-        rules.validate(data["mandate"], profile_names(), "mandate")
-    except rules.RuleError as e:
-        raise StrategyError(f"{where}: {e}") from None
+    _check(data, where)
     require(metric_names(data), where)
     return data
 
 
 def metric_names(data: Dict[str, Any]) -> List[str]:
-    return sorted(set(rules.metrics_of(data["mandate"])) | set(data["hygiene"].get("required_metrics", [])))
+    """Catalog metrics the strategy reads."""
+    from src.scoring.inputs import catalog_names, specs
+    names = set(rules.metrics_of(data["mandate"])) | set(data["hygiene"].get("required_metrics", []))
+    for spec in specs(data).values():
+        names.update(catalog_names(spec))
+    return sorted(names)

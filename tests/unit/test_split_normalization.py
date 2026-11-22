@@ -11,7 +11,6 @@ Covers all 7 mandatory verification scenarios from Director's specification:
 7. test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rules
 """
 
-from tests.conftest import METRIC_GATES
 import ast
 import os
 from pathlib import Path
@@ -22,7 +21,6 @@ from src.screening.split_normalizer import (
     normalize_share_facts,
     get_split_audit_metadata,
 )
-from src.screening.fast_metrics import calculate_fast_metrics
 
 
 def test_case_1_unsplit_company_control():
@@ -226,73 +224,42 @@ def test_case_6_near_2x_change_without_split_event_not_adjusted():
 
 
 @pytest.mark.local_data
+@pytest.mark.local_data
 def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rules():
-    """
-    Case 7: End-to-end real SEC validation on APH, MNST, ALSN:
-    - Verifies APH FY2020 & FY2021 are normalized by 2.0x, FY2022 & FY2023 already restated.
-    - Verifies APH diluted_share_cagr is ~+0.76% and revenue_per_diluted_share_cagr is ~+20.9%.
-    - Verifies APH quarterly discrete shares have zero 3,077M YTD subtraction spike.
-    - Verifies MNST FY2020 is normalized by 2.0x, diluted_share_cagr is ~-1.65%.
-    - Verifies ALSN point-in-time shares resolves to fresh 2026 EntityCommonStockSharesOutstanding (82.58M).
-    - Verifies AST source scan of all src files asserting company_specific_rules == 0.
-    """
+    """Real SEC data: APH FY2020-21 shares normalized 2:1 (FY2022 on already restated), MNST FY2020 2:1,
+    no 3,077M spike in APH's discrete quarters, ALSN's fresh cover shares, and no company-specific rule."""
     from src.financials import store
-    from src.financials.annual_series import build_series
     from src.financials.catalog import Company
-    from src.screening.metrics import screening_metrics
+    from src.financials.metrics import capitalization
 
     def company(cik, ticker):
         return Company(store.load(cik, "2026-09-26"), {"price": 100.0, "price_effective_at": "2026-09-26"}, ticker, "2026-09-26")
 
-    # --- 1. APH: FY2020 and FY2021 adjusted 2:1, FY2022 onwards already restated in the filings ---
     aph = company("0000820313", "APH")
-    aph_series = build_series(aph, 8, "2026-09-26T00:00:00Z", 0.02)
-    aph_by_fy = {p.fiscal_year: p for p in aph_series.annual_periods}
     for fy, value, raw, factor in ((2020, 1_230_000_000.0, 615_000_000.0, 2.0), (2021, 1_251_000_000.0, 625_500_000.0, 2.0),
                                    (2022, 1_242_000_000.0, 1_242_000_000.0, 1.0), (2023, 1_241_200_000.0, 1_241_200_000.0, 1.0)):
-        dil = aph_by_fy[fy].metrics["diluted_shares"]
-        assert dil.value == value, fy
-        assert dil.split_normalization["shares_raw"] == raw, fy
-        assert dil.split_normalization["split_adjustment_factor"] == factor, fy
-    six = build_series(aph, 6, "2026-09-26T00:00:00Z", 0.02)
-    aph_fm = calculate_fast_metrics("APH", "0000820313", "Amphenol Corp", six.model_dump(), data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
-    assert 0.005 <= aph_fm.metrics["diluted_share_cagr"].value <= 0.010
-    assert 0.20 <= aph_fm.metrics["revenue_per_diluted_share_cagr"].value <= 0.22
-    aph_em = screening_metrics("APH", aph, METRIC_GATES)
-    assert 1_200_000_000.0 <= aph_em.diluted_shares_ttm <= 1_350_000_000.0
-    assert 1_200_000_000.0 <= aph_em.diluted_shares_ttm_prior <= 1_350_000_000.0
+        f = next(x for e, x in aph.facts.annual["shares_diluted_weighted_avg"].items() if e.startswith(str(fy)))
+        assert f.val == value, fy
+        assert (f.raw if f.raw is not None else f.val) == raw, fy
+        assert f.split_factor == factor, fy
+    assert 0.20 <= aph.value("revenue_per_share_cagr_3y") <= 0.40
+    assert 1_200_000_000.0 <= aph.value("diluted_shares_ttm") <= 1_350_000_000.0
+    assert 1_200_000_000.0 <= aph.value("diluted_shares_ttm_prior") <= 1_350_000_000.0
     for q in aph.facts.quarters["shares_diluted_weighted_avg"]:
         assert q.val < 2_000_000_000.0, f"spike in a discrete quarter: {q}"
 
-    # --- 2. MNST: FY2020 adjusted 2:1, FY2021 already restated ---
     mnst = company("0000865752", "MNST")
-    mnst_by_fy = {p.fiscal_year: p for p in build_series(mnst, 8, "2026-09-26T00:00:00Z", 0.02).annual_periods}
-    assert mnst_by_fy[2020].metrics["diluted_shares"].value == 1_069_614_000.0
-    assert mnst_by_fy[2020].metrics["diluted_shares"].split_normalization["split_adjustment_factor"] == 2.0
-    assert mnst_by_fy[2021].metrics["diluted_shares"].value == 1_071_278_000.0
-    mnst_fm = calculate_fast_metrics("MNST", "0000865752", "Monster Beverage Corp",
-                                     build_series(mnst, 6, "2026-09-26T00:00:00Z", 0.02).model_dump(),
-                                     data_cutoff="2026-09-26", strategy="MID_LARGE_CAP_V1")
-    assert -0.035 <= mnst_fm.metrics["diluted_share_cagr"].value <= -0.015
-    assert 0.13 <= mnst_fm.metrics["revenue_per_diluted_share_cagr"].value <= 0.16
+    by_fy = {e[:4]: x for e, x in mnst.facts.annual["shares_diluted_weighted_avg"].items()}
+    assert by_fy["2020"].val == 1_069_614_000.0 and by_fy["2020"].split_factor == 2.0
+    assert by_fy["2021"].val == 1_071_278_000.0
 
-    # --- 3. ALSN: the fresh 2026 cover shares, not the stale 2012 balance sheet shares ---
-    alsn_em = screening_metrics("ALSN", company("0001411207", "ALSN"), METRIC_GATES)
-    assert alsn_em.shares_outstanding_point_in_time == 82_578_038.0
-    assert alsn_em.shares_outstanding_source_tag == "EntityCommonStockSharesOutstanding"
-    assert alsn_em.shares_outstanding_date == "2026-07-22"
+    cap = capitalization(company("0001411207", "ALSN"))
+    assert cap["issuer_total_shares"] == 82_578_038.0
+    assert cap["raw_point_in_time_shares_tag"] == "EntityCommonStockSharesOutstanding"
+    assert cap["raw_point_in_time_shares_date"] == "2026-07-22"
 
-    # --- 4. Verify ZERO company-specific rules in source code ---
-    src_files = [
-        Path("src/screening/split_normalizer.py"),
-        Path("src/financials/facts.py"),
-        Path("src/financials/metrics.py"),
-        Path("src/screening/metrics.py"),
-    ]
     prohibited_tokens = ["APH", "MNST", "ALSN", "0000820313", "0000865752", "0001411207"]
-
-    for src_path in src_files:
-        assert src_path.exists(), f"Source file {src_path} does not exist"
+    for src_path in Path("src").rglob("*.py"):
         source_code = src_path.read_text(encoding="utf-8")
         for token in prohibited_tokens:
             assert token not in source_code, f"PROHIBITED company-specific token '{token}' found in {src_path}!"

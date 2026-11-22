@@ -71,7 +71,8 @@ def test_validation_errors():
 
 def test_hygiene_excludes_profiles_foreign_issuers_and_missing_required_metrics():
     strat = {"hygiene": {"exclude_profiles": ["BANK"], "exclude_foreign_issuers": True, "required_metrics": ["fcf_ttm"]},
-             "mandate": r("revenue_ttm", "GT", 0)}
+             "mandate": r("revenue_ttm", "GT", 0), "inputs": {}, "recency": {},
+             "business_model": {"capital_intensive_capex_to_revenue": 0.1, "high_turnover_min": 1.0}}
     assert decide(Stub(revenue_ttm=5e9), "6022", strat)["failure_type"] == "HYGIENE"
     assert decide(Stub(foreign=True, revenue_ttm=5e9, fcf_ttm=1), "7372", strat)["failure_type"] == "HYGIENE"
     assert decide(Stub(revenue_ttm=5e9), "7372", strat)["failure_type"] == "DATA_QUALITY"

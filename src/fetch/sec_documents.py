@@ -13,7 +13,6 @@ later run only downloads the submissions index and the reports it has not seen.
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-import glob
 import hashlib
 import html
 import json
@@ -24,7 +23,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import pyarrow.parquet as pq
 
 from src.fetch.sec_http import fetch_sec_bytes
 from src.screening.config.settings import settings
@@ -557,18 +555,12 @@ def load_documentary_snapshot(cutoff: str) -> Optional[Dict[str, Any]]:
 
 
 def collect_target_ciks(run_dir: str) -> Dict[str, Tuple[str, str]]:
-    """CIK -> (ticker, name) for the companies screened into run_dir."""
-    ciks: Dict[str, Tuple[str, str]] = {}
-    for fp in sorted(glob.glob(os.path.join(run_dir, "candidates_*.parquet"))):
-        if os.path.basename(fp).startswith("candidates_stage1"):
-            continue
-        for r in pq.read_table(fp).to_pylist():
-            if r.get("cik"):
-                c = str(r["cik"]).strip().zfill(10)
-                ciks.setdefault(c, (str(r.get("ticker") or ""), str(r.get("company_name") or r.get("legal_entity_name") or "")))
-    if not ciks:
-        raise ValueError(f"No candidates found in {run_dir}; run `federales screen` first")
-    return dict(sorted(ciks.items()))
+    """CIK -> (ticker, name) for the survivors of the filter of run_dir (filter.json)."""
+    path = Path(run_dir) / "filter.json"
+    if not path.is_file():
+        raise ValueError(f"No filter.json in {run_dir}; run `federales screen` first")
+    rows = json.loads(path.read_text(encoding="utf-8"))["companies"]
+    return dict(sorted((r["cik"], (r["ticker"], r["name"])) for r in rows if r["passed"]))
 
 
 def run(run_dir: str, cutoff: str, workers: int = 4) -> str:
