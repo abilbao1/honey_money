@@ -443,6 +443,17 @@ Donde faltan los flujos, casi siempre falta el flujo de inversión. La rotación
 - **El ciclo de vida es viable en datos, pero no en su versión literal.** Recomendación: una versión ajustada, con el flujo de inversión sin compras ni ventas de inversiones financieras (capex más adquisiciones) y la suma de 3 años en lugar de uno. La 0.9 mide cuántas empresas cambian de etapa respecto a la literal y si las etapas son estables entre cortes. Hasta que se demuestre estable, la etapa se muestra en la salida, pero no decide.
 - **El modelo económico es viable** (93 % en mid/large, 80 % en small). Los umbrales de los tres grupos se calibran en la 0.9. Con la regla provisional (capex/ventas > 10 % o rotación ≥ 1), mid/large queda en 62 % ligero, 18 % rotación alta, 13 % intensivo y 7 % sin dato.
 
+## 11. Qué cambia tras la Fase 0.8 (2026-11-22)
+
+- **La base de datos es otra.**
+  - Las cifras de las secciones 1 y 10 se midieron con la extracción antigua.
+  - Con la de la 0.8, mid/large tiene 125 candidatas (antes 86) y 17 empresas con score ≥ 85 (antes 12), con 25 entre 80 y 85. Entran empresas de margen bruto bajo o medio, como LLY, SPGI y MCO, y también META, DASH y TTD.
+  - La 0.9 repite las mediciones (correlación score–precio, sesgo por margen bruto, cobertura del tipo de negocio) sobre los datos nuevos antes de proponer pesos.
+- **El catálogo ya tiene lo que pedía la sección 6:** valor de empresa, flujos de inversión y financiación, recompras, dividendos, señales tipo F-score y 33 series anuales. Las recompras faltan en el 57 % de las small, porque muchas no recompran, y los dividendos en el 80 %. Un dato que falta en esas métricas puede significar «cero», y no «desconocido». La 0.9 decide cómo tratarlo, métrica a métrica.
+- **El umbral de 85 no se recalibra.** Lo sustituye la selección combinada de M9 (mínimo de calidad, combinación con el precio, número máximo y margen de permanencia), que se calibra en la 0.9.
+- **Extranjeros y financieras.** Los emisores extranjeros (hoy DLO y TEN en small) quedan fuera en la higiene de las dos estrategias. Los bancos y las aseguradoras se excluyen explícitamente en small, salvo que la estrategia del usuario los defina.
+- **Control de los datos de las empresas que pasan a DEEP.** Cada fase de datos ha encontrado errores nuevos. Por eso toda empresa que pase a DEEP tendrá sus cifras clave contrastadas con su 10-K, y la salida tendrá controles de plausibilidad (escala ×1.000, saltos interanuales inverosímiles, signos imposibles).
+
 ---
 
 ## Fuentes

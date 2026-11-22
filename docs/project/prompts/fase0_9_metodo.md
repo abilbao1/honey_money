@@ -16,11 +16,13 @@ Lee, por este orden:
 - `AGENTS.md`, que son las reglas de trabajo y son obligatorias;
 - `docs/project/PROJECT_MEMORY.md`;
 - `docs/project/ROADMAP.md` (Fase 0.9);
-- **`docs/scoring/metodo_por_estrategia.md`**: es el diseño de esta fase. Las decisiones del usuario están en su sección 9 y prevalecen sobre el resto del documento;
-- `docs/audits/fase0_8.md`: la extracción única y el catálogo de métricas sobre los que construyes;
+- **`docs/scoring/metodo_por_estrategia.md`**: es el diseño de esta fase. Las decisiones del usuario están en sus secciones 9 y 11 y prevalecen sobre el resto del documento. Las cifras de las secciones 1 y 10 se midieron con la extracción antigua;
+- `docs/audits/fase0_8.md`: la extracción única y el catálogo de 126 métricas sobre los que construyes, con su cobertura y los problemas de datos encontrados;
 - `docs/audits/fase0_7.md`: el diagnóstico, para el contexto de los hallazgos de método (H17–H25) y las decisiones D2, D3, D4 y D6, que esta fase resuelve.
 
 El autor no lee el código: juzga por resultados. Tus informes tienen que ser comprensibles sin mirar el código y explicar cada cambio con empresas concretas.
+
+**Dónde estamos.** La Fase 0.8 dejó una sola extracción de datos, correcta y con control de antigüedad, y un catálogo de métricas que usan el filtro y el score. El método todavía es el antiguo. Con los datos correctos, mid/large tiene 125 candidatas y 17 empresas con score ≥ 85, y otras 25 entre 80 y 85; small, 150 candidatas. Cada fase de datos ha destapado errores que nadie había visto. Tenlo presente: comprueba los datos de las empresas que decidan el resultado, no solo el código.
 
 **Por qué esta fase.** El Company Score actual tiene tres problemas:
 - **solo mide calidad histórica y no mira el precio.** Entre las seleccionadas para DEEP, el precio sobre el flujo de caja libre va de 8 a 60, y el score no lo distingue;
@@ -35,7 +37,8 @@ Además, solo existe para mid/large. Small solo tiene un filtro y una ordenació
 2. **El filtro es la higiene y el mandato** (M2).
    - **Qué contiene:**
      - las exclusiones de universo y de sector, con una sola definición de sector para filtro y score (0.7, H17);
-     - los emisores extranjeros (también en small, 0.7, H21);
+     - los emisores extranjeros, también en small: hoy entran DLO y TEN (0.7, H21; 0.8);
+     - los bancos y las aseguradoras en small, salvo que la estrategia del usuario los defina;
      - la política de datos insuficientes;
      - el distress, en las supervivientes de las dos estrategias;
      - las reglas de mandato que decida el usuario, con zona de transición opcional.
@@ -52,7 +55,7 @@ Además, solo existe para mid/large. Small solo tiene un filtro y una ordenació
    - **Valoración:** rentabilidades sobre el valor de empresa frente al universo, más el precio relativo a la calidad por regresión transversal, que solo se usa si su ajuste es aceptable (M8).
 
    La salida enseña los dos scores. En la calidad, enseña la nota de cada pilar y cuánto ha restado cada penalización.
-4. **Selección para DEEP** (M9): mínimo de calidad, combinación geométrica de calidad y valoración con el peso del precio propio de cada estrategia, número máximo de empresas y margen de permanencia frente a la ejecución anterior. El pipeline puntúa y selecciona **cualquier** estrategia, no solo mid/large.
+4. **Selección para DEEP** (M9). Sustituye al umbral de 85, que no se recalibra. Tiene un mínimo de calidad, combinación geométrica de calidad y valoración con el peso del precio propio de cada estrategia, número máximo de empresas y margen de permanencia frente a la ejecución anterior. El pipeline puntúa y selecciona **cualquier** estrategia, no solo mid/large.
 5. **Las dos estrategias configuradas:**
    - **Calidad de mid/large:** se construye **rescatando los componentes actuales**, reorganizados en pilares según la tabla de la sección 9 del diseño. Se quitan los dobles conteos, el diferencial del ROIC y la liquidez que castiga el circulante negativo, salvo que demuestres que aportan.
    - **Calidad de small, penalizaciones y valoración de las dos:** hay que diseñarlas. El usuario está pensando su estrategia small. Si te la entrega, se aplica tal cual. Si no, propones tú una configuración razonada con datos reales y con la evidencia del diseño (G-score, supervivencia, apalancamiento operativo, dilución), y el usuario decide.
@@ -62,6 +65,17 @@ Además, solo existe para mid/large. Small solo tiene un filtro y una ordenació
    - los grupos de comparación posibles (industrias de Fama y French frente al modelo económico).
 
    Con eso, propón qué papel tiene cada clasificación. Lo que no sea estable se muestra en la salida y no decide.
+7. **Datos que deciden, comprobados.**
+   - **Controles de plausibilidad** en el catálogo, que marquen el dato y lo dejen fuera con motivo:
+     - errores de escala ×1.000. Por ejemplo, Tigo Energy declara 103.536 M$ de ingresos con una etiqueta y 103,5 M$ con otra, y la regla de «gana la mayor» tomaría la errónea;
+     - saltos interanuales inverosímiles;
+     - signos imposibles.
+   - **Contraste con el 10-K** de las cifras clave (ingresos, beneficio operativo, FCF, deuda, caja, acciones) de **cada empresa que pase a DEEP** con el método nuevo, como test o como comprobación que se repite en cada ejecución. Es tu decisión.
+8. **Pendientes de datos de la 0.8,** que se hacen aquí:
+   - la amortización cuando la empresa cambia de etiqueta entre informes (hoy el 7 % de las supervivientes de mid/large tiene el EBITDA igual al beneficio operativo);
+   - llevar a la configuración los literales que quedan: la banda del tipo impositivo (10 %–40 %) y los rangos del validador;
+   - quitar de `requirements.txt` las dependencias que solo traía edgartools, con la comparación con la salida de referencia que exige `AGENTS.md`;
+   - poner al día el README (`config/financial_data.json`, `config/distress.json` y el método nuevo).
 
 ## Criterios de éxito (los comprueba la auditoría de cierre)
 
@@ -88,6 +102,8 @@ Además, solo existe para mid/large. Small solo tiene un filtro y una ordenació
 
 - **Autonomía.** Tienes más detalle que quien escribe esto. El diseño fija la arquitectura y las decisiones. El cómo, el orden y las fórmulas concretas dentro de ese marco son tuyos. Si encuentras una forma mejor de cumplir una decisión, o un problema que el diseño no prevé, explícalo.
 - **Decisiones metodológicas.** Los pesos, curvas, umbrales, penalizaciones, el peso del precio y el papel del tipo de negocio son del usuario. Proponlos con tu recomendación razonada y con su efecto medido sobre datos reales: qué empresas suben o bajan y quién entra en DEEP. Agrúpalos en **una ronda de decisiones**, como mucho dos. No inventes valores definitivos sin aprobación.
+- **Antes de proponer pesos,** repite con los datos de la 0.8 las mediciones del diseño: la correlación entre el score y el precio, el sesgo por margen bruto y la cobertura del tipo de negocio. Se hicieron con la extracción antigua.
+- **Dato que falta y que puede ser cero.** En las recompras, los dividendos o la deuda, que falte el dato puede significar «no hace» y no «no se sabe». Decide, métrica a métrica, cuándo un dato que falta cuenta como cero, y justifícalo con casos.
 - **Sin backtest de rentabilidad.** El universo histórico solo existe desde 2026-09-08 y hay sesgo de supervivencia. Calibra por coherencia y estabilidad, y dilo así en el informe. Puedes usar cortes anteriores para medir estabilidad, avisando del sesgo.
 - **El precio en FAST ordena, no valora.** Nada de DCF ni de coste de capital en esta fase: son de DEEP. Si alguna métrica necesita una tasa de descuento, anótalo.
 - **Datos reales.** Toda cifra de los informes sale de una ejecución. Los scripts de análisis van al directorio temporal de la sesión, no al repo.
@@ -108,7 +124,7 @@ Trabaja sobre `main`. Si tu sesión está en otra rama o worktree, fusiónala en
 
 ## Tu primera respuesta
 
-Confirma en pocas líneas que has entendido el objetivo. Después revisa el diseño, el catálogo de la 0.8, el motor y las estrategias actuales, y presenta tu plan:
+Confirma en pocas líneas que has entendido el objetivo. Después investiga: el diseño, el catálogo de la 0.8, el motor y las estrategias actuales, y los métodos citados en el diseño si te hace falta. Lo de arriba es **lo que queremos conseguir**; cómo hacerlo es tu análisis. Presenta tu plan:
 - cómo vas a construir el motor genérico y en qué orden vas a sustituir lo antiguo sin romper la ejecución;
 - qué rescatas del score actual y qué no, con el motivo;
 - cómo vas a medir cada decisión, M3 incluida, y la estabilidad;

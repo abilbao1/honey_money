@@ -25,17 +25,17 @@ Detalle: `docs/audits/fase0_6.md`. Política `fast_scoring` 3.1.0: ponderación 
 
 Detalle: `docs/audits/fase0_7.md`. 31 hallazgos, cinco críticos: deuda inflada por etiquetas que se solapan, datos sin control de antigüedad, ROIC sin calcular en el filtro mid/large, beneficio bruto dependiente de la etiqueta `GrossProfit` y empresas con varias clases de acciones sin capitalización (META, GOOGL, MA…). Las cifras extraídas del 10-K coinciden al dólar en 18 empresas. Decisiones: se aceptan D1a–D1f (datos que no se declaran) y D5 (distress); las de método (D2, D3, D4, D6) pasan al rediseño del método.
 
-## Fase 0.8 — Datos fiables  ← PRIORIDAD ACTUAL
+## Fase 0.8 — Datos fiables  ✔ CERRADA (2026-11-22)
 
-Objetivo: que FAST trabaje con **una sola extracción de datos, correcta y con control de antigüedad**, que usen a la vez el filtro y el score, y con un catálogo de métricas sobre el que se pueda construir cualquier método. No cambia el método: las reglas y el score actuales se mantienen hasta la 0.9. Alcance aprobado: sección 8 de `docs/audits/fase0_7.md` (H1–H16, H31, D1a–D1f, D5, errores que no cambian el método). Prompt: `docs/project/prompts/fase0_8_datos.md`.
+Detalle: `docs/audits/fase0_8.md`. Una sola extracción (`src/financials`) y un catálogo de 126 métricas, con fecha y motivo de lo que falta, que usan el filtro, el enriquecimiento y el score; lista de etiquetas propia en `config/financial_data.json` y edgartools fuera. Deuda sin dobles conteos (Apple 80.111 M$), control de antigüedad, rama B evaluada, beneficio bruto y operativo calculados, capitalización de respaldo con control por beneficio por acción, distress en el filtro de las dos estrategias. Contraste con el 10-K como test (14 empresas). Con el mismo método: mid/large 125 candidatas y 17 en DEEP; small 150. Aparecieron seis problemas de datos nuevos (ingresos parciales en 200 empresas, trimestres de líneas distintas, acciones con escala errónea…), corregidos.
 
-## Diseño del método de valoración por estrategia (sesión central, en paralelo con la 0.8)
+## Diseño del método de valoración por estrategia  ✔ DECIDIDO (2026-11-21)
 
-Sin código. La sesión central y el usuario deciden el método del Company Score por estrategia: arquitectura común (filtro de higiene, calidad por tipo de negocio, penalizaciones que no se compensan, eje de precio, selección para DEEP), parámetros en el `.json` de cada estrategia y cómo encajan mid/large y la estrategia small del usuario. Propuesta: `docs/scoring/metodo_por_estrategia.md`. Incluye las decisiones de método aplazadas de la 0.7 (D2, D3, D4, D6).
+`docs/scoring/metodo_por_estrategia.md`, sección 9: higiene en el filtro; dos scores (calidad con penalizaciones multiplicativas, y valoración); selección combinada; parámetros en el `.json` de cada estrategia. M3 (tipo de negocio) se decide con datos en la 0.9.
 
-## Fase 0.9 — Método nuevo por estrategia
+## Fase 0.9 — Método nuevo por estrategia  ← PRIORIDAD ACTUAL
 
-Aplicar el método aprobado como un motor genérico parametrizado por la estrategia, con mid/large y small definidas solo con configuración, sobre el catálogo de métricas de la 0.8. Un solo motor de reglas. Comparación antes/después con datos reales (quién entra en DEEP y por qué), calibración de los umbrales y ejecución completa online y offline. Al cerrarla, FAST queda terminado. Decisiones del usuario: sección 9 de `docs/scoring/metodo_por_estrategia.md` (higiene en el filtro; dos scores, calidad con penalizaciones y valoración; M3 se decide con datos en esta fase). Se lanza al cerrar la 0.8. Prompt: `docs/project/prompts/fase0_9_metodo.md`.
+Aplicar el método aprobado como un motor genérico parametrizado por la estrategia, con mid/large y small definidas solo con configuración, sobre el catálogo de métricas de la 0.8. Un solo motor de reglas. Comparación antes/después con datos reales (quién entra en DEEP y por qué), calibración de los umbrales y ejecución completa online y offline. Al cerrarla, FAST queda terminado. Decisiones del usuario: sección 9 de `docs/scoring/metodo_por_estrategia.md` (higiene en el filtro; dos scores, calidad con penalizaciones y valoración; M3 se decide con datos en esta fase). Incluye los pendientes de datos de la 0.8: control de escala, amortización con cambio de etiqueta, literales a la configuración, dependencias sobrantes y un contraste con el 10-K de cada empresa que pase a DEEP. Prompt: `docs/project/prompts/fase0_9_metodo.md`.
 
 ## Fase 0.10 — Base de datos local (propuesta)
 
