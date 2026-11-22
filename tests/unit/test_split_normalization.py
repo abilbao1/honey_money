@@ -263,3 +263,24 @@ def test_case_7_real_sec_validation_aph_mnst_alsn_and_zero_company_specific_rule
         source_code = src_path.read_text(encoding="utf-8")
         for token in prohibited_tokens:
             assert token not in source_code, f"PROHIBITED company-specific token '{token}' found in {src_path}!"
+
+
+def test_a_later_report_repeating_a_past_split_ratio_is_not_a_new_split():
+    """Mueller (MLI): 2-for-1 in October 2023; its 10-K of 2024 tags the ratio 2 again at the year end. Counts of
+    2024 (already on the new basis) must not be doubled."""
+    tag = "WeightedAverageNumberOfDilutedSharesOutstanding"
+    split_tag = [
+        {"end": "2023-10-20", "val": 2.0, "filed": "2023-10-25", "form": "10-Q"},
+        {"end": "2024-12-28", "val": 2.0, "filed": "2025-02-26", "form": "10-K"},
+    ]
+    shares = [
+        {"start": "2022-01-01", "end": "2022-12-31", "val": 56_555_000.0, "filed": "2023-02-28", "form": "10-K", "source_tag": tag},
+        {"start": "2022-01-01", "end": "2022-12-31", "val": 113_110_000.0, "filed": "2024-02-28", "form": "10-K", "source_tag": tag},
+        {"start": "2022-01-01", "end": "2022-12-31", "val": 113_110_000.0, "filed": "2025-02-26", "form": "10-K", "source_tag": tag},
+        {"start": "2024-01-01", "end": "2024-03-30", "val": 114_145_000.0, "filed": "2024-04-24", "form": "10-Q", "source_tag": tag},
+        {"start": "2024-01-01", "end": "2024-03-30", "val": 114_145_000.0, "filed": "2025-04-23", "form": "10-Q", "source_tag": tag},
+    ]
+    events = discover_split_events(split_tag, share_facts=shares, data_cutoff="2026-11-22")
+    assert [e["effective_date"] for e in events] == ["2023-10-20"]
+    q1 = [f for f in normalize_share_facts(shares, events, data_cutoff="2026-11-22") if f["end"] == "2024-03-30"]
+    assert all(f["val"] == 114_145_000.0 for f in q1)

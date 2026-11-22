@@ -69,6 +69,8 @@ Cada ejecución deja en su carpeta:
 
 La selección para DEEP tiene en cuenta la ejecución anterior de la misma estrategia que esté en la misma carpeta `data/runs/` (margen de permanencia).
 
+Las cifras clave de cada empresa seleccionada se contrastan con los estados de su último 10-K. Si los ingresos, el beneficio operativo o el FCF difieren más de un 5 %, la empresa no pasa a DEEP hasta que se revise y su puesto lo ocupa la siguiente; una diferencia en otra cifra solo deja un aviso.
+
 ## Configuración
 
 Todo parámetro económico vive en `config/`; el código no contiene umbrales, pesos ni curvas propios. Un parámetro que no hace nada no puede existir: la carga de la estrategia lo rechaza.
@@ -81,7 +83,6 @@ Todo parámetro económico vive en `config/`; el código no contiene umbrales, p
 | `config/sectors.json` | perfiles por sector (SIC), la única definición para filtro y score |
 | `config/industries.json` | 12 industrias de Fama y French (grupos de comparación) |
 | `config/universe.json` | bolsas que forman el universo |
-| `config/macro.json` | coste de capital de la rama B del filtro mid/large |
 
 Cambiar estos ficheros cambia resultados económicos; cada cambio debe subir la versión del fichero.
 

@@ -83,3 +83,14 @@ def test_fcf_is_contrasted_and_blocks_beyond_the_close_gap(monkeypatch):
     # capex 5x: FCF more than 5 % off, held back
     r = contrast.check(_company(dict(base, capex=900e6), 6_143e6, monkeypatch), st)
     assert r["figures"]["fcf"]["status"] == "MISMATCH" and r["status"] == "BLOCKED" and r["blocking"] == ["fcf"]
+
+
+def test_statement_with_quarters_before_the_year_reads_the_annual_column():
+    # Collegium (10-K 2025): the statement of operations shows the 8 quarters first and then the 3 years
+    page = """<table><tr><th rowspan="2">CONSOLIDATED STATEMENTS OF OPERATIONS - USD ($) $ in Thousands</th>
+    <th colspan="2">3 Months Ended</th><th colspan="2">12 Months Ended</th></tr>
+    <tr><th>Dec. 31, 2025</th><th>Sep. 30, 2025</th><th>Dec. 31, 2025</th><th>Dec. 31, 2024</th></tr>
+    <tr><td>Product revenues, net</td><td>$ 205,449</td><td>$ 209,361</td><td>$ 780,567</td><td>$ 631,449</td></tr>
+    <tr><td>Income from operations</td><td>58,000</td><td></td><td>179,636</td><td>150,000</td></tr></table>"""
+    s = parse_statement(page)
+    assert s["rows"] == [["Product revenues, net", 780567.0], ["Income from operations", 179636.0]]

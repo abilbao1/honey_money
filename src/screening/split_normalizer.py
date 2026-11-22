@@ -232,7 +232,38 @@ def discover_split_events(
                 })
 
     canonical_events.sort(key=lambda x: x["effective_date"])
-    return canonical_events
+    return _without_repeated_disclosures(canonical_events, share_facts or [], norm_cutoff)
+
+
+def _restated_across(ev: Dict[str, Any], share_facts: List[dict], cutoff: str, since: str) -> bool:
+    """A period ending on or before the split, reported after `since` (the earlier split of the same ratio) and
+    before the split, and reported again after it with the counts multiplied by the ratio: the share counts really
+    changed basis at that date."""
+    eff, ratio = ev["effective_date"], float(ev["split_ratio"])
+    by_period: Dict[Tuple[Optional[str], str], List[dict]] = {}
+    for sf in share_facts:
+        end, filed = str(sf.get("end") or "")[:10], str(sf.get("filed") or "")[:10]
+        if end and end <= eff and filed and not (cutoff and filed > cutoff):
+            by_period.setdefault((str(sf.get("start") or "")[:10] or None, end), []).append(sf)
+    for obs in by_period.values():
+        before = [float(o.get("shares_raw", o["val"])) for o in obs if str(o["filed"])[:10] < eff and str(o["filed"])[:10] >= since and o.get("val")]
+        after = [float(o.get("shares_raw", o["val"])) for o in obs if str(o["filed"])[:10] >= eff and o.get("val")]
+        if any(b > 0 and abs(a / b / ratio - 1.0) <= 0.05 for b in before for a in after):
+            return True
+    return False
+
+
+def _without_repeated_disclosures(events: List[Dict[str, Any]], share_facts: List[dict], cutoff: str) -> List[Dict[str, Any]]:
+    """Later reports repeat the ratio of a past split (e.g. Mueller's 10-K of 2024 tags the 2-for-1 of 2023 at the
+    year end): an event with the ratio of an earlier one whose share counts did not change basis at its date is that
+    repetition, not a new split, and is left out."""
+    kept: List[Dict[str, Any]] = []
+    for ev in events:
+        same = [k["effective_date"] for k in kept if abs(float(k["split_ratio"]) - float(ev["split_ratio"])) < 1e-4]
+        if same and share_facts and not _restated_across(ev, share_facts, cutoff, max(same)):
+            continue
+        kept.append(ev)
+    return kept
 
 
 def normalize_share_facts(

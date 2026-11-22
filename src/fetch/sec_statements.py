@@ -44,21 +44,44 @@ def _number(cell: str) -> Optional[float]:
     return -v if neg else v
 
 
+ANNUAL_GROUP = re.compile(r"12 months|twelve months|52 weeks|53 weeks|year ended", re.I)
+
+
+def _annual_column(page: str) -> Optional[int]:
+    """Index of the first column of the annual period group ("12 Months Ended") when the header has several groups
+    (some companies put the quarters of the year before the annual columns)."""
+    first = re.search(r"<tr[^>]*>(.*?)</tr>", page, re.S)
+    if not first:
+        return None
+    col = 0
+    for attrs, text in re.findall(r"<th([^>]*)>(.*?)</th>", first.group(1), re.S)[1:]:
+        span = re.search(r'colspan="?(\d+)', attrs)
+        n = int(span.group(1)) if span else 1
+        if ANNUAL_GROUP.search(_text(text)):
+            return col if col else None
+        col += n
+    return None
+
+
 def parse_statement(page: str) -> Dict[str, Any]:
-    """{"title", "scale", "share_scale", "rows": [[label, value of the first period in units]]}."""
+    """{"title", "scale", "share_scale", "rows": [[label, value of the latest annual period in units]]}."""
     head = _text(re.search(r"<th[^>]*>(.*?)</th>", page, re.S).group(1)) if "<th" in page else ""
     low = head.lower()
     scale = next((v for k, v in SCALES.items() if f"$ in {k}" in low), 1.0)
     share_scale = next((v for k, v in SCALES.items() if f"shares in {k}" in low), 1.0)
+    annual = _annual_column(page)
     rows = []
     for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S):
         cells = [_text(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
         if len(cells) < 2:
             continue
         nums = [_number(c) for c in cells[1:]]
-        first = next((n for n in nums if n is not None), None)
-        if first is not None:
-            rows.append([cells[0], first])
+        if annual is not None and annual < len(nums):
+            value = nums[annual]
+        else:
+            value = next((n for n in nums if n is not None), None)
+        if value is not None:
+            rows.append([cells[0], value])
     return {"title": head, "scale": scale, "share_scale": share_scale, "rows": rows}
 
 
