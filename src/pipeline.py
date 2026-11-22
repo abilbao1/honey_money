@@ -142,14 +142,12 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Opt
     logger.info(f"Strategy: {strategy_id} v{strategy_version}")
     is_mid_large = strategy == "mid-large"
 
-    logger.info("Step 1: universe of the cutoff and sector exclusions")
+    logger.info("Step 1: universe of the cutoff")
     universe = load_universe(data_cutoff)
     if limit > 0:
         logger.info(f"Test mode: first {limit} issuers only.")
         universe = universe[:limit]
-    excluded_codes = set(strat["hygiene"].get("exclude_sic", []))
-    universe = [u for u in universe if str(u.get("sic", "")) not in excluded_codes]
-    logger.info(f"Universe: {len(universe)} issuers (SIC {sorted(excluded_codes)} excluded)")
+    logger.info(f"Universe: {len(universe)} issuers")
 
     logger.info(f"Step 2: financial facts from SEC EDGAR (all concepts, filed <= {data_cutoff})")
     has_facts = store.prepare(universe, data_cutoff)

@@ -96,9 +96,9 @@ def _forms() -> Tuple[set, set]:
 
 
 def _filer_category(facts_root: Dict[str, Any], cutoff: str) -> str:
-    """Latest annual form filed by the cutoff: 10-K -> domestic, unless it ever filed 20-F / 40-F."""
+    """Latest annual form filed by the cutoff: 10-K -> domestic; 20-F / 40-F -> foreign private issuer
+    (a company that moved from 20-F to 10-K, like Atlassian, is domestic from then on)."""
     latest: Tuple[str, str] = ("", "")
-    foreign_ever = False
     nodes = list(facts_root.get("dei", {}).values())
     nodes += [facts_root.get(tax, {}).get(tag, {}) for tax in ("us-gaap", "ifrs-full")
               for tag in ("Assets", "NetIncomeLoss", "ProfitLoss")]
@@ -111,12 +111,11 @@ def _filer_category(facts_root: Dict[str, Any], cutoff: str) -> str:
                 filed = str(u.get("filed") or "")[:10]
                 if filed > cutoff:
                     continue
-                foreign_ever = foreign_ever or not form.startswith("10-K")
                 if (filed, form) > latest:
                     latest = (filed, form)
     if not latest[1]:
         return "NO_RECENT_ANNUAL_REPORT"
-    if latest[1].startswith("10-K") and not foreign_ever:
+    if latest[1].startswith("10-K"):
         return "DOMESTIC_SEC_FILER"
     return "FOREIGN_PRIVATE_ISSUER"
 

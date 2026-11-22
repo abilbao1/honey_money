@@ -1,6 +1,6 @@
 """A strategy: one JSON file (config/strategies/<name>.json) that defines every stage of FAST for it.
 
-    hygiene   what is not analysed: SIC codes and sector profiles left out, foreign issuers, required metrics
+    hygiene   what is not analysed: sector profiles left out, foreign issuers, required metrics
     mandate   the strategy's hard rules (src/screening/rules.py)
 
 The file is read and checked once: unknown keys of a section, malformed rules and metrics that are not in
@@ -19,7 +19,7 @@ from src.screening.sectors import profile_names
 STRATEGIES_DIR = Path(__file__).resolve().parents[1] / "config" / "strategies"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
 SCHEMA_VERSION = "3"
-HYGIENE_KEYS = {"description", "exclude_sic", "exclude_profiles", "exclude_foreign_issuers", "required_metrics"}
+HYGIENE_KEYS = {"description", "exclude_profiles", "exclude_foreign_issuers", "required_metrics"}
 
 
 class StrategyError(ValueError):

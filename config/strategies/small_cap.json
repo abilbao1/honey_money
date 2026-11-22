@@ -1,15 +1,17 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "2.0.0",
+  "strategy_version": "2.1.0",
   "schema_version": "3",
   "description": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
   "hygiene": {
-    "description": "What is not analysed: SIC codes and sector profiles (config/sectors.json) left out, foreign issuers (20-F / 40-F) and the metrics a company must have. Distress (bankruptcy, going concern, liquidation) is checked on the survivors of every strategy.",
-    "exclude_sic": [
-      "6798"
+    "description": "What is not analysed: sector profiles left out (config/sectors.json), foreign issuers (20-F / 40-F) and the metrics a company must have. Distress (bankruptcy, going concern, liquidation) is checked on the survivors of every strategy.",
+    "exclude_profiles": [
+      "REIT",
+      "SPAC",
+      "BANK",
+      "INSURANCE"
     ],
-    "exclude_profiles": [],
-    "exclude_foreign_issuers": false,
+    "exclude_foreign_issuers": true,
     "required_metrics": []
   },
   "mandate": {
@@ -32,13 +34,6 @@
       {
         "id": "sm_growth",
         "by_profile": {
-          "BANK,INSURANCE": {
-            "id": "sm_tbv_growth",
-            "metric": "tbv_per_share_growth_yoy",
-            "op": "GT",
-            "value": 0.15,
-            "reason": "TBV Growth <= 15%"
-          },
           "BIOTECH": {
             "id": "sm_rnd_growth",
             "metric": "rnd_growth_ttm_yoy",
@@ -104,32 +99,6 @@
       {
         "id": "sm_solvency_by_profile",
         "by_profile": {
-          "BANK": {
-            "id": "sm_bank",
-            "all": [
-              {
-                "id": "sm_bank_efficiency",
-                "metric": "efficiency_ratio_ttm",
-                "op": "LTE",
-                "value": 0.65,
-                "reason": "Efficiency Ratio > 65%"
-              },
-              {
-                "id": "sm_bank_provision",
-                "metric": "provision_to_loans",
-                "op": "LTE",
-                "value": 0.03,
-                "reason": "Provision / Loans > 3%"
-              }
-            ]
-          },
-          "INSURANCE": {
-            "id": "sm_combined_ratio",
-            "metric": "combined_ratio_ttm",
-            "op": "LT",
-            "value": 1.0,
-            "reason": "Combined Ratio >= 100%"
-          },
           "COMMODITY,CYCLICAL": null,
           "DEFAULT": {
             "id": "sm_solvency",

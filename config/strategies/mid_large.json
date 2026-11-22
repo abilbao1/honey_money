@@ -1,15 +1,19 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "2.0.0",
+  "strategy_version": "2.1.0",
   "schema_version": "3",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
   "hygiene": {
-    "description": "What is not analysed: SIC codes and sector profiles (config/sectors.json) left out, foreign issuers (20-F / 40-F) and the metrics a company must have. Distress (bankruptcy, going concern, liquidation) is checked on the survivors of every strategy.",
-    "exclude_sic": [
-      "6798"
+    "description": "What is not analysed: sector profiles left out (config/sectors.json), foreign issuers (20-F / 40-F) and the metrics a company must have. Distress (bankruptcy, going concern, liquidation) is checked on the survivors of every strategy.",
+    "exclude_profiles": [
+      "REIT",
+      "SPAC",
+      "BANK",
+      "INSURANCE",
+      "COMMODITY",
+      "BIOTECH"
     ],
-    "exclude_profiles": [],
-    "exclude_foreign_issuers": false,
+    "exclude_foreign_issuers": true,
     "required_metrics": []
   },
   "mandate": {
