@@ -34,8 +34,6 @@ def profile_of(sic: str, revenue_ttm: Optional[float] = None) -> str:
     return DEFAULT
 
 
-def normalization_years() -> int:
-    return sectors()["profiles"]["CYCLICAL"]["normalization_years"]
 
 
 INDUSTRIES_FILE = Path(__file__).resolve().parents[2] / "config" / "industries.json"

@@ -153,10 +153,7 @@ def _check(d: Dict[str, Any], where: str) -> None:
     val = d["valuation"]
     _keys(val, KEYS["valuation"], f"{where} valuation", {"yields", "yields_weight"})
     for yid, y in val["yields"].items():
-        _keys(y, {"metric", "weight", "by_profile"}, f"{where} yield {yid}", {"metric", "weight"})
-        unknown = {p for k in y.get("by_profile", {}) for p in k.split(",")} - set(profile_names())
-        if unknown:
-            raise StrategyError(f"{where} yield {yid}: unknown sector profiles {sorted(unknown)}")
+        _keys(y, {"metric", "weight"}, f"{where} yield {yid}", {"metric", "weight"})
     if "relative" in val:
         rel = val["relative"]
         _keys(rel, KEYS["relative"], f"{where} valuation.relative", KEYS["relative"] - {"industry_dummies"})

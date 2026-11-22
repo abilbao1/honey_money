@@ -54,7 +54,7 @@ def decide(c, sic: str, strategy: Dict[str, Any]) -> Dict[str, Any]:
         "business_model": business_model(c.value("asset_turnover"), c.value("capex_to_revenue"), strategy["business_model"]),
         "life_cycle_dickinson": c.value("life_cycle_dickinson"), "life_cycle_adjusted": c.value("life_cycle_adjusted"),
     }
-    out["inputs"] = {k: (v, s, n[:160]) for k, (v, s, n) in compute_all(c, strategy["inputs"], strategy["recency"], profile).items()}
+    out["inputs"] = {k: (v, s, n[:160]) for k, (v, s, n) in compute_all(c, strategy["inputs"], strategy["recency"]).items()}
     return out
 
 

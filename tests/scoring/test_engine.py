@@ -128,7 +128,7 @@ def run_score(strat, base, previous=()):
                "business_model": quality.business_model(c.value("asset_turnover"), c.value("capex_to_revenue"),
                                                         strat["quality"]["business_model"])}
         uni.append({"ticker": r["ticker"], "cik": r["cik"], "name": r["name"], "sic": r["sic"],
-                    "classification": cls, "inputs": compute_all(c, sp, rec, d["profile"])})
+                    "classification": cls, "inputs": compute_all(c, sp, rec)})
         survivors.append(r["ticker"])
         signals[r["ticker"]] = r["signals"]
     records, fit = score_universe(uni, strat, survivors, signals, previous)
@@ -296,8 +296,6 @@ def _alternatives(path, value):
         return [not value]
     if isinstance(value, (int, float)):
         return [value * 1.6 + 0.05, value * 0.4, 0, value * 10 + 10, 0.99, -value - 1]
-    if len(path) > 1 and path[-2] == "by_profile":   # another metric for those profiles, or none
-        return [None] if value else ["gross_profit_to_ev"]
     if path[-1] == "missing":
         return [{"value": 0.0}] if value == "reweight" else ["reweight"]
     if value is None:

@@ -643,61 +643,6 @@ def _combined(c: Company) -> Value:
     return _ratio(Value(cl.value + exp.value, OK), prem)
 
 
-def _multiyear_avg(c: Company, concept: str, years: int) -> Value:
-    qs = c.quarters(concept)
-    if len(qs) < 12:
-        return missing(NOT_COMPUTABLE, f"{concept}: fewer than 12 quarters")
-    if not c.facts.is_current(qs[0].end):
-        return missing(STALE, f"{concept}: last quarter {qs[0].end}", qs[0].end)
-    use = qs[:years * 4]
-    return Value(sum(q.val for q in use) / (len(use) / 4.0), OK, qs[0].end)
-
-
-def _norm_years() -> int:
-    from src.screening.sectors import normalization_years
-    return normalization_years()
-
-
-@metric("normalized_revenue", window="5Y", unit="USD", definition="Cíclicas: ingresos medios anuales de los últimos N años (config/sectors.json).")
-def _norm_rev(c: Company) -> Value:
-    return _multiyear_avg(c, "revenue", _norm_years())
-
-
-@metric("normalized_ebitda", window="5Y", unit="USD", definition="Cíclicas: beneficio operativo + amortización medios anuales de los últimos N años.")
-def _norm_ebitda(c: Company) -> Value:
-    op, da = _multiyear_avg(c, "operating_income", _norm_years()), _multiyear_avg(c, "depreciation_and_amortization", _norm_years())
-    if not (op.ok and da.ok):
-        return first_missing(op, da)
-    return Value(op.value + da.value, OK, op.as_of)
-
-
-@metric("normalized_fcf", window="5Y", unit="USD", definition="Cíclicas: flujo operativo − capex medios anuales de los últimos N años.")
-def _norm_fcf(c: Company) -> Value:
-    cfo, cpx = _multiyear_avg(c, "operating_cash_flow", _norm_years()), _multiyear_avg(c, "capex", _norm_years())
-    if not (cfo.ok and cpx.ok):
-        return first_missing(cfo, cpx)
-    return Value(cfo.value - cpx.value, OK, cfo.as_of)
-
-
-def _norm_margin(c: Company, name: str) -> Value:
-    num, rev = c.get(name), c.get("normalized_revenue")
-    if not (num.ok and rev.ok):
-        return first_missing(num, rev)
-    if rev.value <= 0:
-        return missing(NOT_COMPUTABLE, "normalized revenue <= 0")
-    return Value(num.value / rev.value, OK, rev.as_of)
-
-
-@metric("normalized_ebitda_margin", window="5Y", unit="RATIO", definition="Cíclicas: EBITDA normalizado / ingresos normalizados.")
-def _norm_ebitda_margin(c: Company) -> Value:
-    return _norm_margin(c, "normalized_ebitda")
-
-
-@metric("normalized_fcf_margin", window="5Y", unit="RATIO", definition="Cíclicas: FCF normalizado / ingresos normalizados.")
-def _norm_fcf_margin(c: Company) -> Value:
-    return _norm_margin(c, "normalized_fcf")
-
-
 # ---------------------------------------------------------------------------
 # Annual: latest fiscal year, F-score type signals, series
 # ---------------------------------------------------------------------------
@@ -1185,24 +1130,6 @@ def _fcf_after_sbc(c: Company) -> Value:
         definition="Rentabilidad de flujo de caja libre después de la remuneración en acciones: (FCF − SBC) TTM / valor de empresa.")
 def _fcf_sbc_ev(c: Company) -> Value:
     return _ev_yield(c, "fcf_after_sbc_ttm")
-
-
-@metric("normalized_fcf_after_sbc_to_ev", window="5Y", unit="RATIO",
-        definition="Cíclicas: (FCF − remuneración en acciones) medios anuales de los últimos N años / valor de empresa.")
-def _norm_fcf_sbc_ev(c: Company) -> Value:
-    fcf, ev = c.get("normalized_fcf"), c.get("enterprise_value")
-    if not (fcf.ok and ev.ok):
-        return first_missing(fcf, ev)
-    if ev.value <= 0:
-        return missing(NOT_COMPUTABLE, "enterprise value <= 0 (net cash above market cap)")
-    sbc = _multiyear_avg(c, "stock_based_compensation", _norm_years())
-    return Value((fcf.value - (sbc.value if sbc.ok else 0.0)) / ev.value, OK, ev.as_of)
-
-
-@metric("normalized_ebitda_to_ev", window="5Y", unit="RATIO",
-        definition="Cíclicas: EBITDA medio anual de los últimos N años / valor de empresa.")
-def _norm_ebitda_ev(c: Company) -> Value:
-    return _ev_yield(c, "normalized_ebitda")
 
 
 @metric("operating_income_to_ev", window="MARKET", unit="RATIO", definition="Rentabilidad operativa: beneficio operativo TTM / valor de empresa.")

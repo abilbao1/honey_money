@@ -10,7 +10,9 @@
       "SPAC",
       "BANK",
       "INSURANCE",
-      "BIOTECH"
+      "BIOTECH",
+      "COMMODITY",
+      "CYCLICAL"
     ],
     "exclude_foreign_issuers": true,
     "required_metrics": [],
@@ -23,101 +25,58 @@
     "id": "small_root",
     "all": [
       {
-        "id": "sm_growth",
-        "by_profile": {
-          "COMMODITY,CYCLICAL": {
-            "id": "sm_cyclical_margins",
-            "all": [
-              {
-                "id": "sm_norm_revenue",
-                "metric": "normalized_revenue",
-                "op": "GT",
-                "value": 0.0,
-                "reason": "Normalized Revenue <= 0"
-              },
-              {
-                "id": "sm_norm_ebitda_margin",
-                "metric": "normalized_ebitda_margin",
-                "op": "GTE",
-                "value": 0.2,
-                "reason": "Normalized EBITDA margin < 20%"
-              },
-              {
-                "id": "sm_norm_fcf_margin",
-                "metric": "normalized_fcf_margin",
-                "op": "GTE",
-                "value": 0.05,
-                "reason": "Normalized FCF margin < 5%"
-              }
-            ]
+        "id": "sm_revenue_growth",
+        "metric": "revenue_growth_ttm_yoy",
+        "op": "GT",
+        "value": 0.15,
+        "reason": "Revenue Growth TTM YoY <= 15%"
+      },
+      {
+        "id": "sm_dilution_lte",
+        "metric": "diluted_shares_growth_yoy",
+        "op": "LTE",
+        "value": 0.06,
+        "reason": "Dilution TTM YoY > 6%"
+      },
+      {
+        "id": "sm_solvency",
+        "if": {
+          "id": "sm_ebitda_positive",
+          "metric": "ebitda_ttm",
+          "op": "GT",
+          "value": 0,
+          "reason": "EBITDA <= 0",
+          "if_missing": "fail"
+        },
+        "then": {
+          "id": "sm_net_debt_to_ebitda",
+          "metric": "net_debt_to_ebitda",
+          "op": "LTE",
+          "value": 3.0,
+          "reason": "Net Debt / EBITDA >= 3x"
+        },
+        "else": {
+          "id": "sm_negative_ebitda",
+          "if": {
+            "id": "sm_cash_burning",
+            "metric": "cash_burning",
+            "op": "EQ",
+            "value": true,
+            "reason": "does not burn cash"
           },
-          "DEFAULT": {
-            "id": "sm_revenue_growth",
-            "metric": "revenue_growth_ttm_yoy",
-            "op": "GT",
-            "value": 0.15,
-            "reason": "Revenue Growth TTM YoY <= 15%"
-          }
-        }
-      },
-      {
-        "id": "sm_dilution",
-        "by_profile": {
-          "COMMODITY,CYCLICAL": null,
-          "DEFAULT": {
-            "id": "sm_dilution_lte",
-            "metric": "diluted_shares_growth_yoy",
+          "then": {
+            "id": "sm_runway",
+            "metric": "cash_runway_months",
+            "op": "GTE",
+            "value": 18.0,
+            "reason": "Cash Runway < 18 months"
+          },
+          "else": {
+            "id": "sm_net_cash",
+            "metric": "net_debt",
             "op": "LTE",
-            "value": 0.06,
-            "reason": "Dilution TTM YoY > 6%"
-          }
-        }
-      },
-      {
-        "id": "sm_solvency_by_profile",
-        "by_profile": {
-          "COMMODITY,CYCLICAL": null,
-          "DEFAULT": {
-            "id": "sm_solvency",
-            "if": {
-              "id": "sm_ebitda_positive",
-              "metric": "ebitda_ttm",
-              "op": "GT",
-              "value": 0,
-              "reason": "EBITDA <= 0",
-              "if_missing": "fail"
-            },
-            "then": {
-              "id": "sm_net_debt_to_ebitda",
-              "metric": "net_debt_to_ebitda",
-              "op": "LTE",
-              "value": 3.0,
-              "reason": "Net Debt / EBITDA >= 3x"
-            },
-            "else": {
-              "id": "sm_negative_ebitda",
-              "if": {
-                "id": "sm_cash_burning",
-                "metric": "cash_burning",
-                "op": "EQ",
-                "value": true,
-                "reason": "does not burn cash"
-              },
-              "then": {
-                "id": "sm_runway",
-                "metric": "cash_runway_months",
-                "op": "GTE",
-                "value": 18.0,
-                "reason": "Cash Runway < 18 months"
-              },
-              "else": {
-                "id": "sm_net_cash",
-                "metric": "net_debt",
-                "op": "LTE",
-                "value": 0.0,
-                "reason": "Net Debt > 0 (EBITDA <= 0)"
-              }
-            }
+            "value": 0.0,
+            "reason": "Net Debt > 0 (EBITDA <= 0)"
           }
         }
       }
@@ -572,35 +531,23 @@
     ]
   },
   "valuation": {
-    "description": "Price ranking (0-100, higher = cheaper); see src/scoring/valuation.py. FAST ranks prices; DEEP values. Commodity and cyclical companies are valued on their normalized (multi-year average) EBITDA and FCF only.",
+    "description": "Price ranking (0-100, higher = cheaper); see src/scoring/valuation.py. FAST ranks prices; DEEP values.",
     "yields": {
       "fcf": {
         "metric": "fcf_after_sbc_to_ev",
-        "by_profile": {
-          "COMMODITY,CYCLICAL": "normalized_fcf_after_sbc_to_ev"
-        },
         "weight": 0.3
       },
       "ebitda": {
         "metric": "ebitda_to_ev",
-        "by_profile": {
-          "COMMODITY,CYCLICAL": "normalized_ebitda_to_ev"
-        },
         "weight": 0.25
       },
       "gross_profit": {
         "metric": "gross_profit_to_ev",
-        "weight": 0.25,
-        "by_profile": {
-          "COMMODITY,CYCLICAL": null
-        }
+        "weight": 0.25
       },
       "growth_adjusted_sales": {
         "metric": "growth_adjusted_sales_to_ev",
-        "weight": 0.2,
-        "by_profile": {
-          "COMMODITY,CYCLICAL": null
-        }
+        "weight": 0.2
       }
     },
     "ev_floor_to_market_cap": 0.5,
