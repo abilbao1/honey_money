@@ -12,7 +12,13 @@ debt also matches the sum of the debt lines of the balance sheet. Each figure en
     NOT_PRESENTED    the statements have no line of that kind (e.g. diluted shares only in the notes)
     NOT_IN_CATALOG   the extraction has no value
     NONE_REPORTED    (debt) the balance sheet reports no financial debt
-and the company as NOT_CHECKED when the 10-K statements are not available.
+FCF is also contrasted: operating cash flow − capex of the extraction against the same difference of the lines
+found for them. The company ends as
+    BLOCKED          a figure of `block_figures` (config/financial_data.json: ten_k_contrast) is a MISMATCH: it does
+                     not go to DEEP until the figure is reviewed
+    MISMATCH         another figure is a MISMATCH: it goes to DEEP with the warning
+    MATCH            no mismatch
+    NOT_CHECKED      the 10-K statements are not available
 """
 import re
 from typing import Any, Dict, List, Optional
@@ -80,9 +86,32 @@ def check(c, statements: Optional[Dict[str, Any]]) -> Dict[str, Any]:
                 hits = [debt_lines[-1][1]]
         out["financial_debt"] = (_result(debt, hits, debt_lines, False, close) if debt
                                  else {"status": "MATCH", "value": 0.0, "line": "no debt"})
+    out["fcf"] = _fcf(out, close)
     bad = [k for k, v in out.items() if v["status"] == "MISMATCH"]
-    return {"status": "MISMATCH" if bad else "MATCH", "mismatches": bad, "accession": statements.get("accession"),
+    blocking = [k for k in bad if k in param("ten_k_contrast")["block_figures"]]
+    status = "BLOCKED" if blocking else "MISMATCH" if bad else "MATCH"
+    return {"status": status, "mismatches": bad, "blocking": blocking, "accession": statements.get("accession"),
             "fiscal_year_end": end, "figures": out}
+
+
+def _statement_value(fig: Dict[str, Any]) -> Optional[float]:
+    if fig["status"] == "MATCH":
+        return fig["value"]
+    return fig["closest"][0][1] if fig.get("closest") else None
+
+
+def _fcf(out: Dict[str, Any], close: float) -> Dict[str, Any]:
+    cfo, capex = out["operating_cash_flow"], out["capex"]
+    if "value" not in cfo or "value" not in capex:
+        return {"status": "NOT_IN_CATALOG"}
+    target = cfo["value"] - abs(capex["value"])
+    s_cfo, s_capex = _statement_value(cfo), _statement_value(capex)
+    if s_cfo is None or s_capex is None or not target:
+        return {"status": "NOT_PRESENTED", "value": target}
+    stmt = s_cfo - abs(s_capex)
+    gap = abs(stmt - target) / abs(target)
+    status = "MATCH" if gap <= param("ten_k_contrast")["tolerance"] else "CLOSE" if gap <= close else "MISMATCH"
+    return {"status": status, "value": target, "statement": stmt, "gap": round(gap, 4)}
 
 
 def _result(target: float, hits: List[str], lines, shares: bool, close: float) -> Dict[str, Any]:

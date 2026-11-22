@@ -7,8 +7,8 @@ strategy["selection"]:
     max_companies      how many go to DEEP (its LLM is free and limited)
     retention_rank     a company selected in the previous run of the strategy stays while it is eligible and
                        ranks within max_companies + retention_rank, so the selection does not change by noise
-Eligible: survivor of the filter and of distress, quality coverage complete, quality >= min_quality and a
-valuation score.
+Eligible: survivor of the filter and of distress, quality coverage complete, quality >= min_quality, a
+valuation score and not held back by the contrast with its 10-K (src/scoring/contrast.py).
 """
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -19,8 +19,10 @@ def combined(q: Optional[float], v: Optional[float], a: float) -> Optional[float
     return round((max(q, 0.0) ** a) * (max(v, 0.0) ** (1.0 - a)), 2)
 
 
-def select(companies: List[Dict[str, Any]], sel: Dict[str, Any], previous: Iterable[str] = ()) -> Dict[str, Dict[str, Any]]:
-    """companies: [{"ticker", "quality", "valuation", "covered"}] (survivors). Returns {ticker: decision}."""
+def select(companies: List[Dict[str, Any]], sel: Dict[str, Any], previous: Iterable[str] = (),
+           held: Optional[Dict[str, str]] = None) -> Dict[str, Dict[str, Any]]:
+    """companies: [{"ticker", "quality", "valuation", "covered"}] (survivors); held: {ticker: reason} kept out.
+    Returns {ticker: decision}."""
     a, n, buf, qmin = sel["quality_exponent"], sel["max_companies"], sel["retention_rank"], sel["min_quality"]
     previous = set(previous)
     out, eligible = {}, []
@@ -33,6 +35,8 @@ def select(companies: List[Dict[str, Any]], sel: Dict[str, Any], previous: Itera
             why.append(f"quality {c['quality']} < {qmin:g}")
         if c["valuation"] is None:
             why.append("no valuation score")
+        if held and c["ticker"] in held:
+            why.append(held[c["ticker"]])
         out[c["ticker"]] = {"combined": s, "rank": None, "selected": False, "previous": c["ticker"] in previous,
                             "reason": "; ".join(why)}
         if not why:

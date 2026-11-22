@@ -294,11 +294,6 @@ def _turnaround(c: Company) -> Value:
     return Value(then.value <= 0 < now.value, OK, now.as_of)
 
 
-@metric("rnd_growth_ttm_yoy", window="1Y", unit="RATIO", definition="Crecimiento del gasto en I+D TTM en un año.")
-def _rnd_growth(c: Company) -> Value:
-    return _growth(c.get("research_and_development_ttm"), c.ttm("research_and_development", years_back=1))
-
-
 # ---------------------------------------------------------------------------
 # Margins and intensities
 # ---------------------------------------------------------------------------
@@ -525,87 +520,6 @@ def _runway(c: Company) -> Value:
     return Value((liquid.value if liquid.ok else 0.0) / avg_burn * 3.0, OK, fcf.as_of)
 
 
-def _tax_rate(tax: Value, pretax: Value, default: float) -> float:
-    if tax.ok and pretax.ok and pretax.value > 0:
-        return max(0.0, min(1.0, tax.value / pretax.value))
-    return default
-
-
-@metric("roic", window="TTM", unit="RATIO",
-        definition="ROIC del filtro: beneficio operativo TTM × (1 − tipo impositivo TTM) / capital invertido del filtro (último balance).")
-def _roic(c: Company) -> Value:
-    from src.screening.providers.macro_provider import screening_wacc
-    op = c.get("operating_income_ttm")
-    ic = c.get("invested_capital")
-    if not (op.ok and ic.ok):
-        return first_missing(op, ic)
-    if ic.value <= 0:
-        return missing(NOT_COMPUTABLE, "non-positive invested capital")
-    tax = c.ttm("income_tax_expense")
-    rate = _tax_rate(Value(tax.value if tax.ok else 0.0, OK), c.ttm("pretax_income"), screening_wacc()["default_tax_rate"])
-    return Value(op.value * (1.0 - rate) / ic.value, OK, ic.as_of)
-
-
-@metric("wacc", window="MARKET", unit="RATIO",
-        definition="Coste de capital del filtro (config/macro.json: screening_wacc) con la beta de mercado, la capitalización y la deuda.")
-def _wacc(c: Company) -> Value:
-    from src.screening.providers.macro_provider import screening_wacc
-    cfg = screening_wacc()
-    beta = c.market.get("beta")
-    mcap = c.value("market_cap")
-    if not (beta and beta > 0 and mcap and mcap > 0):
-        return Value(cfg["default_wacc"], OK, None, "default WACC")
-    tax = c.ttm("income_tax_expense")
-    rate = _tax_rate(Value(tax.value if tax.ok else 0.0, OK), c.ttm("pretax_income"), cfg["default_tax_rate"])
-    coe = cfg["risk_free_rate"] + beta * cfg["equity_risk_premium"]
-    debt = c.value("total_financial_debt") or 0.0
-    interest = c.value("interest_expense_ttm") or 0.0
-    cod = cfg["default_cost_of_debt"]
-    if debt > 0 and interest > 0:
-        lo, hi = cfg["cost_of_debt_bounds"]
-        cod = max(lo, min(hi, interest / debt))
-    return Value(mcap / (mcap + debt) * coe + debt / (mcap + debt) * cod * (1.0 - rate), OK, None)
-
-
-@metric("roic_wacc_spread", window="TTM", unit="RATIO", definition="ROIC del filtro − WACC.")
-def _spread(c: Company) -> Value:
-    return _sub(c.get("roic"), c.get("wacc"))
-
-
-def annual_roic_observations(c: Company, years: int = 3) -> List[tuple]:
-    """(fiscal year end, ROIC) of the latest fiscal years: operating income × (1 − tax rate) /
-    (assets − cash − (current liabilities − current financial debt))."""
-    from src.screening.providers.macro_provider import screening_wacc
-    default_rate = screening_wacc()["default_tax_rate"]
-    obs = []
-    for _, _, end in c.fiscal_years(years):
-        op = c.annual("operating_income", end)
-        assets = c.annual("total_assets", end)
-        if op is None or assets is None:
-            continue
-        tax = c.annual("income_tax_expense", end)
-        pre = c.annual("pretax_income", end)
-        pre_val = pre.val if pre else op.val
-        rate = max(0.0, min(1.0, (tax.val if tax else 0.0) / pre_val)) if pre_val and pre_val > 0 else default_rate
-        cash = c.annual("cash_and_equivalents", end)
-        cl = c.annual("total_current_liabilities", end)
-        cur_debt = c.annual_debt(end).current
-        ic = assets.val - (cash.val if cash else 0.0) - ((cl.val if cl else 0.0) - (cur_debt or 0.0))
-        if ic > 0:
-            obs.append((end, op.val * (1.0 - rate) / ic))
-    return obs
-
-
-@metric("roic_historical_stability", window="3Y", unit="BOOL",
-        definition="ROIC anual ≥ el mínimo de config/macro.json (roic_stability_min) en los últimos 3 ejercicios (al menos 2 medibles).")
-def _roic_stab(c: Company) -> Value:
-    from src.screening.providers.macro_provider import screening_wacc
-    obs = annual_roic_observations(c)
-    if len(obs) < 2:
-        return missing(NOT_COMPUTABLE, "fewer than 2 measurable fiscal years")
-    return Value(all(r >= screening_wacc()["roic_stability_min"] for _, r in obs), OK, obs[0][0])
-
-
 # ---------------------------------------------------------------------------
 # Market (price, capitalization, enterprise value)
 # ---------------------------------------------------------------------------
@@ -727,30 +641,6 @@ def _combined(c: Company) -> Value:
     if not (cl.ok and exp.ok and prem.ok):
         return first_missing(cl, exp, prem)
     return _ratio(Value(cl.value + exp.value, OK), prem)
-
-
-@metric("financing_cash_per_new_share", window="TTM", unit="USD_PER_SHARE",
-        definition="Biotech: flujo de financiación TTM / acciones diluidas nuevas en un año (solo si ambos son positivos).")
-def _fin_per_share(c: Company) -> Value:
-    fin, s0, s1 = c.get("financing_cash_flow_ttm"), c.get("diluted_shares_ttm"), c.get("diluted_shares_ttm_prior")
-    if not (fin.ok and s0.ok and s1.ok):
-        return first_missing(fin, s0, s1)
-    new = s0.value - s1.value
-    if fin.value <= 0 or new <= 0:
-        return missing(NOT_APPLICABLE, "no positive financing or no new shares")
-    return Value(fin.value / new, OK, fin.as_of)
-
-
-@metric("financing_cash_per_new_share_to_price", window="1Y", unit="RATIO",
-        definition="Financiación por acción nueva / precio medio de la acción (capitalización / acciones de todas las clases).")
-def _fin_per_share_to_price(c: Company) -> Value:
-    fin, mc = c.get("financing_cash_per_new_share"), c.get("market_cap")
-    shares = capitalization(c)["issuer_total_shares"]
-    if not (fin.ok and mc.ok):
-        return first_missing(fin, mc)
-    if not shares:
-        return missing(NOT_COMPUTABLE, "no shares outstanding")
-    return Value(fin.value / (mc.value / shares), OK, fin.as_of)
 
 
 def _multiyear_avg(c: Company, concept: str, years: int) -> Value:
@@ -1282,9 +1172,37 @@ def _ev_yield(c: Company, numerator: str) -> Value:
     return Value(num.value / ev.value, OK, ev.as_of)
 
 
-@metric("fcf_to_ev", window="MARKET", unit="RATIO", definition="Rentabilidad de flujo de caja libre: FCF TTM / valor de empresa.")
-def _fcf_ev(c: Company) -> Value:
-    return _ev_yield(c, "fcf_ttm")
+@metric("fcf_after_sbc_ttm", window="TTM", unit="USD",
+        definition="FCF TTM − remuneración en acciones TTM (la remuneración no declarada cuenta como cero).")
+def _fcf_after_sbc(c: Company) -> Value:
+    fcf, sbc = c.get("fcf_ttm"), c.get("stock_based_compensation_ttm")
+    if not fcf.ok:
+        return fcf
+    return Value(fcf.value - (sbc.value if sbc.ok else 0.0), OK, fcf.as_of, "" if sbc.ok else "no SBC reported: 0")
+
+
+@metric("fcf_after_sbc_to_ev", window="MARKET", unit="RATIO",
+        definition="Rentabilidad de flujo de caja libre después de la remuneración en acciones: (FCF − SBC) TTM / valor de empresa.")
+def _fcf_sbc_ev(c: Company) -> Value:
+    return _ev_yield(c, "fcf_after_sbc_ttm")
+
+
+@metric("normalized_fcf_after_sbc_to_ev", window="5Y", unit="RATIO",
+        definition="Cíclicas: (FCF − remuneración en acciones) medios anuales de los últimos N años / valor de empresa.")
+def _norm_fcf_sbc_ev(c: Company) -> Value:
+    fcf, ev = c.get("normalized_fcf"), c.get("enterprise_value")
+    if not (fcf.ok and ev.ok):
+        return first_missing(fcf, ev)
+    if ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "enterprise value <= 0 (net cash above market cap)")
+    sbc = _multiyear_avg(c, "stock_based_compensation", _norm_years())
+    return Value((fcf.value - (sbc.value if sbc.ok else 0.0)) / ev.value, OK, ev.as_of)
+
+
+@metric("normalized_ebitda_to_ev", window="5Y", unit="RATIO",
+        definition="Cíclicas: EBITDA medio anual de los últimos N años / valor de empresa.")
+def _norm_ebitda_ev(c: Company) -> Value:
+    return _ev_yield(c, "normalized_ebitda")
 
 
 @metric("operating_income_to_ev", window="MARKET", unit="RATIO", definition="Rentabilidad operativa: beneficio operativo TTM / valor de empresa.")

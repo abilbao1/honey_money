@@ -1,6 +1,6 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "3.0.0",
+  "strategy_version": "3.1.0",
   "schema_version": "3",
   "description": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
   "hygiene": {
@@ -9,7 +9,8 @@
       "REIT",
       "SPAC",
       "BANK",
-      "INSURANCE"
+      "INSURANCE",
+      "BIOTECH"
     ],
     "exclude_foreign_issuers": true,
     "required_metrics": [],
@@ -24,13 +25,6 @@
       {
         "id": "sm_growth",
         "by_profile": {
-          "BIOTECH": {
-            "id": "sm_rnd_growth",
-            "metric": "rnd_growth_ttm_yoy",
-            "op": "GT",
-            "value": 0.0,
-            "reason": "R&D Spend decreasing (Biotech)"
-          },
           "COMMODITY,CYCLICAL": {
             "id": "sm_cyclical_margins",
             "all": [
@@ -69,13 +63,6 @@
       {
         "id": "sm_dilution",
         "by_profile": {
-          "BIOTECH": {
-            "id": "sm_biotech_financing",
-            "metric": "financing_cash_per_new_share_to_price",
-            "op": "GTE",
-            "value": 0.25,
-            "reason": "Highly destructive dilution (Biotech)"
-          },
           "COMMODITY,CYCLICAL": null,
           "DEFAULT": {
             "id": "sm_dilution_lte",
@@ -585,23 +572,35 @@
     ]
   },
   "valuation": {
-    "description": "Price ranking (0-100, higher = cheaper); see src/scoring/valuation.py. FAST ranks prices; DEEP values.",
+    "description": "Price ranking (0-100, higher = cheaper); see src/scoring/valuation.py. FAST ranks prices; DEEP values. Commodity and cyclical companies are valued on their normalized (multi-year average) EBITDA and FCF only.",
     "yields": {
       "fcf": {
-        "metric": "fcf_to_ev",
+        "metric": "fcf_after_sbc_to_ev",
+        "by_profile": {
+          "COMMODITY,CYCLICAL": "normalized_fcf_after_sbc_to_ev"
+        },
         "weight": 0.3
       },
       "ebitda": {
         "metric": "ebitda_to_ev",
+        "by_profile": {
+          "COMMODITY,CYCLICAL": "normalized_ebitda_to_ev"
+        },
         "weight": 0.25
       },
       "gross_profit": {
         "metric": "gross_profit_to_ev",
-        "weight": 0.25
+        "weight": 0.25,
+        "by_profile": {
+          "COMMODITY,CYCLICAL": null
+        }
       },
       "growth_adjusted_sales": {
         "metric": "growth_adjusted_sales_to_ev",
-        "weight": 0.2
+        "weight": 0.2,
+        "by_profile": {
+          "COMMODITY,CYCLICAL": null
+        }
       }
     },
     "ev_floor_to_market_cap": 0.5,

@@ -1,6 +1,6 @@
 """The score of a strategy over its universe: quality of every company of the universe (the comparison
 group), valuation, and for the survivors of the filter the penalties and the DEEP selection."""
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from src.scoring import penalties, quality, selection, valuation
 
@@ -27,9 +27,15 @@ def score_universe(uni: List[Dict[str, Any]], strat: Dict[str, Any], survivors: 
                         "quality": {"score": pen["quality"], **qual[r["ticker"]], "penalty_factor": pen["factor"],
                                     "penalties": pen["penalties"], "integrity_signals": sig},
                         "valuation": val["companies"][r["ticker"]]})
+    select(records, strat, previous)
+    return records, val["relative_fit"]
+
+
+def select(records: List[Dict[str, Any]], strat: Dict[str, Any], previous: Iterable[str] = (),
+           held: Optional[Dict[str, str]] = None) -> None:
+    """DEEP selection of the scored survivors (in place); held: {ticker: reason} kept out of DEEP."""
     chosen = selection.select(
         [{"ticker": x["ticker"], "quality": x["quality"]["score"], "valuation": x["valuation"]["score"],
-          "covered": x["quality"]["covered"]} for x in records], strat["selection"], previous)
+          "covered": x["quality"]["covered"]} for x in records], strat["selection"], previous, held)
     for x in records:
         x["selection"] = chosen[x["ticker"]]
-    return records, val["relative_fit"]

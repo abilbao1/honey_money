@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "3.0.0",
+  "strategy_version": "3.1.0",
   "schema_version": "3",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
   "hygiene": {
@@ -95,61 +95,11 @@
         ]
       },
       {
-        "id": "ml_dilution_lte_2",
-        "metric": "diluted_shares_growth_yoy",
-        "op": "LTE",
-        "value": 0.02,
-        "reason": "Dilution > 2%"
-      },
-      {
-        "id": "ml_fcf_roic_gate",
-        "any": [
-          {
-            "id": "ml_fcf_branch_a",
-            "all": [
-              {
-                "id": "ml_fcf_margin_gte_12",
-                "metric": "fcf_margin",
-                "op": "GTE",
-                "value": 0.12,
-                "reason": "FCF Margin < 12%"
-              }
-            ]
-          },
-          {
-            "id": "ml_fcf_branch_b",
-            "all": [
-              {
-                "id": "ml_fcf_margin_gte_8",
-                "metric": "fcf_margin",
-                "op": "GTE",
-                "value": 0.08,
-                "reason": "FCF Margin < 8%"
-              },
-              {
-                "id": "ml_fcf_margin_lt_12",
-                "metric": "fcf_margin",
-                "op": "LT",
-                "value": 0.12,
-                "reason": "FCF Margin >= 12%"
-              },
-              {
-                "id": "ml_roic_wacc_spread_gte_3",
-                "metric": "roic_wacc_spread",
-                "op": "GTE",
-                "value": 0.03,
-                "reason": "ROIC-WACC Spread < 3pp"
-              },
-              {
-                "id": "ml_roic_historical_stability",
-                "metric": "roic_historical_stability",
-                "op": "EQ",
-                "value": true,
-                "reason": "Historical ROIC stability not met (requires >= 10% in last 3 FY)"
-              }
-            ]
-          }
-        ]
+        "id": "ml_fcf_positive",
+        "metric": "fcf_margin",
+        "op": "GT",
+        "value": 0.0,
+        "reason": "FCF Margin <= 0%"
       }
     ]
   },
@@ -827,17 +777,6 @@
         }
       },
       {
-        "id": "high_accruals",
-        "input": {
-          "metric": "accruals_to_assets"
-        },
-        "ramp": {
-          "from": 0.05,
-          "to": 0.15,
-          "factor_at_to": 0.9
-        }
-      },
-      {
         "id": "operating_loss",
         "input": {
           "metric": "operating_income_latest_fy_positive"
@@ -854,7 +793,7 @@
     "description": "Price ranking (0-100, higher = cheaper); see src/scoring/valuation.py. FAST ranks prices; DEEP values.",
     "yields": {
       "fcf": {
-        "metric": "fcf_to_ev",
+        "metric": "fcf_after_sbc_to_ev",
         "weight": 0.4
       },
       "operating_income": {
@@ -883,7 +822,7 @@
   "selection": {
     "description": "Who goes to DEEP; see src/scoring/selection.py.",
     "min_quality": 70,
-    "quality_exponent": 0.65,
+    "quality_exponent": 0.8,
     "max_companies": 15,
     "retention_rank": 5
   }

@@ -13,6 +13,9 @@ INCOME = """<table><tr><th>Statements of Income - USD ($) shares in Millions, $ 
 <tr><td>Operating income</td><td>8,706</td><td>6,741</td></tr>
 <tr><td>Net income</td><td>$ 7,130</td><td>$ 5,560</td></tr>
 <tr><td>Shares used to compute diluted net income per share</td><td>429</td><td>450</td></tr></table>"""
+CASH = """<table><tr><th>Statements of Cash Flows - USD ($) $ in Millions</th></tr>
+<tr><td>Net cash provided by operating activities</td><td>10,031</td></tr>
+<tr><td>Purchases of property and equipment</td><td>(179)</td></tr></table>"""
 
 
 class Debt:
@@ -55,11 +58,28 @@ def test_figures_match_close_and_mismatch(monkeypatch):
     assert r["status"] == "MATCH", r
     assert r["figures"]["financial_debt"]["line"].startswith("sum of")
     assert r["figures"]["capex"]["status"] == "NOT_IN_CATALOG"
-    # a partial revenue line (x0.7): the figure must be reviewed
+    # a partial revenue line (x0.7): a blocking figure, the company does not go to DEEP until it is reviewed
     bad = dict(good, revenue=16_600e6)
     r = contrast.check(_company(bad, 6_143e6, monkeypatch), st)
-    assert r["status"] == "MISMATCH" and r["mismatches"] == ["revenue"]
+    assert r["status"] == "BLOCKED" and r["mismatches"] == ["revenue"] == r["blocking"]
+    # net income 10 % off: not a blocking figure, it goes with a warning
+    r = contrast.check(_company(dict(good, net_income=7_850e6), 6_143e6, monkeypatch), st)
+    assert r["status"] == "MISMATCH" and r["blocking"] == []
     # debt 2 % above the balance sheet lines: a definition difference, reported as CLOSE
     r = contrast.check(_company(good, 6_270e6, monkeypatch), st)
     assert r["figures"]["financial_debt"]["status"] == "CLOSE" and r["status"] == "MATCH"
     assert contrast.check(_company(good, 0, monkeypatch), None)["status"] == "NOT_CHECKED"
+
+
+def test_fcf_is_contrasted_and_blocks_beyond_the_close_gap(monkeypatch):
+    st = {"accession": "A", "statements": [parse_statement(PAGE), parse_statement(INCOME), parse_statement(CASH)]}
+    base = {"revenue": 23_769e6, "operating_income": 8_706e6, "net_income": 7_130e6, "cash_and_equivalents": 5_431e6,
+            "total_assets": 29_496e6, "shares_diluted_weighted_avg": 429e6, "operating_cash_flow": 10_031e6, "capex": 179e6}
+    r = contrast.check(_company(base, 6_143e6, monkeypatch), st)
+    assert r["figures"]["fcf"]["status"] == "MATCH" and r["status"] == "MATCH"
+    # capex 3x the statement line (a tag of another scope): FCF 3.6 % off is CLOSE, it passes
+    r = contrast.check(_company(dict(base, capex=537e6), 6_143e6, monkeypatch), st)
+    assert r["figures"]["fcf"]["status"] == "CLOSE" and r["status"] == "MISMATCH" and r["blocking"] == []
+    # capex 5x: FCF more than 5 % off, held back
+    r = contrast.check(_company(dict(base, capex=900e6), 6_143e6, monkeypatch), st)
+    assert r["figures"]["fcf"]["status"] == "MISMATCH" and r["status"] == "BLOCKED" and r["blocking"] == ["fcf"]

@@ -216,7 +216,7 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
     selected companies with their 10-K (fetch_statements: download the statements not cached yet)."""
     from src.fetch.sec_documents import load_documentary_snapshot
     from src.scoring import integrity
-    from src.scoring.engine import score_universe
+    from src.scoring.engine import score_universe, select
     from src.screening.offline import OfflineNetworkGuard
 
     run_path = Path(run_dir)
@@ -237,8 +237,21 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
         signals = {r["ticker"]: integrity.signals(entities.get(r["cik"]), data_cutoff, lookback) for r in survivors}
         prev = _previous_selection(run_path, strat["strategy_id"], data_cutoff)
         records, fit = score_universe(uni, strat, [r["ticker"] for r in survivors], signals, prev.get("selected", []))
+    checks: Dict[str, Dict[str, Any]] = {}
+    held: Dict[str, str] = {}
+    while True:   # a company held back by its 10-K leaves its place to the next one, which is contrasted in turn
+        new = [x for x in records if x["selection"]["selected"] and x["ticker"] not in checks]
+        if not new:
+            break
+        checks.update(_contrast(new, data_cutoff, fetch_statements))
+        held = {t: "10-K contrast: " + ", ".join(f"{k} differs from the 10-K" for k in ck["blocking"]) + " (to review)"
+                for t, ck in checks.items() if ck["status"] == "BLOCKED"}
+        select(records, strat, prev.get("selected", []), held)
+    for x in records:
+        if x["ticker"] in checks:
+            x["ten_k_check"] = checks[x["ticker"]]
+    _warn_contrast(records)
     records.sort(key=lambda x: (x["selection"]["rank"] is None, x["selection"]["rank"] or 0, x["ticker"]))
-    _contrast([x for x in records if x["selection"]["selected"]], data_cutoff, fetch_statements)
     out = {"data_cutoff": data_cutoff, "strategy_id": strat["strategy_id"], "strategy_version": strat["strategy_version"],
            "code_commit": meta.get("code_commit"), "universe_size": len(uni), "survivors": len(survivors),
            "distress_blocked": sorted(blocked), "previous_run": prev, "relative_fit": fit,
@@ -249,8 +262,8 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
     return out
 
 
-def _contrast(selected: List[Dict[str, Any]], data_cutoff: str, fetch: bool) -> None:
-    """Key figures of the companies that go to DEEP against the statements of their latest 10-K."""
+def _contrast(selected: List[Dict[str, Any]], data_cutoff: str, fetch: bool) -> Dict[str, Dict[str, Any]]:
+    """Key figures of the companies selected for DEEP against the statements of their latest 10-K: {ticker: check}."""
     from src.fetch import sec_statements
     from src.financials import store
     from src.financials.catalog import Company
@@ -261,16 +274,26 @@ def _contrast(selected: List[Dict[str, Any]], data_cutoff: str, fetch: bool) -> 
     filings = {c.facts.cik: contrast.latest_accession(c) for c in companies.values()}
     if fetch:
         sec_statements.run_for(filings)
+    out = {}
     for x in selected:
         c = companies.get(x["ticker"])
         if c is None:
-            x["ten_k_check"] = {"status": "NOT_CHECKED", "reason": "no facts in companyfacts.zip", "figures": {}}
+            out[x["ticker"]] = {"status": "NOT_CHECKED", "reason": "no facts in companyfacts.zip", "figures": {}}
             continue
         acc = filings.get(c.facts.cik)
-        x["ten_k_check"] = contrast.check(c, sec_statements.load(acc) if acc else None)
-        if x["ten_k_check"]["status"] == "MISMATCH":
-            logger.warning(f"  10-K contrast of {x['ticker']}: figures to review {x['ten_k_check']['mismatches']}")
-    unchecked = [x["ticker"] for x in selected if x["ten_k_check"]["status"] == "NOT_CHECKED"]
+        out[x["ticker"]] = contrast.check(c, sec_statements.load(acc) if acc else None)
+    return out
+
+
+def _warn_contrast(records: List[Dict[str, Any]]) -> None:
+    for x in records:
+        ck = x.get("ten_k_check", {})
+        if ck.get("status") == "BLOCKED":
+            logger.warning(f"  10-K contrast of {x['ticker']}: held back from DEEP, figures to review {ck['mismatches']}")
+        elif ck.get("status") == "MISMATCH":
+            logger.warning(f"  10-K contrast of {x['ticker']}: goes to DEEP with figures to review {ck['mismatches']}")
+    unchecked = [x["ticker"] for x in records if x["selection"]["selected"]
+                 and x.get("ten_k_check", {}).get("status") == "NOT_CHECKED"]
     if unchecked:
         logger.warning(f"  10-K contrast not done (statements not downloaded; `federales fetch statements`): "
                        f"{', '.join(unchecked)}")

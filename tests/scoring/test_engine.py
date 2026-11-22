@@ -84,8 +84,6 @@ def synthetic_company(i, names, rnd):
             vals[n] = rnd.uniform(-0.15, 0.2)
         elif n == "market_cap":
             vals[n] = 10 ** rnd.uniform(8, 11.5)
-        elif n == "roic_historical_stability":
-            vals[n] = rnd.random() < 0.6
         else:
             vals[n] = -0.05 + 0.4 * latent + rnd.gauss(0, 0.08) if rnd.random() < 0.9 else None
     vals["market_cap"] = 10 ** rnd.uniform(8, 11.5)
@@ -126,11 +124,11 @@ def run_score(strat, base, previous=()):
         c = Stub(r["vals"], foreign=r["foreign"])
         d = decide(c, r["sic"], filt)
         decisions[r["ticker"]] = (d["passed"], d["failure_type"])
-        cls = {"industry": r["industry"], "profile": "DEFAULT",
+        cls = {"industry": r["industry"], "profile": d["profile"],
                "business_model": quality.business_model(c.value("asset_turnover"), c.value("capex_to_revenue"),
                                                         strat["quality"]["business_model"])}
         uni.append({"ticker": r["ticker"], "cik": r["cik"], "name": r["name"], "sic": r["sic"],
-                    "classification": cls, "inputs": compute_all(c, sp, rec)})
+                    "classification": cls, "inputs": compute_all(c, sp, rec, d["profile"])})
         survivors.append(r["ticker"])
         signals[r["ticker"]] = r["signals"]
     records, fit = score_universe(uni, strat, survivors, signals, previous)
@@ -245,6 +243,13 @@ def test_retention_margin_keeps_the_previous_selection():
     assert {t for t, d in gone.items() if d["selected"]} == {"A", "B"}
 
 
+def test_a_company_held_back_by_its_10k_leaves_its_place_to_the_next():
+    cos = [_c("A", 90, 90), _c("B", 88, 88), _c("C", 87, 87)]
+    out = selection.select(cos, SEL, held={"A": "10-K contrast: revenue differs from the 10-K (to review)"})
+    assert {t for t, d in out.items() if d["selected"]} == {"B", "C"}
+    assert "revenue differs" in out["A"]["reason"] and out["A"]["rank"] is None
+
+
 def test_integrity_signals_respect_the_lookback():
     ent = {"submissions_available": True,
            "periodic_filings_inspected": [{"form": "10-K", "filed_at": "2026-02-01", "opinion_type": "UNQUALIFIED",
@@ -291,6 +296,8 @@ def _alternatives(path, value):
         return [not value]
     if isinstance(value, (int, float)):
         return [value * 1.6 + 0.05, value * 0.4, 0, value * 10 + 10, 0.99, -value - 1]
+    if len(path) > 1 and path[-2] == "by_profile":   # another metric for those profiles, or none
+        return [None] if value else ["gross_profit_to_ev"]
     if path[-1] == "missing":
         return [{"value": 0.0}] if value == "reweight" else ["reweight"]
     if value is None:
@@ -299,7 +306,7 @@ def _alternatives(path, value):
         return [value[:-1], value + ["quality"]] if path[-1] == "drivers" else [value[:-1]]
     options = {"normalization": ["absolute", "peer", "blend"], "group_by": ["industry", "business_model", "none"],
                "aggregate": ["latest", "recency_mean", "cagr_blend"], "op": ["GT", "LT", "EQ"],
-               "multiple": ["fcf_to_ev"], "if_missing": ["insufficient", "pass", "fail"]}
+               "multiple": ["fcf_after_sbc_to_ev"], "if_missing": ["insufficient", "pass", "fail"]}
     return [o for o in options.get(path[-1], []) if o != value]
 
 
