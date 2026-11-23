@@ -37,20 +37,15 @@ Detalle: `docs/audits/fase0_8.md`. Una sola extracción (`src/financials`) y un 
 
 Detalle: `docs/audits/fase0_9.md`. FAST queda terminado: un solo motor y cada estrategia es un `.json` (higiene, mandato, calidad por pilares con penalizaciones multiplicativas, valoración por rentabilidades con FCF − SBC, selección combinada con exponente de calidad y margen de permanencia); una estrategia nueva no toca código. Mid/large: mandato solo de crecimiento con FCF > 0, 215 supervivientes y 15 en DEEP (rentabilidad mediana 7 % frente al 4 % de antes). Small (versión inicial): sin biotech, materias primas ni cíclicas, 105 supervivientes y 15 en DEEP. Contraste con el 10-K que retiene de DEEP si ingresos, beneficio operativo o FCF difieren más del 5 %. Unas 14.000 líneas menos.
 
-## Fase 0.10 — Base de datos local (propuesta)
+## Fase 1 — DEEP: análisis en profundidad y base de datos local  ← PRIORIDAD ACTUAL
 
-Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo que el usuario consulta y lo que se acumula en el tiempo: empresas (por CIK), ejecuciones con su procedencia, resultados de FAST por ejecución y selección para DEEP. DEEP escribirá en ella desde el principio, y las fases 3 y 6 añadirán sus tablas. Las cachés y descargas siguen siendo ficheros. Solo se crean las tablas que algo usa ya. Alcance a confirmar con el usuario antes de encargarla.
+Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del futuro respaldada por números (escenarios bajista, normal y alcista con supuestos citados, proyecciones y rango de valor), con el peligro principal en mente: **la trampa de valor** (barata, buenos fundamentales históricos, pero perdiendo fuerza sin capacidad de revertirlo). Bloques: recopilar (Python) → señales numéricas de deterioro (Python) → lectura de documentos con cuestionario fijo y citas (LLM, una sola vez por documento) → tesis → antítesis como pre-mortem (LLM) → proyecciones, DCF y DCF inverso (Python) → ficha y criterios de invalidación medibles. Incluye la base de datos local (SQLite; absorbe la antigua 0.10). Fuentes gratuitas y de formato uniforme; transcripciones, datos de mercado (van a la Fase 2), tasas base y FRED fuera de la v1. Vertical primero (ADBE propuesta). Prompt: `docs/project/prompts/fase1_deep.md`.
 
-## Fase 1 — DEEP (valoración por escenarios)  ← SIGUIENTE: diseño con el usuario en la sesión central
-
-- [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST (incluido el eje de precio de FAST, para no duplicar la valoración: FAST ordena con múltiplos simples, DEEP valora por escenarios), supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. Política de tasa de descuento única: unifica también las tres hipótesis de coste de capital de FAST (filtro 4,0 % + 5,0 %; enriquecimiento 4,5 % + 4,42 %; referencia ROIC 8,5 %). Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
-- [ ] 1.2 Ingesta documental desde EDGAR (10-K, 10-Q, 8-K, Form 4) con troceo para modelos de contexto limitado.
-- [ ] 1.3 Pasada 1 del LLM: supuestos por escenario (bajista / normal / alcista), cada uno justificado con cita a la fuente.
-- [ ] 1.4 Motor en Python: DCF por escenario → valor por acción; DCF inverso (crecimiento implícito en el precio actual). Partir del inventario de la valoración borrada (hallazgo 25 de la Fase 0, recuperable del tag `pre-cleanup`).
-- [ ] 1.5 Pasada 2 del LLM ("abogado del diablo"): ataca los supuestos del escenario normal; lo que no resiste baja al bajista.
-- [ ] 1.6 Salida comparable por empresa: valor por escenario, asimetría, `maximum_acceptable_price`, criterios de invalidación de la tesis.
-- [ ] 1.7 Ejecución de extremo a extremo con la estrategia mid/large growth sobre los supervivientes de FAST.
-- [ ] 1.8 **Auditoría de cierre**.
+- [ ] 1.1 Diseño corto (`docs/deep/diseno.md`) con la viabilidad comprobada de cada fuente, el esquema de la base de datos y el coste del LLM.
+- [ ] 1.2 Primera vertical de punta a punta (una empresa).
+- [ ] 1.3 Ronda de decisiones metodológicas (señales y umbrales, tasa de descuento, probabilidades, formato de la invalidación).
+- [ ] 1.4 Todas las empresas seleccionadas de las dos estrategias, incremental y reanudable.
+- [ ] 1.5 **Auditoría de cierre**.
 
 ## Fase 2 — Análisis técnico (corrección e integración de `tecnica`)
 
@@ -58,12 +53,13 @@ Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo 
 - [ ] 2.2 Conectar las secciones que hoy salen vacías (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`).
 - [ ] 2.3 Arreglar `requirements.txt` (codificación mixta, falta `ta`) y sacar `__pycache__` de git.
 - [ ] 2.4 Integrar como módulo `src/technical/` de federales, con caché local de Twelve Data.
-- [ ] 2.5 Alimentar el plan de entrada con el `maximum_acceptable_price` que produce DEEP.
-- [ ] 2.6 **Auditoría de cierre**.
+- [ ] 2.5 Alimentar el plan de entrada con el rango de valor que produce DEEP.
+- [ ] 2.6 Datos de mercado para el análisis (momentum relativo, posiciones cortas, volatilidad), fuera de DEEP por decisión del usuario.
+- [ ] 2.7 **Auditoría de cierre**.
 
 ## Fase 3 — Interfaz, portfolio, watchlist y diario
 
-- [ ] 3.1 Ampliar la base de datos local (Fase 0.10) con portfolio, watchlist y diario.
+- [ ] 3.1 Ampliar la base de datos local (Fase 1) con portfolio, watchlist y diario.
 - [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería.
 - [ ] 3.3 Watchlist (entrada desde FAST/DEEP o manual).
 - [ ] 3.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
@@ -94,6 +90,9 @@ Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo 
 
 - Descarga incremental de precios (hoy 6,5 min al día con Yahoo, con reintentos).
 - Inspección de los 6-K de emisores extranjeros (solo si se decide ampliar el alcance fuera de EE. UU.).
+
+- DEEP v2: tasas base de crecimiento, series sectoriales de FRED, fuentes específicas de sector (FDA, contratos públicos), remuneración de la dirección.
+- Estrategias para financieras y REIT, y para biotech clínica (métricas propias).
 
 - Fiscalidad española básica (FIFO, regla de los dos meses).
 - Uso compartido con amigos: instalación sencilla, cada uno con sus propias claves gratuitas.
