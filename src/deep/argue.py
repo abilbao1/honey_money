@@ -34,7 +34,8 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
     signals = {f"S:{s['name']}": s["value"] for s in sig_rows}
     slines = [f"S:{s['name']} = {fmt(s['name'], s['value'])}" + (f" [{s['color'].upper()}]" if s["color"] else "")
               + f" — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") for s in sig_rows]
-    return "\n".join(lines), "\n".join(slines), validate.Pack(facts, signals, sources)
+    details = {f"S:{s['name']}": s["detail"] or "" for s in sig_rows}
+    return "\n".join(lines), "\n".join(slines), validate.Pack(facts, signals, sources, details)
 
 
 DAYS = ("dso_days", "dio_days")
@@ -80,25 +81,21 @@ def _store(conn, analysis_id, kind, key, content, errors) -> None:
     conn.commit()
 
 
-def stored(conn, analysis_id: int, kind: str, check=None) -> Optional[Dict[str, Any]]:
-    """The stored answer, validated again with today's validator (its result is updated)."""
-    row = conn.execute("SELECT * FROM argument WHERE analysis_id=? AND kind=?", (analysis_id, kind)).fetchone()
-    if row is None:
-        return None
-    content = json.loads(row["content"])
-    if check is not None:
-        _store(conn, analysis_id, kind, row["llm_key"], content, check(content))
-    return content
+def _groups() -> str:
+    return "; ".join(f"como mucho {g['max']} de {name} ({', '.join(g['metrics'])})"
+                     for name, g in load()["invalidation"]["groups"].items())
 
 
 def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Optional[Dict[str, Any]]:
+    """Asked through the LLM cache: an unchanged prompt is answered from the database (0 tokens) and
+    checked again with today's validator."""
     inv = load()["invalidation"]
     user = prompt("thesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], base=ctx["base_text"], reverse=ctx["reverse_text"],
         signals=ctx["signals_text"], facts=ctx["facts_text"], metrics=", ".join(inv["metrics"]),
-        min_rules=inv["min_rules"], max_rules=inv["max_rules"])
+        min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
     key, answer, errors = _ask_valid(conn, f"thesis:{ctx['analysis_id']}", user,
-                                     lambda a: validate.check_thesis(a, ctx["pack"], flagged, available))
+                                     lambda a: validate.check_thesis(a, ctx["pack"], flagged, available, ctx["above_price"]))
     if answer is None:
         return None
     _store(conn, ctx["analysis_id"], "thesis", key, answer, errors)
@@ -110,7 +107,8 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
     user = prompt("antithesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
         base=ctx["base_text"], reverse=ctx["reverse_text"], signals=ctx["signals_text"], facts=ctx["facts_text"],
-        thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]))
+        thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]),
+        room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
     key, answer, errors = _ask_valid(conn, f"antithesis:{ctx['analysis_id']}", user,
                                      lambda a: validate.check_antithesis(a, the, ctx["pack"], available))
     if answer is None:

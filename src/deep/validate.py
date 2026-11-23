@@ -8,13 +8,13 @@ Rejects:
   resolution, and invalidation rules Python cannot compute.
 """
 import re
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from src.deep.config import load
 
 PCT = re.compile(r"(-?\d+(?:[.,]\d+)?)\s?%")
 NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
-TEXT_KEYS = ("summary", "explanation", "why", "text", "narrative", "argument", "objection", "response", "plan", "premortem")
+TEXT_KEYS = ("summary", "headline", "explanation", "why", "text", "narrative", "argument", "objection", "response", "plan", "premortem")
 
 
 def _num(s: str) -> float:
@@ -36,13 +36,15 @@ def _claims(node: Any, path: str = "") -> Iterator[Tuple[str, Dict[str, Any]]]:
 class Pack:
     """The evidence a thesis may cite: facts {F<n>: (statement, quote)} and signals {S:<name>: value}.
     `sources` ({F<n>: document text}) lets a number of the reader's statement count only if the
-    document itself has it; without it, only the numbers of the literal quote count."""
+    document itself has it; without it, only the numbers of the literal quote count. `details`
+    ({S:<name>: text written by Python}) adds the numbers of a signal's detail (e.g. the industry median)."""
 
     def __init__(self, facts: Dict[str, Tuple[str, str]], signals: Dict[str, Optional[float]],
-                 sources: Optional[Dict[str, str]] = None):
+                 sources: Optional[Dict[str, str]] = None, details: Optional[Dict[str, str]] = None):
         self.facts = facts
         self.signals = signals
         self.sources = sources or {}
+        self.details = details or {}
 
     def numbers_of(self, ref: str) -> List[float]:
         if ref in self.facts:
@@ -52,7 +54,7 @@ class Pack:
             nums += [_num(x) for x in NUM.findall(s) if src and re.search(rf"(?<![\d.,]){re.escape(x)}(?![\d])", src)]
             return nums
         v = self.signals.get(ref)
-        return [v * 100, v] if v is not None else []
+        return ([v * 100, v] if v is not None else []) + [_num(x) for x in NUM.findall(self.details.get(ref, ""))]
 
 
 def _pct_ok(p: float, allowed: List[float]) -> bool:
@@ -96,7 +98,27 @@ def check_rules(rules: List[Dict[str, Any]], available: Dict[str, int], where: s
     return errors
 
 
-def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: Dict[str, int]) -> List[str]:
+def check_rule_set(rules: List[Dict[str, Any]], where: str) -> List[str]:
+    """The final set (thesis + antithesis): at most max_rules, one rule per metric and at most the
+    allowed number of rules of each group of related metrics (e.g. margins)."""
+    inv = load()["invalidation"]
+    errors = []
+    if len(rules) > inv["max_rules"]:
+        errors.append(f"{where}: el conjunto final tiene {len(rules)} criterios; el máximo es {inv['max_rules']}")
+    metrics = [r.get("metric") for r in rules]
+    for m in sorted({m for m in metrics if metrics.count(m) > 1}):
+        errors.append(f"{where}: más de un criterio sobre {m}")
+    for name, g in inv["groups"].items():
+        used = [m for m in metrics if m in g["metrics"]]
+        if len(used) > g["max"]:
+            errors.append(f"{where}: {len(used)} criterios de {name} ({', '.join(used)}); son redundantes, el máximo es {g['max']}")
+    return errors
+
+
+def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: Dict[str, int],
+                 above_price: Optional[Callable[[float, float], bool]] = None) -> List[str]:
+    """`above_price(growth, margin)`: True if a scenario is worth more than the price, i.e. it is more
+    optimistic than what the price discounts; then the bear scenario needs `bear_vs_price`."""
     cfg = load()
     errors = check_claims(t, pack)
     explained = {e.get("signal") for e in t.get("signal_explanations", [])}
@@ -113,13 +135,17 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
             errors.append("scenarios: no se cumple bajista <= normal <= alcista")
         if any(not lo_g <= x <= hi_g for x in g) or any(not lo_m <= x <= hi_m for x in m):
             errors.append("scenarios: supuesto fuera de los límites de config/deep.json")
+        bvp = t.get("bear_vs_price") or {}
+        if above_price is not None and above_price(g[0], m[0]) and not (bvp.get("text") and bvp.get("evidence")):
+            errors.append("bear_vs_price: el escenario bajista vale más que el precio (es más optimista que lo que "
+                          "descuenta el mercado); explica por qué, con evidencia")
     except (KeyError, TypeError, ValueError):
         errors.append("scenarios: faltan los tres escenarios con revenue_growth y fcf_margin numéricos")
     rules = t.get("invalidation") or []
     inv = cfg["invalidation"]
-    if not inv["min_rules"] <= len(rules) <= inv["max_rules"]:
-        errors.append(f"invalidation: debe tener de {inv['min_rules']} a {inv['max_rules']} criterios")
-    return errors + check_rules(rules, available, "invalidation")
+    if not inv["min_rules"] <= len(rules) <= inv["thesis_max_rules"]:
+        errors.append(f"invalidation: debe tener de {inv['min_rules']} a {inv['thesis_max_rules']} criterios")
+    return errors + check_rules(rules, available, "invalidation") + check_rule_set(rules, "invalidation")
 
 
 def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, available: Dict[str, int]) -> List[str]:
@@ -134,4 +160,6 @@ def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, avai
         v = adj.get(k)
         if v is not None and bear.get(k) is not None and float(v) > float(bear[k]):
             errors.append(f"bear_adjustment.{k}: es más optimista que el escenario bajista de la tesis")
-    return errors + check_rules(a.get("extra_invalidation") or [], available, "extra_invalidation")
+    extra = a.get("extra_invalidation") or []
+    return (errors + check_rules(extra, available, "extra_invalidation")
+            + check_rule_set(list(thesis.get("invalidation") or []) + list(extra), "extra_invalidation"))

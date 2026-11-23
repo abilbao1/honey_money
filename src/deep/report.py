@@ -1,5 +1,9 @@
-"""The DEEP report of one company: a one-page summary (red signals first) followed by the full thesis
-and antithesis. Written to data/deep/<FAST run>/<TICKER>.md from what is stored in the database."""
+"""The DEEP report of one company, from what is stored in the database:
+
+- data/deep/<FAST run>/<TICKER>.md: one page (signals, verdict, the four scenarios, invalidation);
+- data/deep/<FAST run>/detalle/<TICKER>.md: every signal, the full thesis and antithesis and the cited
+  evidence with links to the SEC.
+"""
 import json
 import sqlite3
 from pathlib import Path
@@ -21,7 +25,8 @@ LABELS = {
     "leadership_or_auditor_change": "Salida de CEO/CFO o cambio de auditor",
 }
 ICON = {"red": "🔴", "amber": "🟠", "green": "🟢", None: "⚪"}
-SCEN = {"bear": "Bajista", "base": "Normal", "bull": "Alcista"}
+SCEN = {"price": "Lo que descuenta el precio", "bear": "Bajista", "base": "Normal", "bull": "Alcista"}
+RESOLUTION = {"bajista": "al escenario bajista", "riesgo": "riesgo que vigilar", "respondida": "respondida"}
 DISCLAIMER = ("*No es asesoramiento financiero. La empresa cumple los criterios de la estrategia; los valores son rangos "
               "estimados con supuestos explícitos y pueden no cumplirse. Toda inversión conlleva riesgo.*")
 
@@ -30,68 +35,124 @@ def _ev(ev: List[str]) -> str:
     return f" `[{', '.join(ev)}]`" if ev else ""
 
 
-def write(conn: sqlite3.Connection, aid: int, fast) -> Path:
+def _load(conn: sqlite3.Connection, aid: int) -> Dict[str, Any]:
     a = conn.execute("SELECT a.*, c.ticker, c.name, c.industry FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.id=?", (aid,)).fetchone()
-    sel = conn.execute("SELECT * FROM deep_selection WHERE fast_run_id=? AND cik=?", (a["fast_run_id"], a["cik"])).fetchone()
-    sig = {s["name"]: s for s in conn.execute("SELECT * FROM signal WHERE analysis_id=?", (aid,))}
     args = {r["kind"]: r for r in conn.execute("SELECT * FROM argument WHERE analysis_id=?", (aid,))}
-    the = json.loads(args["thesis"]["content"]) if "thesis" in args else {}
-    anti = json.loads(args["antithesis"]["content"]) if "antithesis" in args else {}
-    scen = {s["name"]: s for s in conn.execute("SELECT * FROM scenario WHERE analysis_id=?", (aid,))}
-    assum = {(r["scenario"], r["variable"]): r for r in conn.execute("SELECT * FROM assumption WHERE analysis_id=?", (aid,))}
-    rules = conn.execute("SELECT * FROM invalidation WHERE analysis_id=?", (aid,)).fetchall()
+    return {
+        "a": a,
+        "sel": conn.execute("SELECT * FROM deep_selection WHERE fast_run_id=? AND cik=?", (a["fast_run_id"], a["cik"])).fetchone(),
+        "sig": {s["name"]: s for s in conn.execute("SELECT * FROM signal WHERE analysis_id=?", (aid,))},
+        "args": args,
+        "the": json.loads(args["thesis"]["content"]) if "thesis" in args else {},
+        "anti": json.loads(args["antithesis"]["content"]) if "antithesis" in args else {},
+        "scen": {s["name"]: s for s in conn.execute("SELECT * FROM scenario WHERE analysis_id=?", (aid,))},
+        "assum": {(r["scenario"], r["variable"]): r for r in conn.execute("SELECT * FROM assumption WHERE analysis_id=?", (aid,))},
+        "rules": conn.execute("SELECT * FROM invalidation WHERE analysis_id=?", (aid,)).fetchall(),
+    }
+
+
+def _checklist(d) -> List[tuple]:
+    """[(test name, signal row or None)] with the reds first."""
+    order = ["red", "amber", "green", None]
     tests = load()["checklist"]["tests"]
+    rows = [(name, d["sig"].get(t["signal"])) for name, t in tests.items()]
+    return sorted(rows, key=lambda r: order.index(r[1]["color"] if r[1] else None))
+
+
+def _scenario_table(d) -> List[str]:
+    scen, assum, price = d["scen"], d["assum"], d["a"]["price"]
+    L = ["| Escenario | Prob. | Crecimiento años 1-5 | Margen FCF−SBC año 5 | Valor por acción (tasa ±1 punto) | Frente al precio |",
+         "|---|---|---|---|---|---|"]
+    for k in ("price", "bear", "base", "bull"):
+        if k not in scen:
+            continue
+        s = scen[k]
+        g, m = assum[(k, "revenue_growth")]["value"], assum[(k, "fcf_margin")]["value"]
+        prob = f"{s['probability']:.0%}" if s["probability"] is not None else "—"
+        name = f"*{SCEN[k]}*" if k == "price" else SCEN[k]
+        L.append(f"| {name} | {prob} | {g:.1%} | {m:.1%} | {s['value_low']:.0f} – **{s['value_mid']:.0f}** – "
+                 f"{s['value_high']:.0f} $ | {s['value_mid'] / price - 1:+.0%} |")
+    return L
+
+
+def _invalid(d) -> List[str]:
+    out = []
+    for k in ("thesis", "antithesis"):
+        if k in d["args"] and not d["args"][k]["valid"]:
+            label = "tesis" if k == "thesis" else "antítesis"
+            out.append(f"> ⚠️ La {label} no pasó el validador: {'; '.join(json.loads(d['args'][k]['errors']))}")
+    return out
+
+
+def summary(d, fast, detail_link: str) -> str:
+    a, sel, sig, the, anti, scen = d["a"], d["sel"], d["sig"], d["the"], d["anti"], d["scen"]
     price = a["price"]
-    L: List[str] = []
-    L.append(f"# {a['ticker']} — {a['name']}")
-    L.append(f"Corte {a['cutoff']} · estrategia {fast.strategy_id} {fast.strategy_version} · puesto {sel['rank']} en FAST "
-             f"(calidad {sel['quality']:.0f}, valoración {sel['valuation']:.0f}) · industria {a['industry']} · precio {price:.2f} $\n")
-
-    reds = sum(1 for t in tests.values() if sig.get(t["signal"]) and sig[t["signal"]]["color"] == "red")
-    risk = "**riesgo alto de trampa de valor**" if reds >= load()["checklist"]["high_risk_reds"] else "riesgo de trampa no elevado según las señales"
-    L.append(f"## Señales de pérdida de fuerza: {reds} rojas de {len(tests)} → {risk}\n")
-    order = sorted(tests.items(), key=lambda kv: ["red", "amber", "green", None].index(sig[kv[1]["signal"]]["color"] if kv[1]["signal"] in sig else None))
-    for name, t in order:
-        s = sig.get(t["signal"])
-        if s is None:
-            L.append(f"- {ICON[None]} {LABELS[name]}: sin dato")
-        else:
-            L.append(f"- {ICON[s['color']]} {LABELS[name]}: {fmt(s['name'], s['value'])} — {s['detail']}")
-    rd = sig.get("reverse_dcf_growth")
-    if rd:
-        L.append(f"\n**DCF inverso:** el precio descuenta un crecimiento anual de los ingresos del "
-                 f"**{fmt('x', rd['value'])}** en los años 1-5 con el margen actual. "
-                 f"Crecimiento de los últimos 12 meses: {fmt('x', sig['revenue_ttm_yoy']['value']) if 'revenue_ttm_yoy' in sig else 'sin dato'}.")
-
+    rows = _checklist(d)
+    reds = sum(1 for _, s in rows if s and s["color"] == "red")
+    high = reds >= load()["checklist"]["high_risk_reds"]
+    L = [f"# {a['ticker']} — {a['name']}",
+         f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · puesto {sel['rank']} en FAST "
+         f"(calidad {sel['quality']:.0f}, valoración {sel['valuation']:.0f}) · industria {a['industry']} · precio {price:.2f} $\n",
+         f"## Trampa de valor: {'**riesgo alto**' if high else 'riesgo no elevado'} ({reds} señales rojas de {len(rows)})\n"]
+    for name, s in rows:
+        if s and s["color"] in ("red", "amber"):
+            L.append(f"- {ICON[s['color']]} **{LABELS[name]}**: {fmt(s['name'], s['value'])} — {s['detail']}")
+    calm = [LABELS[n] for n, s in rows if not s or s["color"] not in ("red", "amber")]
+    if calm:
+        L.append(f"- 🟢 Sin alerta: {', '.join(c[0].lower() + c[1:] for c in calm)}.")
     if the:
         v = the.get("verdict", {})
-        L.append(f"\n## Veredicto de la tesis: **{v.get('answer', '?')}**\n{v.get('why', '')}{_ev(v.get('evidence', []))}")
+        L.append(f"\n**Veredicto de la tesis: {v.get('answer', '?')}.** {v.get('headline') or ''}")
     if scen:
-        L.append("\n## Escenarios (valor por acción; rango con tasa ±1 punto)\n")
-        L.append("| Escenario | Prob. | Crecimiento años 1-5 | Margen FCF−SBC año 5 | Valor (bajo – medio – alto) | Frente al precio |")
-        L.append("|---|---|---|---|---|---|")
-        for k in ("bear", "base", "bull"):
-            s = scen[k]
-            g, m = assum[(k, "revenue_growth")]["value"], assum[(k, "fcf_margin")]["value"]
-            L.append(f"| {SCEN[k]} | {s['probability']:.0%} | {g:.1%} | {m:.1%} | {s['value_low']:.0f} – {s['value_mid']:.0f} – "
-                     f"{s['value_high']:.0f} $ | {s['value_mid'] / price - 1:+.0%} |")
-        comp = V.comparison({k: scen[k]["value_mid"] for k in scen}, price, load()["valuation"]["scenario_probabilities"])
-        L.append(f"\nAsimetría (media normal y alcista menos la caída bajista): **{comp['asymmetry']:+.0%}** · "
+        L.append("\n## Escenarios\n")
+        L += _scenario_table(d)
+        comp = V.comparison({k: scen[k]["value_mid"] for k in ("bear", "base", "bull")}, price,
+                            load()["valuation"]["scenario_probabilities"])
+        L.append(f"\nAsimetría {comp['asymmetry']:+.0%} (media de normal y alcista menos la caída del bajista) · "
                  f"valor ponderado {comp['weighted_value']:.0f} $ ({comp['weighted_change']:+.0%}).")
-    if rules:
-        L.append("\n## Criterios de invalidación (los vigila `federales deep check`)\n")
-        for r in rules:
+        if (the.get("bear_vs_price") or {}).get("text"):
+            L.append("El bajista vale más que el precio; la tesis explica por qué en el detalle.")
+    if anti:
+        objs = anti.get("objections", [])
+        count = {r: sum(1 for o in objs if o.get("resolution") == r) for r in RESOLUTION}
+        adj = anti.get("bear_adjustment") or {}
+        moved = ("; el bajista baja a " + " y ".join(f"{lbl} {adj[k]:.1%}" for k, lbl in
+                                                    (("revenue_growth", "crecimiento"), ("fcf_margin", "margen"))
+                                                    if isinstance(adj.get(k), (int, float)))
+                 if any(isinstance(adj.get(k), (int, float)) for k in ("revenue_growth", "fcf_margin")) else "")
+        L.append(f"\n**Antítesis (pre-mortem):** {len(objs)} objeciones — "
+                 + ", ".join(f"{n} {RESOLUTION[r]}" for r, n in count.items() if n) + moved + ".")
+    if d["rules"]:
+        L.append("\n**Invalidación** (`federales deep check`): " + " · ".join(
+            f"`{r['metric']} {r['operator']} {r['threshold']:g}` ×{r['periods']} ({r['status']})" for r in d["rules"]))
+    L += [""] + _invalid(d)
+    L.append(f"\nDetalle, tesis completa y evidencia: [{detail_link}]({detail_link})\n\n{DISCLAIMER}")
+    return "\n".join(L) + "\n"
+
+
+def detail(conn, d) -> str:
+    a, sig, the, anti = d["a"], d["sig"], d["the"], d["anti"]
+    L = [f"# {a['ticker']} — detalle del análisis (corte {a['cutoff']})\n", "## Lista de comprobación de la trampa de valor\n"]
+    for name, s in _checklist(d):
+        L.append(f"- {ICON[s['color'] if s else None]} {LABELS[name]}: "
+                 + (f"{fmt(s['name'], s['value'])} — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") if s else "sin dato"))
+    L.append("\n## Todas las señales\n\n| Señal | Valor | Fecha | Detalle |\n|---|---|---|---|")
+    for s in sorted(sig.values(), key=lambda s: s["name"]):
+        L.append(f"| {s['name']} | {fmt(s['name'], s['value'])} | {s['as_of'] or ''} | {s['detail']} |")
+    if d["scen"]:
+        L.append("\n## Escenarios\n")
+        L += _scenario_table(d)
+    if d["rules"]:
+        L.append("\n## Criterios de invalidación\n")
+        for r in d["rules"]:
             L.append(f"- `{r['metric']} {r['operator']} {r['threshold']:g}` durante {r['periods']} trimestres seguidos — "
                      f"{r['description']} (hoy: {r['status']})")
-    for kind, label in (("thesis", "tesis"), ("antithesis", "antítesis")):
-        if kind in args and not args[kind]["valid"]:
-            L.append(f"\n> ⚠️ La {label} no pasó el validador: {'; '.join(json.loads(args[kind]['errors']))}")
-    L.append("\n" + DISCLAIMER)
-
-    L.append("\n---\n\n# Tesis completa\n")
+    L += [""] + _invalid(d)
     if the:
-        L.append(the.get("summary", ""))
-        L.append("\n### Por qué aparecen las señales\n")
+        v = the.get("verdict", {})
+        L += ["\n# Tesis\n", the.get("summary", ""),
+              f"\n**Veredicto: {v.get('answer', '?')}.** {v.get('why', '')}{_ev(v.get('evidence', []))}",
+              "\n### Por qué aparecen las señales\n"]
         for e in the.get("signal_explanations", []):
             L.append(f"- **{e.get('signal')}** ({e.get('nature')}): {e.get('explanation')}{_ev(e.get('evidence', []))}")
         L.append("\n### Planes de la empresa para revertirlo\n")
@@ -99,6 +160,9 @@ def write(conn: sqlite3.Connection, aid: int, fast) -> Path:
             L.append(f"- {p.get('plan')} — creíble: **{p.get('credible')}**. {p.get('why')}{_ev(p.get('evidence', []))}")
         r = the.get("reverse_dcf_reading") or {}
         L.append(f"\n### Lo que descuenta el precio\n{r.get('text', '')}{_ev(r.get('evidence', []))}")
+        b = the.get("bear_vs_price") or {}
+        if b.get("text"):
+            L.append(f"\n**Por qué el bajista vale más que el precio:** {b['text']}{_ev(b.get('evidence', []))}")
         L.append("\n### Escenarios\n")
         for k in ("bear", "base", "bull"):
             s = (the.get("scenarios") or {}).get(k, {})
@@ -108,10 +172,9 @@ def write(conn: sqlite3.Connection, aid: int, fast) -> Path:
             L.append(f"\nProbabilidades que propone el LLM (solo informativas; se usan las fijas): bajista {pp.get('bear')}, "
                      f"normal {pp.get('base')}, alcista {pp.get('bull')}. {pp.get('basis', '')}")
     if anti:
-        L.append("\n# Antítesis (pre-mortem)\n")
-        L.append(anti.get("premortem", ""))
         vt = anti.get("value_trap_case") or {}
-        L.append(f"\n**El caso de la trampa de valor:** {vt.get('argument', '')}{_ev(vt.get('evidence', []))}\n")
+        L += ["\n# Antítesis (pre-mortem)\n", anti.get("premortem", ""),
+              f"\n**El caso de la trampa de valor:** {vt.get('argument', '')}{_ev(vt.get('evidence', []))}\n"]
         for o in anti.get("objections", []):
             L.append(f"- {'**[material]** ' if o.get('material') else ''}{o.get('objection')} → **{o.get('resolution')}**: "
                      f"{o.get('response')}{_ev(o.get('evidence', []))}")
@@ -130,9 +193,18 @@ def write(conn: sqlite3.Connection, aid: int, fast) -> Path:
         elif e.startswith("S:") and e[2:] in sig:
             s = sig[e[2:]]
             L.append(f"- **{e}** = {fmt(s['name'], s['value'])} — {s['detail']}")
-    out = settings.DATA_DIR / "deep" / fast.run_dir.name / f"{a['ticker']}.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(L) + "\n", encoding="utf-8")
+    L.append("\n" + DISCLAIMER)
+    return "\n".join(L) + "\n"
+
+
+def write(conn: sqlite3.Connection, aid: int, fast) -> Path:
+    d = _load(conn, aid)
+    folder = settings.DATA_DIR / "deep" / fast.run_dir.name
+    ticker = d["a"]["ticker"]
+    (folder / "detalle").mkdir(parents=True, exist_ok=True)
+    (folder / "detalle" / f"{ticker}.md").write_text(detail(conn, d), encoding="utf-8")
+    out = folder / f"{ticker}.md"
+    out.write_text(summary(d, fast, f"detalle/{ticker}.md"), encoding="utf-8")
     return out
 
 

@@ -133,10 +133,14 @@ def _numbers(conn, analysis_id: int, the: Dict[str, Any], anti: Optional[Dict[st
     conn.execute("DELETE FROM scenario WHERE analysis_id=?", (analysis_id,))
     conn.execute("DELETE FROM assumption WHERE analysis_id=?", (analysis_id,))
     probs = v["scenario_probabilities"]
+    implied = V.reverse_dcf(base, pol, *v["reverse_dcf_growth_bounds"])
+    if implied is not None:      # «what the price discounts»: worth the price by construction, no probability
+        sc = {"price": {"revenue_growth": implied, "fcf_margin": base.margin, "narrative": "DCF inverso con el margen actual",
+                        "evidence": ["S:reverse_dcf_growth"]}, **sc}
     for name, s in sc.items():
         rng = V.scenario_range(base, float(s["revenue_growth"]), float(s["fcf_margin"]), pol, v["range_discount_rate_step"])
-        upsert(conn, "scenario", {"analysis_id": analysis_id, "name": name, "probability": probs[name],
-                                  "probability_basis": "fija por política (config/deep.json)",
+        upsert(conn, "scenario", {"analysis_id": analysis_id, "name": name, "probability": probs.get(name),
+                                  "probability_basis": "fija por política (config/deep.json)" if name in probs else "DCF inverso",
                                   "value_low": rng["low"], "value_mid": rng["mid"], "value_high": rng["high"]},
                ["analysis_id", "name"])
         for var, years in (("revenue_growth", (1, pol.explicit_years)), ("fcf_margin", (pol.explicit_years, pol.explicit_years))):
@@ -200,17 +204,16 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     reverse = next((s for s in sigs if s.name == "reverse_dcf_growth"), None)
     ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "base_text": _base_text(base, pol),
            "reverse_text": (f"el precio descuenta un crecimiento anual de los ingresos del {reverse.value:.1%} en los años 1-5 "
-                            f"(S:reverse_dcf_growth)" if reverse and reverse.value is not None else "no calculable"),
-           "signals_text": signals_text, "facts_text": facts_text, "pack": pack}
+                            f"con el margen actual del {base.margin:.1%} (S:reverse_dcf_growth). Es el escenario «lo que descuenta "
+                            f"el precio»: vale exactamente el precio" if reverse and reverse.value is not None else "no calculable"),
+           "signals_text": signals_text, "facts_text": facts_text, "pack": pack,
+           "above_price": (lambda g, m: V.value_per_share(base, g, m, pol) > base.price) if base else None}
     available = {k: len(v) for k, v in S.series(cf).items()}
     flagged = [s.name for s in sigs if s.color in ("red", "amber")]
-    from src.deep import validate
-    the = (argue.stored(conn, aid, "thesis", lambda a: validate.check_thesis(a, pack, flagged, available))
-           or argue.thesis(conn, ctx, flagged, available))
+    the = argue.thesis(conn, ctx, flagged, available)
     if the is None:
         return stage("thesis")
-    anti = (argue.stored(conn, aid, "antithesis", lambda a: validate.check_antithesis(a, the, pack, available))
-            or argue.antithesis(conn, ctx, the, available))
+    anti = argue.antithesis(conn, ctx, the, available)
     if anti is None:
         return stage("antithesis")
     if base and the.get("scenarios"):

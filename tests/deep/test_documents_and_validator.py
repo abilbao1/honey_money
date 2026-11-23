@@ -136,3 +136,32 @@ def test_statement_numbers_count_only_if_the_document_has_them():
     assert validate.check_claims({"summary": "subió un 24.0%", "evidence": ["F1"]}, pack) == []
     assert validate.check_claims({"summary": "subió un 99%", "evidence": ["F1"]}, pack)
     assert validate.check_claims({"summary": "subió un 24%", "evidence": ["F1"]}, validate.Pack(facts, {}))
+
+
+def test_final_rule_set_is_capped_and_without_redundant_margins():
+    r = lambda m: {"metric": m, "operator": "<", "threshold": 0.1, "periods": 2}
+    assert validate.check_rule_set([r("revenue_yoy"), r("gross_margin")], "x") == []
+    assert any("redundantes" in e for e in validate.check_rule_set([r("gross_margin"), r("operating_margin")], "x"))
+    assert any("más de un criterio" in e for e in validate.check_rule_set([r("revenue_yoy")] * 2, "x"))
+    six = [r(m) for m in ("revenue_yoy", "gross_profit_yoy", "gross_margin", "forward_book_yoy", "dso_days", "dio_days")]
+    assert any("máximo es 5" in e for e in validate.check_rule_set(six, "x"))
+    # the antithesis is checked on thesis + its extra rules
+    a = {"premortem": "p", "objections": [{"objection": "o", "material": False, "resolution": "riesgo", "response": "r",
+                                            "evidence": ["F1"]}], "extra_invalidation": [r("operating_margin")]}
+    assert any("redundantes" in e for e in validate.check_antithesis(a, _thesis(), PACK, {"operating_margin": 10}))
+
+
+def test_bear_above_the_price_must_be_explained():
+    avail = {"revenue_yoy": 10, "gross_margin": 10}
+    above = lambda g, m: g > -0.05          # the price discounts -5 % a year
+    assert any("bear_vs_price" in e for e in validate.check_thesis(_thesis(), PACK, [], avail, above))
+    ok = _thesis(bear_vs_price={"text": "la caja neta y la cartera sostienen el peor caso", "evidence": ["F1"]})
+    assert validate.check_thesis(ok, PACK, [], avail, above) == []
+    assert validate.check_thesis(_thesis(), PACK, [], avail, lambda g, m: False) == []
+
+
+def test_numbers_of_a_signal_detail_count():
+    pack = validate.Pack({}, {"S:revenue_growth_vs_industry": -0.045},
+                         details={"S:revenue_growth_vs_industry": "frente a la mediana de BusEq (16.5%, 201 empresas)"})
+    assert validate.check_claims({"summary": "la mediana crece un 16.5%", "evidence": ["S:revenue_growth_vs_industry"]}, pack) == []
+    assert validate.check_claims({"summary": "la mediana crece un 20%", "evidence": ["S:revenue_growth_vs_industry"]}, pack)

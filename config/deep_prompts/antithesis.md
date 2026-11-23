@@ -29,3 +29,4 @@ Condiciones:
 - Cada objeción material acaba en una de tres resoluciones: respondida, riesgo o bajista.
 - Si alguna pasa al escenario bajista, pon en "bear_adjustment" el crecimiento o el margen que debería tener. Si no cambia, deja null.
 - El ajuste nunca puede ser más optimista que el escenario bajista de la tesis.
+- "extra_invalidation": como mucho {room} criterios, que no repitan una métrica de la tesis ni rompan esta regla: {groups}. Si no hacen falta, deja la lista vacía.

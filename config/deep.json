@@ -62,6 +62,8 @@
     "operators": ["<", "<=", ">", ">="],
     "max_periods": 4,
     "min_rules": 2,
-    "max_rules": 5
+    "thesis_max_rules": 4,
+    "max_rules": 5,
+    "groups": {"márgenes": {"metrics": ["gross_margin", "operating_margin", "fcf_after_sbc_margin_ttm"], "max": 1}}
   }
 }
