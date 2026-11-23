@@ -217,9 +217,6 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
             count, parts = count + 1, parts + ["I+D sobre ventas en caída"]
     if capex_da is not None or rnd_now is not None:
         out.append(Signal("underinvestment_count", float(count), rev[0][0] if rev else None, "; ".join(parts) or "sin indicios"))
-    sbc = _ttm_ratio(quarters(cf, "stock_based_compensation"), rev)
-    if sbc is not None:
-        out.append(Signal("sbc_to_sales", sbc, rev[0][0], "remuneración en acciones / ventas, 12 meses"))
     fm = s["fcf_after_sbc_margin_ttm"]
     if fm:
         out.append(Signal("fcf_after_sbc_margin_ttm", fm[0][1], fm[0][0], "(FCF − remuneración en acciones) / ingresos, 12 meses"))
@@ -269,33 +266,79 @@ def industry_signals(own: Dict[str, Any], peers: List[Dict[str, Any]], industry:
 # Documents and events
 # ---------------------------------------------------------------------------
 
-_DEPARTURE = re.compile(r"(resign|retire|step(ped|ping)? down|depart|terminat|separat|transition)", re.I)
-_ROLE = re.compile(r"chief executive officer|chief financial officer|\bCEO\b|\bCFO\b", re.I)
+_DEPARTURE = re.compile(r"(resign|retire|step(ped|ping)? down|depart|terminat|separat|transition|succeed|appoint)", re.I)
+_ROLES = {"CEO": re.compile(r"chief executive officer|\bCEO\b", re.I), "CFO": re.compile(r"chief financial officer|\bCFO\b", re.I)}
+
+
+def _sentences(text: str) -> List[str]:
+    i = text.find("Item 5.02")
+    body = text[i: i + 4000] if i >= 0 else text[:4000]
+    return re.split(r"(?<=[.;])\s+", body)
+
+
+def succession_event(text: str) -> Optional[Dict[str, Any]]:
+    """{roles, kind} of an 8-K 5.02 about the CEO or the CFO: a sentence must name the role and a
+    departure or appointment close together. Directors do not count. kind: ordenada | brusca | mixta."""
+    cfg = load()["signals"]["succession"]
+    roles = set()
+    for s in _sentences(text):
+        for role, rx in _ROLES.items():
+            for m in rx.finditer(s):
+                if any(abs(d.start() - m.start()) <= cfg["role_window_chars"] for d in _DEPARTURE.finditer(s)):
+                    roles.add(role)
+    if not roles:
+        return None
+    body = " ".join(_sentences(text))
+    orderly = bool(re.search(cfg["orderly_pattern"], body, re.I))
+    abrupt = bool(re.search(cfg["abrupt_pattern"], body, re.I))
+    kind = "mixta" if orderly == abrupt else "ordenada" if orderly else "brusca"
+    return {"roles": sorted(roles), "kind": kind}
 
 
 def leadership_auditor(events: List[Dict[str, Any]]) -> Signal:
-    """events: 8-K of the last year with items and text. Auditor changes (4.01) and CEO/CFO departures
-    (5.02 whose text names the role and a departure) count 2 each; any other 5.02 adds 1 at most."""
-    auditor = sum(1 for e in events if "4.01" in e["items"])
-    out_502 = [e for e in events if "5.02" in e["items"]]
-    top = [e for e in out_502 if any(_ROLE.search(s) and _DEPARTURE.search(s) for s in re.split(r"(?<=[.;])\s+", e["text"]))]
-    other = len(out_502) - len(top)
-    value = 2 * (auditor + len(top)) + min(1, other)
-    parts = []
-    if auditor:
-        parts.append(f"{auditor} cambio(s) de auditor")
-    if top:
-        parts.append("salida o relevo de CEO/CFO: " + ", ".join(sorted(e["filed_at"] for e in top)))
-    if other:
-        parts.append(f"{other} otro(s) 8-K 5.02")
+    """Points of the last year (config signals.succession): each succession of the CEO or the CFO
+    (the 8-Ks about the same role within group_days are one succession, with its worst kind) and each
+    change of auditor (8-K 4.01); one more if both the CEO and the CFO changed. Other 5.02 do not count."""
+    cfg = load()["signals"]["succession"]
+    pts, rank = cfg["points"], {"ordenada": 0, "mixta": 1, "brusca": 2}
+    auditor = [e for e in events if "4.01" in e["items"]]
+    found = []
+    for e in sorted((e for e in events if "5.02" in e["items"]), key=lambda e: e["filed_at"]):
+        ev = succession_event(e["text"])
+        if ev:
+            found.append(dict(ev, filed_at=e["filed_at"]))
+    groups: List[Dict[str, Any]] = []
+    for ev in found:
+        g = next((g for g in groups if set(g["roles"]) & set(ev["roles"])
+                  and (_d(ev["filed_at"]) - _d(g["dates"][-1])).days <= cfg["group_days"]), None)
+        if g:
+            g["roles"] = sorted(set(g["roles"]) | set(ev["roles"]))
+            g["dates"].append(ev["filed_at"])
+            g["kind"] = max(g["kind"], ev["kind"], key=rank.get)
+        else:
+            groups.append({"roles": ev["roles"], "dates": [ev["filed_at"]], "kind": ev["kind"]})
+    value = sum(pts[g["kind"]] for g in groups) + pts["auditor"] * len(auditor)
+    both = {r for g in groups for r in g["roles"]} >= {"CEO", "CFO"}
+    value += pts["ceo_and_cfo"] if both else 0
+    parts = [f"{'/'.join(g['roles'])} {g['kind']} ({', '.join(g['dates'])}): {pts[g['kind']]}" for g in groups]
+    parts += [f"cambio de auditor ({e['filed_at']}): {pts['auditor']}" for e in auditor]
+    if both:
+        parts.append(f"CEO y CFO en el mismo año: +{pts['ceo_and_cfo']}")
     return Signal("leadership_auditor_events", float(value), max((e["filed_at"] for e in events), default=None),
-                  "; ".join(parts) or "sin cambios")
+                  "; ".join(parts) or "sin relevos de CEO o CFO ni cambio de auditor")
 
 
-def text_change(share: Optional[float], name: str, filed: Optional[str]) -> Optional[Signal]:
+def text_change(share: Optional[float], name: str, filed: Optional[str], pct: Optional[float] = None,
+                n: int = 0) -> List[Signal]:
+    """The share of text changed and, for 1A, its percentile among the 10-Ks of the universe filed in
+    the year before the cutoff (the checklist colors the percentile)."""
     if share is None:
-        return None
-    return Signal(name, share, filed, "parte del texto nueva o cambiada frente al 10-K anterior")
+        return []
+    out = [Signal(name, share, filed, "parte del texto nueva o cambiada frente al 10-K anterior")]
+    if pct is not None:
+        out.append(Signal("risk_factors_change_percentile", pct, filed,
+                          f"{share:.1%} del apartado 1A cambiado: más que el {pct:.0%} de {n} 10-K del universo del último año"))
+    return out
 
 
 # ---------------------------------------------------------------------------

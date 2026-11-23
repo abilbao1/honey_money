@@ -1,21 +1,28 @@
-"""DEEP for the companies a FAST run selects: collect → signals → reading → thesis → antithesis →
-numbers → invalidation → report. Resumable: every step stores its result and a new run only does
-what is missing (an answer still waiting for the LLM leaves the company at that stage).
+"""DEEP for the companies a FAST run selects: collect → signals → reading → what the company says →
+news → thesis → antithesis → numbers → rules → report.
+
+Resumable: every step stores its result and a new run only does what is missing (an answer still
+waiting for the LLM leaves the company at that stage). A finished analysis is never rewritten: its
+`inputs_key` is the fingerprint of the documents, the configuration, the prompts and the cutoff, and
+any change creates a new analysis; the latest finished one is the current one.
 """
+import hashlib
 import json
 import logging
 import sqlite3
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import connect, upsert
-from src.deep import argue, insiders, llm, news, read, report, segments, signals as S, valuation as V
+from src.deep import (argue, base_rates, capital, insiders, llm, news, numbers as N, read, report, segments,
+                      signals as S, stated, valuation as V)
+from src.deep.baseline import percentile_of
 from src.deep.collect import collect, text_of
-from src.deep.config import load
+from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load
 from src.deep.fast_reader import FastCompanyResult, FastRun, read_fast_run
-from src.deep.invalidation import evaluate
-from src.screening.config.settings import settings
+from src.deep.invalidation import evaluate, record
 
 logger = logging.getLogger(__name__)
 
@@ -42,21 +49,56 @@ def _register(conn: sqlite3.Connection, fast: FastRun, companies: List[FastCompa
     return run_id
 
 
+# ---------------------------------------------------------------------------
+# Industry: 4-digit SIC, else the 48 of Fama and French, else the 12
+# ---------------------------------------------------------------------------
+
+@lru_cache(maxsize=1)
+def _ff48() -> Dict[str, Any]:
+    return json.loads((ROOT / "config" / "industries_ff48.json").read_text(encoding="utf-8"))
+
+
+def ff48_of(sic: Optional[str]) -> str:
+    try:
+        code = int(str(sic))
+    except ValueError:
+        return _ff48()["other"]
+    return next((k for k, rs in _ff48()["industries"].items() if any(lo <= code <= hi for lo, hi in rs)), _ff48()["other"])
+
+
 def _industry_rows(run_dir: Path, cutoff: str) -> Dict[str, Dict[str, Any]]:
-    """{cik: industry_row with its FF12 industry} for the universe of the strategy of the run."""
+    """{cik: industry_row with its SIC, FF48 and FF12 industries} for the universe of the strategy of the run."""
     from src.financials import store
 
     uni = json.loads((run_dir / "universe.json").read_text(encoding="utf-8"))["companies"]
-    entries = [{"cik": u["cik"], "symbol": u["ticker"], "industry": (u.get("classification") or {}).get("industry")} for u in uni]
-    industry = {e["cik"]: e["industry"] for e in entries}
-    out = {}
-    for t, row in store.map_companies(S.industry_row, entries, cutoff):
-        out[t["cik"]] = dict(row, industry=industry.get(t["cik"]))
-    return out
+    entries = [{"cik": u["cik"], "symbol": u["ticker"]} for u in uni]
+    meta = {u["cik"]: {"sic4": str(u.get("sic") or ""), "ff48": ff48_of(u.get("sic")),
+                       "ff12": (u.get("classification") or {}).get("industry")} for u in uni}
+    return {t["cik"]: dict(row, **meta[t["cik"]]) for t, row in store.map_companies(S.industry_row, entries, cutoff)}
 
 
-def _market_base(cik: str, ticker: str, cutoff: str, cf) -> Optional[V.Base]:
-    """Starting point of the valuation, with FAST's market data and catalog (same price, shares and debt)."""
+def peers(cik: str, rows: Dict[str, Dict[str, Any]]) -> Tuple[str, List[Dict[str, Any]]]:
+    """The finest industry level with at least industry_min_companies peers with revenue growth."""
+    cfg = load()["signals"]
+    own = rows.get(cik) or {}
+    for level in cfg["industry_levels"]:
+        key = own.get(level)
+        if not key:
+            continue
+        ps = [r for k, r in rows.items() if k != cik and r.get(level) == key]
+        if sum(p["revenue_ttm_yoy"] is not None for p in ps) >= cfg["industry_min_companies"]:
+            label = {"sic4": f"SIC {key}", "ff48": f"{_ff48()['names'].get(key, key)} (Fama-French 48)",
+                     "ff12": f"{key} (Fama-French 12)"}[level]
+            return label, ps
+    return "?", []
+
+
+# ---------------------------------------------------------------------------
+# Steps
+# ---------------------------------------------------------------------------
+
+def _market(cik: str, ticker: str, cutoff: str, cf) -> Optional[Dict[str, float]]:
+    """Price, shares and net debt from FAST's market data and catalog (the same as FAST)."""
     from src.fetch.sec_universe import load_universe
     from src.financials import store
     from src.financials.catalog import Company
@@ -70,7 +112,7 @@ def _market_base(cik: str, ticker: str, cutoff: str, cf) -> Optional[V.Base]:
     rev, fcf = c.value("revenue_ttm"), c.value("fcf_after_sbc_ttm")
     if not (price and cap and rev and fcf is not None and nd is not None):
         return None
-    return V.Base(revenue=rev, margin=fcf / rev, net_debt=nd, shares=cap / price, price=price)
+    return {"price": price, "shares": cap / price, "net_debt": nd}
 
 
 def policy(strategy_id: str) -> V.Policy:
@@ -78,96 +120,105 @@ def policy(strategy_id: str) -> V.Policy:
     return V.Policy(v["discount_rate"][strategy_id], v["terminal_growth"], v["explicit_years"], v["fade_years"])
 
 
-def _signals(conn, analysis_id: int, cik: str, cf, doc_ids: List[str], industry_rows, base: Optional[V.Base],
-             pol: V.Policy, business_model: Optional[str], cutoff: str, online: bool) -> List[S.Signal]:
+def _signals(conn, cik: str, cf, doc_ids: List[str], industry_rows, market, business_model, cutoff: str, online: bool) -> List[S.Signal]:
+    """Signals that need no reading."""
     sigs = S.company_signals(cf, business_model)
     own = industry_rows.get(cik) or S.industry_row({}, cf)
-    ind = own.get("industry") or "?"
-    peers = [r for k, r in industry_rows.items() if r.get("industry") == ind and k != cik]
-    sigs += S.industry_signals(own, peers, ind)
+    label, ps = peers(cik, industry_rows)
+    sigs += S.industry_signals(own, ps, label)
     docs = [conn.execute("SELECT * FROM document WHERE id=?", (d,)).fetchone() for d in doc_ids]
     events = [{"items": d["items"].split(","), "filed_at": d["filed_at"], "text": text_of(conn, d["id"])}
               for d in docs if d["form"] == "8-K" and d["section"] == "BODY"]
     sigs.append(S.leadership_auditor(events))
     sigs += insiders.signals(cik, cutoff, online) + segments.signals(cik, cutoff, online)
+    sigs += capital.signals(cik, cf, cutoff, online, market["price"] if market else None)
+    tp = load()["signals"]["text_percentile"]
     for d in docs:
         if d["form"] == "10-K" and d["section"] in load()["signals"]["text_sections"]:
-            name = "risk_factors_changed_share" if d["section"] == "1A" else "mdna_changed_share"
-            s = S.text_change(d["changed_share"], name, d["filed_at"])
-            if s:
-                sigs.append(s)
-    if base:
-        sigs += [S.Signal("price", base.price, None, "precio en la fecha de corte (instantánea de mercado de FAST)"),
-                 S.Signal("market_cap", base.market_cap, None, "capitalización"),
-                 S.Signal("net_debt", base.net_debt, None, "deuda neta (con arrendamientos financieros)"),
-                 S.Signal("enterprise_value", base.enterprise_value, None, "capitalización + deuda neta"),
-                 S.Signal("revenue_ttm", base.revenue, None, "ingresos de 12 meses")]
-        g = V.reverse_dcf(base, pol, *load()["valuation"]["reverse_dcf_growth_bounds"])
-        sigs.append(S.Signal("reverse_dcf_growth", g, None,
-                             f"crecimiento anual de los ingresos (años 1-5, margen actual {base.margin:.1%}) que descuenta el precio; "
-                             f"tasa {pol.discount_rate:.0%}, terminal {pol.terminal_growth:.1%}"))
-    S.checklist(sigs)
-    conn.execute("DELETE FROM signal WHERE analysis_id=?", (analysis_id,))
-    for s in sigs:
-        conn.execute("INSERT INTO signal VALUES (?,?,?,?,?,?)", (analysis_id, s.name, s.value, s.as_of, s.detail, s.color))
-    conn.commit()
+            pct, n = percentile_of(conn, d["section"], d["changed_share"], cutoff, tp["days"]) if d["changed_share"] is not None else (None, 0)
+            if d["section"] == "1A":
+                sigs += S.text_change(d["changed_share"], "risk_factors_changed_share", d["filed_at"],
+                                      pct if n >= tp["min_filings"] else None, n)
+            else:
+                sigs += S.text_change(d["changed_share"], "mdna_changed_share", d["filed_at"])
     return sigs
 
 
-def _base_text(base: Optional[V.Base], pol: V.Policy) -> str:
-    if not base:
-        return "Sin datos de mercado o de flujo de caja suficientes."
-    return (f"Ingresos 12 meses {base.revenue / 1e6:,.0f} M$; margen (FCF − remuneración en acciones) {base.margin:.1%}; "
-            f"precio {base.price:.2f} $; capitalización {base.market_cap / 1e6:,.0f} M$; deuda neta {base.net_debt / 1e6:,.0f} M$. "
+def _store_signals(conn, aid: int, sigs: List[S.Signal]) -> None:
+    S.checklist(sigs)
+    conn.execute("DELETE FROM signal WHERE analysis_id=?", (aid,))
+    for s in sigs:
+        conn.execute("INSERT OR REPLACE INTO signal VALUES (?,?,?,?,?,?)", (aid, s.name, s.value, s.as_of, s.detail, s.color))
+    conn.commit()
+
+
+def _result(conn, aid: int, name: str, content: Any) -> None:
+    upsert(conn, "result", {"analysis_id": aid, "name": name, "content": json.dumps(content, ensure_ascii=False, default=str)},
+           ["analysis_id", "name"])
+
+
+def _base_text(b: V.Base, pol: V.Policy, reported_margin: float) -> str:
+    adj = f" ({reported_margin:.1%} sin quitar los extraordinarios citados)" if abs(b.margin - reported_margin) > 1e-9 else ""
+    gap = f"; margen neto menos margen de caja (media de 3 años) {b.net_margin_gap:+.1%}" if b.net_margin_gap is not None else ""
+    return (f"Ingresos 12 meses (a {b.as_of}) {b.revenue / 1e6:,.0f} M$; margen de partida (FCF − remuneración en acciones) "
+            f"{b.margin:.1%}{adj}{gap}; acciones {b.shares / 1e6:,.1f} M, ritmo anual usado {b.share_change:+.1%}; precio {b.price:.2f} $; "
+            f"capitalización {b.market_cap / 1e6:,.0f} M$; deuda neta {b.net_debt / 1e6:,.0f} M$. "
             f"Política de valoración: tasa de descuento {pol.discount_rate:.0%}, crecimiento terminal {pol.terminal_growth:.1%}, "
             f"{pol.explicit_years} años explícitos y {pol.fade_years} de convergencia.")
 
 
-def _numbers(conn, analysis_id: int, the: Dict[str, Any], anti: Optional[Dict[str, Any]], base: V.Base, pol: V.Policy) -> None:
+def _reverse_text(b: V.Base, pol: V.Policy) -> str:
     v = load()["valuation"]
-    sc = {k: dict(the["scenarios"][k]) for k in ("bear", "base", "bull")}
-    adj = (anti or {}).get("bear_adjustment") or {}
-    for k in ("revenue_growth", "fcf_margin"):
-        if adj.get(k) is not None:
-            sc["bear"][k] = min(float(adj[k]), float(sc["bear"][k]))
-            sc["bear"]["adjusted_by_antithesis"] = True
-    conn.execute("DELETE FROM scenario WHERE analysis_id=?", (analysis_id,))
-    conn.execute("DELETE FROM assumption WHERE analysis_id=?", (analysis_id,))
-    probs = v["scenario_probabilities"]
-    implied = V.reverse_dcf(base, pol, *v["reverse_dcf_growth_bounds"])
-    if implied is not None:      # «what the price discounts»: worth the price by construction, no probability
-        sc = {"price": {"revenue_growth": implied, "fcf_margin": base.margin, "narrative": "DCF inverso con el margen actual",
-                        "evidence": ["S:reverse_dcf_growth"]}, **sc}
-    for name, s in sc.items():
-        rng = V.scenario_range(base, float(s["revenue_growth"]), float(s["fcf_margin"]), pol, v["range_discount_rate_step"])
-        upsert(conn, "scenario", {"analysis_id": analysis_id, "name": name, "probability": probs.get(name),
-                                  "probability_basis": "fija por política (config/deep.json)" if name in probs else "DCF inverso",
-                                  "value_low": rng["low"], "value_mid": rng["mid"], "value_high": rng["high"]},
-               ["analysis_id", "name"])
-        for var, years in (("revenue_growth", (1, pol.explicit_years)), ("fcf_margin", (pol.explicit_years, pol.explicit_years))):
-            ev = (adj.get("evidence") if s.get("adjusted_by_antithesis") else None) or s.get("evidence", [])
-            why = (adj.get("why") if s.get("adjusted_by_antithesis") else None) or s.get("narrative", "")
-            upsert(conn, "assumption", {"analysis_id": analysis_id, "scenario": name, "variable": var, "year_from": years[0],
-                                        "year_to": years[1], "value": float(s[var]), "rationale": why, "evidence": ev},
-                   ["analysis_id", "scenario", "variable"])
-    conn.commit()
+    by = V.reverse_dcf_by_rate(b, pol, v["range_discount_rate_step"], *v["reverse_dcf_growth_bounds"])
+    if by.get(pol.discount_rate) is None:
+        return "no calculable"
+    others = ", ".join(f"{g:.1%} con una tasa del {r:.0%}" for r, g in by.items() if r != pol.discount_rate and g is not None)
+    return (f"el precio descuenta un crecimiento anual de los ingresos del {by[pol.discount_rate]:.1%} en los años 1-5 con el margen de "
+            f"partida del {b.margin:.1%} (S:reverse_dcf_growth); {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio")
 
 
-def _invalidation(conn, analysis_id: int, cik: str, the, anti, cf, cutoff: str) -> None:
+def _base_rates_text(lim: Dict[str, Any], react: Optional[Dict[str, Any]], growth_now, margin_now) -> str:
+    out = []
+    g, m = lim.get("growth"), lim.get("margin")
+    if g:
+        out.append(f"- Crecimiento: las empresas que crecían en el tramo {g['bucket']} (ella: {growth_now:.1%}) crecieron en los 5 años "
+                   f"siguientes, al año: p25 {g['p25']:.1%}, p50 {g['p50']:.1%}, p75 {g['p75']:.1%}, p90 {g['p90']:.1%}, p97 {g['p97']:.1%} "
+                   f"({g['n']} casos; el {g['stopped']:.0%} dejó de presentar informes antes y no tiene resultado).")
+    if m:
+        out.append(f"- Margen: con un margen de partida en el tramo {m['bucket']} (ella: {margin_now:.1%}), el cambio del margen en 5 años "
+                   f"fue: p25 {m['p25']:+.1%}, p50 {m['p50']:+.1%}, p75 {m['p75']:+.1%}, p90 {m['p90']:+.1%}, p97 {m['p97']:+.1%} ({m['n']} casos).")
+    if react and react.get("share_above_10pct") is not None:
+        out.append(f"- De las empresas que pasaron de crecer en el tramo {react['bucket']}, el {react['share_above_10pct']:.0%} creció "
+                   f"más del 10 % anual en los 3 años siguientes ({react['n']} casos).")
+    return "\n".join(out) or "(sin tasas base para esta fecha de corte: `federales deep base-rates`)"
+
+
+def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str]) -> str:
+    h = hashlib.sha256()
+    for f in [CONFIG_FILE, ROOT / "config" / "industries_ff48.json"] + sorted(PROMPTS_DIR.glob("*.md")):
+        h.update(f.name.encode() + f.read_bytes())
+    h.update(f"{run_id}|{cutoff}".encode())
+    for d in sorted(doc_ids):
+        h.update(f"{d}:{conn.execute('SELECT text_sha256 FROM document WHERE id=?', (d,)).fetchone()[0]}".encode())
+    return h.hexdigest()[:16]
+
+
+def _rules(conn, aid: int, cik: str, the, anti, cf, cutoff: str) -> None:
     from src.deep.validate import check_rules
 
     ser = S.series(cf)
     available = {k: len(v) for k, v in ser.items()}
-    rules = list(the.get("invalidation") or []) + list((anti or {}).get("extra_invalidation") or [])
-    conn.execute("DELETE FROM invalidation WHERE analysis_id=?", (analysis_id,))
-    for r in rules:
+    rules = [("invalidation", r) for r in list(the.get("invalidation") or []) + list((anti or {}).get("extra_invalidation") or [])]
+    rules += [(k, r) for k in ("bear", "base", "bull") for r in ((the.get("signposts") or {}).get(k) or [])]
+    conn.execute("DELETE FROM rule WHERE analysis_id=?", (aid,))
+    for kind, r in rules:
         if check_rules([r], available, "rule"):
             continue
+        cur = conn.execute("INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at) "
+                           "VALUES (?,?,?,?,?,?,?,?,?)", (aid, cik, kind, r["metric"], r["operator"], float(r["threshold"]),
+                                                          int(r["periods"]), r.get("description", ""), cutoff))
         status, last = evaluate(r, ser[r["metric"]])
-        conn.execute("INSERT INTO invalidation (analysis_id, cik, metric, operator, threshold, periods, description, "
-                     "created_at, status, last_checked, last_values) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                     (analysis_id, cik, r["metric"], r["operator"], float(r["threshold"]), int(r["periods"]),
-                      r.get("description", ""), cutoff, status, cutoff, json.dumps(last)))
+        record(conn, cur.lastrowid, cutoff, status, last)
     conn.commit()
 
 
@@ -175,40 +226,79 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     from src.financials import store
 
     cutoff = fast.data_cutoff
-    upsert(conn, "analysis", {"cik": comp.cik, "fast_run_id": run_id, "cutoff": cutoff, "stage": "collect",
-                              "deep_config_version": load()["version"], "code_commit": _commit(),
-                              "created_at": _now(), "updated_at": _now()}, ["cik", "fast_run_id"])
-    aid = conn.execute("SELECT id FROM analysis WHERE cik=? AND fast_run_id=?", (comp.cik, run_id)).fetchone()["id"]
+    doc_ids = collect(conn, comp.cik, cutoff, online)
+    key = _inputs_key(conn, run_id, cutoff, doc_ids)
+    row = conn.execute("SELECT id, stage FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
+    if row and row["stage"] == "done":
+        report.write(conn, row["id"], fast)
+        return "done"
+    if not row:
+        conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, created_at, "
+                     "updated_at) VALUES (?,?,?,?,?,?,?,?,?)", (comp.cik, run_id, cutoff, "collect", load()["version"], key, _commit(),
+                                                                _now(), _now()))
+        conn.commit()
+    aid = conn.execute("SELECT id FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()["id"]
 
     def stage(name: str) -> str:
         conn.execute("UPDATE analysis SET stage=?, updated_at=? WHERE id=?", (name, _now(), aid))
         conn.commit()
         return name
 
-    doc_ids = collect(conn, comp.cik, cutoff, online)
     cf = store.load(comp.cik, cutoff)
     pol = policy(fast.strategy_id)
-    base = _market_base(comp.cik, comp.ticker, cutoff, cf)
-    if base:
-        conn.execute("UPDATE analysis SET price=? WHERE id=?", (base.price, aid))
-    sigs = _signals(conn, aid, comp.cik, cf, doc_ids, industry_rows, base, pol,
-                    comp.classification.get("business_model"), cutoff, online)
+    market = _market(comp.cik, comp.ticker, cutoff, cf)
+    sigs = _signals(conn, comp.cik, cf, doc_ids, industry_rows, market, comp.classification.get("business_model"), cutoff, online)
+    _store_signals(conn, aid, sigs)
     stage("reading")
-    waiting = 0
-    for d in doc_ids:
-        waiting += read.read_document(conn, d, comp.name)[1]
+    waiting = sum(read.read_document(conn, d, comp.name)[1] for d in doc_ids)
     if waiting:
         logger.info(f"  {comp.ticker}: {waiting} fragmentos esperan al LLM")
         return "reading"
 
-    facts_text, signals_text, pack = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids)
-    reverse = next((s for s in sigs if s.name == "reverse_dcf_growth"), None)
-    ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "base_text": _base_text(base, pol),
-           "reverse_text": (f"el precio descuenta un crecimiento anual de los ingresos del {reverse.value:.1%} en los años 1-5 "
-                            f"con el margen actual del {base.margin:.1%} (S:reverse_dcf_growth). Es el escenario «lo que descuenta "
-                            f"el precio»: vale exactamente el precio" if reverse and reverse.value is not None else "no calculable"),
-           "signals_text": signals_text, "facts_text": facts_text, "pack": pack,
-           "above_price": (lambda g, m: V.value_per_share(base, g, m, pol) > base.price) if base else None}
+    # What the company says, checked against the numbers
+    checks = stated.guidance_check(conn, doc_ids, cf, comp.cik, cutoff)
+    sigs += stated.guidance_signals(checks, cutoff) + stated.adjusted_signal(conn, doc_ids) + stated.organic(conn, doc_ids, cf)
+    b = reported = None
+    if market:
+        rev_end = S.quarters(cf, "revenue")[0][0]
+        offs = stated.one_offs(conn, doc_ids, cf, rev_end)
+        share = next((s.value for s in sigs if s.name == "share_count_change"), None)
+        b, extra = N.base(cf, market["price"], market["shares"], market["net_debt"], offs, share, stated.tax_rate(cf))
+        reported = b.margin - (offs["after_tax"] / b.revenue if offs["items"] else 0.0)
+        sigs += extra
+        sigs += [S.Signal("price", b.price, cutoff, "precio en la fecha de corte (instantánea de mercado de FAST)"),
+                 S.Signal("market_cap", b.market_cap, cutoff, "capitalización"),
+                 S.Signal("net_debt", b.net_debt, None, "deuda neta (con arrendamientos financieros)"),
+                 S.Signal("enterprise_value", b.enterprise_value, cutoff, "capitalización + deuda neta"),
+                 S.Signal("revenue_ttm", b.revenue, b.as_of, "ingresos de 12 meses")]
+        g = V.reverse_dcf(b, pol, *load()["valuation"]["reverse_dcf_growth_bounds"])
+        sigs.append(S.Signal("reverse_dcf_growth", g, cutoff, f"crecimiento anual de los ingresos (años 1-5, margen de partida "
+                             f"{b.margin:.1%}) que descuenta el precio; tasa {pol.discount_rate:.0%}, terminal {pol.terminal_growth:.1%}"))
+        conn.execute("UPDATE analysis SET price=? WHERE id=?", (b.price, aid))
+        _result(conn, aid, "one_offs", offs)
+    _store_signals(conn, aid, sigs)
+    _result(conn, aid, "guidance", checks)
+    _result(conn, aid, "dates", stated.future_dates(conn, doc_ids, cutoff))
+
+    if news.tone(conn, aid, comp.name, comp.ticker, cutoff, online) == "waiting":
+        return stage("news")
+    heads = news.headlines(comp.ticker, cutoff, online) or []
+
+    by = {s.name: s.value for s in sigs}
+    growth_now, margin_now = by.get("revenue_ttm_yoy"), b.margin if b else None
+    lim = base_rates.limits(conn, cutoff, growth_now, margin_now)
+    prev = next((v for e, v in S.yoy(S.ttm_series(S.quarters(cf, "revenue"))) if (S._d(b.as_of) - S._d(e)).days >= 350), None) if b else None
+    cfgb = load()["base_rates"]
+    react = (base_rates.lookup(conn, cutoff, "reacceleration", f"{base_rates.bucket(prev, cfgb['growth_buckets'])} → "
+                               f"{base_rates.bucket(growth_now, cfgb['growth_buckets'])}") if prev is not None and growth_now is not None else None)
+    _result(conn, aid, "base_rates", {"limits": lim, "reacceleration": react, "growth_now": growth_now, "margin_now": margin_now})
+    ev = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids, heads)
+    ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "evidence": ev,
+           "base_text": _base_text(b, pol, reported) if b else "Sin datos de mercado o de flujo de caja suficientes.",
+           "reverse_text": _reverse_text(b, pol) if b else "no calculable",
+           "base_rates_text": _base_rates_text(lim, react, growth_now or 0.0, margin_now or 0.0),
+           "above_price": (lambda g, m: V.value_per_share(b, g, m, pol) > b.price) if b else None,
+           "base_rate_check": (lambda k, g, m: base_rates.check_scenario(lim, g, m - b.margin)) if b else None}
     available = {k: len(v) for k, v in S.series(cf).items()}
     flagged = [s.name for s in sigs if s.color in ("red", "amber")]
     the = argue.thesis(conn, ctx, flagged, available)
@@ -217,20 +307,32 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     anti = argue.antithesis(conn, ctx, the, available)
     if anti is None:
         return stage("antithesis")
-    if news.tone(conn, aid, comp.name, comp.ticker, cutoff, online) == "waiting":
-        return stage("news")
-    if base and the.get("scenarios"):
-        _numbers(conn, aid, the, anti, base, pol)
-    _invalidation(conn, aid, comp.cik, the, anti, cf, cutoff)
+
+    if b and the.get("scenarios"):
+        sc = N.scenarios(the, anti, b, pol)
+        res = N.compute(sc, b, pol)
+        N.store(conn, aid, sc, res, pol)
+        res["bear_balance"] = N.bear_balance(comp.cik, cf, cutoff, res, pol.explicit_years)
+        res["guidance_contrast"] = N.guidance_contrast(res, checks, b, None)
+        res["base_rate_percentiles"] = {k: base_rates.check_scenario(dict(lim, **{}), sc[k]["revenue_growth"], sc[k]["fcf_margin"] - b.margin)
+                                        for k in ("bear", "base", "bull")}
+        res["base"] = {"revenue": b.revenue, "margin": b.margin, "reported_margin": reported, "as_of": b.as_of,
+                       "net_margin_gap": b.net_margin_gap, "share_change": b.share_change, "shares": b.shares, "price": b.price}
+        for k in ("bear", "base", "bull", "price"):
+            if k in res["scenarios"]:
+                res["scenarios"][k].pop("rows", None)
+        _result(conn, aid, "numbers", res)
+    _rules(conn, aid, comp.cik, the, anti, cf, cutoff)
+    conn.commit()
+    stage("done")
     report.write(conn, aid, fast)
-    return stage("done")
+    return "done"
 
 
 def _commit() -> Optional[str]:
     import subprocess
     try:
-        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
-                              cwd=Path(__file__).resolve().parents[2]).stdout.strip() or None
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip() or None
     except OSError:
         return None
 

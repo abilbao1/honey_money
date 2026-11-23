@@ -16,8 +16,9 @@ from src.deep import llm, validate
 from src.deep.config import load, prompt
 
 
-def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, doc_ids: List[str]) -> Tuple[str, str, validate.Pack]:
-    """(facts text, signals text, pack) of one analysis."""
+def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, doc_ids: List[str],
+             headlines: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """{facts, data, signals, news: texts for the prompt; pack: what the validator accepts} of one analysis."""
     version = load()["reading"]["questionnaire_version"]
     marks = ",".join("?" * len(doc_ids)) or "''"
     rows = conn.execute(
@@ -25,35 +26,54 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
         f"JOIN document d ON d.id=f.document_id WHERE f.verified=1 AND f.questionnaire_version=? "
         f"AND d.filed_at<=? AND d.id IN ({marks}) ORDER BY d.filed_at DESC, f.id",
         (version, cutoff, *doc_ids)).fetchall()
+    data = conn.execute(
+        f"SELECT x.id, x.kind, x.fields, x.quote, d.form, d.section, d.filed_at, d.text_path FROM datum x "
+        f"JOIN document d ON d.id=x.document_id WHERE x.verified=1 AND x.questionnaire_version=? "
+        f"AND d.filed_at<=? AND d.id IN ({marks}) ORDER BY x.kind, d.filed_at DESC, x.id",
+        (version, cutoff, *doc_ids)).fetchall()
     facts = {f"F{r['id']}": (r["statement"], r["quote"]) for r in rows}
+    facts.update({f"D{r['id']}": (r["fields"], r["quote"]) for r in data})
     texts: Dict[str, str] = {}
-    sources = {f"F{r['id']}": texts.setdefault(r["text_path"], Path(r["text_path"]).read_text(encoding="utf-8")) for r in rows}
+    sources = {k: texts.setdefault(r["text_path"], Path(r["text_path"]).read_text(encoding="utf-8"))
+               for k, r in [(f"F{r['id']}", r) for r in rows] + [(f"D{r['id']}", r) for r in data]}
     lines = [f"F{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['topic']} · {r['type']}] "
              f"{r['statement']} | «{r['quote']}»" for r in rows]
+    dlines = [f"D{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['kind']}] {r['fields']} | «{r['quote']}»" for r in data]
     sig_rows = conn.execute("SELECT * FROM signal WHERE analysis_id=? ORDER BY name", (analysis_id,)).fetchall()
     signals = {f"S:{s['name']}": s["value"] for s in sig_rows}
     slines = [f"S:{s['name']} = {fmt(s['name'], s['value'])}" + (f" [{s['color'].upper()}]" if s["color"] else "")
               + f" — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") for s in sig_rows]
     details = {f"S:{s['name']}": s["detail"] or "" for s in sig_rows}
-    return "\n".join(lines), "\n".join(slines), validate.Pack(facts, signals, sources, details)
+    news = headlines or []
+    nlines = [f"{h['id']} [{h['date']} · {h['source']}] {h['headline']}" for h in news]
+    return {"facts": "
+".join(lines), "data": "
+".join(dlines) or "(ninguno)", "signals": "
+".join(slines),
+            "news": "
+".join(nlines) or "(sin titulares)",
+            "pack": validate.Pack(facts, signals, sources, details, {h["id"] for h in news})}
 
 
-DAYS = ("dso_days", "dio_days")
-MONEY = ("price", "market_cap", "enterprise_value", "net_debt", "revenue_ttm", "fcf_after_sbc_ttm", "insider_net_open_market")
-PLAIN = ("underinvestment_count", "leadership_auditor_events", "capex_to_da", "activist_13d")
+def unit(name: str) -> str:
+    v = load()["variables"]
+    return (v.get(name) or v.get(name.split(":")[0] + ":*") or {}).get("unit", "pct")
 
 
 def fmt(name: str, v: Optional[float]) -> str:
     if v is None:
         return "sin dato"
-    if name in DAYS:
+    u = unit(name)
+    if u == "days":
         return f"{v:.0f} días"
-    if name == "price":
+    if u == "price":
         return f"{v:.2f} $"
-    if name in MONEY:
+    if u == "usd":
         return f"{v / 1e6:,.0f} M$"
-    if name in PLAIN:
+    if u in ("count", "ratio"):
         return f"{v:.2f}"
+    if u == "percentile":
+        return f"percentil {v * 100:.0f}"
     return f"{v * 100:.1f}%"
 
 
@@ -89,13 +109,19 @@ def _groups() -> str:
 def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Optional[Dict[str, Any]]:
     """Asked through the LLM cache: an unchanged prompt is answered from the database (0 tokens) and
     checked again with today's validator."""
-    inv = load()["invalidation"]
+    cfg = load()
+    inv, th, br = cfg["invalidation"], cfg["thesis"], cfg["base_rates"]
+    ev = ctx["evidence"]
     user = prompt("thesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], base=ctx["base_text"], reverse=ctx["reverse_text"],
-        signals=ctx["signals_text"], facts=ctx["facts_text"], metrics=", ".join(inv["metrics"]),
-        min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
+        signals=ev["signals"], facts=ev["facts"], data=ev["data"], news=ev["news"], base_rates=ctx["base_rates_text"],
+        first_year=br["first_year"], justify_pct=f"{br['justify_percentile']:.0%}", reject_pct=f"{br['reject_percentile']:.0%}",
+        moat_types=" | ".join(th["moat_types"]), moat_strengths="|".join(th["moat_strengths"]),
+        signposts_min=th["signposts_per_scenario"][0], signposts_max=th["signposts_per_scenario"][1],
+        metrics=", ".join(inv["metrics"]), min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
     key, answer, errors = _ask_valid(conn, f"thesis:{ctx['analysis_id']}", user,
-                                     lambda a: validate.check_thesis(a, ctx["pack"], flagged, available, ctx["above_price"]))
+                                     lambda a: validate.check_thesis(a, ev["pack"], flagged, available, ctx["above_price"],
+                                                                     ctx["base_rate_check"]))
     if answer is None:
         return None
     _store(conn, ctx["analysis_id"], "thesis", key, answer, errors)
@@ -106,11 +132,13 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
     inv = load()["invalidation"]
     user = prompt("antithesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
-        base=ctx["base_text"], reverse=ctx["reverse_text"], signals=ctx["signals_text"], facts=ctx["facts_text"],
+        base=ctx["base_text"], reverse=ctx["reverse_text"], signals=ctx["evidence"]["signals"],
+        facts=ctx["evidence"]["facts"] + "
+" + ctx["evidence"]["data"],
         thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]),
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
     key, answer, errors = _ask_valid(conn, f"antithesis:{ctx['analysis_id']}", user,
-                                     lambda a: validate.check_antithesis(a, the, ctx["pack"], available))
+                                     lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available))
     if answer is None:
         return None
     _store(conn, ctx["analysis_id"], "antithesis", key, answer, errors)

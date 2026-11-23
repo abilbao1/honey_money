@@ -1,20 +1,21 @@
-"""Invalidation criteria: measurable rules that Python recomputes on new data.
+"""Measurable rules that Python recomputes on new data: invalidation criteria and scenario signposts.
 
-A rule is «metric · operator · threshold · consecutive periods», for example
-revenue_yoy < 0.03 for 2 quarters. The metric is one of the quarterly series of signals.series().
-It is TRIGGERED when the last `periods` values all meet the condition.
+A rule is «metric · operator · threshold · consecutive periods», for example revenue_yoy < 0.03 for
+2 quarters. The metric is one of the quarterly series of signals.series(). It is TRIGGERED when the
+last `periods` values all meet the condition. An invalidation rule that triggers says the thesis may
+be wrong; a signpost of the bear, base or bull scenario that triggers says the company is moving
+towards that scenario. Every check is stored (`rule_check`), so the history is never lost.
 """
 import json
-import logging
 import operator
 import sqlite3
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.deep import signals
 
-logger = logging.getLogger(__name__)
 OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+SCENARIOS = ("bear", "base", "bull")
 
 
 def evaluate(rule: Dict[str, Any], points: List[Tuple[str, float]]) -> Tuple[str, List[Tuple[str, float]]]:
@@ -25,21 +26,43 @@ def evaluate(rule: Dict[str, Any], points: List[Tuple[str, float]]) -> Tuple[str
     return ("TRIGGERED" if hit else "OK"), last
 
 
+def record(conn: sqlite3.Connection, rule_id: int, cutoff: str, status: str, last) -> None:
+    conn.execute("INSERT OR REPLACE INTO rule_check (rule_id, checked_at, cutoff, status, last_values) VALUES (?,?,?,?,?)",
+                 (rule_id, datetime.now(timezone.utc).isoformat(timespec="microseconds"), cutoff, status, json.dumps(last)))
+
+
+def heading(statuses: Dict[str, List[str]]) -> Optional[str]:
+    """{scenario: [status of each signpost]} → the scenario with the largest share of triggered
+    signposts; None if no signpost triggers or two scenarios tie."""
+    share = {k: sum(s == "TRIGGERED" for s in v) / len(v) for k, v in statuses.items() if v}
+    best = max(share.values(), default=0)
+    top = [k for k, v in share.items() if v == best]
+    return top[0] if best > 0 and len(top) == 1 else None
+
+
+def current_analyses(conn: sqlite3.Connection) -> List[sqlite3.Row]:
+    """The current analysis of each company: its latest finished one."""
+    return conn.execute("SELECT a.*, c.ticker FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.id IN "
+                        "(SELECT MAX(id) FROM analysis WHERE stage='done' GROUP BY cik) ORDER BY c.ticker").fetchall()
+
+
 def check(conn: sqlite3.Connection, cutoff: str) -> List[Dict[str, Any]]:
-    """Recomputes every stored rule with the facts filed up to `cutoff`."""
+    """Recomputes the rules of every current analysis with the facts filed up to `cutoff`."""
     from src.financials import store
 
     out = []
-    rules = conn.execute("SELECT i.*, c.ticker FROM invalidation i JOIN company c ON c.cik=i.cik ORDER BY c.ticker, i.id").fetchall()
-    by_cik: Dict[str, Dict[str, list]] = {}
-    for r in rules:
-        if r["cik"] not in by_cik:
-            cf = store.load(r["cik"], cutoff)
-            by_cik[r["cik"]] = signals.series(cf) if cf else {}
-        status, last = evaluate(dict(r), by_cik[r["cik"]].get(r["metric"], []))
-        conn.execute("UPDATE invalidation SET status=?, last_checked=?, last_values=? WHERE id=?",
-                     (status, datetime.now(timezone.utc).isoformat(timespec="seconds"), json.dumps(last), r["id"]))
-        out.append({"ticker": r["ticker"], "rule": f"{r['metric']} {r['operator']} {r['threshold']} ({r['periods']} periodos)",
-                    "status": status, "last": last, "description": r["description"]})
+    for a in current_analyses(conn):
+        cf = store.load(a["cik"], cutoff)
+        ser = signals.series(cf) if cf else {}
+        rows, by_scenario = [], {k: [] for k in SCENARIOS}
+        for r in conn.execute("SELECT * FROM rule WHERE analysis_id=? ORDER BY id", (a["id"],)):
+            status, last = evaluate(dict(r), ser.get(r["metric"], []))
+            record(conn, r["id"], cutoff, status, last)
+            if r["kind"] in by_scenario:
+                by_scenario[r["kind"]].append(status)
+            rows.append({"kind": r["kind"], "rule": f"{r['metric']} {r['operator']} {r['threshold']:g} ({r['periods']} periodos)",
+                         "status": status, "last": last, "description": r["description"]})
+        out.append({"ticker": a["ticker"], "analysis_id": a["id"], "rules": rows, "heading": heading(by_scenario),
+                    "signposts": {k: f"{sum(s == 'TRIGGERED' for s in v)}/{len(v)}" for k, v in by_scenario.items() if v}})
     conn.commit()
     return out

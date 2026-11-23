@@ -1,29 +1,87 @@
 {
-  "version": "1.1.0",
-  "description": "DEEP: documents to read, signals of lost strength and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy and the invalidation catalog. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
+  "version": "2.0.0",
+  "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md). Keys named 'proposal' list values proposed by the session and pending the user's decision.",
   "documents": {
-    "10-K": {"sections": ["1", "1A", "7"]},
-    "10-Q": {"sections": ["MDA"]},
+    "10-K": {
+      "sections": [
+        "1",
+        "1A",
+        "3",
+        "7"
+      ]
+    },
+    "10-Q": {
+      "sections": [
+        "MDA"
+      ]
+    },
     "8-K": {
       "lookback_days": 365,
       "earnings_releases": 2,
-      "event_items": ["5.02", "4.01", "1.01", "1.02", "2.01", "2.05", "2.06"]
+      "event_items": [
+        "5.02",
+        "4.01",
+        "1.01",
+        "1.02",
+        "2.01",
+        "2.05",
+        "2.06"
+      ]
     },
     "min_paragraph_chars": 80,
     "minor_edit_ratio": 0.9
   },
   "reading": {
-    "chunk_tokens": {"api": 5000, "skill": 12000},
+    "chunk_tokens": {
+      "api": 5000,
+      "skill": 12000
+    },
     "chars_per_token": 4,
-    "questionnaire_version": "1",
-    "questionnaire": {"10-K": "read_10k.md", "10-Q": "read_10q.md", "8-K:2.02": "read_8k_earnings.md", "8-K": "read_8k_event.md"},
-    "fact_types": ["hecho", "declaracion", "inferencia"],
-    "topics": ["negocio", "competencia", "clientes", "riesgo", "resultados", "guia", "inversion", "evento", "capital", "otro"]
+    "questionnaire_version": "2",
+    "questionnaire": {
+      "10-K": "read_10k.md",
+      "10-Q": "read_10q.md",
+      "8-K:2.02": "read_8k_earnings.md",
+      "8-K": "read_8k_event.md"
+    },
+    "fact_types": [
+      "hecho",
+      "declaracion",
+      "inferencia"
+    ],
+    "topics": [
+      "negocio",
+      "competencia",
+      "clientes",
+      "riesgo",
+      "resultados",
+      "guia",
+      "inversion",
+      "evento",
+      "capital",
+      "otro"
+    ],
+    "data_kinds": {
+      "guidance": "guía de ingresos o de BPA oficial (GAAP) de un periodo",
+      "adjusted_eps": "BPA ajustado y oficial (GAAP) de un periodo",
+      "one_off": "partida extraordinaria con importe o puntos de margen",
+      "acquired_revenue": "ingresos que aportan las empresas compradas",
+      "price_volume": "parte del crecimiento que se debe al precio y al volumen",
+      "date": "fecha futura que puede mover el precio",
+      "litigation": "litigio, contingencia o regulación material",
+      "supplier": "proveedor clave o dependencia de suministro",
+      "buyback": "recompras del periodo: acciones e importe"
+    }
   },
   "llm": {
     "backend_env": "DEEP_LLM_BACKEND",
     "default_backend": "skill",
-    "profiles": {"reading": "fast", "thesis": "deep", "antithesis": "deep"},
+    "profiles": {
+      "reading": "fast",
+      "thesis": "deep",
+      "antithesis": "deep",
+      "news": "fast"
+    },
     "max_validation_retries": 1
   },
   "signals": {
@@ -31,42 +89,621 @@
     "quarters_before": 4,
     "margin_history_quarters": 12,
     "industry_min_companies": 8,
-    "text_sections": ["1A", "7"],
-    "capex_test_skip_business_models": ["ASSET_LIGHT"],
+    "text_sections": [
+      "1A",
+      "7"
+    ],
+    "capex_test_skip_business_models": [
+      "ASSET_LIGHT"
+    ],
     "insider_lookback_days": 365,
-    "segments": {"axes": ["StatementBusinessSegmentsAxis", "ProductOrServiceAxis", "ContractWithCustomerSalesChannelAxis", "StatementGeographicalAxis"], "max_members": 6}
+    "segments": {
+      "axes": [
+        "StatementBusinessSegmentsAxis",
+        "ProductOrServiceAxis",
+        "ContractWithCustomerSalesChannelAxis",
+        "StatementGeographicalAxis"
+      ],
+      "max_members": 6
+    },
+    "succession": {
+      "points": {
+        "ordenada": 1,
+        "mixta": 2,
+        "brusca": 3,
+        "auditor": 3,
+        "ceo_and_cfo": 1
+      },
+      "group_days": 365,
+      "role_window_chars": 150,
+      "orderly_pattern": "\\bretire|remain as|continue to serve|until (his|her|their|a) successor|executive chair|senior advisor|transition period|succession plan",
+      "abrupt_pattern": "effective immediately|\\binterim\\b|terminat|for cause|disagreement|placed on (administrative )?leave|investigation"
+    },
+    "text_percentile": {
+      "days": 365,
+      "min_filings": 200
+    },
+    "industry_levels": [
+      "sic4",
+      "ff48",
+      "ff12"
+    ]
   },
   "checklist": {
     "high_risk_reds": 3,
     "tests": {
-      "revenue_deceleration": {"signal": "revenue_yoy_acceleration", "red_below": -0.03, "amber_below": 0.0},
-      "forward_book_below_sales": {"signal": "forward_book_vs_revenue", "red_below": -0.03, "amber_below": 0.0},
-      "gross_margin_falling": {"signal": "gross_margin_vs_3y", "red_below": -0.01, "amber_below": 0.0},
-      "growth_below_industry": {"signal": "revenue_growth_vs_industry", "red_below": -0.05, "amber_below": 0.0},
-      "working_capital_bloat": {"signal": "working_capital_vs_sales", "red_above": 0.10, "amber_above": 0.05},
-      "underinvestment": {"signal": "underinvestment_count", "red_above": 1.5, "amber_above": 0.5},
-      "risk_text_changed": {"signal": "risk_factors_changed_share", "red_above": 0.40, "amber_above": 0.25},
-      "leadership_or_auditor_change": {"signal": "leadership_auditor_events", "red_above": 1.5, "amber_above": 0.5}
+      "revenue_deceleration": {
+        "signal": "revenue_yoy_acceleration",
+        "red_below": -0.03,
+        "amber_below": 0.0
+      },
+      "forward_book_below_sales": {
+        "signal": "forward_book_vs_revenue",
+        "red_below": -0.03,
+        "amber_below": 0.0
+      },
+      "gross_margin_falling": {
+        "signal": "gross_margin_vs_3y",
+        "red_below": -0.01,
+        "amber_below": 0.0
+      },
+      "growth_below_industry": {
+        "signal": "revenue_growth_vs_industry",
+        "red_below": -0.05,
+        "amber_below": 0.0
+      },
+      "working_capital_bloat": {
+        "signal": "working_capital_vs_sales",
+        "red_above": 0.1,
+        "amber_above": 0.05
+      },
+      "underinvestment": {
+        "signal": "underinvestment_count",
+        "red_above": 1.5,
+        "amber_above": 0.5
+      },
+      "risk_text_changed": {
+        "signal": "risk_factors_change_percentile",
+        "red_above": 0.9,
+        "amber_above": 0.75
+      },
+      "leadership_or_auditor_change": {
+        "signal": "leadership_auditor_events",
+        "red_above": 2.5,
+        "amber_above": 0.5
+      },
+      "guidance_missed": {
+        "signal": "guidance_misses",
+        "red_above": 1.5,
+        "amber_above": 0.5,
+        "proposal": true
+      },
+      "capital_misallocation": {
+        "signal": "capital_allocation_flags",
+        "red_above": 1.5,
+        "amber_above": 0.5,
+        "proposal": true
+      }
     }
   },
-  "news": {"key_env": "FINNHUB_API_KEY", "lookback_days": 365, "max_headlines": 80, "summary_chars": 200},
+  "news": {
+    "key_env": "FINNHUB_API_KEY",
+    "lookback_days": 365,
+    "max_headlines": 80,
+    "summary_chars": 200
+  },
   "valuation": {
-    "discount_rate": {"MID_LARGE_COMPOUNDER": 0.09, "SMALL_CAP_ASYMMETRY": 0.11},
+    "discount_rate": {
+      "MID_LARGE_COMPOUNDER": 0.09,
+      "SMALL_CAP_ASYMMETRY": 0.11
+    },
     "terminal_growth": 0.025,
     "explicit_years": 5,
     "fade_years": 5,
     "range_discount_rate_step": 0.01,
-    "scenario_probabilities": {"bear": 0.25, "base": 0.5, "bull": 0.25},
-    "assumption_bounds": {"revenue_growth": [-0.3, 0.5], "fcf_margin": [-0.2, 0.6]},
-    "reverse_dcf_growth_bounds": [-0.5, 0.8]
+    "scenario_probabilities": {
+      "bear": 0.25,
+      "base": 0.5,
+      "bull": 0.25
+    },
+    "assumption_bounds": {
+      "revenue_growth": [
+        -0.3,
+        0.5
+      ],
+      "fcf_margin": [
+        -0.2,
+        0.6
+      ]
+    },
+    "reverse_dcf_growth_bounds": [
+      -0.5,
+      0.8
+    ],
+    "share_change_bounds": [
+      -0.03,
+      0.03
+    ],
+    "net_margin_gap_years": 3,
+    "sensitivity_steps": {
+      "revenue_growth": 0.02,
+      "fcf_margin": 0.02,
+      "discount_rate": 0.01,
+      "terminal_growth": 0.01
+    },
+    "coherence": {
+      "years": 3,
+      "max_sales_to_capital_ratio": 2.0
+    },
+    "tax_rate_bounds": [
+      0.0,
+      0.35
+    ],
+    "proposal": [
+      "share_change_bounds",
+      "sensitivity_steps",
+      "coherence.max_sales_to_capital_ratio"
+    ]
   },
   "invalidation": {
-    "metrics": ["revenue_yoy", "gross_profit_yoy", "gross_margin", "operating_margin", "fcf_after_sbc_margin_ttm", "forward_book_yoy", "dso_days", "dio_days"],
-    "operators": ["<", "<=", ">", ">="],
+    "metrics": [
+      "revenue_yoy",
+      "gross_profit_yoy",
+      "gross_margin",
+      "operating_margin",
+      "fcf_after_sbc_margin_ttm",
+      "forward_book_yoy",
+      "dso_days",
+      "dio_days"
+    ],
+    "operators": [
+      "<",
+      "<=",
+      ">",
+      ">="
+    ],
     "max_periods": 4,
     "min_rules": 2,
     "thesis_max_rules": 4,
     "max_rules": 5,
-    "groups": {"márgenes": {"metrics": ["gross_margin", "operating_margin", "fcf_after_sbc_margin_ttm"], "max": 1}}
+    "groups": {
+      "márgenes": {
+        "metrics": [
+          "gross_margin",
+          "operating_margin",
+          "fcf_after_sbc_margin_ttm"
+        ],
+        "max": 1
+      }
+    }
+  },
+  "questions": {
+    "1": "¿Qué negocio es y qué lo mueve?",
+    "2": "¿Es buena?",
+    "3": "¿Está barata?",
+    "4": "¿Por qué está barata y por qué se equivocaría el mercado?",
+    "5": "¿Seguirá siendo buena?",
+    "6": "¿Quién decide y con qué incentivos?",
+    "7": "¿Cuánto puedo perder y qué puede hundirla?",
+    "8": "¿Cuánto puedo ganar, en cuánto tiempo y de qué depende?",
+    "9": "¿Cómo sabré que me equivoco?",
+    "10": "¿Es mejor que las alternativas?"
+  },
+  "variables": {
+    "revenue_ttm": {
+      "questions": [
+        1
+      ],
+      "role": "contexto, evidencia de la tesis",
+      "unit": "usd"
+    },
+    "segment:*": {
+      "questions": [
+        1
+      ],
+      "role": "contexto: crecimiento por segmento, producto, canal y geografía",
+      "unit": "pct"
+    },
+    "organic_revenue_growth": {
+      "questions": [
+        1,
+        5
+      ],
+      "role": "crecimiento propio: el total menos lo que aportan las compradas según la lectura",
+      "unit": "pct"
+    },
+    "acquisitions_to_fcf": {
+      "questions": [
+        1,
+        6
+      ],
+      "role": "crecimiento comprado y asignación de capital",
+      "unit": "ratio"
+    },
+    "customer_max_revenue_share": {
+      "questions": [
+        1,
+        7
+      ],
+      "role": "concentración de clientes (XBRL)",
+      "unit": "pct"
+    },
+    "customer_max_receivables_share": {
+      "questions": [
+        1,
+        7
+      ],
+      "role": "concentración de cobros (XBRL)",
+      "unit": "pct"
+    },
+    "revenue_yoy": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "invalidación",
+      "unit": "pct"
+    },
+    "revenue_ttm_yoy": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "tendencia, invalidación",
+      "unit": "pct"
+    },
+    "revenue_yoy_acceleration": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "lista de la trampa",
+      "unit": "pct"
+    },
+    "gross_profit_yoy": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "tendencia, invalidación",
+      "unit": "pct"
+    },
+    "gross_margin_vs_3y": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "lista de la trampa (márgenes)",
+      "unit": "pct"
+    },
+    "operating_margin_vs_3y": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "tendencia (márgenes)",
+      "unit": "pct"
+    },
+    "forward_book_yoy": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "cartera contratada, invalidación",
+      "unit": "pct"
+    },
+    "forward_book_vs_revenue": {
+      "questions": [
+        5,
+        9
+      ],
+      "role": "lista de la trampa",
+      "unit": "pct"
+    },
+    "revenue_growth_vs_industry": {
+      "questions": [
+        5
+      ],
+      "role": "lista de la trampa, con la industria más fina",
+      "unit": "pct"
+    },
+    "dso_days": {
+      "questions": [
+        5,
+        7,
+        9
+      ],
+      "role": "calidad del crecimiento, invalidación",
+      "unit": "days"
+    },
+    "dio_days": {
+      "questions": [
+        5,
+        7,
+        9
+      ],
+      "role": "calidad del crecimiento, invalidación",
+      "unit": "days"
+    },
+    "working_capital_vs_sales": {
+      "questions": [
+        5,
+        7,
+        9
+      ],
+      "role": "lista de la trampa",
+      "unit": "pct"
+    },
+    "capex_to_da": {
+      "questions": [
+        5,
+        8
+      ],
+      "role": "inversión, coherencia del DCF",
+      "unit": "ratio"
+    },
+    "rnd_to_sales_change": {
+      "questions": [
+        5,
+        8
+      ],
+      "role": "inversión, coherencia del DCF",
+      "unit": "pct"
+    },
+    "underinvestment_count": {
+      "questions": [
+        5,
+        8
+      ],
+      "role": "lista de la trampa",
+      "unit": "count"
+    },
+    "risk_factors_changed_share": {
+      "questions": [
+        4,
+        5
+      ],
+      "role": "qué teme la empresa",
+      "unit": "pct"
+    },
+    "risk_factors_change_percentile": {
+      "questions": [
+        4,
+        5
+      ],
+      "role": "lista de la trampa (por percentil)",
+      "unit": "percentile"
+    },
+    "mdna_changed_share": {
+      "questions": [
+        5
+      ],
+      "role": "solo informativa; se borra si nadie la usa",
+      "unit": "pct"
+    },
+    "industry_book_to_revenue_change": {
+      "questions": [
+        5
+      ],
+      "role": "en duda: se queda si aporta con la industria más fina",
+      "unit": "ratio"
+    },
+    "industry_inventory_to_revenue_change": {
+      "questions": [
+        5
+      ],
+      "role": "en duda: se queda si aporta con la industria más fina",
+      "unit": "ratio"
+    },
+    "leadership_auditor_events": {
+      "questions": [
+        6
+      ],
+      "role": "lista de la trampa (por puntos)",
+      "unit": "count"
+    },
+    "insider_net_open_market": {
+      "questions": [
+        6
+      ],
+      "role": "contexto, evidencia de la tesis",
+      "unit": "usd"
+    },
+    "activist_13d": {
+      "questions": [
+        6
+      ],
+      "role": "contexto, evidencia de la tesis",
+      "unit": "count"
+    },
+    "goodwill_impairment_share": {
+      "questions": [
+        6
+      ],
+      "role": "asignación de capital",
+      "unit": "pct"
+    },
+    "share_count_change": {
+      "questions": [
+        6,
+        8
+      ],
+      "role": "asignación de capital; ritmo de las acciones del BPA",
+      "unit": "pct"
+    },
+    "buyback_net_reduction": {
+      "questions": [
+        6
+      ],
+      "role": "recompras brutas frente a la reducción real (el resto compensa la remuneración en acciones)",
+      "unit": "pct"
+    },
+    "buyback_price_to_price": {
+      "questions": [
+        6
+      ],
+      "role": "precio medio de recompra frente al de hoy",
+      "unit": "ratio"
+    },
+    "capital_allocation_flags": {
+      "questions": [
+        5,
+        6
+      ],
+      "role": "lista de la trampa",
+      "unit": "count"
+    },
+    "guidance_misses": {
+      "questions": [
+        5,
+        6
+      ],
+      "role": "lista de la trampa: no cumple su guía",
+      "unit": "count"
+    },
+    "guidance_checked": {
+      "questions": [
+        6
+      ],
+      "role": "cuántos periodos con guía se han podido comparar",
+      "unit": "count"
+    },
+    "adjusted_to_gaap_eps": {
+      "questions": [
+        7
+      ],
+      "role": "beneficio ajustado frente al oficial",
+      "unit": "ratio"
+    },
+    "net_debt": {
+      "questions": [
+        3,
+        7
+      ],
+      "role": "valoración, balance en el bajista",
+      "unit": "usd"
+    },
+    "price": {
+      "questions": [
+        3,
+        4,
+        8
+      ],
+      "role": "valoración",
+      "unit": "price"
+    },
+    "market_cap": {
+      "questions": [
+        3,
+        4,
+        8
+      ],
+      "role": "valoración",
+      "unit": "usd"
+    },
+    "enterprise_value": {
+      "questions": [
+        3,
+        4,
+        8
+      ],
+      "role": "valoración",
+      "unit": "usd"
+    },
+    "reverse_dcf_growth": {
+      "questions": [
+        3,
+        4,
+        8
+      ],
+      "role": "lo que descuenta el precio",
+      "unit": "pct"
+    },
+    "fcf_after_sbc_margin_ttm": {
+      "questions": [
+        8,
+        9
+      ],
+      "role": "base de la valoración, invalidación",
+      "unit": "pct"
+    },
+    "fcf_after_sbc_margin_adjusted": {
+      "questions": [
+        8
+      ],
+      "role": "margen de partida sin extraordinarios citados",
+      "unit": "pct"
+    }
+  },
+  "capital": {
+    "years": 3,
+    "impairment_flag_share": 0.1,
+    "expensive_buyback_ratio": 1.25,
+    "proposal": [
+      "impairment_flag_share",
+      "expensive_buyback_ratio"
+    ]
+  },
+  "guidance": {
+    "years": 2,
+    "max_releases": 9,
+    "basis": "la última guía publicada antes del cierre del periodo",
+    "proposal": true
+  },
+  "base_rates": {
+    "min_revenue_usd": 50000000.0,
+    "horizon_years": 5,
+    "first_year": 2009,
+    "growth_buckets": [
+      -1.0,
+      0.0,
+      0.05,
+      0.1,
+      0.15,
+      0.25,
+      10.0
+    ],
+    "margin_buckets": [
+      -10.0,
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      10.0
+    ],
+    "min_observations": 30,
+    "justify_percentile": 0.9,
+    "reject_percentile": 0.97,
+    "proposal": [
+      "justify_percentile",
+      "reject_percentile"
+    ]
+  },
+  "thesis": {
+    "moat_types": [
+      "efectos de red",
+      "costes de cambio",
+      "intangibles (marca, patentes, licencias)",
+      "ventaja de costes",
+      "escala eficiente",
+      "ninguna"
+    ],
+    "moat_strengths": [
+      "fuerte",
+      "media",
+      "débil"
+    ],
+    "signposts_per_scenario": [
+      2,
+      3
+    ],
+    "proposal": [
+      "moat_types"
+    ]
+  },
+  "question_colors": {
+    "proposal": true,
+    "implied_return_green_above_rate_plus": 0.02,
+    "implied_return_amber_above_rate_plus": 0.0
   }
 }

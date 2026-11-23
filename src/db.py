@@ -2,8 +2,16 @@
 
 Holds what DEEP produces and what later phases follow: companies by CIK, FAST runs with their
 provenance, the DEEP selection, documents (index only; texts stay in data/cache), LLM readings and
-their facts, signals, theses, scenarios with their assumptions and invalidation criteria.
-Everything that depends on a date stores that date.
+their facts, signals, theses, scenarios with their assumptions and year-by-year projection, the
+measurable rules (invalidation and scenario signposts) with the history of every check, guidance and
+base rates. Everything that depends on a date stores that date. A finished analysis is never rewritten:
+a change of documents, configuration or cutoff creates a new one (`analysis.inputs_key`); the latest
+finished one is the current one.
+
+Schema changes are MIGRATIONS: an ordered list of SQL scripts. `PRAGMA user_version` counts those
+applied and `connect` applies the rest, each in one transaction. An applied migration is never edited;
+a change is a new one at the end. No migration deletes `llm_call` or `reading`, the only data that
+costs tokens to rebuild.
 """
 import json
 import sqlite3
@@ -13,6 +21,7 @@ from typing import Any, Dict, Iterable, Optional
 from src.screening.config.settings import settings
 
 SCHEMA = """
+-- 1: the first DEEP schema (databases created before migrations already have it)
 CREATE TABLE IF NOT EXISTS company (
     cik TEXT PRIMARY KEY, ticker TEXT, name TEXT, sic TEXT, industry TEXT
 );
@@ -81,8 +90,71 @@ CREATE TABLE IF NOT EXISTS invalidation (
 """
 
 
+SCHEMA_2 = """
+-- 2: one analysis per set of inputs (a finished one is never rewritten); measurable rules of any kind
+--    with the history of every check; guidance read from earnings releases; the year-by-year
+--    projection of every scenario; base rates of the universe; implied annual return per scenario.
+CREATE TABLE analysis_new (
+    id INTEGER PRIMARY KEY, cik TEXT, fast_run_id INTEGER, cutoff TEXT, stage TEXT,
+    deep_config_version TEXT, inputs_key TEXT, code_commit TEXT, price REAL, created_at TEXT, updated_at TEXT,
+    UNIQUE (cik, fast_run_id, inputs_key)
+);
+INSERT INTO analysis_new (id, cik, fast_run_id, cutoff, stage, deep_config_version, code_commit, price, created_at, updated_at)
+    SELECT id, cik, fast_run_id, cutoff, stage, deep_config_version, code_commit, price, created_at, updated_at FROM analysis;
+DROP TABLE analysis;
+ALTER TABLE analysis_new RENAME TO analysis;
+CREATE TABLE rule (
+    id INTEGER PRIMARY KEY, analysis_id INTEGER, cik TEXT,
+    kind TEXT,                          -- invalidation | bear | base | bull (signpost of a scenario)
+    metric TEXT, operator TEXT, threshold REAL, periods INTEGER, description TEXT, created_at TEXT
+);
+CREATE TABLE rule_check (
+    rule_id INTEGER, checked_at TEXT, cutoff TEXT, status TEXT, last_values TEXT,
+    PRIMARY KEY (rule_id, checked_at)
+);
+INSERT INTO rule (id, analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at)
+    SELECT id, analysis_id, cik, 'invalidation', metric, operator, threshold, periods, description, created_at FROM invalidation;
+INSERT INTO rule_check (rule_id, checked_at, cutoff, status, last_values)
+    SELECT id, COALESCE(last_checked, created_at), created_at, status, last_values FROM invalidation WHERE status IS NOT NULL;
+DROP TABLE invalidation;
+CREATE TABLE datum (                -- structured data of a reading (guidance, adjusted EPS, one-offs, dates...)
+    id INTEGER PRIMARY KEY, document_id TEXT, questionnaire_version TEXT, chunk INTEGER,
+    kind TEXT, fields TEXT, quote TEXT, verified INTEGER
+);
+CREATE TABLE projection (
+    analysis_id INTEGER, scenario TEXT, year INTEGER, period_end TEXT, growth REAL, revenue REAL,
+    fcf_margin REAL, cash_flow REAL, net_margin REAL, net_income REAL, shares REAL, eps REAL,
+    PRIMARY KEY (analysis_id, scenario, year)
+);
+CREATE TABLE base_rate (
+    cutoff TEXT, name TEXT, bucket TEXT, n INTEGER, content TEXT,    -- content: JSON with the distribution
+    PRIMARY KEY (cutoff, name, bucket)
+);
+ALTER TABLE scenario ADD COLUMN implied_return REAL;
+"""
+
+SCHEMA_3 = """
+-- 3: what Python computes for an analysis beyond the scenario rows (sensitivity, coherence of the DCF,
+--    balance in the bear case, implied returns, guidance checks, base rates used, dates), as JSON.
+CREATE TABLE result (
+    analysis_id INTEGER, name TEXT, content TEXT,
+    PRIMARY KEY (analysis_id, name)
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3]     # applied in order; an applied migration is never edited
+
+
 def db_path() -> Path:
     return settings.DATA_DIR / "federales.db"
+
+
+def migrate(conn: sqlite3.Connection) -> int:
+    """Applies the migrations not applied yet (`PRAGMA user_version` counts them); returns the version."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    for n, script in enumerate(MIGRATIONS[version:], start=version + 1):
+        conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {n};\nCOMMIT;")
+    return len(MIGRATIONS)
 
 
 def connect(path: Optional[Path] = None) -> sqlite3.Connection:
@@ -91,7 +163,7 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     conn = sqlite3.connect(p, timeout=120)      # another federales process may be writing
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript(SCHEMA)
+    migrate(conn)
     return conn
 
 

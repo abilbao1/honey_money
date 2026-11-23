@@ -2,7 +2,8 @@
 
 From the SEC filing index (submissions): the last 10-K and the one before (to see what changed),
 the last 10-Q after it and the same quarter a year earlier, the last earnings releases (8-K 2.02,
-exhibit 99.1) and the 8-K events of the last year. Downloads are cached under
+exhibit 99.1; the older ones of the guidance years only for their outlook) and the 8-K events of the
+last year. Of the 10-K: items 1, 1A, 3 and 7 and the note on contingencies. Downloads are cached under
 data/cache/deep/filings; the text of each section goes to data/cache/deep/text and its index to the
 `document` table. Nothing filed after the cutoff is used.
 """
@@ -72,8 +73,12 @@ def select(rows: List[Dict[str, Any]], cutoff: str) -> List[Dict[str, Any]]:
                 out.append(dict(prior[0], role="10-Q prior"))
     since = (date.fromisoformat(cutoff) - timedelta(days=cfg["8-K"]["lookback_days"])).isoformat()
     eightk = [r for r in rows if r["form"] == "8-K" and r["filingDate"] >= since]
-    for r in [r for r in eightk if "2.02" in r["items"].split(",")][: cfg["8-K"]["earnings_releases"]]:
-        out.append(dict(r, role="8-K:2.02"))
+    g = load()["guidance"]
+    since_g = (date.fromisoformat(cutoff) - timedelta(days=365 * g["years"])).isoformat()
+    releases = [r for r in rows if r["form"] == "8-K" and r["filingDate"] >= since_g and "2.02" in r["items"].split(",")]
+    n = cfg["8-K"]["earnings_releases"]
+    out += [dict(r, role="8-K:2.02") for r in releases[:n]]
+    out += [dict(r, role="8-K:2.02 guide") for r in releases[n: g["max_releases"]]]   # older: only their outlook
     events = set(cfg["8-K"]["event_items"])
     for r in eightk:
         if events & set(r["items"].split(",")):
@@ -94,14 +99,18 @@ def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
         return None
     text = D.html_to_text(raw.decode("utf-8", errors="replace"))
     if r["role"].startswith("10-K"):
-        return D.tenk_sections(text, cfg["10-K"]["sections"])
+        out = D.tenk_sections(text, cfg["10-K"]["sections"])
+        note = D.contingencies_note(text)
+        if note:
+            out["CONT"] = note
+        return out
     if r["role"].startswith("10-Q"):
         mdna = D.tenq_mdna(text)
         return {"MDA": mdna} if mdna else {}
     out = {}
-    if set(cfg["8-K"]["event_items"]) & set(r["items"].split(",")):
+    if set(cfg["8-K"]["event_items"]) & set(r["items"].split(",")) and r["role"] != "8-K:2.02 guide":
         out["BODY"] = text
-    if r["role"] == "8-K:2.02":
+    if r["role"].startswith("8-K:2.02"):
         idx = _get(f"{base}/index.json", folder / "index.json")
         items = json.loads(idx)["directory"]["item"] if idx else []
         ex = [i["name"] for i in items if "99" in i["name"].lower() and "ex" in i["name"].lower()
@@ -110,7 +119,11 @@ def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
             name = sorted(ex, key=lambda n: ("991" not in n.replace(".", "").replace("-", ""), n))[0]
             raw = _get(f"{base}/{name}", folder / name)
             if raw:
-                out["EX99"] = D.html_to_text(raw.decode("utf-8", errors="replace"))
+                ex = D.html_to_text(raw.decode("utf-8", errors="replace"))
+                if r["role"] == "8-K:2.02 guide":
+                    out["GUIDE"] = D.guidance_excerpt(ex)
+                else:
+                    out["EX99"] = ex
     return out
 
 

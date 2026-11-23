@@ -39,6 +39,34 @@ def tenk_sections(text: str, wanted=("1", "1A", "7")) -> Dict[str, str]:
     return _spans(text, _ITEM_RE, set(wanted))
 
 
+_NOTE_RE = re.compile(r"(?im)^\s*(?:note\s+)?(\d{1,2})\.?\s*[-—–:.]?\s*(commitments and contingencies|contingencies|legal proceedings|litigation)\b.*$")
+_ANY_NOTE_RE = re.compile(r"(?im)^\s*(?:note\s+)?\d{1,2}\.?\s*[-—–:.]?\s*[A-Z][A-Za-z ,&'’-]{3,80}$")
+
+
+def contingencies_note(text: str, max_chars: int = 20000) -> str:
+    """The note on commitments and contingencies (or legal proceedings) of the financial statements:
+    the longest span from its heading to the next note heading."""
+    best = ""
+    for m in _NOTE_RE.finditer(text):
+        nxt = next((n.start() for n in _ANY_NOTE_RE.finditer(text, m.end()) if n.group(0).strip() != m.group(0).strip()), len(text))
+        if nxt - m.start() > len(best):
+            best = text[m.start():nxt].strip()
+    return best[:max_chars]
+
+
+_GUIDE = re.compile(r"(?i)\b(outlook|guidance|targets?|expects?|forecast|anticipates?)\b")
+
+
+def guidance_excerpt(text: str, before: int = 2, after: int = 25) -> str:
+    """Only the lines around the outlook of an earnings release (an older one is read for its guidance)."""
+    lines = text.split("\n")
+    keep = set()
+    for i, line in enumerate(lines):
+        if _GUIDE.search(line):
+            keep.update(range(max(0, i - before), min(len(lines), i + after + 1)))
+    return "\n".join(lines[i] for i in sorted(keep))
+
+
 _TENQ_RE = re.compile(r"(?im)^\s*item\s+(1A|1|2|3|4|5|6)\b\s*[.:\-—–]?")
 
 

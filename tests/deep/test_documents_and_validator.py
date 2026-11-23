@@ -56,7 +56,7 @@ def test_chunks_respect_size():
 
 
 PACK = validate.Pack({"F1": ("Los ingresos crecieron un 11%", "Revenue grew 11%")},
-                     {"S:revenue_yoy": 0.129, "S:forward_book_vs_revenue": -0.036})
+                     {"S:revenue_yoy": 0.129, "S:forward_book_vs_revenue": -0.036}, news={"N1"})
 
 
 def test_validator_rejects_unknown_evidence_and_unsupported_numbers():
@@ -77,7 +77,14 @@ def _thesis(**over):
          "scenarios": {k: {"revenue_growth": g, "fcf_margin": m, "narrative": "n", "evidence": ["F1"]}
                        for k, g, m in (("bear", -0.02, 0.25), ("base", 0.06, 0.32), ("bull", 0.1, 0.36))},
          "invalidation": [{"metric": "revenue_yoy", "operator": "<", "threshold": 0.03, "periods": 2, "description": "d"},
-                          {"metric": "gross_margin", "operator": "<", "threshold": 0.85, "periods": 2, "description": "d"}]}
+                          {"metric": "gross_margin", "operator": "<", "threshold": 0.85, "periods": 2, "description": "d"}],
+         "moat": {"type": "costes de cambio", "strength": "media", "why": "w", "evidence": ["F1"]},
+         "market_view": {"belief": "el mercado cree que caerá", "evidence": ["N1"]},
+         "market_test": [{"claim": "c", "verdict": "contradice", "text": "t", "evidence": ["F1"]}],
+         "disruption": [{"vector": "IA", "text": "t", "evidence": ["F1"]}],
+         "signposts": {k: [{"metric": "revenue_yoy", "operator": op, "threshold": th, "periods": 2, "description": "d"},
+                           {"metric": "gross_margin", "operator": op, "threshold": 0.8, "periods": 2, "description": "d"}]
+                       for k, op, th in (("bear", "<", 0.0), ("base", ">=", 0.03), ("bull", ">=", 0.1))}}
     t.update(over)
     return t
 
@@ -92,6 +99,24 @@ def test_thesis_checks():
     assert any("bajista <= normal" in e for e in validate.check_thesis(_thesis(scenarios=sc), PACK, [], avail))
     rules = [{"metric": "eps", "operator": "<", "threshold": 1, "periods": 2}] * 2
     assert any("desconocida" in e for e in validate.check_thesis(_thesis(invalidation=rules), PACK, [], avail))
+    assert any("moat.type" in e for e in validate.check_thesis(_thesis(moat={"type": "monopolio", "strength": "media"}), PACK, [], avail))
+    assert any("signposts.bull" in e for e in validate.check_thesis(_thesis(signposts={"bear": [], "base": [], "bull": []}), PACK, [], avail))
+
+
+def test_headlines_are_evidence_only_of_what_the_market_believes():
+    assert validate.check_claims({"market_view": {"belief": "b", "evidence": ["N1"]}}, PACK) == []
+    assert "no existe" in validate.check_claims({"summary": "s", "evidence": ["N1"]}, PACK)[0]
+
+
+def test_assumptions_above_the_base_rates_need_a_justification_or_are_rejected():
+    avail = {"revenue_yoy": 10, "gross_margin": 10}
+    rates = lambda k, g, m: [("revenue_growth", 0.95, "justify")] if k == "bull" else []
+    errs = validate.check_thesis(_thesis(), PACK, ["forward_book_vs_revenue"], avail, base_rates=rates)
+    assert any("base_rate_justification.bull" in e for e in errs)
+    ok = _thesis(base_rate_justification={"bull": {"text": "t", "evidence": ["F1"]}})
+    assert validate.check_thesis(ok, PACK, ["forward_book_vs_revenue"], avail, base_rates=rates) == []
+    reject = lambda k, g, m: [("revenue_growth", 0.99, "reject")] if k == "bull" else []
+    assert any("máximo admitido" in e for e in validate.check_thesis(ok, PACK, ["forward_book_vs_revenue"], avail, base_rates=reject))
 
 
 def test_antithesis_adjustment_cannot_be_more_optimistic():

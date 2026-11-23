@@ -1,15 +1,17 @@
 """Reading: each document is read once, in chunks, with the fixed questionnaire of its type.
 
-The LLM returns facts with a literal quote and a type (hecho / declaracion / inferencia). Python checks
-that every quote is in the chunk it was given; facts whose quote is not found are kept as unverified
-and can never be cited. When the same section of the previous year's filing was already read, only its
+The LLM returns facts with a literal quote and a type (hecho / declaracion / inferencia), and structured
+data of fixed kinds (guidance, adjusted EPS, one-offs, dates...; config reading.data_kinds). Python checks
+that every quote is in the chunk it was given and that the numbers of a datum are in its quote; what is
+not found is kept as unverified and is never used. When the same section of the previous year's filing was already read, only its
 new or changed paragraphs are read.
 """
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from src.db import upsert
 from src.deep import documents as D
@@ -21,7 +23,7 @@ from src.deep.config import load, prompt
 def questionnaire(doc: sqlite3.Row) -> str:
     q = load()["reading"]["questionnaire"]
     if doc["form"] == "8-K":
-        return q["8-K:2.02"] if doc["section"] == "EX99" else q["8-K"]
+        return q["8-K:2.02"] if doc["section"] in ("EX99", "GUIDE") else q["8-K"]
     return q[doc["form"]]
 
 
@@ -89,3 +91,31 @@ def _store_facts(conn: sqlite3.Connection, doc_id: str, version: str, chunk_no: 
         conn.execute("INSERT INTO fact (document_id, questionnaire_version, chunk, topic, type, statement, quote, verified) "
                      "VALUES (?,?,?,?,?,?,?,?)",
                      (doc_id, version, chunk_no, topic, ftype, str(f.get("statement", "")), quote, int(D.quote_in(quote, chunk))))
+    conn.execute("DELETE FROM datum WHERE document_id=? AND questionnaire_version=? AND chunk=?", (doc_id, version, chunk_no))
+    for d in answer.get("data", []) or []:
+        if d.get("kind") not in cfg["data_kinds"] or not isinstance(d.get("fields"), dict):
+            continue
+        quote = str(d.get("quote", ""))
+        ok = D.quote_in(quote, chunk) and all(number_in(v, quote) for k, v in d["fields"].items() if k in NUMERIC)
+        conn.execute("INSERT INTO datum (document_id, questionnaire_version, chunk, kind, fields, quote, verified) VALUES (?,?,?,?,?,?,?)",
+                     (doc_id, version, chunk_no, d["kind"], json.dumps(d["fields"], ensure_ascii=False), quote, int(ok)))
+
+
+NUMERIC = ("low", "high", "gaap", "adjusted", "amount_usd", "margin_points", "shares", "price", "volume")
+_NUM = re.compile(r"\(?-?\d[\d,]*(?:\.\d+)?\)?")
+
+
+def number_in(value: Any, quote: str) -> bool:
+    """The number (or the same number in thousands, millions or billions, or as a percentage) is
+    written in the quote, within 0.5 %. A null value needs no check."""
+    if value is None:
+        return True
+    if not isinstance(value, (int, float)):
+        return False
+    written = []
+    for m in _NUM.findall(quote):
+        neg = m.startswith("(") and m.endswith(")")
+        x = float(m.strip("()").replace(",", ""))
+        written.append(-x if neg else x)
+    candidates = [value, value / 1e3, value / 1e6, value / 1e9, value * 100, value * 1e4]
+    return any(abs(abs(c) - abs(w)) <= max(0.005 * abs(w), 1e-9) for c in candidates for w in written)

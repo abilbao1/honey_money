@@ -4,8 +4,9 @@ Rejects:
 - claims without evidence, or citing facts or signals that are not in the evidence pack
   (the pack only holds facts whose quote was found in a document filed on or before the cutoff);
 - percentages in the text that match neither a cited signal nor a number of a cited fact;
-- scenarios out of order or out of bounds, unexplained red/amber signals, objections without a
-  resolution, and invalidation rules Python cannot compute.
+- scenarios out of order, out of bounds or above the base rates without a cited justification;
+- unexplained red/amber signals, objections without a resolution, an advantage outside the closed list,
+  and invalidation rules or scenario signposts Python cannot compute.
 """
 import re
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
@@ -14,7 +15,8 @@ from src.deep.config import load
 
 PCT = re.compile(r"(-?\d+(?:[.,]\d+)?)\s?%")
 NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
-TEXT_KEYS = ("summary", "headline", "explanation", "why", "text", "narrative", "argument", "objection", "response", "plan", "premortem")
+TEXT_KEYS = ("summary", "headline", "explanation", "why", "text", "narrative", "argument", "objection", "response", "plan",
+             "premortem", "belief", "claim", "vector")
 
 
 def _num(s: str) -> float:
@@ -34,13 +36,16 @@ def _claims(node: Any, path: str = "") -> Iterator[Tuple[str, Dict[str, Any]]]:
 
 
 class Pack:
-    """The evidence a thesis may cite: facts {F<n>: (statement, quote)} and signals {S:<name>: value}.
+    """The evidence a thesis may cite: facts and read data {F<n>|D<n>: (statement, quote)}, signals
+    {S:<name>: value} and news headlines {N<n>} (only in market_view; they carry no numbers).
     `sources` ({F<n>: document text}) lets a number of the reader's statement count only if the
     document itself has it; without it, only the numbers of the literal quote count. `details`
     ({S:<name>: text written by Python}) adds the numbers of a signal's detail (e.g. the industry median)."""
 
     def __init__(self, facts: Dict[str, Tuple[str, str]], signals: Dict[str, Optional[float]],
-                 sources: Optional[Dict[str, str]] = None, details: Optional[Dict[str, str]] = None):
+                 sources: Optional[Dict[str, str]] = None, details: Optional[Dict[str, str]] = None,
+                 news: Optional[set] = None):
+        self.news = news or set()
         self.facts = facts
         self.signals = signals
         self.sources = sources or {}
@@ -70,7 +75,8 @@ def check_claims(content: Dict[str, Any], pack: Pack) -> List[str]:
         if not ev:
             errors.append(f"{path}: afirmación sin evidencia")
             continue
-        unknown = [e for e in ev if e not in pack.facts and e not in pack.signals]
+        news_ok = path.startswith("market_view")
+        unknown = [e for e in ev if e not in pack.facts and e not in pack.signals and not (news_ok and e in pack.news)]
         if unknown:
             errors.append(f"{path}: cita evidencia que no existe o no es válida: {', '.join(map(str, unknown))}")
         allowed = [n for e in ev for n in pack.numbers_of(e)]
@@ -117,16 +123,44 @@ def check_rule_set(rules: List[Dict[str, Any]], where: str) -> List[str]:
     return errors
 
 
+def check_signposts(sp: Dict[str, Any], available: Dict[str, int]) -> List[str]:
+    lo, hi = load()["thesis"]["signposts_per_scenario"]
+    errors = []
+    for k in ("bear", "base", "bull"):
+        rules = (sp or {}).get(k) or []
+        if not lo <= len(rules) <= hi:
+            errors.append(f"signposts.{k}: debe tener de {lo} a {hi} señales")
+        metrics = [r.get("metric") for r in rules]
+        if len(set(metrics)) < len(metrics):
+            errors.append(f"signposts.{k}: más de una señal sobre la misma métrica")
+        errors += check_rules(rules, available, f"signposts.{k}")
+    return errors
+
+
 def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: Dict[str, int],
-                 above_price: Optional[Callable[[float, float], bool]] = None) -> List[str]:
+                 above_price: Optional[Callable[[float, float], bool]] = None,
+                 base_rates: Optional[Callable[[str, float, float], List[Tuple[str, float, str]]]] = None) -> List[str]:
     """`above_price(growth, margin)`: True if a scenario is worth more than the price, i.e. it is more
-    optimistic than what the price discounts; then the bear scenario needs `bear_vs_price`."""
+    optimistic than what the price discounts; then the bear scenario needs `bear_vs_price`.
+    `base_rates(scenario, growth, margin)`: [(variable, percentile, 'justify'|'reject')]."""
     cfg = load()
     errors = check_claims(t, pack)
     explained = {e.get("signal") for e in t.get("signal_explanations", [])}
     for s in flagged:
         if s not in explained:
             errors.append(f"signal_explanations: falta explicar la señal {s}")
+    th = cfg["thesis"]
+    moat = t.get("moat") or {}
+    if moat.get("type") not in th["moat_types"]:
+        errors.append(f"moat.type: debe ser uno de {th['moat_types']}")
+    if moat.get("strength") not in th["moat_strengths"]:
+        errors.append(f"moat.strength: debe ser uno de {th['moat_strengths']}")
+    if not (t.get("market_view") or {}).get("belief"):
+        errors.append("market_view: falta qué cree el mercado")
+    if not t.get("market_test"):
+        errors.append("market_test: falta la evidencia que contradice o confirma lo que cree el mercado")
+    if not t.get("disruption"):
+        errors.append("disruption: falta al menos un vector de disrupción (o explicar por qué no lo hay)")
     sc = t.get("scenarios") or {}
     lo_g, hi_g = cfg["valuation"]["assumption_bounds"]["revenue_growth"]
     lo_m, hi_m = cfg["valuation"]["assumption_bounds"]["fcf_margin"]
@@ -141,13 +175,23 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
         if above_price is not None and above_price(g[0], m[0]) and not (bvp.get("text") and bvp.get("evidence")):
             errors.append("bear_vs_price: el escenario bajista vale más que el precio (es más optimista que lo que "
                           "descuenta el mercado); explica por qué, con evidencia")
+        just = t.get("base_rate_justification") or {}
+        for k, gg, mm in zip(("bear", "base", "bull"), g, m):
+            for var, pct, level in (base_rates(k, gg, mm) if base_rates else []):
+                if level == "reject":
+                    errors.append(f"scenarios.{k}.{var}: supera el percentil {pct:.0%} de las tasas base; el máximo admitido es el "
+                                  f"{cfg['base_rates']['reject_percentile']:.0%}")
+                elif not ((just.get(k) or {}).get("text") and (just.get(k) or {}).get("evidence")):
+                    errors.append(f"base_rate_justification.{k}: {var} supera el percentil {pct:.0%} de las tasas base; "
+                                  f"justifícalo con evidencia")
     except (KeyError, TypeError, ValueError):
         errors.append("scenarios: faltan los tres escenarios con revenue_growth y fcf_margin numéricos")
     rules = t.get("invalidation") or []
     inv = cfg["invalidation"]
     if not inv["min_rules"] <= len(rules) <= inv["thesis_max_rules"]:
         errors.append(f"invalidation: debe tener de {inv['min_rules']} a {inv['thesis_max_rules']} criterios")
-    return errors + check_rules(rules, available, "invalidation") + check_rule_set(rules, "invalidation")
+    return (errors + check_rules(rules, available, "invalidation") + check_rule_set(rules, "invalidation")
+            + check_signposts(t.get("signposts"), available))
 
 
 def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, available: Dict[str, int]) -> List[str]:

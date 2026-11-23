@@ -26,6 +26,9 @@
     federales deep check [--cutoff D]
         Recomputes the invalidation criteria with the facts filed up to D (default: today).
     federales deep baseline --run-dir R [--offline]
+        Text change of items 1A and 7 of every 10-K of the universe (reference of the 1A percentile).
+    federales deep base-rates --cutoff D
+        Base rates of companyfacts (all companies, also those that stopped filing) up to D.
         How much the 10-K text (1A, 7) changed from the year before, for every company of the
         universe of R: the reference distribution of the text-change signal.
 
@@ -72,11 +75,11 @@ def main(argv=None) -> int:
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
 
     p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
-    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "baseline"])
+    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "baseline", "base-rates"])
     p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
     p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs of the selection to analyse.")
     p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
-    p_deep.add_argument("--cutoff", help="check: facts filed up to this date (default: today).")
+    p_deep.add_argument("--cutoff", help="check / base-rates: facts filed up to this date (default: today).")
 
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
@@ -136,8 +139,19 @@ def _deep(args, parser) -> None:
         from src.db import connect
         from src.deep.invalidation import check
 
-        for r in check(connect(), args.cutoff or date.today().isoformat()):
-            print(f"{r['ticker']:6s} {r['status']:9s} {r['rule']}  últimos: {r['last']}")
+        names = {"bear": "bajista", "base": "normal", "bull": "alcista"}
+        for a in check(connect(), args.cutoff or date.today().isoformat()):
+            head = names.get(a["heading"], "sin dirección clara")
+            print(f"{a['ticker']}: va hacia el escenario {head} (señales cumplidas: "
+                  + ", ".join(f"{names[k]} {v}" for k, v in a["signposts"].items()) + ")")
+            for r in a["rules"]:
+                print(f"   {r['kind']:12s} {r['status']:9s} {r['rule']}  últimos: {r['last']}")
+        return
+    if args.action == "base-rates":
+        from src.db import connect
+        from src.deep import base_rates
+
+        print(base_rates.run(connect(), args.cutoff or date.today().isoformat()))
         return
     if not args.run_dir:
         parser.error("deep needs --run-dir")

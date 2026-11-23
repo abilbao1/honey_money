@@ -108,9 +108,9 @@ def run(run_dir: str, online: bool = True, workers: int = 6) -> Dict[str, int]:
     return {"companies": len(ciks), "measured": len(measured), "rows": stored}
 
 
-def percentile_of(conn: sqlite3.Connection, section: str, value: float, cutoff: str, days: int = 365) -> Optional[float]:
-    """Share of the 10-Ks filed in the year before the cutoff whose text changed less than `value`."""
+def percentile_of(conn: sqlite3.Connection, section: str, value: float, cutoff: str, days: int = 365) -> Tuple[Optional[float], int]:
+    """(share of the 10-Ks filed in the `days` before the cutoff whose text changed less than `value`, how many)."""
     since = date.fromisoformat(cutoff).toordinal() - days
     vals = [r[0] for r in conn.execute("SELECT changed_share FROM text_change WHERE section=? AND filed_at<=? AND filed_at>=?",
                                        (section, cutoff, date.fromordinal(since).isoformat()))]
-    return sum(v < value for v in vals) / len(vals) if vals else None
+    return (sum(v < value for v in vals) / len(vals) if vals else None), len(vals)

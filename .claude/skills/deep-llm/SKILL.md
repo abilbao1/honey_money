@@ -1,6 +1,6 @@
 ---
 name: deep-llm
-description: Answers the pending LLM requests of DEEP (federales) written to data/deep/queue/*.request.json — document readings, theses and antitheses — playing the role of the configured LLM. Use after `federales deep` reports requests waiting for the skill deep-llm.
+description: Answers the pending LLM requests of DEEP (federales) written to data/deep/queue/*.request.json — document readings, news tone, theses and antitheses — playing the role of the configured LLM. Use after `federales deep` reports requests waiting for the skill deep-llm.
 context: fork
 ---
 
@@ -26,9 +26,10 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - cada `quote` se copia carácter a carácter del FRAGMENTO, en inglés;
   - entre 15 y 300 caracteres;
   - si recortas, une las partes literales con `...`;
-  - una cita que no esté en el texto se descarta.
+  - una cita que no esté en el texto se descarta;
+  - además de `facts`, rellena `data` con los datos de tipo fijo que pida la petición (guía, BPA ajustado, extraordinarios, fechas, litigios...). Las cifras de cada dato deben estar escritas en su cita; los importes, en dólares completos.
 - **Tesis y antítesis (`thesis:` o `antithesis:`):**
-  - cada afirmación cita en `evidence` identificadores que existen en la petición: `F<n>` para hechos, `S:<nombre>` para señales;
+  - cada afirmación cita en `evidence` identificadores que existen en la petición: `F<n>` para hechos, `D<n>` para datos leídos, `S:<nombre>` para señales; los titulares `N<n>` solo en `market_view`;
   - los porcentajes que escribas deben ser los de la evidencia citada;
   - no calcules valores ni precios objetivo: solo supuestos (crecimiento y margen como fracciones);
   - en la antítesis, defiende de verdad la hipótesis de trampa de valor, sin hacer de abogado blando.

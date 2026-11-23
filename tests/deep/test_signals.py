@@ -96,15 +96,21 @@ def test_industry_growth_against_median_needs_enough_peers():
     assert S.industry_signals(own, peers[:3], "BusEq") == []
 
 
-def test_leadership_only_counts_ceo_cfo_departures_and_auditor():
+def test_succession_points_ordered_abrupt_auditor_and_both_roles():
     events = [
-        {"items": ["5.02"], "filed_at": "2026-06-11", "text": "Mr. X notified the Company of his decision to resign as Chief Financial Officer."},
-        {"items": ["5.02"], "filed_at": "2026-04-21", "text": "The stockholders approved the amended Equity Incentive Plan."},
-        {"items": ["5.02"], "filed_at": "2026-01-27", "text": "The Committee approved the 2026 Performance Share Program."},
+        {"items": ["5.02"], "filed_at": "2026-03-12", "text": "Item 5.02. Mr. A will retire as Chief Executive Officer and will "
+                                                                 "continue to serve until his successor is appointed."},
+        {"items": ["5.02"], "filed_at": "2026-09-08", "text": "Item 5.02. The Board appointed Ms. B as Chief Executive Officer, "
+                                                                 "succeeding Mr. A, who will remain as executive chair."},
+        {"items": ["5.02"], "filed_at": "2026-06-11", "text": "Item 5.02. Mr. C resigned as Chief Financial Officer, effective "
+                                                                 "immediately. Ms. D was named interim Chief Financial Officer."},
+        {"items": ["5.02"], "filed_at": "2026-04-21", "text": "Item 5.02. The stockholders approved the amended Equity Incentive Plan."},
+        {"items": ["5.02"], "filed_at": "2026-05-02", "text": "Item 5.02. Mr. E resigned from the Board of Directors."},
     ]
     s = S.leadership_auditor(events)
-    assert s.value == 2 + 1          # one CFO departure (2) + other 5.02 filings (at most 1)
-    assert S.leadership_auditor([{"items": ["4.01"], "filed_at": "2026-01-01", "text": "dismissed the auditor"}]).value == 2
+    assert s.value == 1 + 3 + 1          # CEO orderly (two 8-Ks, one succession) + CFO abrupt + both roles
+    assert "CEO ordenada" in s.detail and "CFO brusca" in s.detail
+    assert S.leadership_auditor([{"items": ["4.01"], "filed_at": "2026-01-01", "text": "dismissed the auditor"}]).value == 3
     assert S.leadership_auditor([]).value == 0
 
 

@@ -1,0 +1,215 @@
+"""What the company says, checked by Python: the structured data of the reading (`datum` table) turned
+into numbers.
+
+- Guidance against what was reported: revenue and GAAP EPS of each guided period.
+- Adjusted EPS against GAAP EPS in the earnings releases.
+- One-offs of the last 12 months: the starting margin without them.
+- Revenue of the acquired companies: organic growth.
+- Future dates that may move the price.
+
+Only verified data (quote found and its numbers in the quote) of documents filed on or before the
+cutoff is used.
+"""
+import json
+import sqlite3
+from datetime import date, timedelta
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.deep.capital import raw_facts
+from src.deep.config import load
+from src.deep.signals import Signal, _d, quarters, ttm
+from src.financials.facts import CompanyFacts
+
+
+def data(conn: sqlite3.Connection, doc_ids: List[str], kind: str) -> List[Dict[str, Any]]:
+    version = load()["reading"]["questionnaire_version"]
+    marks = ",".join("?" * len(doc_ids)) or "''"
+    rows = conn.execute(f"SELECT x.*, d.filed_at, d.form, d.section, d.period_end, d.url FROM datum x JOIN document d ON d.id=x.document_id "
+                        f"WHERE x.verified=1 AND x.kind=? AND x.questionnaire_version=? AND d.id IN ({marks}) ORDER BY d.filed_at",
+                        (kind, version, *doc_ids)).fetchall()
+    return [dict(r, fields=json.loads(r["fields"])) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# Fiscal calendar
+# ---------------------------------------------------------------------------
+
+def fiscal_years(cik: str, cutoff: str) -> Dict[int, str]:
+    """{fiscal year as the company names it: its end date}: the fiscal year of the first 10-K that
+    reported each yearly period."""
+    first: Dict[str, Tuple[str, int]] = {}
+    for tag in ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "NetIncomeLoss"):
+        for unit in raw_facts(cik).get(tag, {}).get("units", {}).values():
+            for f in unit:
+                if f.get("form") != "10-K" or f.get("fp") != "FY" or not f.get("start") or f["filed"] > cutoff or not f.get("fy"):
+                    continue
+                if not 350 <= (_d(f["end"]) - _d(f["start"])).days <= 380:
+                    continue
+                if f["end"] not in first or f["filed"] < first[f["end"]][0]:
+                    first[f["end"]] = (f["filed"], f["fy"])
+    return {fy: end for end, (_, fy) in sorted(first.items())}
+
+
+def period_end(cal: Dict[int, str], fy: int, q: int) -> Optional[str]:
+    """End of quarter q (0: the whole year) of fiscal year fy; years after the last known are extrapolated."""
+    if not cal:
+        return None
+    last = max(cal)
+    end = cal.get(fy) or (_d(cal[last]) + timedelta(days=round(365.25 * (fy - last)))).isoformat()
+    return end if q == 0 else (_d(end) - timedelta(days=round(91.31 * (4 - q)))).isoformat()
+
+
+def actual(cf: CompanyFacts, metric: str, end: str, q: int) -> Optional[float]:
+    concept = "revenue" if metric == "revenue" else "eps_diluted"
+    if q == 0:
+        for e, f in cf.annual.get(concept, {}).items():
+            if abs((_d(e) - _d(end)).days) <= 20:
+                return f.val
+        if concept == "revenue":
+            t = ttm(quarters(cf, "revenue"))
+            return t[1] if t and abs((_d(t[0]) - _d(end)).days) <= 20 else None
+        return None
+    return next((v for e, v in quarters(cf, concept) if abs((_d(e) - _d(end)).days) <= 20), None)
+
+
+def guidance_check(conn, doc_ids: List[str], cf: CompanyFacts, cik: str, cutoff: str) -> List[Dict[str, Any]]:
+    """[{metric, fiscal_year, fiscal_quarter, end, low, high, actual, result, issued}]: for every guided
+    period already reported, the last guidance issued before the period ended against the reported value."""
+    cal = fiscal_years(cik, cutoff)
+    latest: Dict[tuple, Dict[str, Any]] = {}
+    for d in data(conn, doc_ids, "guidance"):
+        f = d["fields"]
+        try:
+            key = (f["metric"], int(f["fiscal_year"]), int(f.get("fiscal_quarter") or 0))
+            low, high = float(f["low"]), float(f["high"] if f.get("high") is not None else f["low"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if key[0] not in ("revenue", "eps_gaap"):
+            continue
+        end = period_end(cal, key[1], key[2])
+        if not end or d["filed_at"] > end:
+            continue                                          # guidance given after the period closed
+        if key not in latest or d["filed_at"] >= latest[key]["issued"]:
+            latest[key] = {"metric": key[0], "fiscal_year": key[1], "fiscal_quarter": key[2], "end": end,
+                           "low": min(low, high), "high": max(low, high), "issued": d["filed_at"], "url": d["url"], "quote": d["quote"]}
+    out = []
+    for g in sorted(latest.values(), key=lambda g: (g["end"], g["metric"])):
+        a = actual(cf, g["metric"], g["end"], g["fiscal_quarter"])
+        g["actual"] = a
+        g["result"] = None if a is None else "por debajo" if a < g["low"] else "por encima" if a > g["high"] else "dentro"
+        out.append(g)
+    return out
+
+
+def guidance_signals(checks: List[Dict[str, Any]], cutoff: str) -> List[Signal]:
+    done = [g for g in checks if g["result"]]
+    if not done:
+        return [Signal("guidance_checked", 0.0, cutoff, "sin guía publicada en cifras en las notas de resultados leídas, "
+                       "o sin periodos guiados ya cerrados")]
+    miss = [g for g in done if g["result"] == "por debajo"]
+    label = {"revenue": "ingresos", "eps_gaap": "BPA GAAP"}
+    detail = "; ".join(f"{label[g['metric']]} {'año' if g['fiscal_quarter'] == 0 else 'T' + str(g['fiscal_quarter'])} "
+                       f"FY{g['fiscal_year']}: guía {_n(g['low'], g['metric'])}–{_n(g['high'], g['metric'])}, real {_n(g['actual'], g['metric'])}"
+                       f" ({g['result']})" for g in done)
+    return [Signal("guidance_misses", float(len(miss)), done[-1]["end"], f"{len(miss)} de {len(done)} por debajo de la guía: {detail}"),
+            Signal("guidance_checked", float(len(done)), done[-1]["end"], f"{len(done)} periodos con guía comparada")]
+
+
+def _n(v: float, metric: str) -> str:
+    return f"{v:.2f} $" if metric == "eps_gaap" else f"{v / 1e6:,.0f} M$"
+
+
+# ---------------------------------------------------------------------------
+# Adjusted against GAAP earnings
+# ---------------------------------------------------------------------------
+
+def adjusted_signal(conn, doc_ids: List[str]) -> List[Signal]:
+    rows = {}
+    for d in data(conn, doc_ids, "adjusted_eps"):
+        f = d["fields"]
+        try:
+            gaap, adj = float(f["gaap"]), float(f["adjusted"])
+            key = (int(f["fiscal_year"]), int(f.get("fiscal_quarter") or 0))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if gaap > 0:
+            rows[key] = (adj, gaap, d["filed_at"])
+    if not rows:
+        return []
+    keys = sorted(rows)
+    detail = "; ".join(f"FY{y} {'año' if q == 0 else 'T' + str(q)}: ajustado {rows[(y, q)][0]:.2f} $ frente a GAAP {rows[(y, q)][1]:.2f} $"
+                       for y, q in keys)
+    adj, gaap, filed = rows[keys[-1]]
+    return [Signal("adjusted_to_gaap_eps", adj / gaap, filed, f"BPA ajustado / BPA oficial del último periodo; evolución: {detail}")]
+
+
+# ---------------------------------------------------------------------------
+# One-offs and organic growth
+# ---------------------------------------------------------------------------
+
+def tax_rate(cf: CompanyFacts) -> float:
+    lo, hi = load()["valuation"]["tax_rate_bounds"]
+    tax, pre = ttm(quarters(cf, "income_tax_expense")), ttm(quarters(cf, "pretax_income"))
+    rate = tax[1] / pre[1] if tax and pre and pre[1] > 0 else 0.21
+    return min(hi, max(lo, rate))
+
+
+def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[str, Any]:
+    """After-tax cash effect of the one-offs of the last 12 months that the reading identified with a
+    quote. Per concept, the figure covering the most months up to 12 (no annualizing); an effect in
+    margin points becomes dollars with the revenue of its period."""
+    rev = dict(quarters(cf, "revenue"))
+    rate = tax_rate(cf)
+    best: Dict[str, Dict[str, Any]] = {}
+    for d in data(conn, doc_ids, "one_off"):
+        f = d["fields"]
+        if f.get("recurring"):
+            continue
+        end, months = f.get("period_end") or d["period_end"], int(f.get("months") or 3)
+        try:
+            if not end or months > 12 or not 0 <= (_d(ttm_end) - _d(end)).days <= 366 - 30 * months:
+                continue
+        except ValueError:
+            continue
+        amount = f.get("amount_usd")
+        if amount is None and f.get("margin_points") is not None:
+            base = sum(v for e, v in rev.items() if 0 <= (_d(end) - _d(e)).days < 30 * months) or None
+            amount = float(f["margin_points"]) * base if base else None
+        if amount is None:
+            continue
+        key = str(f.get("concept", "")).strip().lower()
+        if key not in best or months > best[key]["months"]:
+            best[key] = {"concept": f.get("concept"), "amount": abs(float(amount)), "months": months, "end": end,
+                         "quote": d["quote"], "url": d["url"], "form": d["form"]}
+    items = list(best.values())
+    return {"items": items, "pre_tax": sum(i["amount"] for i in items), "after_tax": sum(i["amount"] for i in items) * (1 - rate),
+            "tax_rate": rate}
+
+
+def organic(conn, doc_ids: List[str], cf: CompanyFacts) -> List[Signal]:
+    """Revenue growth of 12 months without what the acquired companies added (reading of the MD&A)."""
+    rev = quarters(cf, "revenue")
+    now, prior = ttm(rev), ttm(rev, 4)
+    if not now or not prior or not prior[1]:
+        return []
+    acq = [d for d in data(conn, doc_ids, "acquired_revenue") if d["fields"].get("amount_usd")]
+    total = now[1] / prior[1] - 1
+    if not acq:
+        return [Signal("organic_revenue_growth", total, now[0], "la lectura no identifica ingresos de empresas compradas: "
+                       "todo el crecimiento cuenta como propio")]
+    last = acq[-1]
+    added = float(last["fields"]["amount_usd"]) * min(12, int(last["fields"].get("months") or 12)) / max(1, int(last["fields"].get("months") or 12))
+    return [Signal("organic_revenue_growth", (now[1] - added) / prior[1] - 1, now[0],
+                   f"crecimiento de 12 meses {total:.1%}, de él {added / prior[1]:.1%} por empresas compradas "
+                   f"({added / 1e6:,.0f} M$ según el {last['form']} de {last['filed_at']})")]
+
+
+def future_dates(conn, doc_ids: List[str], cutoff: str) -> List[Dict[str, Any]]:
+    out, seen = [], set()
+    for d in data(conn, doc_ids, "date"):
+        when, what = str(d["fields"].get("date", "")), str(d["fields"].get("event", "")).strip()
+        if when[:10] <= cutoff[: len(when[:10])] or (when, what.lower()) in seen:
+            continue
+        seen.add((when, what.lower()))
+        out.append({"date": when, "event": what, "quote": d["quote"], "url": d["url"], "filed_at": d["filed_at"]})
+    return sorted(out, key=lambda x: x["date"])

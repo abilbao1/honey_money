@@ -59,7 +59,7 @@ def test_segment_growth_within_one_report():
 
 def test_news_after_the_cutoff_and_repeated_headlines_are_dropped(tmp_path, monkeypatch):
     import json
-    from datetime import datetime
+    from datetime import date, datetime
 
     from src.deep import news
 
@@ -69,8 +69,8 @@ def test_news_after_the_cutoff_and_repeated_headlines_are_dropped(tmp_path, monk
             {"datetime": ts("2026-10-01"), "headline": "Hoka sales slow", "source": "x"},
             {"datetime": ts("2026-09-01"), "headline": "HOKA SALES SLOW", "source": "y"},
             {"datetime": ts("2026-08-01"), "headline": "New CEO named", "source": "z"}]
-    (tmp_path / "news").mkdir()
-    (tmp_path / "news" / "DECK_2025-11-22_2026-11-22.json").write_text(json.dumps(rows), encoding="utf-8")
+    monkeypatch.setattr(news, "_month", lambda t, a, b, k, o: [r for r in rows if a <= date.fromtimestamp(r["datetime"]).isoformat() <= b]
+                        or ([r for r in rows if date.fromtimestamp(r["datetime"]).isoformat() > "2026-11-22"] if b == "2026-11-22" else []))
     got = news.headlines("DECK", "2026-11-22", online=False)
     assert [(h["id"], h["headline"]) for h in got] == [("N1", "Hoka sales slow"), ("N2", "New CEO named")]
     assert news.check({"themes": [{"tone": "negativo", "headlines": ["N1", "N9"]}]}, {"N1", "N2"})
