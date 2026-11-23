@@ -33,15 +33,15 @@ Detalle: `docs/audits/fase0_8.md`. Una sola extracción (`src/financials`) y un 
 
 `docs/scoring/metodo_por_estrategia.md`, sección 9: higiene en el filtro; dos scores (calidad con penalizaciones multiplicativas, y valoración); selección combinada; parámetros en el `.json` de cada estrategia. M3 (tipo de negocio) se decide con datos en la 0.9.
 
-## Fase 0.9 — Método nuevo por estrategia  ← PRIORIDAD ACTUAL
+## Fase 0.9 — Método nuevo por estrategia  ✔ CERRADA (2026-11-23)
 
-Aplicar el método aprobado como un motor genérico parametrizado por la estrategia, con mid/large y small definidas solo con configuración, sobre el catálogo de métricas de la 0.8. Un solo motor de reglas. Comparación antes/después con datos reales (quién entra en DEEP y por qué), calibración de los umbrales y ejecución completa online y offline. Al cerrarla, FAST queda terminado. Decisiones del usuario: sección 9 de `docs/scoring/metodo_por_estrategia.md` (higiene en el filtro; dos scores, calidad con penalizaciones y valoración; M3 se decide con datos en esta fase). Incluye los pendientes de datos de la 0.8: control de escala, amortización con cambio de etiqueta, literales a la configuración, dependencias sobrantes y un contraste con el 10-K de cada empresa que pase a DEEP. Prompt: `docs/project/prompts/fase0_9_metodo.md`.
+Detalle: `docs/audits/fase0_9.md`. FAST queda terminado: un solo motor y cada estrategia es un `.json` (higiene, mandato, calidad por pilares con penalizaciones multiplicativas, valoración por rentabilidades con FCF − SBC, selección combinada con exponente de calidad y margen de permanencia); una estrategia nueva no toca código. Mid/large: mandato solo de crecimiento con FCF > 0, 215 supervivientes y 15 en DEEP (rentabilidad mediana 7 % frente al 4 % de antes). Small (versión inicial): sin biotech, materias primas ni cíclicas, 105 supervivientes y 15 en DEEP. Contraste con el 10-K que retiene de DEEP si ingresos, beneficio operativo o FCF difieren más del 5 %. Unas 14.000 líneas menos.
 
 ## Fase 0.10 — Base de datos local (propuesta)
 
 Objetivo: un único almacén local (SQLite, librería estándar) donde quede lo que el usuario consulta y lo que se acumula en el tiempo: empresas (por CIK), ejecuciones con su procedencia, resultados de FAST por ejecución y selección para DEEP. DEEP escribirá en ella desde el principio, y las fases 3 y 6 añadirán sus tablas. Las cachés y descargas siguen siendo ficheros. Solo se crean las tablas que algo usa ya. Alcance a confirmar con el usuario antes de encargarla.
 
-## Fase 1 — DEEP (valoración por escenarios)
+## Fase 1 — DEEP (valoración por escenarios)  ← SIGUIENTE: diseño con el usuario en la sesión central
 
 - [ ] 1.1 Diseño corto de DEEP (1 documento): entradas desde FAST (incluido el eje de precio de FAST, para no duplicar la valoración: FAST ordena con múltiplos simples, DEEP valora por escenarios), supuestos por escenario, perfil de LLM de cada pasada (hallazgo 20), DCF, DCF inverso, métrica de asimetría, salida. Política de tasa de descuento única: unifica también las tres hipótesis de coste de capital de FAST (filtro 4,0 % + 5,0 %; enriquecimiento 4,5 % + 4,42 %; referencia ROIC 8,5 %). Un "sin distress" de FAST no es evidencia documental hasta validar la extracción (hallazgo 11).
 - [ ] 1.2 Ingesta documental desde EDGAR (10-K, 10-Q, 8-K, Form 4) con troceo para modelos de contexto limitado.

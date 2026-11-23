@@ -456,6 +456,16 @@ Donde faltan los flujos, casi siempre falta el flujo de inversión. La rotación
 
 ---
 
+## 12. Cómo quedó tras la Fase 0.9 (2026-11-23)
+
+Prevalece sobre las secciones anteriores donde difieran; la fuente de verdad es el `.json` de cada estrategia (`docs/audits/fase0_9.md`).
+- **M3:** grupo de comparación = 12 industrias de Fama y French. Ciclo de vida (Dickinson literal y ajustado) y modelo económico se muestran, no deciden.
+- **Mandato mid/large:** solo las vías de crecimiento A/B y FCF > 0. Fuera la dilución ≤ 2 %, el FCF ≥ 12 % y la rama B con su coste de capital; la dilución puntúa en el pilar de asignación y en la penalización por dilución extrema.
+- **Selección:** exponente de calidad 0,8 en mid/large (0,5 en small), calidad mínima 70 (55), 15 empresas, margen de permanencia de 5 puestos.
+- **Penalizaciones:** sin devengos. **Valoración:** rentabilidades con FCF − remuneración en acciones; suelo del valor de empresa al 50 % de la capitalización; la regresión relativa solo entra con R² ≥ 0,3 (hoy no entra).
+- **Small (versión inicial):** sin biotech clínica, materias primas ni cíclicas. Las cifras medias de 5 años no bastaron: incluían el pico de 2022.
+- **10-K:** retiene de DEEP si ingresos, beneficio operativo o FCF difieren más del 5 %; el resto, aviso.
+
 ## Fuentes
 
 - Asness, Frazzini y Pedersen, [*Quality Minus Junk*](https://research-api.cbs.dk/ws/portalfiles/portal/60211462/lasse_heje_pedersen_et_al_quality_minus_junk_publishersversion.pdf), Review of Accounting Studies (2019).
