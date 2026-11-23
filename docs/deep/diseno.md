@@ -163,3 +163,66 @@ Lo mediré de verdad en la vertical.
    - Añadir: Finnhub (noticias, opcional), los data sets de insiders y los de estados financieros (segmentos).
    - Quitar: Alpha Vantage (el sentimiento es de pago).
    - Ya fuera: las transcripciones (también son de pago en Finnhub).
+
+## 10. Mandato revisado (2026-11-23): las diez preguntas
+
+Estado: **propuesta, pendiente de aprobación**. Lo que ya funciona se conserva y se reordena por pregunta. Cada variable declara en `config/deep.json` a qué preguntas sirve y con qué papel. Un test falla si alguna no tiene pregunta.
+
+| # | Pregunta | Ya hecho (se conserva) | Nuevo — Python | Nuevo — lectura o tesis (LLM, con cita) |
+|---|---|---|---|---|
+| 1 | Negocio | Ingresos de 12 meses, segmentos (XBRL) | Compras de empresas (companyfacts); clientes > 10 % de ingresos o cobros (XBRL) | Aportación de las compradas (MD&A), precio frente a volumen, proveedores clave |
+| 2 | ¿Es buena? | Calidad de FAST | — (resumen, no se recalcula) | — |
+| 3 | ¿Está barata? | Valoración de FAST, valor de empresa, deuda neta | — | — |
+| 4 | ¿Por qué está barata? | DCF inverso, 1A por percentil | — | Qué cree el mercado (DCF inverso, titulares, lectura) y qué evidencia lo contradice o lo confirma |
+| 5 | ¿Seguirá siendo buena? | Tendencia, cartera, márgenes, capital circulante, inversión, lista de la trampa | Industria más fina (SIC 4 → FF48 → FF12, ≥ 8 empresas); tasas base del universo; pruebas «no cumple su guía» y «recompra caro o deteriora fondo de comercio» | Tipo de ventaja (lista cerrada) y su fuerza; vectores de disrupción |
+| 6 | La dirección | Relevo por puntos, Form 4, 13D | Asignación de capital: deterioros, compras frente al FCF, recompras brutas frente a la reducción real, precio medio de recompra frente al precio y al rango de valor | Guía de ingresos y BPA GAAP de 2 años de notas de resultados; Python la compara con lo real |
+| 7 | ¿Cuánto puedo perder? | Deuda neta | Balance en el bajista: vencimientos a 1–5 años, caja y FCF del bajista | Litigios y contingencias materiales (apartado 3 y nota); beneficio ajustado frente al oficial |
+| 8 | ¿Cuánto puedo ganar? | Cuatro escenarios, DCF, rango ±1 punto, asimetría | Años con fecha, proyección año a año, BPA y PER, rentabilidad anual implícita, sensibilidad, coherencia del DCF, margen sin extraordinarios | Extraordinarios con importe y cita; fechas que pueden mover el precio |
+| 9 | ¿Cómo sabré que me equivoco? | Criterios de invalidación, `deep check` | Historia de cada comprobación; `deep check` dice hacia qué escenario va | 2–3 señales medibles por escenario |
+| 10 | ¿Alternativas? | Asimetría, valor ponderado | Rentabilidad implícita ponderada (métrica principal provisional) | — |
+
+**La ficha** lleva delante el veredicto y el riesgo de trampa. Después, una o dos líneas por pregunta con su color y el cuadro de escenarios. **El detalle** sigue el mismo orden. Las dos se generan desde la base de datos (`report.py`): cambiar a HTML en la Fase 3 no toca el análisis.
+
+**Tablas que cambian** (migración 2; una sola, numerada):
+- `analysis`: añade `inputs_key`, la huella de documentos, configuración, prompts y corte. Clave única `(cik, ejecución de FAST, inputs_key)`. Un análisis terminado no se toca; si algo cambia, se crea otro y el vigente es el último terminado.
+- `invalidation` pasa a `rule`, con `kind`: invalidación o señal de bajista, normal o alcista. Nueva `rule_check`: una fila por comprobación, con fecha, corte, estado y valores.
+- Nuevas:
+  - `projection`: escenario × año, con fecha, ingresos, margen, flujo, margen neto, acciones y BPA;
+  - `guidance`: nota de resultados × métrica × periodo fiscal, con rango, cita y si se verificó;
+  - `base_rate`: tasas base por fecha de corte (distribuciones del universo).
+- `scenario` añade la rentabilidad implícita.
+- `signal` no cambia; el papel y las preguntas salen de la configuración.
+- `llm_call` y `reading` no se tocan.
+
+**Cuestionario de lectura, versión 2** (se cambia una vez y se relee todo):
+- 10-K: proveedores, litigios del apartado 3 y de la nota de contingencias (solo si son materiales), precio frente a volumen, aportación de las compradas, extraordinarios con importe y fechas futuras.
+- 10-Q: lo mismo, salvo proveedores.
+- Notas de resultados: guía de ingresos y BPA GAAP en formato fijo (métrica, periodo, bajo, alto), beneficio ajustado frente al oficial y fechas.
+
+Para la guía se leen las notas de resultados de 2 años (unas 8), no solo las 2 últimas. Se pasan solo los párrafos de la guía (perspectivas, objetivos) para no gastar en el resto.
+
+**Qué falta por medir de cada fuente nueva.** Comprobado hoy en `companyfacts`, en las 29 seleccionadas (etiqueta presente desde 2023):
+
+| Dato | Empresas | Consecuencia |
+|---|---|---|
+| Recompras en dólares | 28 | Entra |
+| Deterioro del fondo de comercio | 21 | Entra; donde falta, «no declara» |
+| Compras de empresas | 20 | Entra; donde falta, «no declara» |
+| Acciones recompradas (número) | 6–7 | No alcanza para el precio medio de recompra. Propongo sacarlo de la tabla de recompras del 10-K (apartado 5) y del 10-Q (parte II, apartado 2), que da el precio medio pagado cada mes. Python la lee como tabla; la lectura solo si falla |
+| Vencimientos de deuda a 1–5 años | 10 | El resto lo da solo en la nota de deuda; lo saca la lectura del 10-K con cita y Python lo verifica |
+| Concentración de clientes | 1 | `companyfacts` no trae los datos con dimensiones. Hay que leerla del XBRL del 10-K, como los segmentos; queda por contar cuántas la publican. Si no la publica, la ficha dice «no informa de clientes > 10 %», no «sin riesgo» |
+| Contingencias provisionadas | 6 | Solo como apoyo; los litigios salen de la lectura |
+| Ingresos pro forma de las compradas | 0 | La aportación de las compradas sale del MD&A (lectura) |
+
+- **Tasas base y supervivencia:** `companyfacts.zip` tiene 20.609 empresas e incluye las que dejaron de presentar informes, por ejemplo Bed Bath & Beyond (último informe en 2023), SVB Financial (2023) y Sears (2018). Las tasas base pueden calcularse sin sesgo de supervivencia si se usa todo el fichero y no solo el universo de hoy. El historial trimestral empieza hacia 2009 (XBRL), así que las tasas base cubren unos 15 años.
+- **Guía:** falta ver qué parte de las notas de resultados la da en cifras. Algunas empresas solo la dan en la conferencia, que no leemos; quedarán como «sin guía publicada».
+- **Fechas y litigios:** solo salen de la lectura. Cuántos aparecen lo veré con ADBE y DECK.
+- **Coste:** el cuestionario ampliado y las 8 notas de resultados se miden con la skill y por API en la ronda de decisiones.
+
+**Decisiones del usuario que traeré con datos de ADBE y DECK:**
+- los percentiles de las tasas base (justificación o rechazo);
+- los pasos de la sensibilidad;
+- la rentabilidad implícita ponderada;
+- los umbrales de la guía, de las recompras y deterioros, y de la coherencia del DCF;
+- la lista cerrada de ventajas;
+- las fuentes nuevas: la tabla de recompras del 10-K y 10-Q y los 48 sectores de Fama y French.
