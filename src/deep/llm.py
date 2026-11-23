@@ -28,6 +28,11 @@ class QuotaExhausted(RuntimeError):
     """The provider's daily quota is used up: stop and resume another day."""
 
 
+class Unavailable(RuntimeError):
+    """No provider could answer this request now (too large for the plan, overloaded): the company
+    stays at its stage and the next one goes on."""
+
+
 def backend() -> str:
     cfg = load()["llm"]
     return os.getenv(cfg["backend_env"], cfg["default_backend"]).strip().lower()
@@ -90,7 +95,7 @@ def ask(conn: sqlite3.Connection, stage: str, system: str, user: str) -> tuple:
 
 def _ask_api(conn, key, stage, system, user) -> Dict[str, Any]:
     from src.llm import LLMRequest, LLMRouter
-    from src.llm.exceptions import LLMDailyQuotaError
+    from src.llm.exceptions import LLMDailyQuotaError, LLMProviderUnavailableError
 
     profile = load()["llm"]["profiles"].get(stage.split(":")[0], "standard")
     start = time.time()
@@ -100,6 +105,8 @@ def _ask_api(conn, key, stage, system, user) -> Dict[str, Any]:
             response_format={"type": "json_object"}))
     except LLMDailyQuotaError as e:
         raise QuotaExhausted(str(e)) from e
+    except LLMProviderUnavailableError as e:
+        raise Unavailable(str(e)) from e
     answer = parse_json(r.content)
     _store(conn, key, stage, "api", r.provider, r.model, r.usage.prompt_tokens, r.usage.completion_tokens,
            time.time() - start, answer)

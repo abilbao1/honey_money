@@ -180,3 +180,8 @@ def test_paragraphs_rejoin_printed_lines_and_page_breaks():
         "broader product assortments may be more important to certain customers.",
         "We have experienced pricing and promotional pressure across our brands and channels during "
         "periods of elevated inventory."]
+
+
+def test_a_fall_written_in_words_matches_a_negative_signal():
+    pack = validate.Pack({}, {"S:x": -0.543})
+    assert validate.check_claims({"summary": "cae un 54.3%", "evidence": ["S:x"]}, pack) == []

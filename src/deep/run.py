@@ -256,6 +256,9 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
             logger.warning(f"Cupo diario del LLM agotado ({e}). Vuelve a lanzar mañana: DEEP sigue donde lo dejó.")
             out[comp.ticker] = "quota"
             break
+        except llm.Unavailable as e:
+            logger.warning(f"  {comp.ticker}: ningún proveedor del LLM responde ahora ({str(e)[:200]}). Sigue con la siguiente.")
+            out[comp.ticker] = "llm-unavailable"
     n = llm.pending()
     if n:
         logger.info(f"{n} peticiones esperan respuesta en {llm.queue_dir()} (skill deep-llm); después, vuelve a lanzar.")

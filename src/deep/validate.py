@@ -58,7 +58,9 @@ class Pack:
 
 
 def _pct_ok(p: float, allowed: List[float]) -> bool:
-    return any(abs(p - a) <= 1.0 or (a and abs(p / a - 1) <= 0.02) for a in allowed)
+    """Compared without sign: a fall is often written in words ("cae un 54.3%")."""
+    p = abs(p)
+    return any(abs(p - abs(a)) <= 1.0 or (a and abs(p / abs(a) - 1) <= 0.02) for a in allowed)
 
 
 def check_claims(content: Dict[str, Any], pack: Pack) -> List[str]:
