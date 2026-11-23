@@ -45,8 +45,9 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 - [x] 1.2 Primera vertical de punta a punta: ADBE (2026-11-23). El LLM funciona por API (`src/llm`) o con la skill `deep-llm` del proyecto mediante una cola de peticiones.
 - [x] 1.3 Ronda de decisiones metodológicas con ADBE (2026-11-23): tasa 9 % / 11 % con rango ±1 punto, capex solo en negocios no «asset-light», umbral de riesgos reescritos a recalibrar con las 29, probabilidades 25/50/25, bajista el más prudente.
 - [x] 1.4 Refinar (primera parte): segmentos, Form 4, 13D, noticias de Finnhub, I+D del software, segunda vertical (DECK), escenario «lo que descuenta el precio», ficha de una página.
-- [ ] 1.5 Mandato revisado (2026-11-23): el análisis se organiza en diez preguntas antes de invertir; cada variable se asigna a alguna o se borra. Nuevo: rentabilidad anual implícita (métrica principal de comparación), sensibilidad, coherencia del DCF, tasas base propias que limitan los supuestos, BPA y PER, crecimiento propio frente al comprado, asignación de capital, cumplimiento de la guía, balance en el bajista, concentración, litigios, beneficio ajustado, fechas, señales por escenario. Repetir ADBE y DECK (una por API) y repaso de la base de datos.
-- [ ] 1.6 Todas las empresas seleccionadas de las dos estrategias, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
+- [x] 1.5 Mandato revisado (2026-11-23): el análisis se organiza en diez preguntas antes de invertir; cada variable se asigna a alguna o se borra. Rentabilidad anual implícita, sensibilidad, coherencia del DCF, tasas base, BPA y PER, asignación de capital, guía, balance en el bajista, clientes, litigios, beneficio ajustado, fechas, señales por escenario. ADBE y DECK repetidas y ronda 3 de decisiones hecha.
+- [ ] 1.5b Ronda 3 (2026-11-23): umbrales y colores aprobados, riesgo de trampa por niveles, texto redactado por el modelo con cifras por marcadores de Python, análisis con la skill por defecto. Probar con DECK y parar.
+- [ ] 1.6 ADBE y las 27 empresas restantes de las dos estrategias, con la skill, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
 - [ ] 1.7 **Auditoría de cierre**.
 
 ## Fase 2 — Análisis técnico (corrección e integración de `tecnica`)

@@ -1,6 +1,6 @@
 Vas a continuar la Fase 1 del proyecto federales: **DEEP**, el análisis en profundidad de las empresas que selecciona FAST, junto con la **base de datos local** donde se guarda.
 
-Este mandato es la versión revisada del 2026-11-23. Sustituye al anterior y a las instrucciones sueltas de la ronda 2. La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
+Este mandato es la versión revisada del 2026-11-23, con la **ronda 3** añadida el mismo día (sección «Ronda 3: ajustes aprobados y prueba con DECK»). Sustituye al anterior y a las instrucciones sueltas de las rondas 2 y 3. La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
 
 ## Contexto
 
@@ -17,22 +17,13 @@ El autor no lee el código: juzga por resultados. Tus informes tienen que entend
 
 ## Dónde estamos
 
-**Ya funciona** (se conserva):
-- `federales deep` sobre ADBE y DECK de punta a punta: documentos por fecha, señales, lectura con citas verificadas, tesis, antítesis, DCF y DCF inverso, criterios de invalidación, ficha y base de datos SQLite;
-- el escenario «lo que descuenta el precio»;
-- segmentos desde el XBRL;
-- Form 4 y 13D;
-- noticias de Finnhub (devuelve tres meses por petición: pide mes a mes para cubrir el año);
-- I+D del software;
-- el LLM por API (`src/llm`) o con la skill `deep-llm`.
+**Ya funciona** (se conserva), tras los commits `cb65f09` y `f1b161e`:
+- `federales deep` sobre ADBE y DECK de punta a punta, organizado en las diez preguntas: documentos por fecha, señales, lectura con citas verificadas, tesis, antítesis, DCF y DCF inverso, escenario «lo que descuenta el precio», rentabilidad implícita, sensibilidad, BPA y PER, coherencia del DCF, tasas base, balance en el bajista, guía, asignación de capital, criterios de invalidación, ficha y detalle;
+- base de datos SQLite con migraciones numeradas y análisis que no se sobrescriben;
+- segmentos desde el XBRL, Form 4 y 13D, noticias de Finnhub (mes a mes), las 48 industrias de Fama y French;
+- el LLM por API (`src/llm`) y con la skill `deep-llm`. La API funciona, pero con el plan gratuito los resultados son peores: **a partir de ahora los análisis se hacen con la skill**.
 
-**A medias** cuando se paró la sesión anterior:
-- `config/industries_ff48.json`, sin commit;
-- las migraciones numeradas de `src/db.py`.
-
-Revísalos y continúa desde ahí.
-
-**Sin hacer:** el camino por API no se ha probado nunca con DEEP; las 34 llamadas al LLM las contestó la skill.
+**Ronda de decisiones hecha:** el usuario revisó la ficha y el detalle de ADBE y DECK y aprobó los ajustes de la sección «Ronda 3».
 
 ## Qué queremos
 
@@ -178,35 +169,69 @@ Mide y presenta el coste de la empresa nueva con el cuestionario ampliado, tanto
   - las cifras finales salen de Python y se reproducen.
 - La rentabilidad implícita, la sensibilidad, el BPA y PER, la coherencia del DCF y las tasas base tienen tests con casos conocidos.
 - FAST no cambia: filtro, universo y puntuaciones idénticos en las dos estrategias. Si algo cambia, se explica.
-- Una de las dos empresas se ejecuta por API, y comparas calidad y coste con la skill.
+- La ficha se lee como un texto, no como una lista de datos (ver «Ronda 3»), y ninguna cifra del texto sale de fuera de Python.
+
+## Ronda 3: ajustes aprobados y prueba con DECK
+
+El usuario revisó la ficha y el detalle de ADBE y DECK (corte 2026-11-22) y aprobó todo lo que sigue. Las reglas numéricas van a `config/deep.json` con la versión incrementada; ninguna se escribe en el código.
+
+### A. Reglas y umbrales
+
+1. **Tasas base:** un supuesto por encima del percentil 90 exige justificación citada; por encima del 97 se rechaza. El texto recuerda que las tasas solo miran a las empresas que sobrevivieron (sesgo de supervivencia).
+2. **Sensibilidad:** pasos de ±2 puntos en crecimiento y margen y de ±1 en tasa de descuento y crecimiento terminal. Las dos tasas son iguales para todas las empresas, así que **«de qué depende» compara solo crecimiento y margen**; las tasas siguen en la tabla.
+3. **Rentabilidad implícita ponderada:** sobre flujos ponderados. Se quita la «media de rentabilidades» de la ficha.
+4. **«No cumple su guía»:** cuenta la proporción de periodos fallados. Ámbar desde el 25 %, rojo desde el 50 %. Con menos de 4 periodos con dato, como mucho ámbar.
+5. **«Recompra caro o deteriora fondo de comercio»:**
+   - deterioro a partir del 10 % del fondo de comercio en 3 años;
+   - la recompra se compara con el **valor del escenario normal**, no con el precio de hoy, usando el precio medio realmente pagado (tabla mensual de recompras, punto 8). Como ese valor sale de nuestros supuestos, esta parte de la señal llega **como mucho a ámbar**.
+6. **Coherencia del DCF:** aviso si un escenario gana más del doble de ingresos por dólar reinvertido que su historia. Solo se mide si la empresa reinvierte al menos el 2 % de sus ingresos; si no, se escribe «no medible» y no se muestran cifras por escenario (evita cosas como «−1,65 $ por dólar» de DECK).
+7. **Tipos de ventaja (lista cerrada):** efectos de red, costes de cambio, intangibles, ventaja de costes, escala eficiente y «ninguna».
+8. **Fuentes nuevas aprobadas:** las 48 industrias de Fama y French (ya en uso) y la tabla mensual de recompras de los 10-Q y 10-K (precio medio y acciones compradas por mes).
+9. **BPA:** la diferencia entre margen neto y margen de caja usa la **mediana** de 3 años, no la media (la media de ADBE incluye la penalización de Figma). El tope del 3 % anual en el ritmo de las acciones se queda.
+10. **Colores de las preguntas 8 y 10:** verde si la rentabilidad implícita supera la tasa exigida en más de 2 puntos, ámbar entre la tasa y tasa + 2, rojo por debajo de la tasa.
+    - la **pregunta 8** usa la rentabilidad del escenario **normal**;
+    - la **pregunta 10** usa la **ponderada** y además da el **puesto de la empresa entre las analizadas en el mismo corte** (esa es la comparación real con las alternativas).
+11. **Riesgo de trampa de valor:** bajo con 0–1 señales rojas, moderado con 2–3 y alto con 4 o más. «Riesgos del 10-K muy reescritos» llega **como mucho a ámbar**: es un aviso para leerlos, no una evidencia.
+12. **Pregunta 1 sin color:** es la presentación de la empresa, no un juicio. La concentración de clientes (un cliente con ≥10 % de las ventas o de los cobros) pasa a la **pregunta 7**.
+13. **Veredicto de la tesis:** se renombra a **«Diagnóstico del frenazo»** con tres valores: *temporal*, *incierto* o *estructural* (sustituye a «pasajero»), seguido de una frase que diga por qué.
+
+### B. El texto lo redacta el modelo, las cifras las pone Python
+
+Hoy la ficha es una lista de datos pegados. Debe leerse como un texto coherente, pensando ya en el HTML de la Fase 3, donde no todo pueden ser datos.
+
+- **Python** sigue calculando todas las cifras, colores y comparaciones.
+- **Para cada pregunta**, la skill recibe un paquete con cada dato **y su referencia**: mediana de su industria (FF48), su propia media o mediana de 3 años, percentil en el universo, umbral de la regla y el color que le ha dado Python, más las citas disponibles. Con esa referencia el modelo sabe si un valor es bueno o malo; sin ella no debe juzgarlo. Si a un dato importante le falta referencia (por ejemplo, márgenes frente a la industria), añádela si sale de los datos que ya tenemos.
+- **El modelo escribe 2–4 frases por pregunta** que expliquen qué significa cada dato y por qué importa. La **pregunta 1** es un párrafo de presentación: qué vende, a quién, por qué canales, dónde y cuánto pesa cada parte (sin segmentos de menos del 5 %, con nombres legibles, sin prefijos del XBRL como `StatementBusinessSegments:`). Un cliente sin nombre en el 10-K se escribe «un cliente», no «One Customer».
+- **Las cifras solo entran como marcadores** (`{S:revenue_ttm}`, `{F588}`…) que Python rellena con su formato. El validador rechaza cualquier número escrito a mano fuera de un marcador (salvo años y fechas) y un texto que contradiga el color de Python (una pregunta en rojo no puede concluir que todo está bien).
+- **Una petición de redacción por empresa, al final**, con todo el análisis delante, para que tesis, preguntas y escenarios no se contradigan. Encima de las diez preguntas va un **resumen de 3–4 frases**.
+- **El detalle** empieza cada pregunta con el texto redactado y debajo deja la evidencia (datos y tablas, como ahora).
+- Se guarda en la base de datos el texto con marcadores y el texto ya rellenado, separado de los datos, para que el HTML pueda usar los dos.
+- Mide el coste de la petición nueva en tokens y dilo en el informe.
+
+### C. Errores de DECK que hay que corregir
+
+- **La tesis se publicó sin pasar el validador** (le faltaban 4 explicaciones de señales). La petición se repite hasta que pase; si a los dos intentos sigue sin pasar, para y explícalo.
+- **El texto del bajista dice «por qué el bajista vale más que el precio»**, y vale exactamente el precio (78 $ frente a 77,94 $, +0 %). Comprueba si el ajuste de la antítesis cae en el precio por construcción y que los textos se escriban después de las cifras y concuerden con ellas.
+- **Margen de partida sin extraordinarios:** comprueba que el 18 % de DECK no incluye las devoluciones de aranceles (unos 88 M$) y, si las incluye, que se descuentan.
+
+### D. Prueba y parada
+
+1. Aplica A, B y C y ejecuta **solo DECK** con la skill.
+2. Presenta la ficha y el detalle nuevos, el coste y lo que cambia frente a la versión anterior. **Para y espera.**
+3. Si el usuario lo aprueba: ADBE y las 27 empresas restantes, con la skill, de forma incremental y reanudable, con el recuento de uso de las variables. Después, la auditoría.
 
 ## Decisiones que son del usuario (principio 8)
 
-Plantéalas con tu recomendación y con datos de ADBE y DECK; no las decidas tú:
-- los percentiles de las tasas base que exigen justificación y los que rechazan;
-- los pasos de la sensibilidad;
-- la definición de la rentabilidad implícita ponderada (sobre flujos ponderados o como media de rentabilidades);
-- los umbrales de «no cumple su guía», «recompra caro o deteriora fondo de comercio» y de la coherencia del DCF;
-- la lista cerrada de tipos de ventaja;
-- cualquier fuente nueva.
+Las de la ronda 3 ya están tomadas. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
 
 ## Paradas
 
-1. **Plan:** antes de programar lo nuevo, añade a `docs/deep/diseno.md` una sección corta (una página como mucho) con:
-   - cómo encaja todo en las diez preguntas;
-   - qué tablas cambian;
-   - qué falta por medir de cada fuente nueva.
-
-   Preséntamela y espera.
-2. **Ronda de decisiones,** con ADBE y DECK repetidas (una por API), junto con el **repaso de la base de datos**: qué guarda, qué no, cómo conserva el histórico y cómo cambia el esquema. Para antes de pasar al resto de empresas.
-3. **Resto de empresas,** de forma incremental y reanudable, con el recuento de uso de las variables.
-4. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
+1. ~~Plan en `docs/deep/diseno.md`~~ (hecho).
+2. ~~Ronda de decisiones con ADBE y DECK~~ (hecha: ronda 3).
+3. **Prueba de la ronda 3 con DECK** (sección D). Para y espera.
+4. **ADBE y las 27 restantes,** con el recuento de uso de las variables y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
+5. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
 
 ## Tu primera respuesta
 
-Confirma en pocas líneas que entiendes:
-- la estructura de las diez preguntas;
-- la regla de que una variable sin pregunta se borra;
-- que lo ya hecho se conserva.
-
-Después revisa lo que quedó a medias (`config/industries_ff48.json`, `src/db.py`) y presenta la sección del diseño. No programes lo nuevo hasta que lo apruebe.
+Confirma en pocas líneas que entiendes los ajustes de la ronda 3 y cómo vas a montar la redacción con marcadores (qué recibe la skill, qué valida Python). Después aplícalos y ejecuta DECK; no hace falta que esperes aprobación del plan.
