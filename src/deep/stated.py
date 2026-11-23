@@ -11,6 +11,7 @@ Only verified data (quote found and its numbers in the quote) of documents filed
 cutoff is used.
 """
 import json
+import re
 import sqlite3
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -89,6 +90,9 @@ def guidance_check(conn, doc_ids: List[str], cf: CompanyFacts, cik: str, cutoff:
         end = period_end(cal, key[1], key[2])
         if not end or d["filed_at"] > end:
             continue                                          # guidance given after the period closed
+        a = actual(cf, key[0], end, key[2])
+        if a and not 0.5 <= a / ((low + high) / 2 or 1) <= 2:
+            continue                                          # mislabelled period (a quarter read as the year)
         if key not in latest or d["filed_at"] >= latest[key]["issued"]:
             latest[key] = {"metric": key[0], "fiscal_year": key[1], "fiscal_quarter": key[2], "end": end,
                            "low": min(low, high), "high": max(low, high), "issued": d["filed_at"], "url": d["url"], "quote": d["quote"]}
@@ -154,17 +158,34 @@ def tax_rate(cf: CompanyFacts) -> float:
     return min(hi, max(lo, rate))
 
 
+NON_CASH = re.compile(r"(?i)impair|deterior|write.?(down|off)|non.?cash|amortiz|depreci|stock.?based|acciones")
+GAIN = re.compile(r"(?i)refund|gain|benefit|reimburs|recover|devoluci|reembols|ganancia|beneficio|recuper")
+
+
+def scaled(amount: float, period_revenue: Optional[float]) -> float:
+    """Dollars of an amount the reader may have copied from a table «in thousands» or «in millions»: the
+    smallest scale at which it is at least 0.1 % of the revenue of its period."""
+    if not period_revenue:
+        return amount
+    for k in (1, 1e3, 1e6):
+        if abs(amount) * k >= 0.001 * period_revenue:
+            return amount * k
+    return amount
+
+
 def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[str, Any]:
     """After-tax cash effect of the one-offs of the last 12 months that the reading identified with a
-    quote. Per concept, the figure covering the most months up to 12 (no annualizing); an effect in
-    margin points becomes dollars with the revenue of its period."""
+    quote: costs are added back to the margin and one-off gains (refunds, gains on sales) taken out.
+    Per concept, the figure covering the most months up to 12 (no annualizing); an effect in margin
+    points becomes dollars with the revenue of its period. Impairments and other non-cash items do not
+    count: the starting margin is a cash margin."""
     rev = dict(quarters(cf, "revenue"))
     rate = tax_rate(cf)
     best: Dict[str, Dict[str, Any]] = {}
     for d in data(conn, doc_ids, "one_off"):
         f = d["fields"]
-        if f.get("recurring"):
-            continue
+        if f.get("recurring") or NON_CASH.search(str(f.get("concept", ""))):
+            continue                       # the starting margin is a cash margin: impairments do not move it
         end, months = f.get("period_end") or d["period_end"], int(f.get("months") or 3)
         try:
             if not end or months > 12 or not 0 <= (_d(ttm_end) - _d(end)).days <= 366 - 30 * months:
@@ -172,14 +193,17 @@ def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[s
         except ValueError:
             continue
         amount = f.get("amount_usd")
+        base = sum(v for e, v in rev.items() if 0 <= (_d(end) - _d(e)).days < 30 * months) or None
         if amount is None and f.get("margin_points") is not None:
-            base = sum(v for e, v in rev.items() if 0 <= (_d(end) - _d(e)).days < 30 * months) or None
             amount = float(f["margin_points"]) * base if base else None
+        elif amount is not None:
+            amount = scaled(float(amount), base)
         if amount is None:
             continue
+        sign = -1.0 if GAIN.search(str(f.get("concept", ""))) else 1.0
         key = str(f.get("concept", "")).strip().lower()
         if key not in best or months > best[key]["months"]:
-            best[key] = {"concept": f.get("concept"), "amount": abs(float(amount)), "months": months, "end": end,
+            best[key] = {"concept": f.get("concept"), "amount": sign * abs(float(amount)), "months": months, "end": end,
                          "quote": d["quote"], "url": d["url"], "form": d["form"]}
     items = list(best.values())
     return {"items": items, "pre_tax": sum(i["amount"] for i in items), "after_tax": sum(i["amount"] for i in items) * (1 - rate),

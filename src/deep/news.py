@@ -91,7 +91,7 @@ def tone(conn: sqlite3.Connection, aid: int, company: str, ticker: str, cutoff: 
     lines = "\n".join(f"{r['id']} [{r['date']} · {r['source']}] {r['headline']}" + (f" — {r['summary']}" if r["summary"] else "")
                       for r in rows)
     user = prompt("news.md").format(company=company, ticker=ticker, cutoff=cutoff, n=len(rows), headlines=lines)
-    key, answer = llm.ask(conn, f"news:{aid}", prompt("news_system.md"), user)
+    key, answer = llm.ask(conn, f"news:{ticker}", prompt("news_system.md"), user)
     if answer is None:
         return "waiting"
     errors = check(answer, {r["id"] for r in rows})

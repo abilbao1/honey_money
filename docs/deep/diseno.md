@@ -166,7 +166,7 @@ Lo mediré de verdad en la vertical.
 
 ## 10. Mandato revisado (2026-11-23): las diez preguntas
 
-Estado: **propuesta, pendiente de aprobación**. Lo que ya funciona se conserva y se reordena por pregunta. Cada variable declara en `config/deep.json` a qué preguntas sirve y con qué papel. Un test falla si alguna no tiene pregunta.
+Estado: **aprobado el 2026-11-23 e implementado**. Lo que ya funciona se conserva y se reordena por pregunta. Cada variable declara en `config/deep.json` a qué preguntas sirve y con qué papel. Un test falla si alguna no tiene pregunta.
 
 | # | Pregunta | Ya hecho (se conserva) | Nuevo — Python | Nuevo — lectura o tesis (LLM, con cita) |
 |---|---|---|---|---|
@@ -183,14 +183,15 @@ Estado: **propuesta, pendiente de aprobación**. Lo que ya funciona se conserva 
 
 **La ficha** lleva delante el veredicto y el riesgo de trampa. Después, una o dos líneas por pregunta con su color y el cuadro de escenarios. **El detalle** sigue el mismo orden. Las dos se generan desde la base de datos (`report.py`): cambiar a HTML en la Fase 3 no toca el análisis.
 
-**Tablas que cambian** (migración 2; una sola, numerada):
+**Tablas que cambian** (migraciones 2 y 3):
 - `analysis`: añade `inputs_key`, la huella de documentos, configuración, prompts y corte. Clave única `(cik, ejecución de FAST, inputs_key)`. Un análisis terminado no se toca; si algo cambia, se crea otro y el vigente es el último terminado.
 - `invalidation` pasa a `rule`, con `kind`: invalidación o señal de bajista, normal o alcista. Nueva `rule_check`: una fila por comprobación, con fecha, corte, estado y valores.
 - Nuevas:
   - `projection`: escenario × año, con fecha, ingresos, margen, flujo, margen neto, acciones y BPA;
-  - `guidance`: nota de resultados × métrica × periodo fiscal, con rango, cita y si se verificó;
+  - `datum`: los datos de formato fijo de la lectura (guía, BPA ajustado, extraordinarios, aportación de las compradas, precio y volumen, fechas, litigios, proveedores, recompras), con su cita y si se verificó; la guía se compara con lo real en Python a partir de aquí (en la implementación sustituyó a una tabla `guidance` solo para la guía);
   - `base_rate`: tasas base por fecha de corte (distribuciones del universo).
 - `scenario` añade la rentabilidad implícita.
+- `result` (migración 3): lo que Python calcula para un análisis además de las filas de escenarios (sensibilidad, coherencia, balance en el bajista, guía comparada, tasas base usadas, fechas), en JSON.
 - `signal` no cambia; el papel y las preguntas salen de la configuración.
 - `llm_call` y `reading` no se tocan.
 

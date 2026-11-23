@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md). Keys named 'proposal' list values proposed by the session and pending the user's decision.",
   "documents": {
     "10-K": {

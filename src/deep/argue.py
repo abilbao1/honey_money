@@ -46,12 +46,8 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
     details = {f"S:{s['name']}": s["detail"] or "" for s in sig_rows}
     news = headlines or []
     nlines = [f"{h['id']} [{h['date']} · {h['source']}] {h['headline']}" for h in news]
-    return {"facts": "
-".join(lines), "data": "
-".join(dlines) or "(ninguno)", "signals": "
-".join(slines),
-            "news": "
-".join(nlines) or "(sin titulares)",
+    return {"facts": "\n".join(lines), "data": "\n".join(dlines) or "(ninguno)", "signals": "\n".join(slines),
+            "news": "\n".join(nlines) or "(sin titulares)",
             "pack": validate.Pack(facts, signals, sources, details, {h["id"] for h in news})}
 
 
@@ -119,7 +115,7 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
         moat_types=" | ".join(th["moat_types"]), moat_strengths="|".join(th["moat_strengths"]),
         signposts_min=th["signposts_per_scenario"][0], signposts_max=th["signposts_per_scenario"][1],
         metrics=", ".join(inv["metrics"]), min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
-    key, answer, errors = _ask_valid(conn, f"thesis:{ctx['analysis_id']}", user,
+    key, answer, errors = _ask_valid(conn, f"thesis:{ctx['ticker']}", user,
                                      lambda a: validate.check_thesis(a, ev["pack"], flagged, available, ctx["above_price"],
                                                                      ctx["base_rate_check"]))
     if answer is None:
@@ -133,11 +129,10 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
     user = prompt("antithesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
         base=ctx["base_text"], reverse=ctx["reverse_text"], signals=ctx["evidence"]["signals"],
-        facts=ctx["evidence"]["facts"] + "
-" + ctx["evidence"]["data"],
+        facts=ctx["evidence"]["facts"] + "\n" + ctx["evidence"]["data"],
         thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]),
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
-    key, answer, errors = _ask_valid(conn, f"antithesis:{ctx['analysis_id']}", user,
+    key, answer, errors = _ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
                                      lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available))
     if answer is None:
         return None

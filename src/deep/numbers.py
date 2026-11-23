@@ -54,9 +54,9 @@ def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_off
     if one_offs["items"]:
         margin += one_offs["after_tax"] / rev[1]
         sigs.append(Signal("fcf_after_sbc_margin_adjusted", margin, rev[0],
-                           f"margen de partida sin extraordinarios: {cash[1] / rev[1]:.1%} + {one_offs['after_tax'] / 1e6:,.0f} M$ "
+                           f"margen de partida sin extraordinarios: {cash[1] / rev[1]:.1%} {one_offs['after_tax'] / 1e6:+,.0f} M$ "
                            f"después de impuestos ({one_offs['tax_rate']:.0%}) de " + "; ".join(
-                               f"{i['concept']} {i['amount'] / 1e6:,.0f} M$ ({i['months']} meses a {i['end']})" for i in one_offs["items"])))
+                               f"{i['concept']} {i['amount'] / 1e6:+,.0f} M$ ({i['months']} meses a {i['end']})" for i in one_offs["items"])))
     b = V.Base(revenue=rev[1], margin=margin, net_debt=net_debt, shares=shares, price=price, as_of=rev[0],
                net_margin_gap=h["net_margin_gap"], share_change=min(hi, max(lo, share_change or 0.0)),
                reinvestment_rate=h["reinvestment_rate"], sales_to_capital=h["sales_to_capital"])

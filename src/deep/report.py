@@ -45,6 +45,17 @@ def _month(d: Optional[str]) -> str:
     return f"{MONTHS[int(d[5:7]) - 1]}-{d[:4]}" if d else "?"
 
 
+def _fields(x) -> str:
+    """A read datum in words: its values, amounts in millions."""
+    f = json.loads(x["fields"]) if isinstance(x["fields"], str) else x["fields"]
+    out = []
+    for k, v in f.items():
+        if v in (None, "", False):
+            continue
+        out.append(f"{v / 1e6:,.0f} M$" if k == "amount_usd" and isinstance(v, (int, float)) else str(v))
+    return " · ".join(out)
+
+
 def _pct(v: Optional[float], sign: bool = False) -> str:
     return "sin dato" if v is None else (f"{v:+.1%}" if sign else f"{v:.1%}")
 
@@ -131,7 +142,7 @@ def q1(d):
     org = sig.get("organic_revenue_growth")
     cust = sig.get("customer_max_revenue_share")
     rec = sig.get("customer_max_receivables_share")
-    color = "amber" if cust and cust["value"] is not None and cust["value"] >= 0.10 else "green"
+    color = "amber" if any(c and c["value"] is not None and c["value"] >= 0.10 for c in (cust, rec)) else "green"
     short = (f"Ingresos de 12 meses {fmt('revenue_ttm', sig['revenue_ttm']['value']) if 'revenue_ttm' in sig else '?'}"
              + (f"; segmentos: {', '.join(parts)}" if parts else "")
              + (f"; crecimiento propio {fmt('x', org['value'])}" if org else "")
@@ -142,7 +153,7 @@ def q1(d):
             lines.append(f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}")
     for kind, label in (("price_volume", "Precio y volumen"), ("supplier", "Proveedores"), ("acquired_revenue", "Aportación de las compradas")):
         for x in (x for x in d["data"] if x["kind"] == kind):
-            lines.append(f"- {label} ({x['form']} {x['filed_at']}): {x['fields']} — «{x['quote']}»")
+            lines.append(f"- {label} ([{x['form']} {x['filed_at']}]({x['url']})): {_fields(x)} — «{x['quote']}»")
     return color, short, lines
 
 
@@ -191,7 +202,7 @@ def q4(d):
 
 
 def q5(d):
-    tests = _tests_of(d, 5)
+    tests = [(n, s) for n, s in _checklist(d) if s]          # the whole value-trap list answers question 5
     reds = [LABELS[n] for n, s in tests if s["color"] == "red"]
     ambers = [LABELS[n] for n, s in tests if s["color"] == "amber"]
     all_reds = _reds(d)
@@ -199,7 +210,7 @@ def q5(d):
     moat = d["the"].get("moat") or {}
     br = d["res"].get("base_rates", {})
     react = br.get("reacceleration")
-    short = (f"Lista de la trampa: {len(reds)} rojas" + (f" ({', '.join(reds)})" if reds else "")
+    short = (f"Lista de la trampa: {len(reds)} rojas de {len(load()['checklist']['tests'])}" + (f" ({', '.join(reds)})" if reds else "")
              + (f", ámbar: {', '.join(ambers)}" if ambers else "") + ". "
              + (f"Ventaja: {moat.get('type')} ({moat.get('strength')}). " if moat else "")
              + (f"De las empresas con su mismo frenazo ({react['bucket']}), el {react['share_above_10pct']:.0%} volvió a crecer más del 10 % anual en 3 años."
@@ -293,7 +304,7 @@ def q7(d):
         lines += [f"| {_month(r['period_end'])} | {r['due'] / 1e6:,.0f} M$ | {r['cash_flow'] / 1e6:,.0f} M$ | {r['cash'] / 1e6:,.0f} M$ |"
                   for r in bb["path"]]
     for x in lits:
-        lines.append(f"- **Litigio o contingencia** ([{x['form']} {x['section']} {x['filed_at']}]({x['url']})): {x['fields']} — «{x['quote']}»")
+        lines.append(f"- **Litigio o contingencia** ([{x['form']} {x['section']} {x['filed_at']}]({x['url']})): {_fields(x)} — «{x['quote']}»")
     for n in ("adjusted_to_gaap_eps", "customer_max_revenue_share", "customer_max_receivables_share", "working_capital_vs_sales", "dso_days", "dio_days"):
         if n in sig:
             lines.append(f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}")
@@ -506,7 +517,8 @@ def detail(conn, d, fast) -> str:
     offs = d["res"].get("one_offs") or {}
     if offs.get("items"):
         L += ["", "## Extraordinarios quitados del margen de partida", ""]
-        L += [f"- {i['concept']}: {i['amount'] / 1e6:,.0f} M$ ({i['months']} meses a {i['end']}, [{i['form']}]({i['url']})) — «{i['quote']}»"
+        L += [f"- {i['concept']}: {'+' if i['amount'] > 0 else '−'}{abs(i['amount']) / 1e6:,.0f} M$ al margen ({i['months']} meses a {i['end']}, "
+              f"[{i['form']}]({i['url']})) — «{i['quote']}»"
               for i in offs["items"]]
     L.append("\n## Evidencia citada\n")
     cited = sorted({e for blob in (the, anti) for e in _all_ev(blob)}, key=lambda x: (x[0], int(x[1:]) if x[1:].isdigit() else 0))
@@ -516,7 +528,7 @@ def detail(conn, d, fast) -> str:
             f = conn.execute(f"SELECT f.*, d.form, d.section, d.filed_at, d.url FROM {table} f JOIN document d ON d.id=f.document_id "
                              "WHERE f.id=?", (int(e[1:]),)).fetchone()
             if f:
-                what = f["statement"] if e[0] == "F" else f"{f['kind']} {f['fields']}"
+                what = f["statement"] if e[0] == "F" else f"{f['kind']}: {_fields(f)}"
                 L.append(f"- **{e}** [{f['form']} {f['section']}, {f['filed_at']}]({f['url']}): {what} — «{f['quote']}»")
         elif e.startswith("S:") and e[2:] in d["sig"]:
             s = d["sig"][e[2:]]

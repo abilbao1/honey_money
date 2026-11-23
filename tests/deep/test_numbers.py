@@ -128,3 +128,11 @@ def test_every_signal_of_the_code_serves_a_question():
     assert all(v["questions"] and {str(q) for q in v["questions"]} <= qs for v in catalog.values())
     for t in load()["checklist"]["tests"].values():
         assert t["signal"] in catalog
+
+
+def test_one_off_amounts_read_from_tables_in_thousands_are_scaled():
+    from src.deep.stated import GAIN, scaled
+
+    assert scaled(87_900, 1.48e9) == 87_900_000          # a quarter of 1,480 M$: 87,900 is «in thousands»
+    assert scaled(70e6, 6.6e9) == 70e6
+    assert GAIN.search("IEEPA tariff net refunds") and not GAIN.search("Acquisition-related expenses")

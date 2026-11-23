@@ -40,7 +40,7 @@ def tenk_sections(text: str, wanted=("1", "1A", "7")) -> Dict[str, str]:
 
 
 _NOTE_RE = re.compile(r"(?im)^\s*(?:note\s+)?(\d{1,2})\.?\s*[-—–:.]?\s*(commitments and contingencies|contingencies|legal proceedings|litigation)\b.*$")
-_ANY_NOTE_RE = re.compile(r"(?im)^\s*(?:note\s+)?\d{1,2}\.?\s*[-—–:.]?\s*[A-Z][A-Za-z ,&'’-]{3,80}$")
+_ANY_NOTE_RE = re.compile(r"(?m)^[ \t]*(?:NOTE|Note)[ \t]+\d{1,2}\.?[ \t]*[-—–:.]?[ \t]*[A-Z][A-Za-z ,&'’-]{3,80}$")
 
 
 def contingencies_note(text: str, max_chars: int = 20000) -> str:
