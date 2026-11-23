@@ -1,0 +1,175 @@
+"""Gather the documents of one company published on or before the cutoff (point-in-time).
+
+From the SEC filing index (submissions): the last 10-K and the one before (to see what changed),
+the last 10-Q after it and the same quarter a year earlier, the last earnings releases (8-K 2.02,
+exhibit 99.1) and the 8-K events of the last year. Downloads are cached under
+data/cache/deep/filings; the text of each section goes to data/cache/deep/text and its index to the
+`document` table. Nothing filed after the cutoff is used.
+"""
+import hashlib
+import json
+import logging
+import sqlite3
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from src.db import upsert
+from src.deep import documents as D
+from src.deep.config import load
+from src.fetch.sec_http import fetch_sec_bytes
+from src.screening.config.settings import settings
+
+logger = logging.getLogger(__name__)
+ARCHIVES = "https://www.sec.gov/Archives/edgar/data"
+
+
+def cache_dir() -> Path:
+    return settings.CACHE_DIR / "deep"
+
+
+def _get(url: str, dest: Path, refresh: bool = False) -> Optional[bytes]:
+    if dest.is_file() and not refresh:
+        return dest.read_bytes()
+    raw = fetch_sec_bytes(url)
+    if raw is not None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+    elif dest.is_file():
+        return dest.read_bytes()
+    return raw
+
+
+def filings(cik: str, online: bool) -> List[Dict[str, Any]]:
+    """Every filing of the SEC index of the company (recent list), latest first."""
+    dest = cache_dir() / "submissions" / f"CIK{cik}.json"
+    fresh = dest.is_file() and date.fromtimestamp(dest.stat().st_mtime) == date.today()
+    raw = _get(f"https://data.sec.gov/submissions/CIK{cik}.json", dest, refresh=online and not fresh)
+    if raw is None:
+        raise RuntimeError(f"No SEC filing index for CIK {cik} (run online once)")
+    rec = json.loads(raw)["filings"]["recent"]
+    return [dict(zip(rec, vals)) for vals in zip(*rec.values())]
+
+
+def select(rows: List[Dict[str, Any]], cutoff: str) -> List[Dict[str, Any]]:
+    """The filings DEEP reads, each with the role it plays; only those filed on or before the cutoff."""
+    cfg = load()["documents"]
+    rows = [r for r in rows if r["filingDate"] <= cutoff]
+    out: List[Dict[str, Any]] = []
+    tenk = [r for r in rows if r["form"] == "10-K"]
+    if tenk:
+        out.append(dict(tenk[0], role="10-K"))
+        if len(tenk) > 1:
+            out.append(dict(tenk[1], role="10-K prior"))
+        tenq = [r for r in rows if r["form"] == "10-Q" and r["filingDate"] > tenk[0]["filingDate"]]
+        if tenq:
+            q = tenq[0]
+            out.append(dict(q, role="10-Q"))
+            target = date.fromisoformat(q["reportDate"]) - timedelta(days=364)
+            prior = [r for r in rows if r["form"] == "10-Q" and r["reportDate"]
+                     and abs((date.fromisoformat(r["reportDate"]) - target).days) <= 20]
+            if prior:
+                out.append(dict(prior[0], role="10-Q prior"))
+    since = (date.fromisoformat(cutoff) - timedelta(days=cfg["8-K"]["lookback_days"])).isoformat()
+    eightk = [r for r in rows if r["form"] == "8-K" and r["filingDate"] >= since]
+    for r in [r for r in eightk if "2.02" in r["items"].split(",")][: cfg["8-K"]["earnings_releases"]]:
+        out.append(dict(r, role="8-K:2.02"))
+    events = set(cfg["8-K"]["event_items"])
+    for r in eightk:
+        if events & set(r["items"].split(",")):
+            out.append(dict(r, role="8-K"))
+    return out
+
+
+def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """{section: text} of a filing. 10-K: items 1, 1A, 7; 10-Q: MD&A; 8-K: the body ("BODY") when it
+    reports an event, and the exhibit 99.1 ("EX99") of an earnings release."""
+    cfg = load()["documents"]
+    acc = r["accessionNumber"].replace("-", "")
+    base = f"{ARCHIVES}/{int(cik)}/{acc}"
+    folder = cache_dir() / "filings" / r["accessionNumber"]
+    name = r["primaryDocument"].split("/")[-1]
+    raw = _get(f"{base}/{name}", folder / name)
+    if raw is None:
+        return None
+    text = D.html_to_text(raw.decode("utf-8", errors="replace"))
+    if r["role"].startswith("10-K"):
+        return D.tenk_sections(text, cfg["10-K"]["sections"])
+    if r["role"].startswith("10-Q"):
+        mdna = D.tenq_mdna(text)
+        return {"MDA": mdna} if mdna else {}
+    out = {}
+    if set(cfg["8-K"]["event_items"]) & set(r["items"].split(",")):
+        out["BODY"] = text
+    if r["role"] == "8-K:2.02":
+        idx = _get(f"{base}/index.json", folder / "index.json")
+        items = json.loads(idx)["directory"]["item"] if idx else []
+        ex = [i["name"] for i in items if "99" in i["name"].lower() and "ex" in i["name"].lower()
+              and i["name"].lower().endswith((".htm", ".html"))]
+        if ex:
+            name = sorted(ex, key=lambda n: ("991" not in n.replace(".", "").replace("-", ""), n))[0]
+            raw = _get(f"{base}/{name}", folder / name)
+            if raw:
+                out["EX99"] = D.html_to_text(raw.decode("utf-8", errors="replace"))
+    return out
+
+
+def collect(conn: sqlite3.Connection, cik: str, cutoff: str, online: bool) -> List[str]:
+    """Indexes the documents of one company; returns the ids of those DEEP reads (not the priors)."""
+    cfg = load()["documents"]
+    cpt = load()["reading"]["chars_per_token"]
+    chosen = select(filings(cik, online), cutoff)
+    texts: Dict[tuple, str] = {}           # (role, accession, section) -> text
+    meta: Dict[tuple, Dict[str, Any]] = {}
+    seen = set()
+    for r in chosen:
+        if r["accessionNumber"] in seen:   # an 8-K with results and an event: both sections, once
+            continue
+        seen.add(r["accessionNumber"])
+        cached = (cache_dir() / "filings" / r["accessionNumber"]).is_dir()
+        sections = _download(cik, r) if (online or cached) else None
+        if sections is None:
+            logger.warning(f"  {r['form']} {r['accessionNumber']} not available (run online)")
+            continue
+        for sec, body in sections.items():
+            texts[(r["role"], r["accessionNumber"], sec)] = body
+            meta[(r["role"], r["accessionNumber"], sec)] = r
+    priors = {(role[:-len(" prior")], sec): (acc, body) for (role, acc, sec), body in texts.items()
+              if role.endswith(" prior")}
+    read_ids = []
+    for (role, acc, sec), body in texts.items():
+        r = meta[(role, acc, sec)]
+        doc_id = f"{acc}:{sec}"
+        path = cache_dir() / "text" / f"{acc}_{sec}.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        path.write_text(body, encoding="utf-8")
+        prior_id, share = None, None
+        if (role, sec) in priors:
+            prior_acc, prior_body = priors[(role, sec)]
+            prior_id = f"{prior_acc}:{sec}"
+            old = conn.execute("SELECT text_sha256, changed_share FROM document WHERE id=? AND prior_id=?",
+                               (doc_id, prior_id)).fetchone()
+            changes = path.with_suffix(".changes.json")
+            if old and old["text_sha256"] == sha and old["changed_share"] is not None and changes.is_file():
+                share = old["changed_share"]           # same text as last time: no need to compare again
+            else:
+                statuses = D.compare(body, prior_body, cfg["min_paragraph_chars"], cfg["minor_edit_ratio"])
+                share = D.changed_share(statuses)
+                changes.write_text(json.dumps([s for _, s in statuses]), encoding="utf-8")
+        upsert(conn, "document", {
+            "id": doc_id, "cik": cik, "form": r["form"], "accession": acc, "section": sec,
+            "items": r["items"], "filed_at": r["filingDate"], "period_end": r["reportDate"],
+            "url": f"{ARCHIVES}/{int(cik)}/{acc.replace('-', '')}/{r['primaryDocument']}",
+            "text_path": str(path), "text_sha256": sha,
+            "tokens": len(body) // cpt, "prior_id": prior_id, "changed_share": share,
+        }, ["id"])
+        if not role.endswith("prior"):
+            read_ids.append(doc_id)
+    conn.commit()
+    return read_ids
+
+
+def text_of(conn: sqlite3.Connection, doc_id: str) -> str:
+    row = conn.execute("SELECT text_path FROM document WHERE id=?", (doc_id,)).fetchone()
+    return Path(row["text_path"]).read_text(encoding="utf-8")

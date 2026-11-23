@@ -1,0 +1,123 @@
+"""Text of SEC filings: HTML to text, 10-K / 10-Q sections, paragraphs and what changed from last year.
+
+Pure functions (no network, no database), so they can be tested with small texts.
+"""
+import difflib
+import html
+import re
+from typing import Dict, List, Tuple
+
+TENK_ITEMS = ("1A", "1B", "1C", "1", "2", "3", "4", "5", "6", "7A", "7", "8", "9A", "9B", "9C", "9", "10")
+_ITEM_RE = re.compile(r"(?im)^\s*item\s+(" + "|".join(TENK_ITEMS) + r")\b\s*[.:\-—–]?")
+
+
+def html_to_text(doc: str) -> str:
+    """Readable text with one block (paragraph, table row, list item) per line."""
+    s = re.sub(r"(?is)<(script|style)\b[^>]*>.*?</\1>", " ", doc)
+    s = re.sub(r"(?is)<ix:header>.*?</ix:header>", " ", s)
+    s = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d|table)>", "\n", s)
+    s = re.sub(r"(?i)</t[dh]>", " ", s)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = html.unescape(s).replace("\xa0", " ").replace("​", " ")
+    lines = (re.sub(r"[ \t\r\f\v]+", " ", line).strip() for line in s.splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def _spans(text: str, pattern: re.Pattern, keys) -> Dict[str, str]:
+    """For each key, the longest span from one of its headings to the next heading of any key
+    (the table of contents gives short spans; the body, the long one)."""
+    hits = [(m.start(), m.group(1).upper()) for m in pattern.finditer(text)]
+    best: Dict[str, str] = {}
+    for i, (pos, key) in enumerate(hits):
+        end = hits[i + 1][0] if i + 1 < len(hits) else len(text)
+        if key in keys and end - pos > len(best.get(key, "")):
+            best[key] = text[pos:end].strip()
+    return best
+
+
+def tenk_sections(text: str, wanted=("1", "1A", "7")) -> Dict[str, str]:
+    return _spans(text, _ITEM_RE, set(wanted))
+
+
+_TENQ_RE = re.compile(r"(?im)^\s*item\s+(1A|1|2|3|4|5|6)\b\s*[.:\-—–]?")
+
+
+def tenq_mdna(text: str) -> str:
+    """Part I, Item 2 (Management's Discussion and Analysis): the longest 'Item 2' span."""
+    return _spans(text, _TENQ_RE, {"2"}).get("2", "")
+
+
+def paragraphs(text: str, min_chars: int) -> List[str]:
+    return [p for p in text.split("\n") if len(p) >= min_chars]
+
+
+def _norm(p: str) -> str:
+    return re.sub(r"\d[\d,.]*", "#", p.lower())
+
+
+def compare(current: str, prior: str, min_chars: int, minor_ratio: float) -> List[Tuple[str, str]]:
+    """Each paragraph of `current` with its status against `prior`: same (identical but for numbers),
+    minor (only small edits), changed or new."""
+    cur, old = paragraphs(current, min_chars), paragraphs(prior, min_chars)
+    old_norm = [_norm(q) for q in old]
+    old_set = set(old_norm)
+    out = []
+    for p in cur:
+        n = _norm(p)
+        if n in old_set:
+            out.append((p, "same"))
+            continue
+        best = 0.0
+        for q in old_norm:
+            sm = difflib.SequenceMatcher(None, n, q, autojunk=False)
+            if sm.real_quick_ratio() <= best or sm.quick_ratio() <= best:
+                continue
+            best = max(best, sm.ratio())
+            if best >= minor_ratio:
+                break
+        out.append((p, "minor" if best >= minor_ratio else "changed" if best >= 0.5 else "new"))
+    return out
+
+
+def changed_share(statuses: List[Tuple[str, str]]) -> float:
+    """Share of the text (by characters) that is new or changed."""
+    total = sum(len(p) for p, _ in statuses)
+    moved = sum(len(p) for p, s in statuses if s in ("changed", "new"))
+    return moved / total if total else 0.0
+
+
+def chunks(paras: List[str], max_chars: int) -> List[str]:
+    """Consecutive paragraphs grouped up to max_chars (a longer paragraph goes alone)."""
+    out, cur, size = [], [], 0
+    for p in paras:
+        if cur and size + len(p) > max_chars:
+            out.append("\n".join(cur))
+            cur, size = [], 0
+        cur.append(p)
+        size += len(p) + 1
+    if cur:
+        out.append("\n".join(cur))
+    return out
+
+
+def normalize_quote(s: str) -> str:
+    s = s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    s = s.replace("—", "-").replace("–", "-").replace("•", " ")
+    s = re.sub(r"[^\w%$.,;:'\"()\-/ ]", " ", s)
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def quote_in(quote: str, text: str) -> bool:
+    """The quote appears literally in the text (ignoring case, spacing, typographic quotes and dashes);
+    an ellipsis splits it into parts that must all appear, in order."""
+    t = normalize_quote(text)
+    parts = [normalize_quote(x) for x in re.split(r"\.\.\.|…", quote) if x.strip()]
+    if not parts or sum(len(p) for p in parts) < 15:
+        return False
+    pos = 0
+    for part in parts:
+        i = t.find(part, pos)
+        if i < 0:
+            return False
+        pos = i + len(part)
+    return True

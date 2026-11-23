@@ -19,7 +19,14 @@
     federales fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
     federales fetch statements --run-dir R             10-K statements of the companies R sends to DEEP
 
-screen / score always work on local files; only `fetch` and an online `run` use the network.
+    federales deep  --run-dir data/runs/2026-11-22_mid-large [--only ADBE] [--offline]
+        DEEP for the companies the run selects: documents, signals, reading, thesis, antithesis,
+        scenarios and invalidation criteria (data/federales.db and data/deep/<run>/<TICKER>.md).
+        Resumable: a new run only does what is missing.
+    federales deep check [--cutoff D]
+        Recomputes the invalidation criteria with the facts filed up to D (default: today).
+
+screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
 import argparse
 import logging
@@ -61,6 +68,13 @@ def main(argv=None) -> int:
     p_score.add_argument("--run-dir", required=True)
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
 
+    p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
+    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check"])
+    p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
+    p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs of the selection to analyse.")
+    p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
+    p_deep.add_argument("--cutoff", help="check: facts filed up to this date (default: today).")
+
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
     fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
@@ -81,6 +95,8 @@ def main(argv=None) -> int:
         _use_facts_zip(args.facts_zip)
     if args.command == "fetch":
         _fetch(args)
+    elif args.command == "deep":
+        _deep(args, parser)
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
@@ -108,6 +124,22 @@ def _use_facts_zip(path: str) -> None:
         raise SystemExit(f"companyfacts zip not found: {zip_path}")
     os.environ["FEDERALES_FACTS_ZIP"] = str(zip_path)  # worker processes read it from the environment
     settings.FACTS_ZIP_PATH = zip_path
+
+
+def _deep(args, parser) -> None:
+    from src.deep import run as deep_run
+
+    if args.action == "check":
+        from src.db import connect
+        from src.deep.invalidation import check
+
+        for r in check(connect(), args.cutoff or date.today().isoformat()):
+            print(f"{r['ticker']:6s} {r['status']:9s} {r['rule']}  últimos: {r['last']}")
+        return
+    if not args.run_dir:
+        parser.error("deep needs --run-dir")
+    for ticker, stage in deep_run.run(args.run_dir, only=args.only, online=not args.offline).items():
+        print(f"{ticker:6s} {stage}")
 
 
 def _fetch(args) -> None:

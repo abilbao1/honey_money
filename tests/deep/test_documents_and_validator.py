@@ -1,0 +1,129 @@
+"""Text of filings, change measure, quote check, validator, invalidation rules and the LLM cache."""
+import json
+
+import pytest
+
+from src.deep import documents as D
+from src.deep import invalidation, validate
+
+TENK = """Table of Contents
+Item 1. Business 3
+Item 1A. Risk Factors 10
+Item 7. Management's Discussion 30
+Item 1. Business
+We sell subscriptions to creative professionals around the world through our websites.
+Item 1A. Risk Factors
+Competition from generative AI tools could reduce demand for our products and services.
+Item 2. Properties
+We lease offices.
+Item 7. Management's Discussion and Analysis
+Revenue grew 11% driven by subscription revenue from our creative cloud offering.
+Item 8. Financial Statements
+"""
+
+
+def test_html_to_text_keeps_blocks_on_lines():
+    t = D.html_to_text("<p>One&nbsp;two</p><div>Three<br>Four</div><script>x</script>")
+    assert t.split("\n") == ["One two", "Three", "Four"]
+
+
+def test_tenk_sections_skip_the_table_of_contents():
+    s = D.tenk_sections(TENK)
+    assert "creative professionals" in s["1"]
+    assert "generative AI" in s["1A"] and "Properties" not in s["1A"]
+    assert "grew 11%" in s["7"]
+
+
+def test_change_measure_by_paragraph():
+    old = "A" * 90 + " stays the same in 2024.\n" + "Competition is intense in all of our markets and segments today.\n"
+    new = "A" * 90 + " stays the same in 2025.\n" + "Generative AI is a new threat that could make our products obsolete soon.\n"
+    st = D.compare(new, old, 40, 0.9)
+    assert [s for _, s in st] == ["same", "new"]
+    assert 0 < D.changed_share(st) < 1
+
+
+def test_quote_must_be_literal():
+    text = "Revenue grew 11% driven by subscription revenue from our “Creative Cloud” offering."
+    assert D.quote_in('subscription revenue from our "Creative Cloud" offering', text)
+    assert D.quote_in("Revenue grew 11% ... Creative Cloud", text)
+    assert not D.quote_in("Revenue grew 15% driven by subscription revenue", text)
+    assert not D.quote_in("Revenue", text)          # too short to be a citation
+
+
+def test_chunks_respect_size():
+    parts = D.chunks(["a" * 40, "b" * 40, "c" * 40], 85)
+    assert parts == ["a" * 40 + "\n" + "b" * 40, "c" * 40]
+
+
+PACK = validate.Pack({"F1": ("Los ingresos crecieron un 11%", "Revenue grew 11%")},
+                     {"S:revenue_yoy": 0.129, "S:forward_book_vs_revenue": -0.036})
+
+
+def test_validator_rejects_unknown_evidence_and_unsupported_numbers():
+    ok = {"summary": "Crece un 12.9% en el trimestre", "evidence": ["S:revenue_yoy"]}
+    assert validate.check_claims(ok, PACK) == []
+    assert validate.check_claims({"summary": "Crece un 11%", "evidence": ["F1"]}, PACK) == []
+    bad_ref = {"summary": "x", "evidence": ["F99"]}
+    assert "no existe" in validate.check_claims(bad_ref, PACK)[0]
+    bad_num = {"summary": "Crece un 25%", "evidence": ["S:revenue_yoy"]}
+    assert "no cuadra" in validate.check_claims(bad_num, PACK)[0]
+    assert "sin evidencia" in validate.check_claims({"summary": "x", "evidence": []}, PACK)[0]
+
+
+def _thesis(**over):
+    t = {"summary": "s", "evidence": ["F1"],
+         "signal_explanations": [{"signal": "forward_book_vs_revenue", "explanation": "e", "nature": "incierto",
+                                  "evidence": ["S:forward_book_vs_revenue"]}],
+         "scenarios": {k: {"revenue_growth": g, "fcf_margin": m, "narrative": "n", "evidence": ["F1"]}
+                       for k, g, m in (("bear", -0.02, 0.25), ("base", 0.06, 0.32), ("bull", 0.1, 0.36))},
+         "invalidation": [{"metric": "revenue_yoy", "operator": "<", "threshold": 0.03, "periods": 2, "description": "d"},
+                          {"metric": "gross_margin", "operator": "<", "threshold": 0.85, "periods": 2, "description": "d"}]}
+    t.update(over)
+    return t
+
+
+def test_thesis_checks():
+    avail = {"revenue_yoy": 10, "gross_margin": 10}
+    assert validate.check_thesis(_thesis(), PACK, ["forward_book_vs_revenue"], avail) == []
+    errs = validate.check_thesis(_thesis(signal_explanations=[]), PACK, ["forward_book_vs_revenue"], avail)
+    assert any("falta explicar" in e for e in errs)
+    sc = _thesis()["scenarios"]
+    sc["bear"]["revenue_growth"] = 0.2
+    assert any("bajista <= normal" in e for e in validate.check_thesis(_thesis(scenarios=sc), PACK, [], avail))
+    rules = [{"metric": "eps", "operator": "<", "threshold": 1, "periods": 2}] * 2
+    assert any("desconocida" in e for e in validate.check_thesis(_thesis(invalidation=rules), PACK, [], avail))
+
+
+def test_antithesis_adjustment_cannot_be_more_optimistic():
+    a = {"premortem": "p", "objections": [{"objection": "o", "material": True, "resolution": "bajista", "response": "r",
+                                            "evidence": ["F1"]}],
+         "bear_adjustment": {"revenue_growth": 0.01, "fcf_margin": None, "why": "w", "evidence": ["F1"]}}
+    errs = validate.check_antithesis(a, _thesis(), PACK, {})
+    assert any("más optimista" in e for e in errs)
+    a["objections"][0]["resolution"] = "ignorada"
+    assert any("sin resolución" in e for e in validate.check_antithesis(a, _thesis(), PACK, {}))
+
+
+def test_invalidation_rule_needs_consecutive_periods():
+    rule = {"metric": "revenue_yoy", "operator": "<", "threshold": 0.03, "periods": 2}
+    assert invalidation.evaluate(rule, [("2026-06", 0.02), ("2026-03", 0.01), ("2025-12", 0.1)])[0] == "TRIGGERED"
+    assert invalidation.evaluate(rule, [("2026-06", 0.02), ("2026-03", 0.05)])[0] == "OK"
+    assert invalidation.evaluate(rule, [("2026-06", 0.02)])[0] == "NO_DATA"
+
+
+def test_same_prompt_is_never_asked_twice(tmp_path, monkeypatch):
+    from src import db
+    from src.deep import llm
+
+    monkeypatch.setenv("DEEP_LLM_BACKEND", "skill")
+    monkeypatch.setattr(llm, "queue_dir", lambda: tmp_path / "queue")
+    conn = db.connect(tmp_path / "t.db")
+    key, answer = llm.ask(conn, "reading:x", "sys", "user")
+    assert answer is None and (tmp_path / "queue" / f"{key}.request.json").is_file()
+    (tmp_path / "queue" / f"{key}.response.json").write_text(json.dumps({"facts": []}), encoding="utf-8")
+    assert llm.ask(conn, "reading:x", "sys", "user")[1] == {"facts": []}
+    assert not list((tmp_path / "queue").glob("*.json"))      # answered and consumed
+    # the second time it comes from the database: nothing is queued, no tokens are spent
+    assert llm.ask(conn, "reading:x", "sys", "user")[1] == {"facts": []}
+    assert not list((tmp_path / "queue").glob("*.json"))
+    assert conn.execute("SELECT COUNT(*) FROM llm_call").fetchone()[0] == 1

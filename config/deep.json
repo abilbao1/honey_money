@@ -1,0 +1,66 @@
+{
+  "version": "1.0.0",
+  "description": "DEEP: documents to read, signals of lost strength and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy and the invalidation catalog. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
+  "documents": {
+    "10-K": {"sections": ["1", "1A", "7"]},
+    "10-Q": {"sections": ["MDA"]},
+    "8-K": {
+      "lookback_days": 365,
+      "earnings_releases": 2,
+      "event_items": ["5.02", "4.01", "1.01", "1.02", "2.01", "2.05", "2.06"]
+    },
+    "min_paragraph_chars": 80,
+    "minor_edit_ratio": 0.9
+  },
+  "reading": {
+    "chunk_tokens": {"api": 5000, "skill": 12000},
+    "chars_per_token": 4,
+    "questionnaire_version": "1",
+    "questionnaire": {"10-K": "read_10k.md", "10-Q": "read_10q.md", "8-K:2.02": "read_8k_earnings.md", "8-K": "read_8k_event.md"},
+    "fact_types": ["hecho", "declaracion", "inferencia"],
+    "topics": ["negocio", "competencia", "clientes", "riesgo", "resultados", "guia", "inversion", "evento", "capital", "otro"]
+  },
+  "llm": {
+    "backend_env": "DEEP_LLM_BACKEND",
+    "default_backend": "skill",
+    "profiles": {"reading": "fast", "thesis": "deep", "antithesis": "deep"},
+    "max_validation_retries": 1
+  },
+  "signals": {
+    "quarters_recent": 2,
+    "quarters_before": 4,
+    "margin_history_quarters": 12,
+    "industry_min_companies": 8,
+    "text_sections": ["1A", "7"]
+  },
+  "checklist": {
+    "high_risk_reds": 3,
+    "tests": {
+      "revenue_deceleration": {"signal": "revenue_yoy_acceleration", "red_below": -0.03, "amber_below": 0.0},
+      "forward_book_below_sales": {"signal": "forward_book_vs_revenue", "red_below": -0.03, "amber_below": 0.0},
+      "gross_margin_falling": {"signal": "gross_margin_vs_3y", "red_below": -0.01, "amber_below": 0.0},
+      "growth_below_industry": {"signal": "revenue_growth_vs_industry", "red_below": -0.05, "amber_below": 0.0},
+      "working_capital_bloat": {"signal": "working_capital_vs_sales", "red_above": 0.10, "amber_above": 0.05},
+      "underinvestment": {"signal": "underinvestment_count", "red_above": 1.5, "amber_above": 0.5},
+      "risk_text_changed": {"signal": "risk_factors_changed_share", "red_above": 0.40, "amber_above": 0.25},
+      "leadership_or_auditor_change": {"signal": "leadership_auditor_events", "red_above": 1.5, "amber_above": 0.5}
+    }
+  },
+  "valuation": {
+    "discount_rate": {"MID_LARGE_COMPOUNDER": 0.09, "SMALL_CAP_ASYMMETRY": 0.11},
+    "terminal_growth": 0.025,
+    "explicit_years": 5,
+    "fade_years": 5,
+    "range_discount_rate_step": 0.01,
+    "scenario_probabilities": {"bear": 0.25, "base": 0.5, "bull": 0.25},
+    "assumption_bounds": {"revenue_growth": [-0.3, 0.5], "fcf_margin": [-0.2, 0.6]},
+    "reverse_dcf_growth_bounds": [-0.5, 0.8]
+  },
+  "invalidation": {
+    "metrics": ["revenue_yoy", "gross_profit_yoy", "gross_margin", "operating_margin", "fcf_after_sbc_margin_ttm", "forward_book_yoy", "dso_days", "dio_days"],
+    "operators": ["<", "<=", ">", ">="],
+    "max_periods": 4,
+    "min_rules": 2,
+    "max_rules": 5
+  }
+}

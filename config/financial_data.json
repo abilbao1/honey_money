@@ -1,5 +1,5 @@
 {
-  "version": "2",
+  "version": "3",
   "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up).",
   "parameters": {
     "staleness_tolerance_days": 100,
@@ -122,6 +122,7 @@
     "accrued_operating_liabilities": {"kind": "instant", "us-gaap": ["AccruedLiabilitiesCurrent", "OtherAccruedLiabilitiesCurrent", "OtherLiabilitiesCurrent", "EmployeeRelatedLiabilitiesCurrent"]},
     "other_operating_current_assets": {"kind": "instant", "us-gaap": ["OtherAssetsCurrent", "PrepaidExpenseAndOtherAssetsCurrent"]},
     "deferred_revenue_current": {"kind": "instant", "us-gaap": ["ContractWithCustomerLiabilityCurrent", "DeferredRevenueCurrent"], "ifrs-full": ["CurrentContractLiabilities"]},
+    "remaining_performance_obligation": {"kind": "instant", "us-gaap": ["RevenueRemainingPerformanceObligation"]},
     "deferred_revenue_noncurrent": {"kind": "instant", "us-gaap": ["ContractWithCustomerLiabilityNoncurrent", "DeferredRevenueNoncurrent"]},
     "deferred_tax_liabilities_noncurrent": {"kind": "instant", "us-gaap": ["DeferredIncomeTaxLiabilitiesNet", "DeferredIncomeTaxLiabilities"]},
     "other_noncurrent_liabilities": {"kind": "instant", "us-gaap": ["OtherLiabilitiesNoncurrent"]},

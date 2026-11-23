@@ -39,3 +39,5 @@ build/
 dist/
 .coverage
 htmlcov/
+# Local database (DEEP and later phases)
+data/federales.db

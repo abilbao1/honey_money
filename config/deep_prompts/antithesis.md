@@ -1,0 +1,31 @@
+TAREA: antítesis (pre-mortem) sobre {company} ({ticker}) con fecha de corte {cutoff}.
+
+Es {premortem_year} y la inversión en {ticker} ha salido mal. Tu papel es explicar por qué, defendiendo expresamente la hipótesis de TRAMPA DE VALOR: lo que la hacía barata era un deterioro estructural que la empresa no ha sabido revertir. Busca en la evidencia lo que la tesis minimiza u omite.
+
+PUNTO DE PARTIDA (Python):
+{base}
+
+DCF INVERSO (Python): {reverse}
+
+SEÑALES (Python):
+{signals}
+
+HECHOS LEÍDOS DE LOS DOCUMENTOS:
+{facts}
+
+TESIS A REBATIR (JSON):
+{thesis}
+
+Responde con este JSON:
+{{
+ "premortem": "relato breve de por qué salió mal",
+ "value_trap_case": {{"argument": "el mejor argumento de trampa de valor", "evidence": ["..."]}},
+ "objections": [{{"objection": "...", "material": true, "resolution": "respondida|riesgo|bajista", "response": "si es respondida, por qué la evidencia la rebate; si es riesgo, qué vigilar; si es bajista, cómo cambia el escenario bajista", "evidence": ["..."]}}],
+ "bear_adjustment": {{"revenue_growth": null, "fcf_margin": null, "why": "...", "evidence": ["..."]}},
+ "extra_invalidation": [{{"metric": "<una de: {metrics}>", "operator": "<|<=|>|>=", "threshold": 0.0, "periods": 2, "description": "..."}}]
+}}
+
+Condiciones:
+- Cada objeción material acaba en una de tres resoluciones: respondida, riesgo o bajista.
+- Si alguna pasa al escenario bajista, pon en "bear_adjustment" el crecimiento o el margen que debería tener. Si no cambia, deja null.
+- El ajuste nunca puede ser más optimista que el escenario bajista de la tesis.

@@ -1,0 +1,108 @@
+"""Signals of lost strength with known cases (synthetic quarterly facts)."""
+from datetime import date, timedelta
+
+import pytest
+
+from src.deep import signals as S
+from src.financials.facts import CompanyFacts, Fact
+
+
+def _ends(n, last="2026-06-30"):
+    d = date.fromisoformat(last)
+    return [(d - timedelta(days=91 * i)).isoformat() for i in range(n)]
+
+
+def _cf(revenue, gross=None, instants=None, flows=None):
+    """revenue: quarterly values, latest first."""
+    ends = _ends(len(revenue))
+    q = {"revenue": [Fact(v, e, start=(date.fromisoformat(e) - timedelta(days=91)).isoformat()) for v, e in zip(revenue, ends)]}
+    if gross:
+        q["gross_profit"] = [Fact(v, e) for v, e in zip(gross, ends)]
+    for k, vals in (flows or {}).items():
+        q[k] = [Fact(v, e) for v, e in zip(vals, ends)]
+    inst = {k: {e: Fact(v, e) for v, e in zip(vals, ends)} for k, vals in (instants or {}).items()}
+    return CompanyFacts(cik="1", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+                        latest_period_end=ends[0], fiscal_years=[], quarters=q, instants=inst)
+
+
+def _by(sigs):
+    return {s.name: s for s in sigs}
+
+
+def test_steady_growth_has_no_acceleration():
+    rev = [100 * 1.1 ** ((11 - i) / 4) for i in range(12)]   # +10 % a year, every quarter
+    s = _by(S.company_signals(_cf(rev)))
+    assert s["revenue_yoy"].value == pytest.approx(0.10, abs=1e-9)
+    assert s["revenue_yoy_acceleration"].value == pytest.approx(0.0, abs=1e-9)
+
+
+def test_deceleration_is_measured_recent_minus_before():
+    # year-on-year growth by quarter, latest first: 2 %, 4 % then four at 10 %
+    rev = [110 * 1.02, 110 * 1.04, 110, 110, 110, 110, 100, 100, 100, 100]
+    s = _by(S.company_signals(_cf(rev)))
+    assert s["revenue_yoy"].value == pytest.approx(0.02)
+    assert s["revenue_yoy_acceleration"].value == pytest.approx(0.03 - 0.10)
+    rows, reds = S.checklist(list(s.values()))
+    assert s["revenue_yoy_acceleration"].color == "red"
+
+
+def test_forward_book_growing_slower_than_sales_is_red():
+    rev = [110, 110, 110, 110, 100, 100, 100, 100]          # +10 %
+    rpo = [102, 101, 101, 100, 100, 99, 99, 98]             # +2 %
+    s = _by(S.company_signals(_cf(rev, instants={"remaining_performance_obligation": rpo})))
+    assert s["forward_book_yoy"].value == pytest.approx(0.02)
+    assert s["forward_book_vs_revenue"].value == pytest.approx(0.02 - 0.10)
+    assert "RPO" in s["forward_book_vs_revenue"].detail
+    S.checklist(list(s.values()))
+    assert s["forward_book_vs_revenue"].color == "red"
+
+
+def test_deferred_revenue_is_the_fallback_of_rpo():
+    rev = [110] * 4 + [100] * 4
+    dr = [120, 0, 0, 0, 100, 0, 0, 0]
+    s = _by(S.company_signals(_cf(rev, instants={"deferred_revenue_current": dr})))
+    assert "ingresos diferidos" in s["forward_book_vs_revenue"].detail
+    assert s["forward_book_yoy"].value == pytest.approx(0.20)
+
+
+def test_receivables_growing_faster_than_sales():
+    rev = [105] * 4 + [100] * 4                              # +5 %
+    ar = [130] + [100] * 3 + [100] * 4                       # +30 %
+    s = _by(S.company_signals(_cf(rev, instants={"accounts_receivable": ar})))
+    assert s["working_capital_vs_sales"].value == pytest.approx(0.30 - 0.05)
+    assert s["dso_days"].value == pytest.approx(130 / 105 * S.QDAYS)
+
+
+def test_gross_margin_against_its_three_previous_years():
+    rev = [100.0] * 16
+    gross = [50.0] * 4 + [60.0] * 12                         # 50 % now, 60 % in the three years before
+    s = _by(S.company_signals(_cf(rev, gross=gross)))
+    assert s["gross_margin_vs_3y"].value == pytest.approx(-0.10)
+
+
+def test_missing_data_is_not_a_bad_signal():
+    s = _by(S.company_signals(_cf([100] * 3)))              # too short for anything but nothing invented
+    rows, reds = S.checklist(list(s.values()))
+    assert reds == 0
+    assert all(sig is None or sig.color is not None for _, sig in rows)
+
+
+def test_industry_growth_against_median_needs_enough_peers():
+    peers = [{"revenue_ttm_yoy": g, "revenue_ttm": 1, "revenue_ttm_prior": 1, "book": None, "book_prior": None,
+              "inventory": None, "inventory_prior": None} for g in (0.0, 0.1, 0.2, 0.3, 0.4, 0.05, 0.15, 0.25)]
+    own = {"revenue_ttm_yoy": 0.05}
+    s = _by(S.industry_signals(own, peers, "BusEq"))
+    assert s["revenue_growth_vs_industry"].value == pytest.approx(0.05 - 0.175)
+    assert S.industry_signals(own, peers[:3], "BusEq") == []
+
+
+def test_leadership_only_counts_ceo_cfo_departures_and_auditor():
+    events = [
+        {"items": ["5.02"], "filed_at": "2026-06-11", "text": "Mr. X notified the Company of his decision to resign as Chief Financial Officer."},
+        {"items": ["5.02"], "filed_at": "2026-04-21", "text": "The stockholders approved the amended Equity Incentive Plan."},
+        {"items": ["5.02"], "filed_at": "2026-01-27", "text": "The Committee approved the 2026 Performance Share Program."},
+    ]
+    s = S.leadership_auditor(events)
+    assert s.value == 2 + 1          # one CFO departure (2) + other 5.02 filings (at most 1)
+    assert S.leadership_auditor([{"items": ["4.01"], "filed_at": "2026-01-01", "text": "dismissed the auditor"}]).value == 2
+    assert S.leadership_auditor([]).value == 0

@@ -1,0 +1,109 @@
+"""Thesis and antithesis (two separate LLM passes), each checked by the validator.
+
+Both receive the same evidence: the numbers Python computed (starting point, reverse DCF and signals)
+and the verified facts read from documents filed on or before the cutoff. When an answer fails the
+validator, it is asked again once with the list of errors; if it still fails it is stored as invalid
+and the report says so.
+"""
+import json
+import sqlite3
+from datetime import date
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.db import upsert
+from src.deep import llm, validate
+from src.deep.config import load, prompt
+
+
+def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, doc_ids: List[str]) -> Tuple[str, str, validate.Pack]:
+    """(facts text, signals text, pack) of one analysis."""
+    version = load()["reading"]["questionnaire_version"]
+    marks = ",".join("?" * len(doc_ids)) or "''"
+    rows = conn.execute(
+        f"SELECT f.id, f.topic, f.type, f.statement, f.quote, d.form, d.section, d.filed_at FROM fact f "
+        f"JOIN document d ON d.id=f.document_id WHERE f.verified=1 AND f.questionnaire_version=? "
+        f"AND d.filed_at<=? AND d.id IN ({marks}) ORDER BY d.filed_at DESC, f.id",
+        (version, cutoff, *doc_ids)).fetchall()
+    facts = {f"F{r['id']}": (r["statement"], r["quote"]) for r in rows}
+    lines = [f"F{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['topic']} · {r['type']}] "
+             f"{r['statement']} | «{r['quote']}»" for r in rows]
+    sig_rows = conn.execute("SELECT * FROM signal WHERE analysis_id=? ORDER BY name", (analysis_id,)).fetchall()
+    signals = {f"S:{s['name']}": s["value"] for s in sig_rows}
+    slines = [f"S:{s['name']} = {fmt(s['name'], s['value'])}" + (f" [{s['color'].upper()}]" if s["color"] else "")
+              + f" — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") for s in sig_rows]
+    return "\n".join(lines), "\n".join(slines), validate.Pack(facts, signals)
+
+
+DAYS = ("dso_days", "dio_days")
+MONEY = ("price", "market_cap", "enterprise_value", "net_debt", "revenue_ttm", "fcf_after_sbc_ttm")
+PLAIN = ("underinvestment_count", "leadership_auditor_events", "capex_to_da")
+
+
+def fmt(name: str, v: Optional[float]) -> str:
+    if v is None:
+        return "sin dato"
+    if name in DAYS:
+        return f"{v:.0f} días"
+    if name == "price":
+        return f"{v:.2f} $"
+    if name in MONEY:
+        return f"{v / 1e6:,.0f} M$"
+    if name in PLAIN:
+        return f"{v:.2f}"
+    return f"{v * 100:.1f}%"
+
+
+def _ask_valid(conn, stage: str, user: str, check) -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
+    system = prompt("argue_system.md")
+    key, answer = llm.ask(conn, stage, system, user)
+    if answer is None:
+        return key, None, []
+    errors = check(answer)
+    for attempt in range(load()["llm"]["max_validation_retries"]):
+        if not errors:
+            break
+        retry = (user + "\n\nTu respuesta anterior no pasó la validación. Corrige estos errores y responde de nuevo "
+                 "con el JSON completo:\n- " + "\n- ".join(errors) + "\n\nRESPUESTA ANTERIOR:\n" + json.dumps(answer, ensure_ascii=False))
+        key, again = llm.ask(conn, f"{stage}:retry{attempt + 1}", system, retry)
+        if again is None:
+            return key, None, []
+        answer, errors = again, check(again)
+    return key, answer, errors
+
+
+def _store(conn, analysis_id, kind, key, content, errors) -> None:
+    upsert(conn, "argument", {"analysis_id": analysis_id, "kind": kind, "llm_key": key, "content": content,
+                              "valid": int(not errors), "errors": errors}, ["analysis_id", "kind"])
+    conn.commit()
+
+
+def stored(conn, analysis_id: int, kind: str) -> Optional[sqlite3.Row]:
+    return conn.execute("SELECT * FROM argument WHERE analysis_id=? AND kind=?", (analysis_id, kind)).fetchone()
+
+
+def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Optional[Dict[str, Any]]:
+    inv = load()["invalidation"]
+    user = prompt("thesis.md").format(
+        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], base=ctx["base_text"], reverse=ctx["reverse_text"],
+        signals=ctx["signals_text"], facts=ctx["facts_text"], metrics=", ".join(inv["metrics"]),
+        min_rules=inv["min_rules"], max_rules=inv["max_rules"])
+    key, answer, errors = _ask_valid(conn, f"thesis:{ctx['analysis_id']}", user,
+                                     lambda a: validate.check_thesis(a, ctx["pack"], flagged, available))
+    if answer is None:
+        return None
+    _store(conn, ctx["analysis_id"], "thesis", key, answer, errors)
+    return answer
+
+
+def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[str, int]) -> Optional[Dict[str, Any]]:
+    inv = load()["invalidation"]
+    user = prompt("antithesis.md").format(
+        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
+        base=ctx["base_text"], reverse=ctx["reverse_text"], signals=ctx["signals_text"], facts=ctx["facts_text"],
+        thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]))
+    key, answer, errors = _ask_valid(conn, f"antithesis:{ctx['analysis_id']}", user,
+                                     lambda a: validate.check_antithesis(a, the, ctx["pack"], available))
+    if answer is None:
+        return None
+    _store(conn, ctx["analysis_id"], "antithesis", key, answer, errors)
+    return answer
