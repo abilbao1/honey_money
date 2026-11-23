@@ -34,16 +34,23 @@ def _claims(node: Any, path: str = "") -> Iterator[Tuple[str, Dict[str, Any]]]:
 
 
 class Pack:
-    """The evidence a thesis may cite: facts {F<n>: (statement, quote)} and signals {S:<name>: value}."""
+    """The evidence a thesis may cite: facts {F<n>: (statement, quote)} and signals {S:<name>: value}.
+    `sources` ({F<n>: document text}) lets a number of the reader's statement count only if the
+    document itself has it; without it, only the numbers of the literal quote count."""
 
-    def __init__(self, facts: Dict[str, Tuple[str, str]], signals: Dict[str, Optional[float]]):
+    def __init__(self, facts: Dict[str, Tuple[str, str]], signals: Dict[str, Optional[float]],
+                 sources: Optional[Dict[str, str]] = None):
         self.facts = facts
         self.signals = signals
+        self.sources = sources or {}
 
     def numbers_of(self, ref: str) -> List[float]:
         if ref in self.facts:
             s, q = self.facts[ref]
-            return [_num(x) for x in NUM.findall(f"{s} {q}")]
+            nums = [_num(x) for x in NUM.findall(q)]
+            src = self.sources.get(ref, "")
+            nums += [_num(x) for x in NUM.findall(s) if src and re.search(rf"(?<![\d.,]){re.escape(x)}(?![\d])", src)]
+            return nums
         v = self.signals.get(ref)
         return [v * 100, v] if v is not None else []
 

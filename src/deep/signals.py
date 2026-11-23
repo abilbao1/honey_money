@@ -281,7 +281,7 @@ def leadership_auditor(events: List[Dict[str, Any]]) -> Signal:
     if auditor:
         parts.append(f"{auditor} cambio(s) de auditor")
     if top:
-        parts.append("salida o relevo de CEO/CFO: " + ", ".join(e["filed_at"] for e in top))
+        parts.append("salida o relevo de CEO/CFO: " + ", ".join(sorted(e["filed_at"] for e in top)))
     if other:
         parts.append(f"{other} otro(s) 8-K 5.02")
     return Signal("leadership_auditor_events", float(value), max((e["filed_at"] for e in events), default=None),

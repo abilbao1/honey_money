@@ -8,6 +8,7 @@ and the report says so.
 import json
 import sqlite3
 from datetime import date
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import upsert
@@ -20,18 +21,20 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
     version = load()["reading"]["questionnaire_version"]
     marks = ",".join("?" * len(doc_ids)) or "''"
     rows = conn.execute(
-        f"SELECT f.id, f.topic, f.type, f.statement, f.quote, d.form, d.section, d.filed_at FROM fact f "
+        f"SELECT f.id, f.topic, f.type, f.statement, f.quote, d.form, d.section, d.filed_at, d.text_path FROM fact f "
         f"JOIN document d ON d.id=f.document_id WHERE f.verified=1 AND f.questionnaire_version=? "
         f"AND d.filed_at<=? AND d.id IN ({marks}) ORDER BY d.filed_at DESC, f.id",
         (version, cutoff, *doc_ids)).fetchall()
     facts = {f"F{r['id']}": (r["statement"], r["quote"]) for r in rows}
+    texts: Dict[str, str] = {}
+    sources = {f"F{r['id']}": texts.setdefault(r["text_path"], Path(r["text_path"]).read_text(encoding="utf-8")) for r in rows}
     lines = [f"F{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['topic']} · {r['type']}] "
              f"{r['statement']} | «{r['quote']}»" for r in rows]
     sig_rows = conn.execute("SELECT * FROM signal WHERE analysis_id=? ORDER BY name", (analysis_id,)).fetchall()
     signals = {f"S:{s['name']}": s["value"] for s in sig_rows}
     slines = [f"S:{s['name']} = {fmt(s['name'], s['value'])}" + (f" [{s['color'].upper()}]" if s["color"] else "")
               + f" — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") for s in sig_rows]
-    return "\n".join(lines), "\n".join(slines), validate.Pack(facts, signals)
+    return "\n".join(lines), "\n".join(slines), validate.Pack(facts, signals, sources)
 
 
 DAYS = ("dso_days", "dio_days")
@@ -77,8 +80,15 @@ def _store(conn, analysis_id, kind, key, content, errors) -> None:
     conn.commit()
 
 
-def stored(conn, analysis_id: int, kind: str) -> Optional[sqlite3.Row]:
-    return conn.execute("SELECT * FROM argument WHERE analysis_id=? AND kind=?", (analysis_id, kind)).fetchone()
+def stored(conn, analysis_id: int, kind: str, check=None) -> Optional[Dict[str, Any]]:
+    """The stored answer, validated again with today's validator (its result is updated)."""
+    row = conn.execute("SELECT * FROM argument WHERE analysis_id=? AND kind=?", (analysis_id, kind)).fetchone()
+    if row is None:
+        return None
+    content = json.loads(row["content"])
+    if check is not None:
+        _store(conn, analysis_id, kind, row["llm_key"], content, check(content))
+    return content
 
 
 def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Optional[Dict[str, Any]]:

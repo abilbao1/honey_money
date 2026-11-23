@@ -203,10 +203,13 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
            "signals_text": signals_text, "facts_text": facts_text, "pack": pack}
     available = {k: len(v) for k, v in S.series(cf).items()}
     flagged = [s.name for s in sigs if s.color in ("red", "amber")]
-    the = _content(argue.stored(conn, aid, "thesis")) or argue.thesis(conn, ctx, flagged, available)
+    from src.deep import validate
+    the = (argue.stored(conn, aid, "thesis", lambda a: validate.check_thesis(a, pack, flagged, available))
+           or argue.thesis(conn, ctx, flagged, available))
     if the is None:
         return stage("thesis")
-    anti = _content(argue.stored(conn, aid, "antithesis")) or argue.antithesis(conn, ctx, the, available)
+    anti = (argue.stored(conn, aid, "antithesis", lambda a: validate.check_antithesis(a, the, pack, available))
+            or argue.antithesis(conn, ctx, the, available))
     if anti is None:
         return stage("antithesis")
     if base and the.get("scenarios"):
@@ -214,10 +217,6 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     _invalidation(conn, aid, comp.cik, the, anti, cf, cutoff)
     report.write(conn, aid, fast)
     return stage("done")
-
-
-def _content(row) -> Optional[Dict[str, Any]]:
-    return json.loads(row["content"]) if row else None
 
 
 def _commit() -> Optional[str]:

@@ -127,3 +127,12 @@ def test_same_prompt_is_never_asked_twice(tmp_path, monkeypatch):
     assert llm.ask(conn, "reading:x", "sys", "user")[1] == {"facts": []}
     assert not list((tmp_path / "queue").glob("*.json"))
     assert conn.execute("SELECT COUNT(*) FROM llm_call").fetchone()[0] == 1
+
+
+def test_statement_numbers_count_only_if_the_document_has_them():
+    facts = {"F1": ("El coste subió un 24% y el margen un 99%", "Cost of subscription revenue consists of hosting")}
+    doc = "Subscription $ 633 $ 510 24 % $ 1,759"
+    pack = validate.Pack(facts, {}, {"F1": doc})
+    assert validate.check_claims({"summary": "subió un 24.0%", "evidence": ["F1"]}, pack) == []
+    assert validate.check_claims({"summary": "subió un 99%", "evidence": ["F1"]}, pack)
+    assert validate.check_claims({"summary": "subió un 24%", "evidence": ["F1"]}, validate.Pack(facts, {}))
