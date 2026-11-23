@@ -106,3 +106,11 @@ def test_leadership_only_counts_ceo_cfo_departures_and_auditor():
     assert s.value == 2 + 1          # one CFO departure (2) + other 5.02 filings (at most 1)
     assert S.leadership_auditor([{"items": ["4.01"], "filed_at": "2026-01-01", "text": "dismissed the auditor"}]).value == 2
     assert S.leadership_auditor([]).value == 0
+
+
+def test_capex_below_amortization_does_not_count_for_asset_light():
+    flows = {"capex": [5] * 8, "depreciation_and_amortization": [10] * 8}
+    cf = _cf([100] * 8, flows=flows)
+    assert _by(S.company_signals(cf, "CAPITAL_INTENSIVE"))["underinvestment_count"].value == 1
+    s = _by(S.company_signals(cf, "ASSET_LIGHT"))
+    assert s["underinvestment_count"].value == 0 and "no cuenta" in s["capex_to_da"].detail

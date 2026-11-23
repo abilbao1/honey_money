@@ -141,7 +141,9 @@ def _ttm_ratio(num, den, start=0):
     return a[1] / b[1] if a and b and b[1] else None
 
 
-def company_signals(cf: CompanyFacts) -> List[Signal]:
+def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> List[Signal]:
+    """`business_model` (FAST's classification): the capex test is skipped for the models in
+    signals.capex_test_skip_business_models, whose amortization is mostly acquired intangibles."""
     cfg = load()["signals"]
     recent, before = cfg["quarters_recent"], cfg["quarters_before"]
     s = series(cf)
@@ -204,8 +206,10 @@ def company_signals(cf: CompanyFacts) -> List[Signal]:
     rnd_now, rnd_prior = _ttm_ratio(rnd, rev, 0), _ttm_ratio(rnd, rev, 4)
     count, parts = 0, []
     if capex_da is not None:
-        out.append(Signal("capex_to_da", capex_da, rev[0][0] if rev else None, "capex / amortización, 12 meses"))
-        if capex_da < 1:
+        skip = business_model in cfg["capex_test_skip_business_models"]
+        out.append(Signal("capex_to_da", capex_da, rev[0][0] if rev else None, "capex / amortización, 12 meses"
+                          + (f" (no cuenta: modelo {business_model})" if skip else "")))
+        if capex_da < 1 and not skip:
             count, parts = count + 1, parts + ["capex por debajo de la amortización"]
     if rnd_now is not None and rnd_prior is not None:
         out.append(Signal("rnd_to_sales_change", rnd_now - rnd_prior, rnd[0][0], f"I+D sobre ventas: {rnd_prior:.1%} → {rnd_now:.1%}"))

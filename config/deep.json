@@ -31,7 +31,8 @@
     "quarters_before": 4,
     "margin_history_quarters": 12,
     "industry_min_companies": 8,
-    "text_sections": ["1A", "7"]
+    "text_sections": ["1A", "7"],
+    "capex_test_skip_business_models": ["ASSET_LIGHT"]
   },
   "checklist": {
     "high_risk_reds": 3,

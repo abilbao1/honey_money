@@ -79,8 +79,8 @@ def policy(strategy_id: str) -> V.Policy:
 
 
 def _signals(conn, analysis_id: int, cik: str, cf, doc_ids: List[str], industry_rows, base: Optional[V.Base],
-             pol: V.Policy) -> List[S.Signal]:
-    sigs = S.company_signals(cf)
+             pol: V.Policy, business_model: Optional[str]) -> List[S.Signal]:
+    sigs = S.company_signals(cf, business_model)
     own = industry_rows.get(cik) or S.industry_row({}, cf)
     ind = own.get("industry") or "?"
     peers = [r for k, r in industry_rows.items() if r.get("industry") == ind and k != cik]
@@ -186,7 +186,8 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     base = _market_base(comp.cik, comp.ticker, cutoff, cf)
     if base:
         conn.execute("UPDATE analysis SET price=? WHERE id=?", (base.price, aid))
-    sigs = _signals(conn, aid, comp.cik, cf, doc_ids, industry_rows, base, pol)
+    sigs = _signals(conn, aid, comp.cik, cf, doc_ids, industry_rows, base, pol,
+                    comp.classification.get("business_model"))
     stage("reading")
     waiting = 0
     for d in doc_ids:

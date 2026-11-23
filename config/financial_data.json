@@ -77,7 +77,7 @@
     "selling_general_and_administrative": {"kind": "flow", "us-gaap": ["SellingGeneralAndAdministrativeExpense"], "parts": {"us-gaap": ["SellingAndMarketingExpense", "GeneralAndAdministrativeExpense"], "single_part": "partial"}, "ifrs-full": ["SellingGeneralAndAdministrativeExpense"]},
     "impairment_charges": {"kind": "flow", "us-gaap": ["AssetImpairmentCharges", "GoodwillAndIntangibleAssetImpairment", "GoodwillImpairmentLoss"]},
     "nonoperating_income": {"kind": "flow", "us-gaap": ["NonoperatingIncomeExpense", "OtherNonoperatingIncomeExpense"]},
-    "research_and_development": {"kind": "flow", "us-gaap": ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"], "ifrs-full": ["ResearchAndDevelopmentExpense"]},
+    "research_and_development": {"kind": "flow", "us-gaap": ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", "ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost"], "ifrs-full": ["ResearchAndDevelopmentExpense"]},
     "net_income": {"kind": "flow", "us-gaap": ["NetIncomeLoss", "ProfitLoss"], "ifrs-full": ["ProfitLoss"]},
     "pretax_income": {"kind": "flow", "us-gaap": ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxes", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic"], "ifrs-full": ["ProfitLossBeforeTax"]},
     "income_tax_expense": {"kind": "flow", "us-gaap": ["IncomeTaxExpenseBenefit", "IncomeTaxExpenseContinuingOperations"], "ifrs-full": ["IncomeTaxExpenseContinuingOperations"]},
