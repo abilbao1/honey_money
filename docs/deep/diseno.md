@@ -28,8 +28,8 @@ Un **validador** (Python) rechaza la tesis o la antítesis si una cita no aparec
 | **10-Q** (MD&A) | ADBE: 11.400 tokens | **Entra** |
 | **8-K 2.02** (anexo 99.1) | ADBE, septiembre de 2026: 4.900 tokens | **Entra** |
 | **8-K por apartado** | El índice de presentaciones da los apartados. ADBE desde nov-2024: 8 × 2.02, 8 × 5.02, 1 × 1.01, 2 × 7.01, 1 × 8.01 | **Entra.** Python detecta; el LLM lee 5.02, 4.01, 1.01/1.02, 2.01, 2.05/2.06 |
-| **Segmentos** | Los *Financial Statement Data Sets* trimestrales (65 MB, gratis) traen la columna `segments`. ADBE: segmento, geografía, grupo de clientes y tipo de ingreso. ADBE se reorganizó en 2026 a un solo segmento, pero cada informe trae el mismo trimestre del año anterior, así que el crecimiento se mide dentro del mismo informe | **Entra.** Se guardan solo las filas de las empresas de DEEP |
-| **Form 4** | *Insider Transactions Data Sets* trimestrales: 8,7 MB, tablas limpias, con la casilla 10b5-1. En el 3T-2026 hay 9.839 presentaciones con ventas: 3.673 marcan la casilla y 4.232 lo dicen en una nota; con las dos cosas se identifican 4.735. ADBE: 13 ventas y ninguna compra; sus Form 4 son casi todos entregas de acciones por impuestos (códigos M y F) | **Entra.** Señal: compras en mercado abierto (código P) frente a ventas discrecionales. El último trimestre llega con retraso; se completa con los XML del Form 4 |
+| **Segmentos** | El XBRL del último 10-Q o 10-K (fichero `_htm.xml` de la presentación, 1-2 MB) trae los ingresos por segmento, producto, canal y geografía, con el mismo periodo del año anterior. Son los mismos datos que los *Financial Statement Data Sets*, pero disponibles el día de la presentación, sin el retraso de un trimestre ni la descarga de 65 MB | **Entra** (implementado así) |
+| **Form 4** | El XML de cada Form 4 del último año, desde el índice de presentaciones de la empresa (ADBE: 65 en 12 meses, 12 s la primera vez). Trae el código de operación, la casilla 10b5-1 y las notas. Sustituye a los *Insider Transactions Data Sets*, que llegan con un trimestre de retraso | **Entra.** Señal informativa: compras en mercado abierto (P) menos ventas discrecionales (S sin plan 10b5-1) |
 | **13D** | La lista de presentaciones de la empresa incluye los 13D y 13G que presentan otros. ADBE solo tiene 13G (pasivos) | **Entra como señal** («hay un activista»). El LLM solo lee el apartado 4 del 13D si existe. Aún no he probado el XML: no había ningún caso |
 | **Noticias: Finnhub** | Plan gratuito: 60 peticiones por minuto, solo para uso personal. `company-news` da titular, resumen, fuente y fecha, con **un año de histórico**. El sentimiento y las transcripciones son de pago | **Entra, opcional.** El tono de los titulares lo clasifica el LLM en una sola llamada. Solo es contexto, nunca nota. Necesita la clave `FINNHUB_API_KEY` |
 | **Noticias: Alpha Vantage** | Gratis: 25 peticiones al día. `NEWS_SENTIMENT` es de pago | **Fuera** |
@@ -103,6 +103,7 @@ Por eso:
 | `assumption` | Escenario → variable, años, valor, justificación, hechos citados. Es lo que la Fase 6 comparará con la realidad |
 | `invalidation` | Análisis → métrica, operador, umbral, periodos seguidos, descripción, estado, último valor comprobado |
 | `llm_call` | Etapa, proveedor, modelo, tokens de entrada y salida, segundos, fecha. Sirve para medir el coste y llevar el cupo diario |
+| `text_change` | Número de registro del 10-K × apartado (1A, 7): parte del texto nueva o cambiada frente al 10-K del año anterior, para todo el universo (`federales deep baseline`). Es la distribución de referencia de la señal de redacción |
 
 Los textos descargados y las cachés grandes siguen siendo ficheros en `data/cache/`.
 
