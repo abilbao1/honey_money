@@ -41,11 +41,13 @@ Detalle: `docs/audits/fase0_9.md`. FAST queda terminado: un solo motor y cada es
 
 Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del futuro respaldada por números (escenarios bajista, normal y alcista con supuestos citados, proyecciones y rango de valor), con el peligro principal en mente: **la trampa de valor** (barata, buenos fundamentales históricos, pero perdiendo fuerza sin capacidad de revertirlo). Bloques: recopilar (Python) → señales numéricas de deterioro (Python) → lectura de documentos con cuestionario fijo y citas (LLM, una sola vez por documento) → tesis → antítesis como pre-mortem (LLM) → proyecciones, DCF y DCF inverso (Python) → ficha y criterios de invalidación medibles. Incluye la base de datos local (SQLite; absorbe la antigua 0.10). Fuentes gratuitas y de formato uniforme; transcripciones, datos de mercado (van a la Fase 2), tasas base y FRED fuera de la v1. Vertical primero (ADBE propuesta). Prompt: `docs/project/prompts/fase1_deep.md`.
 
-- [ ] 1.1 Diseño corto (`docs/deep/diseno.md`) con la viabilidad comprobada de cada fuente, el esquema de la base de datos y el coste del LLM.
-- [ ] 1.2 Primera vertical de punta a punta (una empresa).
-- [ ] 1.3 Ronda de decisiones metodológicas (señales y umbrales, tasa de descuento, probabilidades, formato de la invalidación).
-- [ ] 1.4 Todas las empresas seleccionadas de las dos estrategias, incremental y reanudable.
-- [ ] 1.5 **Auditoría de cierre**.
+- [x] 1.1 Diseño corto (`docs/deep/diseno.md`) con la viabilidad comprobada de cada fuente, el esquema de la base de datos y el coste del LLM.
+- [x] 1.2 Primera vertical de punta a punta: ADBE (2026-11-23). El LLM funciona por API (`src/llm`) o con la skill `deep-llm` del proyecto mediante una cola de peticiones.
+- [x] 1.3 Ronda de decisiones metodológicas con ADBE (2026-11-23): tasa 9 % / 11 % con rango ±1 punto, capex solo en negocios no «asset-light», umbral de riesgos reescritos a recalibrar con las 29, probabilidades 25/50/25, bajista el más prudente.
+- [ ] 1.4 Refinar: segmentos, Form 4 y noticias; I+D de ADBE; segunda vertical (DECK); probar el camino por API.
+- [ ] 1.5 Repaso de la base de datos: qué se guarda y qué no, histórico por fecha de corte, cambios de esquema; con un esquema corto en `docs/deep/diseno.md`.
+- [ ] 1.6 Todas las empresas seleccionadas de las dos estrategias, incremental y reanudable; recalibrar los umbrales con las 29.
+- [ ] 1.7 **Auditoría de cierre**.
 
 ## Fase 2 — Análisis técnico (corrección e integración de `tecnica`)
 
@@ -61,6 +63,7 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 
 - [ ] 3.1 Ampliar la base de datos local (Fase 1) con portfolio, watchlist y diario.
 - [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería.
+- [ ] 3.2b Formato de los informes de FAST y DEEP (decisión pendiente del usuario): hoy `.md`; propuesta, un informe HTML único y autocontenido por empresa y otro de resumen, generados desde la base de datos con la misma plantilla para todas.
 - [ ] 3.3 Watchlist (entrada desde FAST/DEEP o manual).
 - [ ] 3.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
 - [ ] 3.5 Diario de inversión: tesis, entrada, criterios de debilitamiento, estado de la tesis e histórico de cambios.
