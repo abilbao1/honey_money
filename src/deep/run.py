@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src.db import connect, upsert
-from src.deep import argue, llm, read, report, signals as S, valuation as V
+from src.deep import argue, insiders, llm, news, read, report, segments, signals as S, valuation as V
 from src.deep.collect import collect, text_of
 from src.deep.config import load
 from src.deep.fast_reader import FastCompanyResult, FastRun, read_fast_run
@@ -79,7 +79,7 @@ def policy(strategy_id: str) -> V.Policy:
 
 
 def _signals(conn, analysis_id: int, cik: str, cf, doc_ids: List[str], industry_rows, base: Optional[V.Base],
-             pol: V.Policy, business_model: Optional[str]) -> List[S.Signal]:
+             pol: V.Policy, business_model: Optional[str], cutoff: str, online: bool) -> List[S.Signal]:
     sigs = S.company_signals(cf, business_model)
     own = industry_rows.get(cik) or S.industry_row({}, cf)
     ind = own.get("industry") or "?"
@@ -89,6 +89,7 @@ def _signals(conn, analysis_id: int, cik: str, cf, doc_ids: List[str], industry_
     events = [{"items": d["items"].split(","), "filed_at": d["filed_at"], "text": text_of(conn, d["id"])}
               for d in docs if d["form"] == "8-K" and d["section"] == "BODY"]
     sigs.append(S.leadership_auditor(events))
+    sigs += insiders.signals(cik, cutoff, online) + segments.signals(cik, cutoff, online)
     for d in docs:
         if d["form"] == "10-K" and d["section"] in load()["signals"]["text_sections"]:
             name = "risk_factors_changed_share" if d["section"] == "1A" else "mdna_changed_share"
@@ -191,7 +192,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     if base:
         conn.execute("UPDATE analysis SET price=? WHERE id=?", (base.price, aid))
     sigs = _signals(conn, aid, comp.cik, cf, doc_ids, industry_rows, base, pol,
-                    comp.classification.get("business_model"))
+                    comp.classification.get("business_model"), cutoff, online)
     stage("reading")
     waiting = 0
     for d in doc_ids:
@@ -216,6 +217,8 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     anti = argue.antithesis(conn, ctx, the, available)
     if anti is None:
         return stage("antithesis")
+    if news.tone(conn, aid, comp.name, comp.ticker, cutoff, online) == "waiting":
+        return stage("news")
     if base and the.get("scenarios"):
         _numbers(conn, aid, the, anti, base, pol)
     _invalidation(conn, aid, comp.cik, the, anti, cf, cutoff)

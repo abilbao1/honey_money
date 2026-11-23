@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS assumption (
     value REAL, rationale TEXT, evidence TEXT,
     PRIMARY KEY (analysis_id, scenario, variable)
 );
+CREATE TABLE IF NOT EXISTS text_change (
+    accession TEXT, section TEXT, cik TEXT, filed_at TEXT, prior_accession TEXT,
+    changed_share REAL, paragraphs INTEGER,      -- 10-K text change against the 10-K of the year before
+    PRIMARY KEY (accession, section)
+);
 CREATE TABLE IF NOT EXISTS invalidation (
     id INTEGER PRIMARY KEY, analysis_id INTEGER, cik TEXT, metric TEXT, operator TEXT,
     threshold REAL, periods INTEGER, description TEXT, created_at TEXT,

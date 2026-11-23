@@ -32,7 +32,9 @@
     "margin_history_quarters": 12,
     "industry_min_companies": 8,
     "text_sections": ["1A", "7"],
-    "capex_test_skip_business_models": ["ASSET_LIGHT"]
+    "capex_test_skip_business_models": ["ASSET_LIGHT"],
+    "insider_lookback_days": 365,
+    "segments": {"axes": ["StatementBusinessSegmentsAxis", "ProductOrServiceAxis", "ContractWithCustomerSalesChannelAxis", "StatementGeographicalAxis"], "max_members": 6}
   },
   "checklist": {
     "high_risk_reds": 3,
@@ -47,6 +49,7 @@
       "leadership_or_auditor_change": {"signal": "leadership_auditor_events", "red_above": 1.5, "amber_above": 0.5}
     }
   },
+  "news": {"key_env": "FINNHUB_API_KEY", "lookback_days": 365, "max_headlines": 80, "summary_chars": 200},
   "valuation": {
     "discount_rate": {"MID_LARGE_COMPOUNDER": 0.09, "SMALL_CAP_ASYMMETRY": 0.11},
     "terminal_growth": 0.025,

@@ -39,8 +39,8 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
 
 
 DAYS = ("dso_days", "dio_days")
-MONEY = ("price", "market_cap", "enterprise_value", "net_debt", "revenue_ttm", "fcf_after_sbc_ttm")
-PLAIN = ("underinvestment_count", "leadership_auditor_events", "capex_to_da")
+MONEY = ("price", "market_cap", "enterprise_value", "net_debt", "revenue_ttm", "fcf_after_sbc_ttm", "insider_net_open_market")
+PLAIN = ("underinvestment_count", "leadership_auditor_events", "capex_to_da", "activist_13d")
 
 
 def fmt(name: str, v: Optional[float]) -> str:

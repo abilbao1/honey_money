@@ -25,6 +25,9 @@
         Resumable: a new run only does what is missing.
     federales deep check [--cutoff D]
         Recomputes the invalidation criteria with the facts filed up to D (default: today).
+    federales deep baseline --run-dir R [--offline]
+        How much the 10-K text (1A, 7) changed from the year before, for every company of the
+        universe of R: the reference distribution of the text-change signal.
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
@@ -69,7 +72,7 @@ def main(argv=None) -> int:
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
 
     p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
-    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check"])
+    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "baseline"])
     p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
     p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs of the selection to analyse.")
     p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
@@ -138,6 +141,11 @@ def _deep(args, parser) -> None:
         return
     if not args.run_dir:
         parser.error("deep needs --run-dir")
+    if args.action == "baseline":
+        from src.deep import baseline
+
+        print(baseline.run(args.run_dir, online=not args.offline))
+        return
     for ticker, stage in deep_run.run(args.run_dir, only=args.only, online=not args.offline).items():
         print(f"{ticker:6s} {stage}")
 

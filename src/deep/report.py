@@ -45,6 +45,7 @@ def _load(conn: sqlite3.Connection, aid: int) -> Dict[str, Any]:
         "args": args,
         "the": json.loads(args["thesis"]["content"]) if "thesis" in args else {},
         "anti": json.loads(args["antithesis"]["content"]) if "antithesis" in args else {},
+        "news": json.loads(args["news"]["content"]) if "news" in args else {},
         "scen": {s["name"]: s for s in conn.execute("SELECT * FROM scenario WHERE analysis_id=?", (aid,))},
         "assum": {(r["scenario"], r["variable"]): r for r in conn.execute("SELECT * FROM assumption WHERE analysis_id=?", (aid,))},
         "rules": conn.execute("SELECT * FROM invalidation WHERE analysis_id=?", (aid,)).fetchall(),
@@ -122,6 +123,10 @@ def summary(d, fast, detail_link: str) -> str:
                  if any(isinstance(adj.get(k), (int, float)) for k in ("revenue_growth", "fcf_margin")) else "")
         L.append(f"\n**Antítesis (pre-mortem):** {len(objs)} objeciones — "
                  + ", ".join(f"{n} {RESOLUTION[r]}" for r, n in count.items() if n) + moved + ".")
+    if d["news"]:
+        n = d["news"]
+        L.append(f"\n**Prensa (contexto, no puntúa):** tono {n.get('overall', '?')} en {len(n.get('headlines', {}))} titulares. "
+                 f"{n.get('summary', '')}")
     if d["rules"]:
         L.append("\n**Invalidación** (`federales deep check`): " + " · ".join(
             f"`{r['metric']} {r['operator']} {r['threshold']:g}` ×{r['periods']} ({r['status']})" for r in d["rules"]))
@@ -182,6 +187,12 @@ def detail(conn, d) -> str:
         if adj.get("revenue_growth") is not None or adj.get("fcf_margin") is not None:
             L.append(f"\n**Ajuste del escenario bajista:** crecimiento {adj.get('revenue_growth')}, margen {adj.get('fcf_margin')}. "
                      f"{adj.get('why', '')}{_ev(adj.get('evidence', []))}")
+    if d["news"]:
+        n = d["news"]
+        L += ["\n# Prensa del último año (contexto; no entra en la tesis ni en los números)\n", n.get("summary", "")]
+        for t in n.get("themes", []):
+            heads = "; ".join(f"{h['date']} {h['headline']}" for h in (n["headlines"].get(i) for i in t.get("headlines", [])) if h)
+            L.append(f"- **{t.get('theme')}** ({t.get('tone')}): {t.get('text', '')} — {heads}")
     L.append("\n# Evidencia citada\n")
     cited = sorted({e for blob in (the, anti) for e in _all_ev(blob)}, key=lambda x: (x[0], int(x[1:]) if x[1:].isdigit() else 0))
     for e in cited:

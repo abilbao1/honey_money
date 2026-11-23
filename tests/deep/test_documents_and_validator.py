@@ -165,3 +165,18 @@ def test_numbers_of_a_signal_detail_count():
                          details={"S:revenue_growth_vs_industry": "frente a la mediana de BusEq (16.5%, 201 empresas)"})
     assert validate.check_claims({"summary": "la mediana crece un 16.5%", "evidence": ["S:revenue_growth_vs_industry"]}, pack) == []
     assert validate.check_claims({"summary": "la mediana crece un 20%", "evidence": ["S:revenue_growth_vs_industry"]}, pack)
+
+
+def test_paragraphs_rejoin_printed_lines_and_page_breaks():
+    text = ("Risks Related to Our Business\n"
+            "Our competitors include both established global brands and newer market entrants, whose\n"
+            "broader product assortments may be more important to certain customers.\n"
+            "Table of Contents\n27\n"
+            "We have experienced pricing and promotional pressure across our brands and channels during\n"
+            "periods of elevated inventory.\n")
+    assert D.paragraphs(text, 20) == [
+        "Risks Related to Our Business",
+        "Our competitors include both established global brands and newer market entrants, whose "
+        "broader product assortments may be more important to certain customers.",
+        "We have experienced pricing and promotional pressure across our brands and channels during "
+        "periods of elevated inventory."]

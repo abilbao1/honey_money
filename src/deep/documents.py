@@ -47,29 +47,66 @@ def tenq_mdna(text: str) -> str:
     return _spans(text, _TENQ_RE, {"2"}).get("2", "")
 
 
+_END = (".", "!", "?", ":", ";", '"', "”", ")")
+_PAGE = re.compile(r"(?i)table of contents|page \d{1,3}|\d{1,3}")
+
+
 def paragraphs(text: str, min_chars: int) -> List[str]:
-    return [p for p in text.split("\n") if len(p) >= min_chars]
+    """Paragraphs of at least min_chars. Some filings put every printed line in its own block; a line
+    that does not end a sentence is joined to the next one when that one starts in lower case or the
+    line itself is long (a wrapped line, not a heading). Page headers and numbers are skipped, so a
+    paragraph cut by a page break is whole again."""
+    out: List[str] = []
+    cur, last = "", ""
+    for line in (x.strip() for x in text.split("\n")):
+        if not line or _PAGE.fullmatch(line):
+            continue
+        if cur and not last.endswith(_END) and (line[0].islower() or len(last) >= 60):
+            cur += " " + line
+        else:
+            if cur:
+                out.append(cur)
+            cur = line
+        last = line
+    if cur:
+        out.append(cur)
+    return [p for p in out if len(p) >= min_chars]
 
 
 def _norm(p: str) -> str:
     return re.sub(r"\d[\d,.]*", "#", p.lower())
 
 
-def compare(current: str, prior: str, min_chars: int, minor_ratio: float) -> List[Tuple[str, str]]:
+def _shingles(p: str) -> set:
+    w = p.split()
+    return {" ".join(w[i:i + 3]) for i in range(max(1, len(w) - 2))}
+
+
+def compare(current: str, prior: str, min_chars: int, minor_ratio: float, candidates: int = 3) -> List[Tuple[str, str]]:
     """Each paragraph of `current` with its status against `prior`: same (identical but for numbers),
-    minor (only small edits), changed or new."""
+    minor (only small edits), changed or new. A paragraph is compared character by character only with
+    the `candidates` old paragraphs that share most word triples with it (a paragraph sharing none
+    cannot be 50 % similar), which keeps a whole 10-K under a few seconds."""
     cur, old = paragraphs(current, min_chars), paragraphs(prior, min_chars)
     old_norm = [_norm(q) for q in old]
     old_set = set(old_norm)
+    index: dict = {}
+    for i, q in enumerate(old_norm):
+        for s in _shingles(q):
+            index.setdefault(s, []).append(i)
     out = []
     for p in cur:
         n = _norm(p)
         if n in old_set:
             out.append((p, "same"))
             continue
+        hits: dict = {}
+        for s in _shingles(n):
+            for i in index.get(s, ()):
+                hits[i] = hits.get(i, 0) + 1
         best = 0.0
-        for q in old_norm:
-            sm = difflib.SequenceMatcher(None, n, q, autojunk=False)
+        for i in sorted(hits, key=hits.get, reverse=True)[:candidates]:
+            sm = difflib.SequenceMatcher(None, n, old_norm[i], autojunk=False)
             if sm.real_quick_ratio() <= best or sm.quick_ratio() <= best:
                 continue
             best = max(best, sm.ratio())
