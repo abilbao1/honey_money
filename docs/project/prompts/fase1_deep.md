@@ -322,15 +322,54 @@ Ahora la única fuente es **`.agents/skills/deep-llm/SKILL.md`**. La de `.claude
 
 El usuario quiere dejar DEEP cerrado antes de pasar por todas las empresas. Todo lo que hace falta para seguir una tesis se guarda desde el análisis, y `federales deep check` lo actualiza después. Esta ronda se aplica **junto con la ronda 5**, antes de rehacer DECK y analizar NVDA.
 
-### A. Hitos de confirmación (los propone la tesis)
+### A. Un solo esqueleto: los tres caminos de los escenarios
 
-Los criterios de invalidación dicen cuándo la tesis se rompe, pero no cuándo se cumple. Cada tesis propone además **de 2 a 3 hitos de confirmación**: lo que tiene que pasar, y para cuándo, para que la tesis se considere confirmada.
+**Cómo se estiman hoy los escenarios.** Para el bajista, el normal y el alcista, la tesis propone dos supuestos con cita: el crecimiento anual de los años 1–5 y el margen de caja del año 5. Esos supuestos están limitados por las tasas base: por encima del percentil 90 hay que justificarlos y por encima del 97 se rechazan. La antítesis puede rebajar el bajista. Con eso, Python proyecta año a año los ingresos, el margen, el flujo, el BPA y el valor.
 
-- Cada hito es **medible por Python**, con la misma lista de métricas que los criterios: métrica, operador, umbral, trimestres seguidos y **fecha límite** (posterior al corte y como mucho a 24 meses). Lleva una frase y su cita. Ejemplo para DECK: «crecimiento interanual en EE. UU. ≥ 0 durante 2 trimestres antes de sep-2027».
-- El validador rechaza métricas que no existan, fechas fuera de rango y hitos sin cita.
-- Estados: **pendiente**, **cumplido** o **vencido** (pasada la fecha sin cumplirse).
-- Se guardan con los criterios (por ejemplo, la tabla `rule` con un tipo `confirm` y una columna de fecha límite, mediante una migración) y con su historial en `rule_check`.
-- En la ficha van en la pregunta 9, junto a los criterios de invalidación.
+Es decir, cada escenario es **un camino trimestre a trimestre** de ingresos de 12 meses y margen (interpolado desde la proyección anual). Todo lo que sirve para seguir la tesis se mide **contra esos tres caminos**, no con umbrales sueltos. Así las estimaciones son coherentes entre sí por construcción:
+
+| Elemento | Dónde se sitúa respecto a los caminos |
+|---|---|
+| Hito de confirmación | entre el bajista y el normal: «va más cerca del normal que del bajista» |
+| Criterio de invalidación | en el bajista o por debajo: «va peor que el peor caso razonable» |
+| Señales por escenario | cada una dentro de la banda de su escenario, ordenadas bajista < normal < alcista |
+| Seguimiento y alertas (C y D) | a qué camino se parece la realidad |
+
+### A1. Hitos de confirmación
+
+Hay dos tipos.
+
+**Hitos del escenario normal (los calcula Python, sin LLM).** A los 12 y a los 24 meses del corte:
+- **Ingresos de 12 meses ≥ el punto medio entre el camino bajista y el normal** en esa fecha.
+- **Margen de caja (FCF − SBC) de 12 meses ≥ el punto medio entre el bajista y el normal.**
+- **Si hay guía en vigor** (ingresos o BPA del ejercicio siguiente, ya leída en `datum`): **cumplir al menos el extremo bajo de la guía.** Es el objetivo calibrado por la propia dirección.
+
+La fecha límite es la del primer informe (10-Q o 10-K) cuyo periodo termine en el mes 12 o 24 o después, más el plazo legal de presentación. Se compara por fecha de cierre del periodo, no por fecha de presentación.
+
+**Hitos de la tesis (los propone el modelo, 1 o 2).** Concretan **el motor** de la tesis: lo que tiene que pasar para que el escenario normal se cumpla. En DECK sería algo como «crecimiento en EE. UU. ≥ 0 durante 2 trimestres antes de sep-2027» o «días de cobro de vuelta por debajo de 38». Cada uno lleva:
+- métrica de la lista, operador, umbral, trimestres seguidos, fecha límite (como mucho a 24 meses) y cita;
+- una frase que diga **cómo se conecta con el escenario normal**: qué supuesto del normal no se cumpliría si el hito falla.
+
+**Validación (Python):**
+- Si la métrica es una de las del escenario (crecimiento de ingresos total, margen de caja, margen bruto u operativo), el umbral tiene que estar **entre el bajista y el normal**. Un hito más exigente que el normal o más laxo que el bajista se rechaza.
+- Si es de un segmento, de una región o de capital circulante, no hay camino con el que compararlo. Basta con que tenga la frase de conexión y la cita.
+- Se rechazan métricas que no existan, fechas fuera de rango, hitos sin cita y hitos que sean un criterio de invalidación con el signo cambiado.
+
+**Estados:** pendiente, cumplido o vencido (pasada la fecha sin cumplirse). Se guardan con los criterios (por ejemplo, en la tabla `rule` con tipo `confirm` y una columna de fecha límite, mediante una migración) y con su historial en `rule_check`. En la ficha van en la pregunta 9, junto a los criterios de invalidación.
+
+### A2. Cuadro de coherencia
+
+Python comprueba en cada análisis que todas las estimaciones cuentan la misma historia. El resultado se muestra en el detalle, en la pregunta 8. Cada incoherencia **o se justifica con cita en la tesis o se rechaza**, igual que las tasas base:
+
+1. **Orden:** bajista < normal < alcista en crecimiento, margen y valor.
+2. **Tasas base:** percentil de cada supuesto (ya existe; justificación > p90, rechazo > p97).
+3. **Guía:** ingresos y BPA del año 1 del escenario normal frente a la guía en vigor. Si el normal queda más de un 10 % por encima o por debajo del centro de la guía, hay que justificarlo.
+4. **Historia propia:** crecimiento del normal frente al crecimiento de los últimos 3 años. Si es más del doble, o si pasa de crecer a decrecer, hay que justificarlo.
+5. **Reinversión:** la coherencia del DCF que ya existe (más del doble de ingresos por dólar reinvertido que la historia).
+6. **Seguimiento:** los hitos, los criterios de invalidación y las señales por escenario cumplen el esqueleto de la sección A. Los que no, se rechazan.
+7. **Lo que descuenta el precio:** dónde cae frente a los tres escenarios. Es informativo: es el dato que la tesis tiene que explicar.
+
+Los umbrales de los puntos 3 y 4 (10 %, el doble) son **una propuesta** (`"proposal": true`) que se revisa en la auditoría con las 29 empresas.
 
 ### B. Registro de revisiones
 
@@ -369,7 +408,7 @@ En cada revisión, Python calcula un **nivel de alerta de salida**. Tiene dos ca
 ### F. Prueba y paso a todas las empresas
 
 1. Aplica las rondas 5 y 6. Rehaz DECK (tesis y antítesis, no las lecturas), analiza NVDA y ejecuta `federales deep check` sobre las dos.
-2. Presenta las dos fichas, los hitos, la primera revisión de cada una y la decisión pendiente sobre el bajista (ronda 5, B). **Para y espera.** Es la última parada antes de las empresas restantes.
+2. Presenta las dos fichas, los hitos (los de Python y los de la tesis), el cuadro de coherencia, la primera revisión de cada una y la decisión pendiente sobre el bajista (ronda 5, B). **Para y espera.** Es la última parada antes de las empresas restantes.
 3. Con el visto bueno: ADBE y las 26 restantes, el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos. Después, la auditoría.
 
 ## Cómo se ejecuta DEEP (para cualquier agente)
