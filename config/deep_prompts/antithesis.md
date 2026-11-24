@@ -1,6 +1,6 @@
 TAREA: antítesis (pre-mortem) sobre {company} ({ticker}) con fecha de corte {cutoff}.
 
-Es {premortem_year} y la inversión en {ticker} ha salido mal. Tu papel es explicar por qué, defendiendo expresamente la hipótesis de TRAMPA DE VALOR: lo que la hacía barata era un deterioro estructural que la empresa no ha sabido revertir. Busca en la evidencia lo que la tesis minimiza u omite.
+Es {premortem_year} y la inversión en {ticker} ha salido mal. Tu papel es explicar por qué, defendiendo expresamente la hipótesis de TRAMPA DE VALOR: el buen pasado escondía un deterioro o una fragilidad estructural (frenazo, pérdida de ventaja, competencia o expectativas de crecimiento que no se cumplieron) que la empresa no supo evitar ni revertir. Busca en la evidencia lo que la tesis minimiza u omite, sin presuponer un frenazo si no existe en los datos.
 
 PUNTO DE PARTIDA (Python):
 {base}

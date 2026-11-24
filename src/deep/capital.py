@@ -29,6 +29,8 @@ MATURITY_TAGS = ["LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths"
                  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree",
                  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour",
                  "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive"]
+MATURITY_AFTER_TAG = "LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive"
+ALL_MATURITY_TAGS = MATURITY_TAGS + [MATURITY_AFTER_TAG]
 
 
 # ---------------------------------------------------------------------------
@@ -243,22 +245,80 @@ def buyback_against_value(sigs: List[Signal], price: float, base_value: float) -
         flags.detail = "recompra caro" if flags.detail == "sin indicios" else f"{flags.detail}; recompra caro"
 
 
-def maturities(cik: str, cf: CompanyFacts, cutoff: str) -> Dict[str, Any]:
-    """{years: [debt maturing in years 1..5], cash, source}."""
-    facts = raw_facts(cik)
-    vals = [instant(facts, t, cutoff) for t in MATURITY_TAGS]
+def xbrl_maturities(xml: bytes) -> Optional[Dict[str, Any]]:
+    """Parse LongTermDebtMaturitiesRepaymentsOfPrincipal* (years 1-5 and after year 5) from an XBRL
+    instance, keeping only un-dimensioned contexts at the latest reported date."""
+    root = ET.fromstring(xml)
+    ctx: Dict[str, str] = {}
+    for c in root.iter(f"{XBRLI}context"):
+        if list(c.iter(f"{XBRLDI}explicitMember")) or list(c.iter(f"{XBRLDI}typedMember")):
+            continue
+        p = c.find(f"{XBRLI}period/{XBRLI}instant")
+        if p is None:
+            p = c.find(f"{XBRLI}period/{XBRLI}endDate")
+        if p is not None and p.text:
+            ctx[c.get("id")] = p.text.strip()
+    found: Dict[Tuple[str, str], float] = {}
+    wanted = set(ALL_MATURITY_TAGS)
+    for f in root.iter():
+        tag = f.tag.split("}")[-1]
+        if tag in wanted and f.get("contextRef") in ctx and f.text:
+            try:
+                found[(ctx[f.get("contextRef")], tag)] = float(f.text)
+            except ValueError:
+                pass
+    if not found:
+        return None
+    end = max(d for d, _ in found)
+    return {"years": [found.get((end, t), 0.0) for t in MATURITY_TAGS],
+            "after_year_five": found.get((end, MATURITY_AFTER_TAG), 0.0), "as_of": end}
+
+
+def _current_debt(cf: CompanyFacts, cutoff: str) -> Tuple[float, Optional[str]]:
+    """Total financial debt on the latest balance sheet (same freshness rules as FAST)."""
+    from src.financials.catalog import Company
+
+    c = Company(cf, {}, "", cutoff)
+    bal_date = c.balance_date()
+    d = c.debt(bal_date) if bal_date else None
+    if d and d.total is not None:
+        return float(d.total), bal_date
+    if bal_date:
+        return 0.0, bal_date
+    return 0.0, None
+
+
+def maturities(cik: str, cf: CompanyFacts, cutoff: str, online: bool = False) -> Dict[str, Any]:
+    """{years: [debt maturing in years 1..5], after_year_five, cash, as_of, source}.
+
+    Uses the XBRL principal maturity schedule (years 1-5 and after year 5) from companyfacts or the
+    latest 10-K XBRL instance when current; otherwise resolves current balance-sheet debt and, if
+    non-zero, spreads it equally over 5 years (explicitly stated in `source`)."""
+    max_age = load()["capital"]["maturity_max_age_days"]
+    debt, bal_date = _current_debt(cf, cutoff)
+    ref = bal_date or cutoff
     cash = next((pts[0][1] for pts in (instants(cf, "cash_and_short_term_investments"), instants(cf, "cash_and_equivalents")) if pts), 0.0)
-    if vals[0]:
-        end = vals[0][0]
-        return {"years": [v[1] if v and v[0] == end else 0.0 for v in vals], "cash": cash, "as_of": end,
-                "source": "vencimientos del 10-K (companyfacts)"}
-    debt = next((pts[0][1] for pts in (instants(cf, "debt_total"), instants(cf, "long_term_debt")) if pts), None)
-    if debt is None:
-        lt = instants(cf, "long_term_debt_noncurrent")
-        cur = instants(cf, "long_term_debt_current")
-        debt = (lt[0][1] if lt else 0.0) + (cur[0][1] if cur else 0.0)
-    return {"years": [debt / 5] * 5, "cash": cash, "as_of": None,
-            "source": "sin calendario de vencimientos: se supone que toda la deuda vence en 5 años, a partes iguales"}
+    facts = raw_facts(cik)
+    vals = {t: instant(facts, t, cutoff) for t in ALL_MATURITY_TAGS}
+    fresh = {t: v for t, v in vals.items() if v and (_d(ref) - _d(v[0])).days <= max_age}
+    if fresh:
+        end = max(v[0] for v in fresh.values())
+        return {"years": [fresh[t][1] if t in fresh and fresh[t][0] == end else 0.0 for t in MATURITY_TAGS],
+                "after_year_five": fresh[MATURITY_AFTER_TAG][1] if MATURITY_AFTER_TAG in fresh and fresh[MATURITY_AFTER_TAG][0] == end else 0.0,
+                "cash": cash, "as_of": end, "source": "calendario de vencimientos del 10-K (XBRL)"}
+    xml = _last_10k_instance(cik, cutoff, online)
+    if xml:
+        try:
+            sched = xbrl_maturities(xml)
+        except ET.ParseError:
+            sched = None
+        if sched and (_d(ref) - _d(sched["as_of"])).days <= max_age:
+            return {**sched, "cash": cash, "source": "calendario de vencimientos del 10-K (XBRL)"}
+    if debt <= 0:
+        return {"years": [0.0] * 5, "after_year_five": 0.0, "cash": cash, "as_of": bal_date,
+                "source": "sin deuda financiera en el último balance"}
+    return {"years": [debt / 5] * 5, "after_year_five": None, "cash": cash, "as_of": bal_date,
+            "source": "sin calendario de vencimientos en el XBRL: se supone que toda la deuda vence en 5 años, a partes iguales"}
 
 
 def bear_balance(mat: Dict[str, Any], bear_rows: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -270,4 +330,5 @@ def bear_balance(mat: Dict[str, Any], bear_rows: List[Dict[str, Any]]) -> Dict[s
         path.append({"year": row["year"], "period_end": row.get("period_end"), "due": due, "cash_flow": row["cash_flow"], "cash": cash})
     low = min(path, key=lambda r: r["cash"]) if path else None
     return {"path": path, "holds": bool(path) and low["cash"] >= 0, "lowest": low, "source": mat["source"],
-            "start_cash": mat["cash"], "due_total": sum(mat["years"])}
+            "as_of": mat.get("as_of"), "start_cash": mat["cash"], "due_total": sum(mat["years"]),
+            "after_year_five": mat.get("after_year_five")}

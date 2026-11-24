@@ -160,6 +160,6 @@ def store(conn: sqlite3.Connection, aid: int, sc: Dict[str, Dict[str, Any]], res
     conn.commit()
 
 
-def bear_balance(cik: str, cf: CompanyFacts, cutoff: str, res: Dict[str, Any], years: int) -> Dict[str, Any]:
-    mat = capital.maturities(cik, cf, cutoff)
+def bear_balance(cik: str, cf: CompanyFacts, cutoff: str, res: Dict[str, Any], years: int, online: bool = False) -> Dict[str, Any]:
+    mat = capital.maturities(cik, cf, cutoff, online=online)
     return capital.bear_balance(mat, res["scenarios"]["bear"]["rows"][:years])

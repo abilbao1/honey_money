@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src.db import upsert
 from src.deep import llm, validate
 from src.deep.config import load, prompt
+from src.deep.fmt import signal_value as fmt, unit
 
 
 def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, doc_ids: List[str],
@@ -51,28 +52,6 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
             "pack": validate.Pack(facts, signals, sources, details, {h["id"] for h in news})}
 
 
-def unit(name: str) -> str:
-    v = load()["variables"]
-    return (v.get(name) or v.get(name.split(":")[0] + ":*") or {}).get("unit", "pct")
-
-
-def fmt(name: str, v: Optional[float]) -> str:
-    if v is None:
-        return "sin dato"
-    u = unit(name)
-    if u == "days":
-        return f"{v:.0f} días"
-    if u == "price":
-        return f"{v:.2f} $"
-    if u == "usd":
-        return f"{v / 1e6:,.0f} M$"
-    if u in ("count", "ratio"):
-        return f"{v:.2f}"
-    if u == "percentile":
-        return f"percentil {v * 100:.0f}"
-    return f"{v * 100:.1f}%"
-
-
 def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_system.md") -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
     system = prompt(system_prompt)
     key, answer = llm.ask(conn, stage, system, user)
@@ -108,17 +87,26 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
     cfg = load()
     inv, th, br = cfg["invalidation"], cfg["thesis"], cfg["base_rates"]
     ev = ctx["evidence"]
+    has_slowdown = ctx.get("has_slowdown", True)
+    verdicts_str = "|".join(th["verdicts"])
+    if has_slowdown:
+        sc = {"red": "rojo", "amber": "ámbar"}.get(ctx.get("slowdown_color"), "ámbar/rojo")
+        slowdown_note = f"Señal de frenazo en {sc}: en verdict.answer indica el diagnóstico del frenazo ({verdicts_str})."
+    else:
+        slowdown_note = ("No hay señal de frenazo (está en verde o sin dato): no presupongas un frenazo; "
+                         "deja verdict.answer en null y escribe en verdict.headline la tesis en una frase.")
     user = prompt("thesis.md").format(
-        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], base=ctx["base_text"], reverse=ctx["reverse_text"],
+        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], slowdown_note=slowdown_note,
+        base=ctx["base_text"], reverse=ctx["reverse_text"],
         signals=ev["signals"], facts=ev["facts"], data=ev["data"], news=ev["news"], base_rates=ctx["base_rates_text"],
         first_year=br["first_year"], justify_pct=f"{br['justify_percentile']:.0%}", reject_pct=f"{br['reject_percentile']:.0%}",
         moat_types=" | ".join(th["moat_types"]), moat_strengths="|".join(th["moat_strengths"]),
-        verdicts="|".join(th["verdicts"]),
+        verdicts=verdicts_str,
         signposts_min=th["signposts_per_scenario"][0], signposts_max=th["signposts_per_scenario"][1],
         metrics=", ".join(inv["metrics"]), min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
     key, answer, errors = ask_valid(conn, f"thesis:{ctx['ticker']}", user,
                                     lambda a: validate.check_thesis(a, ev["pack"], flagged, available, ctx["above_price"],
-                                                                    ctx["base_rate_check"]))
+                                                                    ctx["base_rate_check"], has_slowdown=has_slowdown))
     if answer is None:
         return None, []
     _store(conn, ctx["analysis_id"], "thesis", key, answer, errors)

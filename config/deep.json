@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
   "documents": {
     "10-K": {
@@ -372,7 +372,7 @@
         9
       ],
       "role": "lista de la trampa",
-      "unit": "pct"
+      "unit": "pts"
     },
     "gross_profit_yoy": {
       "questions": [
@@ -388,7 +388,7 @@
         9
       ],
       "role": "lista de la trampa (márgenes)",
-      "unit": "pct"
+      "unit": "pts"
     },
     "operating_margin_vs_3y": {
       "questions": [
@@ -396,7 +396,7 @@
         9
       ],
       "role": "tendencia (márgenes)",
-      "unit": "pct"
+      "unit": "pts"
     },
     "forward_book_yoy": {
       "questions": [
@@ -412,14 +412,14 @@
         9
       ],
       "role": "lista de la trampa",
-      "unit": "pct"
+      "unit": "pts"
     },
     "revenue_growth_vs_industry": {
       "questions": [
         5
       ],
       "role": "lista de la trampa, con la industria más fina",
-      "unit": "pct"
+      "unit": "pts"
     },
     "dso_days": {
       "questions": [
@@ -446,7 +446,7 @@
         9
       ],
       "role": "lista de la trampa",
-      "unit": "pct"
+      "unit": "pts"
     },
     "capex_to_da": {
       "questions": [
@@ -462,7 +462,7 @@
         8
       ],
       "role": "inversión, coherencia del DCF",
-      "unit": "pct"
+      "unit": "pts"
     },
     "underinvestment_count": {
       "questions": [
@@ -661,7 +661,7 @@
         5
       ],
       "role": "referencia: margen bruto de 12 meses menos la mediana de su industria",
-      "unit": "pct"
+      "unit": "pts"
     },
     "operating_margin_vs_industry": {
       "questions": [
@@ -669,7 +669,7 @@
         5
       ],
       "role": "referencia: margen operativo de 12 meses menos la mediana de su industria",
-      "unit": "pct"
+      "unit": "pts"
     },
     "fcf_margin_vs_industry": {
       "questions": [
@@ -677,13 +677,14 @@
         5
       ],
       "role": "referencia: margen FCF − remuneración en acciones de 12 meses menos la mediana de su industria",
-      "unit": "pct"
+      "unit": "pts"
     }
   },
   "capital": {
     "years": 3,
     "impairment_flag_share": 0.1,
-    "expensive_buyback_to_base_value": 1.0
+    "expensive_buyback_to_base_value": 1.0,
+    "maturity_max_age_days": 450
   },
   "guidance": {
     "years": 2,
@@ -748,21 +749,17 @@
   },
   "writing": {
     "sentences": {
-      "summary": [
-        3,
-        4
+      "headline": [
+        1,
+        1
+      ],
+      "intro": [
+        4,
+        7
       ],
       "question": [
         2,
         4
-      ],
-      "question_1": [
-        3,
-        7
-      ],
-      "diagnosis": [
-        1,
-        1
       ]
     },
     "min_segment_share": 0.05,

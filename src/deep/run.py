@@ -312,7 +312,10 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                                f"{base_rates.bucket(growth_now, cfgb['growth_buckets'])}") if prev is not None and growth_now is not None else None)
     _result(conn, aid, "base_rates", {"limits": lim, "reacceleration": react, "growth_now": growth_now, "margin_now": margin_now})
     ev = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids, heads)
+    slow_sig = load()["checklist"]["tests"]["revenue_deceleration"]["signal"]
+    slow_color = next((s.color for s in sigs if s.name == slow_sig), None)
     ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "evidence": ev,
+           "has_slowdown": slow_color in ("red", "amber"), "slowdown_color": slow_color,
            "base_text": _base_text(b, pol, reported) if b else "Sin datos de mercado o de flujo de caja suficientes.",
            "reverse_text": _reverse_text(b, pol) if b else "no calculable",
            "base_rates_text": _base_rates_text(lim, react, growth_now or 0.0, margin_now or 0.0),
@@ -335,7 +338,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
         sc = N.scenarios(the, anti, b, pol)
         res = N.compute(sc, b, pol)
         N.store(conn, aid, sc, res, pol)
-        res["bear_balance"] = N.bear_balance(comp.cik, cf, cutoff, res, pol.explicit_years)
+        res["bear_balance"] = N.bear_balance(comp.cik, cf, cutoff, res, pol.explicit_years, online=online)
         res["guidance_contrast"] = N.guidance_contrast(res, checks, b, None)
         res["base_rate_percentiles"] = {k: base_rates.check_scenario(dict(lim, **{}), sc[k]["revenue_growth"], sc[k]["fcf_margin"] - b.margin)
                                         for k in ("bear", "base", "bull")}

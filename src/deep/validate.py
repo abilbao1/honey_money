@@ -139,10 +139,12 @@ def check_signposts(sp: Dict[str, Any], available: Dict[str, int]) -> List[str]:
 
 def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: Dict[str, int],
                  above_price: Optional[Callable[[float, float], bool]] = None,
-                 base_rates: Optional[Callable[[str, float, float], List[Tuple[str, float, str]]]] = None) -> List[str]:
+                 base_rates: Optional[Callable[[str, float, float], List[Tuple[str, float, str]]]] = None,
+                 has_slowdown: bool = True) -> List[str]:
     """`above_price(growth, margin)`: True if a scenario is worth more than the price, i.e. it is more
     optimistic than what the price discounts; then the bear scenario needs `bear_vs_price`.
-    `base_rates(scenario, growth, margin)`: [(variable, percentile, 'justify'|'reject')]."""
+    `base_rates(scenario, growth, margin)`: [(variable, percentile, 'justify'|'reject')].
+    `has_slowdown`: True when the revenue-deceleration signal is amber or red."""
     cfg = load()
     errors = check_claims(t, pack)
     explained = {e.get("signal") for e in t.get("signal_explanations", [])}
@@ -150,8 +152,15 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
         if s not in explained:
             errors.append(f"signal_explanations: falta explicar la señal {s}")
     th = cfg["thesis"]
-    if (t.get("verdict") or {}).get("answer") not in th["verdicts"]:
-        errors.append(f"verdict.answer: debe ser uno de {list(th['verdicts'])}")
+    verdict = t.get("verdict") or {}
+    ans = verdict.get("answer")
+    if has_slowdown:
+        if ans not in th["verdicts"]:
+            errors.append(f"verdict.answer: debe ser uno de {list(th['verdicts'])}")
+    elif ans is not None and ans not in th["verdicts"]:
+        errors.append(f"verdict.answer: debe ser null o uno de {list(th['verdicts'])}")
+    if not str(verdict.get("headline") or "").strip():
+        errors.append("verdict.headline: falta la tesis en una frase")
     moat = t.get("moat") or {}
     if moat.get("type") not in th["moat_types"]:
         errors.append(f"moat.type: debe ser uno de {th['moat_types']}")

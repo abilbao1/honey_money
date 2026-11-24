@@ -1,6 +1,8 @@
 TAREA: tesis sobre {company} ({ticker}) con fecha de corte {cutoff}.
 
-FAST la ha seleccionado porque parece de calidad y barata. La pregunta es: el frenazo que la hace barata, ¿es temporal o es un deterioro estructural (trampa de valor)?
+FAST la ha seleccionado porque combina buena calidad y buen precio (puede deberse a un frenazo, a llevar tiempo infravalorada o a cotizar a un precio razonable con crecimiento esperado). La pregunta es si el negocio seguirá siendo bueno y si el mercado se equivoca o si es una trampa de valor (barata con buena historia, pero perdiendo fuerza sin capacidad de revertirlo).
+
+{slowdown_note}
 
 PUNTO DE PARTIDA (Python):
 {base}
@@ -32,7 +34,7 @@ Responde con este JSON:
  "signal_explanations": [{{"signal": "<nombre de una señal roja o ámbar>", "explanation": "por qué ocurre", "nature": "{verdicts}", "evidence": ["S:...", "F..."]}}],
  "reversal_plans": [{{"plan": "qué hace la empresa para revertirlo", "credible": "si|parcial|no", "why": "...", "evidence": ["F..."]}}],
  "reverse_dcf_reading": {{"text": "qué crecimiento descuenta el precio frente a lo que muestran las señales", "evidence": ["S:reverse_dcf_growth", "..."]}},
- "verdict": {{"answer": "{verdicts}", "headline": "el diagnóstico del frenazo en una frase de 30 palabras como máximo", "why": "...", "evidence": ["..."]}},
+ "verdict": {{"answer": "{verdicts}|null", "headline": "la tesis en una frase de 30 palabras como máximo: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar", "why": "razonamiento principal (si hay frenazo, por qué es temporal, incierto o estructural)", "evidence": ["..."]}},
  "scenarios": {{
    "bear": {{"revenue_growth": 0.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}},
    "base": {{"revenue_growth": 0.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}},
@@ -50,7 +52,7 @@ Responde con este JSON:
 }}
 
 Condiciones:
-- Una explicación por cada señal roja o ámbar.
+- Una explicación por cada señal roja o ámbar. Si no hay frenazo, no presupongas uno.
 - "revenue_growth" es el crecimiento anual compuesto de los años 1-5; "fcf_margin", el margen (FCF − remuneración en acciones) del año 5. Son fracciones (0.03 = 3 %).
 - Las tasas base limitan los supuestos. Un supuesto de crecimiento o de cambio de margen por encima del percentil {justify_pct} de su tasa base necesita una justificación con evidencia en "base_rate_justification"; por encima del percentil {reject_pct} se rechaza.
 - De {min_rules} a {max_rules} criterios de invalidación (la antítesis puede añadir alguno más). Uno por métrica y sin redundancias: {groups}. Sus márgenes y crecimientos son fracciones; dso_days y dio_days son días.
