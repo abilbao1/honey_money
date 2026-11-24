@@ -1,17 +1,21 @@
 """The DEEP report of one company, built only from what is stored in the database (so the format can
 change, for example to HTML in Phase 3, without touching the analysis):
 
-- data/deep/<FAST run>/<TICKER>.md: one page. The thesis verdict and the value-trap risk, one or two
-  lines with a color for each of the ten questions, and the table of scenarios.
-- data/deep/<FAST run>/detalle/<TICKER>.md: the same ten questions with all their evidence.
+- data/deep/<FAST run>/<TICKER>.md: one page. The diagnosis of the slowdown and the value-trap risk, a
+  summary, the text of each of the ten questions with its color, and the table of scenarios. The texts
+  are written by the model with markers and filled here with Python's numbers (write.py).
+- data/deep/<FAST run>/detalle/<TICKER>.md: the same ten questions, each one opening with its text and
+  followed by all its evidence.
 """
 import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from src.deep import write as W
 from src.deep.argue import fmt
 from src.deep.config import load
+from src.deep.signals import risk_level
 from src.screening.config.settings import settings
 
 LABELS = {
@@ -69,7 +73,7 @@ def _load(conn: sqlite3.Connection, aid: int) -> Dict[str, Any]:
     proj: Dict[str, List[sqlite3.Row]] = {}
     for r in conn.execute("SELECT * FROM projection WHERE analysis_id=? ORDER BY scenario, year", (aid,)):
         proj.setdefault(r["scenario"], []).append(r)
-    return {
+    d = {
         "a": a, "args": args, "res": res, "rules": rules, "proj": proj,
         "sel": conn.execute("SELECT * FROM deep_selection WHERE fast_run_id=? AND cik=?", (a["fast_run_id"], a["cik"])).fetchone(),
         "sig": {s["name"]: s for s in conn.execute("SELECT * FROM signal WHERE analysis_id=?", (aid,))},
@@ -81,7 +85,12 @@ def _load(conn: sqlite3.Connection, aid: int) -> Dict[str, Any]:
         "data": conn.execute("SELECT x.*, d.form, d.section, d.filed_at, d.url FROM datum x JOIN document d ON d.id=x.document_id "
                              "WHERE x.verified=1 AND x.questionnaire_version=? AND d.cik=? AND d.filed_at<=? ORDER BY x.kind, d.filed_at",
                              (load()["reading"]["questionnaire_version"], a["cik"], a["cutoff"])).fetchall(),
+        "narrative": {r["part"]: r for r in conn.execute("SELECT * FROM narrative WHERE analysis_id=?", (aid,))},
+        "rank": W.rank(conn, a),
     }
+    d["reds"] = _reds(d)
+    d["risk_level"] = risk_level(d["reds"])
+    return d
 
 
 # ---------------------------------------------------------------------------
@@ -110,7 +119,7 @@ def _tests_of(d, question: int) -> List[tuple]:
 def _return_color(r: Optional[float]) -> Optional[str]:
     if r is None:
         return None
-    qc, rate = load()["question_colors"], None
+    qc = load()["question_colors"]
     return ("green" if r > _rate() + qc["implied_return_green_above_rate_plus"]
             else "amber" if r > _rate() + qc["implied_return_amber_above_rate_plus"] else "red")
 
@@ -138,23 +147,19 @@ def q1(d):
     sig = d["sig"]
     segs = _segments(d)
     main = [s for s in segs if ":StatementBusinessSegments:" in s["name"] or ":ProductOrService:" in s["name"]][:3] or segs[:3]
-    parts = [f"{s['name'].split(':')[-1]} {fmt(s['name'], s['value'])}" for s in main]
+    parts = [f"{W.readable(s['name'].split(':')[-1])} {fmt(s['name'], s['value'])}" for s in main]
     org = sig.get("organic_revenue_growth")
-    cust = sig.get("customer_max_revenue_share")
-    rec = sig.get("customer_max_receivables_share")
-    color = "amber" if any(c and c["value"] is not None and c["value"] >= 0.10 for c in (cust, rec)) else "green"
     short = (f"Ingresos de 12 meses {fmt('revenue_ttm', sig['revenue_ttm']['value']) if 'revenue_ttm' in sig else '?'}"
              + (f"; segmentos: {', '.join(parts)}" if parts else "")
-             + (f"; crecimiento propio {fmt('x', org['value'])}" if org else "")
-             + ("; " + (cust["detail"] if cust else "sin dato de clientes")) + (f"; cobros: {rec['detail']}" if rec else "") + ".")
+             + (f"; crecimiento propio {fmt('x', org['value'])}" if org else "") + ".")
     lines = [f"- {s['name'].split(':', 1)[1]}: {fmt(s['name'], s['value'])} — {s['detail']}" for s in segs]
-    for n in ("organic_revenue_growth", "acquisitions_to_fcf", "customer_max_revenue_share", "customer_max_receivables_share"):
+    for n in ("organic_revenue_growth", "acquisitions_to_fcf"):
         if n in sig:
             lines.append(f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}")
     for kind, label in (("price_volume", "Precio y volumen"), ("supplier", "Proveedores"), ("acquired_revenue", "Aportación de las compradas")):
         for x in (x for x in d["data"] if x["kind"] == kind):
             lines.append(f"- {label} ([{x['form']} {x['filed_at']}]({x['url']})): {_fields(x)} — «{x['quote']}»")
-    return color, short, lines
+    return None, short, lines
 
 
 def q2(d, fast_rec):
@@ -179,7 +184,7 @@ def q3(d):
 def q4(d):
     the, res = d["the"], d["res"].get("numbers", {})
     verdict = (the.get("verdict") or {}).get("answer")
-    color = {"pasajero": "green", "incierto": "amber", "estructural": "red"}.get(verdict)
+    color = load()["thesis"]["verdicts"].get(verdict)
     rev = d["sig"].get("reverse_dcf_growth")
     mt = the.get("market_test") or []
     n_c, n_f = sum(m.get("verdict") == "contradice" for m in mt), sum(m.get("verdict") == "confirma" for m in mt)
@@ -205,21 +210,20 @@ def q5(d):
     tests = [(n, s) for n, s in _checklist(d) if s]          # the whole value-trap list answers question 5
     reds = [LABELS[n] for n, s in tests if s["color"] == "red"]
     ambers = [LABELS[n] for n, s in tests if s["color"] == "amber"]
-    all_reds = _reds(d)
-    color = "red" if all_reds >= load()["checklist"]["high_risk_reds"] else "amber" if reds or ambers else "green"
+    color = {"alto": "red", "moderado": "amber"}.get(d["risk_level"], "amber" if reds or ambers else "green")
     moat = d["the"].get("moat") or {}
     br = d["res"].get("base_rates", {})
     react = br.get("reacceleration")
-    short = (f"Lista de la trampa: {len(reds)} rojas de {len(load()['checklist']['tests'])}" + (f" ({', '.join(reds)})" if reds else "")
+    short = (f"Riesgo de trampa {d['risk_level']}: {len(reds)} rojas de {len(load()['checklist']['tests'])}" + (f" ({', '.join(reds)})" if reds else "")
              + (f", ámbar: {', '.join(ambers)}" if ambers else "") + ". "
              + (f"Ventaja: {moat.get('type')} ({moat.get('strength')}). " if moat else "")
              + (f"De las empresas con su mismo frenazo ({react['bucket']}), el {react['share_above_10pct']:.0%} volvió a crecer más del 10 % anual en 3 años."
                 if react and react.get("share_above_10pct") is not None else ""))
     lines = ["**Lista de comprobación de la trampa de valor**", ""]
     for name, s in _checklist(d):
-        tag = " *(umbral propuesto, pendiente de decisión)*" if load()["checklist"]["tests"][name].get("proposal") else ""
         lines.append(f"- {ICON[s['color'] if s else None]} {LABELS[name]}: "
-                     + (f"{fmt(s['name'], s['value'])} — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") if s else "sin dato") + tag)
+                     + (f"{fmt(s['name'], s['value'])} — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") if s else "sin dato")
+                     + f" · regla: {W.rule_text(load()['checklist']['tests'][name])}")
     if moat:
         lines += ["", f"**Ventaja:** {moat.get('type')}, {moat.get('strength')}. {moat.get('why', '')}{_ev(moat.get('evidence', []))}"]
     for x in d["the"].get("disruption") or []:
@@ -232,7 +236,8 @@ def q5(d):
                          f"p25 {g['p25']:+.1%} · p50 {g['p50']:+.1%} · p75 {g['p75']:+.1%} · p90 {g['p90']:+.1%} · p97 {g['p97']:+.1%}. "
                          f"El {g['stopped']:.0%} de esos casos dejó de presentar informes antes de 5 años y no tiene resultado: "
                          f"la tasa base solo mira a las que sobrevivieron (sesgo de supervivencia).")
-    for n in ("revenue_ttm_yoy", "revenue_yoy_acceleration", "gross_margin_vs_3y", "operating_margin_vs_3y", "forward_book_yoy",
+    for n in ("revenue_ttm_yoy", "revenue_yoy_acceleration", "gross_margin_vs_3y", "operating_margin_vs_3y", "gross_margin_vs_industry",
+              "operating_margin_vs_industry", "fcf_margin_vs_industry", "forward_book_yoy",
               "forward_book_vs_revenue", "revenue_growth_vs_industry", "industry_book_to_revenue_change",
               "industry_inventory_to_revenue_change", "dso_days", "dio_days", "capex_to_da", "rnd_to_sales_change", "mdna_changed_share"):
         if n in d["sig"]:
@@ -254,21 +259,18 @@ def q6(d):
     sig = d["sig"]
     tests = _tests_of(d, 6)
     color = _worst([s["color"] for _, s in tests])
-    lead, ins, cap, gm, gc = (sig.get(n) for n in ("leadership_auditor_events", "insider_net_open_market", "capital_allocation_flags",
-                                                    "guidance_misses", "guidance_checked"))
-    bp = sig.get("buyback_price_to_price")
+    lead, ins, gm, gc = (sig.get(n) for n in ("leadership_auditor_events", "insider_net_open_market", "guidance_miss_share", "guidance_checked"))
+    bv = sig.get("buyback_price_to_value")
     short = "; ".join(x for x in [
         f"relevos: {lead['detail']}" if lead else None,
         f"directivos en mercado abierto {fmt('insider_net_open_market', ins['value'])}" if ins else None,
-        f"recompra a {bp['value']:.2f} veces el precio de hoy" if bp else None,
-        f"guía: {int(gm['value'])} de {int(gc['value'])} periodos por debajo" if gm and gc else ("guía: " + gc["detail"] if gc else None),
+        f"recompra a {bv['value']:.2f} veces el valor del escenario normal" if bv else None,
+        f"guía: {gm['detail'].split(':')[0]}" if gm else ("guía: " + gc["detail"] if gc else None),
     ] if x) + "."
     lines = [f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}" for n in
              ("leadership_auditor_events", "insider_net_open_market", "activist_13d", "goodwill_impairment_share", "acquisitions_to_fcf",
-              "share_count_change", "buyback_net_reduction", "buyback_price_to_price", "capital_allocation_flags") if n in sig]
-    vb = (d["res"].get("numbers") or {}).get("buyback_vs_value")
-    if vb:
-        lines.append(f"- Precio medio de recompra frente al rango de valor del escenario normal: {vb}")
+              "share_count_change", "buyback_net_reduction", "buyback_price_to_price", "buyback_price_to_value", "capital_allocation_flags")
+             if n in sig]
     checks = d["res"].get("guidance") or []
     if checks:
         lines += ["", "| Periodo | Métrica | Guía (última antes del cierre) | Real | Resultado |", "|---|---|---|---|---|"]
@@ -287,16 +289,17 @@ def q7(d):
     bear = d["scen"].get("bear")
     price = d["a"]["price"]
     adj = sig.get("adjusted_to_gaap_eps")
-    cust = sig.get("customer_max_revenue_share")
+    cust = [c for c in (sig.get("customer_max_revenue_share"), sig.get("customer_max_receivables_share"))
+            if c and c["value"] is not None and c["value"] >= 0.10]
     lits = [x for x in d["data"] if x["kind"] == "litigation"]
     fall = bear["value_mid"] / price - 1 if bear and price else None
-    color = ("red" if bb and not bb.get("holds") else
-             "amber" if (fall is not None and fall < 0) or (cust and cust["value"] and cust["value"] >= 0.10) else "green")
+    color = ("red" if bb and not bb.get("holds") else "amber" if (fall is not None and fall < 0) or cust else "green")
     hold = ("aguanta sin pedir prestado ni ampliar capital" if bb.get("holds") else
             f"le faltaría caja en {_month((bb.get('lowest') or {}).get('period_end'))}") if bb else "sin dato de balance"
     short = (f"Bajista {fall:+.0%} frente al precio; balance en el bajista: {hold}" if fall is not None else hold)
     short += (f"; {len(lits)} litigio(s) o contingencia(s) material(es)" if lits else "; sin litigios materiales en lo leído")
-    short += (f"; BPA ajustado {adj['value']:.2f} veces el oficial" if adj else "") + "."
+    short += (f"; BPA ajustado {adj['value']:.2f} veces el oficial" if adj else "")
+    short += "".join(f"; {c['detail'].replace('One Customer', 'un cliente')}" for c in cust) + "."
     lines = []
     if bb:
         lines += [f"Caja inicial {bb['start_cash'] / 1e6:,.0f} M$; vencimientos de 5 años {bb['due_total'] / 1e6:,.0f} M$ ({bb['source']}).", "",
@@ -345,7 +348,8 @@ def q8(d):
     base_r = (sc.get("base") or {}).get("implied_return")
     color = _return_color(base_r)
     sens = num.get("sensitivity") or []
-    top = sens[0] if sens else None
+    drivers = load()["valuation"]["sensitivity_drivers"]
+    top = next((s for s in sens if s["variable"] in drivers), None)
     coh = num.get("coherence") or {}
     dates = d["res"].get("dates") or []
     short = (f"Rentabilidad anual implícita: bajista {_pct((sc.get('bear') or {}).get('implied_return'))}, normal {_pct(base_r)}, "
@@ -355,14 +359,16 @@ def q8(d):
              + (f"; próxima fecha: {dates[0]['date']} {dates[0]['event']}" if dates else "") + ".")
     lines = []
     if sens:
-        lines += ["**Sensibilidad del escenario normal** (cada supuesto por separado; pasos propuestos, pendientes de decisión)", "",
+        lines += ["**Sensibilidad del escenario normal** (cada supuesto por separado; «de qué depende» compara solo crecimiento y margen, "
+                  "porque las dos tasas son iguales para todas las empresas)", "",
                   "| Supuesto | Paso | Valor si baja | Valor si sube | Efecto máximo |", "|---|---|---|---|---|"]
         lines += [f"| {VAR[s['variable']]} | ±{s['step'] * 100:.0f} puntos | {s['down']:.0f} $ | {s['up']:.0f} $ | ±{s['effect']:.0%} |" for s in sens]
     if coh:
         h = coh.get("historical_sales_to_capital")
         lines += ["", "**Coherencia del DCF** (ingresos ganados por cada dólar reinvertido)", ""]
-        if h is None:
-            lines.append(f"- Histórico: no medible (la reinversión neta de 3 años es nula o negativa; tasa {_pct(coh.get('reinvestment_rate'))} de los ingresos). "
+        if not coh.get("measurable"):
+            lines.append(f"- No medible: la empresa reinvierte en neto el {_pct(coh.get('reinvestment_rate'))} de sus ingresos (media de 3 años), "
+                         f"por debajo del {_pct(coh.get('min_reinvestment_rate'))} que hace falta para que la cifra signifique algo. "
                          "No se puede comprobar si el crecimiento de los escenarios exige más inversión.")
         else:
             lines.append(f"- Histórico de 3 años: {h:.2f} $ de ingresos por dólar reinvertido (reinversión {_pct(coh.get('reinvestment_rate'))} de los ingresos).")
@@ -386,7 +392,7 @@ def q8(d):
                       for x in r]
     nb = num.get("base") or {}
     if nb:
-        lines.append(f"\nBPA: margen neto = margen de caja del escenario {nb['net_margin_gap']:+.1%} (diferencia media de 3 años); "
+        lines.append(f"\nBPA: margen neto = margen de caja del escenario {nb['net_margin_gap']:+.1%} (mediana de 3 años de la diferencia); "
                      f"acciones {nb['share_change']:+.1%} al año (ritmo de 3 años con tope {load()['valuation']['share_change_bounds']})."
                      if nb.get("net_margin_gap") is not None else "\nBPA: sin la diferencia histórica entre margen neto y de caja.")
     if dates:
@@ -426,71 +432,115 @@ def q9(d):
 
 def q10(d):
     num = d["res"].get("numbers") or {}
-    w1, w2 = num.get("weighted_return_cash_flows"), num.get("weighted_return_mean")
+    w = num.get("weighted_return")
     comp = num.get("comparison") or {}
-    color = _return_color(w1)
-    short = (f"Rentabilidad anual implícita ponderada {_pct(w1)} (con flujos ponderados; {_pct(w2)} como media de rentabilidades) "
-             f"frente a una tasa exigida del {_pct((num.get('policy') or {}).get('discount_rate'))}; asimetría {comp.get('asymmetry', 0):+.0%}; "
-             f"valor ponderado {comp.get('weighted_value', 0):.0f} $ ({comp.get('weighted_change', 0):+.0%}).") if num else "Sin escenarios."
+    color = _return_color(w)
+    pos, n = d["rank"]
+    short = (f"Rentabilidad anual implícita ponderada {_pct(w)} frente a una tasa exigida del {_pct((num.get('policy') or {}).get('discount_rate'))}"
+             + (f"; puesto {pos} de {n} entre las analizadas en el mismo corte" if pos else "")
+             + f"; asimetría {comp.get('asymmetry', 0):+.0%}; valor ponderado {comp.get('weighted_value', 0):.0f} $ "
+             f"({comp.get('weighted_change', 0):+.0%}).") if num else "Sin escenarios."
     return color, short, []
 
 
-def _answers(d, fast):
-    rec = None
+def fast_record(d, fast):
     try:
-        rec = fast.get(d["a"]["cik"])
+        return fast.get(d["a"]["cik"])
     except KeyError:
-        pass
+        return None
+
+
+def answers(d, fast):
+    """[(color, Python's one-line data, evidence lines)] of the ten questions."""
     pol = (d["res"].get("numbers") or {}).get("policy") or {}
     _RATE["v"] = pol.get("discount_rate", 0.09)
-    return [q1(d), q2(d, rec), q3(d), q4(d), q5(d), q6(d), q7(d), q8(d), q9(d), q10(d)]
+    return [q1(d), q2(d, fast_record(d, fast)), q3(d), q4(d), q5(d), q6(d), q7(d), q8(d), q9(d), q10(d)]
 
 
 def _invalid(d) -> List[str]:
     out = []
-    for k in ("thesis", "antithesis"):
+    for k, label in (("thesis", "tesis"), ("antithesis", "antítesis")):
         if k in d["args"] and not d["args"][k]["valid"]:
-            label = "tesis" if k == "thesis" else "antítesis"
             out.append(f"> ⚠️ La {label} no pasó el validador: {'; '.join(json.loads(d['args'][k]['errors']))}")
+    if d["narrative"] and not all(r["valid"] for r in d["narrative"].values()):
+        out.append("> ⚠️ El texto redactado no pasó el validador.")
     return out
 
 
-def summary(d, fast, detail_link: str) -> str:
+def _cite(conn: sqlite3.Connection):
+    """{F<n>} or {D<n>} → a link to its document."""
+    def one(k: str) -> str:
+        table = "fact" if k[0] == "F" else "datum"
+        r = conn.execute(f"SELECT d.form, d.filed_at, d.url FROM {table} x JOIN document d ON d.id=x.document_id WHERE x.id=?",
+                         (int(k[1:]),)).fetchone()
+        return f"([{r['form']}, {_month(r['filed_at'])}]({r['url']}))" if r else f"[{k}?]"
+    return one
+
+
+def texts(conn: sqlite3.Connection, d, fast) -> Dict[str, str]:
+    """The narrative of the analysis filled with today's values (the rank among the analysed companies
+    can change); the filled text is stored next to its template."""
+    if not d["narrative"]:
+        return {}
+    vals = W.values(conn, d, fast_record(d, fast))
+    cite = _cite(conn)
+    out = {part: W.fill(r["template"], vals, cite) for part, r in d["narrative"].items()}
+    for part, text in out.items():
+        conn.execute("UPDATE narrative SET text=? WHERE analysis_id=? AND part=?", (text, d["a"]["id"], part))
+    conn.commit()
+    return out
+
+
+def _icon(i: int, color: Optional[str]) -> str:
+    return "" if i in load()["question_colors"]["uncolored"] else ICON[color] + " "
+
+
+def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     a, sel, the = d["a"], d["sel"], d["the"]
     qs = load()["questions"]
-    reds = _reds(d)
-    high = reds >= load()["checklist"]["high_risk_reds"]
     v = the.get("verdict", {})
+    n = len(load()["checklist"]["tests"])
     L = [f"# {a['ticker']} — {a['name']}",
          f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · puesto {sel['rank']} en FAST · precio {a['price']:.2f} $\n",
-         f"**Veredicto de la tesis: {v.get('answer', '?')}.** {v.get('headline') or ''}  ",
-         f"**Trampa de valor: {'riesgo alto' if high else 'riesgo no elevado'}** ({reds} señales rojas de {len(load()['checklist']['tests'])}).\n"]
-    for i, (color, short, _) in enumerate(_answers(d, fast), start=1):
-        L.append(f"{i}. {ICON[color]} **{qs[str(i)]}** {short}")
+         f"**Diagnóstico del frenazo: {v.get('answer', '?')}.** {text.get('diagnosis', '*(texto pendiente)*')}  ",
+         f"**Riesgo de trampa de valor: {d['risk_level']}** ({d['reds']} señales rojas de {n}).\n"]
+    if text.get("summary"):
+        L += [text["summary"], ""]
+    for i, (color, short, _) in enumerate(answers(d, fast), start=1):
+        L.append(f"{i}. {_icon(i, color)}**{qs[str(i)]}** {text.get(f'q{i}', short)}")
     L += ["", "## Escenarios", ""] + _scenario_table(d)
     L += [""] + _invalid(d)
     L.append(f"\nDetalle por pregunta, con toda la evidencia: [{detail_link}]({detail_link})\n\n{DISCLAIMER}")
     return "\n".join(L) + "\n"
 
 
-def detail(conn, d, fast) -> str:
+def detail(conn, d, fast, text: Dict[str, str]) -> str:
     a, the, anti = d["a"], d["the"], d["anti"]
     qs = load()["questions"]
     L = [f"# {a['ticker']} — detalle del análisis (corte {a['cutoff']})\n",
          f"Análisis {a['id']} · configuración {a['deep_config_version']} · código {str(a['code_commit'])[:8]} · huella de entradas {a['inputs_key']}\n"]
     L += _invalid(d)
-    if the:
-        v = the.get("verdict", {})
-        L += ["## Tesis\n", the.get("summary", ""), f"\n**Veredicto: {v.get('answer', '?')}.** {v.get('why', '')}{_ev(v.get('evidence', []))}"]
-    for i, (color, short, lines) in enumerate(_answers(d, fast), start=1):
-        L += [f"\n## {i}. {ICON[color]} {qs[str(i)]}\n", short, ""] + lines
+    v = the.get("verdict", {})
+    L += [f"**Diagnóstico del frenazo: {v.get('answer', '?')}.** {text.get('diagnosis', '')}  ",
+          f"**Riesgo de trampa de valor: {d['risk_level']}** ({d['reds']} señales rojas de {len(load()['checklist']['tests'])}).\n"]
+    if text.get("summary"):
+        L.append(text["summary"])
+    price = a["price"]
+    for i, (color, short, lines) in enumerate(answers(d, fast), start=1):
+        L += [f"\n## {i}. {_icon(i, color)}{qs[str(i)]}\n"]
+        if text.get(f"q{i}"):
+            L += [text[f"q{i}"], ""]
+        L += [f"**Datos (Python):** {short}", ""] + lines
+        if i == 4 and the:
+            L += ["", "**Tesis del analista**", "", the.get("summary", ""),
+                  f"\n**Diagnóstico: {v.get('answer', '?')}.** {v.get('why', '')}{_ev(v.get('evidence', []))}"]
         if i == 8:
             L += ["", "**Escenarios**", ""] + _scenario_table(d)
             for k in ("bear", "base", "bull"):
                 s = (the.get("scenarios") or {}).get(k, {})
                 L.append(f"- **{SCEN[k]}:** {s.get('narrative', '')}{_ev(s.get('evidence', []))}")
-            b = the.get("bear_vs_price") or {}
-            if b.get("text"):
+            b, bear = the.get("bear_vs_price") or {}, d["scen"].get("bear")
+            if b.get("text") and bear and bear["value_mid"] > price:
                 L.append(f"\n**Por qué el bajista vale más que el precio:** {b['text']}{_ev(b.get('evidence', []))}")
             pp = the.get("probabilities_proposed") or {}
             if pp:
@@ -521,8 +571,9 @@ def detail(conn, d, fast) -> str:
               f"[{i['form']}]({i['url']})) — «{i['quote']}»"
               for i in offs["items"]]
     L.append("\n## Evidencia citada\n")
-    cited = sorted({e for blob in (the, anti) for e in _all_ev(blob)}, key=lambda x: (x[0], int(x[1:]) if x[1:].isdigit() else 0))
-    for e in cited:
+    narr = " ".join(r["template"] or "" for r in d["narrative"].values())
+    cited = {e for blob in (the, anti) for e in _all_ev(blob)} | {m.group(1) for m in W.MARKER.finditer(narr) if m.group(1)[0] in "FD" and "." not in m.group(1)}
+    for e in sorted(cited, key=lambda x: (x[0], int(x[1:]) if x[1:].isdigit() else 0)):
         if e[0] in "FD" and e[1:].isdigit():
             table = "fact" if e[0] == "F" else "datum"
             f = conn.execute(f"SELECT f.*, d.form, d.section, d.filed_at, d.url FROM {table} f JOIN document d ON d.id=f.document_id "
@@ -539,12 +590,13 @@ def detail(conn, d, fast) -> str:
 
 def write(conn: sqlite3.Connection, aid: int, fast) -> Path:
     d = _load(conn, aid)
+    text = texts(conn, d, fast)
     folder = settings.DATA_DIR / "deep" / fast.run_dir.name
     ticker = d["a"]["ticker"]
     (folder / "detalle").mkdir(parents=True, exist_ok=True)
-    (folder / "detalle" / f"{ticker}.md").write_text(detail(conn, d, fast), encoding="utf-8")
+    (folder / "detalle" / f"{ticker}.md").write_text(detail(conn, d, fast, text), encoding="utf-8")
     out = folder / f"{ticker}.md"
-    out.write_text(summary(d, fast, f"detalle/{ticker}.md"), encoding="utf-8")
+    out.write_text(summary(d, fast, f"detalle/{ticker}.md", text), encoding="utf-8")
     return out
 
 

@@ -115,7 +115,7 @@ def guidance_signals(checks: List[Dict[str, Any]], cutoff: str) -> List[Signal]:
     detail = "; ".join(f"{label[g['metric']]} {'año' if g['fiscal_quarter'] == 0 else 'T' + str(g['fiscal_quarter'])} "
                        f"FY{g['fiscal_year']}: guía {_n(g['low'], g['metric'])}–{_n(g['high'], g['metric'])}, real {_n(g['actual'], g['metric'])}"
                        f" ({g['result']})" for g in done)
-    return [Signal("guidance_misses", float(len(miss)), done[-1]["end"], f"{len(miss)} de {len(done)} por debajo de la guía: {detail}"),
+    return [Signal("guidance_miss_share", len(miss) / len(done), done[-1]["end"], f"{len(miss)} de {len(done)} por debajo de la guía: {detail}"),
             Signal("guidance_checked", float(len(done)), done[-1]["end"], f"{len(done)} periodos con guía comparada")]
 
 

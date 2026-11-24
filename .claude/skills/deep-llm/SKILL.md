@@ -1,6 +1,6 @@
 ---
 name: deep-llm
-description: Answers the pending LLM requests of DEEP (federales) written to data/deep/queue/*.request.json — document readings, news tone, theses and antitheses — playing the role of the configured LLM. Use after `federales deep` reports requests waiting for the skill deep-llm.
+description: Answers the pending LLM requests of DEEP (federales) written to data/deep/queue/*.request.json — document readings, news tone, theses, antitheses and the text of the page — playing the role of the configured LLM. Use after `federales deep` reports requests waiting for the skill deep-llm.
 context: fork
 ---
 
@@ -15,7 +15,7 @@ DEEP (`federales deep`) no llama al LLM directamente cuando `DEEP_LLM_BACKEND=sk
    - `system` son tus instrucciones.
    - `user` es la tarea con su documento o su evidencia.
 3. Escribe `data/deep/queue/<key>.response.json` con **solo el objeto JSON** que pide la tarea. Sin texto alrededor ni bloques de código. UTF-8.
-4. Al terminar, informa en una línea: cuántas peticiones has contestado y de qué tipo (lectura, tesis, antítesis).
+4. Al terminar, informa en una línea: cuántas peticiones has contestado y de qué tipo (lectura, tesis, antítesis, redacción).
 
 No toques nada más: ni la base de datos, ni el código, ni las peticiones. No ejecutes `federales`.
 
@@ -33,6 +33,13 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - los porcentajes que escribas deben ser los de la evidencia citada;
   - no calcules valores ni precios objetivo: solo supuestos (crecimiento y margen como fracciones);
   - en la antítesis, defiende de verdad la hipótesis de trampa de valor, sin hacer de abogado blando.
+- **Diagnóstico del frenazo** (`verdict.answer` de la tesis y `nature` de cada señal): `temporal`, `incierto` o `estructural`.
+- **Redacción de la ficha (`write:`):**
+  - las cifras se escriben **solo como marcadores** copiados de la petición (`{S:...}`, `{R:...}`, `{D<n>.campo}`); ningún número a mano, salvo años, fechas y nombres de documentos (10-K, 10-Q, 8-K, 1A);
+  - las citas, como `{F<n>}` o `{D<n>}` detrás de la afirmación;
+  - juzga cada dato solo con su referencia y nunca contradigas el color de Python (el `tone` debe ser uno de los admitidos para ese color);
+  - explica qué significa cada dato y por qué importa; no pegues listas;
+  - respeta el número de frases de cada parte.
 - **Reintentos (`...:retry1`):** la petición incluye los errores del validador; corrígelos todos.
 - Responde en español (salvo las citas). Nunca «comprar» ni «vender».
 

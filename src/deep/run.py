@@ -1,5 +1,8 @@
 """DEEP for the companies a FAST run selects: collect → signals → reading → what the company says →
-news → thesis → antithesis → numbers → rules → report.
+news → thesis → antithesis → numbers → rules → text of the page → report.
+
+A thesis, antithesis or text that still fails the validator after its retries stops the company at
+that stage (nothing invalid is published) and the run says why.
 
 Resumable: every step stores its result and a new run only does what is missing (an answer still
 waiting for the LLM leaves the company at that stage). A finished analysis is never rewritten: its
@@ -17,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import connect, upsert
 from src.deep import (argue, base_rates, capital, insiders, llm, news, numbers as N, read, report, segments,
-                      signals as S, stated, valuation as V)
+                      signals as S, stated, valuation as V, write)
 from src.deep.baseline import percentile_of
 from src.deep.collect import collect, text_of
 from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load
@@ -91,6 +94,22 @@ def peers(cik: str, rows: Dict[str, Dict[str, Any]]) -> Tuple[str, List[Dict[str
                      "ff12": f"{key} (Fama-French 12)"}[level]
             return label, ps
     return "?", []
+
+
+def industry_reference(cik: str, rows: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """The company against the median of its industry (growth and margins): the reference the text
+    uses to judge them."""
+    import statistics
+
+    label, ps = peers(cik, rows)
+    own = rows.get(cik) or {}
+    out: Dict[str, Any] = {"label": label, "companies": len(ps)}
+    for key, own_key in (("growth", "revenue_ttm_yoy"), ("gross_margin", "gross_margin"), ("operating_margin", "operating_margin"),
+                         ("fcf_margin", "fcf_margin")):
+        xs = [p[own_key] for p in ps if p.get(own_key) is not None]
+        if len(xs) >= load()["signals"]["industry_min_companies"]:
+            out[key] = {"own": own.get(own_key), "median": statistics.median(xs), "n": len(xs)}
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -301,12 +320,16 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
            "base_rate_check": (lambda k, g, m: base_rates.check_scenario(lim, g, m - b.margin)) if b else None}
     available = {k: len(v) for k, v in S.series(cf).items()}
     flagged = [s.name for s in sigs if s.color in ("red", "amber")]
-    the = argue.thesis(conn, ctx, flagged, available)
+    the, errors = argue.thesis(conn, ctx, flagged, available)
     if the is None:
         return stage("thesis")
-    anti = argue.antithesis(conn, ctx, the, available)
+    if errors:
+        return _stop(stage("thesis"), comp.ticker, "la tesis", errors)
+    anti, errors = argue.antithesis(conn, ctx, the, available)
     if anti is None:
         return stage("antithesis")
+    if errors:
+        return _stop(stage("antithesis"), comp.ticker, "la antítesis", errors)
 
     if b and the.get("scenarios"):
         sc = N.scenarios(the, anti, b, pol)
@@ -318,15 +341,32 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                                         for k in ("bear", "base", "bull")}
         res["base"] = {"revenue": b.revenue, "margin": b.margin, "reported_margin": reported, "as_of": b.as_of,
                        "net_margin_gap": b.net_margin_gap, "share_change": b.share_change, "shares": b.shares, "price": b.price}
+        capital.buyback_against_value(sigs, b.price, res["scenarios"]["base"]["range"]["mid"])
+        _store_signals(conn, aid, sigs)
         for k in ("bear", "base", "bull", "price"):
             if k in res["scenarios"]:
                 res["scenarios"][k].pop("rows", None)
         _result(conn, aid, "numbers", res)
+    _result(conn, aid, "industry", industry_reference(comp.cik, industry_rows))
     _rules(conn, aid, comp.cik, the, anti, cf, cutoff)
     conn.commit()
+
+    d = report._load(conn, aid)
+    vals = write.values(conn, d, report.fast_record(d, fast))
+    text, errors = write.write(conn, aid, d, vals, report.answers(d, fast), the, anti, ev["facts"], set(ev["pack"].facts))
+    if text is None:
+        return stage("write")
+    if errors:
+        return _stop(stage("write"), comp.ticker, "el texto de la ficha", errors)
     stage("done")
     report.write(conn, aid, fast)
     return "done"
+
+
+def _stop(stage_name: str, ticker: str, what: str, errors: List[str]) -> str:
+    logger.warning(f"  {ticker}: {what} no pasa el validador tras los reintentos; el análisis se para aquí:\n    - "
+                   + "\n    - ".join(errors))
+    return f"{stage_name}-invalid"
 
 
 def _commit() -> Optional[str]:

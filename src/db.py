@@ -142,7 +142,16 @@ CREATE TABLE result (
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3]     # applied in order; an applied migration is never edited
+SCHEMA_4 = """
+-- 4: the text of the page, written by the model with markers ({S:...}, {R:...}, {F<n>}) and filled by
+--    Python: the summary, the diagnosis of the slowdown and one text per question (part q1..q10).
+CREATE TABLE narrative (
+    analysis_id INTEGER, part TEXT, template TEXT, text TEXT, tone TEXT, llm_key TEXT, valid INTEGER,
+    PRIMARY KEY (analysis_id, part)
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

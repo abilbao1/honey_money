@@ -9,7 +9,7 @@ Reglas:
   - "inferencia": tu conclusión a partir del texto. Dila con prudencia.
 - "statement": una frase en español, concreta, con las cifras tal como aparecen en la cita.
 - "topic", uno de estos: negocio, competencia, clientes, riesgo, resultados, guia, inversion, evento, capital, otro.
-- Como máximo 15 hechos por fragmento, los más útiles para responder: ¿la empresa está perdiendo fuerza y, si es así, es pasajero o estructural?
+- Como máximo 15 hechos por fragmento, los más útiles para responder: ¿la empresa está perdiendo fuerza y, si es así, es temporal o estructural?
 - Prioriza lo nuevo, lo cuantificado, los cambios de tendencia, la competencia (incluida la tecnológica), la concentración de clientes y proveedores y los planes con fecha o importe.
 - No incluyas texto legal genérico (avisos sobre previsiones, definiciones contables estándar).
 

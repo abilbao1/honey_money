@@ -82,6 +82,7 @@ def _thesis(**over):
          "market_view": {"belief": "el mercado cree que caerá", "evidence": ["N1"]},
          "market_test": [{"claim": "c", "verdict": "contradice", "text": "t", "evidence": ["F1"]}],
          "disruption": [{"vector": "IA", "text": "t", "evidence": ["F1"]}],
+         "verdict": {"answer": "temporal", "headline": "h", "why": "w", "evidence": ["F1"]},
          "signposts": {k: [{"metric": "revenue_yoy", "operator": op, "threshold": th, "periods": 2, "description": "d"},
                            {"metric": "gross_margin", "operator": op, "threshold": 0.8, "periods": 2, "description": "d"}]
                        for k, op, th in (("bear", "<", 0.0), ("base", ">=", 0.03), ("bull", ">=", 0.1))}}

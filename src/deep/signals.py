@@ -241,6 +241,11 @@ def industry_row(t: Dict[str, Any], cf: CompanyFacts) -> Dict[str, Any]:
         if pts:
             out[key] = pts[0][1]
             out[key + "_prior"] = _year_before(pts, pts[0][0])
+    capex, sbc = dict(quarters(cf, "capex")), dict(quarters(cf, "stock_based_compensation"))
+    fcf_sbc = [(e, v - capex.get(e, 0.0) - sbc.get(e, 0.0)) for e, v in quarters(cf, "operating_cash_flow") if e in capex]
+    for key, num in (("gross_margin", gross_profit_quarters(cf)), ("operating_margin", quarters(cf, "operating_income")),
+                     ("fcf_margin", fcf_sbc)):
+        out[key] = _ttm_ratio(num, rev, 0)
     return out
 
 
@@ -252,6 +257,13 @@ def industry_signals(own: Dict[str, Any], peers: List[Dict[str, Any]], industry:
         med = statistics.median(growth)
         out.append(Signal("revenue_growth_vs_industry", own["revenue_ttm_yoy"] - med, None,
                           f"frente a la mediana de {industry} ({med:.1%}, {len(growth)} empresas)"))
+    for key, label in (("gross_margin", "margen bruto"), ("operating_margin", "margen operativo"),
+                       ("fcf_margin", "margen FCF − remuneración en acciones")):
+        xs = [p[key] for p in peers if p.get(key) is not None]
+        if len(xs) >= cfg["industry_min_companies"] and own.get(key) is not None:
+            med = statistics.median(xs)
+            out.append(Signal(f"{key}_vs_industry", own[key] - med, None,
+                              f"{label} de 12 meses {own[key]:.1%} frente a la mediana de {industry} ({med:.1%}, {len(xs)} empresas)"))
     for key, label in (("book", "cartera (RPO o ingresos diferidos)"), ("inventory", "inventario")):
         both = [p for p in peers if p[key] and p[key + "_prior"] and p["revenue_ttm"] and p["revenue_ttm_prior"]]
         if len(both) >= cfg["industry_min_companies"]:
@@ -345,11 +357,21 @@ def text_change(share: Optional[float], name: str, filed: Optional[str], pct: Op
 # Checklist
 # ---------------------------------------------------------------------------
 
-def color(sig: Signal, test: Dict[str, Any]) -> str:
+def color(sig: Signal, test: Dict[str, Any], periods: Optional[float] = None) -> str:
+    """Thresholds: red_below/amber_below (<), red_above/amber_above (>) or red_from/amber_from (>=).
+    `max_color: amber` caps a test that is a warning, not evidence; `amber_only_below_periods` caps a
+    test measured on fewer periods than that (their number is the value of `periods_signal`)."""
     v = sig.value
     if "red_below" in test:
-        return "red" if v < test["red_below"] else "amber" if v < test["amber_below"] else "green"
-    return "red" if v > test["red_above"] else "amber" if v > test["amber_above"] else "green"
+        c = "red" if v < test["red_below"] else "amber" if v < test["amber_below"] else "green"
+    elif "red_from" in test:
+        c = "red" if v >= test["red_from"] else "amber" if v >= test["amber_from"] else "green"
+    else:
+        c = "red" if v > test["red_above"] else "amber" if v > test["amber_above"] else "green"
+    few = "amber_only_below_periods" in test and (periods is None or periods < test["amber_only_below_periods"])
+    if c == "red" and (test.get("max_color") == "amber" or few):
+        c = "amber"
+    return c
 
 
 def checklist(signals: List[Signal]) -> Tuple[List[Tuple[str, Optional[Signal]]], int]:
@@ -360,7 +382,13 @@ def checklist(signals: List[Signal]) -> Tuple[List[Tuple[str, Optional[Signal]]]
     for test, spec in tests.items():
         s = by.get(spec["signal"])
         if s is not None and s.value is not None:
-            s.color = color(s, spec)
+            p = by.get(spec["periods_signal"]) if "periods_signal" in spec else None
+            s.color = color(s, spec, p.value if p else None)
             reds += s.color == "red"
         rows.append((test, s))
     return rows, reds
+
+
+def risk_level(reds: int) -> str:
+    """Value-trap risk from the number of red tests (config checklist.risk_levels)."""
+    return next(lv["label"] for lv in load()["checklist"]["risk_levels"] if lv["max_reds"] is None or reds <= lv["max_reds"])

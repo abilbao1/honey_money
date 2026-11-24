@@ -92,6 +92,10 @@ def test_repurchase_table_average_price():
             "Publicly Announced Plans\n(in millions, except average price per share)\nMay 30—June 26, 2026 2.9 $ 221.95 2.9 $ 26,146\n"
             "June 27—July 24, 2026 3.1 $ 219.90 3.1 $ 25,456\nShares repurchased — $ — — $ —\nTotal 6.0 6.0\nJuly 1, 2027 9.9 $ 1.00")
     assert repurchase_rows(text) == [("May 30—June 26, 2026", 2.9, 221.95), ("June 27—July 24, 2026", 3.1, 219.90)]
+    one_per_line = ("Total Number of\nShares\nRepurchased (1)\nWeighted\nAverage Price per\nShare\nDollar Value of\nShares\n"
+                    "July 1 - July 31, 2026\n1,240,372\n$ 102.52\n$ 127,167\nAugust 1 - August 31, 2026\n1,214,678\n92.30\n112,111\n"
+                    "Total\n3,195,823\n93.65\n")
+    assert repurchase_rows(one_per_line) == [("July 1 - July 31, 2026", 1240372.0, 102.52), ("August 1 - August 31, 2026", 1214678.0, 92.30)]
 
 
 def test_numbers_of_a_datum_must_be_in_its_quote():

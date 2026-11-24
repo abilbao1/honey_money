@@ -2,8 +2,8 @@
 
 Both receive the same evidence: the numbers Python computed (starting point, reverse DCF and signals)
 and the verified facts read from documents filed on or before the cutoff. When an answer fails the
-validator, it is asked again once with the list of errors; if it still fails it is stored as invalid
-and the report says so.
+validator, it is asked again with the list of errors (llm.max_validation_retries times); if it still
+fails it is stored as invalid and the analysis stops there (run.py), so nothing invalid is published.
 """
 import json
 import sqlite3
@@ -73,8 +73,8 @@ def fmt(name: str, v: Optional[float]) -> str:
     return f"{v * 100:.1f}%"
 
 
-def _ask_valid(conn, stage: str, user: str, check) -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
-    system = prompt("argue_system.md")
+def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_system.md") -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
+    system = prompt(system_prompt)
     key, answer = llm.ask(conn, stage, system, user)
     if answer is None:
         return key, None, []
@@ -102,7 +102,7 @@ def _groups() -> str:
                      for name, g in load()["invalidation"]["groups"].items())
 
 
-def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Optional[Dict[str, Any]]:
+def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Asked through the LLM cache: an unchanged prompt is answered from the database (0 tokens) and
     checked again with today's validator."""
     cfg = load()
@@ -113,18 +113,19 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
         signals=ev["signals"], facts=ev["facts"], data=ev["data"], news=ev["news"], base_rates=ctx["base_rates_text"],
         first_year=br["first_year"], justify_pct=f"{br['justify_percentile']:.0%}", reject_pct=f"{br['reject_percentile']:.0%}",
         moat_types=" | ".join(th["moat_types"]), moat_strengths="|".join(th["moat_strengths"]),
+        verdicts="|".join(th["verdicts"]),
         signposts_min=th["signposts_per_scenario"][0], signposts_max=th["signposts_per_scenario"][1],
         metrics=", ".join(inv["metrics"]), min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
-    key, answer, errors = _ask_valid(conn, f"thesis:{ctx['ticker']}", user,
-                                     lambda a: validate.check_thesis(a, ev["pack"], flagged, available, ctx["above_price"],
-                                                                     ctx["base_rate_check"]))
+    key, answer, errors = ask_valid(conn, f"thesis:{ctx['ticker']}", user,
+                                    lambda a: validate.check_thesis(a, ev["pack"], flagged, available, ctx["above_price"],
+                                                                    ctx["base_rate_check"]))
     if answer is None:
-        return None
+        return None, []
     _store(conn, ctx["analysis_id"], "thesis", key, answer, errors)
-    return answer
+    return answer, errors
 
 
-def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[str, int]) -> Optional[Dict[str, Any]]:
+def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[str, int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     inv = load()["invalidation"]
     user = prompt("antithesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
@@ -132,9 +133,9 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         facts=ctx["evidence"]["facts"] + "\n" + ctx["evidence"]["data"],
         thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]),
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
-    key, answer, errors = _ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
-                                     lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available))
+    key, answer, errors = ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
+                                    lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available))
     if answer is None:
-        return None
+        return None, []
     _store(conn, ctx["analysis_id"], "antithesis", key, answer, errors)
-    return answer
+    return answer, errors

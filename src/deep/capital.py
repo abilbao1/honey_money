@@ -61,19 +61,27 @@ def instant(facts: Dict[str, Any], tag: str, cutoff: str, unit: str = "USD") -> 
 # ---------------------------------------------------------------------------
 
 _ROW = re.compile(r"^(?P<label>.*?\d{4})\s+(?P<shares>\d[\d,]*(?:\.\d+)?)\s+\$\s*(?P<price>\d[\d,]*\.\d+)")
+_PERIOD = re.compile(r"^(?:January|February|March|April|May|June|July|August|September|October|November|December)\b.*\d{4}$")
+_SHARES = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_PRICE = re.compile(r"\$?\s*(\d[\d,]*\.\d+)")
 
 
 def repurchase_rows(text: str) -> List[Tuple[str, float, float]]:
     """[(period, shares, average price)] of the monthly repurchase table of a 10-Q or 10-K (Part II,
     item 2; 10-K item 5). The share unit (thousands, millions) cancels out in the average price."""
-    for m in re.finditer(r"(?i)average price paid per share", text):
+    for m in re.finditer(r"(?i)average\s+price\s+(?:paid\s+)?per\s+share", text):
         out = []
-        for line in text[m.end(): m.end() + 3000].split("\n"):
-            if re.match(r"(?i)total\s+[\d—–-]", line.strip()):
+        lines = [x.strip() for x in text[m.end(): m.end() + 3000].split("\n")]
+        for i, line in enumerate(lines):
+            if re.match(r"(?i)total(\s+[\d—–-]|$)", line):
                 break
-            row = _ROW.match(line.strip())
+            row = _ROW.match(line)
             if row:
                 out.append((row["label"], float(row["shares"].replace(",", "")), float(row["price"].replace(",", ""))))
+            elif _PERIOD.match(line) and i + 2 < len(lines):          # one value per line
+                sh, pr = _SHARES.fullmatch(lines[i + 1]), _PRICE.fullmatch(lines[i + 2])
+                if sh and pr:
+                    out.append((line, float(sh[0].replace(",", "")), float(pr[1].replace(",", ""))))
         if out:
             return out
     return []
@@ -198,8 +206,6 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
         out.append(Signal("buyback_price_to_price", ratio, cutoff,
                           f"precio medio de recompra desde {rp['since']} ({rp['price']:.2f} $, {rp['months']} meses de la tabla "
                           f"de recompras del 10-Q/10-K) frente al precio de hoy ({price:.2f} $)"))
-        if ratio >= cfg["expensive_buyback_ratio"]:
-            flags, why = flags + 1, why + ["recompra caro"]
     if out:
         out.append(Signal("capital_allocation_flags", float(flags), cutoff, "; ".join(why) or "sin indicios"))
 
@@ -218,6 +224,23 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
         if not rows:
             out.append(Signal("customer_max_revenue_share", None, None, "el 10-K no informa de clientes por encima del 10 %"))
     return out
+
+
+def buyback_against_value(sigs: List[Signal], price: float, base_value: float) -> None:
+    """After the scenarios: the average price paid in buybacks against the value of the base scenario
+    (config capital.expensive_buyback_to_base_value). It adds one flag to capital_allocation_flags,
+    which therefore reaches red only together with a goodwill impairment."""
+    by = {s.name: s for s in sigs}
+    bp, flags = by.get("buyback_price_to_price"), by.get("capital_allocation_flags")
+    if not (bp and flags and base_value and price):
+        return
+    paid = bp.value * price
+    ratio = paid / base_value
+    sigs.append(Signal("buyback_price_to_value", ratio, bp.as_of,
+                       f"precio medio de recompra ({paid:.2f} $) frente al valor del escenario normal ({base_value:.2f} $)"))
+    if ratio > load()["capital"]["expensive_buyback_to_base_value"]:
+        flags.value += 1
+        flags.detail = "recompra caro" if flags.detail == "sin indicios" else f"{flags.detail}; recompra caro"
 
 
 def maturities(cik: str, cf: CompanyFacts, cutoff: str) -> Dict[str, Any]:

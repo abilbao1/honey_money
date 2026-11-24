@@ -1,0 +1,412 @@
+"""The text of the page: the model writes it, Python puts the numbers.
+
+At the end of an analysis, one request per company gives the model, question by question, every datum
+with its marker ({S:<signal>}, {R:<result>}, {D<n>.<field>}), its value already formatted by Python,
+its reference (industry median, its own history, percentile in the universe, the rule and the color
+Python gave it) and the citations it may use ({F<n>}, {D<n>}). The model returns a 3-4 sentence summary,
+one sentence on the diagnosis of the slowdown and 2-4 sentences per question, writing every figure as
+a marker.
+
+Python then rejects (and asks again once):
+- a marker that does not exist or a fact that is not in the evidence;
+- any number written by hand outside a marker (years, dates and document names excepted);
+- a tone that contradicts the color of the question (a red question cannot conclude that all is well);
+- texts too short or too long, and the words the tool never uses («comprar», «vender»).
+
+The text with markers and the filled text are stored in `narrative`, apart from the data.
+"""
+import json
+import re
+import sqlite3
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.db import upsert
+from src.deep import base_rates as BR
+from src.deep.argue import ask_valid, fmt
+from src.deep.config import load, prompt
+
+MARKER = re.compile(r"\{((?:S:|R:)[^{}]+|[FD]\d+(?:\.[a-z_]+)?)\}")
+MONTHS_ES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
+ALLOWED = [
+    r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b",                                  # ISO dates
+    rf"\b\d{{1,2}} de (?:{MONTHS_ES})(?: de (?:19|20)\d{{2}})?",           # 29 de enero (de 2027)
+    r"\b(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)-(?:19|20)\d{2}\b",
+    r"\bFY ?(?:19|20)\d{2}\b", r"\b(?:19|20)\d{2}\b",                     # years
+    r"\b(?:10-K|10-Q|8-K|13D|13G|1A|Form 4|S-1|20-F)\b",                  # documents
+    r"\bT[1-4]\b", r"\bQ[1-4]\b",                                         # quarters
+]
+DIGIT = re.compile(r"\d")
+SENTENCE = re.compile(r"[.!?…](?=\s+[«\"(¿¡]?[A-ZÁÉÍÓÚÑ0-9{]|\s*$)")
+SCEN = {"bear": "bajista", "base": "normal", "bull": "alcista"}
+
+
+# ---------------------------------------------------------------------------
+# Values behind the markers (all computed and formatted by Python)
+# ---------------------------------------------------------------------------
+
+def _pct(v: Optional[float], sign: bool = False) -> Optional[str]:
+    return None if v is None else (f"{v:+.1%}" if sign else f"{v:.1%}")
+
+
+def _usd(v: Optional[float]) -> Optional[str]:
+    return None if v is None else f"{v / 1e6:,.0f} M$"
+
+
+def _price(v: Optional[float]) -> Optional[str]:
+    return None if v is None else f"{v:.2f} $"
+
+
+def rank(conn: sqlite3.Connection, a: sqlite3.Row) -> Tuple[Optional[int], int]:
+    """Place of the company by weighted implied return among the current (latest finished) analyses of
+    the same FAST run, this one included."""
+    best: Dict[str, float] = {}
+    rows = conn.execute("SELECT a.id, a.cik, r.content FROM analysis a JOIN result r ON r.analysis_id=a.id AND r.name='numbers' "
+                        "WHERE a.fast_run_id=? AND (a.stage='done' OR a.id=?) ORDER BY a.id", (a["fast_run_id"], a["id"])).fetchall()
+    for r in rows:
+        w = json.loads(r["content"]).get("weighted_return")
+        if w is not None and (r["cik"] != a["cik"] or r["id"] == a["id"]):
+            best[r["cik"]] = w                                   # the latest analysis of each company wins
+    own = best.get(a["cik"])
+    if own is None:
+        return None, len(best)
+    return 1 + sum(v > own for v in best.values()), len(best)
+
+
+def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, str]:
+    """{marker: formatted value} of one analysis."""
+    out: Dict[str, str] = {}
+
+    def put(k: str, v: Optional[str]) -> None:
+        if v is not None:
+            out[k] = v
+
+    for name, s in d["sig"].items():
+        put(f"S:{name}", fmt(name, s["value"]) if s["value"] is not None else None)
+    num, a = d["res"].get("numbers") or {}, d["a"]
+    price = a["price"]
+    put("R:price", _price(price))
+    pol = num.get("policy") or {}
+    put("R:discount_rate", _pct(pol.get("discount_rate")))
+    put("R:terminal_growth", _pct(pol.get("terminal_growth")))
+    nb = num.get("base") or {}
+    put("R:start_margin", _pct(nb.get("margin")))
+    put("R:reported_margin", _pct(nb.get("reported_margin")))
+    put("R:net_margin_gap", _pct(nb.get("net_margin_gap"), True))
+    put("R:share_change_used", _pct(nb.get("share_change"), True))
+    ev = d["sig"].get("enterprise_value")
+    if ev and ev["value"] and nb.get("margin") is not None:
+        put("R:cash_yield", _pct(nb["margin"] * nb["revenue"] / ev["value"]))
+    for r, g in (num.get("reverse_by_rate") or {}).items():
+        put(f"R:reverse_at_{float(r) * 100:.0f}", _pct(g))
+    for k in ("bear", "base", "bull"):
+        x, s, rows = (num.get("scenarios") or {}).get(k), d["scen"].get(k), d["proj"].get(k) or []
+        if not (x and s):
+            continue
+        put(f"R:{k}.growth", _pct(x["revenue_growth"]))
+        put(f"R:{k}.margin", _pct(x["fcf_margin"]))
+        put(f"R:{k}.value", _price(s["value_mid"]))
+        put(f"R:{k}.value_low", _price(s["value_low"]))
+        put(f"R:{k}.value_high", _price(s["value_high"]))
+        put(f"R:{k}.vs_price", f"{s['value_mid'] / price - 1:+.0%}")
+        put(f"R:{k}.implied_return", _pct(x.get("implied_return")))
+        put(f"R:{k}.probability", f"{x['probability']:.0%}" if x.get("probability") is not None else None)
+        put(f"R:{k}.pe_today", f"{x['pe_today']:.1f}" if x.get("pe_today") else None)
+        put(f"R:{k}.pe_justified", f"{x['pe_justified']:.1f}" if x.get("pe_justified") else None)
+        if rows:
+            put(f"R:{k}.eps1", _price(rows[0]["eps"]))
+        if len(rows) >= 5:
+            put(f"R:{k}.revenue5", _usd(rows[4]["revenue"]))
+    put("R:weighted_return", _pct(num.get("weighted_return")))
+    comp = num.get("comparison") or {}
+    put("R:weighted_value", _price(comp.get("weighted_value")))
+    put("R:weighted_vs_price", f"{comp['weighted_change']:+.0%}" if "weighted_change" in comp else None)
+    put("R:asymmetry", f"{comp['asymmetry']:+.0%}" if "asymmetry" in comp else None)
+    pos, n = rank(conn, a)
+    if pos:
+        put("R:rank", f"{pos}.º de {n}")
+    for sv in num.get("sensitivity") or []:
+        put(f"R:sens.{sv['variable']}", f"±{sv['effect']:.0%}")
+        put(f"R:sens.{sv['variable']}.step", f"±{sv['step'] * 100:.0f} puntos")
+    coh = num.get("coherence") or {}
+    put("R:reinvestment_rate", _pct(coh.get("reinvestment_rate")))
+    put("R:min_reinvestment_rate", _pct(coh.get("min_reinvestment_rate")))
+    if coh.get("measurable"):
+        put("R:sales_to_capital", f"{coh['historical_sales_to_capital']:.2f} $")
+        for k in ("bear", "base", "bull"):
+            v = ((num.get("scenarios") or {}).get(k) or {}).get("sales_to_capital")
+            put(f"R:{k}.sales_to_capital", f"{v:.2f} $" if v is not None else None)
+    gc = num.get("guidance_contrast")
+    if gc:
+        put("R:eps_guidance_low", _price(gc["guidance"]["low"]))
+        put("R:eps_guidance_high", _price(gc["guidance"]["high"]))
+    bb = num.get("bear_balance") or {}
+    if bb:
+        put("R:bear_start_cash", _usd(bb.get("start_cash")))
+        put("R:bear_debt_due", _usd(bb.get("due_total")))
+        put("R:bear_lowest_cash", _usd((bb.get("lowest") or {}).get("cash")))
+    gm = [g for g in d["res"].get("guidance") or [] if g.get("result")]
+    if gm:
+        put("R:guidance_misses", str(sum(g["result"] == "por debajo" for g in gm)))
+        put("R:guidance_periods", str(len(gm)))
+    offs = d["res"].get("one_offs") or {}
+    if offs.get("items"):
+        put("R:one_offs_after_tax", _usd(offs["after_tax"]))
+    br = d["res"].get("base_rates") or {}
+    react = br.get("reacceleration") or {}
+    put("R:reacceleration_share", f"{react['share_above_10pct']:.0%}" if react.get("share_above_10pct") is not None else None)
+    put("R:reacceleration_cases", str(react["n"]) if react.get("n") else None)
+    lim = br.get("limits") or {}
+    for var, lv in lim.items():
+        if not lv:
+            continue
+        for p in ("p25", "p50", "p75", "p90", "p97"):
+            put(f"R:base_rate.{var}.{p}", _pct(lv[p], var == "margin"))
+        put(f"R:base_rate.{var}.stopped", f"{lv['stopped']:.0%}")
+        for k in ("bear", "base", "bull"):
+            x = (num.get("scenarios") or {}).get(k)
+            if x and nb:
+                v = x["revenue_growth"] if var == "growth" else x["fcf_margin"] - nb["margin"]
+                put(f"R:{k}.{var}_percentile", f"percentil {BR.percentile(lv, v) * 100:.0f}")
+    ind = d["res"].get("industry") or {}
+    for k, v in ind.items():
+        if isinstance(v, dict):
+            put(f"R:industry.{k}.own", _pct(v.get("own")))
+            put(f"R:industry.{k}.median", _pct(v.get("median")))
+    put("R:industry.companies", str(ind["companies"]) if ind.get("companies") else None)
+    reds = sum(1 for s in d["sig"].values() if s["color"] == "red")
+    put("R:reds", str(reds))
+    put("R:tests", str(len(load()["checklist"]["tests"])))
+    inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
+    put("R:rules", str(len(inv)))
+    put("R:rules_triggered", str(sum(r["status"] == "TRIGGERED" for r in inv)))
+    sel = d["sel"]
+    put("R:fast_rank", str(sel["rank"]) if sel else None)
+    put("R:fast_quality", f"{(fast_rec.quality if fast_rec else sel['quality']):.0f}" if (fast_rec or sel) else None)
+    put("R:fast_valuation", f"{sel['valuation']:.0f}" if sel else None)
+    for k, v in (fast_rec.pillars.items() if fast_rec else []):
+        put(f"R:pillar.{k}", f"{v:.0f}" if v is not None else None)
+    for i, s in enumerate(segments(d), start=1):
+        put(f"R:seg{i}.share", f"{s['share']:.0%}")
+        put(f"R:seg{i}.revenue", _usd(s["revenue"]))
+        put(f"R:seg{i}.growth", _pct(s["growth"], True))
+    for x in d["data"]:
+        f = json.loads(x["fields"]) if isinstance(x["fields"], str) else x["fields"]
+        for k, v in f.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                put(f"D{x['id']}.{k}", _usd(v) if k == "amount_usd" else _price(v) if k in ("low", "high", "gaap", "adjusted", "price")
+                    else f"{v:.1%}" if k in ("margin_points",) else f"{v:,.0f}" if k in ("shares", "volume") else f"{v:g}")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Segments with readable names
+# ---------------------------------------------------------------------------
+
+_PREFIX = re.compile(r"^(Sales Channel|Product (?:And|and) Service|Segment)\s+", re.I)
+
+
+def readable(label: str) -> str:
+    """«UGGBrand Segment» → «UGG Brand»; «Sales Channel Directly To Consumer» → «Directly To Consumer»."""
+    x = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", label)
+    x = re.sub(r"\s+(Segment|Member|Reportable Segment)$", "", x).strip()
+    return _PREFIX.sub("", x)
+
+
+def segments(d) -> List[Dict[str, Any]]:
+    """Segments, products, channels and regions of at least writing.min_segment_share of their axis."""
+    min_share = load()["writing"]["min_segment_share"]
+    rx = re.compile(r"ingresos de \d+ meses ([\d,]+) M\$ \((\d+)% del total del eje\)")
+    out = []
+    for name, s in sorted(d["sig"].items()):
+        if not name.startswith("segment:"):
+            continue
+        m = rx.search(s["detail"] or "")
+        if not m or int(m.group(2)) / 100 < min_share:
+            continue
+        _, axis, label = name.split(":", 2)
+        out.append({"axis": {"StatementBusinessSegments": "segmento", "ProductOrService": "producto",
+                             "ContractWithCustomerSalesChannel": "canal", "StatementGeographical": "región"}.get(axis, axis),
+                    "name": readable(label), "share": int(m.group(2)) / 100, "revenue": float(m.group(1).replace(",", "")) * 1e6,
+                    "growth": s["value"], "as_of": s["as_of"]})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# The package for the model
+# ---------------------------------------------------------------------------
+
+ICON = {"red": "ROJO", "amber": "ÁMBAR", "green": "VERDE", None: "sin color"}
+
+
+def rule_text(test: Dict[str, Any]) -> str:
+    u = lambda v: f"{v * 100:+.1f} puntos"
+    if "red_below" in test:
+        t = f"rojo si < {u(test['red_below'])}, ámbar si < {u(test['amber_below'])}"
+    elif "red_from" in test:
+        t = f"rojo desde {test['red_from']:.0%}, ámbar desde {test['amber_from']:.0%}"
+    else:
+        t = f"rojo si > {test['red_above']:g}, ámbar si > {test['amber_above']:g}"
+    if test.get("max_color") == "amber":
+        t += "; como mucho ámbar (aviso, no evidencia)"
+    if "amber_only_below_periods" in test:
+        t += f"; con menos de {test['amber_only_below_periods']} periodos, como mucho ámbar"
+    return t
+
+
+def _signal_lines(d, q: int, vals: Dict[str, str]) -> List[str]:
+    cat, tests = load()["variables"], load()["checklist"]["tests"]
+    rule = {t["signal"]: rule_text(t) for t in tests.values()}
+    out = []
+    for name, s in sorted(d["sig"].items()):
+        entry = cat.get(name) or cat.get(name.split(":")[0] + ":*") or {}
+        if q not in entry.get("questions", []) or name.startswith("segment:") or f"S:{name}" not in vals:
+            continue
+        line = f"- {{S:{name}}} = {vals[f'S:{name}']} [{ICON[s['color']]}] — {s['detail']}"
+        if name in rule:
+            line += f". Regla de la lista de la trampa: {rule[name]}"
+        out.append(line)
+    return out
+
+
+R_BY_QUESTION = {
+    1: ["R:seg"], 2: ["R:fast_quality", "R:pillar.", "R:industry."], 3: ["R:fast_valuation", "R:cash_yield", "R:price"],
+    4: ["R:reverse_at_", "R:start_margin", "R:price"],
+    5: ["R:reds", "R:tests", "R:reacceleration", "R:base_rate.", "R:industry."],
+    6: ["R:guidance_", "R:bear.value", "R:base.value", "R:price"],
+    7: ["R:bear.", "R:bear_", "R:price"],
+    8: ["R:bear.", "R:base.", "R:bull.", "R:sens.", "R:sales_to_capital", "R:reinvestment_rate", "R:min_reinvestment_rate",
+        "R:eps_guidance", "R:discount_rate", "R:start_margin", "R:reported_margin", "R:one_offs", "R:net_margin_gap", "R:share_change_used"],
+    9: ["R:rules"], 10: ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate"],
+}
+
+
+def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, List[str]]]) -> str:
+    """The data of each question with its markers, values, references and colors."""
+    qs = load()["questions"]
+    L = []
+    for i in range(1, 11):
+        color = answers[i - 1][0]
+        L.append(f"\n### Pregunta {i}. {qs[str(i)]} — color de Python: {ICON[color] if i not in load()['question_colors']['uncolored'] else 'sin color (presentación)'}")
+        L += _signal_lines(d, i, vals)
+        rs = [k for k in vals if any(k.startswith(p) for p in R_BY_QUESTION.get(i, []))]
+        if i == 1:
+            for j, s in enumerate(segments(d), start=1):
+                L.append(f"- {s['axis']} «{s['name']}»: peso {{R:seg{j}.share}} = {vals[f'R:seg{j}.share']}, ingresos del último "
+                         f"periodo {{R:seg{j}.revenue}} = {vals[f'R:seg{j}.revenue']}, crecimiento {{R:seg{j}.growth}} = {vals[f'R:seg{j}.growth']}")
+            rs = []
+        L += [f"- {{{k}}} = {vals[k]}" for k in rs]
+        kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 6: ("guidance", "buyback"), 7: ("litigation", "adjusted_eps"),
+                 8: ("date", "one_off", "guidance")}.get(i, ())
+        for x in (x for x in d["data"] if x["kind"] in kinds):
+            marks = ", ".join(f"{{{k}}} = {v}" for k, v in vals.items() if k.startswith(f"D{x['id']}."))
+            L.append(f"- dato leído {{D{x['id']}}} ({x['kind']}, {x['form']} {x['filed_at']}): «{x['quote']}»" + (f" → {marks}" if marks else ""))
+    return "\n".join(L)
+
+
+def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[str, Any], facts: str) -> str:
+    cfg = load()["writing"]
+    v = the.get("verdict") or {}
+    return prompt("write.md").format(
+        company=d["a"]["name"], ticker=d["a"]["ticker"], cutoff=d["a"]["cutoff"], verdict=v.get("answer", "?"),
+        risk=d["risk_level"], reds=d["reds"], package=package(d, vals, answers), facts=facts,
+        thesis=json.dumps(the, ensure_ascii=False, indent=1), antithesis=json.dumps(anti, ensure_ascii=False, indent=1),
+        summary_sentences="–".join(map(str, cfg["sentences"]["summary"])), q_sentences="–".join(map(str, cfg["sentences"]["question"])),
+        q1_sentences="–".join(map(str, cfg["sentences"]["question_1"])),
+        tones=json.dumps(cfg["tones"], ensure_ascii=False))
+
+
+# ---------------------------------------------------------------------------
+# Validation and filling
+# ---------------------------------------------------------------------------
+
+def sentences(text: str) -> int:
+    t = MARKER.sub("X", text)
+    t = re.sub(r"\d+[.,]\d+", "0", t)
+    return len([s for s in SENTENCE.split(t.strip()) if s.strip()])
+
+
+def stray_numbers(text: str) -> List[str]:
+    """Numbers written outside a marker (years, dates, quarters and document names excepted)."""
+    t = MARKER.sub(" ", text)
+    for rx in ALLOWED:
+        t = re.sub(rx, " ", t)
+    return [m.group(0) for m in re.finditer(r"[^\s]*\d[^\s]*", t)]
+
+
+def check(answer: Dict[str, Any], vals: Dict[str, str], cites: set, colors: Dict[int, Optional[str]]) -> List[str]:
+    cfg = load()["writing"]
+    errors: List[str] = []
+    parts = {"summary": answer.get("summary"), "diagnosis": answer.get("diagnosis")}
+    qs = answer.get("questions") or {}
+    for i in range(1, 11):
+        parts[f"q{i}"] = (qs.get(str(i)) or {}).get("text")
+    for part, text in parts.items():
+        if not isinstance(text, str) or not text.strip():
+            errors.append(f"{part}: falta el texto")
+            continue
+        for m in MARKER.finditer(text):
+            k = m.group(1)
+            if k[0] in "FD" and "." not in k:
+                if k not in cites:
+                    errors.append(f"{part}: cita {{{k}}}, que no está en la evidencia")
+            elif k not in vals:
+                errors.append(f"{part}: el marcador {{{k}}} no existe")
+        bad = [x for x in re.findall(r"\{[^{}]*\}", text) if not MARKER.fullmatch(x)]
+        if bad:
+            errors.append(f"{part}: marcadores mal escritos: {', '.join(bad[:5])}")
+        stray = stray_numbers(text)
+        if stray:
+            errors.append(f"{part}: cifras escritas a mano fuera de un marcador: {', '.join(stray[:6])}")
+        low = text.lower()
+        for w in cfg["forbidden_words"]:
+            if re.search(rf"\b{re.escape(w)}\b", low):
+                errors.append(f"{part}: no se usa la palabra «{w}»")
+        kind = "summary" if part == "summary" else "diagnosis" if part == "diagnosis" else "question_1" if part == "q1" else "question"
+        lo, hi = cfg["sentences"][kind]
+        n = sentences(text)
+        if not lo <= n <= hi:
+            errors.append(f"{part}: tiene {n} frases; deben ser de {lo} a {hi}")
+    for i in range(1, 11):
+        q = qs.get(str(i)) or {}
+        color = None if i in load()["question_colors"]["uncolored"] else colors.get(i)
+        key = color if color in ("red", "amber", "green") else "none"
+        if q.get("tone") not in cfg["tones"][key]:
+            errors.append(f"q{i}.tone: con el color {ICON[color]} de Python el tono debe ser uno de {cfg['tones'][key]}")
+        if color == "red":
+            low = str(q.get("text", "")).lower()
+            for ph in cfg["reassuring_phrases"]:
+                if ph in low:
+                    errors.append(f"q{i}: la pregunta está en rojo y el texto dice «{ph}»")
+    return errors
+
+
+def fill(text: str, vals: Dict[str, str], cite) -> str:
+    """Markers → values; {F<n>} and {D<n>} → a link to the document."""
+    def one(m):
+        k = m.group(1)
+        if k[0] in "FD" and "." not in k:
+            return cite(k)
+        return vals.get(k, f"[{k}?]")
+    return MARKER.sub(one, text)
+
+
+def store(conn: sqlite3.Connection, aid: int, answer: Dict[str, Any], key: str, valid: bool) -> None:
+    qs = answer.get("questions") or {}
+    parts = [("summary", answer.get("summary"), None), ("diagnosis", answer.get("diagnosis"), None)]
+    parts += [(f"q{i}", (qs.get(str(i)) or {}).get("text"), (qs.get(str(i)) or {}).get("tone")) for i in range(1, 11)]
+    conn.execute("DELETE FROM narrative WHERE analysis_id=?", (aid,))
+    for part, text, tone in parts:
+        upsert(conn, "narrative", {"analysis_id": aid, "part": part, "template": text or "", "text": None, "tone": tone,
+                                   "llm_key": key, "valid": int(valid)}, ["analysis_id", "part"])
+    conn.commit()
+
+
+def write(conn: sqlite3.Connection, aid: int, d, vals: Dict[str, str], answers, the, anti, facts: str,
+          cites: set) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    """(answer, errors); answer None while the model has not answered."""
+    colors = {i: answers[i - 1][0] for i in range(1, 11)}
+    user = request(d, vals, answers, the, anti, facts)
+    key, answer, errors = ask_valid(conn, f"write:{d['a']['ticker']}", user, lambda a: check(a, vals, cites, colors), "write_system.md")
+    if answer is not None:
+        store(conn, aid, answer, key, not errors)
+    return answer, errors

@@ -150,6 +150,8 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
         if s not in explained:
             errors.append(f"signal_explanations: falta explicar la señal {s}")
     th = cfg["thesis"]
+    if (t.get("verdict") or {}).get("answer") not in th["verdicts"]:
+        errors.append(f"verdict.answer: debe ser uno de {list(th['verdicts'])}")
     moat = t.get("moat") or {}
     if moat.get("type") not in th["moat_types"]:
         errors.append(f"moat.type: debe ser uno de {th['moat_types']}")

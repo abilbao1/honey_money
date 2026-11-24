@@ -5,6 +5,7 @@ The LLM only proposes the growth of years 1-5 and the margin of year 5 of each s
 citations; everything here is computed from them and from companyfacts.
 """
 import sqlite3
+import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import upsert
@@ -22,11 +23,12 @@ def _fcf_sbc(cf: CompanyFacts) -> List[Tuple[str, float]]:
 
 
 def history(cf: CompanyFacts, tax: float) -> Dict[str, Optional[float]]:
-    """Means of the last 3 years (12-month windows ending 0, 4 and 8 quarters ago): the gap between net
-    margin and cash margin, the reinvestment rate ((NOPAT − cash flow) / revenue) and the revenue gained
-    per dollar reinvested."""
+    """Last 3 years (12-month windows ending 0, 4 and 8 quarters ago): the gap between net margin and
+    cash margin (its median, or the statistic in valuation.net_margin_gap_statistic), the mean reinvestment
+    rate ((NOPAT − cash flow) / revenue) and the revenue gained per dollar reinvested."""
     rev, ni, oi, cash = quarters(cf, "revenue"), quarters(cf, "net_income"), quarters(cf, "operating_income"), _fcf_sbc(cf)
-    years = load()["valuation"]["net_margin_gap_years"]
+    v = load()["valuation"]
+    years = v["net_margin_gap_years"]
     gaps, rates, reinvested = [], [], []
     for k in range(years):
         r, n, o, c = ttm(rev, 4 * k), ttm(ni, 4 * k), ttm(oi, 4 * k), ttm(cash, 4 * k)
@@ -39,8 +41,10 @@ def history(cf: CompanyFacts, tax: float) -> Dict[str, Optional[float]]:
             reinvested.append(o[1] * (1 - tax) - c[1])
     now, then = ttm(rev, 0), ttm(rev, 4 * years)
     s2c = (now[1] - then[1]) / sum(reinvested) if now and then and len(reinvested) == years and sum(reinvested) > 0 else None
-    mean = lambda xs: sum(xs) / len(xs) if len(xs) == years else None
-    return {"net_margin_gap": mean(gaps), "reinvestment_rate": mean(rates), "sales_to_capital": s2c}
+    stat = getattr(statistics, v["net_margin_gap_statistic"])
+    full = lambda xs: len(xs) == years
+    return {"net_margin_gap": stat(gaps) if full(gaps) else None,
+            "reinvestment_rate": statistics.mean(rates) if full(rates) else None, "sales_to_capital": s2c}
 
 
 def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_offs: Dict[str, Any],
@@ -99,19 +103,29 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy) -> Dict[str
              "sales_to_capital": V.implied_sales_to_capital(b, g, m, pol)}
         out["scenarios"][name] = x
     three = {k: (sc[k]["revenue_growth"], sc[k]["fcf_margin"]) for k in ("bear", "base", "bull")}
-    out["weighted_return_cash_flows"] = V.implied_return(b, three, pol, probs)
-    irr = [out["scenarios"][k]["implied_return"] for k in probs]
-    out["weighted_return_mean"] = sum(p * r for p, r in zip(probs.values(), irr)) if all(r is not None for r in irr) else None
+    out["weighted_return"] = V.implied_return(b, three, pol, probs)
     out["reverse_by_rate"] = V.reverse_dcf_by_rate(b, pol, step, *v["reverse_dcf_growth_bounds"])
     base_s = out["scenarios"]["base"]
     out["sensitivity"] = V.sensitivity(b, base_s["revenue_growth"], base_s["fcf_margin"], pol, v["sensitivity_steps"])
-    coh = v["coherence"]
-    hist = b.sales_to_capital
-    out["coherence"] = {"historical_sales_to_capital": hist, "reinvestment_rate": b.reinvestment_rate,
-                        "limit_ratio": coh["max_sales_to_capital_ratio"],
-                        "warnings": [k for k in ("bear", "base", "bull") if hist and out["scenarios"][k]["sales_to_capital"]
-                                     and out["scenarios"][k]["sales_to_capital"] > hist * coh["max_sales_to_capital_ratio"]]}
+    out["coherence"] = coherence(b, out["scenarios"])
     out["comparison"] = V.comparison({k: out["scenarios"][k]["range"]["mid"] for k in ("bear", "base", "bull")}, b.price, probs)
+    return out
+
+
+def coherence(b: V.Base, scen: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Revenue gained per dollar reinvested in each scenario against the company's own history. Only
+    measurable when the company reinvests at least valuation.coherence.min_reinvestment_rate of its
+    revenue; otherwise the per-scenario figures mean nothing and are dropped."""
+    coh = load()["valuation"]["coherence"]
+    hist, rate = b.sales_to_capital, b.reinvestment_rate
+    measurable = hist is not None and rate is not None and rate >= coh["min_reinvestment_rate"]
+    out = {"measurable": measurable, "historical_sales_to_capital": hist if measurable else None, "reinvestment_rate": rate,
+           "min_reinvestment_rate": coh["min_reinvestment_rate"], "limit_ratio": coh["max_sales_to_capital_ratio"], "warnings": []}
+    for k in ("bear", "base", "bull"):
+        if not measurable:
+            scen[k]["sales_to_capital"] = None
+        elif scen[k]["sales_to_capital"] and scen[k]["sales_to_capital"] > hist * coh["max_sales_to_capital_ratio"]:
+            out["warnings"].append(k)
     return out
 
 

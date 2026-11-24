@@ -1,6 +1,6 @@
 {
-  "version": "2.0.1",
-  "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md). Keys named 'proposal' list values proposed by the session and pending the user's decision.",
+  "version": "2.1.0",
+  "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
   "documents": {
     "10-K": {
       "sections": [
@@ -80,7 +80,8 @@
       "reading": "fast",
       "thesis": "deep",
       "antithesis": "deep",
-      "news": "fast"
+      "news": "fast",
+      "write": "deep"
     },
     "max_validation_retries": 1
   },
@@ -130,7 +131,6 @@
     ]
   },
   "checklist": {
-    "high_risk_reds": 3,
     "tests": {
       "revenue_deceleration": {
         "signal": "revenue_yoy_acceleration",
@@ -165,7 +165,8 @@
       "risk_text_changed": {
         "signal": "risk_factors_change_percentile",
         "red_above": 0.9,
-        "amber_above": 0.75
+        "amber_above": 0.75,
+        "max_color": "amber"
       },
       "leadership_or_auditor_change": {
         "signal": "leadership_auditor_events",
@@ -173,18 +174,32 @@
         "amber_above": 0.5
       },
       "guidance_missed": {
-        "signal": "guidance_misses",
-        "red_above": 1.5,
-        "amber_above": 0.5,
-        "proposal": true
+        "signal": "guidance_miss_share",
+        "red_from": 0.5,
+        "amber_from": 0.25,
+        "amber_only_below_periods": 4,
+        "periods_signal": "guidance_checked"
       },
       "capital_misallocation": {
         "signal": "capital_allocation_flags",
         "red_above": 1.5,
-        "amber_above": 0.5,
-        "proposal": true
+        "amber_above": 0.5
       }
-    }
+    },
+    "risk_levels": [
+      {
+        "label": "bajo",
+        "max_reds": 1
+      },
+      {
+        "label": "moderado",
+        "max_reds": 3
+      },
+      {
+        "label": "alto",
+        "max_reds": null
+      }
+    ]
   },
   "news": {
     "key_env": "FINNHUB_API_KEY",
@@ -233,16 +248,17 @@
     },
     "coherence": {
       "years": 3,
-      "max_sales_to_capital_ratio": 2.0
+      "max_sales_to_capital_ratio": 2.0,
+      "min_reinvestment_rate": 0.02
     },
     "tax_rate_bounds": [
       0.0,
       0.35
     ],
-    "proposal": [
-      "share_change_bounds",
-      "sensitivity_steps",
-      "coherence.max_sales_to_capital_ratio"
+    "net_margin_gap_statistic": "median",
+    "sensitivity_drivers": [
+      "revenue_growth",
+      "fcf_margin"
     ]
   },
   "invalidation": {
@@ -542,7 +558,7 @@
       "questions": [
         6
       ],
-      "role": "precio medio de recompra frente al de hoy",
+      "role": "precio medio de recompra frente al de hoy (informativa)",
       "unit": "ratio"
     },
     "capital_allocation_flags": {
@@ -551,14 +567,6 @@
         6
       ],
       "role": "lista de la trampa",
-      "unit": "count"
-    },
-    "guidance_misses": {
-      "questions": [
-        5,
-        6
-      ],
-      "role": "lista de la trampa: no cumple su guía",
       "unit": "count"
     },
     "guidance_checked": {
@@ -633,22 +641,56 @@
       ],
       "role": "margen de partida sin extraordinarios citados",
       "unit": "pct"
+    },
+    "guidance_miss_share": {
+      "questions": [
+        5,
+        6
+      ],
+      "role": "lista de la trampa: proporción de periodos por debajo de la guía",
+      "unit": "pct"
+    },
+    "buyback_price_to_value": {
+      "questions": [
+        6
+      ],
+      "role": "precio medio de recompra frente al valor del escenario normal (lista de la trampa, como mucho ámbar)",
+      "unit": "ratio"
+    },
+    "gross_margin_vs_industry": {
+      "questions": [
+        2,
+        5
+      ],
+      "role": "referencia: margen bruto de 12 meses menos la mediana de su industria",
+      "unit": "pct"
+    },
+    "operating_margin_vs_industry": {
+      "questions": [
+        2,
+        5
+      ],
+      "role": "referencia: margen operativo de 12 meses menos la mediana de su industria",
+      "unit": "pct"
+    },
+    "fcf_margin_vs_industry": {
+      "questions": [
+        2,
+        5
+      ],
+      "role": "referencia: margen FCF − remuneración en acciones de 12 meses menos la mediana de su industria",
+      "unit": "pct"
     }
   },
   "capital": {
     "years": 3,
     "impairment_flag_share": 0.1,
-    "expensive_buyback_ratio": 1.25,
-    "proposal": [
-      "impairment_flag_share",
-      "expensive_buyback_ratio"
-    ]
+    "expensive_buyback_to_base_value": 1.0
   },
   "guidance": {
     "years": 2,
     "max_releases": 9,
-    "basis": "la última guía publicada antes del cierre del periodo",
-    "proposal": true
+    "basis": "la última guía publicada antes del cierre del periodo"
   },
   "base_rates": {
     "min_revenue_usd": 50000000.0,
@@ -673,11 +715,7 @@
     ],
     "min_observations": 30,
     "justify_percentile": 0.9,
-    "reject_percentile": 0.97,
-    "proposal": [
-      "justify_percentile",
-      "reject_percentile"
-    ]
+    "reject_percentile": 0.97
   },
   "thesis": {
     "moat_types": [
@@ -697,13 +735,73 @@
       2,
       3
     ],
-    "proposal": [
-      "moat_types"
-    ]
+    "verdicts": {
+      "temporal": "green",
+      "incierto": "amber",
+      "estructural": "red"
+    }
   },
   "question_colors": {
-    "proposal": true,
     "implied_return_green_above_rate_plus": 0.02,
-    "implied_return_amber_above_rate_plus": 0.0
+    "implied_return_amber_above_rate_plus": 0.0,
+    "uncolored": [
+      1
+    ]
+  },
+  "writing": {
+    "sentences": {
+      "summary": [
+        3,
+        4
+      ],
+      "question": [
+        2,
+        4
+      ],
+      "question_1": [
+        3,
+        7
+      ],
+      "diagnosis": [
+        1,
+        1
+      ]
+    },
+    "min_segment_share": 0.05,
+    "tones": {
+      "red": [
+        "negativo",
+        "mixto"
+      ],
+      "amber": [
+        "negativo",
+        "mixto",
+        "positivo"
+      ],
+      "green": [
+        "positivo",
+        "mixto"
+      ],
+      "none": [
+        "neutro",
+        "positivo",
+        "mixto",
+        "negativo"
+      ]
+    },
+    "reassuring_phrases": [
+      "todo está bien",
+      "no hay motivo de preocupación",
+      "sin riesgos",
+      "no hay riesgos",
+      "nada de qué preocuparse",
+      "no presenta problemas"
+    ],
+    "forbidden_words": [
+      "comprar",
+      "vender",
+      "recomendamos",
+      "recomendación de compra"
+    ]
   }
 }
