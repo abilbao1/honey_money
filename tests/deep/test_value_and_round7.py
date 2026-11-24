@@ -1,0 +1,201 @@
+"""Round 7 (half-life DCF, reverse DCF, deseasonalized run-rate, sized base rates, smell test,
+milestone discard) and value_investing DEEP additions (no-growth value, margin of safety,
+pricing power, dividends, insider ownership, prudent buybacks)."""
+import json
+from datetime import date, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from src import db
+from src.deep import base_rates as BR, capital, html_report, insiders, numbers as N, report as R, signals as S, tracking as T, validate, valuation as V
+from src.financials.facts import CompanyFacts, Fact
+
+POL = V.Policy(discount_rate=0.09, terminal_growth=0.025, explicit_years=5, fade_years=5)
+
+
+def test_half_life_projection_fades_excess_growth_and_year5_is_output():
+    b = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=100.0, as_of="2026-09-30")
+    # Year 1 = 22.5% (excess 20% over terminal 2.5%), half_life = 2.0 years:
+    # t=1 -> 22.5%, t=3 -> 12.5%, t=5 -> 7.5%
+    rows = V.project(b, 0.225, 0.20, POL, half_life=2.0)
+    assert rows[0]["growth"] == pytest.approx(0.225)
+    assert rows[2]["growth"] == pytest.approx(0.125)
+    assert rows[4]["growth"] == pytest.approx(0.075)
+    assert rows[9]["growth"] == pytest.approx(0.025)
+    assert V.cagr_5y(rows, 1000.0) < 0.225
+    assert V.cagr_years_2_to_5(rows) < V.cagr_5y(rows, 1000.0)
+
+
+def test_reverse_dcf_half_life_recovers_half_life_and_falls_back_below_run_rate():
+    b = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=1.0)
+    ev_hl3 = V.enterprise_value(b, 0.20, 0.20, POL, half_life=3.0)
+    priced = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=ev_hl3 / 10.0)
+    r = V.reverse_dcf_half_life(priced, POL, run_rate_growth=0.20)
+    assert r["mode"] == "half_life"
+    assert r["half_life_years"] == pytest.approx(3.0, abs=1e-4)
+
+    # Very cheap price (below immediate fade from +20%): falls back to solving Year 1 growth at min half-life
+    cheap = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=150.0)
+    rc = V.reverse_dcf_half_life(cheap, POL, run_rate_growth=0.20)
+    assert rc["mode"] == "year1_below"
+    assert rc["half_life_years"] == pytest.approx(0.5)
+    assert rc["year1_growth"] < 0.0
+
+
+def test_no_growth_value_and_margin_of_safety():
+    ngv_ev, ngv_ps = V.no_growth_value(normalized_maintenance_fcf=90.0, net_debt=-100.0, shares=10.0, discount_rate=0.09)
+    assert ngv_ev == pytest.approx(1000.0)
+    assert ngv_ps == pytest.approx(110.0)
+    assert V.margin_of_safety(110.0, 77.0) == pytest.approx(0.30)
+    assert V.margin_of_safety(-10.0, 50.0) is None
+
+
+def test_deseasonalized_run_rate_handles_seasonal_and_non_seasonal_businesses():
+    d = date(2026, 9, 30)
+    ends = [(d - timedelta(days=91 * i)).isoformat() for i in range(16)]
+    # Non-seasonal growing +20%/yr (latest Q = 150 -> run-rate ~600)
+    non_seas = [150.0 / (1.20 ** (i / 4)) for i in range(16)]
+    cf_ns = CompanyFacts(cik="1", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+                         latest_period_end=ends[0], fiscal_years=[],
+                         quarters={"revenue": [Fact(v, e) for v, e in zip(non_seas, ends)]}, instants={})
+    rr_ns = S.deseasonalized_run_rate(cf_ns)
+    assert rr_ns is not None and rr_ns[0] == pytest.approx(600.0, rel=0.02)
+
+    # Strongly seasonal flat business: Q2=100, Q1=60, Q4=80, Q3=160 (annual = 400 every year)
+    pattern = [100.0, 60.0, 80.0, 160.0] * 4
+    cf_s = CompanyFacts(cik="2", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+                        latest_period_end=ends[0], fiscal_years=[],
+                        quarters={"revenue": [Fact(v, e) for v, e in zip(pattern, ends)]}, instants={})
+    rr_s = S.deseasonalized_run_rate(cf_s)
+    assert rr_s is not None and rr_s[0] == pytest.approx(400.0, rel=0.02)
+
+
+def test_form4_holdings_parses_officers_and_directors_only():
+    xml_officer = b"""<?xml version="1.0"?>
+    <ownershipDocument>
+      <periodOfReport>2026-08-01</periodOfReport>
+      <reportingOwner>
+        <reportingOwnerId><rptOwnerCik>000111</rptOwnerCik><rptOwnerName>CEO Alice</rptOwnerName></reportingOwnerId>
+        <reportingOwnerRelationship><isDirector>1</isDirector><isOfficer>1</isOfficer><officerTitle>CEO</officerTitle></reportingOwnerRelationship>
+      </reportingOwner>
+      <nonDerivativeTable>
+        <nonDerivativeTransaction>
+          <transactionDate><value>2026-08-01</value></transactionDate>
+          <postTransactionAmounts><sharesOwnedFollowingTransaction><value>500000</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+          <ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature>
+        </nonDerivativeTransaction>
+        <nonDerivativeHolding>
+          <postTransactionAmounts><sharesOwnedFollowingTransaction><value>250000</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+          <ownershipNature><directOrIndirectOwnership><value>I</value></directOrIndirectOwnership><natureOfOwnership><value>Family Trust</value></natureOfOwnership></ownershipNature>
+        </nonDerivativeHolding>
+      </nonDerivativeTable>
+    </ownershipDocument>"""
+    h = insiders.parse_form4_holdings(xml_officer, "2026-08-02")
+    assert sum(x["shares"] for x in h) == pytest.approx(750_000.0)
+
+    xml_inst = xml_officer.replace(b"<isDirector>1</isDirector><isOfficer>1</isOfficer>",
+                                   b"<isDirector>0</isDirector><isOfficer>0</isOfficer><isTenPercentOwner>1</isTenPercentOwner>")
+    assert insiders.parse_form4_holdings(xml_inst, "2026-08-02") == []
+
+
+def test_sized_base_rates_merge_small_cells_and_do_not_auto_reject_growth(tmp_path):
+    conn = db.connect(tmp_path / "br.db")
+    cfg = {"growth_buckets": [-1.0, 0.0, 0.10, 0.25, 0.50, 1.0, 10.0],
+           "size_buckets": [0.0, 1e9, 1e10, 1e11, 1e15],
+           "margin_buckets": [-10.0, 0.0, 0.2, 10.0], "min_observations": 30}
+    # 5 observations in >100B & [0.5, 1), 35 in 10-100B & [0.5, 1)
+    rows = [{"g0": 0.6, "r0": 2e11, "g_prev": 0.4, "m0": 0.15, "stopped": False, "g5": 0.15 + i * 0.01, "dm5": 0.0} for i in range(5)]
+    rows += [{"g0": 0.6, "r0": 2e10, "g_prev": 0.4, "m0": 0.15, "stopped": False, "g5": 0.05 + i * 0.005, "dm5": 0.0} for i in range(35)]
+    for name, b, n, content in BR.compute(rows, cfg):
+        conn.execute("INSERT INTO base_rate VALUES (?,?,?,?,?)", ("2026-11-22", name, b, n, json.dumps(content)))
+    conn.commit()
+    got = BR.lookup_growth(conn, "2026-11-22", growth_now=0.6, revenue_now=2e11)
+    assert got is not None and got["merged"] is True and got["n"] == 40 and "5 casos" in got["note"]
+
+    # Round 7 A3: growth > p97 returns "justify", NOT "reject"
+    res = BR.check_scenario({"growth": got, "margin": None}, growth=0.50, margin_change=0.0)
+    assert res == [("revenue_growth", pytest.approx(1.0), "justify")]
+
+
+def test_smell_test_validation_and_application():
+    pack = validate.Pack({"F1": ("Ventas crecieron 10%", "Sales grew 10%")}, {"S:revenue_run_rate": 1100e6})
+    sc = {
+        "bear": {"year1_growth": 0.0, "half_life_years": 2.0, "fcf_margin": 0.14},
+        "base": {"year1_growth": 0.05, "half_life_years": 3.0, "fcf_margin": 0.18},
+        "bull": {"year1_growth": 0.10, "half_life_years": 4.0, "fcf_margin": 0.21},
+    }
+    ok_keep = {"keep": True, "assessment": "Los ingresos y el PER cuadran.", "adjustments": {}, "evidence": ["F1"]}
+    assert validate.check_smell_test(ok_keep, sc, pack, POL) == []
+
+    ok_adj = {
+        "keep": False, "assessment": "El año 1 normal quedaba bajo.",
+        "adjustments": {"base": {"year1_growth": 0.08, "half_life_years": None, "fcf_margin": None, "why": "Sube al ritmo", "evidence": ["F1"]}},
+        "evidence": ["F1"],
+    }
+    assert validate.check_smell_test(ok_adj, sc, pack, POL) == []
+    sc2 = N.apply_smell_test(sc, ok_adj)
+    assert sc2["base"]["year1_growth"] == pytest.approx(0.08) and sc2["base"]["adjusted_by_smell_test"] is True
+
+    # Invalid adjustment breaking bear < base < bull
+    bad_adj = {
+        "keep": False, "assessment": "Mal ajuste.",
+        "adjustments": {"base": {"year1_growth": 0.15, "half_life_years": 6.0, "fcf_margin": 0.25, "why": "x", "evidence": ["F1"]}},
+        "evidence": ["F1"],
+    }
+    assert any("bajista < normal < alcista" in e for e in validate.check_smell_test(bad_adj, sc, pack, POL))
+
+
+def test_auto_milestones_discard_already_met_by_run_rate():
+    b = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=150.0, as_of="2026-09-30")
+    sc = {
+        "bear": {"year1_growth": -0.02, "half_life_years": 2.0, "fcf_margin": 0.14},
+        "base": {"year1_growth": 0.06, "half_life_years": 3.0, "fcf_margin": 0.18},
+        "bull": {"year1_growth": 0.10, "half_life_years": 4.0, "fcf_margin": 0.22},
+    }
+    res = N.compute(sc, b, POL)
+    discarded = []
+    # Run-rate 1030 exceeds 12m midpoint (1020) but not 24m midpoint (~1044)
+    ms = T.auto_milestones(b, res, [], run_rate_rev=1030.0, discarded_out=discarded)
+    assert len(discarded) == 1 and "ritmo actual" in discarded[0]
+    assert not any(m["metric"] == "revenue_ttm" and m["target_end"] == "2027-09-30" for m in ms)
+    assert any(m["metric"] == "revenue_ttm" and m["target_end"] == "2028-09-30" for m in ms)
+
+
+def test_value_investing_html_shows_margin_of_safety_and_no_growth_bar(tmp_path):
+    conn = db.connect(tmp_path / "v.db")
+    run_dir = tmp_path / "2026-11-22_value-investing"
+    run_dir.mkdir()
+    db.upsert(conn, "company", {"cik": "0000910521", "ticker": "DECK", "name": "DECKERS OUTDOOR CORP", "sic": "3021", "industry": "NoDur"}, ["cik"])
+    db.upsert(conn, "fast_run", {"run_dir": str(run_dir.resolve()), "strategy_id": "VALUE_INVESTING", "strategy_version": "1.1.0",
+                                 "data_cutoff": "2026-11-22", "code_commit": "abc12345", "companyfacts_modified": "", "imported_at": "2026-11-24"}, ["run_dir"])
+    rid = conn.execute("SELECT id FROM fast_run").fetchone()["id"]
+    db.upsert(conn, "deep_selection", {"fast_run_id": rid, "cik": "0000910521", "rank": 1, "quality": 95.0, "valuation": 97.0, "combined": 96.0, "reason": "ok"}, ["fast_run_id", "cik"])
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
+                 "VALUES ('0000910521', ?, '2026-11-22', 'done', '2.4.0', 'kv', 'abc12345', 77.94, '2026-11-24', '2026-11-24')", (rid,))
+    aid = conn.execute("SELECT id FROM analysis").fetchone()["id"]
+    b = V.Base(revenue=5.5e9, margin=0.174, net_debt=-1.2e9, shares=133e6, price=77.94, as_of="2026-09-30")
+    sc = {
+        "bear": {"year1_growth": -0.02, "half_life_years": 3.0, "fcf_margin": 0.12},
+        "base": {"year1_growth": 0.05, "half_life_years": 4.0, "fcf_margin": 0.17},
+        "bull": {"year1_growth": 0.09, "half_life_years": 5.0, "fcf_margin": 0.19},
+    }
+    res = N.compute(sc, b, POL, ngv_per_share=85.0, run_rate_growth=0.035)
+    N.store(conn, aid, sc, res, POL)
+    res["base"] = {"revenue": b.revenue, "margin": b.margin, "reported_margin": 0.18, "as_of": b.as_of,
+                   "net_margin_gap": 0.01, "share_change": -0.02, "shares": b.shares, "price": b.price, "no_growth_value": 85.0}
+    for k in ("bear", "base", "bull"):
+        res["scenarios"][k].pop("rows", None)
+    db.upsert(conn, "result", {"analysis_id": aid, "name": "numbers", "content": json.dumps(res)}, ["analysis_id", "name"])
+    conn.execute("INSERT INTO signal VALUES (?,?,?,?,?,?)", (aid, "no_growth_value_per_share", 85.0, "2026-11-22", "ngv", None))
+    db.upsert(conn, "narrative", {"analysis_id": aid, "part": "headline", "template": "Tesis value.", "text": "Tesis value.", "tone": None, "llm_key": "k", "valid": 1}, ["analysis_id", "part"])
+    db.upsert(conn, "narrative", {"analysis_id": aid, "part": "intro", "template": "Párrafo uno.", "text": "Párrafo uno.", "tone": None, "llm_key": "k", "valid": 1}, ["analysis_id", "part"])
+    conn.commit()
+    fast = SimpleNamespace(run_dir=run_dir, strategy_id="VALUE_INVESTING", strategy_version="1.1.0", data_cutoff="2026-11-22",
+                           get=lambda cik: (_ for _ in ()).throw(KeyError(cik)))
+    d = R._load(conn, aid)
+    page = html_report.company_html(conn, d, fast, {"headline": "Tesis value.", "intro": "Párrafo uno."})
+    assert "Margen de seguridad:" in page
+    assert "Sin crec." in page
+    idx = html_report.index_html(conn, fast)
+    assert "Margen seg. (sin crec.)" in idx

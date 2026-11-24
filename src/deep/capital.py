@@ -331,18 +331,81 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
     return out
 
 
-def buyback_against_value(sigs: List[Signal], price: float, base_value: float) -> None:
-    """After the scenarios: the average price paid in buybacks against the value of the base scenario
-    (config capital.expensive_buyback_to_base_value). It adds one flag to capital_allocation_flags,
-    which therefore reaches red only together with a goodwill impairment."""
+def value_signals(cf: CompanyFacts, market: Optional[Dict[str, float]], ticker: str, cutoff: str,
+                  discount_rate: float) -> List[Signal]:
+    """Value-investing signals computed in Python from the exact same catalog formulas as FAST:
+    no-growth value (normal maintenance cash flow / discount_rate − net debt), margin of safety vs NGV,
+    dividends (yield, maintenance-FCF coverage, 5-year cuts history) and total shareholder yield."""
+    from src.deep import valuation as V
+    from src.financials.catalog import Company
+
+    if not market or not (market.get("price") and market.get("shares")):
+        return []
+    price, shares, nd = market["price"], market["shares"], market["net_debt"]
+    cap = price * shares
+    c = Company(cf, {"price": price, "market_cap": cap}, ticker, cutoff)
+    out: List[Signal] = []
+
+    nm_fcf = c.value("normalized_maintenance_fcf_ttm")
+    if nm_fcf is not None:
+        _, ngv_ps = V.no_growth_value(nm_fcf, nd, shares, discount_rate)
+        out.append(Signal(
+            "no_growth_value_per_share", ngv_ps, cutoff,
+            f"valor sin crecimiento (caja normal de mantenimiento {nm_fcf / 1e6:,.0f} M$ / tasa {discount_rate:.0%} "
+            f"− deuda neta {nd / 1e6:,.0f} M$, entre {shares / 1e6:,.1f} M acciones) frente al precio de {price:.2f} $",
+        ))
+        out.append(Signal(
+            "no_growth_value_to_price", ngv_ps / price, cutoff,
+            f"valor sin crecimiento ({ngv_ps:.2f} $) dividido entre el precio actual ({price:.2f} $)",
+        ))
+        mos_ngv = V.margin_of_safety(ngv_ps, price)
+        if mos_ngv is not None:
+            out.append(Signal(
+                "margin_of_safety_no_growth", mos_ngv, cutoff,
+                f"margen de seguridad frente al valor sin crecimiento ({ngv_ps:.2f} $ frente a {price:.2f} $)",
+            ))
+
+    div_paid = c.value("dividends_paid_ttm")
+    div_yield = c.value("dividend_yield_ttm")
+    if div_yield is not None:
+        if div_paid and div_paid > 0:
+            out.append(Signal("dividend_yield_ttm", div_yield, cutoff,
+                              f"dividendos pagados de 12 meses ({div_paid / 1e6:,.0f} M$) sobre capitalización ({cap / 1e6:,.0f} M$)"))
+        else:
+            out.append(Signal("dividend_yield_ttm", 0.0, cutoff, "no paga dividendo en efectivo en los últimos 12 meses"))
+    div_cov = c.value("dividend_coverage_ttm")
+    if div_cov is not None:
+        maint_fcf = c.value("maintenance_fcf_ttm")
+        out.append(Signal("dividend_coverage_ttm", div_cov, cutoff,
+                          f"caja de mantenimiento de 12 meses ({(maint_fcf or 0) / 1e6:,.0f} M$) / dividendos ({(div_paid or 0) / 1e6:,.0f} M$)"))
+    div_cuts = c.value("dividend_cuts_5y")
+    if div_cuts is not None:
+        ann_divs = [(fy, cf.annual["dividends_paid"][fy].val) for fy in sorted(cf.annual.get("dividends_paid", {}))[-6:]
+                    if cf.annual["dividends_paid"][fy].val is not None]
+        hist_txt = (f" ({ann_divs[0][0]}: {ann_divs[0][1] / 1e6:,.0f} M$ → {ann_divs[-1][0]}: {ann_divs[-1][1] / 1e6:,.0f} M$)"
+                    if len(ann_divs) >= 2 else "")
+        out.append(Signal("dividend_cuts_5y", div_cuts, cutoff,
+                          f"{int(div_cuts)} recorte(s) anual(es) del dividendo (>10 %) en los últimos 5 años{hist_txt}"))
+    sh_yield = c.value("shareholder_yield_ttm")
+    if sh_yield is not None:
+        out.append(Signal("shareholder_yield_ttm", sh_yield, cutoff,
+                          "rentabilidad total para el accionista (dividendos + recompras netas / capitalización, 12 meses)"))
+    return out
+
+
+def buyback_against_value(sigs: List[Signal], price: float, base_value: float,
+                          benchmark_label: str = "valor del escenario normal") -> None:
+    """After the scenarios: the average price paid in buybacks against the benchmark value
+    (base value for mid/large; prudent value — no-growth or bear — for value_investing).
+    Adds one flag to capital_allocation_flags when ratio > expensive_buyback_to_base_value."""
     by = {s.name: s for s in sigs}
     bp, flags = by.get("buyback_price_to_price"), by.get("capital_allocation_flags")
-    if not (bp and flags and base_value and price):
+    if not (bp and flags and base_value and base_value > 0 and price):
         return
     paid = bp.value * price
     ratio = paid / base_value
     sigs.append(Signal("buyback_price_to_value", ratio, bp.as_of,
-                       f"precio medio de recompra ({paid:.2f} $) frente al valor del escenario normal ({base_value:.2f} $)"))
+                       f"precio medio de recompra ({paid:.2f} $) frente al {benchmark_label} ({base_value:.2f} $)"))
     if ratio > load()["capital"]["expensive_buyback_to_base_value"]:
         flags.value += 1
         flags.detail = "recompra caro" if flags.detail == "sin indicios" else f"{flags.detail}; recompra caro"

@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
   "documents": {
     "10-K": {
@@ -80,6 +80,7 @@
       "reading": "fast",
       "thesis": "deep",
       "antithesis": "deep",
+      "smell_test": "deep",
       "news": "fast",
       "write": "deep",
       "review": "deep"
@@ -211,11 +212,17 @@
   "valuation": {
     "discount_rate": {
       "MID_LARGE_COMPOUNDER": 0.09,
+      "VALUE_INVESTING": 0.09,
       "SMALL_CAP_ASYMMETRY": 0.11
     },
     "terminal_growth": 0.025,
     "explicit_years": 5,
     "fade_years": 5,
+    "half_life_bounds": [
+      0.5,
+      25.0
+    ],
+    "default_half_life": 4.0,
     "range_discount_rate_step": 0.01,
     "scenario_probabilities": {
       "bear": 0.25,
@@ -227,6 +234,14 @@
         -0.3,
         0.5
       ],
+      "year1_growth": [
+        -0.35,
+        1.5
+      ],
+      "half_life_years": [
+        0.5,
+        25.0
+      ],
       "fcf_margin": [
         -0.2,
         0.6
@@ -234,7 +249,7 @@
     },
     "reverse_dcf_growth_bounds": [
       -0.5,
-      0.8
+      1.5
     ],
     "share_change_bounds": [
       -0.03,
@@ -679,6 +694,110 @@
       ],
       "role": "referencia: margen FCF − remuneración en acciones de 12 meses menos la mediana de su industria",
       "unit": "pts"
+    },
+    "gross_margin_ttm": {
+      "questions": [
+        2
+      ],
+      "role": "nivel actual del margen bruto (poder de fijación de precios)",
+      "unit": "pct"
+    },
+    "gross_margin_stability_5y": {
+      "questions": [
+        2
+      ],
+      "role": "estabilidad del margen bruto en 5 años (desviación típica anual)",
+      "unit": "pts"
+    },
+    "no_growth_value_per_share": {
+      "questions": [
+        3,
+        7
+      ],
+      "role": "valor por acción sin crecimiento (caja normal de mantenimiento / tasa exigida − deuda neta)",
+      "unit": "price"
+    },
+    "no_growth_value_to_price": {
+      "questions": [
+        3
+      ],
+      "role": "valor sin crecimiento frente al precio actual",
+      "unit": "ratio"
+    },
+    "margin_of_safety_no_growth": {
+      "questions": [
+        3,
+        7
+      ],
+      "role": "margen de seguridad frente al valor sin crecimiento",
+      "unit": "pct"
+    },
+    "dividend_yield_ttm": {
+      "questions": [
+        6
+      ],
+      "role": "rentabilidad por dividendo (12 meses)",
+      "unit": "pct"
+    },
+    "dividend_coverage_ttm": {
+      "questions": [
+        6
+      ],
+      "role": "cobertura del dividendo por la caja de mantenimiento",
+      "unit": "ratio"
+    },
+    "dividend_cuts_5y": {
+      "questions": [
+        6
+      ],
+      "role": "recortes anuales del dividendo (>10 %) en los últimos 5 años",
+      "unit": "count"
+    },
+    "shareholder_yield_ttm": {
+      "questions": [
+        6
+      ],
+      "role": "rentabilidad total para el accionista (dividendos + recompras netas / capitalización)",
+      "unit": "pct"
+    },
+    "insider_ownership_share": {
+      "questions": [
+        6
+      ],
+      "role": "participación declarada de directivos y consejeros en Form 4 del último año",
+      "unit": "pct"
+    },
+    "maintenance_fcf_margin_ttm": {
+      "questions": [
+        8
+      ],
+      "role": "margen de caja con solo capex de mantenimiento (capex limitado a la amortización, informativo)",
+      "unit": "pct"
+    },
+    "reverse_dcf_half_life": {
+      "questions": [
+        3,
+        4,
+        8
+      ],
+      "role": "vida media de la frenada (años) que descuenta el precio desde el ritmo actual",
+      "unit": "count"
+    },
+    "revenue_run_rate": {
+      "questions": [
+        1,
+        8
+      ],
+      "role": "ritmo anualizado actual de ingresos (ajustado por estacionalidad)",
+      "unit": "usd"
+    },
+    "revenue_run_rate_growth": {
+      "questions": [
+        4,
+        8
+      ],
+      "role": "crecimiento que implica el ritmo actual frente a los ingresos de los últimos 12 meses",
+      "unit": "pct"
     }
   },
   "capital": {
@@ -703,7 +822,16 @@
       0.1,
       0.15,
       0.25,
+      0.5,
+      1.0,
       10.0
+    ],
+    "size_buckets": [
+      0.0,
+      1000000000.0,
+      10000000000.0,
+      100000000000.0,
+      1000000000000000.0
     ],
     "margin_buckets": [
       -10.0,
@@ -715,7 +843,8 @@
     ],
     "min_observations": 30,
     "justify_percentile": 0.9,
-    "reject_percentile": 0.97
+    "reject_percentile": 0.97,
+    "reject_growth": false
   },
   "thesis": {
     "moat_types": [
@@ -760,7 +889,7 @@
       ],
       "question": [
         2,
-        4
+        5
       ],
       "review": [
         2,
@@ -808,8 +937,45 @@
   "coherence": {
     "proposal": true,
     "guidance_max_deviation": 0.1,
+    "run_rate_max_below": 0.0,
     "history_growth_years": 3,
     "history_max_growth_ratio": 2.0
+  },
+  "strategies": {
+    "MID_LARGE_COMPOUNDER": {
+      "buyback_benchmark": "base",
+      "primary_metrics": [
+        "weighted_return"
+      ],
+      "show_no_growth_value": false,
+      "show_pricing_power": false,
+      "show_dividends": false,
+      "show_insider_ownership": false,
+      "smell_test": false
+    },
+    "VALUE_INVESTING": {
+      "buyback_benchmark": "prudent",
+      "primary_metrics": [
+        "margin_of_safety",
+        "weighted_return"
+      ],
+      "show_no_growth_value": true,
+      "show_pricing_power": true,
+      "show_dividends": true,
+      "show_insider_ownership": true,
+      "smell_test": true
+    },
+    "SMALL_CAP_ASYMMETRY": {
+      "buyback_benchmark": "base",
+      "primary_metrics": [
+        "weighted_return"
+      ],
+      "show_no_growth_value": false,
+      "show_pricing_power": false,
+      "show_dividends": false,
+      "show_insider_ownership": false,
+      "smell_test": false
+    }
   },
   "milestones": {
     "horizons_months": [

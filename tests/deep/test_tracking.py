@@ -104,9 +104,11 @@ def test_exit_alert_levels_from_price_and_thesis():
     # Level 1: amber/red signal present
     a1 = T.assess_alert(100, 200, 0.14, 0.09, 0, 0, 0, no_q, None, True)
     assert a1["alert_level"] == 1 and a1["alert_cause"] == "tesis"
-    # Level 2 by price (return between rate and rate + 2 pts)
-    a2 = T.assess_alert(140, 200, 0.10, 0.09, 0, 0, 0, no_q, None, False)
-    assert a2["alert_level"] == 2 and a2["alert_cause"] == "precio"
+    # Round 7 C: Level 2 by price is removed (return >= rate stays level 0); Level 3 when return < rate
+    a_ok = T.assess_alert(140, 200, 0.10, 0.09, 0, 0, 0, no_q, None, False)
+    assert a_ok["alert_level"] == 0 and a_ok["alert_cause"] == "ninguna"
+    a3p = T.assess_alert(160, 200, 0.08, 0.09, 0, 0, 0, no_q, None, False)
+    assert a3p["alert_level"] == 3 and a3p["alert_cause"] == "precio"
     # Level 3 by thesis (2 missed milestones)
     a3 = T.assess_alert(100, 200, 0.14, 0.09, 0, 2, 0, no_q, None, False)
     assert a3["alert_level"] == 3 and a3["thesis_state"] == "debilitada"

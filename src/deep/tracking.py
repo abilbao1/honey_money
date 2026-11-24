@@ -84,10 +84,13 @@ def interpolate(as_of: str, rev0: float, margin0: float, rows: List[Dict[str, An
 # A1. Confirmation milestones computed by Python (normal scenario + guidance)
 # ---------------------------------------------------------------------------
 
-def auto_milestones(b: V.Base, res: Dict[str, Any], checks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def auto_milestones(b: V.Base, res: Dict[str, Any], checks: List[Dict[str, Any]],
+                    run_rate_rev: Optional[float] = None,
+                    discarded_out: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """Milestones computed by Python without LLM:
     - at 12 and 24 months: revenue TTM and FCF-SBC margin TTM >= midpoint of bear and base paths;
-    - active FY guidance (if any): meet at least the low end of revenue / GAAP EPS guidance."""
+    - active FY guidance (if any): meet at least the low end of revenue / GAAP EPS guidance.
+    Round 7 B2: discards any revenue milestone already satisfied by `run_rate_rev` and records why."""
     cfg = load()["milestones"]
     grace = timedelta(days=cfg["filing_grace_days"])
     sc = res.get("scenarios") or {}
@@ -105,13 +108,20 @@ def auto_milestones(b: V.Base, res: Dict[str, Any], checks: List[Dict[str, Any]]
         deadline = (_d(end) + grace).isoformat()
         mid_rev = (br["revenue"] + nr["revenue"]) / 2
         mid_m = (br["margin"] + nr["margin"]) / 2
-        out.append({
-            "kind": "confirm", "source": "python", "metric": "revenue_ttm", "operator": ">=",
-            "threshold": mid_rev, "periods": 1, "deadline": deadline, "target_end": end,
-            "description": f"Ingresos de 12 meses a {_month(end)} ≥ punto medio bajista-normal ({F.usd(mid_rev)})",
-            "rationale": f"Camino normal ({F.usd(nr['revenue'])}) frente a bajista ({F.usd(br['revenue'])})",
-            "evidence": [],
-        })
+        if run_rate_rev is not None and run_rate_rev >= mid_rev:
+            if discarded_out is not None:
+                discarded_out.append(
+                    f"Descartado hito de ingresos a {_month(end)} ({F.usd(mid_rev)}): "
+                    f"ya se cumple con el ritmo actual ({F.usd(run_rate_rev)})."
+                )
+        else:
+            out.append({
+                "kind": "confirm", "source": "python", "metric": "revenue_ttm", "operator": ">=",
+                "threshold": mid_rev, "periods": 1, "deadline": deadline, "target_end": end,
+                "description": f"Ingresos de 12 meses a {_month(end)} ≥ punto medio bajista-normal ({F.usd(mid_rev)})",
+                "rationale": f"Camino normal ({F.usd(nr['revenue'])}) frente a bajista ({F.usd(br['revenue'])})",
+                "evidence": [],
+            })
         out.append({
             "kind": "confirm", "source": "python", "metric": "fcf_after_sbc_margin_ttm", "operator": ">=",
             "threshold": mid_m, "periods": 1, "deadline": deadline, "target_end": end,
@@ -122,13 +132,20 @@ def auto_milestones(b: V.Base, res: Dict[str, Any], checks: List[Dict[str, Any]]
     for metric, g in active_guidance(checks, b.as_of).items():
         deadline = (_d(g["end"]) + grace).isoformat()
         if metric == "revenue":
-            out.append({
-                "kind": "confirm", "source": "python", "metric": "revenue_ttm", "operator": ">=",
-                "threshold": g["low"], "periods": 1, "deadline": deadline, "target_end": g["end"],
-                "description": f"Cumplir al menos el extremo bajo de la guía de ingresos FY{g['fiscal_year']} ({F.usd(g['low'])})",
-                "rationale": f"Guía oficial publicada el {g['issued']} ({F.usd(g['low'])}–{F.usd(g['high'])})",
-                "evidence": [],
-            })
+            if run_rate_rev is not None and run_rate_rev >= g["low"]:
+                if discarded_out is not None:
+                    discarded_out.append(
+                        f"Descartado hito de guía de ingresos FY{g['fiscal_year']} ({F.usd(g['low'])}): "
+                        f"ya se cumple con el ritmo actual ({F.usd(run_rate_rev)})."
+                    )
+            else:
+                out.append({
+                    "kind": "confirm", "source": "python", "metric": "revenue_ttm", "operator": ">=",
+                    "threshold": g["low"], "periods": 1, "deadline": deadline, "target_end": g["end"],
+                    "description": f"Cumplir al menos el extremo bajo de la guía de ingresos FY{g['fiscal_year']} ({F.usd(g['low'])})",
+                    "rationale": f"Guía oficial publicada el {g['issued']} ({F.usd(g['low'])}–{F.usd(g['high'])})",
+                    "evidence": [],
+                })
         else:
             out.append({
                 "kind": "confirm", "source": "python", "metric": "eps_diluted_fy", "operator": ">=",
@@ -141,16 +158,18 @@ def auto_milestones(b: V.Base, res: Dict[str, Any], checks: List[Dict[str, Any]]
 
 
 # ---------------------------------------------------------------------------
-# A2. Coherence table (7 checks across all estimates)
+# A2. Coherence table (7-8 checks across all estimates)
 # ---------------------------------------------------------------------------
 
 def coherence_table(sc: Dict[str, Dict[str, Any]], b: V.Base, res: Dict[str, Any], lim: Dict[str, Any],
                     hist_cagr: Optional[float], checks: List[Dict[str, Any]], the: Dict[str, Any],
-                    tracking_ok: bool = True) -> List[Dict[str, Any]]:
-    """Builds the 7-item coherence table (Round 6 A2) shown in question 8 detail."""
+                    tracking_ok: bool = True, run_rate_rev: Optional[float] = None) -> List[Dict[str, Any]]:
+    """Builds the coherence table (Round 6 A2 + Round 7 B1) shown in question 8 detail."""
     cfg_c = load()["coherence"]
     scen = res.get("scenarios") or {}
     g = {k: scen[k]["revenue_growth"] for k in SCENARIOS}
+    g_br = {k: (scen[k]["year2_5_cagr"] if scen[k].get("half_life_years") is not None and scen[k].get("year2_5_cagr") is not None
+                else scen[k]["revenue_growth"]) for k in SCENARIOS}
     m = {k: scen[k]["fcf_margin"] for k in SCENARIOS}
     v = {k: scen[k]["range"]["mid"] for k in SCENARIOS}
     just = (the or {}).get("coherence_justification") or {}
@@ -165,23 +184,37 @@ def coherence_table(sc: Dict[str, Dict[str, Any]], b: V.Base, res: Dict[str, Any
                    f"valor {F.price(v['bear'], 0)} < {F.price(v['base'], 0)} < {F.price(v['bull'], 0)}"),
     }]
 
-    # 2. Base rates (percentiles of bear, base and bull!)
+    # 2. Base rates (percentiles of bear, base and bull; Round 7 A3: check, no auto-reject on growth)
     br_parts, br_status = [], "ok"
     for k, label in (("bear", "bajista"), ("base", "normal"), ("bull", "alcista")):
-        gp = BR.percentile(lim["growth"], g[k]) if lim.get("growth") else None
+        gp = BR.percentile(lim["growth"], g_br[k]) if lim.get("growth") else None
         mp = BR.percentile(lim["margin"], m[k] - b.margin) if lim.get("margin") else None
         br_parts.append(f"{label}: crec. p{F.num(gp * 100, 0) if gp is not None else '?'} / margen p{F.num(mp * 100, 0) if mp is not None else '?'}")
         if (gp is not None and gp > load()["base_rates"]["justify_percentile"]) or (mp is not None and mp > load()["base_rates"]["justify_percentile"]):
             br_status = "justificado"
+    br_note = " (años 2–5; solo supervivientes; >p90 requiere cita, crecimiento sin rechazo automático)" if not load()["base_rates"].get("reject_growth", True) else " (solo supervivientes; >p90 requiere cita, >p97 se rechaza)"
+    if lim.get("growth") and lim["growth"].get("note"):
+        br_note += f" · {lim['growth']['note']}"
     rows.append({
         "check": "Tasas base del universo",
         "status": br_status,
-        "detail": "; ".join(br_parts) + " (solo supervivientes; >p90 requiere cita, >p97 se rechaza)",
+        "detail": "; ".join(br_parts) + br_note,
     })
+
+    # 2b. Current run-rate vs Year 1 normal (Round 7 B1)
+    base_row1 = (scen.get("base") or {}).get("rows", [{}])[0] if (scen.get("base") or {}).get("rows") else {}
+    if run_rate_rev is not None and base_row1.get("revenue") is not None:
+        r1_rev = base_row1["revenue"]
+        diff_rr = r1_rev / run_rate_rev - 1 if run_rate_rev > 0 else 0.0
+        below_rr = diff_rr < -cfg_c.get("run_rate_max_below", 0.0) - 1e-6
+        rr_status = "justificado" if (below_rr and (just.get("run_rate") or {}).get("text")) else ("aviso" if below_rr else "ok")
+        rr_detail = f"ingresos año 1 normal ({F.usd(r1_rev)}) frente al ritmo actual ({F.usd(run_rate_rev)}): {F.pct(diff_rr, 1, True)}"
+        if rr_status == "justificado":
+            rr_detail += f" — {(just.get('run_rate') or {}).get('text')}"
+        rows.append({"check": "Ritmo actual (año 1 normal)", "status": rr_status, "detail": rr_detail})
 
     # 3. Guidance vs Year 1 normal
     ag = active_guidance(checks, b.as_of)
-    base_row1 = (scen.get("base") or {}).get("rows", [{}])[0] if (scen.get("base") or {}).get("rows") else {}
     g_parts, g_status = [], "ok"
     dev_lim = cfg_c["guidance_max_deviation"]
     for mk, key, fmt_fn in (("revenue", "revenue", F.usd), ("eps_gaap", "eps", F.price)):
@@ -345,7 +378,13 @@ def recalculate_return(base_info: Dict[str, Any], net_debt: Optional[float], sc_
         return None
     b = V.Base(revenue=base_info["revenue"], margin=base_info["margin"], net_debt=net_debt,
                shares=base_info["shares"], price=price, as_of=base_info.get("as_of"))
-    three = {k: (sc_data[k]["revenue_growth"], sc_data[k]["fcf_margin"]) for k in SCENARIOS}
+    three = {}
+    for k in SCENARIOS:
+        s = sc_data[k]
+        if s.get("half_life_years") is not None and s.get("year1_growth") is not None:
+            three[k] = (s["year1_growth"], s["fcf_margin"], s["half_life_years"])
+        else:
+            three[k] = (s["revenue_growth"], s["fcf_margin"])
     return V.implied_return(b, three, pol, load()["valuation"]["scenario_probabilities"])
 
 
@@ -353,7 +392,9 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
                  discount_rate: float, inv_triggered: int, missed: int, met: int,
                  path_info: Dict[str, Any], heading: Optional[str],
                  has_amber_or_red: bool) -> Dict[str, Any]:
-    """Computes thesis_state and exit alert level (0..4) from config/deep.json `tracking` rules."""
+    """Computes thesis_state and exit alert level (0..4) from config/deep.json `tracking` rules.
+    Round 7 C: price only triggers Level 3 (return < discount_rate) and Level 4 (price >= bull_mid);
+    Level 2 by price is removed."""
     cfg = load()["tracking"]
     # Price side
     price_level, price_why = 0, None
@@ -361,8 +402,6 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
         price_level, price_why = 4, f"precio ({F.price(price)}) alcanza el valor alcista ({F.price(bull_mid, 0)})"
     elif weighted_return is not None and weighted_return < discount_rate:
         price_level, price_why = 3, f"rentabilidad implícita ({F.pct(weighted_return)}) por debajo de la tasa exigida ({F.pct(discount_rate)})"
-    elif weighted_return is not None and weighted_return < discount_rate + cfg["return_amber_above_rate_plus"]:
-        price_level, price_why = 2, f"rentabilidad implícita ({F.pct(weighted_return)}) por debajo de tasa + 2 puntos"
 
     # Thesis side
     below_q = path_info.get("below_bear_quarters", 0)

@@ -3,15 +3,18 @@
 From every company of companyfacts.zip (about 20,000, including those that stopped filing), with the
 yearly figures of their 10-Ks filed on or before the cutoff:
 - growth: compound revenue growth of the next `horizon_years`, by bucket of the growth of the year;
+- growth_sized (Round 7 A4): same, stratified by revenue size bucket (<1B, 1-10B, 10-100B, >100B)
+  and finer upper growth buckets (25-50%, 50-100%, >100%), merging adjacent buckets when <30 cases;
 - margin: change of the (FCF − SBC) margin in those years, by bucket of the starting margin;
 - reacceleration: share of companies that grew more than 10 % a year in the next 3 years, by bucket of
-  the growth of the year before and of the year (for example, from 15 % to 5 %).
+  the growth of the year before and of the year.
+
 Companies that stopped filing before the end of the horizon have no outcome: their share is stored
 with every bucket, so the bias of looking only at survivors is visible (`stopped`).
 
-Stored in the base_rate table per cutoff (`federales deep base-rates`). The thesis scenarios are
-checked against them: above justify_percentile they need a cited justification, above
-reject_percentile they are rejected.
+Round 7 A3: base rates are a check, not a ceiling for growth (`reject_growth: false`). Above
+`justify_percentile` (p90) a cited justification is required; growth is no longer auto-rejected
+above p97.
 """
 import bisect
 import json
@@ -75,7 +78,8 @@ def company_rows(args) -> List[Dict[str, Any]]:
         if y + h > cut_year - 1:              # the horizon has not closed yet
             continue
         g0 = r / years[y - 1][1] - 1
-        row = {"g0": g0, "g_prev": (years[y - 1][1] / years[y - 2][1] - 1) if y - 2 in years and years[y - 2][1] > 0 else None,
+        row = {"g0": g0, "r0": r,
+               "g_prev": (years[y - 1][1] / years[y - 2][1] - 1) if y - 2 in years and years[y - 2][1] > 0 else None,
                "m0": margin(y), "stopped": last < y + h}
         if y + h in years and years[y + h][1] > 0:
             row["g5"] = (years[y + h][1] / r) ** (1 / h) - 1
@@ -87,12 +91,25 @@ def company_rows(args) -> List[Dict[str, Any]]:
     return out
 
 
-def bucket(value: Optional[float], edges: List[float]) -> Optional[str]:
+def bucket_index(value: Optional[float], edges: List[float]) -> Optional[int]:
     if value is None:
         return None
     i = bisect.bisect_right(edges, value) - 1
-    i = min(max(i, 0), len(edges) - 2)
-    return f"[{edges[i]:g}, {edges[i + 1]:g})"
+    return min(max(i, 0), len(edges) - 2)
+
+
+def bucket(value: Optional[float], edges: List[float]) -> Optional[str]:
+    i = bucket_index(value, edges)
+    return f"[{edges[i]:g}, {edges[i + 1]:g})" if i is not None else None
+
+
+def size_label(edges: List[float], idx: int) -> str:
+    lo, hi = edges[idx], edges[idx + 1]
+    if lo <= 0:
+        return f"< {hi / 1e6:,.0f} M$".replace(",", ".")
+    if hi >= 1e14:
+        return f"> {lo / 1e6:,.0f} M$".replace(",", ".")
+    return f"{lo / 1e6:,.0f}–{hi / 1e6:,.0f} M$".replace(",", ".")
 
 
 def _dist(values: List[float]) -> Dict[str, float]:
@@ -103,25 +120,34 @@ def _dist(values: List[float]) -> Dict[str, float]:
 def compute(rows: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Tuple[str, str, int, Dict[str, Any]]]:
     out = []
     gb, mb = cfg["growth_buckets"], cfg["margin_buckets"]
+    sb = cfg.get("size_buckets")
     groups: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
     for r in rows:
-        groups.setdefault(("growth", bucket(r["g0"], gb)), []).append(r)
+        g_b = bucket(r["g0"], gb)
+        groups.setdefault(("growth", g_b), []).append(r)
+        if sb and r.get("r0") is not None:
+            s_b = bucket(r["r0"], sb)
+            groups.setdefault(("growth_sized", f"{s_b} | {g_b}"), []).append(r)
         if r["m0"] is not None:
             groups.setdefault(("margin", bucket(r["m0"], mb)), []).append(r)
         if r["g_prev"] is not None:
-            groups.setdefault(("reacceleration", f"{bucket(r['g_prev'], gb)} → {bucket(r['g0'], gb)}"), []).append(r)
+            groups.setdefault(("reacceleration", f"{bucket(r['g_prev'], gb)} → {g_b}"), []).append(r)
     for (name, b), rs in sorted(groups.items()):
         stopped = sum(r["stopped"] for r in rs) / len(rs)
-        if name == "growth":
+        if name in ("growth", "growth_sized"):
             vals = [r["g5"] for r in rs if "g5" in r]
-            content = {"stopped": stopped, **(_dist(vals) if vals else {})}
+            content = {"stopped": stopped, "total": len(rs), **(_dist(vals) if vals else {})}
         elif name == "margin":
             vals = [r["dm5"] for r in rs if r.get("dm5") is not None]
             content = {"stopped": stopped, **(_dist(vals) if vals else {})}
         else:
             vals = [r["g3"] for r in rs if "g3" in r]
             content = {"stopped": stopped, "share_above_10pct": sum(v > 0.10 for v in vals) / len(vals) if vals else None}
-        if len(vals) >= cfg["min_observations"]:
+        # Keep every growth_sized cell (even < min_observations) so lookup_growth can merge adjacent cells exactly
+        if name == "growth_sized":
+            if vals:
+                out.append((name, b, len(vals), {"values": sorted(vals)[:: max(1, len(vals) // 400)], **content}))
+        elif len(vals) >= cfg["min_observations"]:
             out.append((name, b, len(vals), {"values": sorted(vals)[:: max(1, len(vals) // 400)], **content}))
     return out
 
@@ -155,27 +181,102 @@ def lookup(conn: sqlite3.Connection, cutoff: str, name: str, b: Optional[str]) -
     return dict(json.loads(row["content"]), n=row["n"], bucket=b, cutoff=row["cutoff"]) if row else None
 
 
+def lookup_growth(conn: sqlite3.Connection, cutoff: str, growth_now: Optional[float],
+                  revenue_now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Growth base rate stratified by size & growth (Round 7 A4), merging adjacent cells when < min_observations.
+    Falls back to unstratified growth bucket if `growth_sized` has not been built yet."""
+    cfg = load()["base_rates"]
+    gb = cfg["growth_buckets"]
+    sb = cfg.get("size_buckets")
+    if growth_now is None:
+        return None
+    gi = bucket_index(growth_now, gb)
+    if sb and revenue_now is not None:
+        si = bucket_index(revenue_now, sb)
+        cut_row = conn.execute("SELECT MAX(cutoff) c FROM base_rate WHERE name='growth_sized' AND cutoff<=?", (cutoff,)).fetchone()
+        if cut_row and cut_row["c"]:
+            ref_cut = cut_row["c"]
+            grid: Dict[Tuple[int, int], Dict[str, Any]] = {}
+            rows = conn.execute("SELECT bucket, n, content FROM base_rate WHERE name='growth_sized' AND cutoff=?", (ref_cut,)).fetchall()
+            sb_map = {f"[{sb[i]:g}, {sb[i + 1]:g})": i for i in range(len(sb) - 1)}
+            gb_map = {f"[{gb[j]:g}, {gb[j + 1]:g})": j for j in range(len(gb) - 1)}
+            for r in rows:
+                parts = r["bucket"].split(" | ")
+                if len(parts) == 2 and parts[0] in sb_map and parts[1] in gb_map:
+                    grid[(sb_map[parts[0]], gb_map[parts[1]])] = dict(json.loads(r["content"]), n=r["n"], bucket=r["bucket"])
+            exact = grid.get((si, gi))
+            exact_n = exact["n"] if exact else 0
+            exact_lbl = f"tamaño {size_label(sb, si)} y crecimiento {bucket(growth_now, gb)}"
+            min_obs = cfg["min_observations"]
+            if exact and exact_n >= min_obs:
+                return {**exact, "cutoff": ref_cut, "bucket": exact_lbl, "exact_n": exact_n, "merged": False, "note": None}
+            # Merge adjacent cells in order of closeness (prefer adjacent size, then adjacent growth)
+            candidates = sorted(
+                grid.keys(),
+                key=lambda k: (abs(k[0] - si) + abs(k[1] - gi), abs(k[1] - gi), abs(k[0] - si)),
+            )
+            vals: List[float] = []
+            total_n, stopped_num, total_obs = 0, 0.0, 0
+            used_s, used_g = set(), set()
+            for k in candidates:
+                cell = grid[k]
+                # Re-weight sampled values roughly by cell size when combining cells
+                c_vals = cell.get("values") or []
+                if c_vals:
+                    rep = max(1, round(cell["n"] / len(c_vals)))
+                    vals.extend(c_vals * rep)
+                total_n += cell["n"]
+                obs = cell.get("total") or cell["n"]
+                stopped_num += cell.get("stopped", 0.0) * obs
+                total_obs += obs
+                used_s.add(k[0])
+                used_g.add(k[1])
+                if total_n >= min_obs:
+                    break
+            if vals and total_n >= min_obs:
+                s_lo, s_hi = min(used_s), max(used_s)
+                g_lo, g_hi = min(used_g), max(used_g)
+                s_span = size_label(sb, s_lo) if s_lo == s_hi else f"{size_label(sb, s_lo)} a {size_label(sb, s_hi)}"
+                g_span = f"[{gb[g_lo]:g}, {gb[g_hi + 1]:g})"
+                merged_lbl = f"tamaño {s_span} y crecimiento {g_span}"
+                vals.sort()
+                note = (f"sin comparables históricos suficientes en {exact_lbl} ({exact_n} casos); "
+                        f"se usa el tramo más cercano ({merged_lbl}, {total_n} casos)")
+                return {
+                    "values": vals[:: max(1, len(vals) // 400)],
+                    "stopped": stopped_num / total_obs if total_obs else 0.0,
+                    **_dist(vals),
+                    "n": total_n, "cutoff": ref_cut, "bucket": merged_lbl,
+                    "exact_n": exact_n, "merged": True, "note": note,
+                }
+    return lookup(conn, cutoff, "growth", bucket(growth_now, gb))
+
+
 def percentile(dist: Dict[str, Any], value: float) -> float:
     vals = dist["values"]
     return bisect.bisect_left(vals, value) / len(vals)
 
 
-def limits(conn, cutoff: str, growth_now: Optional[float], margin_now: Optional[float]) -> Dict[str, Any]:
+def limits(conn, cutoff: str, growth_now: Optional[float], margin_now: Optional[float],
+           revenue_now: Optional[float] = None) -> Dict[str, Any]:
     """The base rates of a company: {growth: dist, margin: dist} by its current buckets."""
     cfg = load()["base_rates"]
-    return {"growth": lookup(conn, cutoff, "growth", bucket(growth_now, cfg["growth_buckets"])),
+    return {"growth": lookup_growth(conn, cutoff, growth_now, revenue_now),
             "margin": lookup(conn, cutoff, "margin", bucket(margin_now, cfg["margin_buckets"]))}
 
 
 def check_scenario(lim: Dict[str, Any], growth: float, margin_change: float) -> List[Tuple[str, float, str]]:
-    """[(variable, percentile, 'justify'|'reject')] of the assumptions above the limits."""
+    """[(variable, percentile, 'justify'|'reject')] of the assumptions above the limits.
+    Round 7 A3: when `base_rates.reject_growth` is False, growth above p90 requires citation but is not auto-rejected."""
     cfg = load()["base_rates"]
+    reject_growth = cfg.get("reject_growth", True)
     out = []
     for var, dist, v in (("revenue_growth", lim.get("growth"), growth), ("fcf_margin", lim.get("margin"), margin_change)):
         if not dist:
             continue
         p = percentile(dist, v)
-        if p > cfg["reject_percentile"]:
+        can_reject = reject_growth if var == "revenue_growth" else True
+        if can_reject and p > cfg["reject_percentile"]:
             out.append((var, p, "reject"))
         elif p > cfg["justify_percentile"]:
             out.append((var, p, "justify"))

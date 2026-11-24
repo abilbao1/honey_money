@@ -1,8 +1,9 @@
 """The numbers of an analysis (Python only): starting point, scenarios, projection year by year, EPS and
-P/E, implied annual return, sensitivity, coherence of the DCF and the balance sheet in the bear case.
+P/E, implied annual return, margin of safety, sensitivity, coherence of the DCF and the balance sheet
+in the bear case.
 
-The LLM only proposes the growth of years 1-5 and the margin of year 5 of each scenario, with
-citations; everything here is computed from them and from companyfacts.
+The LLM only proposes (year1_growth, half_life_years, fcf_margin) of each scenario (or legacy
+revenue_growth, fcf_margin), with citations; everything here is computed from them and from companyfacts.
 """
 import sqlite3
 import statistics
@@ -11,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src.db import upsert
 from src.deep import capital, valuation as V
 from src.deep.config import load
-from src.deep.signals import Signal, quarters, ttm, _d
+from src.deep.signals import Signal, quarters, ttm
 from src.financials.facts import CompanyFacts
 
 NAMES = ("price", "bear", "base", "bull")
@@ -67,48 +68,138 @@ def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_off
     return b, sigs
 
 
-def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, pol: V.Policy) -> Dict[str, Dict[str, Any]]:
-    """{name: {revenue_growth, fcf_margin, ...}} with the bear adjusted by the antithesis (the more
-    prudent of the two) and «what the price discounts» first."""
+def scenario_params(s: Dict[str, Any]) -> Tuple[float, float, Optional[float]]:
+    """(growth_input, fcf_margin, half_life_years_or_None) for either Round 7 or legacy scenario dicts."""
+    m = float(s["fcf_margin"])
+    if s.get("year1_growth") is not None and s.get("half_life_years") is not None:
+        return float(s["year1_growth"]), m, float(s["half_life_years"])
+    return float(s["revenue_growth"]), m, None
+
+
+def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, pol: V.Policy,
+              run_rate_growth: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
+    """{name: {...}} with the bear adjusted by the antithesis (the more prudent of the two)
+    and «what the price discounts» first."""
     v = load()["valuation"]
     sc = {k: dict(the["scenarios"][k]) for k in ("bear", "base", "bull")}
     adj = (anti or {}).get("bear_adjustment") or {}
-    for k in ("revenue_growth", "fcf_margin"):
-        if adj.get(k) is not None and float(adj[k]) < float(sc["bear"][k]):
-            sc["bear"][k] = float(adj[k])
-            sc["bear"]["adjusted_by_antithesis"] = True
-            sc["bear"]["evidence"], sc["bear"]["narrative"] = adj.get("evidence") or sc["bear"].get("evidence"), adj.get("why") or ""
-    implied = V.reverse_dcf(b, pol, *v["reverse_dcf_growth_bounds"])
-    if implied is not None:
-        sc = {"price": {"revenue_growth": implied, "fcf_margin": b.margin, "narrative": "DCF inverso con el margen de partida",
-                        "evidence": ["S:reverse_dcf_growth"]}, **sc}
+    bear = sc["bear"]
+    cur_g, cur_m, cur_hl = scenario_params(bear)
+    cand_g = float(adj["year1_growth"]) if adj.get("year1_growth") is not None else (
+        float(adj["revenue_growth"]) if adj.get("revenue_growth") is not None and cur_hl is None else cur_g
+    )
+    cand_hl = float(adj["half_life_years"]) if adj.get("half_life_years") is not None and cur_hl is not None else cur_hl
+    cand_m = float(adj["fcf_margin"]) if adj.get("fcf_margin") is not None else cur_m
+    changed = (cand_g != cur_g) or (cand_hl != cur_hl) or (cand_m != cur_m)
+    if changed and V.value_per_share(b, cand_g, cand_m, pol, half_life=cand_hl) < V.value_per_share(b, cur_g, cur_m, pol, half_life=cur_hl):
+        if cur_hl is not None:
+            bear["year1_growth"] = cand_g
+            bear["half_life_years"] = cand_hl
+        else:
+            bear["revenue_growth"] = cand_g
+        bear["fcf_margin"] = cand_m
+        bear["adjusted_by_antithesis"] = True
+        bear["evidence"] = adj.get("evidence") or bear.get("evidence")
+        bear["narrative"] = adj.get("why") or bear.get("narrative", "")
+    if run_rate_growth is not None:
+        rev_info = V.reverse_dcf_half_life(
+            b, pol, run_rate_growth,
+            tuple(v["half_life_bounds"]), tuple(v["reverse_dcf_growth_bounds"]), v["default_half_life"],
+        )
+        if rev_info["mode"] != "unsolvable":
+            sc = {"price": {"year1_growth": rev_info["year1_growth"], "half_life_years": rev_info["half_life_years"],
+                            "revenue_growth": rev_info["cagr_5y"], "fcf_margin": b.margin,
+                            "reverse_mode": rev_info["mode"],
+                            "narrative": "DCF inverso desde el ritmo actual con el margen de partida",
+                            "evidence": ["S:reverse_dcf_growth"]}, **sc}
+    else:
+        implied = V.reverse_dcf(b, pol, *v["reverse_dcf_growth_bounds"])
+        if implied is not None:
+            sc = {"price": {"revenue_growth": implied, "fcf_margin": b.margin, "narrative": "DCF inverso con el margen de partida",
+                            "evidence": ["S:reverse_dcf_growth"]}, **sc}
     return sc
 
 
-def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy) -> Dict[str, Any]:
+def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Applies one-shot smell-test adjustments (if `keep` is False) to a copy of `sc`."""
+    if not smell or smell.get("keep", True):
+        return sc
+    out = {k: dict(v) for k, v in sc.items()}
+    adjs = smell.get("adjustments") or {}
+    for k in ("bear", "base", "bull"):
+        a = adjs.get(k) or {}
+        if not isinstance(a, dict):
+            continue
+        changed = False
+        for field in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin"):
+            if a.get(field) is not None and (field in out[k] or field in ("year1_growth", "half_life_years", "fcf_margin")):
+                out[k][field] = float(a[field])
+                changed = True
+        if changed:
+            out[k]["adjusted_by_smell_test"] = True
+            if a.get("why"):
+                out[k]["smell_test_why"] = a["why"]
+            if a.get("evidence"):
+                out[k]["evidence"] = list(dict.fromkeys(list(out[k].get("evidence") or []) + list(a["evidence"])))
+    return out
+
+
+def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
+            ngv_per_share: Optional[float] = None, run_rate_growth: Optional[float] = None) -> Dict[str, Any]:
     """Everything the report shows about the scenarios."""
     v = load()["valuation"]
     probs = v["scenario_probabilities"]
     step = v["range_discount_rate_step"]
     out: Dict[str, Any] = {"scenarios": {}, "policy": {"discount_rate": pol.discount_rate, "terminal_growth": pol.terminal_growth}}
     for name, s in sc.items():
-        g, m = float(s["revenue_growth"]), float(s["fcf_margin"])
-        rows = V.project(b, g, m, pol)
-        rng = V.scenario_range(b, g, m, pol, step)
+        g_in, m, hl = scenario_params(s)
+        rows = V.project(b, g_in, m, pol, half_life=hl)
+        c5 = V.cagr_5y(rows, b.revenue, pol.explicit_years) if hl is not None else g_in
+        c25 = V.cagr_years_2_to_5(rows, pol.explicit_years)
+        g5 = rows[pol.explicit_years - 1]["growth"] if len(rows) >= pol.explicit_years else g_in
+        rng = V.scenario_range(b, g_in, m, pol, step, half_life=hl)
         eps1 = rows[0].get("eps")
-        x = {"revenue_growth": g, "fcf_margin": m, "probability": probs.get(name), "range": rng, "rows": rows,
-             "implied_return": V.implied_return(b, {name: (g, m)}, pol),
-             "pe_today": b.price / eps1 if eps1 and eps1 > 0 else None,
-             "pe_justified": rng["mid"] / eps1 if eps1 and eps1 > 0 else None,
-             "sales_to_capital": V.implied_sales_to_capital(b, g, m, pol)}
+        spec = (g_in, m, hl) if hl is not None else (g_in, m)
+        x = {
+            "revenue_growth": c5, "year1_growth": rows[0]["growth"], "half_life_years": hl,
+            "year5_growth": g5, "year2_5_cagr": c25, "fcf_margin": m,
+            "probability": probs.get(name), "range": rng, "rows": rows,
+            "implied_return": V.implied_return(b, {name: spec}, pol),
+            "pe_today": b.price / eps1 if eps1 and eps1 > 0 else None,
+            "pe_justified": rng["mid"] / eps1 if eps1 and eps1 > 0 else None,
+            "sales_to_capital": V.implied_sales_to_capital(b, g_in, m, pol, half_life=hl),
+            "reverse_mode": s.get("reverse_mode"),
+        }
         out["scenarios"][name] = x
-    three = {k: (sc[k]["revenue_growth"], sc[k]["fcf_margin"]) for k in ("bear", "base", "bull")}
+    three = {}
+    for k in ("bear", "base", "bull"):
+        g_in, m, hl = scenario_params(sc[k])
+        three[k] = (g_in, m, hl) if hl is not None else (g_in, m)
     out["weighted_return"] = V.implied_return(b, three, pol, probs)
-    out["reverse_by_rate"] = V.reverse_dcf_by_rate(b, pol, step, *v["reverse_dcf_growth_bounds"])
-    base_s = out["scenarios"]["base"]
-    out["sensitivity"] = V.sensitivity(b, base_s["revenue_growth"], base_s["fcf_margin"], pol, v["sensitivity_steps"])
+    if run_rate_growth is not None:
+        by_hl = V.reverse_dcf_half_life_by_rate(
+            b, pol, step, run_rate_growth,
+            tuple(v["half_life_bounds"]), tuple(v["reverse_dcf_growth_bounds"]), v["default_half_life"],
+        )
+        out["reverse_dcf"] = {
+            "run_rate_growth": run_rate_growth,
+            "at_policy": by_hl[pol.discount_rate],
+            "by_rate": {str(r): info for r, info in by_hl.items()},
+        }
+        out["reverse_by_rate"] = {r: info["cagr_5y"] for r, info in by_hl.items()}
+    else:
+        out["reverse_by_rate"] = V.reverse_dcf_by_rate(b, pol, step, *v["reverse_dcf_growth_bounds"])
+    base_g, base_m, base_hl = scenario_params(sc["base"])
+    out["sensitivity"] = V.sensitivity(b, base_g, base_m, pol, v["sensitivity_steps"], half_life=base_hl)
     out["coherence"] = coherence(b, out["scenarios"])
-    out["comparison"] = V.comparison({k: out["scenarios"][k]["range"]["mid"] for k in ("bear", "base", "bull")}, b.price, probs)
+    comp = V.comparison({k: out["scenarios"][k]["range"]["mid"] for k in ("bear", "base", "bull")}, b.price, probs)
+    out["comparison"] = comp
+    out["margin_of_safety"] = {
+        "no_growth": V.margin_of_safety(ngv_per_share, b.price),
+        "bear": V.margin_of_safety(out["scenarios"]["bear"]["range"]["mid"], b.price),
+        "base": V.margin_of_safety(out["scenarios"]["base"]["range"]["mid"], b.price),
+        "weighted": V.margin_of_safety(comp["weighted_value"], b.price),
+    }
     return out
 
 
@@ -148,9 +239,14 @@ def store(conn: sqlite3.Connection, aid: int, sc: Dict[str, Dict[str, Any]], res
                                   "probability_basis": "fija por política (config/deep.json)" if name in probs else "DCF inverso",
                                   "value_low": x["range"]["low"], "value_mid": x["range"]["mid"], "value_high": x["range"]["high"],
                                   "implied_return": x["implied_return"]}, ["analysis_id", "name"])
-        for var, years in (("revenue_growth", (1, pol.explicit_years)), ("fcf_margin", (pol.explicit_years, pol.explicit_years))):
+        assums = [("revenue_growth", (1, pol.explicit_years), x["revenue_growth"]),
+                  ("fcf_margin", (pol.explicit_years, pol.explicit_years), x["fcf_margin"])]
+        if x.get("half_life_years") is not None:
+            assums += [("year1_growth", (1, 1), x["year1_growth"]),
+                       ("half_life_years", (1, pol.explicit_years), x["half_life_years"])]
+        for var, years, val in assums:
             upsert(conn, "assumption", {"analysis_id": aid, "scenario": name, "variable": var, "year_from": years[0],
-                                        "year_to": years[1], "value": x[var], "rationale": s.get("narrative", ""),
+                                        "year_to": years[1], "value": val, "rationale": s.get("narrative", ""),
                                         "evidence": s.get("evidence", [])}, ["analysis_id", "scenario", "variable"])
         for r in x["rows"]:
             upsert(conn, "projection", {"analysis_id": aid, "scenario": name, "year": r["year"], "period_end": r["period_end"],

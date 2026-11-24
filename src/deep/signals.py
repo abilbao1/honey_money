@@ -225,7 +225,81 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
     fm = s["fcf_after_sbc_margin_ttm"]
     if fm:
         out.append(Signal("fcf_after_sbc_margin_ttm", fm[0][1], fm[0][0], "(FCF − remuneración en acciones) / ingresos, 12 meses"))
+
+    # Pricing power: current gross margin & 5-year annual stability
+    gm_now = _ttm_ratio(gp, rev, 0)
+    if gm_now is not None:
+        gm_ann = []
+        for fy in sorted(cf.annual.get("revenue", {}))[-5:]:
+            r_f = cf.annual["revenue"].get(fy)
+            gp_f = cf.annual.get("gross_profit", {}).get(fy)
+            if gp_f is None and fy in cf.annual.get("cost_of_revenue", {}) and r_f:
+                g_v = r_f.val - cf.annual["cost_of_revenue"][fy].val
+            else:
+                g_v = gp_f.val if gp_f else None
+            if r_f and r_f.val > 0 and g_v is not None:
+                gm_ann.append(g_v / r_f.val)
+        extra_gm = (f"; mediana {len(gm_ann)} años {statistics.median(gm_ann):.1%}, mínimo {min(gm_ann):.1%}"
+                    if len(gm_ann) >= 3 else "")
+        out.append(Signal("gross_margin_ttm", gm_now, rev[0][0] if rev else None,
+                          f"margen bruto de 12 meses ({gm_now:.1%}){extra_gm}"))
+        if len(gm_ann) >= 3:
+            sd = statistics.stdev(gm_ann)
+            out.append(Signal("gross_margin_stability_5y", sd, rev[0][0] if rev else None,
+                              f"desviación típica anual del margen bruto en {len(gm_ann)} años "
+                              f"(rango {min(gm_ann):.1%}–{max(gm_ann):.1%}, mediana {statistics.median(gm_ann):.1%})"))
+
+    # Round 7 E3: maintenance FCF margin (capex capped at D&A), informative in Q8
+    ocf_t = ttm(quarters(cf, "operating_cash_flow"), 0)
+    capex_t = ttm(quarters(cf, "capex"), 0)
+    da_t = ttm(quarters(cf, "depreciation_and_amortization"), 0)
+    sbc_t = ttm(quarters(cf, "stock_based_compensation"), 0)
+    rev_t = ttm(rev, 0)
+    if ocf_t and capex_t and da_t and rev_t and rev_t[1] > 0:
+        maint_capex = min(capex_t[1], da_t[1])
+        sbc_v = sbc_t[1] if sbc_t else 0.0
+        maint_m = (ocf_t[1] - maint_capex - sbc_v) / rev_t[1]
+        out.append(Signal("maintenance_fcf_margin_ttm", maint_m, rev_t[0],
+                          f"(flujo operativo − capex limitado a la amortización − SBC) / ingresos, 12 meses "
+                          f"(capex {capex_t[1] / 1e6:,.0f} M$, amortización {da_t[1] / 1e6:,.0f} M$)"))
+
+    # Round 7 A2 / B1: deseasonalized current revenue run-rate
+    rr = deseasonalized_run_rate(cf)
+    if rr is not None:
+        rr_rev, rr_g, rr_detail, rr_as_of = rr
+        out.append(Signal("revenue_run_rate", rr_rev, rr_as_of, rr_detail))
+        out.append(Signal("revenue_run_rate_growth", rr_g, rr_as_of,
+                          f"ritmo anualizado actual ({rr_rev / 1e6:,.0f} M$) frente a los ingresos de 12 meses ({rev_t[1] / 1e6:,.0f} M$)"))
     return out
+
+
+def deseasonalized_run_rate(cf: CompanyFacts) -> Optional[Tuple[float, float, str, str]]:
+    """Current annualized revenue run-rate adjusted for seasonality via centered 4-quarter seasonal index.
+    Returns (run_rate_usd, run_rate_growth_vs_ttm, detail, as_of) or None."""
+    rev = quarters(cf, "revenue")
+    rt = ttm(rev, 0)
+    if not (rev and rt and rt[1] > 0 and rev[0][1] > 0):
+        return None
+    end0, q0 = rev[0]
+    # Compute centered 4-quarter seasonal ratios for prior occurrences of the same fiscal quarter (indices 4, 8, 12)
+    ratios: List[float] = []
+    for k in (4, 8, 12):
+        if k + 2 < len(rev) and k - 2 >= 0:
+            # Verify quarterly spacing roughly matches k/4 years before end0
+            if abs((_d(end0) - _d(rev[k][0])).days - 365 * (k // 4)) <= 35:
+                cma = (0.125 * rev[k + 2][1] + 0.25 * rev[k + 1][1] + 0.25 * rev[k][1]
+                       + 0.25 * rev[k - 1][1] + 0.125 * rev[k - 2][1])
+                if cma > 0:
+                    ratios.append(rev[k][1] / cma)
+    s_idx = statistics.median(ratios) if len(ratios) >= 2 else 1.0
+    if abs(s_idx - 1.0) < 0.05:
+        rr = q0 * 4.0
+        detail = f"último trimestre ({q0 / 1e6:,.0f} M$ a {end0}) × 4 (sin estacionalidad significativa)"
+    else:
+        rr = (q0 / s_idx) * 4.0
+        detail = (f"último trimestre ({q0 / 1e6:,.0f} M$ a {end0}) anualizado y desestacionalizado "
+                  f"(índice estacional {s_idx:.2f} de {len(ratios)} años)")
+    return rr, rr / rt[1] - 1.0, detail, end0
 
 
 # ---------------------------------------------------------------------------

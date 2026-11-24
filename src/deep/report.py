@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 from src.deep import fmt as F
 from src.deep import write as W
 from src.deep.argue import fmt
-from src.deep.config import load
+from src.deep.config import load, strategy_config
 from src.deep.signals import risk_level
 from src.screening.config.settings import settings
 
@@ -35,8 +35,9 @@ ICON = {"red": "🔴", "amber": "🟠", "green": "🟢", None: "⚪"}
 SCEN = {"price": "Lo que descuenta el precio", "bear": "Bajista", "base": "Normal", "bull": "Alcista"}
 RESOLUTION = {"bajista": "al escenario bajista", "riesgo": "riesgo que vigilar", "respondida": "respondida"}
 MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
-VAR = {"revenue_growth": "crecimiento años 1-5", "fcf_margin": "margen del año 5", "discount_rate": "tasa de descuento",
-       "terminal_growth": "crecimiento terminal"}
+VAR = {"revenue_growth": "crecimiento años 1-5", "year1_growth": "crecimiento año 1",
+       "half_life_years": "vida media de la frenada", "fcf_margin": "margen del año 5",
+       "discount_rate": "tasa de descuento", "terminal_growth": "crecimiento terminal"}
 DISCLAIMER = ("*No es asesoramiento financiero. La empresa cumple los criterios de la estrategia; los valores son rangos "
               "estimados y las rentabilidades, rentabilidades implícitas estimadas, con supuestos explícitos que pueden no cumplirse. "
               "Toda inversión conlleva riesgo.*")
@@ -70,7 +71,11 @@ def _pts(v: Optional[float], sign: bool = False) -> str:
 
 
 def _load(conn: sqlite3.Connection, aid: int) -> Dict[str, Any]:
-    a = conn.execute("SELECT a.*, c.ticker, c.name, c.industry, c.sic FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.id=?", (aid,)).fetchone()
+    a = conn.execute(
+        "SELECT a.*, c.ticker, c.name, c.industry, c.sic, f.strategy_id FROM analysis a "
+        "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
+        (aid,),
+    ).fetchone()
     args = {r["kind"]: r for r in conn.execute("SELECT * FROM argument WHERE analysis_id=?", (aid,))}
     res = {r["name"]: json.loads(r["content"]) for r in conn.execute("SELECT * FROM result WHERE analysis_id=?", (aid,))}
     rules = conn.execute("SELECT r.*, (SELECT status FROM rule_check k WHERE k.rule_id=r.id ORDER BY checked_at DESC LIMIT 1) status "
@@ -172,8 +177,26 @@ def q2(d, fast_rec):
     q = fast_rec.quality if fast_rec else d["sel"]["quality"]
     pillars = ", ".join(f"{k} {F.num(v, 0)}" for k, v in (fast_rec.pillars.items() if fast_rec else []) if v is not None)
     pen = [p.get("name") or p.get("id") for p in (fast_rec.penalties if fast_rec else [])]
+    scfg = strategy_config(d["a"]["strategy_id"] or "")
+    sig = d["sig"]
+    lines: List[str] = []
+    pp_txt = ""
+    if scfg.get("show_pricing_power"):
+        gm = sig.get("gross_margin_ttm")
+        gms = sig.get("gross_margin_stability_5y")
+        pp = (d["the"] or {}).get("pricing_power") or {}
+        if pp.get("strength"):
+            pp_txt = f"; poder de fijación de precios: {pp['strength']}"
+            lines.append(f"**Poder de fijación de precios ({pp['strength']}):** {pp.get('evidence_of_hikes', '')}{_ev(pp.get('evidence', []))}")
+        for n in ("gross_margin_ttm", "gross_margin_stability_5y", "gross_margin_vs_industry"):
+            if n in sig:
+                lines.append(f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}")
+        for x in (x for x in d["data"] if x["kind"] == "price_volume"):
+            lines.append(f"- Precio y volumen ([{x['form']} {x['filed_at']}]({x['url']})): {_fields(x)} — «{x['quote']}»")
+        if gm and not pp_txt:
+            pp_txt = f"; margen bruto {fmt('gross_margin_ttm', gm['value'])}" + (f" (desviación 5a {fmt('gross_margin_stability_5y', gms['value'])})" if gms else "")
     return ("amber" if pen else "green", f"Calidad FAST {F.num(q, 0)}" + (f" (pilares: {pillars})" if pillars else "")
-            + (f"; penalizaciones: {', '.join(map(str, pen))}" if pen else "; sin penalizaciones") + ".", [])
+            + (f"; penalizaciones: {', '.join(map(str, pen))}" if pen else "; sin penalizaciones") + pp_txt + ".", lines)
 
 
 def q3(d):
@@ -181,10 +204,19 @@ def q3(d):
     ev, cap = sig.get("enterprise_value"), sig.get("market_cap")
     nb = d["res"].get("numbers", {}).get("base", {})
     y = nb.get("margin") * nb.get("revenue") / ev["value"] if ev and ev["value"] and nb.get("margin") is not None else None
+    scfg = strategy_config(d["a"]["strategy_id"] or "")
+    ngv_txt, lines = "", []
+    ngv = sig.get("no_growth_value_per_share")
+    if scfg.get("show_no_growth_value") and ngv and ngv["value"] is not None and d["a"]["price"]:
+        ngv_txt = f"; al precio de hoy ({F.price(d['a']['price'])}) pagas por un negocio que, sin crecer, vale {F.price(ngv['value'])}"
+        for n in ("no_growth_value_per_share", "no_growth_value_to_price", "margin_of_safety_no_growth"):
+            if n in sig:
+                lines.append(f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}")
     short = (f"Valoración FAST {F.num(sel['valuation'], 0)}; valor de empresa {fmt('enterprise_value', ev['value']) if ev else '?'} "
              f"(capitalización {fmt('market_cap', cap['value']) if cap else '?'} + deuda neta {fmt('net_debt', sig['net_debt']['value']) if 'net_debt' in sig else '?'})"
-             + (f"; rentabilidad de caja (FCF − remuneración en acciones) / valor de empresa {F.pct(y)}" if y is not None else "") + ".")
-    return "green", short, []
+             + (f"; rentabilidad de caja (FCF − remuneración en acciones) / valor de empresa {F.pct(y)}" if y is not None else "")
+             + ngv_txt + ".")
+    return "green", short, lines
 
 
 def q4(d):
@@ -273,20 +305,36 @@ def q5(d):
 
 def q6(d):
     sig = d["sig"]
+    scfg = strategy_config(d["a"]["strategy_id"] or "")
     tests = _tests_of(d, 6)
     color = _worst([s["color"] for _, s in tests])
     lead, ins, gm, gc = (sig.get(n) for n in ("leadership_auditor_events", "insider_net_open_market", "guidance_miss_share", "guidance_checked"))
     bv = sig.get("buyback_price_to_value")
+    div_y, div_c, div_cuts = sig.get("dividend_yield_ttm"), sig.get("dividend_coverage_ttm"), sig.get("dividend_cuts_5y")
+    sh_y, own = sig.get("shareholder_yield_ttm"), sig.get("insider_ownership_share")
+    bv_lbl = "el valor prudente" if scfg.get("buyback_benchmark") == "prudent" else "el valor del escenario normal"
+    div_txt = None
+    if scfg.get("show_dividends") and div_y is not None:
+        if div_y["value"] and div_y["value"] > 0:
+            cov_t = f", cobertura {F.num(div_c['value'], 1)}×" if div_c and div_c["value"] is not None else ""
+            cut_t = f", {int(div_cuts['value'])} recortes en 5 años" if div_cuts and div_cuts["value"] is not None else ""
+            div_txt = f"dividendo {F.pct(div_y['value'])}{cov_t}{cut_t}"
+        else:
+            div_txt = "no paga dividendo"
     short = "; ".join(x for x in [
         f"relevos: {lead['detail']}" if lead else None,
+        div_txt,
+        f"rentabilidad total accionista {F.pct(sh_y['value'])}" if (scfg.get("show_dividends") and sh_y and sh_y["value"] is not None) else None,
         f"directivos en mercado abierto {fmt('insider_net_open_market', ins['value'])}" if ins else None,
-        f"recompra a {F.num(bv['value'], 2)} veces el valor del escenario normal" if bv else None,
+        f"participación declarada directivos {F.pct(own['value'])}" if (scfg.get("show_insider_ownership") and own and own["value"] is not None) else None,
+        f"recompra a {F.num(bv['value'], 2)} veces {bv_lbl}" if bv else None,
         f"guía: {gm['detail'].split(':')[0]}" if gm else ("guía: " + gc["detail"] if gc else None),
     ] if x) + "."
-    lines = [f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}" for n in
-             ("leadership_auditor_events", "insider_net_open_market", "activist_13d", "goodwill_impairment_share", "acquisitions_to_fcf",
-              "share_count_change", "buyback_net_reduction", "buyback_price_to_price", "buyback_price_to_value", "capital_allocation_flags")
-             if n in sig]
+    sig_names = ("leadership_auditor_events", "insider_net_open_market", "insider_ownership_share", "activist_13d",
+                 "dividend_yield_ttm", "dividend_coverage_ttm", "dividend_cuts_5y", "shareholder_yield_ttm",
+                 "goodwill_impairment_share", "acquisitions_to_fcf", "share_count_change",
+                 "buyback_net_reduction", "buyback_price_to_price", "buyback_price_to_value", "capital_allocation_flags")
+    lines = [f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}" for n in sig_names if n in sig]
     checks = d["res"].get("guidance") or []
     if checks:
         lines += ["", "| Periodo | Métrica | Guía (última antes del cierre) | Real | Resultado |", "|---|---|---|---|---|"]
@@ -301,6 +349,7 @@ def q6(d):
 
 def q7(d):
     sig, num = d["sig"], d["res"].get("numbers") or {}
+    scfg = strategy_config(d["a"]["strategy_id"] or "")
     bb = num.get("bear_balance") or {}
     bear = d["scen"].get("bear")
     price = d["a"]["price"]
@@ -309,14 +358,23 @@ def q7(d):
             if c and c["value"] is not None and c["value"] >= 0.10]
     lits = [x for x in d["data"] if x["kind"] == "litigation"]
     fall = bear["value_mid"] / price - 1 if bear and price else None
+    mos = num.get("margin_of_safety") or {}
     color = ("red" if bb and not bb.get("holds") else "amber" if (fall is not None and fall < 0) or cust else "green")
     hold = ("aguanta sin pedir prestado ni ampliar capital" if bb.get("holds") else
             f"le faltaría caja en {_month((bb.get('lowest') or {}).get('period_end'))}") if bb else "sin dato de balance"
     short = (f"Bajista {F.pct(fall, 0, True)} frente al precio; balance en el bajista: {hold}" if fall is not None else hold)
+    if scfg.get("show_no_growth_value"):
+        if mos.get("no_growth") is not None:
+            short += f"; margen de seguridad vs valor sin crecimiento {F.pct(mos['no_growth'], 0, True)}"
+        if mos.get("bear") is not None:
+            short += f", vs bajista {F.pct(mos['bear'], 0, True)}"
     short += (f"; {len(lits)} litigio(s) o contingencia(s) material(es)" if lits else "; sin litigios materiales en lo leído")
     short += (f"; BPA ajustado {F.num(adj['value'], 2)} veces el oficial" if adj else "")
     short += "".join(f"; {c['detail'].replace('One Customer', 'un cliente')}" for c in cust) + "."
     lines = []
+    if scfg.get("show_no_growth_value") and any(mos.get(k) is not None for k in ("no_growth", "bear")):
+        lines.append(f"**Margen de seguridad:** frente al valor sin crecimiento {_pct(mos.get('no_growth'), True)}; "
+                     f"frente al escenario bajista {_pct(mos.get('bear'), True)}.")
     if bb:
         after5 = bb.get("after_year_five")
         extra_due = f"; después del año 5: {F.usd(after5)}" if after5 else ""
@@ -326,7 +384,8 @@ def q7(d):
                   for r in bb["path"]]
     for x in lits:
         lines.append(f"- **Litigio o contingencia** ([{x['form']} {x['section']} {x['filed_at']}]({x['url']})): {_fields(x)} — «{x['quote']}»")
-    for n in ("adjusted_to_gaap_eps", "customer_max_revenue_share", "customer_max_receivables_share", "working_capital_vs_sales", "dso_days", "dio_days"):
+    for n in ("no_growth_value_per_share", "margin_of_safety_no_growth", "adjusted_to_gaap_eps",
+              "customer_max_revenue_share", "customer_max_receivables_share", "working_capital_vs_sales", "dso_days", "dio_days"):
         if n in sig:
             lines.append(f"- {n}: {fmt(n, sig[n]['value'])} — {sig[n]['detail']}")
     return color, short, lines
@@ -354,7 +413,9 @@ def _scenario_table(d) -> List[str]:
         rev5 = F.usd(r[4]["revenue"]) if len(r) >= 5 else "?"
         eps1 = F.price(r[0]["eps"], 2) if r and r[0]["eps"] is not None else "sin dato"
         pe = (f"{F.num(x['pe_today'], 1)} / {F.num(x['pe_justified'], 1)}" if x.get("pe_today") else "—")
-        L.append(f"| {SCEN[k]} | {F.pct(x['probability'], 0)} | {F.pct(x['revenue_growth'])} | {rev5} | {F.pct(x['fcf_margin'])} | "
+        g_cell = (f"{F.pct(x['revenue_growth'])} (A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)"
+                  if x.get("half_life_years") is not None else F.pct(x["revenue_growth"]))
+        L.append(f"| {SCEN[k]} | {F.pct(x['probability'], 0)} | {g_cell} | {rev5} | {F.pct(x['fcf_margin'])} | "
                  f"{F.num(s['value_low'], 0)} – **{F.num(s['value_mid'], 0)}** – {F.num(s['value_high'], 0)} $ | "
                  f"{F.pct(s['value_mid'] / price - 1, 0, True)} | {eps1} | {pe} | {_pct(x.get('implied_return'))} |")
     return L
@@ -420,6 +481,18 @@ def q8(d):
         lines += ["", "**Cuadro de coherencia entre estimaciones**", "",
                   "| Comprobación | Estado | Detalle |", "|---|---|---|"]
         lines += [f"| {r['check']} | {r['status']} | {r['detail']} |" for r in coh_tbl]
+    mfcf = d["sig"].get("maintenance_fcf_margin_ttm")
+    if mfcf and mfcf["value"] is not None:
+        lines += ["", f"**Margen de caja de mantenimiento (informativo, capex ≤ amortización):** {F.pct(mfcf['value'])} — {mfcf['detail']}"]
+    st = num.get("smell_test")
+    if st:
+        st_lbl = "supuestos confirmados sin cambios" if st.get("keep", True) else "supuestos corregidos tras revisar los números calculados"
+        lines += ["", f"**Prueba de olfato ({st_lbl}):** {st.get('assessment', '')}{_ev(st.get('evidence', []))}"]
+        if not st.get("keep", True):
+            for k in ("bear", "base", "bull"):
+                adj = (st.get("adjustments") or {}).get(k) or {}
+                if any(adj.get(f) is not None for f in ("year1_growth", "half_life_years", "fcf_margin")):
+                    lines.append(f"- Ajuste {SCEN[k].lower()}: {adj.get('why', '')}{_ev(adj.get('evidence', []))}")
     if dates:
         lines += ["", "**Fechas que pueden mover el precio** (de lo leído)", ""]
         lines += [f"- {x['date']}: {x['event']} — «{x['quote']}»" for x in dates]
@@ -470,6 +543,10 @@ def q9(d):
             lines += ["", f"**{title}**"]
             lines += [f"- `{r['metric']} {r['operator']} {r['threshold']:g}` durante {r['periods']} trimestres — {r['description']} "
                       f"(hoy: {r['status'] or 'sin comprobar'})" for r in rs]
+    disc = (d["res"].get("numbers") or {}).get("discarded_milestones") or []
+    if disc:
+        lines += ["", "**Hitos descartados por cumplirse ya con el ritmo actual**"]
+        lines += [f"- {x}" for x in disc]
     return color, short, lines
 
 
@@ -477,9 +554,16 @@ def q10(d):
     num = d["res"].get("numbers") or {}
     w = num.get("weighted_return")
     comp = num.get("comparison") or {}
+    mos = num.get("margin_of_safety") or {}
+    scfg = strategy_config(d["a"]["strategy_id"] or "")
     color = _return_color(w)
     pos, n = d["rank"]
+    mos_txt = ""
+    if "margin_of_safety" in (scfg.get("primary_metrics") or []):
+        mos_txt = (f"; margen de seguridad {_pct(mos.get('weighted'), True)} frente al valor ponderado "
+                   f"({_pct(mos.get('no_growth'), True)} frente al valor sin crecimiento)")
     short = (f"Rentabilidad anual implícita ponderada {_pct(w)} frente a una tasa exigida del {_pct((num.get('policy') or {}).get('discount_rate'))}"
+             + mos_txt
              + (f"; puesto {pos}.º de {n} entre las analizadas en el mismo corte" if pos else "")
              + f"; asimetría {F.pct(comp.get('asymmetry', 0), 0, True)}; valor ponderado {F.price(comp.get('weighted_value', 0), 0)} "
              f"({F.pct(comp.get('weighted_change', 0), 0, True)}).") if num else "Sin escenarios."
@@ -614,7 +698,7 @@ def detail(conn, d, fast, text: Dict[str, str]) -> str:
                 L.append(f"- **{SCEN[k]}:** {s.get('narrative', '')}{_ev(s.get('evidence', []))}")
             b, bear = the.get("bear_vs_price") or {}, ((d["res"].get("numbers") or {}).get("scenarios") or {}).get("bear") or {}
             own = (the.get("scenarios") or {}).get("bear") or {}
-            same = bear and all(abs(float(own.get(k, 1e9)) - bear[k]) < 1e-9 for k in ("revenue_growth", "fcf_margin"))
+            same = bear and abs(float(own.get("fcf_margin", 1e9)) - bear["fcf_margin"]) < 1e-9
             if b.get("text") and same and d["scen"]["bear"]["value_mid"] > price:
                 L.append(f"\n**Por qué el bajista vale más que el precio:** {b['text']}{_ev(b.get('evidence', []))}")
             pp = the.get("probabilities_proposed") or {}
@@ -629,8 +713,10 @@ def detail(conn, d, fast, text: Dict[str, str]) -> str:
                 L.append(f"- {'**[material]** ' if o.get('material') else ''}{o.get('objection')} → **{o.get('resolution')}**: "
                          f"{o.get('response')}{_ev(o.get('evidence', []))}")
             adj = anti.get("bear_adjustment") or {}
-            if adj.get("revenue_growth") is not None or adj.get("fcf_margin") is not None:
-                L.append(f"\n**Ajuste del escenario bajista:** crecimiento {F.pct(adj.get('revenue_growth')) if adj.get('revenue_growth') is not None else '—'}, "
+            if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin")):
+                g_adj = adj.get("year1_growth") if adj.get("year1_growth") is not None else adj.get("revenue_growth")
+                hl_adj = f", vida media {F.num(adj['half_life_years'], 1)} años" if adj.get("half_life_years") is not None else ""
+                L.append(f"\n**Ajuste del escenario bajista:** crecimiento {F.pct(g_adj) if g_adj is not None else '—'}{hl_adj}, "
                          f"margen {F.pct(adj.get('fcf_margin')) if adj.get('fcf_margin') is not None else '—'}. "
                          f"{adj.get('why', '')}{_ev(adj.get('evidence', []))}")
         if i == 4 and d["news"]:

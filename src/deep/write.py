@@ -27,7 +27,7 @@ from src.db import upsert
 from src.deep import base_rates as BR
 from src.deep import fmt as F
 from src.deep.argue import ask_valid
-from src.deep.config import load, prompt
+from src.deep.config import load, prompt, strategy_config
 
 MARKER = re.compile(r"\{((?:S:|R:)[^{}]+|[FD]\d+(?:\.[a-z_]+)?)\}")
 MONTHS_ES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
@@ -96,6 +96,21 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
     put("R:reported_margin", F.pct(nb.get("reported_margin")))
     put("R:net_margin_gap", F.pts(nb.get("net_margin_gap"), 1, True))
     put("R:share_change_used", F.pct(nb.get("share_change"), 1, True))
+    put("R:run_rate_rev", F.usd(nb.get("run_rate_revenue")))
+    if "revenue_run_rate_growth" in d["sig"] and d["sig"]["revenue_run_rate_growth"]["value"] is not None:
+        put("R:run_rate_growth", F.pct(d["sig"]["revenue_run_rate_growth"]["value"], 1, True))
+    if "maintenance_fcf_margin_ttm" in d["sig"] and d["sig"]["maintenance_fcf_margin_ttm"]["value"] is not None:
+        put("R:maintenance_fcf_margin", F.pct(d["sig"]["maintenance_fcf_margin_ttm"]["value"]))
+    if "no_growth_value_per_share" in d["sig"] and d["sig"]["no_growth_value_per_share"]["value"] is not None:
+        put("R:no_growth_value", F.price(d["sig"]["no_growth_value_per_share"]["value"]))
+    if "no_growth_value_to_price" in d["sig"] and d["sig"]["no_growth_value_to_price"]["value"] is not None:
+        put("R:no_growth_to_price", F.num(d["sig"]["no_growth_value_to_price"]["value"], 2))
+    rev_dcf = num.get("reverse_dcf") or {}
+    at_pol = rev_dcf.get("at_policy") or {}
+    if at_pol.get("half_life_years") is not None:
+        put("R:reverse_half_life", f"{F.num(at_pol['half_life_years'], 1)} años")
+    if at_pol.get("year1_growth") is not None:
+        put("R:reverse_year1_growth", F.pct(at_pol["year1_growth"]))
     ev = d["sig"].get("enterprise_value")
     if ev and ev["value"] and nb.get("margin") is not None:
         put("R:cash_yield", F.pct(nb["margin"] * nb["revenue"] / ev["value"]))
@@ -106,6 +121,12 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
         if not (x and s):
             continue
         put(f"R:{k}.growth", F.pct(x["revenue_growth"]))
+        if x.get("year1_growth") is not None:
+            put(f"R:{k}.year1_growth", F.pct(x["year1_growth"]))
+        if x.get("half_life_years") is not None:
+            put(f"R:{k}.half_life", f"{F.num(x['half_life_years'], 1)} años")
+        if x.get("year5_growth") is not None:
+            put(f"R:{k}.year5_growth", F.pct(x["year5_growth"]))
         put(f"R:{k}.margin", F.pct(x["fcf_margin"]))
         put(f"R:{k}.value", F.price(s["value_mid"]))
         put(f"R:{k}.value_low", F.price(s["value_low"]))
@@ -117,6 +138,7 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
         put(f"R:{k}.pe_justified", F.num(x.get("pe_justified"), 1) if x.get("pe_justified") else None)
         if rows:
             put(f"R:{k}.eps1", F.price(rows[0]["eps"]))
+            put(f"R:{k}.revenue1", F.usd(rows[0]["revenue"]))
         if len(rows) >= 5:
             put(f"R:{k}.revenue5", F.usd(rows[4]["revenue"]))
     put("R:weighted_return", F.pct(num.get("weighted_return")))
@@ -124,6 +146,11 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
     put("R:weighted_value", F.price(comp.get("weighted_value")))
     put("R:weighted_vs_price", F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else None)
     put("R:asymmetry", F.pct(comp.get("asymmetry"), 0, True) if "asymmetry" in comp else None)
+    mos = num.get("margin_of_safety") or {}
+    put("R:mos_no_growth", F.pct(mos.get("no_growth"), 0, True) if mos.get("no_growth") is not None else None)
+    put("R:mos_bear", F.pct(mos.get("bear"), 0, True) if mos.get("bear") is not None else None)
+    put("R:mos_base", F.pct(mos.get("base"), 0, True) if mos.get("base") is not None else None)
+    put("R:mos_weighted", F.pct(mos.get("weighted"), 0, True) if mos.get("weighted") is not None else None)
     pos, n = rank(conn, a)
     if pos:
         put("R:rank", f"{pos}.º de {n}")
@@ -291,14 +318,18 @@ def _signal_lines(d, q: int, vals: Dict[str, str]) -> List[str]:
 
 
 R_BY_QUESTION = {
-    1: ["R:seg"], 2: ["R:fast_quality", "R:pillar.", "R:industry."], 3: ["R:fast_valuation", "R:cash_yield", "R:price"],
-    4: ["R:reverse_at_", "R:start_margin", "R:price"],
+    1: ["R:seg"],
+    2: ["R:fast_quality", "R:pillar.", "R:industry."],
+    3: ["R:fast_valuation", "R:cash_yield", "R:price", "R:no_growth_", "R:mos_no_growth"],
+    4: ["R:reverse_at_", "R:reverse_half_life", "R:reverse_year1_growth", "R:start_margin", "R:price", "R:run_rate_"],
     5: ["R:reds", "R:tests", "R:reacceleration", "R:base_rate.", "R:industry."],
-    6: ["R:guidance_", "R:bear.value", "R:base.value", "R:price"],
-    7: ["R:bear.", "R:bear_", "R:price"],
+    6: ["R:guidance_", "R:bear.value", "R:base.value", "R:no_growth_value", "R:price"],
+    7: ["R:bear.", "R:bear_", "R:price", "R:no_growth_value", "R:mos_no_growth", "R:mos_bear"],
     8: ["R:bear.", "R:base.", "R:bull.", "R:sens.", "R:sales_to_capital", "R:reinvestment_rate", "R:min_reinvestment_rate",
-        "R:eps_guidance", "R:discount_rate", "R:start_margin", "R:reported_margin", "R:one_offs", "R:net_margin_gap", "R:share_change_used"],
-    9: ["R:rules", "R:milestones"], 10: ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate"],
+        "R:eps_guidance", "R:discount_rate", "R:start_margin", "R:reported_margin", "R:one_offs", "R:net_margin_gap",
+        "R:share_change_used", "R:run_rate_", "R:maintenance_fcf_margin"],
+    9: ["R:rules", "R:milestones"],
+    10: ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate", "R:mos_weighted", "R:mos_base", "R:mos_no_growth"],
 }
 
 
@@ -336,12 +367,28 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
                 else:
                     L.append(f"- criterio ({'invalidación' if r['kind'] == 'invalidation' else 'señal del escenario ' + SCEN[r['kind']]}): "
                              f"{r['description']} — hoy: {r['status'] or 'sin comprobar'}")
-        kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 6: ("buyback",), 7: ("litigation", "adjusted_eps"),
-                 8: ("date", "one_off")}.get(i, ())
+        kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 2: ("price_volume",), 6: ("buyback",),
+                 7: ("litigation", "adjusted_eps"), 8: ("date", "one_off")}.get(i, ())
         for x in (x for x in d["data"] if x["kind"] in kinds):
             marks = ", ".join(f"{{{k}}} = {v}" for k, v in vals.items() if k.startswith(f"D{x['id']}."))
             L.append(f"- dato leído {{D{x['id']}}} ({x['kind']}, {x['form']} {x['filed_at']}): «{x['quote']}»" + (f" → {marks}" if marks else ""))
     return "\n".join(L)
+
+
+def _strategy_notes(strategy_id: Optional[str]) -> str:
+    scfg = strategy_config(strategy_id or "")
+    lines = []
+    if scfg.get("show_pricing_power"):
+        lines.append("- Pregunta 2 (value investing): responde explícitamente al poder de fijación de precios (nivel y estabilidad del margen bruto, precio frente a volumen y lo que dicen los documentos sobre subidas de precio o descuentos).")
+    if scfg.get("show_no_growth_value"):
+        lines.append("- Pregunta 3 (value investing): incluye el valor sin crecimiento frente al precio («al precio de hoy de {R:price} pagas por un negocio que, sin crecer, vale {R:no_growth_value}»).")
+    if scfg.get("show_dividends") or scfg.get("show_insider_ownership"):
+        lines.append("- Pregunta 6 (value investing): incluye dividendos (rentabilidad, cobertura por caja e historial de recortes o indicar que no paga), rentabilidad total para el accionista, recompras frente al valor prudente (valor sin crecimiento o bajista, no el normal) y participación declarada de los directivos.")
+    if scfg.get("show_no_growth_value"):
+        lines.append("- Pregunta 7 (value investing): incluye el margen de seguridad frente al valor sin crecimiento ({R:mos_no_growth}) y frente al escenario bajista ({R:mos_bear}).")
+    if "margin_of_safety" in (scfg.get("primary_metrics") or []):
+        lines.append("- Pregunta 10 (value investing): muestra las dos métricas candidatas a principal — el margen de seguridad ({R:mos_weighted} frente al valor ponderado y {R:mos_no_growth} frente al valor sin crecimiento) y la rentabilidad anual implícita ponderada ({R:weighted_return}) — junto al puesto entre las analizadas.")
+    return ("\nRequisitos propios de la estrategia:\n" + "\n".join(lines)) if lines else ""
 
 
 def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[str, Any], facts: str) -> str:
@@ -358,9 +405,11 @@ def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[st
         slowdown_status = "no hay señal de frenazo (está en verde o sin dato): no menciones ningún diagnóstico del frenazo;"
         q5_rule = ("no hay frenazo: NO menciones «diagnóstico del frenazo»; céntrate en si el negocio seguirá siendo bueno "
                    "(márgenes, industria, ventaja competitiva, disrupción, tasas base y lista de la trampa).")
+    strategy_id = d["a"]["strategy_id"] if "strategy_id" in d["a"].keys() else None
     return prompt("write.md").format(
         company=d["a"]["name"], ticker=d["a"]["ticker"], cutoff=d["a"]["cutoff"],
         slowdown_status=slowdown_status, q5_slowdown_rule=q5_rule,
+        strategy_notes=_strategy_notes(strategy_id),
         risk=d["risk_level"], reds=d["reds"], package=package(d, vals, answers), facts=facts,
         thesis=json.dumps(the, ensure_ascii=False, indent=1), antithesis=json.dumps(anti, ensure_ascii=False, indent=1),
         intro_sentences="–".join(map(str, cfg["sentences"]["intro"])),

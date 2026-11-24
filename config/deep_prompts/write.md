@@ -34,8 +34,8 @@ Condiciones:
 - Preguntas 2 a 10: de {q_sentences} frases cada una. Explican qué significa cada dato importante y por qué importa, comparándolo con su referencia.
 - Pregunta 4: qué descuenta el precio, qué cree el mercado y qué evidencia lo contradice o lo confirma.
 - Pregunta 5: {q5_slowdown_rule}
-- Pregunta 8: rentabilidad anual implícita de los escenarios y de qué depende el valor (solo el crecimiento y el margen; la tasa de descuento y el crecimiento terminal son iguales para todas las empresas).
+- Pregunta 8: rentabilidad anual implícita de los escenarios (indicando año 1 y ritmo de frenada cuando exista) y de qué depende el valor (solo el crecimiento y el margen; la tasa de descuento y el crecimiento terminal son iguales para todas las empresas). Si hay margen de caja de mantenimiento ({R:maintenance_fcf_margin}), menciónalo como dato informativo si aporta.
 - Pregunta 9: menciona las reglas de invalidación, los hitos de confirmación (los del escenario normal y los del motor de la tesis) y las señales por escenario.
-- Pregunta 10: la rentabilidad anual implícita ponderada frente a la tasa exigida y el puesto entre las empresas analizadas en la misma fecha de corte.
+- Pregunta 10: la rentabilidad anual implícita ponderada frente a la tasa exigida y el puesto entre las empresas analizadas en la misma fecha de corte.{strategy_notes}
 - "tone" de cada pregunta (2 a 10) según el color de Python: {tones}.
 - Sin cifras escritas a mano: todas como marcadores de la lista de datos.

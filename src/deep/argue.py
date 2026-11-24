@@ -1,4 +1,4 @@
-"""Thesis and antithesis (two separate LLM passes), each checked by the validator.
+"""Thesis, antithesis and smell test (separate LLM passes), each checked by the validator.
 
 Both receive the same evidence: the numbers Python computed (starting point, reverse DCF and signals)
 and the verified facts read from documents filed on or before the cutoff. When an answer fails the
@@ -98,6 +98,14 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
     max_dl = (date.fromisoformat(ctx["cutoff"][:10]) + timedelta(days=int(ms["max_horizon_months"] * 30.5))).isoformat()
     seg_ms = sorted(ctx.get("segment_metrics") or ())
     m_metrics = list(inv["metrics"]) + ["revenue_ttm_yoy"] + seg_ms
+    req_pp = bool(ctx.get("require_pricing_power"))
+    pp_json = (' "pricing_power": {"strength": "alto|medio|bajo", "evidence_of_hikes": "nivel y estabilidad del margen bruto, '
+               'precio frente a volumen y qué dicen los documentos sobre subidas de precio o descuentos", '
+               '"evidence": ["S:gross_margin_ttm", "S:gross_margin_stability_5y", "F..."]},\n') if req_pp else ""
+    pp_cond = ("- \"pricing_power\" (obligatorio en esta estrategia): evalúa el poder de fijación de precios combinando "
+               "margen bruto (nivel y estabilidad en 5 años), precio frente a volumen y lo que dicen los documentos sobre subidas de precio.\n"
+               if req_pp else "")
+    hl_lo, hl_hi = cfg["valuation"]["half_life_bounds"]
     user = prompt("thesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], slowdown_note=slowdown_note,
         base=ctx["base_text"], reverse=ctx["reverse_text"],
@@ -106,7 +114,8 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
         first_year=br["first_year"], justify_pct=f"{br['justify_percentile']:.0%}", reject_pct=f"{br['reject_percentile']:.0%}",
         guidance_dev_pct=F.pct(coh["guidance_max_deviation"], 0),
         moat_types=" | ".join(th["moat_types"]), moat_strengths="|".join(th["moat_strengths"]),
-        verdicts=verdicts_str,
+        verdicts=verdicts_str, pricing_power_json=pp_json, pricing_power_cond=pp_cond,
+        hl_min=F.num(hl_lo, 1), hl_max=F.num(hl_hi, 0),
         milestones_min=ms["thesis_count"][0], milestones_max=ms["thesis_count"][1],
         milestones_max_months=ms["max_horizon_months"], max_deadline=max_dl,
         milestone_metrics=", ".join(m_metrics), scenario_metrics=", ".join(ms["scenario_metrics"]),
@@ -118,7 +127,8 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
             a, ev["pack"], flagged, available, ctx["above_price"], ctx["base_rate_check"],
             has_slowdown=has_slowdown, cutoff=ctx["cutoff"], segment_metrics=set(seg_ms),
             start_margin=ctx.get("start_margin"), margins_now=ctx.get("margins_now"),
-            coherence_checks=ctx.get("coherence_checks"),
+            coherence_checks=ctx.get("coherence_checks"), pol=ctx.get("policy"),
+            require_pricing_power=req_pp,
         ),
     )
     if answer is None:
@@ -136,8 +146,55 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]),
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
     key, answer, errors = ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
-                                    lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available))
+                                    lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available, pol=ctx.get("policy")))
     if answer is None:
         return None, []
     _store(conn, ctx["analysis_id"], "antithesis", key, answer, errors)
+    return answer, errors
+
+
+def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
+               res: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    """One-shot smell test after Python computes the year-by-year scenarios: the model inspects
+    revenues vs run-rate, values vs price, P/E, implied returns and base-rate percentiles, and
+    either confirms (`keep: true`) or corrects its assumptions ONCE with citations."""
+    lines = []
+    for k, lbl in (("bear", "Bajista"), ("base", "Normal"), ("bull", "Alcista")):
+        x = res["scenarios"][k]
+        r = x["rows"]
+        y1_r, y5_r = F.usd(r[0]["revenue"]), F.usd(r[4]["revenue"])
+        pe = f"{F.num(x['pe_today'], 1)} / {F.num(x['pe_justified'], 1)}" if x.get("pe_today") else "sin dato"
+        hl_txt = f", vida media {F.num(x['half_life_years'], 1)} años" if x.get("half_life_years") is not None else ""
+        lines.append(
+            f"- **{lbl}**: año 1 {F.pct(x['year1_growth'])}{hl_txt} → año 5 {F.pct(x['year5_growth'])} "
+            f"(CAGR 5a {F.pct(x['revenue_growth'])}, CAGR años 2–5 {F.pct(x.get('year2_5_cagr'))}); "
+            f"ingresos año 1 {y1_r} → año 5 {y5_r}; margen año 5 {F.pct(x['fcf_margin'])}; "
+            f"valor {F.price(x['range']['mid'])} (rango {F.price(x['range']['low'], 0)}–{F.price(x['range']['high'], 0)}); "
+            f"PER hoy/valor {pe}; rentabilidad implícita {F.pct(x.get('implied_return'))}."
+        )
+        yr_line = "  Año a año: " + " · ".join(
+            f"A{row['year']} {F.usd(row['revenue'])} ({F.pct(row['growth'])}, mgn {F.pct(row['margin'])})"
+            for row in r[:5]
+        )
+        lines.append(yr_line)
+    mos = res.get("margin_of_safety") or {}
+    summary_line = (
+        f"Rentabilidad implícita ponderada: {F.pct(res.get('weighted_return'))}; "
+        f"valor ponderado: {F.price((res.get('comparison') or {}).get('weighted_value'))}; "
+        f"margen de seguridad vs valor sin crecimiento: {F.pct(mos.get('no_growth')) or 'sin dato'}; "
+        f"vs bajista: {F.pct(mos.get('bear')) or 'sin dato'}."
+    )
+    user = prompt("smell_test.md").format(
+        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"],
+        base=ctx["base_text"], coherence_context=ctx.get("coherence_context") or "(sin datos adicionales)",
+        computed_table="\n".join(lines), computed_summary=summary_line,
+        signals=ctx["evidence"]["signals"], facts=ctx["evidence"]["facts"], data=ctx["evidence"]["data"],
+    )
+    key, answer, errors = ask_valid(
+        conn, f"smell_test:{ctx['ticker']}", user,
+        lambda a: validate.check_smell_test(a, sc, ctx["evidence"]["pack"], pol=ctx.get("policy")),
+    )
+    if answer is None:
+        return None, []
+    _store(conn, ctx["analysis_id"], "smell_test", key, answer, errors)
     return answer, errors
