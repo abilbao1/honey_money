@@ -33,6 +33,7 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - los porcentajes que escribas deben ser los de la evidencia citada;
   - no calcules valores ni precios objetivo: solo supuestos (crecimiento y margen como fracciones);
   - no presupongas un frenazo si la señal de frenazo no está en ámbar ni en rojo;
+  - **el escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas el crecimiento ni el margen del bajista (ni el `bear_adjustment` de la antítesis) para que su valor coincida con lo que descuenta el precio (el DCF inverso). Si el bajista vale más o menos que el precio, que sea consecuencia de la evidencia, no un objetivo;
   - en la antítesis, defiende de verdad la hipótesis de trampa de valor, sin hacer de abogado blando.
 - **Diagnóstico del frenazo** (`verdict.answer` de la tesis y `nature` de cada señal): `temporal`, `incierto` o `estructural` cuando haya frenazo (señal en ámbar o rojo); si no hay frenazo, `verdict.answer` es `null`.
 - **Redacción de la ficha (`write:`):**
@@ -41,6 +42,8 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - juzga cada dato solo con su referencia y nunca contradigas el color de Python (el `tone` debe ser uno de los admitidos para ese color);
   - explica qué significa cada dato y por qué importa; no pegues listas ni escribas cifras que no aporten (por ejemplo, si no ha comprado empresas basta con decirlo sin escribir un cero);
   - incluye el diagnóstico del frenazo dentro de la pregunta 5 **solo** cuando la petición indique que hay señal de frenazo en ámbar o rojo; nunca en la cabecera;
+  - `headline` es **la tesis** en una frase: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar. No hay resumen aparte;
+  - `intro` es **la pregunta 1** (¿qué negocio es y qué lo mueve?): una presentación de la empresa (qué vende, a quién, por qué canales, dónde, cuánto pesa cada parte, de dónde viene su crecimiento y de qué depende). No repitas la tesis, el precio ni el riesgo principal: ya van en `headline` y en las preguntas 3, 4 y 7;
   - respeta el número de frases de cada parte (`headline`, `intro` y preguntas 2 a 10).
 - **Reintentos (`...:retry1`):** la petición incluye los errores del validador; corrígelos todos.
 - Responde en español (salvo las citas). Nunca «comprar» ni «vender».

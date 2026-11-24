@@ -47,7 +47,8 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 - [x] 1.4 Refinar (primera parte): segmentos, Form 4, 13D, noticias de Finnhub, I+D del software, segunda vertical (DECK), escenario «lo que descuenta el precio», ficha de una página.
 - [x] 1.5 Mandato revisado (2026-11-23): el análisis se organiza en diez preguntas antes de invertir; cada variable se asigna a alguna o se borra. Rentabilidad anual implícita, sensibilidad, coherencia del DCF, tasas base, BPA y PER, asignación de capital, guía, balance en el bajista, clientes, litigios, beneficio ajustado, fechas, señales por escenario. ADBE y DECK repetidas y ronda 3 de decisiones hecha.
 - [x] 1.5b Ronda 3 (2026-11-23): umbrales y colores aprobados, riesgo de trampa por niveles, texto redactado por el modelo con cifras por marcadores de Python, análisis con la skill por defecto. Probado con DECK y aprobado con retoques.
-- [ ] 1.5c Ronda 4 (2026-11-24): la cabecera es la tesis en una frase (el diagnóstico del frenazo pasa a la pregunta 5 y solo si hay frenazo), un único párrafo de entrada que junta resumen y pregunta 1, cifras en formato español, vencimientos de deuda del XBRL, comprobar por qué el bajista cae en el precio, y el HTML por empresa y la página índice generados desde la base de datos. Probar con DECK y parar.
+- [x] 1.5c Ronda 4 (2026-11-24): la cabecera es la tesis en una frase (el diagnóstico del frenazo pasa a la pregunta 5 y solo si hay frenazo), un único párrafo de entrada que junta resumen y pregunta 1, cifras en formato español, vencimientos de deuda del XBRL, comprobar por qué el bajista cae en el precio, y el HTML por empresa y la página índice generados desde la base de datos. Hecha con DECK.
+- [ ] 1.5d Ronda 5 (2026-11-24): la pregunta 1 vuelve como párrafo de entrada sin resumen, el bajista no se ancla al precio (rehacer tesis y antítesis de DECK), una sola skill en `.agents/skills`; empresa nueva: NVDA. Probar y parar.
 - [ ] 1.6 ADBE y las 27 empresas restantes de las dos estrategias, con la skill, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
 - [ ] 1.7 **Auditoría de cierre**.
 
@@ -81,7 +82,7 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 
 - [ ] 5.1 Fuentes: 8-K, Form 4 (insiders), 13D/G, resultados trimestrales (EDGAR) + noticias gratuitas.
 - [ ] 5.2 Filtro de relevancia frente a la tesis (no feed completo).
-- [ ] 5.3 Actualización del estado de la tesis en el diario al publicarse resultados o noticias materiales.
+- [ ] 5.3 Actualización del estado de la tesis en el diario al publicarse resultados o noticias materiales. Propuesta de qué guardar para el seguimiento (2026-11-24), pendiente de decisión: hitos de confirmación de la tesis con fecha límite (Fase 1), registro de revisiones con estado de la tesis (intacta, reforzada, debilitada o rota), camino trimestral esperado de cada escenario frente a lo real y rentabilidad implícita recalculada al precio de cada día.
 - [ ] 5.4 Resumen semanal.
 - [ ] 5.5 Calendario: resultados, dividendos y fechas relevantes.
 - [ ] 5.6 **Auditoría de cierre**.

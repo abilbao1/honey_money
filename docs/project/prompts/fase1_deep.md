@@ -1,6 +1,6 @@
 Vas a continuar la Fase 1 del proyecto federales: **DEEP**, el análisis en profundidad de las empresas que selecciona FAST, junto con la **base de datos local** donde se guarda.
 
-Este mandato es la versión revisada del 2026-11-23, con la **ronda 3** (2026-11-23) y la **ronda 4** (2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2, 3 y 4. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
+Este mandato es la versión revisada del 2026-11-23, con las **rondas 3, 4 y 5** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 5. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
 
 ## Contexto
 
@@ -280,12 +280,50 @@ El usuario quiere el HTML ya (antes era la tarea 3.2b de la Fase 3).
 2. Presenta la ficha, el HTML y las explicaciones de D. **Para y espera.**
 3. Si el usuario lo aprueba: ADBE y las 27 restantes, con el recuento de uso de las variables, la página índice y el repaso de la base de datos. Después, la auditoría.
 
+## Ronda 5: numeración, bajista anclado al precio y empresa nueva
+
+La ficha de DECK de la ronda 4 (`e8c30a7`) va bien. Quedan tres cosas.
+
+### A. La tesis arriba y la pregunta 1 de vuelta
+
+- La cabecera es **la tesis** (ya está bien). No hace falta resumen: el párrafo de entrada **deja de repetir** por qué cumple los criterios, el precio y el riesgo principal, que ya están en la tesis y en las preguntas 3, 4 y 7.
+- Ese párrafo queda como **la pregunta 1**, con su número y su título («1. ¿Qué negocio es y qué lo mueve?»), sin color. Así la lista vuelve a ir del 1 al 10, en la ficha, el detalle y el HTML.
+- Ajusta `config/deep_prompts/write.md` a esto. La skill ya está ajustada (sección C).
+
+### B. El bajista vuelve a coincidir con el precio
+
+Lo he mirado en la base de datos (análisis 6 de DECK):
+- La ronda 4 **no rehízo** la tesis ni la antítesis: las tomó de la caché, porque sus entradas no habían cambiado. Eso es correcto.
+- La **tesis** puso el bajista en 0 % de crecimiento y 14 % de margen (por encima del precio). La **antítesis** lo bajó a −2 % y 13 %, y con eso vale 78,26 $ frente a 77,94 $.
+- En la ronda 2, otro modelo puso −1 % y 12 % y también salió 78 $.
+
+Dos modelos distintos, con supuestos distintos, acaban justo en el precio. No hay nada en Python que lo fuerce (`numbers.scenarios` solo toma el más prudente de los dos). Lo más probable es que **el modelo ancle el bajista a lo que descuenta el precio**: lo tiene delante (el DCF inverso) y la regla de explicar «por qué el bajista vale más que el precio» le empuja a bajarlo hasta ahí.
+
+Qué hacer:
+1. Añade a `config/deep_prompts/thesis.md` y `antithesis.md` la regla que ya tiene la skill: el bajista sale de la evidencia y de las tasas base, nunca del precio; no se elige para que su valor coincida con lo que descuenta el precio.
+2. Muestra en qué percentil de las tasas base queda el bajista (crecimiento y cambio de margen), como ya se hace con el normal y el alcista.
+3. Rehaz **solo la tesis y la antítesis de DECK**: invalida su caché, no las lecturas. Compara el bajista nuevo con el anterior.
+
+**Decisión pendiente del usuario** (no la apliques): anclar el bajista a una referencia fija de las tasas base, por ejemplo el percentil 25 de crecimiento y de cambio de margen de su tramo. En DECK serían +1,2 % de crecimiento y −7,5 puntos de margen. El modelo podría apartarse de esa referencia, pero tendría que justificarlo con cita. Preséntalo con los números de DECK y de la empresa nueva.
+
+### C. Una sola skill
+
+Había dos copias idénticas de la skill: `.claude/skills/deep-llm/SKILL.md` (Claude Code) y `.agents/skills/deep-llm/SKILL.md` (Antigravity). No estaban vinculadas, así que acabarían diferenciándose.
+
+Ahora la única fuente es **`.agents/skills/deep-llm/SKILL.md`**. La de `.claude` solo remite a ella. Cualquier cambio de la skill se hace solo allí.
+
+### D. Empresa nueva y parada
+
+1. Aplica A y B y vuelve a generar DECK.
+2. Analiza **NVDA** (puesto 4 de mid/large): calidad 92, valoración 54. Es el caso contrario a DECK: sin frenazo, a un precio razonable y con mucho crecimiento esperado. Sirve para probar la cabecera sin frenazo, la pregunta 5 sin diagnóstico y unos escenarios de crecimiento alto.
+3. Presenta las dos fichas, el bajista nuevo de DECK con su explicación y el coste de NVDA. **Para y espera.**
+
 ## Cómo se ejecuta DEEP (para cualquier agente)
 
 Esta sección sirve a cualquier herramienta: Claude Code, Antigravity u otra. El proceso no depende de ella.
 
 **Preparación:**
-- Lee `AGENTS.md`, `docs/project/PROJECT_MEMORY.md`, `docs/project/ROADMAP.md`, este mandato, `docs/deep/diseno.md` y `.claude/skills/deep-llm/SKILL.md`. Este último tiene las reglas para contestar como LLM y es obligatorio aunque tu herramienta no use «skills».
+- Lee `AGENTS.md`, `docs/project/PROJECT_MEMORY.md`, `docs/project/ROADMAP.md`, este mandato, `docs/deep/diseno.md` y `.agents/skills/deep-llm/SKILL.md`. Este último tiene las reglas para contestar como LLM y es obligatorio aunque tu herramienta no use «skills» (es la única copia; la de `.claude/skills` solo remite a ella).
 - Python con las dependencias: `C:\Users\angel\AppData\Local\Python\pythoncore-3.14-64\python.exe` (el primero del PATH no las tiene). El comando es `<python> -m src.cli …` y los tests, `<python> -m pytest`.
 - `.env` tiene las claves: no lo leas ni lo subas. `DEEP_LLM_BACKEND=skill` es el valor por defecto.
 
@@ -303,17 +341,18 @@ Esta sección sirve a cualquier herramienta: Claude Code, Antigravity u otra. El
 
 ## Decisiones que son del usuario (principio 8)
 
-Las de las rondas 3 y 4 ya están tomadas. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
+Las de las rondas 3 a 5 ya están tomadas, salvo la que la ronda 5 marca como pendiente. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
 
 ## Paradas
 
 1. ~~Plan en `docs/deep/diseno.md`~~ (hecho).
 2. ~~Ronda de decisiones con ADBE y DECK~~ (hecha: ronda 3).
 3. ~~Prueba de la ronda 3 con DECK~~ (aprobada con retoques: ronda 4).
-4. **Ronda 4 con DECK y su HTML** (sección G). Para y espera.
-5. **ADBE y las 27 restantes,** con el recuento de uso de las variables, la página índice y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
-6. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
+4. ~~Ronda 4 con DECK y su HTML~~ (aprobada con retoques: ronda 5).
+5. **Ronda 5: DECK rehecho y NVDA** (sección D de la ronda 5). Para y espera.
+6. **ADBE y las 26 restantes,** con el recuento de uso de las variables, la página índice y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
+7. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
 
 ## Tu primera respuesta
 
-Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica la ronda 4 y ejecuta DECK. No hace falta que esperes la aprobación del plan.
+Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica la ronda 5, rehaz DECK y analiza NVDA. No hace falta que esperes la aprobación del plan.
