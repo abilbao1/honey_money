@@ -1,6 +1,6 @@
 Vas a continuar la Fase 1 del proyecto federales: **DEEP**, el análisis en profundidad de las empresas que selecciona FAST, junto con la **base de datos local** donde se guarda.
 
-Este mandato es la versión revisada del 2026-11-23, con las **rondas 3 a 6** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 6. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
+Este mandato es la versión revisada del 2026-11-23, con las **rondas 3 a 7** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 7. Si una ronda posterior contradice a una anterior, manda la posterior. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
 
 ## Contexto
 
@@ -411,6 +411,90 @@ En cada revisión, Python calcula un **nivel de alerta de salida**. Tiene dos ca
 2. Presenta las dos fichas, los hitos (los de Python y los de la tesis), el cuadro de coherencia, la primera revisión de cada una y la decisión pendiente sobre el bajista (ronda 5, B). **Para y espera.** Es la última parada antes de las empresas restantes.
 3. Con el visto bueno: ADBE y las 26 restantes, el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos. Después, la auditoría.
 
+## Ronda 7: escenarios que se mojan, revisiones y fallos de método
+
+La revisión de NVDA (rondas 5 y 6) sacó a la luz un fallo de fondo. Los escenarios parten de los ingresos de los últimos 12 meses y aplican un crecimiento constante durante cinco años, limitado por tasas base demasiado gruesas. Con eso, una empresa que crece al 106 % sale con un escenario normal que cae desde su último trimestre.
+
+Datos de NVDA:
+- último trimestre: 96.221 M$, unos 385.000 M$ al año a ese ritmo;
+- año 1 de cada escenario: bajista 304.484 M$ (−21 %), normal 351.444 M$ (−9 %), alcista 381.741 M$ (−1 %).
+
+**Los tres escenarios suponen que las ventas bajan.** Esta ronda lo corrige y cierra lo pendiente. Lo aprobado por el usuario está marcado; lo que es propuesta tuya o mía, también.
+
+### A. Forma de los escenarios (aprobado)
+
+1. **Dos tramos de crecimiento por escenario:** crecimiento del **año 1** y crecimiento del **año 5**, con un descenso lineal entre los dos. Después, como ahora, convergencia al crecimiento terminal en los años 6–10. Sustituye al crecimiento constante de los años 1–5. El margen del año 5 no cambia.
+2. **El año 1 se estima con confianza** a partir de lo que ya se sabe:
+   - el ritmo actual (último trimestre × 4, con cuidado con la estacionalidad: compara con el mismo trimestre del año anterior);
+   - la guía en vigor;
+   - la cartera contratada (RPO) si la hay.
+
+   El modelo lo propone con cita y Python comprueba la coherencia (punto B1).
+3. **Los años 2–5 llevan la disciplina de las tasas base**, no el año 1. Las tasas base del crecimiento se miden desde el año 1 hasta el año 5.
+4. **Ralentización de las empresas grandes:** tramos de tasas base **más finos por arriba** (25–50 %, 50–100 % y más de 100 %) y **por tamaño** (ingresos de menos de 1.000 M$, de 1.000 a 10.000 M$, de 10.000 a 100.000 M$ y de más de 100.000 M$). Si un tramo queda con menos de 30 casos, se junta con el contiguo y se dice. En NVDA el tramo de más de 100.000 M$ y más del 50 % de crecimiento tendrá muy pocos casos, o ninguno: dilo en la ficha («sin comparables históricos») y usa el tramo más cercano con muestra suficiente.
+5. **El bajista queda libre** (ronda 5 B cerrada: sin ancla en el percentil 25), apoyado en la evidencia y con su percentil a la vista.
+6. **El crecimiento que descuenta el precio** (DCF inverso) se recalcula con la misma forma: año 1 igual al del escenario normal y un solo parámetro libre, el crecimiento del año 5. Así compara lo mismo con lo mismo.
+
+### B. Coherencia nueva
+
+1. **Ritmo actual:** si los ingresos del año 1 de un escenario quedan por debajo del ritmo actual, o fuera de la guía en vigor, hay que justificarlo con cita (por ejemplo, una caída de pedidos documentada). Si no, se rechaza. Va al cuadro de coherencia.
+2. **Los hitos se recalculan** con los caminos nuevos. Un hito que hoy ya se cumple con el ritmo actual no sirve: Python lo descarta y lo dice.
+
+### C. Análisis fijo y revisiones (aprobado)
+
+- **Un análisis es una foto a su fecha de corte y no se modifica nunca.**
+- **Revisión por precio** (sin volver a leer documentos). Con el precio nuevo se recalcula todo lo que depende de él:
+  - la valoración FAST de la empresa frente al universo de su corte, marcada como aproximada;
+  - el DCF inverso;
+  - el valor frente al precio y las rentabilidades implícitas;
+  - el puesto en la pregunta 10 y las alertas.
+
+  El modelo reescribe solo la tesis y las preguntas 3, 4, 8 y 10, con marcadores. La ficha muestra «valoración actualizada a <fecha>» y conserva la original en el desplegable. Se guarda como revisión, enlazada al análisis.
+- **Precio diario:** adelanta a esta fase una descarga mínima del último cierre (Twelve Data, plan gratuito, caché local, por ejemplo `federales fetch prices`). Solo para las empresas analizadas. Añade `TWELVE_DATA_API_KEY` a `.env.example`; la clave la pone el usuario. Sin clave, `deep check` usa el último precio que haya y lo dice.
+- **Revisión por resultados** (10-Q o 10-K nuevo): se rehace el análisis para que no repita lo mismo.
+  1. Se leen solo los documentos nuevos; las lecturas anteriores salen de la caché.
+  2. La tesis y los escenarios se rehacen **a ciegas**: la petición no incluye el análisis anterior.
+  3. Python compara el análisis nuevo con el anterior (supuestos, valores, colores, hitos y criterios) y lo guarda enlazado (`parent_id`).
+  4. Una petición de **conciliación** explica cada cambio relevante con cita de lo nuevo. Un cambio grande sin explicación queda marcado.
+  5. La ficha nueva empieza con «Qué ha cambiado desde <fecha>».
+- **Alertas (corrección de la ronda 6):** el precio solo cuenta para el nivel 3 (rentabilidad implícita por debajo de la tasa exigida) y el nivel 4 (precio en el valor del alcista). El nivel 2 por precio desaparece: contradecía «cumple los criterios» el mismo día del análisis, y el margen estrecho ya se ve en el color de la pregunta 10.
+
+### D. Fallos que detectó la sesión (todos se arreglan antes de seguir)
+
+- **Notas de resultados (8-K, EX-99) y titulares de Finnhub de NVDA:** NVIDIA presenta sus resultados en 8-K cada trimestre, así que su ausencia apunta a un fallo de descarga (filtro por nombre del anexo, ventana de fechas o límite de peticiones). Encuentra la causa y comprueba en DECK, ADBE y NVDA que se descargan. Sin ellas no hay guía, y la coherencia del año 1 no funciona.
+- **XBRL, en Python** (no basta con que lo corrija el texto del modelo, porque los colores salen de Python):
+  - los miembros jerárquicos de un eje (Data Center = Hyperscale + AI Clouds) se detectan y los pesos se calculan sobre los ingresos totales;
+  - la concentración de clientes descarta los miembros que no son clientes (regiones o agregados como «United States And Europe Based End Customers»);
+  - el calendario de vencimientos de deuda sale del último 10-K si el 10-Q no lo trae.
+- **Relevos:** si la misma persona pasa de CFO a CEO (aunque sea interina), cuenta como un solo relevo, no como «CEO y CFO en el mismo año».
+- **`buyback_net_reduction` de 139,3 %:** bajaron más acciones de las que se recompraron (709 M frente a 509 M). Revisa si las dos cifras miden lo mismo (acciones diluidas medias frente a acciones a cierre, split) y corrígelo o quita la métrica.
+- **Validadores:** los nombres de producto con números (H200) no son cifras escritas a mano, y el umbral de un hito dentro de su descripción no es una cifra histórica.
+
+### E. Fallos de método que he encontrado (propuestas: preséntalas con datos, no las apliques sin aprobación)
+
+1. **Márgenes de pico en empresas cíclicas.** La estrategia mid/large no excluye las cíclicas, y el margen de partida es el de los últimos 12 meses. Una empresa en lo alto del ciclo (cobre, equipos eléctricos, restauración) sale barata en FAST y con un escenario normal sobre márgenes de pico. Es la otra cara del problema de NVDA y un camino típico hacia la trampa de valor.
+
+   **Propuesta:** si el margen de los últimos 12 meses supera en más de X puntos su mediana de 7 años (o la empresa está en una industria cíclica de la FF48), el normal parte del margen de ciclo y no del de los últimos 12 meses, salvo justificación con cita. Además, va al cuadro de coherencia («margen de partida frente a su ciclo»).
+2. **Probabilidades fijas 25/50/25.** Son iguales para todas las empresas. Se mantienen por comparabilidad, pero muestra en la ficha la rentabilidad ponderada también con las probabilidades del modelo, cuando difieran en más de 10 puntos.
+3. **Inversión de crecimiento dentro del margen de caja.** En plena expansión (capex de 3 a 4 veces la amortización, o capital circulante que crece más que las ventas), el FCF actual infravalora el negocio. La reinversión no se modela por separado. **Propuesta:** mostrar en la pregunta 8 el margen de caja con el capex de mantenimiento (capex hasta la amortización) como dato informativo, sin cambiar la valoración.
+4. **Sesgo de supervivencia de las tasas base:** del 23 % al 30 % de los casos desaparece. Como las tasas base se usan para frenar el optimismo, ese sesgo las hace más permisivas, no más estrictas. Que conste en la ficha (ya consta) y en la auditoría.
+
+### F. Prueba
+
+1. Aplica A–D. Rehaz **NVDA** (tesis, antítesis y redacción; las lecturas, de la caché, más los 8-K que falten) y **DECK** (para comprobar que la forma nueva no cambia lo que estaba bien).
+2. Analiza **MLI** (Mueller Industries, puesto 7 de mid/large): una industrial ligada al precio del cobre, para probar el punto E1 con datos de una empresa posiblemente en lo alto del ciclo.
+3. Ejecuta `deep check` con el precio del día si ya hay clave de Twelve Data.
+4. Presenta:
+   - NVDA antes y después (año 1, valores y rentabilidades);
+   - DECK antes y después;
+   - la ficha de MLI y su margen frente a su ciclo;
+   - la causa del fallo de los 8-K;
+   - las propuestas de E con datos.
+
+   **Para y espera.**
+
+**No lances las empresas restantes:** la valoración de FAST se va a cambiar (roadmap) y eso cambiará la selección.
+
 ## Cómo se ejecuta DEEP (para cualquier agente)
 
 Esta sección sirve a cualquier herramienta: Claude Code, Antigravity u otra. El proceso no depende de ella.
@@ -434,7 +518,7 @@ Esta sección sirve a cualquier herramienta: Claude Code, Antigravity u otra. El
 
 ## Decisiones que son del usuario (principio 8)
 
-Las de las rondas 3 a 6 ya están tomadas, salvo la que la ronda 5 marca como pendiente (bajista anclado a las tasas base). Los umbrales de las alertas de salida de la ronda 6 son una propuesta que se revisa en la auditoría. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
+Las de las rondas 3 a 7 ya están tomadas (la ronda 5 B queda cerrada: bajista libre). Siguen pendientes las propuestas de la sección E de la ronda 7 y los umbrales marcados como propuesta, que se revisan en la auditoría. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos; no la decidas tú.
 
 ## Paradas
 
@@ -442,10 +526,12 @@ Las de las rondas 3 a 6 ya están tomadas, salvo la que la ronda 5 marca como pe
 2. ~~Ronda de decisiones con ADBE y DECK~~ (hecha: ronda 3).
 3. ~~Prueba de la ronda 3 con DECK~~ (aprobada con retoques: ronda 4).
 4. ~~Ronda 4 con DECK y su HTML~~ (aprobada con retoques: ronda 5).
-5. **Rondas 5 y 6: DECK rehecho, NVDA y su primera revisión** (sección F de la ronda 6). Para y espera: es la última parada antes del resto.
-6. **ADBE y las 26 restantes,** con el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
-7. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
+5. ~~Rondas 5 y 6: DECK rehecho, NVDA y su primera revisión~~ (hecha: ronda 7).
+6. **Ronda 7: NVDA y DECK rehechos, MLI** (sección F de la ronda 7). Para y espera.
+7. **Cambio de la valoración de FAST** (roadmap, 1.5g), fuera de esta fase de DEEP. Cambiará la selección.
+8. **Las empresas de la nueva selección,** con el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
+9. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
 
 ## Tu primera respuesta
 
-Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica las rondas 5 y 6, rehaz DECK, analiza NVDA y ejecuta `deep check` sobre las dos. No hace falta que esperes la aprobación del plan.
+Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica la ronda 7 (secciones A–D), rehaz NVDA y DECK, analiza MLI y ejecuta `deep check`. No hace falta que esperes la aprobación del plan.

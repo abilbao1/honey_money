@@ -32,6 +32,7 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - cada afirmación cita en `evidence` identificadores que existen en la petición: `F<n>` para hechos, `D<n>` para datos leídos, `S:<nombre>` para señales; los titulares `N<n>` solo en `market_view`;
   - los porcentajes que escribas deben ser los de la evidencia citada;
   - no calcules valores ni precios objetivo: solo supuestos (crecimiento y margen como fracciones);
+  - **crecimiento del año 1 y del año 5:** el del año 1 se estima con confianza a partir de lo que ya se sabe (ritmo del último trimestre frente al mismo trimestre del año anterior, guía en vigor, cartera contratada) y no puede quedar por debajo del ritmo actual ni fuera de la guía sin una causa citada. El del año 5 lleva la disciplina de las tasas base de su tramo de crecimiento y tamaño. Atrévete donde la evidencia lo sostiene: un escenario normal pegado al precio o a la mediana, sin razón, no informa de nada;
   - no presupongas un frenazo si la señal de frenazo no está en ámbar ni en rojo;
   - **el escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas el crecimiento ni el margen del bajista (ni el `bear_adjustment` de la antítesis) para que su valor coincida con lo que descuenta el precio (el DCF inverso). Si el bajista vale más o menos que el precio, que sea consecuencia de la evidencia, no un objetivo;
   - en la antítesis, defiende de verdad la hipótesis de trampa de valor, sin hacer de abogado blando;
@@ -47,6 +48,7 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - `headline` es **la tesis** en una frase: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar. No hay resumen aparte;
   - `intro` es **la pregunta 1** (¿qué negocio es y qué lo mueve?): una presentación de la empresa (qué vende, a quién, por qué canales, dónde, cuánto pesa cada parte, de dónde viene su crecimiento y de qué depende). No repitas la tesis, el precio ni el riesgo principal: ya van en `headline` y en las preguntas 3, 4 y 7;
   - respeta el número de frases de cada parte (`headline`, `intro` y preguntas 2 a 10).
+- **Conciliación (`reconcile:`):** tras un análisis rehecho a ciegas, explica cada cambio relevante frente al análisis anterior (supuestos, valores, colores, hitos) con cita de los documentos nuevos. Si un cambio no tiene una causa en lo nuevo, dilo; no lo justifiques a posteriori.
 - **Revisiones (`review:`):** explica en 2–4 frases qué ha cambiado desde el análisis o la última revisión y por qué la tesis queda en el estado y el nivel de alerta que ha decidido Python. Las cifras van por marcadores, y no cambias ni discutes el estado ni el nivel. Es una alerta, no una recomendación: nunca «vender» ni «venta recomendada»; la decisión es del usuario.
 - **Reintentos (`...:retry1`):** la petición incluye los errores del validador; corrígelos todos.
 - Responde en español (salvo las citas). Nunca «comprar» ni «vender».
