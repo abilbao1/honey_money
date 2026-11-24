@@ -123,3 +123,44 @@ def test_review_text_validator_blocks_hand_numbers_and_sell_words():
     assert T._check_review_text({"text": "Al precio de {R:price} la rentabilidad es {R:implied_return}. La tesis sigue intacta."}, vals) == []
     errs = T._check_review_text({"text": "Es venta recomendada a 80 dólares. Fin."}, vals)
     assert any("80" in e for e in errs) and any("venta recomendada" in e for e in errs)
+
+
+def test_write_fill_deduplicates_alternating_citation_cluster():
+    from src.deep import write as W
+    links = {"F1": "([10-Q, ago-2026](https://sec.gov/q))", "F2": "([10-K, feb-2026](https://sec.gov/k))"}
+    out = W.fill("Riesgos {F1} {F2} {F1} {F2}.", {}, lambda k: links[k])
+    assert out == "Riesgos ([10-Q, ago-2026](https://sec.gov/q)) ([10-K, feb-2026](https://sec.gov/k))."
+
+
+def test_deep_check_is_idempotent_on_same_cutoff(tmp_path):
+    import json
+    from src import db
+    conn = db.connect(tmp_path / "test.db")
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000000001', 'TST', 'TEST CORP')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, imported_at) "
+                 "VALUES (1, ?, 'MID_LARGE_COMPOUNDER', '3.1.0', '2026-11-22', '2026-11-22T00:00:00Z')",
+                 (str(tmp_path / "missing"),))
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
+                 "VALUES (1, '0000000001', 1, '2026-11-22', 'done', '2.3.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')")
+    conn.execute("INSERT INTO result (analysis_id, name, content) VALUES (1, 'numbers', ?)",
+                 (json.dumps({"base": {"revenue": 1000.0, "margin": 0.2, "shares": 10.0, "price": 100.0, "as_of": "2026-09-30"},
+                              "policy": {"discount_rate": 0.09, "terminal_growth": 0.025},
+                              "scenarios": {"bear": {"revenue_growth": 0.01, "fcf_margin": 0.15},
+                                            "base": {"revenue_growth": 0.06, "fcf_margin": 0.20},
+                                            "bull": {"revenue_growth": 0.10, "fcf_margin": 0.22}},
+                              "weighted_return": 0.13}),))
+    conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high, implied_return) "
+                 "VALUES (1, 'bull', 0.25, 180.0, 200.0, 220.0, 0.16)")
+    path_json = json.dumps(T.compare_path({"as_of": "2026-09-30", "revenue": 1000.0, "margin": 0.2}, {}, {}), ensure_ascii=False)
+    conn.execute("INSERT INTO review (analysis_id, cik, reviewed_at, cutoff, reason, thesis_state, alert_level, alert_label, "
+                 "alert_cause, price, price_as_of, implied_return, path_closest, path_detail, template, text, llm_key) "
+                 "VALUES (1, '0000000001', '2026-11-24T10:00:00Z', '2026-11-24', "
+                 "'sin cambios relevantes (revisión inicial o periódica)', 'intacta', 0, 'Tesis intacta', 'ninguna', "
+                 "100.0, '2026-11-22', 0.13, NULL, ?, 'orig', 'Texto original del LLM.', 'key123')",
+                 (path_json,))
+    conn.commit()
+    res = T.check(conn, "2026-11-24", only=["TST"])
+    assert len(res) == 1 and res[0]["status"] == "done"
+    assert res[0]["text"] == "Texto original del LLM."
+    assert conn.execute("SELECT COUNT(*) FROM review WHERE analysis_id=1").fetchone()[0] == 1
+

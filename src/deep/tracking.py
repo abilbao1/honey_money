@@ -583,26 +583,51 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
 
         assessment = assess_alert(cur_price, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
                                   path_info, head, has_amber_or_red)
-        prev = conn.execute("SELECT * FROM review WHERE analysis_id=? ORDER BY id DESC LIMIT 1", (a["id"],)).fetchone()
+        path_json = json.dumps(path_info, ensure_ascii=False)
+        same_day = conn.execute(
+            "SELECT * FROM review WHERE analysis_id=? AND cutoff=? ORDER BY id DESC LIMIT 1",
+            (a["id"], cutoff),
+        ).fetchone()
         rs_sum = {"inv_triggered": inv_triggered, "inv_total": inv_total, "met": met, "missed": missed, "pending": pending}
-        llm_key, tmpl, filled = _review_narrative(conn, a, cutoff, assessment, path_info, cur_price, price_src,
-                                                  w_ret, pol.discount_rate, bull_mid, rs_sum, prev)
-        if tmpl is None:
-            out.append({"ticker": a["ticker"], "analysis_id": a["id"], "status": "waiting",
-                        "assessment": assessment, "heading": head, "rules": rows,
-                        "signposts": {k: f"{sum(s == 'TRIGGERED' for s in v)}/{len(v)}" for k, v in by_scenario.items() if v}})
-            continue
-
-        conn.execute(
-            "INSERT INTO review (analysis_id, cik, reviewed_at, cutoff, reason, thesis_state, alert_level, alert_label, "
-            "alert_cause, price, price_as_of, implied_return, path_closest, path_detail, template, text, llm_key) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (a["id"], a["cik"], _now(), cutoff, assessment["reason"], assessment["thesis_state"],
-             assessment["alert_level"], assessment["alert_label"], assessment["alert_cause"],
-             cur_price, price_as_of, w_ret, path_info.get("closest"),
-             json.dumps(path_info, ensure_ascii=False), tmpl, filled, llm_key),
-        )
-        conn.commit()
+        if (same_day and same_day["thesis_state"] == assessment["thesis_state"]
+                and same_day["alert_level"] == assessment["alert_level"]
+                and same_day["alert_cause"] == assessment["alert_cause"]
+                and same_day["reason"] == assessment["reason"]
+                and same_day["price"] == cur_price
+                and same_day["path_detail"] == path_json):
+            filled = same_day["text"]
+        else:
+            prev = conn.execute(
+                "SELECT * FROM review WHERE analysis_id=? AND cutoff<? ORDER BY id DESC LIMIT 1",
+                (a["id"], cutoff),
+            ).fetchone()
+            llm_key, tmpl, filled = _review_narrative(conn, a, cutoff, assessment, path_info, cur_price, price_src,
+                                                      w_ret, pol.discount_rate, bull_mid, rs_sum, prev)
+            if tmpl is None:
+                out.append({"ticker": a["ticker"], "analysis_id": a["id"], "status": "waiting",
+                            "assessment": assessment, "heading": head, "rules": rows,
+                            "signposts": {k: f"{sum(s == 'TRIGGERED' for s in v)}/{len(v)}" for k, v in by_scenario.items() if v}})
+                continue
+            if same_day:
+                conn.execute(
+                    "UPDATE review SET reviewed_at=?, reason=?, thesis_state=?, alert_level=?, alert_label=?, "
+                    "alert_cause=?, price=?, price_as_of=?, implied_return=?, path_closest=?, path_detail=?, "
+                    "template=?, text=?, llm_key=? WHERE id=?",
+                    (_now(), assessment["reason"], assessment["thesis_state"], assessment["alert_level"],
+                     assessment["alert_label"], assessment["alert_cause"], cur_price, price_as_of, w_ret,
+                     path_info.get("closest"), path_json, tmpl, filled, llm_key, same_day["id"]),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO review (analysis_id, cik, reviewed_at, cutoff, reason, thesis_state, alert_level, alert_label, "
+                    "alert_cause, price, price_as_of, implied_return, path_closest, path_detail, template, text, llm_key) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (a["id"], a["cik"], _now(), cutoff, assessment["reason"], assessment["thesis_state"],
+                     assessment["alert_level"], assessment["alert_label"], assessment["alert_cause"],
+                     cur_price, price_as_of, w_ret, path_info.get("closest"),
+                     path_json, tmpl, filled, llm_key),
+                )
+            conn.commit()
         if Path(a["run_dir"]).is_dir():
             try:
                 R.write(conn, a["id"], read_fast_run(a["run_dir"]))

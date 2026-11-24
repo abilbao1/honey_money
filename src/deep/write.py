@@ -449,7 +449,14 @@ def fill(text: str, vals: Dict[str, str], cite) -> str:
             return cite(k)
         return vals.get(k, f"[{k}?]")
     out = MARKER.sub(one, text)
-    out = re.sub(r"(\(\[[^\]]+\]\([^)]+\)\))(?:\s*\1)+", r"\1", out)       # the same document twice in a row
+    link_re = r"\(\[[^\]]+\]\([^)]+\)\)"
+    def _dedup_cluster(m: re.Match) -> str:
+        seen: list[str] = []
+        for link in re.findall(link_re, m.group(0)):
+            if link not in seen:
+                seen.append(link)
+        return " ".join(seen)
+    out = re.sub(rf"{link_re}(?:\s*{link_re})+", _dedup_cluster, out)       # duplicate links in same citation cluster
     return out.replace(")))([", "))) ([").replace("))([", ")) ([")
 
 
