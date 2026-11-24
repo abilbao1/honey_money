@@ -539,8 +539,10 @@ def detail(conn, d, fast, text: Dict[str, str]) -> str:
             for k in ("bear", "base", "bull"):
                 s = (the.get("scenarios") or {}).get(k, {})
                 L.append(f"- **{SCEN[k]}:** {s.get('narrative', '')}{_ev(s.get('evidence', []))}")
-            b, bear = the.get("bear_vs_price") or {}, d["scen"].get("bear")
-            if b.get("text") and bear and bear["value_mid"] > price:
+            b, bear = the.get("bear_vs_price") or {}, ((d["res"].get("numbers") or {}).get("scenarios") or {}).get("bear") or {}
+            own = (the.get("scenarios") or {}).get("bear") or {}
+            same = bear and all(abs(float(own.get(k, 1e9)) - bear[k]) < 1e-9 for k in ("revenue_growth", "fcf_margin"))
+            if b.get("text") and same and d["scen"]["bear"]["value_mid"] > price:      # the thesis's text is about its own bear
                 L.append(f"\n**Por qué el bajista vale más que el precio:** {b['text']}{_ev(b.get('evidence', []))}")
             pp = the.get("probabilities_proposed") or {}
             if pp:

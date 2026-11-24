@@ -192,10 +192,21 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
     for x in d["data"]:
         f = json.loads(x["fields"]) if isinstance(x["fields"], str) else x["fields"]
         for k, v in f.items():
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                put(f"D{x['id']}.{k}", _usd(v) if k == "amount_usd" else _price(v) if k in ("low", "high", "gaap", "adjusted", "price")
-                    else f"{v:.1%}" if k in ("margin_points",) else f"{v:,.0f}" if k in ("shares", "volume") else f"{v:g}")
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and k not in ("fiscal_year", "fiscal_quarter", "months"):
+                put(f"D{x['id']}.{k}", datum_value(x["kind"], k, v))
     return out
+
+
+def datum_value(kind: str, field: str, v: float) -> str:
+    """A number read from a document, in its unit: dollars (millions above 100,000), shares, or the
+    share of growth explained by price or volume."""
+    if kind == "price_volume" or field == "margin_points":
+        return f"{v:+.1%}" if kind == "price_volume" else f"{v:.1%}"
+    if field == "shares":
+        return f"{v / 1e6:,.1f} M de acciones"
+    if field in ("amount_usd", "low", "high", "gaap", "adjusted", "price"):
+        return _usd(v) if abs(v) >= 1e5 else _price(v)
+    return f"{v:g}"
 
 
 # ---------------------------------------------------------------------------
@@ -288,15 +299,21 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
         color = answers[i - 1][0]
         L.append(f"\n### Pregunta {i}. {qs[str(i)]} — color de Python: {ICON[color] if i not in load()['question_colors']['uncolored'] else 'sin color (presentación)'}")
         L += _signal_lines(d, i, vals)
-        rs = [k for k in vals if any(k.startswith(p) for p in R_BY_QUESTION.get(i, []))]
+        drivers = load()["valuation"]["sensitivity_drivers"]
+        rs = [k for k in vals if any(k.startswith(p) for p in R_BY_QUESTION.get(i, []))
+              and not (k.startswith("R:sens.") and k.split(".")[1] not in drivers)]
         if i == 1:
             for j, s in enumerate(segments(d), start=1):
                 L.append(f"- {s['axis']} «{s['name']}»: peso {{R:seg{j}.share}} = {vals[f'R:seg{j}.share']}, ingresos del último "
                          f"periodo {{R:seg{j}.revenue}} = {vals[f'R:seg{j}.revenue']}, crecimiento {{R:seg{j}.growth}} = {vals[f'R:seg{j}.growth']}")
             rs = []
         L += [f"- {{{k}}} = {vals[k]}" for k in rs]
-        kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 6: ("guidance", "buyback"), 7: ("litigation", "adjusted_eps"),
-                 8: ("date", "one_off", "guidance")}.get(i, ())
+        if i == 9:
+            for r in d["rules"]:
+                L.append(f"- criterio ({'invalidación' if r['kind'] == 'invalidation' else 'señal del escenario ' + SCEN[r['kind']]}): "
+                         f"{r['description']} — hoy: {r['status'] or 'sin comprobar'}")
+        kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 6: ("buyback",), 7: ("litigation", "adjusted_eps"),
+                 8: ("date", "one_off")}.get(i, ())
         for x in (x for x in d["data"] if x["kind"] in kinds):
             marks = ", ".join(f"{{{k}}} = {v}" for k, v in vals.items() if k.startswith(f"D{x['id']}."))
             L.append(f"- dato leído {{D{x['id']}}} ({x['kind']}, {x['form']} {x['filed_at']}): «{x['quote']}»" + (f" → {marks}" if marks else ""))
@@ -387,7 +404,9 @@ def fill(text: str, vals: Dict[str, str], cite) -> str:
         if k[0] in "FD" and "." not in k:
             return cite(k)
         return vals.get(k, f"[{k}?]")
-    return MARKER.sub(one, text)
+    out = MARKER.sub(one, text)
+    out = re.sub(r"(\(\[[^\]]+\]\([^)]+\)\))(?:\1)+", r"\1", out)          # the same document twice in a row
+    return out.replace(")))([", "))) ([").replace("))([", ")) ([")
 
 
 def store(conn: sqlite3.Connection, aid: int, answer: Dict[str, Any], key: str, valid: bool) -> None:

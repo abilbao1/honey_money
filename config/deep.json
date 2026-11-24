@@ -338,7 +338,6 @@
     },
     "customer_max_revenue_share": {
       "questions": [
-        1,
         7
       ],
       "role": "concentración de clientes (XBRL)",
@@ -346,7 +345,6 @@
     },
     "customer_max_receivables_share": {
       "questions": [
-        1,
         7
       ],
       "role": "concentración de cobros (XBRL)",
