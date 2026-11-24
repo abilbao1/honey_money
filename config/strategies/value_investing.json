@@ -1,6 +1,6 @@
 {
   "strategy_id": "VALUE_INVESTING",
-  "strategy_version": "1.0.0",
+  "strategy_version": "1.1.0",
   "schema_version": "3",
   "description": "Buscar buenos negocios consolidados comprados baratos frente a un valor prudente sin crecimiento: caja estable y consistente, ROIC alto y sostenido, balance sólido y buen trato al accionista, con margen de seguridad en el precio.",
   "hygiene": {
@@ -73,7 +73,7 @@
     ]
   },
   "quality": {
-    "description": "Business quality (0-100) weighted toward sustained profitability, cash and margin stability, balance-sheet resilience and shareholder treatment, with a modest weight on per-share growth.",
+    "description": "Business quality (0-100): sustained profitability (32%), stability & balance sheet (28%), shareholder treatment (20%), per-share & recent growth (12%) and cash conversion (8%).",
     "recency": {
       "period_weights": [
         0.35,
@@ -116,7 +116,7 @@
     "min_pillar_coverage": 0.5,
     "pillars": {
       "profitability": {
-        "weight": 0.3,
+        "weight": 0.32,
         "metrics": {
           "roic": {
             "weight": 0.45,
@@ -260,10 +260,10 @@
         }
       },
       "resilience": {
-        "weight": 0.3,
+        "weight": 0.28,
         "metrics": {
           "operating_margin_stability": {
-            "weight": 0.25,
+            "weight": 0.35,
             "input": {
               "series": "operating_margin_annual",
               "aggregate": "recency_cv"
@@ -300,7 +300,7 @@
             "missing": "reweight"
           },
           "revenue_drawdown": {
-            "weight": 0.2,
+            "weight": 0.25,
             "input": {
               "series": "revenue_annual",
               "aggregate": "decayed_drawdown"
@@ -340,40 +340,8 @@
             },
             "missing": "reweight"
           },
-          "fcf_consistency": {
-            "weight": 0.2,
-            "input": {
-              "metric": "fcf_positive_years_share"
-            },
-            "score": {
-              "normalization": "absolute",
-              "curve": [
-                [
-                  0.0,
-                  0.0
-                ],
-                [
-                  0.4,
-                  20.0
-                ],
-                [
-                  0.6,
-                  50.0
-                ],
-                [
-                  0.8,
-                  80.0
-                ],
-                [
-                  1.0,
-                  100.0
-                ]
-              ]
-            },
-            "missing": "reweight"
-          },
           "net_debt_to_operating_income": {
-            "weight": 0.2,
+            "weight": 0.25,
             "input": {
               "metric": "net_debt_to_operating_income"
             },
@@ -455,7 +423,7 @@
         }
       },
       "shareholder": {
-        "weight": 0.22,
+        "weight": 0.2,
         "metrics": {
           "dilution": {
             "weight": 0.3,
@@ -587,18 +555,22 @@
                 ],
                 [
                   1.0,
-                  30.0
+                  20.0
                 ],
                 [
                   1.5,
-                  65.0
+                  55.0
                 ],
                 [
                   2.0,
-                  85.0
+                  75.0
                 ],
                 [
                   3.0,
+                  90.0
+                ],
+                [
+                  4.0,
                   100.0
                 ]
               ]
@@ -631,65 +603,11 @@
           }
         }
       },
-      "reinvestment": {
-        "weight": 0.1,
-        "metrics": {
-          "cash_conversion": {
-            "weight": 0.6,
-            "input": {
-              "series": "maintenance_fcf_to_ebitda_annual",
-              "aggregate": "recency_mean"
-            },
-            "score": {
-              "normalization": "absolute",
-              "curve": [
-                [
-                  0.0,
-                  0.0
-                ],
-                [
-                  0.2,
-                  30.0
-                ],
-                [
-                  0.4,
-                  60.0
-                ],
-                [
-                  0.6,
-                  80.0
-                ],
-                [
-                  0.8,
-                  95.0
-                ],
-                [
-                  1.0,
-                  100.0
-                ]
-              ]
-            },
-            "missing": "reweight"
-          },
-          "cfo_to_assets": {
-            "weight": 0.4,
-            "input": {
-              "series": "cfo_to_assets_annual",
-              "aggregate": "recency_mean"
-            },
-            "score": {
-              "normalization": "peer",
-              "higher_is_better": true
-            },
-            "missing": "reweight"
-          }
-        }
-      },
       "growth": {
-        "weight": 0.08,
+        "weight": 0.12,
         "metrics": {
           "revenue_per_share_growth": {
-            "weight": 0.65,
+            "weight": 0.45,
             "input": {
               "series": "revenue_per_share_annual",
               "aggregate": "cagr_blend"
@@ -725,8 +643,44 @@
             },
             "missing": "reweight"
           },
-          "gross_margin_trend": {
+          "revenue_growth_recent": {
             "weight": 0.35,
+            "input": {
+              "metric": "revenue_growth_ttm_yoy"
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [
+                  -0.05,
+                  0.0
+                ],
+                [
+                  0.0,
+                  30.0
+                ],
+                [
+                  0.03,
+                  55.0
+                ],
+                [
+                  0.06,
+                  75.0
+                ],
+                [
+                  0.1,
+                  90.0
+                ],
+                [
+                  0.15,
+                  100.0
+                ]
+              ]
+            },
+            "missing": "reweight"
+          },
+          "gross_margin_trend": {
+            "weight": 0.2,
             "input": {
               "series": "gross_margin_annual",
               "aggregate": "recency_slope",
@@ -763,6 +717,48 @@
                 ],
                 [
                   2.0,
+                  100.0
+                ]
+              ]
+            },
+            "missing": "reweight"
+          }
+        }
+      },
+      "reinvestment": {
+        "weight": 0.08,
+        "metrics": {
+          "cash_conversion": {
+            "weight": 1.0,
+            "input": {
+              "series": "maintenance_fcf_to_ebitda_annual",
+              "aggregate": "recency_mean"
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.2,
+                  30.0
+                ],
+                [
+                  0.4,
+                  60.0
+                ],
+                [
+                  0.6,
+                  80.0
+                ],
+                [
+                  0.8,
+                  95.0
+                ],
+                [
+                  1.0,
                   100.0
                 ]
               ]
