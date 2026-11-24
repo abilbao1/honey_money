@@ -419,21 +419,27 @@ Datos de NVDA:
 - último trimestre: 96.221 M$, unos 385.000 M$ al año a ese ritmo;
 - año 1 de cada escenario: bajista 304.484 M$ (−21 %), normal 351.444 M$ (−9 %), alcista 381.741 M$ (−1 %).
 
-**Los tres escenarios suponen que las ventas bajan.** Esta ronda lo corrige y cierra lo pendiente. Lo aprobado por el usuario está marcado; lo que es propuesta tuya o mía, también.
+**Los tres escenarios suponen que las ventas bajan.** Esta ronda lo corrige y cierra lo pendiente. Lo aprobado por el usuario está marcado; lo que es propuesta tuya o mía, también. Las secciones A y E se **corrigieron el mismo día** (marcadas «corregido»); si ya habías empezado, vuelve a leerlas.
 
 ### A. Forma de los escenarios (aprobado)
 
-1. **Dos tramos de crecimiento por escenario:** crecimiento del **año 1** y crecimiento del **año 5**, con un descenso lineal entre los dos. Después, como ahora, convergencia al crecimiento terminal en los años 6–10. Sustituye al crecimiento constante de los años 1–5. El margen del año 5 no cambia.
+1. **Crecimiento del año 1 y ritmo de frenada (corregido).** Cada escenario tiene dos parámetros de crecimiento:
+   - el **crecimiento del año 1**;
+   - una **vida media**: los años que tarda en reducirse a la mitad el exceso de crecimiento sobre el terminal. En los años 1–5, crecimiento del año t = terminal + (año 1 − terminal) · 0,5^((t − 1) / vida media).
+
+   Después, como ahora, convergencia lineal al terminal en los años 6–10. Sustituye al crecimiento constante de los años 1–5. El crecimiento del año 5 **es un resultado**, no un supuesto que se tome de las tasas base.
+
+   La vida media la propone el modelo para cada escenario, con evidencia: cartera contratada, ventaja, tamaño del mercado, capacidad de producción, competencia. La lectura es sencilla: «el exceso de crecimiento se frena a la mitad cada X años». El margen del año 5 no cambia.
 2. **El año 1 se estima con confianza** a partir de lo que ya se sabe:
    - el ritmo actual (último trimestre × 4, con cuidado con la estacionalidad: compara con el mismo trimestre del año anterior);
    - la guía en vigor;
    - la cartera contratada (RPO) si la hay.
 
    El modelo lo propone con cita y Python comprueba la coherencia (punto B1).
-3. **Los años 2–5 llevan la disciplina de las tasas base**, no el año 1. Las tasas base del crecimiento se miden desde el año 1 hasta el año 5.
-4. **Ralentización de las empresas grandes:** tramos de tasas base **más finos por arriba** (25–50 %, 50–100 % y más de 100 %) y **por tamaño** (ingresos de menos de 1.000 M$, de 1.000 a 10.000 M$, de 10.000 a 100.000 M$ y de más de 100.000 M$). Si un tramo queda con menos de 30 casos, se junta con el contiguo y se dice. En NVDA el tramo de más de 100.000 M$ y más del 50 % de crecimiento tendrá muy pocos casos, o ninguno: dilo en la ficha («sin comparables históricos») y usa el tramo más cercano con muestra suficiente.
+3. **Las tasas base pasan a ser una comprobación, no la fuente del año 5 (corregido).** No se da por hecho que la empresa vaya a comportarse como las parecidas. Python muestra en qué percentil de su tramo cae el crecimiento de los años 2–5 que resulta de cada escenario. Por encima del p90 exige una justificación citada, pero **ya no se rechaza automáticamente por encima del p97** (sustituye a la regla de la ronda 3 para el crecimiento).
+4. **Referencia para la ralentización de las empresas grandes** (para la comprobación del punto 3): tramos de tasas base **más finos por arriba** (25–50 %, 50–100 % y más de 100 %) y **por tamaño** (ingresos de menos de 1.000 M$, de 1.000 a 10.000 M$, de 10.000 a 100.000 M$ y de más de 100.000 M$). Si un tramo queda con menos de 30 casos, se junta con el contiguo y se dice. En NVDA el tramo de más de 100.000 M$ y más del 50 % de crecimiento tendrá muy pocos casos, o ninguno: dilo en la ficha («sin comparables históricos») y usa el tramo más cercano con muestra suficiente.
 5. **El bajista queda libre** (ronda 5 B cerrada: sin ancla en el percentil 25), apoyado en la evidencia y con su percentil a la vista.
-6. **El crecimiento que descuenta el precio** (DCF inverso) se recalcula con la misma forma: año 1 igual al del escenario normal y un solo parámetro libre, el crecimiento del año 5. Así compara lo mismo con lo mismo.
+6. **El crecimiento que descuenta el precio** (DCF inverso) se recalcula con la misma forma. El año 1 es el del ritmo actual, y el parámetro que se despeja es la vida media: «el precio descuenta que el exceso de crecimiento se frene a la mitad cada X años». Si el precio queda por debajo incluso de una frenada inmediata, se despeja el crecimiento del año 1 con la vida media mínima, y se dice.
 
 ### B. Coherencia nueva
 
@@ -472,24 +478,29 @@ Datos de NVDA:
 
 ### E. Fallos de método que he encontrado (propuestas: preséntalas con datos, no las apliques sin aprobación)
 
-1. **Márgenes de pico en empresas cíclicas.** La estrategia mid/large no excluye las cíclicas, y el margen de partida es el de los últimos 12 meses. Una empresa en lo alto del ciclo (cobre, equipos eléctricos, restauración) sale barata en FAST y con un escenario normal sobre márgenes de pico. Es la otra cara del problema de NVDA y un camino típico hacia la trampa de valor.
+1. ~~**Márgenes de pico en empresas cíclicas.**~~ **Retirado (corregido):** el usuario ya lo decidió en la ronda 2. El margen de partida es el de los últimos 12 meses sin extraordinarios citados, y el margen del año 5 de cada escenario lo propone el modelo con evidencia y con su percentil en las tasas base de cambio de margen. No se cambia. Lo que sigue queda solo como registro: La estrategia mid/large no excluye las cíclicas, y el margen de partida es el de los últimos 12 meses. Una empresa en lo alto del ciclo (cobre, equipos eléctricos, restauración) sale barata en FAST y con un escenario normal sobre márgenes de pico. Es la otra cara del problema de NVDA y un camino típico hacia la trampa de valor.
 
    **Propuesta:** si el margen de los últimos 12 meses supera en más de X puntos su mediana de 7 años (o la empresa está en una industria cíclica de la FF48), el normal parte del margen de ciclo y no del de los últimos 12 meses, salvo justificación con cita. Además, va al cuadro de coherencia («margen de partida frente a su ciclo»).
-2. **Probabilidades fijas 25/50/25.** Son iguales para todas las empresas. Se mantienen por comparabilidad, pero muestra en la ficha la rentabilidad ponderada también con las probabilidades del modelo, cuando difieran en más de 10 puntos.
-3. **Inversión de crecimiento dentro del margen de caja.** En plena expansión (capex de 3 a 4 veces la amortización, o capital circulante que crece más que las ventas), el FCF actual infravalora el negocio. La reinversión no se modela por separado. **Propuesta:** mostrar en la pregunta 8 el margen de caja con el capex de mantenimiento (capex hasta la amortización) como dato informativo, sin cambiar la valoración.
+2. **Probabilidades (corregido):** se quedan fijas, 25/50/25, por ahora. Las probabilidades por empresa (a partir de la resiliencia, el historial de sorpresas frente a la guía, etc.) se estudian después; están en el roadmap. No hace falta nada en esta ronda.
+3. **Inversión (aprobado, corregido):** la inversión no se penaliza. DEEP la analiza a fondo:
+   - en la pregunta 8, el margen de caja con solo el capex de mantenimiento (capex hasta la amortización), como dato informativo junto al FCF;
+   - en la pregunta 5, si la inversión está dando retornos: los ingresos ganados por dólar reinvertido (ya existe) y lo que dicen los documentos.
+
+   No cambia la valoración de DEEP.
 4. **Sesgo de supervivencia de las tasas base:** del 23 % al 30 % de los casos desaparece. Como las tasas base se usan para frenar el optimismo, ese sesgo las hace más permisivas, no más estrictas. Que conste en la ficha (ya consta) y en la auditoría.
 
 ### F. Prueba
 
 1. Aplica A–D. Rehaz **NVDA** (tesis, antítesis y redacción; las lecturas, de la caché, más los 8-K que falten) y **DECK** (para comprobar que la forma nueva no cambia lo que estaba bien).
-2. Analiza **MLI** (Mueller Industries, puesto 7 de mid/large): una industrial ligada al precio del cobre, para probar el punto E1 con datos de una empresa posiblemente en lo alto del ciclo.
+2. Analiza **MLI** (Mueller Industries, puesto 7 de mid/large): una industrial ligada al precio del cobre, un perfil distinto a NVDA y DECK.
 3. Ejecuta `deep check` con el precio del día si ya hay clave de Twelve Data.
 4. Presenta:
    - NVDA antes y después (año 1, valores y rentabilidades);
    - DECK antes y después;
-   - la ficha de MLI y su margen frente a su ciclo;
+   - la ficha de MLI;
    - la causa del fallo de los 8-K;
-   - las propuestas de E con datos.
+   - los datos de E3 en las tres empresas;
+   - una propuesta de vidas medias por defecto, por si el modelo no tiene evidencia, con los datos de las tres.
 
    **Para y espera.**
 

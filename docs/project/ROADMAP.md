@@ -50,14 +50,24 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 - [x] 1.5c Ronda 4 (2026-11-24): la cabecera es la tesis en una frase (el diagnóstico del frenazo pasa a la pregunta 5 y solo si hay frenazo), un único párrafo de entrada que junta resumen y pregunta 1, cifras en formato español, vencimientos de deuda del XBRL, comprobar por qué el bajista cae en el precio, y el HTML por empresa y la página índice generados desde la base de datos. Hecha con DECK.
 - [x] 1.5d Ronda 5 (2026-11-24): la pregunta 1 vuelve como párrafo de entrada sin resumen, el bajista no se ancla al precio (rehacer tesis y antítesis de DECK), una sola skill en `.agents/skills`; empresa nueva: NVDA. Probar y parar.
 - [x] 1.5e Ronda 6 (2026-11-24): seguimiento de la tesis desde DEEP. Todo se mide contra los tres caminos de los escenarios: hitos del escenario normal calculados por Python (ingresos y margen entre el bajista y el normal a 12 y 24 meses, y la guía) más 1–2 hitos de la tesis validados contra los escenarios; cuadro de coherencia entre todas las estimaciones (orden, tasas base, guía, historia, reinversión y seguimiento); registro de revisiones (intacta, reforzada, debilitada o rota) en `deep check`; camino esperado de cada escenario frente al real; niveles de alerta de salida por precio (rentabilidad implícita al precio de hoy) y por la tesis (umbrales en propuesta). Se prueba con DECK y NVDA junto con la ronda 5; última parada antes del resto.
-- [ ] 1.5f Ronda 7 (2026-11-24): escenarios con crecimiento del año 1 (ritmo actual, guía, cartera) y del año 5 con descenso entre ambos; tasas base para los años 2–5 por tramos más finos de crecimiento y por tamaño; coherencia con el ritmo actual; bajista libre; análisis fijo con revisiones por precio (descarga mínima del último cierre) y por resultados (análisis a ciegas y conciliación); alertas por precio solo en los niveles 3 y 4; arreglos de 8-K, XBRL, relevos, recompras y validadores. Propuestas pendientes: margen de ciclo en cíclicas, probabilidades del modelo a la vista, margen con capex de mantenimiento. Prueba con NVDA, DECK y MLI.
-- [ ] 1.5g **FAST: valoración que tenga en cuenta el crecimiento (urgente; bloquea 1.6).** Diagnóstico del 2026-11-24:
+- [ ] 1.5f Ronda 7 (2026-11-24): escenarios con crecimiento del año 1 (ritmo actual, guía, cartera) y del año 5 con descenso entre ambos; tasas base para los años 2–5 por tramos más finos de crecimiento y por tamaño; coherencia con el ritmo actual; bajista libre; análisis fijo con revisiones por precio (descarga mínima del último cierre) y por resultados (análisis a ciegas y conciliación); alertas por precio solo en los niveles 3 y 4; arreglos de 8-K, XBRL, relevos, recompras y validadores. Corregida el mismo día: el año 5 sale del año 1 y de una vida media de la frenada (las tasas base quedan como comprobación que pide cita, sin rechazo automático); el margen se queda como se decidió en la ronda 2; la inversión no se penaliza y DEEP la analiza. Prueba con NVDA, DECK y MLI.
+- [ ] 1.5g **FAST: la estrategia mid/large pasa a llamarse `value_investing`, y su valoración debe tener en cuenta el crecimiento (urgente; bloquea 1.6).** La estrategia small queda **aparcada**: no se ejecuta ni pasa a DEEP hasta rehacerla. Diagnóstico del 2026-11-24:
   - en las dos estrategias la valoración solo mide rentabilidades sobre resultados pasados (caja, beneficio operativo y beneficio bruto sobre el valor de empresa; en small también EBITDA y ventas ajustadas por crecimiento);
   - la parte relativa, que sí tiene en cuenta el crecimiento, está desactivada en las dos porque su ajuste no llega al mínimo exigido (R² 0,21 y 0,10, frente a 0,30);
   - la correlación entre valoración y crecimiento es de −0,16 y −0,15: una estrategia de crecimiento penaliza a las empresas que crecen (NVDA, con un 83 %, saca 54);
   - en small, las seleccionadas crecen menos que su universo (mediana de varios años del 7 % frente al 11 %).
 
-  **Propuesta, pendiente de decisión del usuario:** que FAST valore con una rentabilidad implícita mecánica, sin LLM. Sería un DCF con el crecimiento actual convergiendo según las tasas base de su tramo de tamaño y crecimiento, y con el margen actual o el de ciclo. Es la misma lógica que DEEP: FAST ordenaría por lo mismo que luego mide DEEP. Se compara con la salida de referencia y la diferencia (cambiará la selección) la aprueba el usuario.
+  **Lo que quiere el usuario:**
+  - la valoración sirve para no entrar en empresas muy caras, pero un precio justo con un crecimiento alto previsto es una buena señal;
+  - el crecimiento se mide con los últimos trimestres (interanual del último trimestre y de 12 meses), y DEEP comprueba después si se puede mantener;
+  - la inversión no se valora en FAST ni a favor ni en contra: la caja se mide antes de la inversión de crecimiento (flujo operativo − capex de mantenimiento, aproximado por la amortización, − remuneración en acciones), y DEEP la analiza a fondo.
+
+  **Propuesta, con la fórmula pendiente de decisión del usuario:** que FAST valore con una rentabilidad implícita mecánica, sin LLM, con la misma forma que DEEP:
+  - año 1 = crecimiento reciente;
+  - frenada con una vida media fija por defecto;
+  - margen de caja antes de la inversión de crecimiento.
+
+  La puntuación sería su percentil en el universo. Así FAST ordena por lo mismo que luego mide DEEP. Se compara con la salida de referencia y la diferencia, que cambiará la selección, la aprueba el usuario. Al renombrar la estrategia se repasan también sus otros ajustes para encajar con el value investing (ver memoria).
 - [ ] 1.6 Las empresas de la nueva selección de las dos estrategias (tras 1.5g), con la skill, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
 - [ ] 1.7 **Auditoría de cierre**.
 
@@ -83,6 +93,8 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 
 ## Fase 4 — Estrategias
 
+- [ ] 4.0 **Estrategia growth** (nueva, cuando `value_investing` esté cerrada), con sus propias preguntas en DEEP: ¿se puede sostener el crecimiento?, ¿se amortizarán las inversiones?, ¿puede establecerse como empresa de referencia en su sector? Y la estrategia small, rehecha desde cero.
+- [ ] 4.0b Probabilidades de los escenarios por empresa (resiliencia, historial de sorpresas y decepciones frente a la guía…) en lugar de 25/50/25 fijas.
 - [ ] 4.1 La estrategia como objeto único que configura el resto de etapas (DEEP, tamaño de posición, venta, alertas). El filtro y el score por estrategia quedan hechos en la Fase 0.9.
 - [ ] 4.2 Asistente para que el usuario defina o ajuste una estrategia.
 - [ ] 4.3 **Auditoría de cierre**.
