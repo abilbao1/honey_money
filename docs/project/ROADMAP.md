@@ -39,7 +39,7 @@ Detalle: `docs/audits/fase0_9.md`. FAST queda terminado: un solo motor y cada es
 
 ## Fase 1 — DEEP: análisis en profundidad y base de datos local  ← PRIORIDAD ACTUAL
 
-Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del futuro respaldada por números (escenarios bajista, normal y alcista con supuestos citados, proyecciones y rango de valor), con el peligro principal en mente: **la trampa de valor** (barata, buenos fundamentales históricos, pero perdiendo fuerza sin capacidad de revertirlo). Bloques: recopilar (Python) → señales numéricas de deterioro (Python) → lectura de documentos con cuestionario fijo y citas (LLM, una sola vez por documento) → tesis → antítesis como pre-mortem (LLM) → proyecciones, DCF y DCF inverso (Python) → ficha y criterios de invalidación medibles. Incluye la base de datos local (SQLite; absorbe la antigua 0.10). Fuentes gratuitas y de formato uniforme; transcripciones, datos de mercado (van a la Fase 2), tasas base y FRED fuera de la v1. Vertical primero (ADBE propuesta). Prompt: `docs/project/prompts/fase1_deep.md`.
+Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del futuro respaldada por números (escenarios bajista, normal y alcista con supuestos citados, proyecciones y rango de valor), con el peligro principal en mente: **la trampa de valor** (barata, buenos fundamentales históricos, pero perdiendo fuerza sin capacidad de revertirlo). Bloques: recopilar (Python) → señales numéricas de deterioro (Python) → lectura de documentos con cuestionario fijo y citas (LLM, una sola vez por documento) → tesis → antítesis como pre-mortem (LLM) → proyecciones, DCF y DCF inverso (Python) → ficha y criterios de invalidación medibles. Incluye la base de datos local (SQLite; absorbe la antigua 0.10). Fuentes gratuitas y de formato uniforme; transcripciones, datos de mercado (van a la Fase 3), tasas base y FRED fuera de la v1. Vertical primero (ADBE propuesta). Prompts: `docs/project/prompts/fase1_deep.md` (DEEP) y `docs/project/prompts/fase1_value.md` (estrategia `value_investing`, FAST y DEEP). Desde el 2026-11-24 la fase se cierra con `value_investing`; la estrategia de crecimiento y la small pasan a la Fase 4.
 
 - [x] 1.1 Diseño corto (`docs/deep/diseno.md`) con la viabilidad comprobada de cada fuente, el esquema de la base de datos y el coste del LLM.
 - [x] 1.2 Primera vertical de punta a punta: ADBE (2026-11-23). El LLM funciona por API (`src/llm`) o con la skill `deep-llm` del proyecto mediante una cola de peticiones.
@@ -50,54 +50,59 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 - [x] 1.5c Ronda 4 (2026-11-24): la cabecera es la tesis en una frase (el diagnóstico del frenazo pasa a la pregunta 5 y solo si hay frenazo), un único párrafo de entrada que junta resumen y pregunta 1, cifras en formato español, vencimientos de deuda del XBRL, comprobar por qué el bajista cae en el precio, y el HTML por empresa y la página índice generados desde la base de datos. Hecha con DECK.
 - [x] 1.5d Ronda 5 (2026-11-24): la pregunta 1 vuelve como párrafo de entrada sin resumen, el bajista no se ancla al precio (rehacer tesis y antítesis de DECK), una sola skill en `.agents/skills`; empresa nueva: NVDA. Probar y parar.
 - [x] 1.5e Ronda 6 (2026-11-24): seguimiento de la tesis desde DEEP. Todo se mide contra los tres caminos de los escenarios: hitos del escenario normal calculados por Python (ingresos y margen entre el bajista y el normal a 12 y 24 meses, y la guía) más 1–2 hitos de la tesis validados contra los escenarios; cuadro de coherencia entre todas las estimaciones (orden, tasas base, guía, historia, reinversión y seguimiento); registro de revisiones (intacta, reforzada, debilitada o rota) en `deep check`; camino esperado de cada escenario frente al real; niveles de alerta de salida por precio (rentabilidad implícita al precio de hoy) y por la tesis (umbrales en propuesta). Se prueba con DECK y NVDA junto con la ronda 5; última parada antes del resto.
-- [ ] 1.5f Ronda 7 (2026-11-24): escenarios con crecimiento del año 1 (ritmo actual, guía, cartera) y del año 5 con descenso entre ambos; tasas base para los años 2–5 por tramos más finos de crecimiento y por tamaño; coherencia con el ritmo actual; bajista libre; análisis fijo con revisiones por precio (descarga mínima del último cierre) y por resultados (análisis a ciegas y conciliación); alertas por precio solo en los niveles 3 y 4; arreglos de 8-K, XBRL, relevos, recompras y validadores. Corregida el mismo día: el año 5 sale del año 1 y de una vida media de la frenada (las tasas base quedan como comprobación que pide cita, sin rechazo automático); el margen se queda como se decidió en la ronda 2; la inversión no se penaliza y DEEP la analiza. Prueba con NVDA, DECK y MLI.
-- [ ] 1.5g **FAST: la estrategia mid/large pasa a llamarse `value_investing`, y su valoración debe tener en cuenta el crecimiento (urgente; bloquea 1.6).** La estrategia small queda **aparcada**: no se ejecuta ni pasa a DEEP hasta rehacerla. Diagnóstico del 2026-11-24:
-  - en las dos estrategias la valoración solo mide rentabilidades sobre resultados pasados (caja, beneficio operativo y beneficio bruto sobre el valor de empresa; en small también EBITDA y ventas ajustadas por crecimiento);
-  - la parte relativa, que sí tiene en cuenta el crecimiento, está desactivada en las dos porque su ajuste no llega al mínimo exigido (R² 0,21 y 0,10, frente a 0,30);
-  - la correlación entre valoración y crecimiento es de −0,16 y −0,15: una estrategia de crecimiento penaliza a las empresas que crecen (NVDA, con un 83 %, saca 54);
-  - en small, las seleccionadas crecen menos que su universo (mediana de varios años del 7 % frente al 11 %).
+- [~] 1.5f Ronda 7 (2026-11-24, corregida el mismo día). Primero los arreglos de la sección D (8-K y Finnhub, XBRL, relevos, recompras, validadores), que sirven a cualquier estrategia. Después, los escenarios: año 1 a partir del ritmo actual, la guía y la cartera; frenada con vida media; tasas base como comprobación que pide cita; bajista libre. Y las revisiones: análisis fijo, revisión por precio y revisión por resultados (a ciegas y con conciliación); alertas por precio solo en los niveles 3 y 4.
+- [ ] 1.5g **Estrategia `value_investing`** (prompt: `docs/project/prompts/fase1_value.md`). Es la estrategia que se pule primero. En FAST, un `.json` nuevo: sin puerta de crecimiento pero sin negocios que menguan, caja consistente, más peso a la estabilidad, a la rentabilidad sostenida y al trato al accionista (dividendos, recompras, participación de los directivos), y valoración por rentabilidades más el valor sin crecimiento. `mid_large.json` se conserva sin cambios. En DEEP, para esta estrategia: poder de fijación de precios, valor sin crecimiento, dividendos y rentabilidad total para el accionista, recompras frente a un valor prudente, margen de seguridad y **prueba de olfato** de los escenarios. Se comprueba con un informe de sesgos de FAST y con **casos de control** (análisis en una fecha pasada frente a lo que pasó después).
+- [ ] 1.6 Toda la selección de `value_investing`, con la skill, incremental y reanudable: recuento de uso de cada variable, recalibración de los umbrales marcados como propuesta y elección de la métrica principal (margen de seguridad o rentabilidad implícita).
+- [ ] 1.6b Revisiones en marcha con datos reales: precio diario (`fetch` mínimo con Twelve Data y caché), una revisión por precio y una por resultados (un 10-Q nuevo de una empresa analizada) de punta a punta.
+- [ ] 1.6c Limpieza de cierre:
+  - el mandato de DEEP, hecho de siete rondas de parches, se consolida en `docs/deep/diseno.md` como descripción del estado actual (sin historia; git la guarda);
+  - se borran, con el sí del usuario, los análisis que ya no sirven (el análisis 4 de DECK por API y sus lecturas, y los análisis de configuraciones antiguas);
+  - repaso de la base de datos: qué guarda, qué no y cómo conserva el histórico.
+- [ ] 1.7 **Auditoría de cierre** de la Fase 1, con la suite completa, y fusión y push a `origin`.
 
-  **Lo que quiere el usuario:**
-  - la valoración sirve para no entrar en empresas muy caras, pero un precio justo con un crecimiento alto previsto es una buena señal;
-  - el crecimiento se mide con los últimos trimestres (interanual del último trimestre y de 12 meses), y DEEP comprueba después si se puede mantener;
-  - la inversión no se valora en FAST ni a favor ni en contra: la caja se mide antes de la inversión de crecimiento (flujo operativo − capex de mantenimiento, aproximado por la amortización, − remuneración en acciones), y DEEP la analiza a fondo.
+**Para cerrar la Fase 1 hace falta**, además de lo anterior:
+- que la selección de `value_investing` sea reconocible como «buenos negocios baratos», según el informe de sesgos;
+- que los casos de control salgan bien: las trampas detectadas y las buenas no descartadas;
+- que una revisión por precio y otra por resultados funcionen sin intervención manual.
 
-  **Propuesta, con la fórmula pendiente de decisión del usuario:** que FAST valore con una rentabilidad implícita mecánica, sin LLM, con la misma forma que DEEP:
-  - año 1 = crecimiento reciente;
-  - frenada con una vida media fija por defecto;
-  - margen de caja antes de la inversión de crecimiento.
+## Fase 2 — Herramienta: centralizar los procesos (interfaz, portfolio, watchlist y diario)
 
-  La puntuación sería su percentil en el universo. Así FAST ordena por lo mismo que luego mide DEEP. Se compara con la salida de referencia y la diferencia, que cambiará la selección, la aprueba el usuario. Al renombrar la estrategia se repasan también sus otros ajustes para encajar con el value investing (ver memoria).
-- [ ] 1.6 Las empresas de la nueva selección de las dos estrategias (tras 1.5g), con la skill, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
-- [ ] 1.7 **Auditoría de cierre**.
+La siguiente fase tras DEEP (decisión del 2026-11-24): un sitio desde el que lanzar y consultar FAST, DEEP y las revisiones, y llevar la watchlist, el portfolio y el diario.
 
-## Fase 2 — Análisis técnico (corrección e integración de `tecnica`)
 
-- [ ] 2.1 Corregir la beta falsa (el SPY era una copia de la propia acción en `demo.py`).
-- [ ] 2.2 Conectar las secciones que hoy salen vacías (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`).
-- [ ] 2.3 Arreglar `requirements.txt` (codificación mixta, falta `ta`) y sacar `__pycache__` de git.
-- [ ] 2.4 Integrar como módulo `src/technical/` de federales, con caché local de Twelve Data.
-- [ ] 2.5 Alimentar el plan de entrada con el rango de valor que produce DEEP.
-- [ ] 2.6 Datos de mercado para el análisis (momentum relativo, posiciones cortas, volatilidad), fuera de DEEP por decisión del usuario.
-- [ ] 2.7 **Auditoría de cierre**.
+- [ ] 2.1 Ampliar la base de datos local (Fase 1) con portfolio, watchlist y diario.
+- [ ] 2.2 Interfaz Streamlit como capa fina sobre la librería.
+- [ ] 2.2b Formato de los informes de FAST: el HTML de DEEP (ficha por empresa e índice por corte, desde la base de datos) se adelanta a la Fase 1 (1.5c); queda decidir si FAST tiene también su HTML con la misma plantilla. Plantilla de DEEP a revisar: gráficos dentro de la sección que les corresponde, párrafos más cortos y más vida visual; se conservan el detalle en desplegable y el modo oscuro.
+- [ ] 2.3 Watchlist (entrada desde FAST/DEEP o manual).
+- [ ] 2.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
+- [ ] 2.5 Diario de inversión: tesis, entrada, criterios de debilitamiento, estado de la tesis e histórico de cambios.
+- [ ] 2.6 **Auditoría de cierre**.
 
-## Fase 3 — Interfaz, portfolio, watchlist y diario
+## Fase 3 — Análisis técnico (corrección e integración de `tecnica`)
 
-- [ ] 3.1 Ampliar la base de datos local (Fase 1) con portfolio, watchlist y diario.
-- [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería.
-- [ ] 3.2b Formato de los informes de FAST: el HTML de DEEP (ficha por empresa e índice por corte, desde la base de datos) se adelanta a la Fase 1 (1.5c); queda decidir si FAST tiene también su HTML con la misma plantilla. Plantilla de DEEP a revisar: gráficos dentro de la sección que les corresponde, párrafos más cortos y más vida visual; se conservan el detalle en desplegable y el modo oscuro.
-- [ ] 3.3 Watchlist (entrada desde FAST/DEEP o manual).
-- [ ] 3.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
-- [ ] 3.5 Diario de inversión: tesis, entrada, criterios de debilitamiento, estado de la tesis e histórico de cambios.
-- [ ] 3.6 **Auditoría de cierre**.
+- [ ] 3.1 Corregir la beta falsa (el SPY era una copia de la propia acción en `demo.py`).
+- [ ] 3.2 Conectar las secciones que hoy salen vacías (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`).
+- [ ] 3.3 Arreglar `requirements.txt` (codificación mixta, falta `ta`) y sacar `__pycache__` de git.
+- [ ] 3.4 Integrar como módulo `src/technical/` de federales, con caché local de Twelve Data.
+- [ ] 3.5 Alimentar el plan de entrada con el rango de valor que produce DEEP.
+- [ ] 3.6 Datos de mercado para el análisis (momentum relativo, posiciones cortas, volatilidad), fuera de DEEP por decisión del usuario.
+- [ ] 3.7 **Auditoría de cierre**.
 
 ## Fase 4 — Estrategias
 
-- [ ] 4.0 **Estrategia growth** (nueva, cuando `value_investing` esté cerrada), con sus propias preguntas en DEEP: ¿se puede sostener el crecimiento?, ¿se amortizarán las inversiones?, ¿puede establecerse como empresa de referencia en su sector? Y la estrategia small, rehecha desde cero.
+- [ ] 4.0 **Estrategia growth** (cuando `value_investing` esté cerrada).
+  - **FAST: cambiar la valoración del precio.** Diagnóstico del 2026-11-24 con la estrategia actual: la valoración solo mide rentabilidades sobre resultados pasados; la parte relativa, que tiene en cuenta el crecimiento, está desactivada (R² 0,21 < 0,30); la correlación entre valoración y crecimiento es de −0,16; NVDA, que crece un 83 %, saca 54. Lo que quiere el usuario: no entrar en empresas muy caras, pero un precio justo con un crecimiento alto previsto es buena señal; el crecimiento se mide con los últimos trimestres; la inversión no puntúa ni a favor ni en contra. Propuesta: una rentabilidad implícita mecánica (año 1 = crecimiento reciente, frenada con vida media por defecto, caja antes de la inversión de crecimiento), con la misma forma que DEEP.
+  - **DEEP: repensar las preguntas.** ¿Se puede sostener el crecimiento? ¿Se amortizarán las inversiones (retorno de lo reinvertido)? ¿Puede establecerse como empresa de referencia en su sector?
+  - **DEEP: cómo se estima el crecimiento.**
+    - Corto plazo (años 1–2), desde dentro de la empresa: ritmo actual, guía, cartera y compromisos con proveedores.
+    - Largo plazo: tamaño del mercado por cuota, propuestos con cita y con el crecimiento calculado por Python.
+    - Empresas parecidas del pasado, ajustadas por tamaño, crecimiento y rentabilidad, solo como contraste. Si no hay comparables, se dice.
+    - Prueba de olfato.
+  - **Casos de control propios**, por ejemplo una gran tecnológica barata tras un desplome que luego se recuperó.
+- [ ] 4.0a Estrategia small (asimetría), rehecha desde cero después de growth.
 - [ ] 4.0b Probabilidades de los escenarios por empresa (resiliencia, historial de sorpresas y decepciones frente a la guía…) en lugar de 25/50/25 fijas.
 - [ ] 4.1 La estrategia como objeto único que configura el resto de etapas (DEEP, tamaño de posición, venta, alertas). El filtro y el score por estrategia quedan hechos en la Fase 0.9.
-- [ ] 4.2 Asistente para que el usuario defina o ajuste una estrategia.
-- [ ] 4.3 **Auditoría de cierre**.
+- [ ] 4.2 **Auditoría de cierre**.
 
 ## Fase 5 — Noticias, seguimiento y calendario
 

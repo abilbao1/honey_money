@@ -1,6 +1,6 @@
 Vas a continuar la Fase 1 del proyecto federales: **DEEP**, el análisis en profundidad de las empresas que selecciona FAST, junto con la **base de datos local** donde se guarda.
 
-Este mandato es la versión revisada del 2026-11-23, con las **rondas 3 a 7** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 7. Si una ronda posterior contradice a una anterior, manda la posterior. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
+Este mandato es la versión revisada del 2026-11-23, con las **rondas 3 a 7** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 7. Si una ronda posterior contradice a una anterior, manda la posterior. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». El trabajo actual sigue en `docs/project/prompts/fase1_value.md`. La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
 
 ## Contexto
 
@@ -412,6 +412,13 @@ En cada revisión, Python calcula un **nivel de alerta de salida**. Tiene dos ca
 3. Con el visto bueno: ADBE y las 26 restantes, el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos. Después, la auditoría.
 
 ## Ronda 7: escenarios que se mojan, revisiones y fallos de método
+
+> **Actualización del 2026-11-24.** El trabajo sigue en `docs/project/prompts/fase1_value.md` (estrategia `value_investing`). De esta ronda:
+> - haz primero la **sección D**;
+> - las secciones A–C se aplican dentro de esa fase;
+> - la prueba de la sección F (NVDA, DECK y MLI) se sustituye por las paradas de `fase1_value.md`.
+>
+> El método de crecimiento a largo plazo (tamaño del mercado por cuota) es para la estrategia growth (roadmap, Fase 4), no para esta.
 
 La revisión de NVDA (rondas 5 y 6) sacó a la luz un fallo de fondo. Los escenarios parten de los ingresos de los últimos 12 meses y aplican un crecimiento constante durante cinco años, limitado por tasas base demasiado gruesas. Con eso, una empresa que crece al 106 % sale con un escenario normal que cae desde su último trimestre.
 
