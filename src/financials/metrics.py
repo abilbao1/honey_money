@@ -1166,3 +1166,166 @@ def _ev_gp(c: Company) -> Value:
     if gp.value <= 0 or ev.value <= 0:
         return missing(NOT_COMPUTABLE, "gross profit or enterprise value <= 0")
     return Value(ev.value / gp.value, OK, ev.as_of)
+
+
+# ---------------------------------------------------------------------------
+# Cash consistency, maintenance cash flow and shareholder returns
+# ---------------------------------------------------------------------------
+
+def _maintenance_da_ttm(c: Company) -> Optional[float]:
+    da = c.get("depreciation_and_amortization_ttm")
+    if da.ok:
+        return da.value
+    fy = c.annual_latest("depreciation_and_amortization")
+    return fy.value if fy.ok else None
+
+
+@metric("fcf_positive_years_share", window="5Y", unit="RATIO",
+        definition="Proporción de los últimos 5 ejercicios (mínimo 3 con dato) en los que el flujo de caja libre fue positivo.")
+def _fcf_pos_share(c: Company) -> Value:
+    fys = c.fiscal_years(5)
+    vals = []
+    for _, _, end in fys:
+        cfo, capex = annual_value(c, "operating_cash_flow", end), annual_value(c, "capex", end)
+        if cfo is not None and capex is not None:
+            vals.append(cfo - capex)
+    if len(vals) < 3:
+        return missing(NOT_COMPUTABLE, f"only {len(vals)} fiscal years with FCF (need >= 3)")
+    return Value(sum(1 for v in vals if v > 0) / len(vals), OK, fys[0][2], f"{sum(1 for v in vals if v > 0)}/{len(vals)} FYs")
+
+
+@metric("maintenance_fcf_ttm", window="TTM", unit="USD",
+        definition="Caja TTM antes de inversión de crecimiento y tras remuneración en acciones: "
+                   "flujo operativo − min(capex, amortización) − remuneración en acciones.")
+def _maint_fcf_ttm(c: Company) -> Value:
+    cfo, capex = c.get("operating_cash_flow_ttm"), c.get("capex_ttm")
+    if not (cfo.ok and capex.ok):
+        return first_missing(cfo, capex)
+    da = _maintenance_da_ttm(c)
+    sbc = c.get("stock_based_compensation_ttm")
+    sbc_val = sbc.value if sbc.ok else 0.0
+    maint_capex = min(capex.value, da) if da is not None else capex.value
+    note = "" if da is not None else "no D&A reported: full capex used"
+    return Value(cfo.value - maint_capex - sbc_val, OK, cfo.as_of, note)
+
+
+@metric("maintenance_fcf_to_ev", window="MARKET", unit="RATIO",
+        definition="Rentabilidad de caja de mantenimiento TTM: (flujo operativo − min(capex, amortización) − SBC) / valor de empresa.")
+def _maint_fcf_ev(c: Company) -> Value:
+    return _ev_yield(c, "maintenance_fcf_ttm")
+
+
+@metric("normalized_maintenance_fcf_ttm", window="5Y", unit="USD",
+        definition="Caja normal prudente antes de inversión de crecimiento: el menor entre la caja de mantenimiento TTM y "
+                   "los ingresos TTM multiplicados por la mediana de 5 ejercicios del margen de caja de mantenimiento.")
+def _norm_maint_fcf(c: Company) -> Value:
+    import statistics
+
+    ttm_v = c.get("maintenance_fcf_ttm")
+    if not ttm_v.ok:
+        return ttm_v
+    rev = c.get("revenue_ttm")
+    if not (rev.ok and rev.value > 0):
+        return ttm_v
+    margins = []
+    for _, _, end in c.fiscal_years(5):
+        o = annual_value(c, "operating_cash_flow", end)
+        cx = annual_value(c, "capex", end)
+        da = annual_value(c, "depreciation_and_amortization", end)
+        sb = annual_value(c, "stock_based_compensation", end) or 0.0
+        rv = annual_value(c, "revenue", end)
+        if o is not None and cx is not None and rv is not None and rv > 0:
+            mcx = min(cx, da) if da is not None else cx
+            margins.append((o - mcx - sb) / rv)
+    if len(margins) < 3:
+        return Value(ttm_v.value, OK, ttm_v.as_of, "fewer than 3 FYs for normalization: TTM used")
+    norm = rev.value * statistics.median(margins)
+    if norm < ttm_v.value:
+        return Value(norm, OK, ttm_v.as_of, f"capped by 5Y median maintenance margin ({statistics.median(margins):.1%})")
+    return Value(ttm_v.value, OK, ttm_v.as_of, f"TTM below 5Y median maintenance margin ({statistics.median(margins):.1%})")
+
+
+@metric("normalized_maintenance_fcf_to_ev", window="MARKET", unit="RATIO",
+        definition="Caja normal prudente antes de inversión de crecimiento / valor de empresa.")
+def _norm_maint_fcf_ev(c: Company) -> Value:
+    return _ev_yield(c, "normalized_maintenance_fcf_ttm")
+
+
+@_derived_series("maintenance_fcf_to_ebitda_annual",
+                 "Conversión de caja antes de capex de crecimiento: "
+                 "(flujo operativo − min(capex, amortización) − remuneración en acciones) / (beneficio operativo + amortización).")
+def _maint_conv_s(c, end, prev):
+    cfo, capex = annual_value(c, "operating_cash_flow", end), annual_value(c, "capex", end)
+    da = annual_value(c, "depreciation_and_amortization", end)
+    sbc = annual_value(c, "stock_based_compensation", end) or 0.0
+    oi = annual_value(c, "operating_income", end)
+    if cfo is None or capex is None or oi is None:
+        return None
+    mcx = min(capex, da) if da is not None else capex
+    return _pos_ratio(cfo - mcx - sbc, oi + (da or 0.0))
+
+
+@metric("dividend_yield_ttm", window="MARKET", unit="RATIO",
+        definition="Rentabilidad por dividendo TTM: dividendos pagados TTM / capitalización.")
+def _div_yield(c: Company) -> Value:
+    div, mc = c.get("dividends_paid_ttm"), c.get("market_cap")
+    if not (div.ok and mc.ok):
+        return first_missing(div, mc)
+    if mc.value <= 0:
+        return missing(NOT_COMPUTABLE, "market cap <= 0")
+    return Value(div.value / mc.value, OK, div.as_of)
+
+
+@metric("dividend_coverage_ttm", window="TTM", unit="RATIO",
+        definition="Cobertura del dividendo por caja de mantenimiento: caja de mantenimiento TTM / dividendos pagados TTM "
+                   "(solo para empresas que pagan dividendo).")
+def _div_cov(c: Company) -> Value:
+    div = c.get("dividends_paid_ttm")
+    if not div.ok or div.value <= 0:
+        return missing(NOT_APPLICABLE, "no dividend paid")
+    mcf = c.get("maintenance_fcf_ttm")
+    if not mcf.ok:
+        return mcf
+    return Value(mcf.value / div.value, OK, mcf.as_of)
+
+
+@metric("dividend_cuts_5y", window="5Y", unit="COUNT",
+        definition="Número de recortes anuales (> 5 %) del dividendo por acción en los últimos 5 ejercicios "
+                   "(ignora la vuelta a la normalidad tras un dividendo extraordinario de un solo año; solo pagadoras).")
+def _div_cuts(c: Company) -> Value:
+    fys = c.fiscal_years(5)
+    dps: List[Optional[float]] = []
+    for _, _, end in fys:
+        dv = annual_value(c, "dividends_paid", end)
+        sh = annual_value(c, "shares_diluted_weighted_avg", end)
+        if dv is not None and dv > 0 and sh and sh > 0:
+            dps.append(dv / sh)
+        elif dv == 0:
+            dps.append(0.0)
+        else:
+            dps.append(None)
+    paid = sum(1 for x in dps if x is not None and x > 0)
+    if paid < 2:
+        return missing(NOT_APPLICABLE, "fewer than 2 fiscal years with dividends paid")
+    cuts = 0
+    for i in range(len(dps) - 1):
+        cur, prev = dps[i], dps[i + 1]
+        if prev is not None and prev > 0 and cur is not None and cur < prev * 0.95:
+            prev2 = dps[i + 2] if i + 2 < len(dps) else None
+            if prev2 is not None and prev2 > 0 and prev > prev2 * 1.5 and cur >= prev2 * 0.95:
+                continue  # one-year special dividend reverting to a rising regular dividend
+            cuts += 1
+    return Value(float(cuts), OK, fys[0][2], f"{paid} FYs with dividends")
+
+
+@metric("shareholder_yield_ttm", window="MARKET", unit="RATIO",
+        definition="Rentabilidad total para el accionista TTM: (dividendos + recompras − emisión de acciones) / capitalización.")
+def _sh_yield(c: Company) -> Value:
+    mc = c.get("market_cap")
+    if not mc.ok or mc.value <= 0:
+        return first_missing(mc)
+    div, rep, iss = c.get("dividends_paid_ttm"), c.get("share_repurchases_ttm"), c.get("share_issuance_proceeds_ttm")
+    if not (div.ok or rep.ok):
+        return missing(NOT_REPORTED, "neither dividends nor repurchases reported")
+    total = (div.value if div.ok else 0.0) + (rep.value if rep.ok else 0.0) - (iss.value if iss.ok else 0.0)
+    return Value(total / mc.value, OK, mc.as_of)

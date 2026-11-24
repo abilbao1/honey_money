@@ -59,15 +59,26 @@ def synthetic_company(i, names, rnd):
         if n.endswith("_annual") and rnd.random() < 0.06:
             vals[n] = None
         elif n.endswith("_annual"):
-            if n in ("revenue_annual", "shares_diluted_weighted_avg_annual", "cfo_before_working_capital_annual"):
+            if n in ("revenue_annual", "shares_diluted_weighted_avg_annual", "cfo_before_working_capital_annual",
+                     "revenue_per_share_annual"):
                 g = rnd.uniform(-0.1, 0.4) * (latent if n != "shares_diluted_weighted_avg_annual" else rnd.uniform(-0.2, 0.3))
                 vals[n] = _series(1e9 * rnd.uniform(0.5, 5), g, rnd.uniform(0.0, 0.15), rnd, positive=True)
             else:
                 vals[n] = _series(0.05 + 1.0 * latent + rnd.gauss(0, 0.08), rnd.uniform(-1, 1), rnd.uniform(0.0, 0.12), rnd)
         elif n == "piotroski_f_score":
             vals[n] = float(rnd.randint(0, 9)) if rnd.random() < 0.9 else None
-        elif n == "ebitda_ttm":
+        elif n in ("ebitda_ttm", "operating_income_ttm"):
             vals[n] = rnd.uniform(-0.6, 1.0) if rnd.random() < 0.9 else None
+        elif n == "fcf_positive_years_share":
+            vals[n] = rnd.choice([0.0, 0.2, 0.4, 0.6, 0.8, 1.0]) if rnd.random() < 0.95 else None
+        elif n == "dividend_coverage_ttm":
+            r = rnd.random()
+            vals[n] = rnd.uniform(0.3, 4.5) if r < 0.55 else (Value(None, NOT_REPORTED) if r < 0.7 else Value(None, NOT_APPLICABLE))
+        elif n == "dividend_cuts_5y":
+            r = rnd.random()
+            vals[n] = float(rnd.choices([0, 1, 2], weights=[0.75, 0.18, 0.07])[0]) if r < 0.55 else (Value(None, NOT_REPORTED) if r < 0.7 else Value(None, NOT_APPLICABLE))
+        elif n == "shareholder_yield_ttm":
+            vals[n] = rnd.uniform(-0.04, 0.12) if rnd.random() < 0.8 else Value(None, NOT_REPORTED)
         elif n == "operating_income_latest_fy_positive":
             vals[n] = float(rnd.random() < 0.85)
         elif n == "cash_runway_months":
@@ -344,7 +355,7 @@ def _filter_run(strat, base):
                         (decide(Stub(r["vals"], foreign=r["foreign"]), r["sic"], filt) for r in base)])
 
 
-@pytest.mark.parametrize("name", ["mid-large", "small"])
+@pytest.mark.parametrize("name", ["mid-large", "small", "value-investing"])
 def test_every_filter_parameter_has_an_effect(name):
     strat = copy.deepcopy(load(name))
     base = universe_of(strat, n=4000, seed=3)
@@ -354,7 +365,7 @@ def test_every_filter_parameter_has_an_effect(name):
     assert not _without_effect(strat, ("hygiene", "mandate"), lambda s: _filter_run(s, base), ref)
 
 
-@pytest.mark.parametrize("name", ["mid-large", "small"])
+@pytest.mark.parametrize("name", ["mid-large", "small", "value-investing"])
 def test_every_score_parameter_has_an_effect(name):
     strat = copy.deepcopy(load(name))
     base = universe_of(strat)
@@ -362,3 +373,25 @@ def test_every_score_parameter_has_an_effect(name):
     run = lambda s: fingerprint({k: v for k, v in run_score(s, base, previous).items() if k != "filter"})
     no_effect = _without_effect(strat, ("quality", "penalties", "valuation", "selection"), run, run(strat))
     assert not no_effect, f"parameters without effect: {no_effect}"
+
+
+def test_bias_report_summarizes_selected_vs_universe():
+    from src.scoring import bias
+
+    strat = load("value-investing")
+    uni = [
+        {"ticker": "A", "classification": {"industry": "Shops"}, "profile_metrics": {"market_cap": 10e9, "revenue_cagr_3y": 0.06, "revenue_growth_ttm_yoy": 0.05, "dividend_yield_ttm": 0.03, "shareholder_yield_ttm": 0.08},
+         "inputs": {"yield:no_growth_value": (0.09, OK, ""), "yield:operating_income": (0.12, OK, ""), "yield:gross_profit": (0.40, OK, ""), "valuation:enterprise_value": (10e9, OK, ""), "valuation:market_cap": (10e9, OK, "")}},
+        {"ticker": "B", "classification": {"industry": "BusEq"}, "profile_metrics": {"market_cap": 50e9, "revenue_cagr_3y": 0.20, "revenue_growth_ttm_yoy": 0.22, "dividend_yield_ttm": None, "shareholder_yield_ttm": 0.01},
+         "inputs": {"yield:no_growth_value": (0.02, OK, ""), "yield:operating_income": (0.03, OK, ""), "yield:gross_profit": (0.10, OK, ""), "valuation:enterprise_value": (50e9, OK, ""), "valuation:market_cap": (50e9, OK, "")}},
+    ]
+    recs = [
+        {"ticker": "A", "quality": {"score": 88.0}, "valuation": {"score": 95.0, "yields": {"no_growth_value": {"value": 1.0}, "operating_income": {"value": 0.12}, "gross_profit": {"value": 0.40}}}, "selection": {"selected": True}},
+        {"ticker": "B", "quality": {"score": 82.0}, "valuation": {"score": 25.0, "yields": {"no_growth_value": {"value": 0.22}, "operating_income": {"value": 0.03}, "gross_profit": {"value": 0.10}}}, "selection": {"selected": False}},
+    ]
+    rep = bias.compute(uni, recs, strat)
+    assert rep["selected"]["count"] == 1 and rep["universe"]["count"] == 2
+    assert rep["selected"]["yields_median"]["no_growth_value"] == pytest.approx(1.0)
+    assert rep["selected"]["dividend_payers_share"] == 1.0 and rep["universe"]["dividend_payers_share"] == 0.5
+    md = bias.render_markdown(rep, strat, "2026-11-22")
+    assert "VALUE_INVESTING" in md and "no_growth_value" in md and "Shops" in md

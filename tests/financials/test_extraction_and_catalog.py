@@ -200,8 +200,52 @@ def test_unknown_metric_stops_with_a_clear_error():
 
 def test_strategies_only_name_catalog_metrics():
     from src.strategy import load, metric_names
-    for name in ("mid-large", "small"):
+    for name in ("mid-large", "small", "value-investing"):
         require(metric_names(load(name)), name)
+
+
+def test_ordinary_dividends_and_dividend_cuts_with_special_dividend():
+    f = Facts()
+    # 4 annual years: regular dividend rises each year except a 1-year special dividend spike in 2023
+    for yr, dv in ((2022, 100.0), (2023, 500.0), (2024, 110.0), (2025, 120.0)):
+        f.add("Revenues", 1000.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("PaymentsOfOrdinaryDividends", dv, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("WeightedAverageNumberOfDilutedSharesOutstanding", 100.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K", unit="shares")
+    f.quarters("PaymentsOfOrdinaryDividends", [30.0] * 4)
+    c = f.company({"price": 10.0})
+    assert c.get("dividends_paid_ttm").value == 120.0
+    assert c.get("dividend_cuts_5y").value == 0.0  # special dividend reversion is not a cut
+
+    # Real dividend cut (200 -> 100, sustained)
+    g = Facts()
+    for yr, dv in ((2023, 200.0), (2024, 200.0), (2025, 100.0)):
+        g.add("Revenues", 1000.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        g.add("PaymentsOfDividends", dv, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        g.add("WeightedAverageNumberOfDilutedSharesOutstanding", 100.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K", unit="shares")
+    assert g.company().get("dividend_cuts_5y").value == 1.0
+
+
+def test_maintenance_fcf_and_normalized_prudent_cash_flow():
+    f = Facts()
+    # Growth-capex company: CFO=1000, Capex=600, D&A=200, SBC=100 -> maint FCF = 1000 - 200 - 100 = 700
+    f.quarters("NetCashProvidedByUsedInOperatingActivities", [250.0] * 4)
+    f.quarters("PaymentsToAcquirePropertyPlantAndEquipment", [150.0] * 4)
+    f.quarters("DepreciationAndAmortization", [50.0] * 4)
+    f.quarters("ShareBasedCompensation", [25.0] * 4)
+    f.quarters("Revenues", [1000.0] * 4)
+    # Historical 3 FYs had lower margin (10% vs TTM 17.5%): normalized caps TTM at 4000 * 10% = 400
+    for yr in (2023, 2024, 2025):
+        f.add("Revenues", 3000.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("NetCashProvidedByUsedInOperatingActivities", 600.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("PaymentsToAcquirePropertyPlantAndEquipment", 300.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("DepreciationAndAmortization", 200.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("ShareBasedCompensation", 100.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+    f.quarters("PaymentsOfDividends", [50.0] * 4)
+    c = f.company()
+    assert c.get("maintenance_fcf_ttm").value == pytest.approx(700.0)
+    assert c.get("normalized_maintenance_fcf_ttm").value == pytest.approx(400.0)
+    assert c.get("fcf_positive_years_share").value == pytest.approx(1.0)
+    assert c.get("dividend_coverage_ttm").value == pytest.approx(3.5)
 
 
 def test_coverage_counts_reasons():

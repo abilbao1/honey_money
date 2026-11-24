@@ -1,5 +1,5 @@
 {
-  "version": "3",
+  "version": "4",
   "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up).",
   "parameters": {
     "staleness_tolerance_days": 100,
@@ -90,7 +90,7 @@
     "financing_cash_flow": {"kind": "flow", "us-gaap": ["NetCashProvidedByUsedInFinancingActivities", "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"], "ifrs-full": ["CashFlowsFromUsedInFinancingActivities"]},
     "capex": {"kind": "flow", "us-gaap": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToExploreAndDevelopOilAndGasProperties", "AdditionsToOilAndGasProperties", "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsForCapitalImprovements", "PaymentsToAcquireMachineryAndEquipment", "PaymentsToAcquireOtherProductiveAssets", "PaymentsForSoftware"], "ifrs-full": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"]},
     "share_repurchases": {"kind": "flow", "us-gaap": ["PaymentsForRepurchaseOfCommonStock", "PaymentsForRepurchaseOfEquity"], "ifrs-full": ["PaymentsToAcquireOrRedeemEntitysShares"]},
-    "dividends_paid": {"kind": "flow", "us-gaap": ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"], "ifrs-full": ["DividendsPaidClassifiedAsFinancingActivities", "DividendsPaid"]},
+    "dividends_paid": {"kind": "flow", "us-gaap": ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock", "PaymentsOfOrdinaryDividends"], "ifrs-full": ["DividendsPaidClassifiedAsFinancingActivities", "DividendsPaid"]},
     "share_issuance_proceeds": {"kind": "flow", "us-gaap": ["ProceedsFromIssuanceOfCommonStock", "ProceedsFromIssuanceOrSaleOfEquity"], "ifrs-full": ["ProceedsFromIssuingShares"]},
     "acquisitions_net_of_cash": {"kind": "flow", "us-gaap": ["PaymentsToAcquireBusinessesNetOfCashAcquired"]},
     "cash_taxes_paid": {"kind": "flow", "us-gaap": ["IncomeTaxesPaidNet", "IncomeTaxesPaid"], "ifrs-full": ["IncomeTaxesPaidRefundClassifiedAsOperatingActivities"]},

@@ -24,20 +24,23 @@ import numpy as np
 from src.scoring.quality import percentile
 
 
-def _yield(r: Dict[str, Any], yid: str, floor: Optional[float]) -> Optional[float]:
-    """The yield of the catalog, on an enterprise value of at least floor × market cap."""
+def _yield(r: Dict[str, Any], yid: str, spec: Dict[str, Any], floor: Optional[float]) -> Optional[float]:
+    """The yield of the catalog, on an enterprise value of at least floor × market cap.
+    When `required_return` is configured, returns yield / required_return (e.g. no-growth value / EV)."""
     x = r["inputs"][f"yield:{yid}"][0]
-    if x is None or floor is None:
-        return x
-    ev, mc = r["inputs"]["valuation:enterprise_value"][0], r["inputs"]["valuation:market_cap"][0]
-    if ev is None or mc is None or ev <= 0 or ev >= floor * mc:
-        return x
-    return x * ev / (floor * mc)
+    if x is None:
+        return None
+    if floor is not None:
+        ev, mc = r["inputs"]["valuation:enterprise_value"][0], r["inputs"]["valuation:market_cap"][0]
+        if ev is not None and mc is not None and 0 < ev < floor * mc:
+            x = x * ev / (floor * mc)
+    rate = spec.get("required_return")
+    return x / rate if rate else x
 
 
 def _yields(rows: List[Dict[str, Any]], val: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     floor = val.get("ev_floor_to_market_cap")
-    vals = {r["ticker"]: {yid: _yield(r, yid, floor) for yid in val["yields"]} for r in rows}
+    vals = {r["ticker"]: {yid: _yield(r, yid, y, floor) for yid, y in val["yields"].items()} for r in rows}
     tables = {yid: sorted(v[yid] for v in vals.values() if v[yid] is not None) for yid in val["yields"]}
     out = {}
     for r in rows:

@@ -163,7 +163,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
     uni = [d for d in rows if d["universe"]]
     Path(output_dir, "universe.json").write_text(json.dumps(
         {"data_cutoff": data_cutoff, "companies": [{k: d[k] for k in ("ticker", "cik", "name", "sic", "passed", "soft",
-                                                                      "classification", "inputs")} for d in uni]}),
+                                                                      "classification", "profile_metrics", "inputs")} for d in uni]}),
         encoding="utf-8")
     survivors = [d for d in rows if d["passed"]]
     logger.info(f"Universe of the strategy: {len(uni)} companies; passed the filter: {len(survivors)} ({dict(counts)})")
@@ -215,7 +215,7 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
     """Quality, valuation and DEEP selection of the survivors of a screened run, and the contrast of the
     selected companies with their 10-K (fetch_statements: download the statements not cached yet)."""
     from src.fetch.sec_documents import load_documentary_snapshot
-    from src.scoring import integrity
+    from src.scoring import bias, integrity
     from src.scoring.engine import score_universe, select
     from src.screening.offline import OfflineNetworkGuard
 
@@ -252,11 +252,14 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
             x["ten_k_check"] = checks[x["ticker"]]
     _warn_contrast(records)
     records.sort(key=lambda x: (x["selection"]["rank"] is None, x["selection"]["rank"] or 0, x["ticker"]))
+    bias_rep = bias.compute(uni, records, strat)
     out = {"data_cutoff": data_cutoff, "strategy_id": strat["strategy_id"], "strategy_version": strat["strategy_version"],
            "code_commit": meta.get("code_commit"), "universe_size": len(uni), "survivors": len(survivors),
            "distress_blocked": sorted(blocked), "previous_run": prev, "relative_fit": fit,
+           "bias_report": bias_rep,
            "selected": [x["ticker"] for x in records if x["selection"]["selected"]], "companies": records}
     (run_path / "company_scores.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    (run_path / "bias_report.md").write_text(bias.render_markdown(bias_rep, strat, data_cutoff), encoding="utf-8")
     _write_csv(run_path / "company_scores.csv", records, strat)
     logger.info(f"Scored {len(records)} survivors; DEEP: {', '.join(out['selected']) or 'none'}")
     return out

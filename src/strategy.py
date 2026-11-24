@@ -22,7 +22,7 @@ from src.screening import rules
 from src.screening.sectors import profile_names
 
 STRATEGIES_DIR = Path(__file__).resolve().parents[1] / "config" / "strategies"
-STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json"}
+STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json", "value-investing": "value_investing.json"}
 SCHEMA_VERSION = "3"
 TOP_KEYS = {"strategy_id", "strategy_version", "schema_version", "description", "hygiene", "mandate", "quality",
             "penalties", "valuation", "selection"}
@@ -151,9 +151,12 @@ def _check(d: Dict[str, Any], where: str) -> None:
             _keys(r["step"], {"op", "value", "factor"}, w, {"op", "value", "factor"})
             _input(r["input"], w)
     val = d["valuation"]
-    _keys(val, KEYS["valuation"], f"{where} valuation", {"yields", "yields_weight"})
+    req_val = {"yields", "yields_weight"} if "relative" in val else {"yields"}
+    _keys(val, KEYS["valuation"], f"{where} valuation", req_val)
     for yid, y in val["yields"].items():
-        _keys(y, {"metric", "weight"}, f"{where} yield {yid}", {"metric", "weight"})
+        _keys(y, {"metric", "weight", "required_return"}, f"{where} yield {yid}", {"metric", "weight"})
+        if "required_return" in y and (not isinstance(y["required_return"], (int, float)) or y["required_return"] <= 0):
+            raise StrategyError(f"{where} yield {yid}: required_return must be a positive number")
     if "relative" in val:
         rel = val["relative"]
         _keys(rel, KEYS["relative"], f"{where} valuation.relative", KEYS["relative"] - {"industry_dummies"})
