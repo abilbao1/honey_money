@@ -38,6 +38,7 @@ ALLOWED = [
     r"\bFY ?(?:19|20)\d{2}\b", r"\b(?:19|20)\d{2}\b",                     # years
     r"\b(?:10-K|10-Q|8-K|13D|13G|1A|Form 4|S-1|20-F)\b",                  # documents
     r"\bT[1-4]\b", r"\bQ[1-4]\b",                                         # quarters
+    r"\b[A-Z][A-Za-z]{0,3}\d{1,4}[A-Za-z]?\b",                            # product/model codes (H200, GB300, A100, RTX50)
 ]
 DIGIT = re.compile(r"\d")
 SENTENCE = re.compile(r"[.!?…](?=\s+[«\"(¿¡]?[A-ZÁÉÍÓÚÑ0-9{]|\s*$)")
@@ -234,9 +235,9 @@ def readable(label: str) -> str:
 
 
 def segments(d) -> List[Dict[str, Any]]:
-    """Segments, products, channels and regions of at least writing.min_segment_share of their axis."""
+    """Segments, products, channels and regions of at least writing.min_segment_share of total revenue."""
     min_share = load()["writing"]["min_segment_share"]
-    rx = re.compile(r"ingresos de \d+ meses ([\d.,]+) M\$ \((\d+)\s?% del total del eje\)")
+    rx = re.compile(r"ingresos de \d+ meses ([\d.,]+) M\$ \((\d+)\s?% (?:de los ingresos totales|del total del eje)(?:, parte de ([^)]+))?\)")
     out = []
     for name, s in sorted(d["sig"].items()):
         if not name.startswith("segment:"):
@@ -249,7 +250,7 @@ def segments(d) -> List[Dict[str, Any]]:
         out.append({"axis": {"StatementBusinessSegments": "segmento", "ProductOrService": "producto",
                              "ContractWithCustomerSalesChannel": "canal", "StatementGeographical": "región"}.get(axis, axis),
                     "name": readable(label), "share": int(m.group(2)) / 100, "revenue": rev_m * 1e6,
-                    "growth": s["value"], "as_of": s["as_of"]})
+                    "growth": s["value"], "as_of": s["as_of"], "parent": m.group(3)})
     return out
 
 
@@ -317,7 +318,8 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
               and not (k.startswith("R:sens.") and k.split(".")[1] not in drivers)]
         if i == 1:
             for j, s in enumerate(segments(d), start=1):
-                L.append(f"- {s['axis']} «{s['name']}»: peso {{R:seg{j}.share}} = {vals[f'R:seg{j}.share']}, ingresos del último "
+                sub = f" (parte de {s['parent']})" if s.get("parent") else ""
+                L.append(f"- {s['axis']} «{s['name']}»{sub}: peso {{R:seg{j}.share}} = {vals[f'R:seg{j}.share']}, ingresos del último "
                          f"periodo {{R:seg{j}.revenue}} = {vals[f'R:seg{j}.revenue']}, crecimiento {{R:seg{j}.growth}} = {vals[f'R:seg{j}.growth']}")
             rs = []
         L += [f"- {{{k}}} = {vals[k]}" for k in rs]

@@ -10,6 +10,7 @@ data/cache/deep/filings; the text of each section goes to data/cache/deep/text a
 import hashlib
 import json
 import logging
+import re
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
@@ -86,6 +87,49 @@ def select(rows: List[Dict[str, Any]], cutoff: str) -> List[Dict[str, Any]]:
     return out
 
 
+def _ex99_from_index_html(html: str) -> Optional[str]:
+    """Return the filename of Exhibit 99.1 (or any EX-99*.htm) from SEC's `{accession}-index.html`."""
+    candidates: List[tuple] = []
+    for tr in re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", html):
+        tds = [re.sub(r"<[^>]+>", "", td).strip() for td in re.findall(r"(?is)<td[^>]*>(.*?)</td>", tr)]
+        types = [t.upper() for t in tds if re.fullmatch(r"EX-99(?:\.\d+)?", t.strip(), re.I)]
+        if not types:
+            continue
+        hrefs = re.findall(r'href="([^"]+)"', tr, re.I)
+        for href in hrefs:
+            path = href.split("doc=")[-1] if "doc=" in href else href
+            fname = path.split("/")[-1].split("?")[0]
+            if fname.lower().endswith((".htm", ".html")):
+                ex_type = types[0]
+                prio = 0 if ex_type in ("EX-99.1", "EX-99.01") else 1 if ex_type == "EX-99" else 2
+                candidates.append((prio, ex_type, fname))
+                break
+    return sorted(candidates)[0][2] if candidates else None
+
+
+def _pick_ex99(base: str, acc_dashed: str, primary: str, folder: Path) -> Optional[str]:
+    """Find the Exhibit 99.1 HTML filename via `{accession}-index.html` (authoritative SEC exhibit type),
+    falling back to `index.json` filename patterns if the index page is unavailable."""
+    idx_html = _get(f"{base}/{acc_dashed}-index.html", folder / f"{acc_dashed}-index.html")
+    if idx_html:
+        picked = _ex99_from_index_html(idx_html.decode("utf-8", errors="replace"))
+        if picked:
+            return picked
+    idx = _get(f"{base}/index.json", folder / "index.json")
+    items = json.loads(idx)["directory"]["item"] if idx else []
+    ex = [i["name"] for i in items if "99" in i["name"].lower() and "ex" in i["name"].lower()
+          and i["name"].lower().endswith((".htm", ".html"))]
+    if ex:
+        return sorted(ex, key=lambda n: ("991" not in n.replace(".", "").replace("-", ""), n))[0]
+    # Last resort: non-primary HTML matching press release naming (e.g. q3fy27pr.htm)
+    skip = {primary.lower()}
+    pr = [i["name"] for i in items if i["name"].lower().endswith((".htm", ".html"))
+          and i["name"].lower() not in skip
+          and not re.match(r"^(?:r\d+\.htm|.*-index.*\.html?)$", i["name"], re.I)
+          and any(k in i["name"].lower() for k in ("pr", "press", "release", "earn"))]
+    return sorted(pr)[0] if pr else None
+
+
 def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
     """{section: text} of a filing. 10-K: items 1, 1A, 7; 10-Q: MD&A; 8-K: the body ("BODY") when it
     reports an event, and the exhibit 99.1 ("EX99") of an earnings release."""
@@ -111,19 +155,15 @@ def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
     if set(cfg["8-K"]["event_items"]) & set(r["items"].split(",")) and r["role"] != "8-K:2.02 guide":
         out["BODY"] = text
     if r["role"].startswith("8-K:2.02"):
-        idx = _get(f"{base}/index.json", folder / "index.json")
-        items = json.loads(idx)["directory"]["item"] if idx else []
-        ex = [i["name"] for i in items if "99" in i["name"].lower() and "ex" in i["name"].lower()
-              and i["name"].lower().endswith((".htm", ".html"))]
-        if ex:
-            name = sorted(ex, key=lambda n: ("991" not in n.replace(".", "").replace("-", ""), n))[0]
-            raw = _get(f"{base}/{name}", folder / name)
+        ex_name = _pick_ex99(base, r["accessionNumber"], name, folder)
+        if ex_name:
+            raw = _get(f"{base}/{ex_name}", folder / ex_name)
             if raw:
-                ex = D.html_to_text(raw.decode("utf-8", errors="replace"))
+                ex_text = D.html_to_text(raw.decode("utf-8", errors="replace"))
                 if r["role"] == "8-K:2.02 guide":
-                    out["GUIDE"] = D.guidance_excerpt(ex)
+                    out["GUIDE"] = D.guidance_excerpt(ex_text)
                 else:
-                    out["EX99"] = ex
+                    out["EX99"] = ex_text
     return out
 
 

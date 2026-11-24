@@ -120,3 +120,19 @@ def test_capex_below_amortization_does_not_count_for_asset_light():
     assert _by(S.company_signals(cf, "CAPITAL_INTENSIVE"))["underinvestment_count"].value == 1
     s = _by(S.company_signals(cf, "ASSET_LIGHT"))
     assert s["underinvestment_count"].value == 0 and "no cuenta" in s["capex_to_da"].detail
+
+
+def test_cfo_moving_to_interim_ceo_counts_as_single_turnover():
+    text = (
+        "Item 5.02. On November 11, 2026, the Board accepted the resignation of Jen-Hsun Huang, "
+        "as President, Chief Executive Officer and member of the Board, effective immediately. "
+        "Following Mr. Huang's resignation, the Board appointed Executive Vice President and "
+        "Chief Financial Officer Colette M. Kress, age 59, to serve as interim Chief Executive Officer, "
+        "while the Board conducts a search for a new Chief Executive Officer. "
+        "Ms. Kress has served as Chief Financial Officer since 2013 and will continue in that role "
+        "while she serves as the interim Chief Executive Officer."
+    )
+    s = S.leadership_auditor([{"items": ["5.02"], "filed_at": "2026-11-12", "text": text}])
+    assert s.value == 3.0
+    assert "CEO brusca" in s.detail and "CFO" not in s.detail
+

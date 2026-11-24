@@ -284,6 +284,11 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     pol = policy(fast.strategy_id)
     market = _market(comp.cik, comp.ticker, cutoff, cf)
     sigs = _signals(conn, comp.cik, cf, doc_ids, industry_rows, market, comp.classification.get("business_model"), cutoff, online)
+    if online:
+        try:
+            news.headlines(comp.ticker, cutoff, online=True)  # cache Finnhub news during the online pass before pausing at reading
+        except Exception as exc:
+            logger.warning(f"  {comp.ticker}: no se pudieron descargar titulares de Finnhub ({exc})")
     _store_signals(conn, aid, sigs)
     stage("reading")
     waiting = sum(read.read_document(conn, d, comp.name)[1] for d in doc_ids)

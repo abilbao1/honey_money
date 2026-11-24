@@ -285,21 +285,35 @@ def industry_signals(own: Dict[str, Any], peers: List[Dict[str, Any]], industry:
 
 _DEPARTURE = re.compile(r"(resign|retire|step(ped|ping)? down|depart|terminat|separat|transition|succeed|appoint)", re.I)
 _ROLES = {"CEO": re.compile(r"chief executive officer|\bCEO\b", re.I), "CFO": re.compile(r"chief financial officer|\bCFO\b", re.I)}
+_CFO_TO_CEO = re.compile(
+    r"(?:chief financial officer|\bCFO\b).{0,160}?"
+    r"(?:to\s+serve\s+as|as\s+(?:the\s+)?(?:interim\s+|acting\s+)?|named|appointed|promoted\s+to|succeed(?:ed|ing)?(?:\s+as)?|"
+    r"will\s+continue\s+in\s+(?:that|his|her)\s+role\s+while).{0,100}?(?:chief executive officer|\bCEO\b)",
+    re.I | re.S,
+)
+
+
+_SENT_SPLIT = re.compile(r"(?<!\bMr)(?<!\bMs)(?<!\bMrs)(?<!\bDr)(?<!\b[A-Z])[.;]\s+")
 
 
 def _sentences(text: str) -> List[str]:
     i = text.find("Item 5.02")
     body = text[i: i + 4000] if i >= 0 else text[:4000]
-    return re.split(r"(?<=[.;])\s+", body)
+    return _SENT_SPLIT.split(body)
 
 
 def succession_event(text: str) -> Optional[Dict[str, Any]]:
     """{roles, kind} of an 8-K 5.02 about the CEO or the CFO: a sentence must name the role and a
-    departure or appointment close together. Directors do not count. kind: ordenada | brusca | mixta."""
+    departure or appointment close together. Directors do not count. If the same person moves from
+    CFO to CEO (including as interim CEO), it counts as one CEO turnover, not both roles.
+    kind: ordenada | brusca | mixta."""
     cfg = load()["signals"]["succession"]
     roles = set()
     for s in _sentences(text):
+        cfo_to_ceo = bool(_CFO_TO_CEO.search(s))
         for role, rx in _ROLES.items():
+            if role == "CFO" and cfo_to_ceo:
+                continue
             for m in rx.finditer(s):
                 if any(abs(d.start() - m.start()) <= cfg["role_window_chars"] for d in _DEPARTURE.finditer(s)):
                     roles.add(role)

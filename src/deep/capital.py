@@ -89,9 +89,69 @@ def repurchase_rows(text: str) -> List[Tuple[str, float, float]]:
     return []
 
 
-def repurchase_price(cik: str, cutoff: str, online: bool, years: int) -> Optional[Dict[str, Any]]:
-    """Average price paid in the repurchases of the last `years`, weighted by shares."""
+def _split_factor(facts: Dict[str, Any], filing_date: str, cutoff: str) -> float:
+    """Cumulative stock-split factor between figures as filed on `filing_date` and restated figures <= `cutoff`,
+    derived from WeightedAverageNumberOfDilutedSharesOutstanding in companyfacts (1.0 if no split)."""
+    sh_facts = facts.get("WeightedAverageNumberOfDilutedSharesOutstanding", {}).get("units", {}).get("shares", [])
+    by_p: Dict[Tuple[str, str], List[Tuple[str, float]]] = {}
+    for f in sh_facts:
+        if f["filed"] <= cutoff and f.get("start") and f.get("val"):
+            by_p.setdefault((f["start"], f["end"]), []).append((f["filed"], float(f["val"])))
+    ratios = []
+    for vals in by_p.values():
+        vals.sort()
+        at_file = [v for fl, v in vals if fl == filing_date]
+        if at_file and at_file[0] > 0:
+            ratios.append(vals[-1][1] / at_file[0])
+    if not ratios:
+        return 1.0
+    ratios.sort()
+    mid = ratios[len(ratios) // 2]
+    if mid > 1.25:
+        return float(round(mid))
+    if mid < 0.8:
+        return 1.0 / float(round(1.0 / mid))
+    return 1.0
+
+
+def quarterly_buybacks(facts: Dict[str, Any], cutoff: str) -> List[Tuple[str, float]]:
+    """[(quarter_end, usd)] standalone quarterly share repurchase cash outflows from YTD/annual
+    PaymentsForRepurchaseOfCommonStock (or PaymentsForRepurchaseOfEquity), latest first."""
+    tag = ("PaymentsForRepurchaseOfCommonStock" if "PaymentsForRepurchaseOfCommonStock" in facts
+           else "PaymentsForRepurchaseOfEquity")
+    raw = [f for f in facts.get(tag, {}).get("units", {}).get("USD", [])
+           if f["filed"] <= cutoff and f.get("start") and f.get("val") is not None]
+    best: Dict[Tuple[str, str], Tuple[str, float]] = {}
+    for f in raw:
+        k = (f["start"], f["end"])
+        if k not in best or f["filed"] > best[k][0]:
+            best[k] = (f["filed"], float(f["val"]))
+    by_start: Dict[str, List[Tuple[str, int, float]]] = {}
+    for (s, e), (_, v) in best.items():
+        days = (_d(e) - _d(s)).days
+        if 70 <= days <= 385:
+            by_start.setdefault(s, []).append((e, days, v))
+    q: Dict[str, float] = {}
+    for rows in by_start.values():
+        rows.sort()
+        prev_e, prev_v = None, 0.0
+        for e, days, v in rows:
+            if prev_e is None:
+                if days <= 115:
+                    q[e] = max(0.0, v)
+            else:
+                gap = (_d(e) - _d(prev_e)).days
+                if 70 <= gap <= 115:
+                    q[e] = max(0.0, v - prev_v)
+            prev_e, prev_v = e, v
+    return sorted(q.items(), reverse=True)
+
+
+def repurchase_price(cik: str, cutoff: str, online: bool, years: int,
+                     facts: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """Average price paid in the repurchases of the last `years`, weighted by shares and split-adjusted."""
     since = (date.fromisoformat(cutoff) - timedelta(days=365 * years)).isoformat()
+    rf = facts if facts is not None else raw_facts(cik)
     rows = []
     for r in filings(cik, online):
         if r["form"] not in ("10-Q", "10-K") or not since < r["filingDate"] <= cutoff:
@@ -102,7 +162,9 @@ def repurchase_price(cik: str, cutoff: str, online: bool, years: int) -> Optiona
             continue
         raw = _get(f"{ARCHIVES}/{int(cik)}/{r['accessionNumber'].replace('-', '')}/{r['primaryDocument']}", folder / name)
         if raw:
-            rows += repurchase_rows(D.html_to_text(raw.decode("utf-8", errors="replace")))
+            sf = _split_factor(rf, r["filingDate"], cutoff)
+            for lbl, s_qty, pr in repurchase_rows(D.html_to_text(raw.decode("utf-8", errors="replace"))):
+                rows.append((lbl, s_qty * sf, pr / sf))
     shares = sum(s for _, s, _ in rows)
     if not shares:
         return None
@@ -115,11 +177,21 @@ def repurchase_price(cik: str, cutoff: str, online: bool, years: int) -> Optiona
 
 XBRLI = "{http://www.xbrl.org/2003/instance}"
 XBRLDI = "{http://xbrl.org/2006/xbrldi}"
+_GEO_AXIS = re.compile(r"geo|country|region|territor", re.I)
+_NON_CUSTOMER_MEMBER = re.compile(
+    r"(?:end\s*customers?|all\s*other\s*customers?|other\s*customers?|remaining\s*customers?|"
+    r"direct\s*customers?|indirect\s*customers?|commercial\s*customers?|retail\s*customers?|"
+    r"enterprise\s*customers?|government\s*customers?|non[\s-]*u\.?s\.?|domestic|foreign|"
+    r"international|united\s*states|europe|asia|americas|north\s*america|china|taiwan|"
+    r"all\s*other|total)\b",
+    re.I,
+)
 
 
 def concentration(xml: bytes) -> List[Dict[str, Any]]:
-    """[{benchmark: revenue|receivables, customer, share, end}] of the customers above the disclosure
-    threshold (ConcentrationRiskPercentage1 with a customer-concentration context), latest period."""
+    """[{benchmark: revenue|receivables, customer, share, end}] of individual customers above the
+    disclosure threshold (ConcentrationRiskPercentage1 with a customer-concentration context), latest period.
+    Discards geographic axes and aggregate/non-customer members."""
     root = ET.fromstring(xml)
     ctx = {}
     for c in root.iter(f"{XBRLI}context"):
@@ -128,23 +200,47 @@ def concentration(xml: bytes) -> List[Dict[str, Any]]:
         kind = "revenue" if "Revenue" in bench else "receivables" if "Receivable" in bench else None
         if not kind or "Customer" not in dims.get("ConcentrationRiskByTypeAxis", ""):
             continue
+        if any(_GEO_AXIS.search(ax) for ax in dims):
+            continue
+        who = dims.get("MajorCustomersAxis") or next(
+            (v for k, v in dims.items()
+             if k not in ("ConcentrationRiskByBenchmarkAxis", "ConcentrationRiskByTypeAxis",
+                          "StatementBusinessSegmentsAxis", "ProductOrServiceAxis")),
+            "",
+        )
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", who.removesuffix("Member")).strip() or "un cliente"
+        if _NON_CUSTOMER_MEMBER.search(label):
+            continue
         end = c.find(f"{XBRLI}period/{XBRLI}endDate")
         if end is None:
             end = c.find(f"{XBRLI}period/{XBRLI}instant")
-        who = next((v for k, v in dims.items() if k not in ("ConcentrationRiskByBenchmarkAxis", "ConcentrationRiskByTypeAxis")), "")
-        ctx[c.get("id")] = (kind, re.sub(r"(?<=[a-z])(?=[A-Z])", " ", who.removesuffix("Member")) or "un cliente",
-                            end.text.strip() if end is not None else "")
-    rows = [dict(zip(("benchmark", "customer", "end"), ctx[f.get("contextRef")]), share=float(f.text))
-            for f in root.iter() if f.tag.endswith("}ConcentrationRiskPercentage1") and f.get("contextRef") in ctx and f.text]
-    latest = max((r["end"] for r in rows), default=None)
-    return [r for r in rows if r["end"] == latest]
+        ctx[c.get("id")] = (kind, label, end.text.strip() if end is not None else "")
+    raw_rows = [dict(zip(("benchmark", "customer", "end"), ctx[f.get("contextRef")]), share=float(f.text))
+                for f in root.iter() if f.tag.endswith("}ConcentrationRiskPercentage1") and f.get("contextRef") in ctx and f.text]
+    latest = max((r["end"] for r in raw_rows), default=None)
+    best: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for r in raw_rows:
+        if r["end"] != latest:
+            continue
+        key = (r["benchmark"], r["customer"])
+        if key not in best or r["share"] > best[key]["share"]:
+            best[key] = r
+    return list(best.values())
+
+
+def _last_instance(cik: str, form: str, cutoff: str, online: bool) -> Optional[Tuple[bytes, str]]:
+    from src.deep.segments import _instance
+
+    last = next((r for r in filings(cik, online) if r["form"] == form and r["filingDate"] <= cutoff), None)
+    if not last:
+        return None
+    xml = _instance(cik, last, online)
+    return (xml, last["filingDate"]) if xml else None
 
 
 def _last_10k_instance(cik: str, cutoff: str, online: bool) -> Optional[bytes]:
-    from src.deep.segments import _instance
-
-    last = next((r for r in filings(cik, online) if r["form"] == "10-K" and r["filingDate"] <= cutoff), None)
-    return _instance(cik, last, online) if last else None
+    res = _last_instance(cik, "10-K", cutoff, online)
+    return res[0] if res else None
 
 
 # ---------------------------------------------------------------------------
@@ -184,11 +280,18 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
                           f"frente al flujo de caja libre ({f / 1e6:,.0f} M$)" + ("" if acq else "; no declara compras")))
 
     shares = quarters(cf, "shares_diluted_weighted_avg")
-    buy = annual(facts, "PaymentsForRepurchaseOfCommonStock", cutoff) or annual(facts, "PaymentsForRepurchaseOfEquity", cutoff)
+    buy_q = quarterly_buybacks(facts, cutoff)
+    buy_a = annual(facts, "PaymentsForRepurchaseOfCommonStock", cutoff) or annual(facts, "PaymentsForRepurchaseOfEquity", cutoff)
     now = shares[0] if shares else None
     then = next((s for s in shares if (_d(now[0]) - _d(s[0])).days >= 365 * n - 30), None) if now else None
-    gross = _sum_years(buy, n) if buy else None
-    rp = repurchase_price(cik, cutoff, online, n)
+    gross = None
+    if now and then:
+        in_win = [v for e, v in buy_q if then[0] < e <= now[0]]
+        if len(in_win) >= 4 * n - 1:
+            gross = sum(in_win)
+    if gross is None and buy_a:
+        gross = _sum_years(buy_a, n)
+    rp = repurchase_price(cik, cutoff, online, n, facts=facts)
     if now and then:
         change = (now[1] / then[1]) ** (1 / n) - 1
         detail = f"acciones diluidas {then[1] / 1e6:,.0f} M ({then[0]}) → {now[1] / 1e6:,.0f} M ({now[0]})"
@@ -291,13 +394,24 @@ def _current_debt(cf: CompanyFacts, cutoff: str) -> Tuple[float, Optional[str]]:
 def maturities(cik: str, cf: CompanyFacts, cutoff: str, online: bool = False) -> Dict[str, Any]:
     """{years: [debt maturing in years 1..5], after_year_five, cash, as_of, source}.
 
-    Uses the XBRL principal maturity schedule (years 1-5 and after year 5) from companyfacts or the
-    latest 10-K XBRL instance when current; otherwise resolves current balance-sheet debt and, if
-    non-zero, spreads it equally over 5 years (explicitly stated in `source`)."""
+    Checks the latest 10-Q XBRL first; if the 10-Q does not carry the principal maturity schedule,
+    falls back to the latest 10-K XBRL (and fresh companyfacts). Without a schedule, resolves current
+    balance-sheet debt and, if non-zero, spreads it equally over 5 years (stated in `source`)."""
     max_age = load()["capital"]["maturity_max_age_days"]
     debt, bal_date = _current_debt(cf, cutoff)
     ref = bal_date or cutoff
     cash = next((pts[0][1] for pts in (instants(cf, "cash_and_short_term_investments"), instants(cf, "cash_and_equivalents")) if pts), 0.0)
+    # 1. Try latest 10-Q XBRL instance first (only if newer than latest 10-K)
+    tenq = _last_instance(cik, "10-Q", cutoff, online)
+    tenk = _last_instance(cik, "10-K", cutoff, online)
+    if tenq and (not tenk or tenq[1] > tenk[1]):
+        try:
+            sched_q = xbrl_maturities(tenq[0])
+        except ET.ParseError:
+            sched_q = None
+        if sched_q and (_d(ref) - _d(sched_q["as_of"])).days <= max_age:
+            return {**sched_q, "cash": cash, "source": "calendario de vencimientos del 10-Q (XBRL)"}
+    # 2. Fall back to companyfacts (fresh) or latest 10-K XBRL instance
     facts = raw_facts(cik)
     vals = {t: instant(facts, t, cutoff) for t in ALL_MATURITY_TAGS}
     fresh = {t: v for t, v in vals.items() if v and (_d(ref) - _d(v[0])).days <= max_age}
@@ -306,14 +420,13 @@ def maturities(cik: str, cf: CompanyFacts, cutoff: str, online: bool = False) ->
         return {"years": [fresh[t][1] if t in fresh and fresh[t][0] == end else 0.0 for t in MATURITY_TAGS],
                 "after_year_five": fresh[MATURITY_AFTER_TAG][1] if MATURITY_AFTER_TAG in fresh and fresh[MATURITY_AFTER_TAG][0] == end else 0.0,
                 "cash": cash, "as_of": end, "source": "calendario de vencimientos del 10-K (XBRL)"}
-    xml = _last_10k_instance(cik, cutoff, online)
-    if xml:
+    if tenk:
         try:
-            sched = xbrl_maturities(xml)
+            sched_k = xbrl_maturities(tenk[0])
         except ET.ParseError:
-            sched = None
-        if sched and (_d(ref) - _d(sched["as_of"])).days <= max_age:
-            return {**sched, "cash": cash, "source": "calendario de vencimientos del 10-K (XBRL)"}
+            sched_k = None
+        if sched_k and (_d(ref) - _d(sched_k["as_of"])).days <= max_age:
+            return {**sched_k, "cash": cash, "source": "calendario de vencimientos del 10-K (XBRL)"}
     if debt <= 0:
         return {"years": [0.0] * 5, "after_year_five": 0.0, "cash": cash, "as_of": bal_date,
                 "source": "sin deuda financiera en el último balance"}

@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import sqlite3
+import time
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -32,9 +33,14 @@ def _month(ticker: str, start: str, end: str, key: Optional[str], online: bool) 
         return json.loads(dest.read_text(encoding="utf-8"))
     if not key or not online:
         return None
-    r = requests.get(URL, params={"symbol": ticker, "from": start, "to": end, "token": key}, timeout=30)
-    r.raise_for_status()
-    rows = r.json()
+    for attempt in range(4):
+        r = requests.get(URL, params={"symbol": ticker, "from": start, "to": end, "token": key}, timeout=30)
+        if r.status_code == 429 and attempt < 3:
+            time.sleep(2 * (attempt + 1))
+            continue
+        r.raise_for_status()
+        rows = r.json()
+        break
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     return rows

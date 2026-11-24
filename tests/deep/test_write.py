@@ -112,6 +112,7 @@ def test_numbers_written_by_hand_and_unknown_markers_are_rejected():
 
 def test_years_dates_and_documents_are_not_numbers_by_hand():
     assert W.stray_numbers("El 10-K de 2026, el 29 de enero de 2027, el 2026-10-29, el apartado 1A y el FY2027 T3") == []
+    assert W.stray_numbers("El cargo puntual en H200 y la transición de GB300 a Rubin en 2026") == []
     assert W.stray_numbers("unos 88 millones") == ["88"]
 
 
@@ -184,9 +185,24 @@ def test_xbrl_maturities_parses_all_six_tags_and_ignores_stale_debt(monkeypatch)
         },
     )
     monkeypatch.setattr(capital, "raw_facts", lambda cik: {})
-    monkeypatch.setattr(capital, "_last_10k_instance", lambda cik, cutoff, online: None)
+    monkeypatch.setattr(capital, "_last_instance", lambda cik, form, cutoff, online: None)
     m = capital.maturities("0000910521", cf_zero, "2026-11-22", online=False)
     assert m["years"] == [0.0] * 5 and m["after_year_five"] == 0.0 and "sin deuda" in m["source"]
+
+    # When latest 10-Q has no maturity schedule, maturities() must fall back to the latest 10-K XBRL
+    cf_debt = CompanyFacts(
+        cik="910521", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+        latest_period_end="2026-09-30", fiscal_years=[], quarters={},
+        instants={
+            "total_assets": {"2026-09-30": Fact(4e9, "2026-09-30")},
+            "cash_and_equivalents": {"2026-09-30": Fact(1.2e9, "2026-09-30")},
+            "long_term_debt_noncurrent": {"2026-09-30": Fact(280e6, "2026-09-30")},
+        },
+    )
+    empty_q = b'<xbrl xmlns="http://www.xbrl.org/2003/instance"></xbrl>'
+    monkeypatch.setattr(capital, "_last_instance", lambda cik, form, cutoff, online: (empty_q, "2026-10-29") if form == "10-Q" else (xml, "2026-05-22"))
+    m2 = capital.maturities("0000910521", cf_debt, "2026-11-22", online=False)
+    assert m2["years"] == [10e6, 20e6, 0.0, 0.0, 50e6] and m2["after_year_five"] == 200e6 and "10-K" in m2["source"]
 
 
 def test_html_report_and_index_are_self_contained_with_svgs(tmp_path):

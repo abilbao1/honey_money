@@ -211,3 +211,15 @@ def test_paragraphs_rejoin_printed_lines_and_page_breaks():
 def test_a_fall_written_in_words_matches_a_negative_signal():
     pack = validate.Pack({}, {"S:x": -0.543})
     assert validate.check_claims({"summary": "cae un 54.3%", "evidence": ["S:x"]}, pack) == []
+
+
+def test_milestone_threshold_in_description_is_not_checked_as_historical_claim():
+    pack = validate.Pack({"F1": ("Data Center creció 117%.", "Data Center grew 117%.")}, {})
+    claims = {"milestones": [{
+        "metric": "segment:ProductOrService:Data Center", "threshold": 0.15,
+        "description": "Mantener crecimiento de Data Center >= 15 % durante dos trimestres",
+        "connection": "Si cae por debajo del 15 % no se cumple el escenario normal.",
+        "evidence": ["F1"],
+    }]}
+    assert validate.check_claims(claims, pack) == []
+

@@ -81,7 +81,13 @@ def check_claims(content: Dict[str, Any], pack: Pack) -> List[str]:
         if unknown:
             errors.append(f"{path}: cita evidencia que no existe o no es válida: {', '.join(map(str, unknown))}")
         allowed = [n for e in ev for n in pack.numbers_of(e)]
+        is_milestone = path.startswith("milestones[")
+        if is_milestone and isinstance(claim.get("threshold"), (int, float)):
+            thr = float(claim["threshold"])
+            allowed += [thr, thr * 100]
         for key in TEXT_KEYS:
+            if is_milestone and key == "description":
+                continue
             for m in PCT.finditer(str(claim.get(key, ""))):
                 p = _num(m.group(1))
                 if not _pct_ok(p, allowed):
