@@ -1,6 +1,6 @@
 Vas a continuar la Fase 1 del proyecto federales: **DEEP**, el análisis en profundidad de las empresas que selecciona FAST, junto con la **base de datos local** donde se guarda.
 
-Este mandato es la versión revisada del 2026-11-23, con las **rondas 3, 4 y 5** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 5. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
+Este mandato es la versión revisada del 2026-11-23, con las **rondas 3 a 6** (2026-11-23 y 2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2 a 6. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
 
 ## Contexto
 
@@ -316,7 +316,61 @@ Ahora la única fuente es **`.agents/skills/deep-llm/SKILL.md`**. La de `.claude
 
 1. Aplica A y B y vuelve a generar DECK.
 2. Analiza **NVDA** (puesto 4 de mid/large): calidad 92, valoración 54. Es el caso contrario a DECK: sin frenazo, a un precio razonable y con mucho crecimiento esperado. Sirve para probar la cabecera sin frenazo, la pregunta 5 sin diagnóstico y unos escenarios de crecimiento alto.
-3. Presenta las dos fichas, el bajista nuevo de DECK con su explicación y el coste de NVDA. **Para y espera.**
+3. Esta prueba se hace junto con la ronda 6 (sección F de la ronda 6), con una sola parada.
+
+## Ronda 6: seguimiento de la tesis y alertas de salida
+
+El usuario quiere dejar DEEP cerrado antes de pasar por todas las empresas. Todo lo que hace falta para seguir una tesis se guarda desde el análisis, y `federales deep check` lo actualiza después. Esta ronda se aplica **junto con la ronda 5**, antes de rehacer DECK y analizar NVDA.
+
+### A. Hitos de confirmación (los propone la tesis)
+
+Los criterios de invalidación dicen cuándo la tesis se rompe, pero no cuándo se cumple. Cada tesis propone además **de 2 a 3 hitos de confirmación**: lo que tiene que pasar, y para cuándo, para que la tesis se considere confirmada.
+
+- Cada hito es **medible por Python**, con la misma lista de métricas que los criterios: métrica, operador, umbral, trimestres seguidos y **fecha límite** (posterior al corte y como mucho a 24 meses). Lleva una frase y su cita. Ejemplo para DECK: «crecimiento interanual en EE. UU. ≥ 0 durante 2 trimestres antes de sep-2027».
+- El validador rechaza métricas que no existan, fechas fuera de rango y hitos sin cita.
+- Estados: **pendiente**, **cumplido** o **vencido** (pasada la fecha sin cumplirse).
+- Se guardan con los criterios (por ejemplo, la tabla `rule` con un tipo `confirm` y una columna de fecha límite, mediante una migración) y con su historial en `rule_check`.
+- En la ficha van en la pregunta 9, junto a los criterios de invalidación.
+
+### B. Registro de revisiones
+
+Cada ejecución de `federales deep check` deja una **revisión** por empresa analizada, en una tabla nueva (`review`):
+- fecha, corte y motivo (resultados nuevos, regla activada, hito cumplido o vencido, cambio de precio o revisión periódica);
+- estado de la tesis: **intacta, reforzada, debilitada o rota**, decidido por Python con reglas de `config/deep.json`;
+- nivel de alerta (sección D);
+- un texto breve que explica qué ha cambiado. Lo redacta el modelo con la skill, con cifras por marcadores, como en la ficha, y **solo cuando cambia el estado o el nivel**, para no gastar tokens en revisiones sin novedades.
+
+### C. Camino esperado frente al real
+
+Con la proyección año a año ya guardada, `deep check` compara cada trimestre los ingresos de 12 meses y el margen reales con el camino de cada escenario (interpolado por trimestre). El resultado es a qué escenario se parece más la empresa y cuánto se aparta, en números. Esto complementa las señales por escenario. Si hace falta guardar algo más que la proyección, se dice en el informe.
+
+### D. Niveles de alerta de salida
+
+En cada revisión, Python calcula un **nivel de alerta de salida**. Tiene dos causas, el precio y la confianza en la tesis, y se muestra la más alta. **No es una recomendación**: la decisión es siempre del usuario. Por el aviso legal del proyecto, el texto no dice «vender» ni «venta recomendada».
+
+| Nivel | Por precio | Por la tesis |
+|---|---|---|
+| 4 · Alerta de salida alta | el precio alcanza el valor del escenario alcista | tesis rota: un criterio de invalidación activado |
+| 3 · Alerta de salida | la rentabilidad implícita al precio de hoy cae por debajo de la tasa exigida (el precio supera el valor ponderado) | 2 o más hitos vencidos, o el camino real por debajo del bajista durante 2 trimestres |
+| 2 · Salida posible | la rentabilidad implícita queda por debajo de la tasa + 2 puntos | 1 hito vencido, o el camino real más cerca del bajista que del normal |
+| 1 · Signos de debilidad | — | alguna señal en ámbar, o tesis «debilitada» |
+| 0 · Tesis intacta | — | nada de lo anterior |
+
+- **La rentabilidad implícita se recalcula al precio más reciente**, con los mismos escenarios guardados y sin rehacer el análisis.
+- El precio sale de un productor del repo (`federales fetch` o la instantánea de mercado de FAST). Si no hay ninguno que dé el precio del día, dilo en el informe; el precio diario llegará con la Fase 2.
+- **Los umbrales de la tabla son una propuesta** (`"proposal": true` en la configuración, como los colores). Se revisan con los datos de las 29 empresas en la auditoría de cierre. Los niveles técnicos (soportes, tendencia) se añaden en la Fase 2, no aquí.
+
+### E. Qué se ve
+
+- En la ficha y en el HTML de cada empresa: los hitos en la pregunta 9, y un bloque «Seguimiento» con la última revisión, su estado, el nivel de alerta y el camino frente a los escenarios. Hasta la primera revisión dice «sin revisiones todavía».
+- En la página índice: el nivel de alerta y el estado de cada empresa.
+- `federales deep check` imprime una línea por empresa (estado, nivel y motivo) y escribe la revisión.
+
+### F. Prueba y paso a todas las empresas
+
+1. Aplica las rondas 5 y 6. Rehaz DECK (tesis y antítesis, no las lecturas), analiza NVDA y ejecuta `federales deep check` sobre las dos.
+2. Presenta las dos fichas, los hitos, la primera revisión de cada una y la decisión pendiente sobre el bajista (ronda 5, B). **Para y espera.** Es la última parada antes de las empresas restantes.
+3. Con el visto bueno: ADBE y las 26 restantes, el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos. Después, la auditoría.
 
 ## Cómo se ejecuta DEEP (para cualquier agente)
 
@@ -341,7 +395,7 @@ Esta sección sirve a cualquier herramienta: Claude Code, Antigravity u otra. El
 
 ## Decisiones que son del usuario (principio 8)
 
-Las de las rondas 3 a 5 ya están tomadas, salvo la que la ronda 5 marca como pendiente. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
+Las de las rondas 3 a 6 ya están tomadas, salvo la que la ronda 5 marca como pendiente (bajista anclado a las tasas base). Los umbrales de las alertas de salida de la ronda 6 son una propuesta que se revisa en la auditoría. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
 
 ## Paradas
 
@@ -349,10 +403,10 @@ Las de las rondas 3 a 5 ya están tomadas, salvo la que la ronda 5 marca como pe
 2. ~~Ronda de decisiones con ADBE y DECK~~ (hecha: ronda 3).
 3. ~~Prueba de la ronda 3 con DECK~~ (aprobada con retoques: ronda 4).
 4. ~~Ronda 4 con DECK y su HTML~~ (aprobada con retoques: ronda 5).
-5. **Ronda 5: DECK rehecho y NVDA** (sección D de la ronda 5). Para y espera.
-6. **ADBE y las 26 restantes,** con el recuento de uso de las variables, la página índice y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
+5. **Rondas 5 y 6: DECK rehecho, NVDA y su primera revisión** (sección F de la ronda 6). Para y espera: es la última parada antes del resto.
+6. **ADBE y las 26 restantes,** con el recuento de uso de las variables, la página índice, un `deep check` final y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
 7. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
 
 ## Tu primera respuesta
 
-Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica la ronda 5, rehaz DECK y analiza NVDA. No hace falta que esperes la aprobación del plan.
+Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica las rondas 5 y 6, rehaz DECK, analiza NVDA y ejecuta `deep check` sobre las dos. No hace falta que esperes la aprobación del plan.

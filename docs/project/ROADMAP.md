@@ -49,6 +49,7 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 - [x] 1.5b Ronda 3 (2026-11-23): umbrales y colores aprobados, riesgo de trampa por niveles, texto redactado por el modelo con cifras por marcadores de Python, análisis con la skill por defecto. Probado con DECK y aprobado con retoques.
 - [x] 1.5c Ronda 4 (2026-11-24): la cabecera es la tesis en una frase (el diagnóstico del frenazo pasa a la pregunta 5 y solo si hay frenazo), un único párrafo de entrada que junta resumen y pregunta 1, cifras en formato español, vencimientos de deuda del XBRL, comprobar por qué el bajista cae en el precio, y el HTML por empresa y la página índice generados desde la base de datos. Hecha con DECK.
 - [ ] 1.5d Ronda 5 (2026-11-24): la pregunta 1 vuelve como párrafo de entrada sin resumen, el bajista no se ancla al precio (rehacer tesis y antítesis de DECK), una sola skill en `.agents/skills`; empresa nueva: NVDA. Probar y parar.
+- [ ] 1.5e Ronda 6 (2026-11-24): seguimiento de la tesis desde DEEP. Hitos de confirmación con fecha límite propuestos por la tesis; registro de revisiones (intacta, reforzada, debilitada o rota) en `deep check`; camino esperado de cada escenario frente al real; niveles de alerta de salida por precio (rentabilidad implícita al precio de hoy) y por la tesis (umbrales en propuesta). Se prueba con DECK y NVDA junto con la ronda 5; última parada antes del resto.
 - [ ] 1.6 ADBE y las 27 empresas restantes de las dos estrategias, con la skill, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
 - [ ] 1.7 **Auditoría de cierre**.
 
@@ -82,7 +83,7 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 
 - [ ] 5.1 Fuentes: 8-K, Form 4 (insiders), 13D/G, resultados trimestrales (EDGAR) + noticias gratuitas.
 - [ ] 5.2 Filtro de relevancia frente a la tesis (no feed completo).
-- [ ] 5.3 Actualización del estado de la tesis en el diario al publicarse resultados o noticias materiales. Propuesta de qué guardar para el seguimiento (2026-11-24), pendiente de decisión: hitos de confirmación de la tesis con fecha límite (Fase 1), registro de revisiones con estado de la tesis (intacta, reforzada, debilitada o rota), camino trimestral esperado de cada escenario frente a lo real y rentabilidad implícita recalculada al precio de cada día.
+- [ ] 5.3 Actualización del estado de la tesis en el diario al publicarse resultados o noticias materiales. Los hitos, el registro de revisiones, el camino esperado frente al real y las alertas de salida se adelantan a la Fase 1 (1.5e); aquí queda conectarlos con las noticias y el diario.
 - [ ] 5.4 Resumen semanal.
 - [ ] 5.5 Calendario: resultados, dividendos y fechas relevantes.
 - [ ] 5.6 **Auditoría de cierre**.

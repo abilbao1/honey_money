@@ -34,7 +34,8 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - no calcules valores ni precios objetivo: solo supuestos (crecimiento y margen como fracciones);
   - no presupongas un frenazo si la señal de frenazo no está en ámbar ni en rojo;
   - **el escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas el crecimiento ni el margen del bajista (ni el `bear_adjustment` de la antítesis) para que su valor coincida con lo que descuenta el precio (el DCF inverso). Si el bajista vale más o menos que el precio, que sea consecuencia de la evidencia, no un objetivo;
-  - en la antítesis, defiende de verdad la hipótesis de trampa de valor, sin hacer de abogado blando.
+  - en la antítesis, defiende de verdad la hipótesis de trampa de valor, sin hacer de abogado blando;
+  - **hitos de confirmación** (tesis): de 2 a 3 cosas que tienen que pasar para que la tesis se confirme, cada una medible con una métrica de la lista que da la petición, con umbral, trimestres seguidos, fecha límite (posterior al corte, como mucho a 24 meses) y cita. Son lo contrario de los criterios de invalidación: no repitas el mismo umbral con el signo cambiado.
 - **Diagnóstico del frenazo** (`verdict.answer` de la tesis y `nature` de cada señal): `temporal`, `incierto` o `estructural` cuando haya frenazo (señal en ámbar o rojo); si no hay frenazo, `verdict.answer` es `null`.
 - **Redacción de la ficha (`write:`):**
   - las cifras se escriben **solo como marcadores** copiados de la petición (`{S:...}`, `{R:...}`, `{D<n>.campo}`); ningún número a mano, salvo años, fechas y nombres de documentos (10-K, 10-Q, 8-K, 1A);
@@ -45,6 +46,7 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - `headline` es **la tesis** en una frase: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar. No hay resumen aparte;
   - `intro` es **la pregunta 1** (¿qué negocio es y qué lo mueve?): una presentación de la empresa (qué vende, a quién, por qué canales, dónde, cuánto pesa cada parte, de dónde viene su crecimiento y de qué depende). No repitas la tesis, el precio ni el riesgo principal: ya van en `headline` y en las preguntas 3, 4 y 7;
   - respeta el número de frases de cada parte (`headline`, `intro` y preguntas 2 a 10).
+- **Revisiones (`review:`):** explica en 2–4 frases qué ha cambiado desde el análisis o la última revisión y por qué la tesis queda en el estado y el nivel de alerta que ha decidido Python. Las cifras van por marcadores, y no cambias ni discutes el estado ni el nivel. Es una alerta, no una recomendación: nunca «vender» ni «venta recomendada»; la decisión es del usuario.
 - **Reintentos (`...:retry1`):** la petición incluye los errores del validador; corrígelos todos.
 - Responde en español (salvo las citas). Nunca «comprar» ni «vender».
 
