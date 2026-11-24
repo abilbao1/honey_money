@@ -1,6 +1,6 @@
 Vas a continuar la Fase 1 del proyecto federales: **DEEP**, el análisis en profundidad de las empresas que selecciona FAST, junto con la **base de datos local** donde se guarda.
 
-Este mandato es la versión revisada del 2026-11-23, con la **ronda 3** añadida el mismo día (sección «Ronda 3: ajustes aprobados y prueba con DECK»). Sustituye al anterior y a las instrucciones sueltas de las rondas 2 y 3. La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
+Este mandato es la versión revisada del 2026-11-23, con la **ronda 3** (2026-11-23) y la **ronda 4** (2026-11-24) añadidas al final. Sustituye al anterior y a las instrucciones sueltas de las rondas 2, 3 y 4. Si trabajas en otra herramienta (Antigravity u otra), empieza por «Cómo se ejecuta DEEP». La fase no empieza de cero: lo que ya funciona se conserva y se reorganiza.
 
 ## Contexto
 
@@ -220,18 +220,100 @@ Hoy la ficha es una lista de datos pegados. Debe leerse como un texto coherente,
 2. Presenta la ficha y el detalle nuevos, el coste y lo que cambia frente a la versión anterior. **Para y espera.**
 3. Si el usuario lo aprueba: ADBE y las 27 empresas restantes, con la skill, de forma incremental y reanudable, con el recuento de uso de las variables. Después, la auditoría.
 
+## Ronda 4: la ficha de DECK, aprobada con retoques; el HTML
+
+La ficha de DECK de la ronda 3 (`9ecd7df`) le gusta al usuario. Los retoques son estos.
+
+### A. La cabecera no gira en torno al frenazo
+
+Las empresas que llegan a DEEP solo tienen en común que son de buena calidad y están bien de precio. No todas han tenido un frenazo: algunas llevan años infravaloradas y otras están a un precio justo con un crecimiento esperado alto. El «Diagnóstico del frenazo» como primera línea es un resto del enfoque anterior.
+
+- **La primera línea es la tesis en una frase:** por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar. Sale de la pregunta 4.
+- **El diagnóstico del frenazo** (temporal, incierto o estructural) se queda, pero **dentro de la pregunta 5**, y solo cuando la señal del frenazo esté en ámbar o en rojo. Si no hay frenazo, no se menciona.
+- **El riesgo de trampa de valor** sigue en la cabecera: es el peligro principal de cualquier empresa barata con buena historia.
+- Revisa los textos de la tesis y de la antítesis para que no presupongan un frenazo cuando no lo hay.
+
+### B. Un solo párrafo de entrada
+
+El resumen y la pregunta 1 se pisan. Se juntan en **un único párrafo de apertura** con lo mejor de los dos:
+- qué es la empresa, qué vende, a quién, por qué canales y dónde (lo de la pregunta 1);
+- por qué cumple los criterios, qué descuenta el precio y el riesgo principal (lo del resumen).
+
+En la ficha, ese párrafo sustituye al resumen y a la pregunta 1; la lista sigue con las preguntas 2 a 10 con su número. En el detalle, la pregunta 1 conserva su evidencia (segmentos, canales, geografía, compras de empresas).
+
+### C. Formato de las cifras
+
+- Formato español: `5.577 M$`, `6,3 %`, `77,94 $`.
+- Las diferencias entre dos porcentajes se escriben en **puntos** («3,3 puntos por encima de su media»), no en «%».
+- Una cifra que no aporta en una frase no se escribe (por ejemplo, «0.00 frente al flujo de caja libre»): basta con «apenas ha comprado empresas».
+
+### D. Comprobaciones pendientes
+
+- **El bajista vuelve a caer justo en el precio** (78,26 $ frente a 77,94 $; rentabilidad 9,0 %, igual a la tasa), como en la ronda anterior. Explica con números si es casualidad o si el ajuste de la antítesis lo lleva ahí por construcción. Si es lo segundo, corrígelo.
+- **Vencimientos de deuda:** en vez del reparto supuesto, usa el calendario que las empresas publican en el XBRL (`LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths`, `...InYearTwo` … `...InYearFive`, `...AfterYearFive`). El reparto supuesto queda solo si no hay calendario, y se dice.
+- **`DEEP_LLM_BACKEND`** no está en `.env.example`; añádela (AGENTS.md).
+- **Análisis 4 de DECK (por API), con citas que ya no apuntan a nada:** propón borrarlo junto con las lecturas por API apartadas, y bórralo **solo si el usuario lo confirma**. La copia de la base de datos anterior a la ronda 3 está en un directorio temporal de la sesión anterior: no cuentes con ella.
+- La recompra frente al valor normal no puede llegar a la tesis, porque el valor normal sale de los supuestos de la tesis. Es correcto que solo la vea la redacción final; no hace falta cambiarlo.
+
+### E. El HTML, ya en esta fase
+
+El usuario quiere el HTML ya (antes era la tarea 3.2b de la Fase 3).
+
+- **Un fichero HTML autocontenido por empresa**, junto al `.md`: `data/deep/<corte>_<estrategia>/<TICKER>.html`. Se genera **desde la base de datos** (los mismos datos y el mismo texto redactado que usa el `.md`), no convirtiendo el `.md`.
+- **Misma plantilla para todas las empresas.** El HTML lleva:
+  - la ficha arriba;
+  - el detalle de cada pregunta plegable debajo;
+  - gráficos sencillos en SVG generado en Python (sin JavaScript externo): escenarios frente al precio, sensibilidad y proyección de ingresos;
+  - colores claros y legibles, y modo oscuro;
+  - el aviso de que no es asesoramiento financiero.
+- **Una página índice por corte** con todas las empresas analizadas: puesto por rentabilidad implícita ponderada, colores de las diez preguntas y riesgo de trampa, con enlace a cada ficha.
+- Sin lógica de negocio en la plantilla: solo presenta lo que ya está en la base de datos.
+- Sin dependencias nuevas salvo que ahorren código claramente (se dice en el informe).
+
+### F. Estrategias
+
+**Solo habrá dos estrategias** (mid/large y small). La herramienta no ofrece crear estrategias nuevas: las preguntas y el enfoque dependen de la estrategia. Una estrategia nueva exigiría su configuración de FAST y su cuestionario de DEEP, hechos a mano. Las diez preguntas sirven para las dos.
+
+### G. Prueba y parada
+
+1. Aplica A–E, vuelve a generar DECK (sin releer documentos: las lecturas ya están) y genera su HTML.
+2. Presenta la ficha, el HTML y las explicaciones de D. **Para y espera.**
+3. Si el usuario lo aprueba: ADBE y las 27 restantes, con el recuento de uso de las variables, la página índice y el repaso de la base de datos. Después, la auditoría.
+
+## Cómo se ejecuta DEEP (para cualquier agente)
+
+Esta sección sirve a cualquier herramienta: Claude Code, Antigravity u otra. El proceso no depende de ella.
+
+**Preparación:**
+- Lee `AGENTS.md`, `docs/project/PROJECT_MEMORY.md`, `docs/project/ROADMAP.md`, este mandato, `docs/deep/diseno.md` y `.claude/skills/deep-llm/SKILL.md`. Este último tiene las reglas para contestar como LLM y es obligatorio aunque tu herramienta no use «skills».
+- Python con las dependencias: `C:\Users\angel\AppData\Local\Python\pythoncore-3.14-64\python.exe` (el primero del PATH no las tiene). El comando es `<python> -m src.cli …` y los tests, `<python> -m pytest`.
+- `.env` tiene las claves: no lo leas ni lo subas. `DEEP_LLM_BACKEND=skill` es el valor por defecto.
+
+**El ciclo, empresa a empresa:**
+1. `<python> -m src.cli deep --run-dir data/runs/2026-11-22_mid-large --only DECK` (o `data/runs/2026-11-22_small`). Python descarga, calcula y, cuando necesita al LLM, escribe peticiones en `data/deep/queue/<key>.request.json` y se para.
+2. **Tú haces de LLM:** contestas cada petición en `data/deep/queue/<key>.response.json` siguiendo `SKILL.md` al pie de la letra, solo con la información de la petición y nunca con lo que sepas de la empresa. Mientras haces de LLM no tocas código, base de datos ni peticiones.
+3. Vuelves a lanzar el mismo comando. Python valida las respuestas (citas literales, fechas, cifras). Si alguna falla, escribe un reintento (`…:retry1`) con los errores; si no, pasa a la etapa siguiente: lecturas → tono de noticias → tesis → antítesis → redacción.
+4. Se repite hasta que el comando termina sin peticiones pendientes y escribe la ficha, el detalle y el HTML.
+
+**Reglas:**
+- Las cifras las pone siempre Python. Si una respuesta necesita una cifra que no está en la petición, no la inventes: deja el dato fuera y dilo en el informe.
+- Contestar peticiones (como LLM) y cambiar código (como programador) van separados. Un fallo del proceso se corrige en el código, nunca a mano en la base de datos ni en las respuestas.
+- Todo es incremental: una segunda ejecución sin documentos nuevos no genera peticiones, y si te paras a mitad se retoma lanzando el mismo comando.
+- Commits locales en `main` cuando algo verificado funciona; sin push (lo hace la sesión central al cerrar la fase, con permiso del usuario).
+
 ## Decisiones que son del usuario (principio 8)
 
-Las de la ronda 3 ya están tomadas. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
+Las de las rondas 3 y 4 ya están tomadas. Cualquier umbral, fórmula o fuente nueva que aparezca al aplicarlas se plantea con tu recomendación y con datos de DECK; no la decidas tú.
 
 ## Paradas
 
 1. ~~Plan en `docs/deep/diseno.md`~~ (hecho).
 2. ~~Ronda de decisiones con ADBE y DECK~~ (hecha: ronda 3).
-3. **Prueba de la ronda 3 con DECK** (sección D). Para y espera.
-4. **ADBE y las 27 restantes,** con el recuento de uso de las variables y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
-5. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
+3. ~~Prueba de la ronda 3 con DECK~~ (aprobada con retoques: ronda 4).
+4. **Ronda 4 con DECK y su HTML** (sección G). Para y espera.
+5. **ADBE y las 27 restantes,** con el recuento de uso de las variables, la página índice y el repaso de la base de datos (qué guarda, qué no, cómo conserva el histórico).
+6. **Auditoría de cierre** en `docs/audits/fase1.md`, con la propuesta de qué variables se borran y de la métrica principal de comparación.
 
 ## Tu primera respuesta
 
-Confirma en pocas líneas que entiendes los ajustes de la ronda 3 y cómo vas a montar la redacción con marcadores (qué recibe la skill, qué valida Python). Después aplícalos y ejecuta DECK; no hace falta que esperes aprobación del plan.
+Si vienes de otra herramienta o de una fase anterior, resume en pocas líneas cómo funciona hoy DEEP (el ciclo de peticiones, qué valida Python, las tablas principales de la base de datos y en qué parada estamos), para que el usuario sepa que tienes el contexto. Después aplica la ronda 4 y ejecuta DECK. No hace falta que esperes la aprobación del plan.

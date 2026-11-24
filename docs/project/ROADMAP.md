@@ -46,7 +46,8 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 - [x] 1.3 Ronda de decisiones metodológicas con ADBE (2026-11-23): tasa 9 % / 11 % con rango ±1 punto, capex solo en negocios no «asset-light», umbral de riesgos reescritos a recalibrar con las 29, probabilidades 25/50/25, bajista el más prudente.
 - [x] 1.4 Refinar (primera parte): segmentos, Form 4, 13D, noticias de Finnhub, I+D del software, segunda vertical (DECK), escenario «lo que descuenta el precio», ficha de una página.
 - [x] 1.5 Mandato revisado (2026-11-23): el análisis se organiza en diez preguntas antes de invertir; cada variable se asigna a alguna o se borra. Rentabilidad anual implícita, sensibilidad, coherencia del DCF, tasas base, BPA y PER, asignación de capital, guía, balance en el bajista, clientes, litigios, beneficio ajustado, fechas, señales por escenario. ADBE y DECK repetidas y ronda 3 de decisiones hecha.
-- [ ] 1.5b Ronda 3 (2026-11-23): umbrales y colores aprobados, riesgo de trampa por niveles, texto redactado por el modelo con cifras por marcadores de Python, análisis con la skill por defecto. Probar con DECK y parar.
+- [x] 1.5b Ronda 3 (2026-11-23): umbrales y colores aprobados, riesgo de trampa por niveles, texto redactado por el modelo con cifras por marcadores de Python, análisis con la skill por defecto. Probado con DECK y aprobado con retoques.
+- [ ] 1.5c Ronda 4 (2026-11-24): la cabecera es la tesis en una frase (el diagnóstico del frenazo pasa a la pregunta 5 y solo si hay frenazo), un único párrafo de entrada que junta resumen y pregunta 1, cifras en formato español, vencimientos de deuda del XBRL, comprobar por qué el bajista cae en el precio, y el HTML por empresa y la página índice generados desde la base de datos. Probar con DECK y parar.
 - [ ] 1.6 ADBE y las 27 empresas restantes de las dos estrategias, con la skill, incremental y reanudable; recalibrar los umbrales con las 29 y recuento de uso de cada variable.
 - [ ] 1.7 **Auditoría de cierre**.
 
@@ -64,7 +65,7 @@ Objetivo: análisis completo de cada empresa seleccionada por FAST y visión del
 
 - [ ] 3.1 Ampliar la base de datos local (Fase 1) con portfolio, watchlist y diario.
 - [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería.
-- [ ] 3.2b Formato de los informes de FAST y DEEP (decisión pendiente del usuario): hoy `.md`; propuesta, un informe HTML único y autocontenido por empresa y otro de resumen, generados desde la base de datos con la misma plantilla para todas.
+- [ ] 3.2b Formato de los informes de FAST: el HTML de DEEP (ficha por empresa e índice por corte, desde la base de datos) se adelanta a la Fase 1 (1.5c); queda decidir si FAST tiene también su HTML con la misma plantilla.
 - [ ] 3.3 Watchlist (entrada desde FAST/DEEP o manual).
 - [ ] 3.4 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
 - [ ] 3.5 Diario de inversión: tesis, entrada, criterios de debilitamiento, estado de la tesis e histórico de cambios.
