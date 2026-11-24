@@ -28,5 +28,6 @@ Responde con este JSON:
 Condiciones:
 - Cada objeción material acaba en una de tres resoluciones: respondida, riesgo o bajista.
 - Si alguna pasa al escenario bajista, pon en "bear_adjustment" el crecimiento o el margen que debería tener. Si no cambia, deja null.
+- **El ajuste del escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas `bear_adjustment` para que el valor del bajista coincida con lo que descuenta el precio (DCF inverso).
 - El ajuste nunca puede ser más optimista que el escenario bajista de la tesis.
-- "extra_invalidation": como mucho {room} criterios, que no repitan una métrica de la tesis ni rompan esta regla: {groups}. Si no hacen falta, deja la lista vacía.
+- "extra_invalidation": como mucho {room} criterios, que no repitan una métrica de la tesis ni rompan esta regla: {groups}. Para métricas de escenario, el umbral va en el camino bajista o por debajo. Si no hacen falta, deja la lista vacía.

@@ -447,6 +447,37 @@ def _page(title: str, body: str, nav_left: str = "") -> str:
             f"{body}<p class='disclaimer'>{_esc(R.DISCLAIMER.strip('*'))}</p></div></body></html>\n")
 
 
+def _alert_color(level: Optional[int]) -> str:
+    if level is None:
+        return "none"
+    return "green" if level == 0 else "amber" if level in (1, 2) else "red"
+
+
+def _state_color(state: Optional[str]) -> str:
+    return {"reforzada": "green", "intacta": "green", "debilitada": "amber", "rota": "red"}.get(state or "", "none")
+
+
+def _tracking_html(d: Dict[str, Any]) -> str:
+    rev = d.get("review")
+    if not rev:
+        return "<section class='card'><h2 style='margin-top:0'>Seguimiento</h2><p style='color:var(--muted)'>Sin revisiones todavía (<code>federales deep check</code>).</p></section>"
+    pd = json.loads(rev["path_detail"]) if rev["path_detail"] else {}
+    state_pill = f"<span class='pill pill-{_state_color(rev['thesis_state'])}'>Estado: {_esc(rev['thesis_state'])}</span>"
+    alert_pill = (f"<span class='pill pill-{_alert_color(rev['alert_level'])}'>Nivel {rev['alert_level']} · "
+                  f"{_esc(rev['alert_label'])} (causa: {_esc(rev['alert_cause'])})</span>")
+    ret_txt = F.pct(rev["implied_return"]) if rev["implied_return"] is not None else "sin dato"
+    note_p = f"<p>{_inline(rev['text'])}</p>" if rev["text"] else ""
+    return (
+        "<section class='card'><h2 style='margin-top:0'>Seguimiento</h2>"
+        f"<div class='meta'><span>Última revisión: {_esc(rev['cutoff'])}</span>"
+        f"<span>Precio {_esc(F.price(rev['price']))} (a {_esc(rev['price_as_of'] or rev['cutoff'])})</span>"
+        f"<span>Rent. implícita recalculada: <strong>{_esc(ret_txt)}</strong></span></div>"
+        f"<div class='badges'>{state_pill}{alert_pill}</div>"
+        f"<p><strong>Camino frente a escenarios:</strong> {_esc(pd.get('note', 'sin dato'))}.</p>"
+        f"{note_p}</section>"
+    )
+
+
 def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[str, str]) -> str:
     a, sel = d["a"], d["sel"]
     qs = load()["questions"]
@@ -462,7 +493,13 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
               if w_ret is not None else "")
     risk_pill = f"<span class='pill pill-{_risk_color(d['risk_level'])}'>Riesgo de trampa: {_esc(d['risk_level'])} ({d['reds']} rojas de {n_tests})</span>"
 
-    q_cards = []
+    intro_txt = R._intro_of(d, text) or ans[0][1]
+    q_cards = [
+        f"<div class='q-item'><div class='q-head'>"
+        f"<span class='q-num pill-none'>1</span>"
+        f"<span>{_esc(qs['1'])}</span></div>"
+        f"<div>{_inline(intro_txt)}</div></div>"
+    ]
     for i in range(2, 11):
         color, short, _ = ans[i - 1]
         c_cls = f"c-{color}" if color in ("green", "amber", "red") else ""
@@ -488,7 +525,8 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     for i, (color, short, lines) in enumerate(ans, start=1):
         full_lines = _detail_lines_for_question(i, d, lines)
         pill = f"<span class='q-num {_pill_class(None if i in load()['question_colors']['uncolored'] else color)}'>{i}</span>"
-        q_txt = f"<p>{_inline(text[f'q{i}'])}</p>" if i >= 2 and text.get(f"q{i}") else ""
+        q_txt = (f"<p>{_inline(intro_txt)}</p>" if i == 1 and intro_txt
+                 else f"<p>{_inline(text[f'q{i}'])}</p>" if i >= 2 and text.get(f"q{i}") else "")
         body_q = (f"{q_txt}<p><strong>Datos (Python):</strong> {_inline(short)}</p>"
                   + _lines_to_html(full_lines))
         details.append(f"<details class='q-detail'><summary>{pill}<span>{_esc(qs[str(i)])}</span></summary>"
@@ -516,11 +554,11 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         f"{warns}"
         f"<div class='thesis-box'><strong>Tesis:</strong> {_inline(R._headline_of(d, text))}</div>"
         f"<div class='badges'>{risk_pill}{w_pill}{rank_pill}</div>"
-        f"<p class='intro'>{_inline(R._intro_of(d, text))}</p>"
         f"<div class='q-list'>{''.join(q_cards)}</div>"
         f"</section>"
         f"<section class='card'><h2 style='margin-top:0'>Escenarios</h2>"
         f"{_scenario_table_html(d)}{charts_html}</section>"
+        f"{_tracking_html(d)}"
         f"<h2>Detalle por pregunta</h2>"
         f"{''.join(details)}"
     )
@@ -569,6 +607,11 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
         w_val = F.price(comp.get("weighted_value"), 0) if comp.get("weighted_value") else "—"
         w_chg = F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else ""
         href = f"{a['ticker']}.html" if (folder / f"{a['ticker']}.html").is_file() or w_ret is not None else f"{a['ticker']}.md"
+        rev = d.get("review")
+        st_html = (f"<span class='pill pill-{_state_color(rev['thesis_state'])}'>{_esc(rev['thesis_state'])}</span>"
+                   if rev else "<span class='pill pill-none'>sin revisar</span>")
+        al_html = (f"<span class='pill pill-{_alert_color(rev['alert_level'])}'>N{rev['alert_level']} · {_esc(rev['alert_label'])}</span>"
+                   if rev else "<span class='pill pill-none'>—</span>")
         trs.append(
             f"<tr>"
             f"<td class='num'><strong>{rank_txt}</strong></td>"
@@ -579,13 +622,15 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
             f"<td class='num'><span class='pill {_pill_class(ans[9][0])}'>{_esc(F.pct(w_ret)) if w_ret is not None else '—'}</span></td>"
             f"<td class='num'>{_esc(w_val)} <span style='color:var(--muted)'>{_esc(w_chg)}</span></td>"
             f"<td><span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(d['risk_level'])} ({d['reds']})</span></td>"
+            f"<td>{st_html}</td>"
+            f"<td>{al_html}</td>"
             f"<td><div class='dots'>{''.join(dots)}</div></td>"
             f"</tr>"
         )
     table = ("<div class='table-wrap'><table><thead><tr>"
              "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio</th>"
              "<th class='num'>Rent. ponderada</th><th class='num'>Valor ponderado</th>"
-             "<th>Riesgo trampa</th><th>Preguntas 1–10</th>"
+             "<th>Riesgo trampa</th><th>Estado</th><th>Alerta salida</th><th>Preguntas 1–10</th>"
              "</tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>") if trs else "<p>Todavía no hay análisis terminados en este corte.</p>"
 
     body = (

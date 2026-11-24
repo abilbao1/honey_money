@@ -1,0 +1,125 @@
+"""Rounds 5 & 6: scenario path interpolation, confirmation milestones, 3-path skeleton, coherence
+table, expected vs actual tracking, exit alert levels (0..4) and review text validation."""
+import pytest
+
+from src.deep import numbers as N, tracking as T, validate, valuation as V
+
+POL = V.Policy(0.09, 0.025, 5, 5)
+
+
+def _sample():
+    b = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=150.0, as_of="2026-09-30",
+               net_margin_gap=0.01, share_change=0.0, reinvestment_rate=0.05, sales_to_capital=2.0)
+    sc = {
+        "bear": {"revenue_growth": 0.00, "fcf_margin": 0.14},
+        "base": {"revenue_growth": 0.06, "fcf_margin": 0.18},
+        "bull": {"revenue_growth": 0.10, "fcf_margin": 0.22},
+    }
+    res = N.compute(sc, b, POL)
+    return b, sc, res
+
+
+def test_path_interpolation_matches_annual_points_and_midyear():
+    b, _, res = _sample()
+    rows = res["scenarios"]["base"]["rows"]
+    r0, m0 = T.interpolate("2026-09-30", 1000.0, 0.20, rows, "2026-09-30")
+    assert r0 == pytest.approx(1000.0) and m0 == pytest.approx(0.20)
+    r1, m1 = T.interpolate("2026-09-30", 1000.0, 0.20, rows, "2027-09-30")
+    assert r1 == pytest.approx(1060.0) and m1 == pytest.approx(rows[0]["margin"])
+    rh, mh = T.interpolate("2026-09-30", 1000.0, 0.20, rows, "2027-03-31")
+    assert 1028 < rh < 1031 and rows[0]["margin"] < mh < 0.20
+
+
+def test_auto_milestones_include_12m_24m_and_active_guidance():
+    b, _, res = _sample()
+    checks = [{"metric": "revenue", "fiscal_year": 2027, "fiscal_quarter": 0, "end": "2027-03-31",
+               "low": 1020.0, "high": 1050.0, "issued": "2026-10-20", "actual": None, "result": None}]
+    ms = T.auto_milestones(b, res, checks)
+    assert len(ms) == 5  # 12m rev, 12m margin, 24m rev, 24m margin, active FY2027 revenue guidance
+    rev12 = ms[0]
+    assert rev12["metric"] == "revenue_ttm" and rev12["threshold"] == pytest.approx((1000.0 + 1060.0) / 2)
+    assert any("guía de ingresos FY2027" in m["description"] and m["threshold"] == 1020.0 for m in ms)
+
+
+def test_milestone_and_skeleton_validation():
+    _, sc, _ = _sample()
+    inv = [{"metric": "revenue_yoy", "operator": "<", "threshold": 0.0, "periods": 2, "description": "caída"}]
+    avail = {"revenue_yoy": 10, "fcf_after_sbc_margin_ttm": 10, "dso_days": 10}
+    ok_m = [{"metric": "revenue_yoy", "operator": ">=", "threshold": 0.03, "periods": 2, "deadline": "2027-09-30",
+             "connection": "sostiene el normal", "description": "crece", "evidence": ["F1"]}]
+    assert validate.check_milestones(ok_m, sc, inv, "2026-11-22", avail) == []
+
+    # Out of bear..base band (0.09 > base 0.06)
+    too_high = [dict(ok_m[0], threshold=0.09)]
+    assert any("entre el bajista" in e for e in validate.check_milestones(too_high, sc, inv, "2026-11-22", avail))
+
+    # Inverted invalidation rule (same threshold 0.0, opposite sign)
+    inverted = [dict(ok_m[0], threshold=0.0)]
+    assert any("signo cambiado" in e for e in validate.check_milestones(inverted, sc, inv, "2026-11-22", avail))
+
+    # Deadline > 24 months
+    too_far = [dict(ok_m[0], deadline="2030-01-01")]
+    assert any("deadline" in e for e in validate.check_milestones(too_far, sc, inv, "2026-11-22", avail))
+
+    # Invalidation above bear (0.04 > bear 0.0) & misordered signposts
+    bad_inv = [{"metric": "revenue_yoy", "operator": "<", "threshold": 0.04, "periods": 2}]
+    bad_sp = {
+        "bear": [{"metric": "revenue_yoy", "operator": "<=", "threshold": 0.05, "periods": 2}],
+        "base": [{"metric": "revenue_yoy", "operator": ">=", "threshold": 0.03, "periods": 2}],
+        "bull": [{"metric": "revenue_yoy", "operator": ">=", "threshold": 0.09, "periods": 2}],
+    }
+    errs = validate.check_skeleton(sc, bad_inv, bad_sp)
+    assert any("por encima del camino bajista" in e for e in errs)
+    assert any("no está ordenado" in e for e in errs)
+
+
+def test_coherence_table_reports_all_seven_checks():
+    b, sc, res = _sample()
+    lim = {"growth": {"p25": 0.01, "p50": 0.05, "p75": 0.09, "p90": 0.14, "p97": 0.22, "n": 100, "stopped": 0.2,
+                      "bucket": "[0.05, 0.1)", "values": [i / 500 for i in range(-10, 90)]},
+           "margin": {"p25": -0.05, "p50": -0.01, "p75": 0.03, "p90": 0.08, "p97": 0.15, "n": 100, "stopped": 0.2,
+                      "bucket": "[0.1, 0.2)", "values": [(i - 50) / 500 for i in range(100)]}}
+    tbl = T.coherence_table(sc, b, res, lim, hist_cagr=0.05, checks=[], the={})
+    assert len(tbl) == 7
+    assert "bajista: crec." in tbl[1]["detail"]
+
+
+def test_compare_path_detects_closest_and_below_bear():
+    b, _, res = _sample()
+    proj = {k: res["scenarios"][k]["rows"] for k in ("bear", "base", "bull")}
+    base_info = {"as_of": "2026-09-30", "revenue": 1000.0, "margin": 0.20}
+    ser = {
+        "revenue_ttm": [("2027-03-31", 920.0), ("2026-12-31", 950.0), ("2026-09-30", 1000.0)],
+        "fcf_after_sbc_margin_ttm": [("2027-03-31", 0.12), ("2026-12-31", 0.15), ("2026-09-30", 0.20)],
+    }
+    p = T.compare_path(base_info, proj, ser)
+    assert p["new_quarters"] == 2 and p["closest"] == "bear" and p["below_bear_quarters"] == 2
+
+
+def test_exit_alert_levels_from_price_and_thesis():
+    no_q = {"new_quarters": 0, "closest": None, "below_bear_quarters": 0}
+    # Level 0: clean
+    a0 = T.assess_alert(100, 200, 0.14, 0.09, 0, 0, 0, no_q, None, False)
+    assert a0["alert_level"] == 0 and a0["thesis_state"] == "intacta"
+    # Level 1: amber/red signal present
+    a1 = T.assess_alert(100, 200, 0.14, 0.09, 0, 0, 0, no_q, None, True)
+    assert a1["alert_level"] == 1 and a1["alert_cause"] == "tesis"
+    # Level 2 by price (return between rate and rate + 2 pts)
+    a2 = T.assess_alert(140, 200, 0.10, 0.09, 0, 0, 0, no_q, None, False)
+    assert a2["alert_level"] == 2 and a2["alert_cause"] == "precio"
+    # Level 3 by thesis (2 missed milestones)
+    a3 = T.assess_alert(100, 200, 0.14, 0.09, 0, 2, 0, no_q, None, False)
+    assert a3["alert_level"] == 3 and a3["thesis_state"] == "debilitada"
+    # Level 4 by price (reaches bull value)
+    a4p = T.assess_alert(205, 200, 0.05, 0.09, 0, 0, 0, no_q, None, False)
+    assert a4p["alert_level"] == 4 and a4p["alert_cause"] == "precio"
+    # Level 4 by thesis (invalidation triggered)
+    a4t = T.assess_alert(100, 200, 0.14, 0.09, 1, 0, 0, no_q, None, False)
+    assert a4t["alert_level"] == 4 and a4t["thesis_state"] == "rota"
+
+
+def test_review_text_validator_blocks_hand_numbers_and_sell_words():
+    vals = {"R:price": "77,94 $", "R:implied_return": "13,5 %"}
+    assert T._check_review_text({"text": "Al precio de {R:price} la rentabilidad es {R:implied_return}. La tesis sigue intacta."}, vals) == []
+    errs = T._check_review_text({"text": "Es venta recomendada a 80 dólares. Fin."}, vals)
+    assert any("80" in e for e in errs) and any("venta recomendada" in e for e in errs)

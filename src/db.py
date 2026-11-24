@@ -151,7 +151,36 @@ CREATE TABLE narrative (
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4]     # applied in order; an applied migration is never edited
+SCHEMA_5 = """
+-- 5: Round 6 — confirmation milestones with deadline/source/rationale/evidence on `rule`, and the
+--    `review` log of every `federales deep check` (thesis state, exit alert level, expected vs actual path).
+ALTER TABLE rule ADD COLUMN deadline TEXT;
+ALTER TABLE rule ADD COLUMN source TEXT;
+ALTER TABLE rule ADD COLUMN rationale TEXT;
+ALTER TABLE rule ADD COLUMN evidence TEXT;
+CREATE TABLE review (
+    id INTEGER PRIMARY KEY,
+    analysis_id INTEGER REFERENCES analysis(id),
+    cik TEXT,
+    reviewed_at TEXT,
+    cutoff TEXT,
+    reason TEXT,
+    thesis_state TEXT,
+    alert_level INTEGER,
+    alert_label TEXT,
+    alert_cause TEXT,
+    price REAL,
+    price_as_of TEXT,
+    implied_return REAL,
+    path_closest TEXT,
+    path_detail TEXT,
+    template TEXT,
+    text TEXT,
+    llm_key TEXT
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

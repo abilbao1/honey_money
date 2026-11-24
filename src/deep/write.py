@@ -183,6 +183,11 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
     inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
     put("R:rules", str(len(inv)))
     put("R:rules_triggered", str(sum(r["status"] == "TRIGGERED" for r in inv)))
+    ms = [r for r in d["rules"] if r["kind"] == "confirm"]
+    if ms:
+        put("R:milestones", str(len(ms)))
+        put("R:milestones_auto", str(sum(r["source"] == "python" for r in ms)))
+        put("R:milestones_thesis", str(sum(r["source"] != "python" for r in ms)))
     sel = d["sel"]
     put("R:fast_rank", str(sel["rank"]) if sel else None)
     put("R:fast_quality", F.num(fast_rec.quality if fast_rec else sel["quality"], 0) if (fast_rec or sel) else None)
@@ -292,7 +297,7 @@ R_BY_QUESTION = {
     7: ["R:bear.", "R:bear_", "R:price"],
     8: ["R:bear.", "R:base.", "R:bull.", "R:sens.", "R:sales_to_capital", "R:reinvestment_rate", "R:min_reinvestment_rate",
         "R:eps_guidance", "R:discount_rate", "R:start_margin", "R:reported_margin", "R:one_offs", "R:net_margin_gap", "R:share_change_used"],
-    9: ["R:rules"], 10: ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate"],
+    9: ["R:rules", "R:milestones"], 10: ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate"],
 }
 
 
@@ -303,7 +308,7 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
     for i in range(1, 11):
         color = answers[i - 1][0]
         if i == 1:
-            L.append(f"\n### Datos del negocio (pregunta 1: {qs['1']}, van en el párrafo de apertura «intro» — sin color)")
+            L.append(f"\n### Pregunta 1. {qs['1']} (va en «intro» — sin color)")
         else:
             L.append(f"\n### Pregunta {i}. {qs[str(i)]} — color de Python: {ICON[color]}")
         L += _signal_lines(d, i, vals)
@@ -322,8 +327,13 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
                 L.append(f"- fuente de vencimientos de deuda en el bajista: {bb['source']}")
         if i == 9:
             for r in d["rules"]:
-                L.append(f"- criterio ({'invalidación' if r['kind'] == 'invalidation' else 'señal del escenario ' + SCEN[r['kind']]}): "
-                         f"{r['description']} — hoy: {r['status'] or 'sin comprobar'}")
+                if r["kind"] == "confirm":
+                    who = "escenario normal (Python)" if r["source"] == "python" else "motor de la tesis"
+                    dl = f", límite {r['deadline']}" if r["deadline"] else ""
+                    L.append(f"- hito de confirmación ({who}{dl}): {r['description']} — hoy: {r['status'] or 'sin comprobar'}")
+                else:
+                    L.append(f"- criterio ({'invalidación' if r['kind'] == 'invalidation' else 'señal del escenario ' + SCEN[r['kind']]}): "
+                             f"{r['description']} — hoy: {r['status'] or 'sin comprobar'}")
         kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 6: ("buyback",), 7: ("litigation", "adjusted_eps"),
                  8: ("date", "one_off")}.get(i, ())
         for x in (x for x in d["data"] if x["kind"] in kinds):

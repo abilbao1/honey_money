@@ -97,7 +97,7 @@ def test_thesis_checks():
     assert any("falta explicar" in e for e in errs)
     sc = _thesis()["scenarios"]
     sc["bear"]["revenue_growth"] = 0.2
-    assert any("bajista <= normal" in e for e in validate.check_thesis(_thesis(scenarios=sc), PACK, [], avail))
+    assert any("bajista < normal" in e for e in validate.check_thesis(_thesis(scenarios=sc), PACK, [], avail))
     rules = [{"metric": "eps", "operator": "<", "threshold": 1, "periods": 2}] * 2
     assert any("desconocida" in e for e in validate.check_thesis(_thesis(invalidation=rules), PACK, [], avail))
     assert any("moat.type" in e for e in validate.check_thesis(_thesis(moat={"type": "monopolio", "strength": "media"}), PACK, [], avail))

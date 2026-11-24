@@ -9,6 +9,7 @@ Rejects:
   and invalidation rules or scenario signposts Python cannot compute.
 """
 import re
+from datetime import date, timedelta
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from src.deep.config import load
@@ -16,7 +17,7 @@ from src.deep.config import load
 PCT = re.compile(r"(-?\d+(?:[.,]\d+)?)\s?%")
 NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
 TEXT_KEYS = ("summary", "headline", "explanation", "why", "text", "narrative", "argument", "objection", "response", "plan",
-             "premortem", "belief", "claim", "vector")
+             "premortem", "belief", "claim", "vector", "connection", "description")
 
 
 def _num(s: str) -> float:
@@ -137,14 +138,135 @@ def check_signposts(sp: Dict[str, Any], available: Dict[str, int]) -> List[str]:
     return errors
 
 
+def _scenario_bounds(metric: str, sc: Dict[str, Any], start_margin: Optional[float],
+                     margins_now: Optional[Dict[str, float]]) -> Optional[Tuple[float, float, float]]:
+    """(bear, base, bull) reference level for a scenario metric, or None if not a scenario metric."""
+    try:
+        bg, ng, ug = (float(sc[k]["revenue_growth"]) for k in ("bear", "base", "bull"))
+        bm, nm, um = (float(sc[k]["fcf_margin"]) for k in ("bear", "base", "bull"))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if metric in ("revenue_yoy", "revenue_ttm_yoy"):
+        return bg, ng, ug
+    if metric == "fcf_after_sbc_margin_ttm":
+        return bm, nm, um
+    if metric in ("gross_margin", "operating_margin") and start_margin is not None and margins_now and margins_now.get(metric) is not None:
+        cur = margins_now[metric]
+        return cur + (bm - start_margin), cur + (nm - start_margin), cur + (um - start_margin)
+    return None
+
+
+_OPPOSITE = {("<", ">"), ("<", ">="), ("<=", ">"), ("<=", ">="), (">", "<"), (">", "<="), (">=", "<"), (">=", "<=")}
+
+
+def check_milestones(milestones: Any, sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], cutoff: str,
+                     available: Dict[str, int], segment_metrics: Optional[set] = None,
+                     start_margin: Optional[float] = None, margins_now: Optional[Dict[str, float]] = None) -> List[str]:
+    cfg_m, inv = load()["milestones"], load()["invalidation"]
+    lo_n, hi_n = cfg_m["thesis_count"]
+    ms = milestones if isinstance(milestones, list) else []
+    errors: List[str] = []
+    if not lo_n <= len(ms) <= hi_n:
+        errors.append(f"milestones: debe tener de {lo_n} a {hi_n} hitos del motor de la tesis")
+    allowed = set(inv["metrics"]) | {"revenue_ttm_yoy"} | (segment_metrics or set())
+    cut_d = date.fromisoformat(cutoff[:10])
+    max_d = cut_d + timedelta(days=int(cfg_m["max_horizon_months"] * 30.5) + 5)
+    for i, m in enumerate(ms):
+        tag = f"milestones[{i}]"
+        if not isinstance(m, dict):
+            errors.append(f"{tag}: formato no válido")
+            continue
+        metric = m.get("metric")
+        if metric not in allowed:
+            errors.append(f"{tag}: métrica desconocida {metric!r}")
+        elif not str(metric).startswith("segment:") and available.get(metric, 0) < 5:
+            errors.append(f"{tag}: Python no tiene datos suficientes de {metric} para esta empresa")
+        if m.get("operator") not in inv["operators"]:
+            errors.append(f"{tag}: operador {m.get('operator')!r} no válido")
+        if not isinstance(m.get("threshold"), (int, float)):
+            errors.append(f"{tag}: umbral no numérico")
+        if not (isinstance(m.get("periods"), int) and 1 <= m["periods"] <= inv["max_periods"]):
+            errors.append(f"{tag}: periodos debe ser un entero entre 1 y {inv['max_periods']}")
+        dl = str(m.get("deadline") or "")
+        try:
+            dd = date.fromisoformat(dl[:10])
+            if not (cut_d < dd <= max_d):
+                errors.append(f"{tag}: deadline ({dl}) debe ser posterior al corte ({cutoff}) y como mucho hasta {max_d.isoformat()}")
+        except ValueError:
+            errors.append(f"{tag}: deadline ({dl!r}) debe tener formato YYYY-MM-DD")
+        if not str(m.get("connection") or "").strip():
+            errors.append(f"{tag}: falta la frase de conexión con el escenario normal (connection)")
+        if not (m.get("evidence") or []):
+            errors.append(f"{tag}: falta evidencia citada")
+        if isinstance(m.get("threshold"), (int, float)) and metric in cfg_m["scenario_metrics"]:
+            bnds = _scenario_bounds(metric, sc, start_margin, margins_now)
+            if bnds is not None:
+                bear_v, base_v, _ = bnds
+                lo_v, hi_v = min(bear_v, base_v), max(bear_v, base_v)
+                if not (lo_v - 1e-6 <= float(m["threshold"]) <= hi_v + 1e-6):
+                    errors.append(f"{tag}: el umbral de {metric} ({m['threshold']:.3f}) debe estar entre el bajista ({bear_v:.3f}) y el normal ({base_v:.3f})")
+        for ir in inv_rules or []:
+            if (ir.get("metric") == metric and isinstance(m.get("threshold"), (int, float))
+                    and isinstance(ir.get("threshold"), (int, float))
+                    and abs(float(m["threshold"]) - float(ir["threshold"])) < 1e-6
+                    and (m.get("operator"), ir.get("operator")) in _OPPOSITE):
+                errors.append(f"{tag}: repite un criterio de invalidación sobre {metric} con el signo cambiado")
+    return errors
+
+
+def check_skeleton(sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], sp: Dict[str, Any],
+                   start_margin: Optional[float] = None, margins_now: Optional[Dict[str, float]] = None) -> List[str]:
+    """Checks Round 6 A skeleton: invalidation on or below bear for scenario metrics; signposts
+    ordered bear < base < bull (or reversed for days) and inside their scenario bands."""
+    cfg_m = load()["milestones"]
+    lower_better = set(cfg_m["lower_is_better"])
+    errors: List[str] = []
+    for i, r in enumerate(inv_rules or []):
+        m = r.get("metric")
+        if m in cfg_m["scenario_metrics"] and r.get("operator") in ("<", "<=") and isinstance(r.get("threshold"), (int, float)):
+            bnds = _scenario_bounds(m, sc, start_margin, margins_now)
+            if bnds is not None and float(r["threshold"]) > bnds[0] + 1e-6:
+                errors.append(f"invalidation[{i}]: umbral de {m} ({r['threshold']:.3f}) está por encima del camino bajista ({bnds[0]:.3f})")
+    by_metric: Dict[str, Dict[str, float]] = {}
+    for k in ("bear", "base", "bull"):
+        for i, r in enumerate((sp or {}).get(k) or []):
+            m, th = r.get("metric"), r.get("threshold")
+            if not (m and isinstance(th, (int, float))):
+                continue
+            by_metric.setdefault(m, {})[k] = float(th)
+            if m in ("revenue_yoy", "revenue_ttm_yoy", "fcf_after_sbc_margin_ttm"):
+                bnds = _scenario_bounds(m, sc, start_margin, margins_now)
+                if bnds is not None:
+                    bv, nv, uv = bnds
+                    if k == "bear" and float(th) > (bv + nv) / 2 + 1e-6:
+                        errors.append(f"signposts.bear[{i}]: {m} ({th:.3f}) queda por encima de la banda bajista (<= {(bv + nv) / 2:.3f})")
+                    elif k == "base" and not (bv - 1e-6 <= float(th) <= uv + 1e-6):
+                        errors.append(f"signposts.base[{i}]: {m} ({th:.3f}) queda fuera de la banda del normal ({bv:.3f}..{uv:.3f})")
+                    elif k == "bull" and float(th) < (nv + uv) / 2 - 1e-6:
+                        errors.append(f"signposts.bull[{i}]: {m} ({th:.3f}) queda por debajo de la banda alcista (>= {(nv + uv) / 2:.3f})")
+    for m, vals in by_metric.items():
+        seq = [(k, vals[k]) for k in ("bear", "base", "bull") if k in vals]
+        for (k1, v1), (k2, v2) in zip(seq, seq[1:]):
+            ok = (v1 > v2) if m in lower_better else (v1 < v2)
+            if not ok:
+                errors.append(f"signposts: {m} no está ordenado entre {k1} ({v1:g}) y {k2} ({v2:g})")
+    return errors
+
+
 def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: Dict[str, int],
                  above_price: Optional[Callable[[float, float], bool]] = None,
                  base_rates: Optional[Callable[[str, float, float], List[Tuple[str, float, str]]]] = None,
-                 has_slowdown: bool = True) -> List[str]:
+                 has_slowdown: bool = True,
+                 cutoff: Optional[str] = None,
+                 segment_metrics: Optional[set] = None,
+                 start_margin: Optional[float] = None,
+                 margins_now: Optional[Dict[str, float]] = None,
+                 coherence_checks: Optional[Callable[[float, float], List[Tuple[str, str]]]] = None) -> List[str]:
     """`above_price(growth, margin)`: True if a scenario is worth more than the price, i.e. it is more
     optimistic than what the price discounts; then the bear scenario needs `bear_vs_price`.
     `base_rates(scenario, growth, margin)`: [(variable, percentile, 'justify'|'reject')].
-    `has_slowdown`: True when the revenue-deceleration signal is amber or red."""
+    `has_slowdown`: True when the revenue-deceleration signal is amber or red.
+    `coherence_checks(base_g, base_m)`: [(key 'guidance'|'history', message)] requiring citation."""
     cfg = load()
     errors = check_claims(t, pack)
     explained = {e.get("signal") for e in t.get("signal_explanations", [])}
@@ -178,8 +300,8 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
     try:
         g = [float(sc[k]["revenue_growth"]) for k in ("bear", "base", "bull")]
         m = [float(sc[k]["fcf_margin"]) for k in ("bear", "base", "bull")]
-        if not (g[0] <= g[1] <= g[2] and m[0] <= m[1] <= m[2]):
-            errors.append("scenarios: no se cumple bajista <= normal <= alcista")
+        if not (g[0] < g[1] < g[2] and m[0] < m[1] < m[2]):
+            errors.append("scenarios: no se cumple bajista < normal < alcista")
         if any(not lo_g <= x <= hi_g for x in g) or any(not lo_m <= x <= hi_m for x in m):
             errors.append("scenarios: supuesto fuera de los límites de config/deep.json")
         bvp = t.get("bear_vs_price") or {}
@@ -195,14 +317,24 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
                 elif not ((just.get(k) or {}).get("text") and (just.get(k) or {}).get("evidence")):
                     errors.append(f"base_rate_justification.{k}: {var} supera el percentil {pct:.0%} de las tasas base; "
                                   f"justifícalo con evidencia")
+        if coherence_checks is not None:
+            cj = t.get("coherence_justification") or {}
+            for key, msg in coherence_checks(g[1], m[1]):
+                item = cj.get(key) or {}
+                if not (item.get("text") and item.get("evidence")):
+                    errors.append(f"coherence_justification.{key}: {msg}; justifícalo con evidencia")
     except (KeyError, TypeError, ValueError):
         errors.append("scenarios: faltan los tres escenarios con revenue_growth y fcf_margin numéricos")
     rules = t.get("invalidation") or []
     inv = cfg["invalidation"]
     if not inv["min_rules"] <= len(rules) <= inv["thesis_max_rules"]:
         errors.append(f"invalidation: debe tener de {inv['min_rules']} a {inv['thesis_max_rules']} criterios")
+    extra_errs = []
+    if cutoff is not None:
+        extra_errs += check_milestones(t.get("milestones"), sc, rules, cutoff, available, segment_metrics, start_margin, margins_now)
+        extra_errs += check_skeleton(sc, rules, t.get("signposts") or {}, start_margin, margins_now)
     return (errors + check_rules(rules, available, "invalidation") + check_rule_set(rules, "invalidation")
-            + check_signposts(t.get("signposts"), available))
+            + check_signposts(t.get("signposts"), available) + extra_errs)
 
 
 def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, available: Dict[str, int]) -> List[str]:

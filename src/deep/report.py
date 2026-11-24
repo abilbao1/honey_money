@@ -91,6 +91,7 @@ def _load(conn: sqlite3.Connection, aid: int) -> Dict[str, Any]:
                              "WHERE x.verified=1 AND x.questionnaire_version=? AND d.cik=? AND d.filed_at<=? ORDER BY x.kind, d.filed_at",
                              (load()["reading"]["questionnaire_version"], a["cik"], a["cutoff"])).fetchall(),
         "narrative": {r["part"]: r for r in conn.execute("SELECT * FROM narrative WHERE analysis_id=?", (aid,))},
+        "review": conn.execute("SELECT * FROM review WHERE analysis_id=? ORDER BY id DESC LIMIT 1", (aid,)).fetchone(),
         "rank": W.rank(conn, a),
     }
     d["reds"] = _reds(d)
@@ -414,6 +415,11 @@ def q8(d):
         lines.append(f"\nBPA: margen neto = margen de caja del escenario {_pts(nb['net_margin_gap'], True)} (mediana de 3 años de la diferencia); "
                      f"acciones {F.pct(nb['share_change'], 1, True)} al año (ritmo de 3 años con tope {F.pct(bounds[0], 0)} a {F.pct(bounds[1], 0)})."
                      if nb.get("net_margin_gap") is not None else "\nBPA: sin la diferencia histórica entre margen neto y de caja.")
+    coh_tbl = d["res"].get("coherence_table") or []
+    if coh_tbl:
+        lines += ["", "**Cuadro de coherencia entre estimaciones**", "",
+                  "| Comprobación | Estado | Detalle |", "|---|---|---|"]
+        lines += [f"| {r['check']} | {r['status']} | {r['detail']} |" for r in coh_tbl]
     if dates:
         lines += ["", "**Fechas que pueden mover el precio** (de lo leído)", ""]
         lines += [f"- {x['date']}: {x['event']} — «{x['quote']}»" for x in dates]
@@ -428,19 +434,37 @@ def q8(d):
     return color, short, lines
 
 
+_MS_STATUS = {"PENDING": "pendiente", "MET": "cumplido", "MISSED": "vencido"}
+
+
 def q9(d):
     inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
+    ms_auto = [r for r in d["rules"] if r["kind"] == "confirm" and r["source"] == "python"]
+    ms_the = [r for r in d["rules"] if r["kind"] == "confirm" and r["source"] != "python"]
     sp = {k: [r for r in d["rules"] if r["kind"] == k] for k in ("bear", "base", "bull")}
     trig = [r for r in inv if r["status"] == "TRIGGERED"]
+    missed = [r for r in ms_auto + ms_the if r["status"] == "MISSED"]
     share = {k: sum(r["status"] == "TRIGGERED" for r in v) / len(v) for k, v in sp.items() if v}
     best = max(share.values(), default=0)
     top = [k for k, v in share.items() if v == best]
     heading = top[0] if best > 0 and len(top) == 1 else None
-    color = "red" if trig else "amber" if heading == "bear" else "green"
-    short = (f"{len(inv)} criterios de invalidación ({len(trig)} activados); señales por escenario: "
+    color = "red" if trig else "amber" if (heading == "bear" or missed) else "green"
+    ms_txt = f"; {len(ms_auto) + len(ms_the)} hitos de confirmación ({len(missed)} vencidos)" if (ms_auto or ms_the) else ""
+    short = (f"{len(inv)} criterios de invalidación ({len(trig)} activados){ms_txt}; señales por escenario: "
              + ", ".join(f"{SCEN[k].lower()} {sum(r['status'] == 'TRIGGERED' for r in v)}/{len(v)}" for k, v in sp.items() if v)
              + (f" → va hacia el {SCEN[heading].lower()}" if heading else " → sin dirección clara") + ". `federales deep check` lo recalcula.")
     lines = []
+    if ms_auto:
+        lines += ["", "**Hitos de confirmación del escenario normal (Python)**"]
+        lines += [f"- {r['description']} (límite {r['deadline'] or '—'}; hoy: **{_MS_STATUS.get(r['status'], r['status'] or 'sin comprobar')}**)"
+                  + (f" — {r['rationale']}" if r["rationale"] else "") for r in ms_auto]
+    if ms_the:
+        lines += ["", "**Hitos de confirmación del motor de la tesis**"]
+        for r in ms_the:
+            ev = json.loads(r["evidence"]) if r["evidence"] else []
+            lines.append(f"- `{r['metric']} {r['operator']} {r['threshold']:g}` ({r['periods']} trimestres, límite {r['deadline'] or '—'}) — "
+                         f"{r['description']} (hoy: **{_MS_STATUS.get(r['status'], r['status'] or 'sin comprobar')}**)"
+                         + (f". Conexión con el normal: {r['rationale']}" if r["rationale"] else "") + _ev(ev))
     for title, rs in [("Criterios de invalidación", inv)] + [(f"Señales del escenario {SCEN[k].lower()}", v) for k, v in sp.items()]:
         if rs:
             lines += ["", f"**{title}**"]
@@ -525,6 +549,24 @@ def _intro_of(d, text: Dict[str, str]) -> str:
     return " ".join(p for p in parts if p)
 
 
+def _tracking_lines(d) -> List[str]:
+    rev = d.get("review")
+    if not rev:
+        return ["", "## Seguimiento", "", "Sin revisiones todavía (`federales deep check`)."]
+    pd = json.loads(rev["path_detail"]) if rev["path_detail"] else {}
+    L = [
+        "", "## Seguimiento", "",
+        f"Última revisión ({rev['cutoff']}): estado **{rev['thesis_state']}** · "
+        f"alerta **nivel {rev['alert_level']} ({rev['alert_label']})** (causa: {rev['alert_cause']}).  ",
+        f"Precio {F.price(rev['price'])} (a {rev['price_as_of'] or rev['cutoff']}) · "
+        f"rentabilidad implícita recalculada **{F.pct(rev['implied_return']) if rev['implied_return'] is not None else 'sin dato'}** · "
+        f"camino: {pd.get('note', 'sin dato')}.",
+    ]
+    if rev["text"]:
+        L += ["", rev["text"]]
+    return L
+
+
 def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     a, sel = d["a"], d["sel"]
     qs = load()["questions"]
@@ -533,14 +575,14 @@ def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
          f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · puesto {sel['rank']} en FAST · precio {F.price(a['price'])}\n",
          f"**Tesis:** {_headline_of(d, text)}  ",
          f"**Riesgo de trampa de valor: {d['risk_level']}** ({d['reds']} señales rojas de {n}).\n"]
-    intro = _intro_of(d, text)
-    if intro:
-        L += [intro, ""]
     ans = answers(d, fast)
+    q1_txt = _intro_of(d, text) or ans[0][1]
+    L.append(f"1. **¿Qué negocio es y qué lo mueve?** {q1_txt}")
     for i in range(2, 11):
         color, short, _ = ans[i - 1]
         L.append(f"{i}. {_icon(i, color)}**{qs[str(i)]}** {text.get(f'q{i}', short)}")
     L += ["", "## Escenarios", ""] + _scenario_table(d)
+    L += _tracking_lines(d)
     L += [""] + _invalid(d)
     L.append(f"\nDetalle por pregunta, con toda la evidencia: [{detail_link}]({detail_link})\n\n{DISCLAIMER}")
     return "\n".join(L) + "\n"
@@ -555,12 +597,12 @@ def detail(conn, d, fast, text: Dict[str, str]) -> str:
     L += [f"**Tesis:** {_headline_of(d, text)}  ",
           f"**Riesgo de trampa de valor: {d['risk_level']}** ({d['reds']} señales rojas de {len(load()['checklist']['tests'])}).\n"]
     intro = _intro_of(d, text)
-    if intro:
-        L.append(intro)
     price = a["price"]
     for i, (color, short, lines) in enumerate(answers(d, fast), start=1):
         L += [f"\n## {i}. {_icon(i, color)}{qs[str(i)]}\n"]
-        if i >= 2 and text.get(f"q{i}"):
+        if i == 1 and intro:
+            L += [intro, ""]
+        elif i >= 2 and text.get(f"q{i}"):
             L += [text[f"q{i}"], ""]
         L += [f"**Datos (Python):** {short}", ""] + lines
         if i == 4 and the:
@@ -618,6 +660,7 @@ def detail(conn, d, fast, text: Dict[str, str]) -> str:
         elif e.startswith("S:") and e[2:] in d["sig"]:
             s = d["sig"][e[2:]]
             L.append(f"- **{e}** = {fmt(s['name'], s['value'])} — {s['detail']}")
+    L += _tracking_lines(d)
     L.append("\n" + DISCLAIMER)
     return "\n".join(L) + "\n"
 

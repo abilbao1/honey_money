@@ -9,6 +9,9 @@ PUNTO DE PARTIDA (Python):
 
 DCF INVERSO (Python): {reverse}
 
+REFERENCIAS DE COHERENCIA (Python):
+{coherence_context}
+
 SEÑALES (Python; color de la lista de comprobación de la trampa de valor):
 {signals}
 
@@ -41,8 +44,13 @@ Responde con este JSON:
    "bull": {{"revenue_growth": 0.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}}
  }},
  "base_rate_justification": {{"<bear|base|bull>": {{"text": "solo para los supuestos que superan el percentil {justify_pct} de las tasas base: por qué esta empresa sí", "evidence": ["F..."]}}}},
+ "coherence_justification": {{
+   "guidance": {{"text": "solo si los ingresos o el BPA del año 1 del escenario normal se apartan más de un {guidance_dev_pct} del centro de la guía en vigor: por qué", "evidence": ["F...", "D..."]}},
+   "history": {{"text": "solo si el crecimiento del escenario normal supera el doble de la historia de 3 años o pasa de crecer a decrecer: por qué", "evidence": ["F...", "S:..."]}}
+ }},
  "bear_vs_price": {{"text": "solo si el bajista vale más que el precio: por qué el peor caso razonable es mejor que lo que descuenta el mercado", "evidence": ["S:reverse_dcf_growth", "..."]}},
  "probabilities_proposed": {{"bear": 0.25, "base": 0.5, "bull": 0.25, "basis": "en qué te basas"}},
+ "milestones": [{{"metric": "<métrica de la lista o segmento disponible>", "operator": "<|<=|>|>=", "threshold": 0.0, "periods": 2, "deadline": "YYYY-MM-DD", "connection": "qué supuesto del escenario normal no se cumpliría si este hito falla", "description": "descripción clara del hito", "evidence": ["F...", "S:..."]}}],
  "invalidation": [{{"metric": "<una de: {metrics}>", "operator": "<|<=|>|>=", "threshold": 0.0, "periods": 2, "description": "qué significaría"}}],
  "signposts": {{
    "bear": [{{"metric": "...", "operator": "...", "threshold": 0.0, "periods": 2, "description": "qué indicaría que va hacia el bajista"}}],
@@ -54,9 +62,12 @@ Responde con este JSON:
 Condiciones:
 - Una explicación por cada señal roja o ámbar. Si no hay frenazo, no presupongas uno.
 - "revenue_growth" es el crecimiento anual compuesto de los años 1-5; "fcf_margin", el margen (FCF − remuneración en acciones) del año 5. Son fracciones (0.03 = 3 %).
+- **El escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas el crecimiento ni el margen del bajista para que su valor coincida con lo que descuenta el precio (DCF inverso).
+- Orden estricto: bear < base < bull, tanto en crecimiento como en margen.
 - Las tasas base limitan los supuestos. Un supuesto de crecimiento o de cambio de margen por encima del percentil {justify_pct} de su tasa base necesita una justificación con evidencia en "base_rate_justification"; por encima del percentil {reject_pct} se rechaza.
-- De {min_rules} a {max_rules} criterios de invalidación (la antítesis puede añadir alguno más). Uno por métrica y sin redundancias: {groups}. Sus márgenes y crecimientos son fracciones; dso_days y dio_days son días.
-- "signposts": de {signposts_min} a {signposts_max} señales medibles por escenario, con el mismo formato y las mismas métricas que la invalidación, una por métrica dentro de cada escenario. Deben poder distinguir hacia qué escenario va la empresa en los próximos trimestres.
+- Si los ingresos o el BPA del año 1 del escenario normal se apartan más de un {guidance_dev_pct} del centro de la guía en vigor, o si el crecimiento normal supera el doble de la historia de 3 años (o cambia de crecer a decrecer), justifícalo con cita en "coherence_justification" (si no aplica, deja el objeto vacío `{{}}`).
+- "milestones": de {milestones_min} a {milestones_max} hitos del motor de la tesis (Python ya fija los hitos de ingresos, margen y guía del escenario normal). Cada uno usa una métrica de {milestone_metrics}, un `deadline` posterior al corte y como mucho a {milestones_max_months} meses (hasta {max_deadline}), `connection` y `evidence`. Si la métrica es de escenario ({scenario_metrics}), el umbral DEBE estar entre el escenario bajista y el normal. No repitas un criterio de invalidación con el signo cambiado.
+- De {min_rules} a {max_rules} criterios de invalidación (la antítesis puede añadir alguno más). Uno por métrica y sin redundancias: {groups}. Sus márgenes y crecimientos son fracciones; dso_days y dio_days son días. Para métricas de escenario, el umbral de invalidación va en el camino bajista o por debajo.
+- "signposts": de {signposts_min} a {signposts_max} señales medibles por escenario, con el mismo formato y las mismas métricas que la invalidación, una por métrica dentro de cada escenario, ordenadas bajista < normal < alcista (o inverso en días) y situadas en la banda de su escenario.
 - El DCF inverso es un cuarto escenario, «lo que descuenta el precio». Si tu escenario bajista es más optimista que él (vale más que el precio), explícalo en "bear_vs_price" con evidencia; si no, deja "bear_vs_price" en null.
-- bear <= base <= bull, tanto en crecimiento como en margen.
 - "moat.type": exactamente uno de la lista; "ninguna" si no la hay.

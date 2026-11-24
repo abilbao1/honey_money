@@ -137,15 +137,21 @@ def _deep(args, parser) -> None:
 
     if args.action == "check":
         from src.db import connect
-        from src.deep.invalidation import check
+        from src.deep import llm, tracking
 
         names = {"bear": "bajista", "base": "normal", "bull": "alcista"}
-        for a in check(connect(), args.cutoff or date.today().isoformat()):
+        for a in tracking.check(connect(), args.cutoff or date.today().isoformat(), only=args.only):
+            ass = a["assessment"]
+            if a["status"] == "waiting":
+                print(f"{a['ticker']:6s} esperando nota de revisión (estado: {ass['thesis_state']} · "
+                      f"nivel {ass['alert_level']} {ass['alert_label']} · {ass['reason']})")
+                continue
             head = names.get(a["heading"], "sin dirección clara")
-            print(f"{a['ticker']}: va hacia el escenario {head} (señales cumplidas: "
-                  + ", ".join(f"{names[k]} {v}" for k, v in a["signposts"].items()) + ")")
-            for r in a["rules"]:
-                print(f"   {r['kind']:12s} {r['status']:9s} {r['rule']}  últimos: {r['last']}")
+            print(f"{a['ticker']:6s} {ass['thesis_state']:10s} | nivel {ass['alert_level']} · {ass['alert_label']} "
+                  f"({ass['alert_cause']}) | {ass['reason']} | camino/señales: {head}")
+        n = llm.pending()
+        if n:
+            print(f"{n} petición(es) de revisión esperan respuesta en {llm.queue_dir()} (skill deep-llm); después vuelve a lanzar `deep check`.")
         return
     if args.action == "base-rates":
         from src.db import connect

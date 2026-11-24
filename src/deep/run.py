@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import connect, upsert
-from src.deep import (argue, base_rates, capital, insiders, llm, news, numbers as N, read, report, segments,
-                      signals as S, stated, valuation as V, write)
+from src.deep import (argue, base_rates, capital, fmt as F, insiders, llm, news, numbers as N, read, report, segments,
+                      signals as S, stated, tracking, valuation as V, write)
 from src.deep.baseline import percentile_of
 from src.deep.collect import collect, text_of
 from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load
@@ -222,21 +222,38 @@ def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str]) -> str:
     return h.hexdigest()[:16]
 
 
-def _rules(conn, aid: int, cik: str, the, anti, cf, cutoff: str) -> None:
+def _rules(conn, aid: int, cik: str, the, anti, cf, cutoff: str, auto_ms: Optional[List[Dict[str, Any]]] = None) -> None:
     from src.deep.validate import check_rules
 
     ser = S.series(cf)
     available = {k: len(v) for k, v in ser.items()}
-    rules = [("invalidation", r) for r in list(the.get("invalidation") or []) + list((anti or {}).get("extra_invalidation") or [])]
-    rules += [(k, r) for k in ("bear", "base", "bull") for r in ((the.get("signposts") or {}).get(k) or [])]
+    rules = [("invalidation", "thesis", r) for r in list(the.get("invalidation") or [])]
+    rules += [("invalidation", "antithesis", r) for r in list((anti or {}).get("extra_invalidation") or [])]
+    rules += [(k, "thesis", r) for k in ("bear", "base", "bull") for r in ((the.get("signposts") or {}).get(k) or [])]
     conn.execute("DELETE FROM rule WHERE analysis_id=?", (aid,))
-    for kind, r in rules:
+    for kind, src, r in rules:
         if check_rules([r], available, "rule"):
             continue
-        cur = conn.execute("INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at) "
-                           "VALUES (?,?,?,?,?,?,?,?,?)", (aid, cik, kind, r["metric"], r["operator"], float(r["threshold"]),
-                                                          int(r["periods"]), r.get("description", ""), cutoff))
+        cur = conn.execute(
+            "INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at, source) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (aid, cik, kind, r["metric"], r["operator"], float(r["threshold"]), int(r["periods"]), r.get("description", ""), cutoff, src),
+        )
         status, last = evaluate(r, ser[r["metric"]])
+        record(conn, cur.lastrowid, cutoff, status, last)
+    for m in list(auto_ms or []) + [dict(x, source="thesis", rationale=x.get("connection", "")) for x in (the.get("milestones") or [])]:
+        cur = conn.execute(
+            "INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at, deadline, source, rationale, evidence) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (aid, cik, "confirm", m["metric"], m["operator"], float(m["threshold"]), int(m.get("periods", 1)),
+             m.get("description", ""), cutoff, m.get("deadline"), m.get("source", "thesis"),
+             m.get("rationale", ""), json.dumps(m.get("evidence") or [], ensure_ascii=False)),
+        )
+        status, last = tracking.evaluate_milestone(
+            {"metric": m["metric"], "operator": m["operator"], "threshold": float(m["threshold"]),
+             "periods": int(m.get("periods", 1)), "deadline": m.get("deadline"), "source": m.get("source", "thesis")},
+            ser, cutoff, cutoff,
+        )
         record(conn, cur.lastrowid, cutoff, status, last)
     conn.commit()
 
@@ -314,14 +331,50 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     ev = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids, heads)
     slow_sig = load()["checklist"]["tests"]["revenue_deceleration"]["signal"]
     slow_color = next((s.color for s in sigs if s.name == slow_sig), None)
+    ser_now = S.series(cf)
+    available = {k: len(v) for k, v in ser_now.items()}
+    margins_now = {k: ser_now[k][0][1] for k in ("gross_margin", "operating_margin") if ser_now.get(k)}
+    hist_cagr = tracking.history_cagr(cf)
+    ag = tracking.active_guidance(checks, b.as_of if b else cutoff)
+    coh_lines = []
+    if hist_cagr is not None:
+        coh_lines.append(f"- Crecimiento anual compuesto histórico (3 años): {F.pct(hist_cagr)}")
+    if "revenue" in ag:
+        g_r = ag["revenue"]
+        coh_lines.append(f"- Guía vigente de ingresos FY{g_r['fiscal_year']} (cierra {g_r['end']}): {F.usd(g_r['low'])}–{F.usd(g_r['high'])} (centro {F.usd((g_r['low'] + g_r['high']) / 2)})")
+    if "eps_gaap" in ag:
+        g_e = ag["eps_gaap"]
+        coh_lines.append(f"- Guía vigente de BPA GAAP FY{g_e['fiscal_year']} (cierra {g_e['end']}): {F.price(g_e['low'])}–{F.price(g_e['high'])} (centro {F.price((g_e['low'] + g_e['high']) / 2)})")
+    if margins_now:
+        coh_lines.append("- Márgenes actuales del último trimestre: " + ", ".join(f"{k} {F.pct(v)}" for k, v in margins_now.items()))
+
+    def _coherence_checks(base_g: float, base_m: float):
+        issues = []
+        cc = load()["coherence"]
+        if b is not None and ag:
+            r1 = V.project(b, base_g, base_m, pol)[0]
+            for mk, rk in (("revenue", "revenue"), ("eps_gaap", "eps")):
+                if mk in ag and r1.get(rk) is not None:
+                    mid = (ag[mk]["low"] + ag[mk]["high"]) / 2
+                    if mid and abs(r1[rk] / mid - 1) > cc["guidance_max_deviation"]:
+                        issues.append(("guidance", f"el año 1 normal ({mk}) se aparta más de un {F.pct(cc['guidance_max_deviation'], 0)} del centro de la guía FY{ag[mk]['fiscal_year']}"))
+                        break
+        if hist_cagr is not None:
+            if (hist_cagr > 0 and base_g > hist_cagr * cc["history_max_growth_ratio"]) or (hist_cagr > 0 and base_g < 0):
+                issues.append(("history", f"el crecimiento normal ({F.pct(base_g)}) supera el doble del histórico de 3 años ({F.pct(hist_cagr)}) o cambia de signo"))
+        return issues
+
+    seg_metrics = [s.name for s in sigs if s.name.startswith("segment:")]
     ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "evidence": ev,
            "has_slowdown": slow_color in ("red", "amber"), "slowdown_color": slow_color,
+           "coherence_context": "\n".join(coh_lines) or "(sin guía vigente ni historial de 3 años)",
+           "segment_metrics": seg_metrics, "start_margin": b.margin if b else None, "margins_now": margins_now,
+           "coherence_checks": _coherence_checks,
            "base_text": _base_text(b, pol, reported) if b else "Sin datos de mercado o de flujo de caja suficientes.",
            "reverse_text": _reverse_text(b, pol) if b else "no calculable",
            "base_rates_text": _base_rates_text(lim, react, growth_now or 0.0, margin_now or 0.0),
            "above_price": (lambda g, m: V.value_per_share(b, g, m, pol) > b.price) if b else None,
            "base_rate_check": (lambda k, g, m: base_rates.check_scenario(lim, g, m - b.margin)) if b else None}
-    available = {k: len(v) for k, v in S.series(cf).items()}
     flagged = [s.name for s in sigs if s.color in ("red", "amber")]
     the, errors = argue.thesis(conn, ctx, flagged, available)
     if the is None:
@@ -334,10 +387,14 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     if errors:
         return _stop(stage("antithesis"), comp.ticker, "la antítesis", errors)
 
+    auto_ms: List[Dict[str, Any]] = []
     if b and the.get("scenarios"):
         sc = N.scenarios(the, anti, b, pol)
         res = N.compute(sc, b, pol)
         N.store(conn, aid, sc, res, pol)
+        auto_ms = tracking.auto_milestones(b, res, checks)
+        coh_tbl = tracking.coherence_table(sc, b, res, lim, hist_cagr, checks, the, tracking_ok=True)
+        _result(conn, aid, "coherence_table", coh_tbl)
         res["bear_balance"] = N.bear_balance(comp.cik, cf, cutoff, res, pol.explicit_years, online=online)
         res["guidance_contrast"] = N.guidance_contrast(res, checks, b, None)
         res["base_rate_percentiles"] = {k: base_rates.check_scenario(dict(lim, **{}), sc[k]["revenue_growth"], sc[k]["fcf_margin"] - b.margin)
@@ -351,7 +408,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 res["scenarios"][k].pop("rows", None)
         _result(conn, aid, "numbers", res)
     _result(conn, aid, "industry", industry_reference(comp.cik, industry_rows))
-    _rules(conn, aid, comp.cik, the, anti, cf, cutoff)
+    _rules(conn, aid, comp.cik, the, anti, cf, cutoff, auto_ms=auto_ms)
     conn.commit()
 
     d = report._load(conn, aid)

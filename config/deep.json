@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
   "documents": {
     "10-K": {
@@ -81,7 +81,8 @@
       "thesis": "deep",
       "antithesis": "deep",
       "news": "fast",
-      "write": "deep"
+      "write": "deep",
+      "review": "deep"
     },
     "max_validation_retries": 1
   },
@@ -754,10 +755,14 @@
         1
       ],
       "intro": [
-        4,
+        3,
         7
       ],
       "question": [
+        2,
+        4
+      ],
+      "review": [
         2,
         4
       ]
@@ -796,7 +801,57 @@
       "comprar",
       "vender",
       "recomendamos",
-      "recomendación de compra"
+      "recomendación de compra",
+      "venta recomendada"
     ]
+  },
+  "coherence": {
+    "proposal": true,
+    "guidance_max_deviation": 0.1,
+    "history_growth_years": 3,
+    "history_max_growth_ratio": 2.0
+  },
+  "milestones": {
+    "horizons_months": [
+      12,
+      24
+    ],
+    "filing_grace_days": 60,
+    "thesis_count": [
+      1,
+      2
+    ],
+    "max_horizon_months": 24,
+    "scenario_metrics": [
+      "revenue_yoy",
+      "revenue_ttm_yoy",
+      "fcf_after_sbc_margin_ttm",
+      "gross_margin",
+      "operating_margin"
+    ],
+    "lower_is_better": [
+      "dso_days",
+      "dio_days"
+    ]
+  },
+  "tracking": {
+    "proposal": true,
+    "path_bear_quarters_level_3": 2,
+    "missed_milestones_level_3": 2,
+    "missed_milestones_level_2": 1,
+    "return_amber_above_rate_plus": 0.02,
+    "thesis_states": [
+      "intacta",
+      "reforzada",
+      "debilitada",
+      "rota"
+    ],
+    "alert_levels": {
+      "0": "Tesis intacta",
+      "1": "Signos de debilidad",
+      "2": "Salida posible",
+      "3": "Alerta de salida",
+      "4": "Alerta de salida alta"
+    }
   }
 }
