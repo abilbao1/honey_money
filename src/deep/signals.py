@@ -183,8 +183,9 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
 
     book, kind = forward_book(cf)
     rev_ttm_g = next((x.value for x in out if x.name == "revenue_ttm_yoy"), None)
+    latest_rev = rev[0][0] if rev else None
     by = yoy(book)
-    if by and rev_ttm_g is not None:
+    if by and rev_ttm_g is not None and (latest_rev is None or abs((_d(latest_rev) - _d(by[0][0])).days) <= 120):
         out.append(Signal("forward_book_yoy", by[0][1], by[0][0], f"variación interanual de {kind}"))
         out.append(Signal("forward_book_vs_revenue", by[0][1] - rev_ttm_g, by[0][0],
                           f"crecimiento de {kind} menos el de los ingresos de 12 meses"))
@@ -194,7 +195,7 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
     for concept, label in (("accounts_receivable", "cobros pendientes"), ("inventory", "inventario")):
         pts = instants(cf, concept)
         iy = yoy(pts)
-        if iy and iy[0][0] in q_g:
+        if iy and iy[0][0] in q_g and (latest_rev is None or abs((_d(latest_rev) - _d(iy[0][0])).days) <= 120):
             gaps.append((iy[0][1] - q_g[iy[0][0]], label, iy[0][0]))
     if gaps:
         worst = max(gaps)

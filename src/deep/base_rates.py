@@ -48,14 +48,24 @@ def _yearly(facts: Dict[str, Any], tags: List[str], cutoff: str) -> Dict[str, fl
     return {k: v for k, (_, v) in out.items()}
 
 
+_ZIP: Dict[str, zipfile.ZipFile] = {}
+
+
+def _zip_of(zip_path: str) -> zipfile.ZipFile:
+    z = _ZIP.get(zip_path)
+    if z is None:
+        z = zipfile.ZipFile(zip_path)
+        _ZIP[zip_path] = z
+    return z
+
+
 def company_rows(args) -> List[Dict[str, Any]]:
     """Observations of one company: one per year with revenue above the minimum."""
     zip_path, name, cutoff, cfg, revenue_tags = args
-    with zipfile.ZipFile(zip_path) as z:
-        try:
-            facts = json.loads(z.read(name)).get("facts", {}).get("us-gaap", {})
-        except (KeyError, ValueError):
-            return []
+    try:
+        facts = json.loads(_zip_of(zip_path).read(name)).get("facts", {}).get("us-gaap", {})
+    except (KeyError, ValueError):
+        return []
     rev = _yearly(facts, revenue_tags, cutoff)
     if len(rev) < 2:
         return []

@@ -158,7 +158,7 @@ def _instance(cik: str, r: Dict[str, Any], online: bool) -> Optional[bytes]:
 
 def signals(cik: str, cutoff: str, online: bool) -> List[Signal]:
     cfg = load()["signals"]["segments"]
-    last = next((r for r in filings(cik, online) if r["form"] in ("10-Q", "10-K") and r["filingDate"] <= cutoff), None)
+    last = next((r for r in filings(cik, online, cutoff=cutoff) if r["form"] in ("10-Q", "10-K") and r["filingDate"] <= cutoff), None)
     raw = _instance(cik, last, online) if last else None
     if not raw:
         return []

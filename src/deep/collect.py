@@ -42,15 +42,30 @@ def _get(url: str, dest: Path, refresh: bool = False) -> Optional[bytes]:
     return raw
 
 
-def filings(cik: str, online: bool) -> List[Dict[str, Any]]:
-    """Every filing of the SEC index of the company (recent list), latest first."""
+def filings(cik: str, online: bool, cutoff: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Every filing of the SEC index of the company, latest first. When `cutoff` requires older
+    filings than SEC's `recent` window (~1,000 rows), also loads the needed archive files."""
     dest = cache_dir() / "submissions" / f"CIK{cik}.json"
     fresh = dest.is_file() and date.fromtimestamp(dest.stat().st_mtime) == date.today()
     raw = _get(f"https://data.sec.gov/submissions/CIK{cik}.json", dest, refresh=online and not fresh)
     if raw is None:
         raise RuntimeError(f"No SEC filing index for CIK {cik} (run online once)")
-    rec = json.loads(raw)["filings"]["recent"]
-    return [dict(zip(rec, vals)) for vals in zip(*rec.values())]
+    payload = json.loads(raw)
+    rec = payload["filings"]["recent"]
+    rows = [dict(zip(rec, vals)) for vals in zip(*rec.values())]
+    if cutoff:
+        floor = (date.fromisoformat(cutoff) - timedelta(days=365 * 3 + 30)).isoformat()
+        oldest = rows[-1]["filingDate"] if rows else "9999-12-31"
+        if oldest > floor:
+            for meta in payload["filings"].get("files") or []:
+                if meta.get("filingTo", "") < floor or meta.get("filingFrom", "") > cutoff:
+                    continue
+                arch_dest = cache_dir() / "submissions" / meta["name"]
+                arch_raw = _get(f"https://data.sec.gov/submissions/{meta['name']}", arch_dest) if (online or arch_dest.is_file()) else None
+                if arch_raw:
+                    arch = json.loads(arch_raw)
+                    rows.extend(dict(zip(arch, vals)) for vals in zip(*arch.values()))
+    return rows
 
 
 def select(rows: List[Dict[str, Any]], cutoff: str) -> List[Dict[str, Any]]:
@@ -171,7 +186,7 @@ def collect(conn: sqlite3.Connection, cik: str, cutoff: str, online: bool) -> Li
     """Indexes the documents of one company; returns the ids of those DEEP reads (not the priors)."""
     cfg = load()["documents"]
     cpt = load()["reading"]["chars_per_token"]
-    chosen = select(filings(cik, online), cutoff)
+    chosen = select(filings(cik, online, cutoff=cutoff), cutoff)
     texts: Dict[tuple, str] = {}           # (role, accession, section) -> text
     meta: Dict[tuple, Dict[str, Any]] = {}
     seen = set()

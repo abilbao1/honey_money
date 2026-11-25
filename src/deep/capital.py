@@ -153,7 +153,7 @@ def repurchase_price(cik: str, cutoff: str, online: bool, years: int,
     since = (date.fromisoformat(cutoff) - timedelta(days=365 * years)).isoformat()
     rf = facts if facts is not None else raw_facts(cik)
     rows = []
-    for r in filings(cik, online):
+    for r in filings(cik, online, cutoff=cutoff):
         if r["form"] not in ("10-Q", "10-K") or not since < r["filingDate"] <= cutoff:
             continue
         folder = cache_dir() / "filings" / r["accessionNumber"]
@@ -231,7 +231,7 @@ def concentration(xml: bytes) -> List[Dict[str, Any]]:
 def _last_instance(cik: str, form: str, cutoff: str, online: bool) -> Optional[Tuple[bytes, str]]:
     from src.deep.segments import _instance
 
-    last = next((r for r in filings(cik, online) if r["form"] == form and r["filingDate"] <= cutoff), None)
+    last = next((r for r in filings(cik, online, cutoff=cutoff) if r["form"] == form and r["filingDate"] <= cutoff), None)
     if not last:
         return None
     xml = _instance(cik, last, online)
@@ -367,12 +367,11 @@ def value_signals(cf: CompanyFacts, market: Optional[Dict[str, float]], ticker: 
 
     div_paid = c.value("dividends_paid_ttm")
     div_yield = c.value("dividend_yield_ttm")
-    if div_yield is not None:
-        if div_paid and div_paid > 0:
-            out.append(Signal("dividend_yield_ttm", div_yield, cutoff,
-                              f"dividendos pagados de 12 meses ({div_paid / 1e6:,.0f} M$) sobre capitalización ({cap / 1e6:,.0f} M$)"))
-        else:
-            out.append(Signal("dividend_yield_ttm", 0.0, cutoff, "no paga dividendo en efectivo en los últimos 12 meses"))
+    if div_yield is not None and div_paid and div_paid > 0:
+        out.append(Signal("dividend_yield_ttm", div_yield, cutoff,
+                          f"dividendos pagados de 12 meses ({div_paid / 1e6:,.0f} M$) sobre capitalización ({cap / 1e6:,.0f} M$)"))
+    else:
+        out.append(Signal("dividend_yield_ttm", 0.0, cutoff, "no paga dividendo en efectivo en los últimos 12 meses"))
     div_cov = c.value("dividend_coverage_ttm")
     if div_cov is not None:
         maint_fcf = c.value("maintenance_fcf_ttm")

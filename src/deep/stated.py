@@ -201,10 +201,19 @@ def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[s
         if amount is None:
             continue
         sign = -1.0 if GAIN.search(str(f.get("concept", ""))) else 1.0
+        signed_amt = sign * abs(float(amount))
         key = str(f.get("concept", "")).strip().lower()
-        if key not in best or months > best[key]["months"]:
-            best[key] = {"concept": f.get("concept"), "amount": sign * abs(float(amount)), "months": months, "end": end,
-                         "quote": d["quote"], "url": d["url"], "form": d["form"]}
+        # Deduplicate same-period, same-sign, near-identical amount reported across consecutive 8-Ks
+        dup_key = next(
+            (k for k, v in best.items()
+             if v["end"] == end and v["months"] == months and (v["amount"] * signed_amt > 0)
+             and abs(v["amount"] - signed_amt) <= 0.15 * max(abs(v["amount"]), abs(signed_amt))),
+            None,
+        )
+        target_key = dup_key or key
+        if target_key not in best or months > best[target_key]["months"]:
+            best[target_key] = {"concept": f.get("concept"), "amount": signed_amt, "months": months, "end": end,
+                                "quote": d["quote"], "url": d["url"], "form": d["form"]}
     items = list(best.values())
     return {"items": items, "pre_tax": sum(i["amount"] for i in items), "after_tax": sum(i["amount"] for i in items) * (1 - rate),
             "tax_rate": rate}

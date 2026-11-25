@@ -30,15 +30,11 @@ Responde con este JSON:
 {{
  "keep": true,
  "assessment": "2-4 frases: evaluación crítica de los ingresos año a año, el PER implícito y los valores calculados frente a la realidad del negocio",
- "adjustments": {{
-   "bear": {{"year1_growth": null, "half_life_years": null, "fcf_margin": null, "why": "", "evidence": []}},
-   "base": {{"year1_growth": null, "half_life_years": null, "fcf_margin": null, "why": "", "evidence": []}},
-   "bull": {{"year1_growth": null, "half_life_years": null, "fcf_margin": null, "why": "", "evidence": []}}
- }},
+ "adjustments": {{}},
  "evidence": ["S:...", "F..."]
 }}
 
 Condiciones:
-- Si `"keep": true`, deja los campos numéricos de `adjustments` en `null`.
-- Si `"keep": false`, rellena solo los supuestos que corriges, con `why` y `evidence` en cada escenario modificado, manteniendo el orden estricto (bajista < normal < alcista en crecimiento compuesto de 5 años y en margen, y `year1_growth` no decreciente).
+- Si `"keep": true`, deja `"adjustments": {{}}` vacío.
+- Si `"keep": false`, incluye en `"adjustments"` solo los escenarios que corriges (`"bear"`, `"base"` y/o `"bull"`), cada uno con `{{"year1_growth": ..., "half_life_years": ..., "fcf_margin": ..., "why": "...", "evidence": ["..."]}}` (pon `null` en los campos que no cambias), manteniendo el orden estricto (bajista < normal < alcista en crecimiento compuesto de 5 años y en margen, y `year1_growth` no decreciente).
 - Cita únicamente identificadores que existen arriba (`S:...`, `F...`, `D...`) y respeta los porcentajes de la evidencia citada.

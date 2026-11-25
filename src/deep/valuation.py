@@ -210,8 +210,8 @@ def no_growth_value(normalized_maintenance_fcf: float, net_debt: float, shares: 
 
 
 def margin_of_safety(value: Optional[float], price: Optional[float]) -> Optional[float]:
-    """(value - price) / value when value > 0; None when value is missing or non-positive."""
-    if value is None or price is None or value <= 0:
+    """(value - price) / value when value > 0; None when value is missing, non-positive or near zero (<5% of price)."""
+    if value is None or price is None or price <= 0 or value <= 0 or value < 0.05 * price:
         return None
     return (value - price) / value
 

@@ -99,7 +99,7 @@ def signals(cik: str, cutoff: str, online: bool, shares: Optional[float] = None,
             price: Optional[float] = None) -> List[Signal]:
     days = load()["signals"]["insider_lookback_days"]
     since = (date.fromisoformat(cutoff) - timedelta(days=days)).isoformat()
-    rows = [r for r in filings(cik, online) if since <= r["filingDate"] <= cutoff]
+    rows = [r for r in filings(cik, online, cutoff=cutoff) if since <= r["filingDate"] <= cutoff]
     tx: List[Dict[str, Any]] = []
     # Latest holding per (owner_id, (direct/indirect, nature)) across filings in the lookback window
     latest_holdings: Dict[Tuple[str, Tuple[str, str]], Dict[str, Any]] = {}

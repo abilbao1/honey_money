@@ -427,7 +427,8 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
     from src.deep import numbers as N
 
     p = pol or _default_policy()
-    errors = check_claims(ans, pack)
+    to_check = {k: v for k, v in ans.items() if k != "adjustments"} if ans.get("keep") is True else ans
+    errors = check_claims(to_check, pack)
     if not isinstance(ans.get("keep"), bool):
         errors.append("keep: debe ser true o false")
     if not str(ans.get("assessment") or "").strip():

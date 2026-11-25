@@ -199,3 +199,94 @@ def test_value_investing_html_shows_margin_of_safety_and_no_growth_bar(tmp_path)
     assert "Sin crec." in page
     idx = html_report.index_html(conn, fast)
     assert "Margen seg. (sin crec.)" in idx
+
+
+def _sample_cf() -> CompanyFacts:
+    d = date(2026, 9, 30)
+    ends = [(d - timedelta(days=91 * i)).isoformat() for i in range(8)]
+    starts = [(d - timedelta(days=91 * (i + 1) - 1)).isoformat() for i in range(8)]
+    return CompanyFacts(
+        cik="0001", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+        latest_period_end=ends[0], fiscal_years=[],
+        quarters={
+            "revenue": [Fact(100e6, e, start=s) for e, s in zip(ends, starts)],
+            "operating_cash_flow": [Fact(25e6, e, start=s) for e, s in zip(ends, starts)],
+            "capex": [Fact(5e6, e, start=s) for e, s in zip(ends, starts)],
+            "depreciation_and_amortization": [Fact(5e6, e, start=s) for e, s in zip(ends, starts)],
+        },
+        instants={},
+    )
+
+
+def test_smell_test_keep_true_ignores_empty_adjustments():
+    pack = validate.Pack(
+        facts={},
+        signals={"S:revenue_run_rate": "100 M$"},
+        news={},
+    )
+    sc = {
+        "bear": {"year1_growth": -0.02, "half_life_years": 4.0, "fcf_margin": 0.12},
+        "base": {"year1_growth": 0.04, "half_life_years": 4.0, "fcf_margin": 0.16},
+        "bull": {"year1_growth": 0.08, "half_life_years": 5.0, "fcf_margin": 0.19},
+    }
+    ans = {
+        "keep": True,
+        "assessment": "Los escenarios son coherentes con el ritmo actual.",
+        "adjustments": {"bear": {"year1_growth": None, "why": "", "evidence": []}},
+        "evidence": ["S:revenue_run_rate"],
+    }
+    assert validate.check_smell_test(ans, sc, pack) == []
+
+
+def test_value_signals_emits_zero_dividend_for_non_payer():
+    cf = _sample_cf()
+    sigs = capital.value_signals(cf, {"price": 50.0, "shares": 100.0, "net_debt": -200.0}, "TEST", "2026-06-30", 0.09)
+    dy = next((s for s in sigs if s.name == "dividend_yield_ttm"), None)
+    assert dy is not None and dy.value == 0.0
+
+
+def test_working_capital_vs_sales_skips_stale_balance_sheet():
+    cf = _sample_cf()
+    cf.instants["accounts_receivable"] = {
+        "2022-03-31": Fact(100.0, "2022-03-31", filed="2022-05-01"),
+        "2023-03-31": Fact(200.0, "2023-03-31", filed="2023-05-01"),
+    }
+    sigs = S.company_signals(cf)
+    assert all(s.name != "working_capital_vs_sales" for s in sigs)
+
+
+def test_stated_one_offs_deduplicates_across_consecutive_8ks(tmp_path):
+    from src.deep import stated
+    conn = db.connect(tmp_path / "t.db")
+    conn.execute(
+        "INSERT INTO document(id, cik, form, section, filed_at, period_end, url) VALUES "
+        "('d1','0001','8-K','EX99','2026-07-30','2026-06-30','u1'),"
+        "('d2','0001','8-K','EX99','2026-10-29','2026-09-30','u2')"
+    )
+    f1 = json.dumps({"concept": "FCP acquisition comp", "amount_usd": 6.5e6, "months": 3, "period_end": "2026-06-30"})
+    f2 = json.dumps({"concept": "Gastos compensacion FCP", "amount_usd": 6.5e6, "months": 3, "period_end": "2026-06-30"})
+    conn.execute(
+        "INSERT INTO datum(document_id, questionnaire_version, kind, fields, quote, verified) VALUES "
+        "('d1','2','one_off',?,'q1',1),('d2','2','one_off',?,'q2',1)",
+        (f1, f2),
+    )
+    cf = _sample_cf()
+    res = stated.one_offs(conn, ["d1", "d2"], cf, "2026-09-30")
+    assert len(res["items"]) == 1
+    assert abs(res["pre_tax"] - 6.5e6) < 1.0
+
+
+def test_margin_of_safety_near_zero_equity_returns_none():
+    assert V.margin_of_safety(0.19, 44.17) is None
+    assert V.margin_of_safety(10.0, 44.17) == pytest.approx((10.0 - 44.17) / 10.0)
+
+
+def test_forward_book_skips_stale_rpo():
+    cf = _sample_cf()
+    cf.instants["remaining_performance_obligations"] = {
+        "2018-12-31": Fact(1000.0, "2018-12-31", filed="2019-02-01"),
+        "2019-12-31": Fact(400.0, "2019-12-31", filed="2020-02-01"),
+    }
+    sigs = S.company_signals(cf)
+    assert all(s.name != "forward_book_vs_revenue" for s in sigs)
+
