@@ -336,6 +336,9 @@ def _scenario_table_html(d: Dict[str, Any]) -> str:
         val_rng = f"{F.num(s['value_low'], 0)} – <strong>{F.num(s['value_mid'], 0)}</strong> – {F.num(s['value_high'], 0)} $"
         g_cell = (f"{F.pct(x['revenue_growth'])} <span style='color:var(--muted)'>(A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)</span>"
                   if x.get("half_life_years") is not None else _esc(F.pct(x["revenue_growth"])))
+        pol_tg = (num.get("policy") or {}).get("terminal_growth")
+        if x.get("terminal_growth") is not None and (x.get("terminal_regime") or (pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6)):
+            g_cell += f" <span style='color:var(--muted)'>· term. {_esc(F.pct(x['terminal_growth']))}</span>"
         trs.append(f"<tr><td><strong>{_esc(R.SCEN[k])}</strong></td>"
                    f"<td class='num'>{_esc(F.pct(x['probability'], 0))}</td>"
                    f"<td class='num'>{g_cell}</td>"
@@ -467,7 +470,14 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         ngv_m = f" · vs sin crec.: {_esc(F.pct(mos['no_growth'], 0, True))}" if mos.get("no_growth") is not None else ""
         mos_pill = f"<span class='pill {_pill_class(w_col)}'>Margen de seguridad: {_esc(F.pct(mos['weighted'], 0, True))}{ngv_m}</span>"
     risk_lbl = framing.get("danger_short_label", "Riesgo principal")
-    risk_pill = f"<span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(risk_lbl)}: {_esc(d['risk_level'])} ({d['reds']} rojas de {n_tests})</span>"
+    risk_txt = R._risk_detail(d, prof).replace(" señales rojas de ", " rojas de ")
+    risk_pill = f"<span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(risk_lbl)}: {_esc(d['risk_level'])} ({_esc(risk_txt)})</span>"
+    st = d.get("strengths") or []
+    st_pill = ""
+    if st:
+        n_met = sum(1 for x in st if x["met"])
+        st_col = "green" if n_met >= 3 else "amber" if n_met >= 2 else "red"
+        st_pill = f"<span class='pill pill-{st_col}'>Fortalezas: {n_met}/{len(st)}</span>"
 
     intro_txt = R._intro_of(d, text) or (ans[0][1] if ans else "")
     q_cards = []
@@ -526,7 +536,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         f"</div>"
         f"{warns}"
         f"<div class='thesis-box'><strong>Tesis:</strong> {_inline(R._headline_of(d, text))}</div>"
-        f"<div class='badges'>{risk_pill}{w_pill}{mos_pill}{rank_pill}</div>"
+        f"<div class='badges'>{risk_pill}{st_pill}{w_pill}{mos_pill}{rank_pill}</div>"
         f"<div class='q-list'>{''.join(q_cards)}</div>"
         f"</section>"
         f"<section class='card'><h2 style='margin-top:0'>Escenarios</h2>"
@@ -595,6 +605,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
                    if rev else "<span class='pill pill-none'>sin revisar</span>")
         al_html = (f"<span class='pill pill-{_alert_color(rev['alert_level'])}'>N{rev['alert_level']} · {_esc(rev['alert_label'])}</span>"
                    if rev else "<span class='pill pill-none'>—</span>")
+        risk_cnt = f"{d['critical_reds']} cr." if R._has_severity_tiers(prof) else str(d["reds"])
         trs.append(
             f"<tr>"
             f"<td class='num'><strong>{rank_txt}</strong></td>"
@@ -605,7 +616,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
             f"<td class='num'><span class='pill {_pill_class(w_col)}'>{_esc(F.pct(w_ret)) if w_ret is not None else '—'}</span></td>"
             f"{mos_td}"
             f"<td class='num'>{_esc(w_val)} <span style='color:var(--muted)'>{_esc(w_chg)}</span></td>"
-            f"<td><span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(d['risk_level'])} ({d['reds']})</span></td>"
+            f"<td><span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(d['risk_level'])} ({risk_cnt})</span></td>"
             f"<td>{st_html}</td>"
             f"<td>{al_html}</td>"
             f"<td><div class='dots'>{''.join(dots)}</div></td>"

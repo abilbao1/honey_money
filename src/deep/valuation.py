@@ -250,19 +250,22 @@ def _solve(f: Callable[[float], float], lo: float, hi: float) -> Optional[float]
 def implied_return(base: Base, scenarios: Dict[str, tuple], p: Policy, weights: Optional[Dict[str, float]] = None) -> Optional[float]:
     """Annual return implied by today's price: the discount rate at which the scenario (or the
     probability-weighted cash flows of several scenarios) is worth the price.
-    scenarios: {name: (growth, margin) | (growth, margin, half_life)}."""
+    scenarios: {name: (growth, margin) | (growth, margin, half_life) | (growth, margin, half_life, terminal_growth)}."""
     weights = weights or {k: 1.0 for k in scenarios}
+    max_tg = max((spec[3] if len(spec) >= 4 and spec[3] is not None else p.terminal_growth) for spec in scenarios.values())
 
     def _one(spec: tuple, q: Policy) -> float:
-        if len(spec) == 3:
-            return value_per_share(base, spec[0], spec[1], q, half_life=spec[2])
-        return value_per_share(base, spec[0], spec[1], q)
+        tg = spec[3] if len(spec) >= 4 and spec[3] is not None else q.terminal_growth
+        qs = replace(q, terminal_growth=tg)
+        if len(spec) >= 3:
+            return value_per_share(base, spec[0], spec[1], qs, half_life=spec[2])
+        return value_per_share(base, spec[0], spec[1], qs)
 
     def value(r: float) -> float:
         q = replace(p, discount_rate=r)
         return sum(w * _one(scenarios[k], q) for k, w in weights.items()) - base.price
 
-    return _solve(value, p.terminal_growth + 0.001, 1.0)
+    return _solve(value, max_tg + 0.001, 1.0)
 
 
 def reverse_dcf_by_rate(base: Base, p: Policy, step: float, lo: float = -0.5, hi: float = 0.8) -> Dict[float, Optional[float]]:

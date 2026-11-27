@@ -132,6 +132,8 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec,
             put(f"R:{k}.half_life", f"{F.num(x['half_life_years'], 1)} años")
         if x.get("year5_growth") is not None:
             put(f"R:{k}.year5_growth", F.pct(x["year5_growth"]))
+        if x.get("terminal_growth") is not None:
+            put(f"R:{k}.terminal_growth", F.pct(x["terminal_growth"]))
         put(f"R:{k}.margin", F.pct(x["fcf_margin"]))
         put(f"R:{k}.value", F.price(s["value_mid"]))
         put(f"R:{k}.value_low", F.price(s["value_low"]))
@@ -215,6 +217,14 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec,
     reds = sum(1 for name, s in d["sig"].items() if name in test_sigs and s["color"] == "red")
     put("R:reds", str(reds))
     put("R:tests", str(len(tests)))
+    if any("max_critical_score" in lv for lv in ((prof.get("checklist") or {}).get("risk_levels") or [])):
+        put("R:critical_reds", str(d.get("critical_reds", 0)))
+        put("R:critical_ambers", str(d.get("critical_ambers", 0)))
+        put("R:warnings_red", str(d.get("warning_reds", 0)))
+    st = d.get("strengths") or []
+    if st:
+        put("R:strengths_met", str(sum(1 for x in st if x["met"])))
+        put("R:strengths_total", str(len(st)))
     inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
     put("R:rules", str(len(inv)))
     put("R:rules_triggered", str(sum(r["status"] == "TRIGGERED" for r in inv)))
@@ -295,13 +305,25 @@ def segments(d) -> List[Dict[str, Any]]:
 ICON = {"red": "ROJO", "amber": "ÁMBAR", "green": "VERDE", None: "sin color"}
 
 
+def _fmt_threshold(val: float, sig_name: str, signed_pts: bool = True) -> str:
+    u = F.unit(sig_name)
+    if u == "pts":
+        return F.pts(val, 1, signed_pts)
+    if u == "pct":
+        return F.pct(val, 1)
+    if u == "percentile":
+        return f"percentil {F.num(val * 100, 0)}"
+    return F.num(val, 2)
+
+
 def rule_text(test: Dict[str, Any]) -> str:
+    sn = test.get("signal", "")
     if "red_below" in test:
-        t = f"rojo si < {F.pts(test['red_below'], 1, True)}, ámbar si < {F.pts(test['amber_below'], 1, True)}"
+        t = f"rojo si < {_fmt_threshold(test['red_below'], sn)}, ámbar si < {_fmt_threshold(test['amber_below'], sn)}"
     elif "red_from" in test:
         t = f"rojo desde {F.pct(test['red_from'], 0)}, ámbar desde {F.pct(test['amber_from'], 0)}"
     else:
-        t = f"rojo si > {F.num(test['red_above'], 2)}, ámbar si > {F.num(test['amber_above'], 2)}"
+        t = f"rojo si > {_fmt_threshold(test['red_above'], sn, False)}, ámbar si > {_fmt_threshold(test['amber_above'], sn, False)}"
     if test.get("max_color") == "amber":
         t += "; como mucho ámbar (aviso, no evidencia)"
     if "amber_only_below_periods" in test:
@@ -312,7 +334,7 @@ def rule_text(test: Dict[str, Any]) -> str:
 def _signal_lines(d, q_spec: Dict[str, Any], vals: Dict[str, str], profile: Dict[str, Any]) -> List[str]:
     tests = (profile.get("checklist") or {}).get("tests") or {}
     danger = (profile.get("framing") or {}).get("danger_name", "peligro")
-    rule = {t["signal"]: rule_text(t) for t in tests.values()}
+    rule = {t["signal"]: (rule_text(t), t.get("severity")) for t in tests.values()}
     wanted = [s for s in (q_spec.get("signals") or []) if not s.endswith(":*")]
     out = []
     for name in wanted:
@@ -321,7 +343,9 @@ def _signal_lines(d, q_spec: Dict[str, Any], vals: Dict[str, str], profile: Dict
         s = d["sig"][name]
         line = f"- {{S:{name}}} = {vals[f'S:{name}']} [{ICON[s['color']]}] — {s['detail']}"
         if name in rule:
-            line += f". Regla de {danger}: {rule[name]}"
+            rtxt, sev = rule[name]
+            sev_lbl = f" ({'crítica' if sev != 'warning' else 'aviso'})" if sev else ""
+            line += f". Regla de {danger}{sev_lbl}: {rtxt}"
         out.append(line)
     return out
 
@@ -351,6 +375,10 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
         rs = [k for k in vals if any(k.startswith(p) for p in prefixes)
               and not (k.startswith("R:sens.") and k.split(".")[1] not in drivers)]
         L += [f"- {{{k}}} = {vals[k]}" for k in rs]
+        if "strengths" in blocks and d.get("strengths"):
+            st = d["strengths"]
+            L.append(f"- fortalezas cumplidas: {{R:strengths_met}} = {vals.get('R:strengths_met', '?')} de {{R:strengths_total}} = {vals.get('R:strengths_total', '?')} "
+                     + "(" + "; ".join(f"{x['label']}: {'sí' if x['met'] else 'no'}" for x in st) + ")")
         if "downside_summary" in blocks:
             bb = (d["res"].get("numbers") or {}).get("bear_balance") or {}
             if bb.get("source"):

@@ -16,7 +16,7 @@ from src.deep import fmt as F
 from src.deep import write as W
 from src.deep.argue import fmt
 from src.deep.config import default_profile, load, strategy_profile
-from src.deep.signals import risk_level
+from src.deep.signals import evaluate_strengths, risk_level
 from src.screening.config.settings import settings
 
 ICON = {"red": "🔴", "amber": "🟠", "green": "🟢", None: "⚪"}
@@ -99,9 +99,45 @@ def _load(conn: sqlite3.Connection, aid: int, profile: Optional[Dict[str, Any]] 
         "review": conn.execute("SELECT * FROM review WHERE analysis_id=? ORDER BY id DESC LIMIT 1", (aid,)).fetchone(),
         "rank": W.rank(conn, a),
     }
-    d["reds"] = _reds(d, prof)
-    d["risk_level"] = risk_level(d["reds"], prof)
+    chk_rows = _checklist(d, prof)
+    tests_cfg = (prof.get("checklist") or {}).get("tests") or {}
+    d["reds"] = sum(1 for _, s in chk_rows if s and s["color"] == "red")
+    d["critical_reds"] = sum(1 for n, s in chk_rows if s and s["color"] == "red" and (tests_cfg.get(n) or {}).get("severity", "critical") == "critical")
+    d["critical_ambers"] = sum(1 for n, s in chk_rows if s and s["color"] == "amber" and (tests_cfg.get(n) or {}).get("severity", "critical") == "critical")
+    d["warning_reds"] = sum(1 for n, s in chk_rows if s and s["color"] == "red" and (tests_cfg.get(n) or {}).get("severity") == "warning")
+    d["warning_ambers"] = sum(1 for n, s in chk_rows if s and s["color"] == "amber" and (tests_cfg.get(n) or {}).get("severity") == "warning")
+    d["risk_level"] = risk_level(d["reds"], prof, chk_rows)
+    d["strengths"] = evaluate_strengths(d["sig"], prof)
     return d
+
+
+def _has_severity_tiers(profile: Optional[Dict[str, Any]]) -> bool:
+    levels = ((profile or {}).get("checklist") or {}).get("risk_levels") or []
+    return any("max_critical_score" in lv for lv in levels)
+
+
+def _risk_detail(d: Dict[str, Any], profile: Optional[Dict[str, Any]] = None) -> str:
+    prof = profile or d.get("profile") or default_profile()
+    tests_cfg = (prof.get("checklist") or {}).get("tests") or {}
+    if _has_severity_tiers(prof):
+        n_crit = sum(1 for t in tests_cfg.values() if t.get("severity", "critical") == "critical")
+        cr, ca = d.get("critical_reds", 0), d.get("critical_ambers", 0)
+        wr = d.get("warning_reds", 0)
+        parts = [f"{cr} críticas rojas de {n_crit}"]
+        if ca:
+            parts.append(f"{ca} críticas ámbar")
+        if wr:
+            parts.append(f"{wr} avisos rojos")
+        return ", ".join(parts)
+    return f"{d['reds']} señales rojas de {len(tests_cfg)}"
+
+
+def _strengths_line(d: Dict[str, Any]) -> Optional[str]:
+    st = d.get("strengths") or []
+    if not st:
+        return None
+    met = [x["label"] for x in st if x["met"]]
+    return f"**Fortalezas:** {len(met)}/{len(st)}" + (f" ({', '.join(met)})" if met else " (ninguna)") + "."
 
 
 # ---------------------------------------------------------------------------
@@ -160,6 +196,12 @@ def _eval_color(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile: Di
         n_c, n_f = sum(m.get("verdict") == "contradice" for m in mt), sum(m.get("verdict") == "confirma" for m in mt)
         return "green" if n_c > n_f else "red" if n_f > n_c else "amber"
     if rule == "risk_level":
+        if _has_severity_tiers(profile):
+            if d["risk_level"] == "alto":
+                return "red"
+            if d["risk_level"] == "moderado" or d.get("critical_ambers", 0) > 0:
+                return "amber"
+            return "green"
         tests = [(n, s) for n, s in _checklist(d, profile) if s]
         reds = [n for n, s in tests if s["color"] == "red"]
         ambers = [n for n, s in tests if s["color"] == "amber"]
@@ -225,6 +267,9 @@ def _scenario_table(d) -> List[str]:
         pe = (f"{F.num(x['pe_today'], 1)} / {F.num(x['pe_justified'], 1)}" if x.get("pe_today") else "—")
         g_cell = (f"{F.pct(x['revenue_growth'])} (A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)"
                   if x.get("half_life_years") is not None else F.pct(x["revenue_growth"]))
+        pol_tg = (num.get("policy") or {}).get("terminal_growth")
+        if x.get("terminal_growth") is not None and (x.get("terminal_regime") or (pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6)):
+            g_cell += f", term. {F.pct(x['terminal_growth'])}"
         L.append(f"| {SCEN[k]} | {F.pct(x['probability'], 0)} | {g_cell} | {rev5} | {F.pct(x['fcf_margin'])} | "
                  f"{F.num(s['value_low'], 0)} – **{F.num(s['value_mid'], 0)}** – {F.num(s['value_high'], 0)} $ | "
                  f"{F.pct(s['value_mid'] / price - 1, 0, True)} | {eps1} | {pe} | {_pct(x.get('implied_return'))} |")
@@ -277,6 +322,32 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
                     + (f" (desviación 5a {fmt('gross_margin_stability_5y', gms['value'])})" if gms else "")
                 )
 
+        elif blk == "strengths":
+            st = d.get("strengths") or []
+            if st:
+                met = [x["label"] for x in st if x["met"]]
+                short_parts.append(f"fortalezas {len(met)}/{len(st)}" + (f" ({', '.join(met)})" if met else ""))
+                lines += ["", f"**Fortalezas de la estrategia ({len(met)}/{len(st)})**", ""]
+                for x in st:
+                    icon = "🟢" if x["met"] else "⚪"
+                    lines.append(f"- {icon} **{x['label']}**: {'cumple' if x['met'] else 'no cumple'}"
+                                 + (f" — {x['detail']}" if x.get("detail") else ""))
+
+        elif blk == "value_focus":
+            vf = (the or {}).get("value_focus") or {}
+            if isinstance(vf, dict) and vf.get("summary"):
+                short_parts.append(
+                    f"concentración {vf.get('product_concentration', '?')}, volumen/precio {vf.get('volume_vs_price', '?')}, "
+                    f"catalizador {vf.get('internal_catalyst', '?')}"
+                )
+                lines += [
+                    "",
+                    f"**Focos cualitativos:** concentración de producto/ciclo **{vf.get('product_concentration', '?')}** · "
+                    f"volumen frente a precio **{vf.get('volume_vs_price', '?')}** · "
+                    f"catalizador interno **{vf.get('internal_catalyst', '?')}**. "
+                    f"{vf.get('summary', '')}{_ev(vf.get('evidence', []))}",
+                ]
+
         elif blk == "fast_valuation":
             sel, ev, cap = d["sel"], sig.get("enterprise_value"), sig.get("market_cap")
             nb = num.get("base") or {}
@@ -319,18 +390,32 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
 
         elif blk == "checklist":
             chk = _checklist(d, profile)
-            reds = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "red"]
-            ambers = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "amber"]
+            tiered = _has_severity_tiers(profile)
             danger_title = framing.get("danger_title", "Riesgo principal")
-            short_parts.append(
-                f"{danger_title} {d['risk_level']}: {len(reds)} rojas de {len(tests_cfg)}"
-                + (f" ({', '.join(reds)})" if reds else "")
-                + (f", ámbar: {', '.join(ambers)}" if ambers else "")
-            )
+            if tiered:
+                c_reds = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "red" and tests_cfg[n].get("severity", "critical") == "critical"]
+                c_ambs = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "amber" and tests_cfg[n].get("severity", "critical") == "critical"]
+                w_reds = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "red" and tests_cfg[n].get("severity") == "warning"]
+                short_parts.append(
+                    f"{danger_title} {d['risk_level']} ({_risk_detail(d, profile)})"
+                    + (f" — críticas rojas: {', '.join(c_reds)}" if c_reds else "")
+                    + (f", críticas ámbar: {', '.join(c_ambs)}" if c_ambs else "")
+                    + (f"; avisos: {', '.join(w_reds)}" if w_reds else "")
+                )
+            else:
+                reds = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "red"]
+                ambers = [tests_cfg[n].get("label", n) for n, s in chk if s and s["color"] == "amber"]
+                short_parts.append(
+                    f"{danger_title} {d['risk_level']}: {len(reds)} rojas de {len(tests_cfg)}"
+                    + (f" ({', '.join(reds)})" if reds else "")
+                    + (f", ámbar: {', '.join(ambers)}" if ambers else "")
+                )
             lines += [f"**Lista de comprobación ({framing.get('danger_name', 'peligro')})**", ""]
             for name, s in chk:
                 lbl = tests_cfg[name].get("label", name)
-                lines.append(f"- {ICON[s['color'] if s else None]} {lbl}: "
+                sev = tests_cfg[name].get("severity")
+                tag = "[crítica] " if (tiered and sev != "warning") else ("[aviso] " if tiered else "")
+                lines.append(f"- {ICON[s['color'] if s else None]} {tag}{lbl}: "
                              + (f"{fmt(s['name'], s['value'])} — {s['detail']}" + (f" (dato a {s['as_of']})" if s["as_of"] else "") if s else "sin dato")
                              + f" · regla: {W.rule_text(tests_cfg[name])}")
 
@@ -755,11 +840,12 @@ def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     a, sel, prof = d["a"], d["sel"], d["profile"]
     qs = prof["questions"]
     framing = prof.get("framing") or {}
-    n = len((prof.get("checklist") or {}).get("tests") or {})
+    st_line = _strengths_line(d)
     L = [f"# {a['ticker']} — {a['name']}",
          f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · puesto {sel['rank']} en FAST · precio {F.price(a['price'])}\n",
          f"**Tesis:** {_headline_of(d, text)}  ",
-         f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({d['reds']} señales rojas de {n}).\n"]
+         f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({_risk_detail(d, prof)})."
+         + (f"  \n{st_line}\n" if st_line else "\n")]
     ans = answers(d, fast, prof)
     for pos, (q, (color, short, _)) in enumerate(zip(qs, ans), start=1):
         if pos == 1:
@@ -780,12 +866,13 @@ def detail(conn, d, fast, text: Dict[str, str]) -> str:
     a, the, anti, prof = d["a"], d["the"], d["anti"], d["profile"]
     qs = prof["questions"]
     framing = prof.get("framing") or {}
-    n = len((prof.get("checklist") or {}).get("tests") or {})
+    st_line = _strengths_line(d)
     L = [f"# {a['ticker']} — detalle del análisis (corte {a['cutoff']})\n",
          f"Análisis {a['id']} · configuración {a['deep_config_version']} · código {str(a['code_commit'])[:8]} · huella de entradas {a['inputs_key']}\n"]
     L += _invalid(d)
     L += [f"**Tesis:** {_headline_of(d, text)}  ",
-          f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({d['reds']} señales rojas de {n}).\n"]
+          f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({_risk_detail(d, prof)})."
+          + (f"  \n{st_line}\n" if st_line else "\n")]
     intro = _intro_of(d, text)
     for pos, (q, (color, short, lines)) in enumerate(zip(qs, answers(d, fast, prof)), start=1):
         L += [f"\n## {pos}. {_icon(q, color)}{q['title']}\n"]

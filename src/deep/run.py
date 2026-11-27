@@ -15,6 +15,7 @@ import hashlib
 import json
 import logging
 import sqlite3
+from dataclasses import replace
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -439,11 +440,14 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     if has_ngv and ngv_ps is not None:
         coh_lines.append(f"- Valor sin crecimiento (S:no_growth_value_per_share): {F.price(ngv_ps)} frente al precio de {F.price(b.price) if b else '?'}")
 
-    def _coherence_checks(base_g: float, base_m: float, base_hl: Optional[float] = None):
+    regimes = sc_cfg.get("terminal_regimes") or None
+
+    def _coherence_checks(base_g: float, base_m: float, base_hl: Optional[float] = None, base_tg: Optional[float] = None):
         issues = []
         cc = load()["coherence"]
+        p_b = replace(pol, terminal_growth=base_tg) if base_tg is not None else pol
         if b is not None:
-            rows = V.project(b, base_g, base_m, pol, half_life=base_hl)
+            rows = V.project(b, base_g, base_m, p_b, half_life=base_hl)
             r1 = rows[0]
             if run_rate_rev is not None and r1["revenue"] < run_rate_rev * (1 - cc.get("run_rate_max_below", 0.0)) - 1e-6:
                 issues.append(("run_rate", f"los ingresos del año 1 normal ({F.usd(r1['revenue'])}) quedan por debajo del ritmo actual ({F.usd(run_rate_rev)})"))
@@ -454,13 +458,17 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                         if mid and abs(r1[rk] / mid - 1) > cc["guidance_max_deviation"]:
                             issues.append(("guidance", f"el año 1 normal ({mk}) se aparta más de un {F.pct(cc['guidance_max_deviation'], 0)} del centro de la guía FY{ag[mk]['fiscal_year']}"))
                             break
-            c5 = V.cagr_5y(rows, b.revenue, pol.explicit_years) if base_hl is not None else base_g
+            c5 = V.cagr_5y(rows, b.revenue, p_b.explicit_years) if base_hl is not None else base_g
         else:
             c5 = base_g
         if hist_cagr is not None and c5 is not None:
             if (hist_cagr > 0 and c5 > hist_cagr * cc["history_max_growth_ratio"]) or (hist_cagr > 0 and c5 < 0):
                 issues.append(("history", f"el crecimiento normal ({F.pct(c5)}) supera el doble del histórico de 3 años ({F.pct(hist_cagr)}) o cambia de signo"))
         return issues
+
+    def _above_price(g: float, m: float, hl: Optional[float] = None, tg: Optional[float] = None) -> bool:
+        p_s = replace(pol, terminal_growth=tg) if tg is not None else pol
+        return V.value_per_share(b, g, m, p_s, half_life=hl) > b.price
 
     seg_metrics = [s.name for s in sigs if s.name.startswith("segment:")]
     ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "evidence": ev,
@@ -472,7 +480,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
            "base_text": _base_text(b, pol, reported, ngv_ps if has_ngv else None, half_life_mode=use_hl) if b else "Sin datos de mercado o de flujo de caja suficientes.",
            "reverse_text": _reverse_text(b, pol, eff_rr_growth) if b else "no calculable",
            "base_rates_text": _base_rates_text(lim, react, growth_now or 0.0, margin_now or 0.0),
-           "above_price": (lambda g, m, hl=None: V.value_per_share(b, g, m, pol, half_life=hl) > b.price) if b else None,
+           "above_price": _above_price if b else None,
            "base_rate_check": (lambda k, g, m: base_rates.check_scenario(lim, g, m - b.margin)) if b else None}
     flagged = [s.name for s in sigs if s.color in ("red", "amber")]
     the, errors = argue.thesis(conn, ctx, flagged, available)
@@ -488,8 +496,8 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
 
     auto_ms: List[Dict[str, Any]] = []
     if b and the.get("scenarios"):
-        sc = N.scenarios(the, anti, b, pol, run_rate_growth=eff_rr_growth)
-        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
+        sc = N.scenarios(the, anti, b, pol, run_rate_growth=eff_rr_growth, terminal_regimes=regimes)
+        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth, terminal_regimes=regimes)
         if sc_cfg.get("smell_test"):
             smell, errors = argue.smell_test(conn, ctx, sc, res)
             if smell is None:
@@ -500,13 +508,14 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 k: {"year1_growth": res["scenarios"][k]["year1_growth"],
                     "half_life_years": res["scenarios"][k]["half_life_years"],
                     "revenue_growth": res["scenarios"][k]["revenue_growth"],
+                    "terminal_growth": res["scenarios"][k].get("terminal_growth"),
                     "fcf_margin": res["scenarios"][k]["fcf_margin"],
                     "value_mid": res["scenarios"][k]["range"]["mid"]}
                 for k in ("bear", "base", "bull")
             }
             if not smell.get("keep", True):
-                sc = N.apply_smell_test(sc, smell)
-                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
+                sc = N.apply_smell_test(sc, smell, terminal_regimes=regimes)
+                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth, terminal_regimes=regimes)
             res["smell_test"] = {
                 "keep": bool(smell.get("keep", True)),
                 "assessment": smell.get("assessment", ""),
@@ -514,7 +523,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 "evidence": smell.get("evidence") or [],
                 "before": before_summary,
             }
-        N.store(conn, aid, sc, res, pol)
+        N.store(conn, aid, sc, res, pol, terminal_regimes=regimes)
         discarded_ms: List[str] = []
         auto_ms = tracking.auto_milestones(b, res, checks, run_rate_rev=run_rate_rev, discarded_out=discarded_ms)
         if discarded_ms:

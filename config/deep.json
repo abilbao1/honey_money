@@ -481,6 +481,54 @@
     "revenue_run_rate_growth": {
       "role": "crecimiento que implica el ritmo actual frente a los ingresos de los últimos 12 meses",
       "unit": "pct"
+    },
+    "dio_days_change": {
+      "role": "cambio interanual en los días de inventario",
+      "unit": "days"
+    },
+    "revenue_cagr_3y": {
+      "role": "crecimiento anual compuesto de ingresos en los últimos 3 años",
+      "unit": "pct"
+    },
+    "fcf_margin_vs_3y": {
+      "role": "margen FCF − SBC de 12 meses menos su media de los 3 años anteriores",
+      "unit": "pts"
+    },
+    "sbc_to_fcf_ttm": {
+      "role": "remuneración en acciones sobre el flujo de caja libre de 12 meses",
+      "unit": "pct"
+    },
+    "roic_ttm": {
+      "role": "rentabilidad sobre el capital invertido (ROIC) estimada de 12 meses",
+      "unit": "pct"
+    },
+    "roic_5y_min": {
+      "role": "ROIC anual mínimo en los últimos 5 años",
+      "unit": "pct"
+    },
+    "operating_margin_5y_min": {
+      "role": "margen operativo mínimo en los últimos 5 años",
+      "unit": "pct"
+    },
+    "operating_margin_5y_std": {
+      "role": "estabilidad del margen operativo en 5 años (desviación típica anual)",
+      "unit": "pts"
+    },
+    "net_debt_to_fcf": {
+      "role": "deuda neta dividida entre el flujo de caja libre de 12 meses",
+      "unit": "ratio"
+    },
+    "debt_funded_payout_ratio": {
+      "role": "proporción de dividendos (12 meses) o devolución total con deuda neta (3 años) frente al FCF",
+      "unit": "ratio"
+    },
+    "interest_coverage": {
+      "role": "cobertura de intereses (beneficio operativo sobre gasto financiero, 12 meses)",
+      "unit": "ratio"
+    },
+    "goodwill_to_assets": {
+      "role": "peso del fondo de comercio sobre los activos totales",
+      "unit": "pct"
     }
   },
   "capital": {

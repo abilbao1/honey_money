@@ -59,8 +59,19 @@ def profile_files(profile: Dict[str, Any]) -> List[Path]:
     return files
 
 
+def _collect_cond_signals(cond: Dict[str, Any], out: Set[str]) -> None:
+    if "any_of" in cond:
+        for sub in cond["any_of"]:
+            _collect_cond_signals(sub, out)
+    elif "all_of" in cond:
+        for sub in cond["all_of"]:
+            _collect_cond_signals(sub, out)
+    elif cond.get("signal"):
+        out.add(cond["signal"])
+
+
 def profile_signals(profile: Dict[str, Any]) -> Set[str]:
-    """Every signal referenced by a profile's questions or danger checklist."""
+    """Every signal referenced by a profile's questions, danger checklist or positive strengths."""
     sigs: Set[str] = set()
     for q in profile.get("questions") or []:
         sigs.update(q.get("signals") or [])
@@ -69,6 +80,9 @@ def profile_signals(profile: Dict[str, Any]) -> Set[str]:
             sigs.add(t["signal"])
         if t.get("periods_signal"):
             sigs.add(t["periods_signal"])
+    for st in profile.get("strengths") or []:
+        for c in st.get("conditions") or []:
+            _collect_cond_signals(c, sigs)
     return sigs
 
 

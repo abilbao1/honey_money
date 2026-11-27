@@ -292,3 +292,66 @@ def test_forward_book_skips_stale_rpo():
     sigs = S.company_signals(cf)
     assert all(s.name != "forward_book_vs_revenue" for s in sigs)
 
+
+def test_per_scenario_terminal_regimes_enable_progressive_contraction_and_validate_order():
+    regimes = {
+        "declive": {"rate": -0.02, "label": "declive (-2%)"},
+        "estancamiento": {"rate": 0.0, "label": "estancamiento (0%)"},
+        "economia": {"rate": 0.025, "label": "economía (+2.5%)"},
+    }
+    b = V.Base(revenue=1000.0, margin=0.18, net_debt=0.0, shares=10.0, price=150.0, as_of="2026-09-30")
+    sc = {
+        "bear": {"year1_growth": 0.01, "half_life_years": 2.0, "fcf_margin": 0.13, "terminal_regime": "declive"},
+        "base": {"year1_growth": 0.04, "half_life_years": 3.0, "fcf_margin": 0.17, "terminal_regime": "estancamiento"},
+        "bull": {"year1_growth": 0.08, "half_life_years": 4.0, "fcf_margin": 0.20, "terminal_regime": "economia"},
+    }
+    res_reg = N.compute(sc, b, POL, terminal_regimes=regimes)
+    res_uni = N.compute(sc, b, POL)  # uniform 2.5%
+
+    # Progressive contraction in bear: Year 1 (+1.0%) -> Year 3 (-0.5%) -> Year 5 (-1.25%) -> Year 10 (-2.0%)
+    bear_rows = res_reg["scenarios"]["bear"]["rows"]
+    assert bear_rows[0]["growth"] == pytest.approx(0.01)
+    assert bear_rows[2]["growth"] < 0.0
+    assert bear_rows[4]["growth"] < bear_rows[2]["growth"]
+    assert bear_rows[9]["growth"] == pytest.approx(-0.02)
+    assert res_reg["scenarios"]["bear"]["terminal_growth"] == pytest.approx(-0.02)
+    assert res_reg["scenarios"]["bear"]["range"]["mid"] < res_uni["scenarios"]["bear"]["range"]["mid"]
+    assert res_reg["weighted_return"] is not None
+    assert res_reg["weighted_return"] < res_uni["weighted_return"]
+
+    # Validator rejects out-of-menu regime or inverted bear > base regime
+    pack = validate.Pack({"F1": ("Ventas planas.", "Flat sales.")}, {"S:revenue_yoy": 0.0}, news={"N1"})
+    th = {
+        "summary": "s", "evidence": ["F1"], "signal_explanations": [],
+        "scenarios": {k: dict(v, narrative="n", evidence=["F1"]) for k, v in sc.items()},
+        "invalidation": [{"metric": "revenue_yoy", "operator": "<", "threshold": -0.05, "periods": 2, "description": "d"},
+                         {"metric": "gross_margin", "operator": "<", "threshold": 0.30, "periods": 2, "description": "d"}],
+        "moat": {"type": "ventaja de costes", "strength": "media", "why": "w", "evidence": ["F1"]},
+        "market_view": {"belief": "b", "evidence": ["N1"]},
+        "market_test": [{"claim": "c", "verdict": "contradice", "text": "t", "evidence": ["F1"]}],
+        "disruption": [{"vector": "v", "text": "t", "evidence": ["F1"]}],
+        "verdict": {"answer": None, "headline": "Tesis.", "why": "w", "evidence": ["F1"]},
+        "signposts": {k: [{"metric": "revenue_yoy", "operator": ">=", "threshold": 0.0, "periods": 2, "description": "d"},
+                          {"metric": "gross_margin", "operator": ">=", "threshold": 0.40, "periods": 2, "description": "d"}]
+                      for k in ("bear", "base", "bull")},
+    }
+    assert validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
+                                 has_slowdown=False, pol=POL, terminal_regimes=regimes) == []
+    th_inv = json.loads(json.dumps(th))
+    th_inv["scenarios"]["bear"]["terminal_regime"] = "economia"
+    th_inv["scenarios"]["base"]["terminal_regime"] = "estancamiento"
+    errs = validate.check_thesis(th_inv, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
+                                 has_slowdown=False, pol=POL, terminal_regimes=regimes)
+    assert any("régimen terminal" in e for e in errs)
+
+    # Smell test can adjust terminal_regime cleanly
+    smell = {
+        "keep": False, "assessment": "Bajista debe ser declive.",
+        "adjustments": {"base": {"terminal_regime": "economia", "why": "Negocio estable", "evidence": ["F1"]}},
+        "evidence": ["F1"],
+    }
+    assert validate.check_smell_test(smell, sc, pack, POL, terminal_regimes=regimes) == []
+    sc_after = N.apply_smell_test(sc, smell, terminal_regimes=regimes)
+    assert sc_after["base"]["terminal_regime"] == "economia"
+    assert sc_after["base"]["terminal_growth"] == pytest.approx(0.025)
+

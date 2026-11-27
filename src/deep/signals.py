@@ -206,6 +206,9 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
             prior = _year_before(ser, ser[0][0])
             out.append(Signal(name, ser[0][1], ser[0][0],
                               f"hace un año: {prior:.0f}" if prior is not None else ""))
+            if name == "dio_days" and prior is not None:
+                out.append(Signal("dio_days_change", ser[0][1] - prior, ser[0][0],
+                                  f"variación interanual de días de inventario ({prior:.0f} → {ser[0][1]:.0f} días)"))
 
     capex_da = _ttm_ratio(quarters(cf, "capex"), quarters(cf, "depreciation_and_amortization"))
     rnd = quarters(cf, "research_and_development")
@@ -271,6 +274,117 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
         out.append(Signal("revenue_run_rate", rr_rev, rr_as_of, rr_detail))
         out.append(Signal("revenue_run_rate_growth", rr_g, rr_as_of,
                           f"ritmo anualizado actual ({rr_rev / 1e6:,.0f} M$) frente a los ingresos de 12 meses ({rev_t[1] / 1e6:,.0f} M$)"))
+
+    # Structural cash, ROIC, balance-sheet leverage, goodwill and payout-sustainability signals
+    as_of_rev = rev[0][0] if rev else None
+    rev_3y = ttm(rev, 12)
+    if rev_t and rev_3y and rev_t[1] > 0 and rev_3y[1] > 0:
+        out.append(Signal("revenue_cagr_3y", (rev_t[1] / rev_3y[1]) ** (1.0 / 3.0) - 1.0, as_of_rev,
+                          "crecimiento anual compuesto de ingresos (3 años)"))
+
+    ocf_q, capex_q, sbc_q = quarters(cf, "operating_cash_flow"), quarters(cf, "capex"), quarters(cf, "stock_based_compensation")
+    fcf_now_val = (ocf_t[1] - capex_t[1]) if (ocf_t and capex_t) else None
+    sbc_now_val = sbc_t[1] if sbc_t else 0.0
+    if fm:
+        past_fm = []
+        for k in (1, 2, 3):
+            rk, ok, ck = ttm(rev, 4 * k), ttm(ocf_q, 4 * k), ttm(capex_q, 4 * k)
+            sk = ttm(sbc_q, 4 * k)
+            if rk and rk[1] > 0 and ok and ck:
+                past_fm.append((ok[1] - ck[1] - (sk[1] if sk else 0.0)) / rk[1])
+        if past_fm:
+            out.append(Signal("fcf_margin_vs_3y", fm[0][1] - _mean(past_fm), fm[0][0],
+                              f"margen FCF − SBC de 12 meses ({fm[0][1]:.1%}) menos su media de los {len(past_fm)} años anteriores ({_mean(past_fm):.1%})"))
+    if fcf_now_val is not None:
+        if fcf_now_val > 0:
+            out.append(Signal("sbc_to_fcf_ttm", sbc_now_val / fcf_now_val, as_of_rev,
+                              f"remuneración en acciones ({sbc_now_val / 1e6:,.0f} M$) sobre FCF ({fcf_now_val / 1e6:,.0f} M$)"))
+        elif sbc_now_val > 0:
+            out.append(Signal("sbc_to_fcf_ttm", 1.0, as_of_rev,
+                              f"remuneración en acciones ({sbc_now_val / 1e6:,.0f} M$) con FCF negativo o nulo ({fcf_now_val / 1e6:,.0f} M$)"))
+
+    # ROIC (NOPAT / Invested Capital) & 5-year ROIC / operating-margin durability
+    def _near_inst(concept: str, target_end: str) -> Optional[float]:
+        td = _d(target_end)
+        cand = [(abs((_d(e) - td).days), v) for e, v in instants(cf, concept) if abs((_d(e) - td).days) <= 100]
+        return min(cand)[1] if cand else None
+
+    oi_q = quarters(cf, "operating_income")
+    roics, op_ms = [], []
+    for k in (0, 4, 8, 12, 16):
+        rt_k, oi_k = ttm(rev, k), ttm(oi_q, k)
+        if rt_k and rt_k[1] > 0 and oi_k:
+            op_ms.append(oi_k[1] / rt_k[1])
+        if oi_k:
+            eq_k = _near_inst("stockholders_equity", oi_k[0])
+            cash_k = _near_inst("cash_and_equivalents", oi_k[0]) or 0.0
+            debt_k = (_near_inst("short_term_debt", oi_k[0]) or 0.0) + (_near_inst("long_term_debt_noncurrent", oi_k[0]) or 0.0)
+            if eq_k is not None:
+                ic_k = eq_k + debt_k - cash_k
+                if ic_k > 0:
+                    roics.append((k, (oi_k[1] * 0.79) / ic_k))
+    if roics and roics[0][0] == 0:
+        out.append(Signal("roic_ttm", roics[0][1], as_of_rev,
+                          "ROIC estimado de 12 meses (NOPAT al 21 % fiscal / capital invertido)"))
+    if len(roics) >= 3:
+        r_vals = [v for _, v in roics]
+        out.append(Signal("roic_5y_min", min(r_vals), as_of_rev,
+                          f"ROIC mínimo en {len(r_vals)} años (mediana {statistics.median(r_vals):.1%})"))
+    if len(op_ms) >= 3:
+        out.append(Signal("operating_margin_5y_min", min(op_ms), as_of_rev,
+                          f"margen operativo mínimo en {len(op_ms)} años (mediana {statistics.median(op_ms):.1%})"))
+        out.append(Signal("operating_margin_5y_std", statistics.stdev(op_ms), as_of_rev,
+                          f"desviación típica anual del margen operativo en {len(op_ms)} años"))
+
+    # Balance-sheet leverage & interest coverage
+    cash_ins, st_ins, lt_ins = instants(cf, "cash_and_equivalents"), instants(cf, "short_term_debt"), instants(cf, "long_term_debt_noncurrent")
+    if cash_ins or st_ins or lt_ins:
+        cash0 = cash_ins[0][1] if cash_ins else 0.0
+        debt0 = (st_ins[0][1] if st_ins else 0.0) + (lt_ins[0][1] if lt_ins else 0.0)
+        nd0 = debt0 - cash0
+        nd_as_of = (cash_ins or lt_ins or st_ins)[0][0]
+        if fcf_now_val is not None:
+            if fcf_now_val > 0:
+                out.append(Signal("net_debt_to_fcf", nd0 / fcf_now_val, nd_as_of,
+                                  f"deuda neta ({nd0 / 1e6:,.0f} M$) / FCF de 12 meses ({fcf_now_val / 1e6:,.0f} M$)"))
+            elif nd0 > 0:
+                out.append(Signal("net_debt_to_fcf", 99.0, nd_as_of,
+                                  f"deuda neta positiva ({nd0 / 1e6:,.0f} M$) con FCF negativo o nulo ({fcf_now_val / 1e6:,.0f} M$)"))
+            else:
+                out.append(Signal("net_debt_to_fcf", -1.0, nd_as_of,
+                                  f"caja neta ({-nd0 / 1e6:,.0f} M$)"))
+        # Debt-funded shareholder payout (dividends + buybacks vs FCF over 3y when carrying net debt, or uncovered dividend)
+        div_q, bb_q = quarters(cf, "dividends_paid"), quarters(cf, "share_repurchases")
+        div0_t = ttm(div_q, 0)
+        div0 = abs(div0_t[1]) if div0_t else 0.0
+        div_fcf = (div0 / fcf_now_val) if (div0 > 0 and fcf_now_val and fcf_now_val > 0) else (
+            9.9 if (div0 > 0 and fcf_now_val is not None and fcf_now_val <= 0) else 0.0
+        )
+        tot_pay, tot_fcf = 0.0, 0.0
+        for k in (0, 4, 8):
+            ok, ck = ttm(ocf_q, k), ttm(capex_q, k)
+            dk, bk = ttm(div_q, k), ttm(bb_q, k)
+            if ok and ck:
+                tot_fcf += (ok[1] - ck[1])
+                tot_pay += (abs(dk[1]) if dk else 0.0) + (abs(bk[1]) if bk else 0.0)
+        pay_fcf = (tot_pay / tot_fcf) if tot_fcf > 0 else (9.9 if tot_pay > 0 else 0.0)
+        debt_payout = max(div_fcf, pay_fcf if nd0 > 0 else 0.0)
+        if fcf_now_val is not None:
+            out.append(Signal("debt_funded_payout_ratio", debt_payout, as_of_rev,
+                              f"dividendo/FCF {div_fcf:.0%}; devolución total 3 años (div+recompras)/FCF {pay_fcf:.0%}"
+                              + (" con caja neta" if nd0 <= 0 else f" con deuda neta ({nd0 / 1e6:,.0f} M$)")))
+
+    oi0_t = ttm(oi_q, 0)
+    ie0_t = ttm(quarters(cf, "interest_expense"), 0)
+    if oi0_t and ie0_t and abs(ie0_t[1]) > 0:
+        out.append(Signal("interest_coverage", oi0_t[1] / abs(ie0_t[1]), oi0_t[0],
+                          f"beneficio operativo ({oi0_t[1] / 1e6:,.0f} M$) / gasto por intereses ({abs(ie0_t[1]) / 1e6:,.0f} M$)"))
+
+    gw_ins, ta_ins = instants(cf, "goodwill"), instants(cf, "total_assets")
+    if ta_ins and ta_ins[0][1] > 0:
+        gw0 = gw_ins[0][1] if (gw_ins and abs((_d(ta_ins[0][0]) - _d(gw_ins[0][0])).days) <= 120) else 0.0
+        out.append(Signal("goodwill_to_assets", gw0 / ta_ins[0][1], ta_ins[0][0],
+                          f"fondo de comercio ({gw0 / 1e6:,.0f} M$) sobre activos totales ({ta_ins[0][1] / 1e6:,.0f} M$)"))
     return out
 
 
@@ -486,10 +600,62 @@ def checklist(signals: List[Signal], profile: Optional[Dict[str, Any]] = None) -
     return rows, reds
 
 
-def risk_level(reds: int, profile: Optional[Dict[str, Any]] = None) -> str:
-    """Danger risk level from the number of red tests (profile checklist.risk_levels)."""
+def risk_level(reds: int, profile: Optional[Dict[str, Any]] = None,
+               checklist_rows: Optional[List[Tuple[str, Any]]] = None) -> str:
+    """Danger risk level from the profile's checklist.risk_levels.
+    Supports simple `max_reds` (uniform checklist) or severity-aware `max_critical_score`
+    (where critical_score = 2 * critical_reds + critical_ambers; warning tests never escalate risk)."""
     from src.deep.config import default_profile
 
     prof = profile or default_profile()
-    levels = (prof.get("checklist") or {}).get("risk_levels") or [{"label": "bajo", "max_reds": None}]
+    chk = prof.get("checklist") or {}
+    levels = chk.get("risk_levels") or [{"label": "bajo", "max_reds": None}]
+    if any("max_critical_score" in lv for lv in levels):
+        tests = chk.get("tests") or {}
+        crit_r = crit_a = 0
+        for name, s in checklist_rows or []:
+            if not s:
+                continue
+            col = s["color"] if isinstance(s, dict) or hasattr(s, "__getitem__") else getattr(s, "color", None)
+            sev = (tests.get(name) or {}).get("severity", "critical")
+            if sev == "critical":
+                if col == "red":
+                    crit_r += 1
+                elif col == "amber":
+                    crit_a += 1
+        score = 2 * crit_r + crit_a
+        return next(lv["label"] for lv in levels if lv.get("max_critical_score") is None or score <= lv["max_critical_score"])
     return next(lv["label"] for lv in levels if lv["max_reds"] is None or reds <= lv["max_reds"])
+
+
+def _cond_ok(cond: Dict[str, Any], vals: Dict[str, Optional[float]]) -> bool:
+    if "any_of" in cond:
+        return any(_cond_ok(sub, vals) for sub in cond["any_of"])
+    if "all_of" in cond:
+        return all(_cond_ok(sub, vals) for sub in cond["all_of"])
+    v = vals.get(cond["signal"])
+    if v is None:
+        return bool(cond.get("optional", False))
+    if "min" in cond and v < cond["min"]:
+        return False
+    if "max" in cond and v > cond["max"]:
+        return False
+    return True
+
+
+def evaluate_strengths(sig_map: Dict[str, Any], profile: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Evaluates the profile's declarative positive strength checks (`profile['strengths']`)."""
+    from src.deep.config import default_profile
+
+    prof = profile or default_profile()
+    specs = prof.get("strengths") or []
+    if not specs:
+        return []
+    vals: Dict[str, Optional[float]] = {}
+    for name, s in sig_map.items():
+        vals[name] = s["value"] if (isinstance(s, dict) or hasattr(s, "__getitem__")) else getattr(s, "value", None)
+    out = []
+    for sp in specs:
+        met = all(_cond_ok(c, vals) for c in (sp.get("conditions") or []))
+        out.append({"id": sp["id"], "label": sp["label"], "met": met, "detail": sp.get("detail", "")})
+    return out

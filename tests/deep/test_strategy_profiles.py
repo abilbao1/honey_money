@@ -266,3 +266,97 @@ def test_custom_4_question_strategy_runs_end_to_end_without_python_changes(tmp_p
     assert "Preguntas 1–4" in idx
     assert "Riesgo crecimiento" in idx
     assert "trampa de valor" not in idx.lower()
+
+
+def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_mid_large():
+    val = C.strategy_profile("VALUE_INVESTING")
+    mid = C.strategy_profile("MID_LARGE_COMPOUNDER")
+    sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
+
+    # Strategy isolation: mid_large and small_cap remain untouched
+    assert not mid.get("strengths") and not sml.get("strengths")
+    assert not (mid.get("scenarios") or {}).get("terminal_regimes")
+    assert all("max_reds" in lv for lv in mid["checklist"]["risk_levels"])
+
+    # Value investing has severity tiers, 5 strengths, and 3 closed terminal regimes
+    assert any("max_critical_score" in lv for lv in val["checklist"]["risk_levels"])
+    assert len(val["strengths"]) == 5
+    assert set(val["scenarios"]["terminal_regimes"]) == {"declive", "estancamiento", "economia"}
+
+    # Contextual warning reds alone (slowdown + working capital) NEVER escalate risk above "bajo"
+    warn_only = [
+        Signal("revenue_yoy_acceleration", -0.08, "2026-09-30", "frenazo"),
+        Signal("working_capital_vs_sales", 0.22, "2026-09-30", "circulante"),
+        Signal("fcf_margin_vs_3y", 0.01, "2026-09-30", "caja estable"),
+        Signal("net_debt_to_fcf", -0.5, "2026-09-30", "caja neta"),
+        Signal("debt_funded_payout_ratio", 0.3, "2026-09-30", "cubierto"),
+        Signal("roic_ttm", 0.25, "2026-09-30", "roic alto"),
+        Signal("gross_margin_vs_3y", 0.01, "2026-09-30", "margen firme"),
+        Signal("capital_allocation_flags", 0.0, "2026-09-30", "ok"),
+    ]
+    rows_w, reds_w = S.checklist(warn_only, val)
+    assert reds_w == 2
+    assert S.risk_level(reds_w, val, rows_w) == "bajo"
+
+    # 1 critical red -> moderado; 2 critical reds -> alto
+    one_crit = [Signal(s.name, 5.0 if s.name == "net_debt_to_fcf" else s.value, s.as_of, s.detail) for s in warn_only]
+    rows_1, reds_1 = S.checklist(one_crit, val)
+    assert S.risk_level(reds_1, val, rows_1) == "moderado"
+
+    two_crit = [Signal(s.name, -0.08 if s.name == "fcf_margin_vs_3y" else s.value, s.as_of, s.detail) for s in one_crit]
+    rows_2, reds_2 = S.checklist(two_crit, val)
+    assert S.risk_level(reds_2, val, rows_2) == "alto"
+
+    # Strict 5 strengths evaluation (and empty for mid_large)
+    sig_map = {
+        "roic_ttm": Signal("roic_ttm", 0.24, None, ""),
+        "roic_5y_min": Signal("roic_5y_min", 0.16, None, ""),
+        "operating_margin_5y_min": Signal("operating_margin_5y_min", 0.14, None, ""),
+        "operating_margin_5y_std": Signal("operating_margin_5y_std", 0.02, None, ""),
+        "net_debt_to_fcf": Signal("net_debt_to_fcf", -0.5, None, ""),
+        "goodwill_to_assets": Signal("goodwill_to_assets", 0.05, None, ""),
+        "revenue_cagr_3y": Signal("revenue_cagr_3y", 0.08, None, ""),
+        "revenue_ttm_yoy": Signal("revenue_ttm_yoy", 0.05, None, ""),
+        "fcf_after_sbc_margin_ttm": Signal("fcf_after_sbc_margin_ttm", 0.16, None, ""),
+        "fcf_margin_vs_3y": Signal("fcf_margin_vs_3y", 0.00, None, ""),
+        "dio_days_change": Signal("dio_days_change", 25.0, None, ""),   # fails clean_cash (>15d)
+        "debt_funded_payout_ratio": Signal("debt_funded_payout_ratio", 0.5, None, ""),
+        "sbc_to_fcf_ttm": Signal("sbc_to_fcf_ttm", 0.08, None, ""),
+        "share_count_change": Signal("share_count_change", -0.025, None, ""),
+    }
+    st = S.evaluate_strengths(sig_map, val)
+    assert sum(x["met"] for x in st) == 4
+    assert next(x for x in st if x["id"] == "clean_cash")["met"] is False
+    assert S.evaluate_strengths(sig_map, mid) == []
+
+    # Structured subfields validation for value_focus
+    pack = validate.Pack({"F1": ("Ventas suben 5% por unidades.", "Sales up 5% on volume.")}, {"S:gross_margin_ttm": 0.50}, news={"N1"})
+    th = {
+        "summary": "s", "evidence": ["F1"], "signal_explanations": [],
+        "pricing_power": {"strength": "alto", "evidence_of_hikes": "Estable.", "evidence": ["F1"]},
+        "value_focus": {"product_concentration": "invalida", "volume_vs_price": "sano", "internal_catalyst": "claro",
+                        "summary": "Texto.", "evidence": ["F1"]},
+        "scenarios": {
+            "bear": {"year1_growth": 0.0, "half_life_years": 2.0, "fcf_margin": 0.12, "terminal_regime": "declive", "narrative": "n", "evidence": ["F1"]},
+            "base": {"year1_growth": 0.04, "half_life_years": 3.0, "fcf_margin": 0.16, "terminal_regime": "estancamiento", "narrative": "n", "evidence": ["F1"]},
+            "bull": {"year1_growth": 0.08, "half_life_years": 4.0, "fcf_margin": 0.20, "terminal_regime": "economia", "narrative": "n", "evidence": ["F1"]},
+        },
+        "invalidation": [{"metric": "revenue_yoy", "operator": "<", "threshold": -0.05, "periods": 2, "description": "d"},
+                         {"metric": "gross_margin", "operator": "<", "threshold": 0.40, "periods": 2, "description": "d"}],
+        "moat": {"type": "intangibles (marca, patentes, licencias)", "strength": "media", "why": "w", "evidence": ["F1"]},
+        "market_view": {"belief": "b", "evidence": ["N1"]},
+        "market_test": [{"claim": "c", "verdict": "contradice", "text": "t", "evidence": ["F1"]}],
+        "disruption": [{"vector": "v", "text": "t", "evidence": ["F1"]}],
+        "verdict": {"answer": None, "headline": "Tesis de prueba.", "why": "w", "evidence": ["F1"]},
+        "signposts": {k: [{"metric": "revenue_yoy", "operator": ">=", "threshold": 0.0, "periods": 2, "description": "d"},
+                          {"metric": "gross_margin", "operator": ">=", "threshold": 0.45, "periods": 2, "description": "d"}]
+                      for k in ("bear", "base", "bull")},
+    }
+    req = val["framing"]["required_thesis_fields"]
+    regimes = val["scenarios"]["terminal_regimes"]
+    errs = validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
+                                 has_slowdown=False, required_fields=req, terminal_regimes=regimes)
+    assert any("value_focus.product_concentration" in e for e in errs)
+    th["value_focus"]["product_concentration"] = "media"
+    assert validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
+                                 has_slowdown=False, required_fields=req, terminal_regimes=regimes) == []

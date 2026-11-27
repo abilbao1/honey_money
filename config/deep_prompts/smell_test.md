@@ -36,5 +36,5 @@ Responde con este JSON:
 
 Condiciones:
 - Si `"keep": true`, deja `"adjustments": {{}}` vacío.
-- Si `"keep": false`, incluye en `"adjustments"` solo los escenarios que corriges (`"bear"`, `"base"` y/o `"bull"`), cada uno con `{{"year1_growth": ..., "half_life_years": ..., "fcf_margin": ..., "why": "...", "evidence": ["..."]}}` (pon `null` en los campos que no cambias), manteniendo el orden estricto (bajista < normal < alcista en crecimiento compuesto de 5 años y en margen, y `year1_growth` no decreciente).
+- Si `"keep": false`, incluye en `"adjustments"` solo los escenarios que corriges (`"bear"`, `"base"` y/o `"bull"`), cada uno con `{{"year1_growth": ..., "half_life_years": ..., "fcf_margin": ..., "terminal_regime": null, "why": "...", "evidence": ["..."]}}` (pon `null` en los campos que no cambias; usa `"terminal_regime"` solo si la estrategia define regímenes terminales), manteniendo el orden estricto (bajista < normal < alcista en crecimiento compuesto de 5 años y en margen, `year1_growth` y régimen terminal no decrecientes).
 - Cita únicamente identificadores que existen arriba (`S:...`, `F...`, `D...`) y respeta los porcentajes de la evidencia citada.
