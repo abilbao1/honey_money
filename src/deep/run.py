@@ -1,13 +1,15 @@
 """DEEP for the companies a FAST run selects: collect → signals → reading → what the company says →
 news → thesis → antithesis → numbers → [smell_test] → rules → text of the page → report.
 
-A thesis, antithesis, smell test or text that still fails the validator after its retries stops the
-company at that stage (nothing invalid is published) and the run says why.
+Every strategy-specific decision (questions, danger checklist, framing, extra reading questions,
+scenario method, discount rate, buyback benchmark, smell test, primary metrics) comes from
+config/deep_strategies/<strategy>.json and config/deep_prompts/<strategy>/. This engine never
+branches on a strategy name.
 
 Resumable: every step stores its result and a new run only does what is missing (an answer still
 waiting for the LLM leaves the company at that stage). A finished analysis is never rewritten: its
-`inputs_key` is the fingerprint of the documents, the configuration, the prompts and the cutoff, and
-any change creates a new analysis; the latest finished one is the current one.
+`inputs_key` is the fingerprint of the documents, the configuration, the strategy profile, the
+prompts and the cutoff, and any change creates a new analysis; the latest finished one is current.
 """
 import hashlib
 import json
@@ -16,18 +18,28 @@ import sqlite3
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from src.db import connect, upsert
 from src.deep import (argue, base_rates, capital, fmt as F, insiders, llm, news, numbers as N, read, report, segments,
                       signals as S, stated, tracking, valuation as V, write)
 from src.deep.baseline import percentile_of
 from src.deep.collect import collect, text_of
-from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load, strategy_config
+from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load, profile_files, profile_signals, strategy_profile
 from src.deep.fast_reader import FastCompanyResult, FastRun, read_fast_run
 from src.deep.invalidation import evaluate, record
 
 logger = logging.getLogger(__name__)
+
+_VALUE_SIGNALS = {
+    "no_growth_value_per_share",
+    "no_growth_value_to_price",
+    "margin_of_safety_no_growth",
+    "dividend_yield_ttm",
+    "dividend_coverage_ttm",
+    "dividend_cuts_5y",
+    "shareholder_yield_ttm",
+}
 
 
 def _now() -> str:
@@ -134,14 +146,17 @@ def _market(cik: str, ticker: str, cutoff: str, cf) -> Optional[Dict[str, float]
     return {"price": price, "shares": cap / price, "net_debt": nd}
 
 
-def policy(strategy_id: str) -> V.Policy:
+def policy(profile_or_id: Union[Dict[str, Any], str]) -> V.Policy:
+    prof = strategy_profile(profile_or_id) if isinstance(profile_or_id, str) else profile_or_id
     v = load()["valuation"]
-    return V.Policy(v["discount_rate"][strategy_id], v["terminal_growth"], v["explicit_years"], v["fade_years"])
+    rate = float((prof.get("scenarios") or {}).get("discount_rate", 0.09))
+    return V.Policy(rate, v["terminal_growth"], v["explicit_years"], v["fade_years"])
 
 
 def _signals(conn, cik: str, ticker: str, cf, doc_ids: List[str], industry_rows, market, business_model,
-             cutoff: str, online: bool, scfg: Dict[str, Any], discount_rate: float) -> List[S.Signal]:
-    """Signals that need no reading."""
+             cutoff: str, online: bool, profile: Dict[str, Any], discount_rate: float) -> List[S.Signal]:
+    """Signals that need no reading. Optional collectors are driven by the signals declared in the profile."""
+    wanted = profile_signals(profile)
     sigs = S.company_signals(cf, business_model)
     own = industry_rows.get(cik) or S.industry_row({}, cf)
     label, ps = peers(cik, industry_rows)
@@ -150,11 +165,12 @@ def _signals(conn, cik: str, ticker: str, cf, doc_ids: List[str], industry_rows,
     events = [{"items": d["items"].split(","), "filed_at": d["filed_at"], "text": text_of(conn, d["id"])}
               for d in docs if d["form"] == "8-K" and d["section"] == "BODY"]
     sigs.append(S.leadership_auditor(events))
-    sh = market["shares"] if (market and scfg.get("show_insider_ownership")) else None
-    pr = market["price"] if (market and scfg.get("show_insider_ownership")) else None
+    need_own = "insider_ownership_share" in wanted
+    sh = market["shares"] if (market and need_own) else None
+    pr = market["price"] if (market and need_own) else None
     sigs += insiders.signals(cik, cutoff, online, shares=sh, price=pr) + segments.signals(cik, cutoff, online)
     sigs += capital.signals(cik, cf, cutoff, online, market["price"] if market else None)
-    if market and (scfg.get("show_no_growth_value") or scfg.get("show_dividends")):
+    if market and (wanted & _VALUE_SIGNALS):
         sigs += capital.value_signals(cf, market, ticker, cutoff, discount_rate)
     tp = load()["signals"]["text_percentile"]
     for d in docs:
@@ -168,8 +184,8 @@ def _signals(conn, cik: str, ticker: str, cf, doc_ids: List[str], industry_rows,
     return sigs
 
 
-def _store_signals(conn, aid: int, sigs: List[S.Signal]) -> None:
-    S.checklist(sigs)
+def _store_signals(conn, aid: int, sigs: List[S.Signal], profile: Dict[str, Any]) -> None:
+    S.checklist(sigs, profile)
     conn.execute("DELETE FROM signal WHERE analysis_id=?", (aid,))
     for s in sigs:
         conn.execute("INSERT OR REPLACE INTO signal VALUES (?,?,?,?,?,?)", (aid, s.name, s.value, s.as_of, s.detail, s.color))
@@ -181,15 +197,17 @@ def _result(conn, aid: int, name: str, content: Any) -> None:
            ["analysis_id", "name"])
 
 
-def _base_text(b: V.Base, pol: V.Policy, reported_margin: float, ngv_ps: Optional[float] = None) -> str:
+def _base_text(b: V.Base, pol: V.Policy, reported_margin: float, ngv_ps: Optional[float] = None,
+               half_life_mode: bool = True) -> str:
     adj = f" ({reported_margin:.1%} sin quitar los extraordinarios citados)" if abs(b.margin - reported_margin) > 1e-9 else ""
     gap = f"; margen neto menos margen de caja (media/mediana de 3 años) {b.net_margin_gap:+.1%}" if b.net_margin_gap is not None else ""
     ngv = f"; valor sin crecimiento {ngv_ps:.2f} $/acción ({ngv_ps / b.price:.2f}× el precio)" if ngv_ps is not None else ""
+    mode_note = " (con vida media de frenada)" if half_life_mode else " (crecimiento constante)"
     return (f"Ingresos 12 meses (a {b.as_of}) {b.revenue / 1e6:,.0f} M$; margen de partida (FCF − remuneración en acciones) "
             f"{b.margin:.1%}{adj}{gap}; acciones {b.shares / 1e6:,.1f} M, ritmo anual usado {b.share_change:+.1%}; precio {b.price:.2f} $; "
             f"capitalización {b.market_cap / 1e6:,.0f} M$; deuda neta {b.net_debt / 1e6:,.0f} M${ngv}. "
             f"Política de valoración: tasa de descuento {pol.discount_rate:.0%}, crecimiento terminal {pol.terminal_growth:.1%}, "
-            f"{pol.explicit_years} años explícitos (con vida media de frenada) y {pol.fade_years} de convergencia.")
+            f"{pol.explicit_years} años explícitos{mode_note} y {pol.fade_years} de convergencia.")
 
 
 def _reverse_text(b: V.Base, pol: V.Policy, run_rate_growth: Optional[float] = None) -> str:
@@ -242,10 +260,11 @@ def _base_rates_text(lim: Dict[str, Any], react: Optional[Dict[str, Any]], growt
     return "\n".join(out) or "(sin tasas base para esta fecha de corte: `federales deep base-rates`)"
 
 
-def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str]) -> str:
+def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str], profile: Dict[str, Any]) -> str:
     h = hashlib.sha256()
-    for f in [CONFIG_FILE, ROOT / "config" / "industries_ff48.json"] + sorted(PROMPTS_DIR.glob("*.md")):
-        h.update(f.name.encode() + f.read_bytes())
+    files = [CONFIG_FILE, ROOT / "config" / "industries_ff48.json"] + sorted(PROMPTS_DIR.glob("*.md")) + profile_files(profile)
+    for f in files:
+        h.update(str(f.relative_to(ROOT)).encode() + f.read_bytes())
     h.update(f"{run_id}|{cutoff}".encode())
     for d in sorted(doc_ids):
         h.update(f"{d}:{conn.execute('SELECT text_sha256 FROM document WHERE id=?', (d,)).fetchone()[0]}".encode())
@@ -292,9 +311,12 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     from src.financials import store
 
     cutoff = fast.data_cutoff
-    scfg = strategy_config(fast.strategy_id)
+    profile = strategy_profile(fast.strategy_id)
+    sc_cfg = profile.get("scenarios") or {}
+    wanted = profile_signals(profile)
+    use_hl = sc_cfg.get("mode", "half_life") == "half_life"
     doc_ids = collect(conn, comp.cik, cutoff, online)
-    key = _inputs_key(conn, run_id, cutoff, doc_ids)
+    key = _inputs_key(conn, run_id, cutoff, doc_ids, profile)
     row = conn.execute("SELECT id, stage FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
     if row and row["stage"] == "done":
         report.write(conn, row["id"], fast)
@@ -312,18 +334,18 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
         return name
 
     cf = store.load(comp.cik, cutoff)
-    pol = policy(fast.strategy_id)
+    pol = policy(profile)
     market = _market(comp.cik, comp.ticker, cutoff, cf)
     sigs = _signals(conn, comp.cik, comp.ticker, cf, doc_ids, industry_rows, market,
-                    comp.classification.get("business_model"), cutoff, online, scfg, pol.discount_rate)
+                    comp.classification.get("business_model"), cutoff, online, profile, pol.discount_rate)
     if online:
         try:
             news.headlines(comp.ticker, cutoff, online=True)  # cache Finnhub news during the online pass before pausing at reading
         except Exception as exc:
             logger.warning(f"  {comp.ticker}: no se pudieron descargar titulares de Finnhub ({exc})")
-    _store_signals(conn, aid, sigs)
+    _store_signals(conn, aid, sigs, profile)
     stage("reading")
-    waiting = sum(read.read_document(conn, d, comp.name)[1] for d in doc_ids)
+    waiting = sum(read.read_document(conn, d, comp.name, profile=profile)[1] for d in doc_ids)
     if waiting:
         logger.info(f"  {comp.ticker}: {waiting} fragmentos esperan al LLM")
         return "reading"
@@ -334,7 +356,9 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     by_pre = {s.name: s.value for s in sigs}
     run_rate_rev = by_pre.get("revenue_run_rate")
     run_rate_growth = by_pre.get("revenue_run_rate_growth")
+    eff_rr_growth = run_rate_growth if use_hl else None
     ngv_ps = by_pre.get("no_growth_value_per_share")
+    has_ngv = "no_growth_value_per_share" in wanted
     b = reported = None
     if market:
         rev_end = S.quarters(cf, "revenue")[0][0]
@@ -349,9 +373,9 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                  S.Signal("enterprise_value", b.enterprise_value, cutoff, "capitalización + deuda neta"),
                  S.Signal("revenue_ttm", b.revenue, b.as_of, "ingresos de 12 meses")]
         vcfg = load()["valuation"]
-        if run_rate_growth is not None:
+        if eff_rr_growth is not None:
             rev_info = V.reverse_dcf_half_life(
-                b, pol, run_rate_growth,
+                b, pol, eff_rr_growth,
                 tuple(vcfg["half_life_bounds"]), tuple(vcfg["reverse_dcf_growth_bounds"]), vcfg["default_half_life"],
             )
             sigs.append(S.Signal("reverse_dcf_growth", rev_info["cagr_5y"], cutoff,
@@ -359,7 +383,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                                  f"vida media {F.num(rev_info['half_life_years'], 1)} años, margen {b.margin:.1%}; tasa {pol.discount_rate:.0%})"))
             if rev_info["mode"] == "half_life" and rev_info["half_life_years"] is not None:
                 sigs.append(S.Signal("reverse_dcf_half_life", rev_info["half_life_years"], cutoff,
-                                     f"años para que el exceso de crecimiento desde el ritmo actual ({run_rate_growth:.1%}) "
+                                     f"años para que el exceso de crecimiento desde el ritmo actual ({eff_rr_growth:.1%}) "
                                      f"se reduzca a la mitad según el precio actual"))
         else:
             g = V.reverse_dcf(b, pol, *vcfg["reverse_dcf_growth_bounds"])
@@ -367,7 +391,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                                  f"{b.margin:.1%}) que descuenta el precio; tasa {pol.discount_rate:.0%}, terminal {pol.terminal_growth:.1%}"))
         conn.execute("UPDATE analysis SET price=? WHERE id=?", (b.price, aid))
         _result(conn, aid, "one_offs", offs)
-    _store_signals(conn, aid, sigs)
+    _store_signals(conn, aid, sigs, profile)
     _result(conn, aid, "guidance", checks)
     _result(conn, aid, "dates", stated.future_dates(conn, doc_ids, cutoff))
 
@@ -384,8 +408,9 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                                f"{base_rates.bucket(growth_now, cfgb['growth_buckets'])}") if prev is not None and growth_now is not None else None)
     _result(conn, aid, "base_rates", {"limits": lim, "reacceleration": react, "growth_now": growth_now, "margin_now": margin_now})
     ev = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids, heads)
-    slow_sig = load()["checklist"]["tests"]["revenue_deceleration"]["signal"]
-    slow_color = next((s.color for s in sigs if s.name == slow_sig), None)
+    slow_test = (profile.get("framing") or {}).get("slowdown_test")
+    slow_sig = (((profile.get("checklist") or {}).get("tests") or {}).get(slow_test) or {}).get("signal") if slow_test else None
+    slow_color = next((s.color for s in sigs if s.name == slow_sig), None) if slow_sig else None
     ser_now = S.series(cf)
     available = {k: len(v) for k, v in ser_now.items()}
     margins_now = {k: ser_now[k][0][1] for k in ("gross_margin", "operating_margin") if ser_now.get(k)}
@@ -406,7 +431,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
         coh_lines.append("- Márgenes actuales del último trimestre: " + ", ".join(f"{k} {F.pct(v)}" for k, v in margins_now.items()))
     if by.get("maintenance_fcf_margin_ttm") is not None:
         coh_lines.append(f"- Margen de caja de mantenimiento (informativo, capex ≤ amortización): {F.pct(by['maintenance_fcf_margin_ttm'])}")
-    if scfg.get("show_no_growth_value") and ngv_ps is not None:
+    if has_ngv and ngv_ps is not None:
         coh_lines.append(f"- Valor sin crecimiento (S:no_growth_value_per_share): {F.price(ngv_ps)} frente al precio de {F.price(b.price) if b else '?'}")
 
     def _coherence_checks(base_g: float, base_m: float, base_hl: Optional[float] = None):
@@ -434,13 +459,13 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
 
     seg_metrics = [s.name for s in sigs if s.name.startswith("segment:")]
     ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "evidence": ev,
+           "profile": profile,
            "has_slowdown": slow_color in ("red", "amber"), "slowdown_color": slow_color,
            "coherence_context": "\n".join(coh_lines) or "(sin guía vigente ni historial de 3 años)",
            "segment_metrics": seg_metrics, "start_margin": b.margin if b else None, "margins_now": margins_now,
            "coherence_checks": _coherence_checks, "policy": pol,
-           "require_pricing_power": bool(scfg.get("show_pricing_power")),
-           "base_text": _base_text(b, pol, reported, ngv_ps if scfg.get("show_no_growth_value") else None) if b else "Sin datos de mercado o de flujo de caja suficientes.",
-           "reverse_text": _reverse_text(b, pol, run_rate_growth) if b else "no calculable",
+           "base_text": _base_text(b, pol, reported, ngv_ps if has_ngv else None, half_life_mode=use_hl) if b else "Sin datos de mercado o de flujo de caja suficientes.",
+           "reverse_text": _reverse_text(b, pol, eff_rr_growth) if b else "no calculable",
            "base_rates_text": _base_rates_text(lim, react, growth_now or 0.0, margin_now or 0.0),
            "above_price": (lambda g, m, hl=None: V.value_per_share(b, g, m, pol, half_life=hl) > b.price) if b else None,
            "base_rate_check": (lambda k, g, m: base_rates.check_scenario(lim, g, m - b.margin)) if b else None}
@@ -458,9 +483,9 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
 
     auto_ms: List[Dict[str, Any]] = []
     if b and the.get("scenarios"):
-        sc = N.scenarios(the, anti, b, pol, run_rate_growth=run_rate_growth)
-        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=run_rate_growth)
-        if scfg.get("smell_test"):
+        sc = N.scenarios(the, anti, b, pol, run_rate_growth=eff_rr_growth)
+        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
+        if sc_cfg.get("smell_test"):
             smell, errors = argue.smell_test(conn, ctx, sc, res)
             if smell is None:
                 return stage("smell_test")
@@ -476,7 +501,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
             }
             if not smell.get("keep", True):
                 sc = N.apply_smell_test(sc, smell)
-                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=run_rate_growth)
+                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
             res["smell_test"] = {
                 "keep": bool(smell.get("keep", True)),
                 "assessment": smell.get("assessment", ""),
@@ -506,7 +531,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                        "no_growth_value": ngv_ps, "run_rate_revenue": run_rate_rev}
         bear_mid = res["scenarios"]["bear"]["range"]["mid"]
         base_mid = res["scenarios"]["base"]["range"]["mid"]
-        if scfg.get("buyback_benchmark") == "prudent":
+        if sc_cfg.get("buyback_benchmark") == "prudent":
             if ngv_ps is not None and ngv_ps > 0:
                 extra_lbl = f"valor sin crecimiento (bajista: {bear_mid:.2f} $)"
                 capital.buyback_against_value(sigs, b.price, ngv_ps, extra_lbl)
@@ -514,7 +539,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 capital.buyback_against_value(sigs, b.price, bear_mid, "valor del escenario bajista")
         else:
             capital.buyback_against_value(sigs, b.price, base_mid, "valor del escenario normal")
-        _store_signals(conn, aid, sigs)
+        _store_signals(conn, aid, sigs, profile)
         for k in ("bear", "base", "bull", "price"):
             if k in res["scenarios"]:
                 res["scenarios"][k].pop("rows", None)
@@ -523,9 +548,10 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     _rules(conn, aid, comp.cik, the, anti, cf, cutoff, auto_ms=auto_ms)
     conn.commit()
 
-    d = report._load(conn, aid)
-    vals = write.values(conn, d, report.fast_record(d, fast))
-    text, errors = write.write(conn, aid, d, vals, report.answers(d, fast), the, anti, ev["facts"], set(ev["pack"].facts))
+    d = report._load(conn, aid, profile=profile)
+    vals = write.values(conn, d, report.fast_record(d, fast), profile=profile)
+    text, errors = write.write(conn, aid, d, vals, report.answers(d, fast, profile=profile), the, anti, ev["facts"],
+                               set(ev["pack"].facts), profile=profile)
     if text is None:
         return stage("write")
     if errors:

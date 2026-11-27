@@ -1,11 +1,11 @@
-"""Self-contained HTML reports for DEEP, built directly from the database (same data and narrative as
-report.py, no external JS/CSS and no business logic):
+"""Self-contained HTML reports for DEEP, built directly from the database and the active strategy's
+DEEP profile in config/deep_strategies/<strategy>.json (no external JS/CSS and no business logic):
 
-- data/deep/<FAST run>/<TICKER>.html: the one-page summary on top, three pure-Python SVG charts
-  (scenarios vs price, sensitivity, 5-year revenue projection), collapsible detail per question (1-10)
-  and cited evidence underneath, with light/dark mode and the non-advice disclaimer.
+- data/deep/<FAST run>/<TICKER>.html: one-page summary on top, three pure-Python SVG charts
+  (scenarios vs price, sensitivity, 5-year revenue projection), collapsible detail per configured
+  question and cited evidence underneath, with light/dark mode and the non-advice disclaimer.
 - data/deep/<FAST run>/index.html: all finished analyses of the same FAST run ranked by weighted
-  implied return, with the colors of the ten questions, value-trap risk and links to each page.
+  implied return, with the colors of the strategy's questions, danger risk and links to each page.
 """
 import html
 import json
@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src.deep import fmt as F
 from src.deep import report as R
 from src.deep import write as W
-from src.deep.config import load, strategy_config
+from src.deep.config import load, strategy_profile
 from src.screening.config.settings import settings
 
 CSS = """
@@ -182,6 +182,7 @@ def _risk_color(level: str) -> str:
 def svg_scenarios(d: Dict[str, Any]) -> str:
     """Horizontal range bars (low-mid-high) per scenario against the current price."""
     num = d["res"].get("numbers") or {}
+    prof = d.get("profile") or {}
     price = d["a"]["price"]
     if not (price and d["scen"]):
         return ""
@@ -194,10 +195,11 @@ def svg_scenarios(d: Dict[str, Any]) -> str:
     if comp.get("weighted_value"):
         w = comp["weighted_value"]
         rows.append(("Ponderado", w, w, w, "var(--accent)"))
-    ngv = d["sig"].get("no_growth_value_per_share")
-    if ngv and ngv["value"] is not None:
-        v = ngv["value"]
-        rows.append(("Sin crec.", v, v, v, "var(--amber)"))
+    if (prof.get("scenarios") or {}).get("show_no_growth_bar", True):
+        ngv = d["sig"].get("no_growth_value_per_share")
+        if ngv and ngv["value"] is not None:
+            v = ngv["value"]
+            rows.append(("Sin crec.", v, v, v, "var(--amber)"))
     if not rows:
         return ""
     lo = min([price] + [r[1] for r in rows]) * 0.85
@@ -381,50 +383,6 @@ def _lines_to_html(lines: List[str]) -> str:
     return "".join(out)
 
 
-def _detail_lines_for_question(i: int, d: Dict[str, Any], lines: List[str]) -> List[str]:
-    """Full evidence lines for question i (same content as report.detail)."""
-    the, anti, price = d["the"], d["anti"], d["a"]["price"]
-    out = list(lines)
-    if i == 4 and the:
-        out += ["", "**Tesis del analista**", the.get("summary", "")]
-    if i == 4 and d["news"]:
-        n = d["news"]
-        out += ["", f"**Prensa del último año** (contexto; tono {n.get('overall', '?')} en {len(n.get('headlines', {}))} titulares)",
-                n.get("summary", "")]
-        for t in n.get("themes", []):
-            heads = "; ".join(f"{h['date']} {h['headline']}" for h in (n["headlines"].get(x) for x in t.get("headlines", [])) if h)
-            out.append(f"- **{t.get('theme')}** ({t.get('tone')}): {t.get('text', '')} — {heads}")
-    if i == 7 and anti:
-        vt = anti.get("value_trap_case") or {}
-        out += ["", "**Antítesis (pre-mortem)**", anti.get("premortem", ""),
-                f"**El caso de la trampa de valor:** {vt.get('argument', '')}{R._ev(vt.get('evidence', []))}"]
-        for o in anti.get("objections", []):
-            out.append(f"- {'**[material]** ' if o.get('material') else ''}{o.get('objection')} → **{o.get('resolution')}**: "
-                       f"{o.get('response')}{R._ev(o.get('evidence', []))}")
-        adj = anti.get("bear_adjustment") or {}
-        if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin")):
-            g_adj = adj.get("year1_growth") if adj.get("year1_growth") is not None else adj.get("revenue_growth")
-            hl_adj = f", vida media {F.num(adj['half_life_years'], 1)} años" if adj.get("half_life_years") is not None else ""
-            out.append(f"**Ajuste del escenario bajista:** crecimiento "
-                       f"{F.pct(g_adj) if g_adj is not None else '—'}{hl_adj}, "
-                       f"margen {F.pct(adj.get('fcf_margin')) if adj.get('fcf_margin') is not None else '—'}. "
-                       f"{adj.get('why', '')}{R._ev(adj.get('evidence', []))}")
-    if i == 8:
-        for k in ("bear", "base", "bull"):
-            s = (the.get("scenarios") or {}).get(k, {})
-            out.append(f"- **{R.SCEN[k]}:** {s.get('narrative', '')}{R._ev(s.get('evidence', []))}")
-        b, bear = the.get("bear_vs_price") or {}, ((d["res"].get("numbers") or {}).get("scenarios") or {}).get("bear") or {}
-        own = (the.get("scenarios") or {}).get("bear") or {}
-        same = bear and abs(float(own.get("fcf_margin", 1e9)) - bear["fcf_margin"]) < 1e-9
-        if b.get("text") and same and d["scen"]["bear"]["value_mid"] > price:
-            out.append(f"**Por qué el bajista vale más que el precio:** {b['text']}{R._ev(b.get('evidence', []))}")
-        pp = the.get("probabilities_proposed") or {}
-        if pp:
-            out.append(f"Probabilidades que propone el LLM (solo informativas; se usan las fijas): bajista {pp.get('bear')}, "
-                       f"normal {pp.get('base')}, alcista {pp.get('bull')}. {pp.get('basis', '')}")
-    return out
-
-
 def _evidence_items_html(conn: sqlite3.Connection, d: Dict[str, Any]) -> str:
     the, anti = d["the"], d["anti"]
     narr = " ".join(r["template"] or "" for r in d["narrative"].values())
@@ -487,41 +445,42 @@ def _tracking_html(d: Dict[str, Any]) -> str:
 
 
 def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[str, str]) -> str:
-    a, sel = d["a"], d["sel"]
-    qs = load()["questions"]
-    ans = R.answers(d, fast)
+    a, sel, prof = d["a"], d["sel"], d["profile"]
+    qs = prof["questions"]
+    framing = prof.get("framing") or {}
+    ans = R.answers(d, fast, prof)
     num = d["res"].get("numbers") or {}
     w_ret = num.get("weighted_return")
+    pol = num.get("policy") or {}
+    rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
+    w_col = R._return_color(w_ret, rate)
     mos = num.get("margin_of_safety") or {}
-    scfg = strategy_config(fast.strategy_id)
-    n_tests = len(load()["checklist"]["tests"])
+    n_tests = len((prof.get("checklist") or {}).get("tests") or {})
     pos, total = d["rank"]
 
     warns = "".join(f"<div class='warn'>{_esc(w.lstrip('> '))}</div>" for w in R._invalid(d))
     rank_pill = f"<span class='pill pill-none'>Puesto {pos}.º de {total}</span>" if pos else ""
-    w_pill = (f"<span class='pill {_pill_class(ans[9][0])}'>Rent. implícita ponderada: {_esc(F.pct(w_ret))}</span>"
+    w_pill = (f"<span class='pill {_pill_class(w_col)}'>Rent. implícita ponderada: {_esc(F.pct(w_ret))}</span>"
               if w_ret is not None else "")
     mos_pill = ""
-    if "margin_of_safety" in (scfg.get("primary_metrics") or []) and mos.get("weighted") is not None:
+    if "margin_of_safety" in (prof.get("primary_metrics") or []) and mos.get("weighted") is not None:
         ngv_m = f" · vs sin crec.: {_esc(F.pct(mos['no_growth'], 0, True))}" if mos.get("no_growth") is not None else ""
-        mos_pill = f"<span class='pill {_pill_class(ans[9][0])}'>Margen de seguridad: {_esc(F.pct(mos['weighted'], 0, True))}{ngv_m}</span>"
-    risk_pill = f"<span class='pill pill-{_risk_color(d['risk_level'])}'>Riesgo de trampa: {_esc(d['risk_level'])} ({d['reds']} rojas de {n_tests})</span>"
+        mos_pill = f"<span class='pill {_pill_class(w_col)}'>Margen de seguridad: {_esc(F.pct(mos['weighted'], 0, True))}{ngv_m}</span>"
+    risk_lbl = framing.get("danger_short_label", "Riesgo principal")
+    risk_pill = f"<span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(risk_lbl)}: {_esc(d['risk_level'])} ({d['reds']} rojas de {n_tests})</span>"
 
-    intro_txt = R._intro_of(d, text) or ans[0][1]
-    q_cards = [
-        f"<div class='q-item'><div class='q-head'>"
-        f"<span class='q-num pill-none'>1</span>"
-        f"<span>{_esc(qs['1'])}</span></div>"
-        f"<div>{_inline(intro_txt)}</div></div>"
-    ]
-    for i in range(2, 11):
-        color, short, _ = ans[i - 1]
-        c_cls = f"c-{color}" if color in ("green", "amber", "red") else ""
+    intro_txt = R._intro_of(d, text) or (ans[0][1] if ans else "")
+    q_cards = []
+    for i, (q, (color, short, _)) in enumerate(zip(qs, ans), start=1):
+        colored = q.get("colored", True)
+        c_cls = f"c-{color}" if (colored and color in ("green", "amber", "red")) else ""
+        pill_col = color if colored else None
+        q_body = intro_txt if i == 1 else text.get(f"q{i}", short)
         q_cards.append(
             f"<div class='q-item {c_cls}'><div class='q-head'>"
-            f"<span class='q-num {_pill_class(color)}'>{i}</span>"
-            f"<span>{_esc(qs[str(i)])}</span></div>"
-            f"<div>{_inline(text.get(f'q{i}', short))}</div></div>"
+            f"<span class='q-num {_pill_class(pill_col)}'>{i}</span>"
+            f"<span>{_esc(q['title'])}</span></div>"
+            f"<div>{_inline(q_body)}</div></div>"
         )
 
     charts_parts = []
@@ -536,14 +495,14 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     charts_html = f"<div class='charts'>{''.join(charts_parts)}</div>" if charts_parts else ""
 
     details = []
-    for i, (color, short, lines) in enumerate(ans, start=1):
-        full_lines = _detail_lines_for_question(i, d, lines)
-        pill = f"<span class='q-num {_pill_class(None if i in load()['question_colors']['uncolored'] else color)}'>{i}</span>"
+    for i, (q, (color, short, lines)) in enumerate(zip(qs, ans), start=1):
+        full_lines = list(lines) + R.extra_detail_lines(q, d, include_scenario_table=False)
+        pill = f"<span class='q-num {_pill_class(color if q.get('colored', True) else None)}'>{i}</span>"
         q_txt = (f"<p>{_inline(intro_txt)}</p>" if i == 1 and intro_txt
                  else f"<p>{_inline(text[f'q{i}'])}</p>" if i >= 2 and text.get(f"q{i}") else "")
         body_q = (f"{q_txt}<p><strong>Datos (Python):</strong> {_inline(short)}</p>"
                   + _lines_to_html(full_lines))
-        details.append(f"<details class='q-detail'><summary>{pill}<span>{_esc(qs[str(i)])}</span></summary>"
+        details.append(f"<details class='q-detail'><summary>{pill}<span>{_esc(q['title'])}</span></summary>"
                        f"<div class='detail-body'>{body_q}</div></details>")
 
     offs = d["res"].get("one_offs") or {}
@@ -580,7 +539,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     return _page(f"{a['ticker']} — DEEP ({a['cutoff']})", body, nav_left=nav)
 
 
-def index_html(conn: sqlite3.Connection, fast) -> str:
+def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]] = None) -> str:
     """Cutoff index page with all latest finished analyses of the FAST run, ordered by weighted return."""
     run_row = conn.execute("SELECT id FROM fast_run WHERE run_dir=?", (str(fast.run_dir.resolve()),)).fetchone()
     if not run_row:
@@ -590,12 +549,14 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
     latest: Dict[str, int] = {}
     for r in rows:
         latest[r["cik"]] = r["id"]
-    qs = load()["questions"]
-    uncolored = set(load()["question_colors"]["uncolored"])
+    prof = profile or strategy_profile(fast.strategy_id)
+    qs = prof["questions"]
+    framing = prof.get("framing") or {}
+    rate_default = float((prof.get("scenarios") or {}).get("discount_rate", 0.09))
     entries = []
     for aid in latest.values():
-        d = R._load(conn, aid)
-        ans = R.answers(d, fast)
+        d = R._load(conn, aid, profile=prof)
+        ans = R.answers(d, fast, prof)
         text = {k: (r["text"] or "") for k, r in d["narrative"].items()}
         num = d["res"].get("numbers") or {}
         w_ret = num.get("weighted_return")
@@ -603,7 +564,7 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
         entries.append((w_ret if w_ret is not None else -999.0, d, ans, text, w_ret, comp))
     entries.sort(key=lambda e: -e[0])
 
-    show_mos = "margin_of_safety" in (strategy_config(fast.strategy_id).get("primary_metrics") or [])
+    show_mos = "margin_of_safety" in (prof.get("primary_metrics") or [])
     folder = settings.DATA_DIR / "deep" / fast.run_dir.name
     trs = []
     pos = 0
@@ -615,13 +576,16 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
         else:
             rank_txt = "—"
         dots = []
-        for i in range(1, 11):
-            col = None if i in uncolored else ans[i - 1][0]
-            dots.append(f"<span class='dot {_pill_class(col)}' title='{i}. {_esc(qs[str(i)])}'>{i}</span>")
+        for i, (q, (col, _, _)) in enumerate(zip(qs, ans), start=1):
+            c = col if q.get("colored", True) else None
+            dots.append(f"<span class='dot {_pill_class(c)}' title='{i}. {_esc(q['title'])}'>{i}</span>")
         headline = R._headline_of(d, text)
         w_val = F.price(comp.get("weighted_value"), 0) if comp.get("weighted_value") else "—"
         w_chg = F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else ""
-        mos = (d["res"].get("numbers") or {}).get("margin_of_safety") or {}
+        num = d["res"].get("numbers") or {}
+        rate = float((num.get("policy") or {}).get("discount_rate", rate_default))
+        w_col = R._return_color(w_ret, rate)
+        mos = num.get("margin_of_safety") or {}
         mos_td = (f"<td class='num'>{_esc(F.pct(mos.get('weighted'), 0, True) or '—')} "
                   f"<span style='color:var(--muted)'>({_esc(F.pct(mos.get('no_growth'), 0, True) or '—')})</span></td>"
                   if show_mos else "")
@@ -638,7 +602,7 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
             f"<span class='muted' style='color:var(--muted)'>{_esc(a['name'])}</span>"
             f"<div style='font-size:12.5px;color:var(--muted);margin-top:2px'>{_inline(headline)}</div></td>"
             f"<td class='num'>{_esc(F.price(a['price']))}</td>"
-            f"<td class='num'><span class='pill {_pill_class(ans[9][0])}'>{_esc(F.pct(w_ret)) if w_ret is not None else '—'}</span></td>"
+            f"<td class='num'><span class='pill {_pill_class(w_col)}'>{_esc(F.pct(w_ret)) if w_ret is not None else '—'}</span></td>"
             f"{mos_td}"
             f"<td class='num'>{_esc(w_val)} <span style='color:var(--muted)'>{_esc(w_chg)}</span></td>"
             f"<td><span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(d['risk_level'])} ({d['reds']})</span></td>"
@@ -648,10 +612,11 @@ def index_html(conn: sqlite3.Connection, fast) -> str:
             f"</tr>"
         )
     mos_th = "<th class='num'>Margen seg. (sin crec.)</th>" if show_mos else ""
+    risk_th = _esc(framing.get("danger_short_label", "Riesgo"))
     table = ("<div class='table-wrap'><table><thead><tr>"
              "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio</th>"
              f"<th class='num'>Rent. ponderada</th>{mos_th}<th class='num'>Valor ponderado</th>"
-             "<th>Riesgo trampa</th><th>Estado</th><th>Alerta salida</th><th>Preguntas 1–10</th>"
+             f"<th>{risk_th}</th><th>Estado</th><th>Alerta salida</th><th>Preguntas 1–{len(qs)}</th>"
              "</tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>") if trs else "<p>Todavía no hay análisis terminados en este corte.</p>"
 
     body = (

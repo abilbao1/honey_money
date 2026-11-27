@@ -1,6 +1,6 @@
 TAREA: tesis sobre {company} ({ticker}) con fecha de corte {cutoff}.
 
-FAST la ha seleccionado porque combina buena calidad y buen precio (puede deberse a un frenazo, a llevar tiempo infravalorada o a cotizar a un precio razonable con crecimiento esperado). La pregunta es si el negocio seguirá siendo bueno y si el mercado se equivoca o si es una trampa de valor (barata con buena historia, pero perdiendo fuerza sin capacidad de revertirlo).
+{framing_intro}
 
 {slowdown_note}
 
@@ -12,7 +12,7 @@ DCF INVERSO (Python): {reverse}
 REFERENCIAS DE COHERENCIA (Python):
 {coherence_context}
 
-SEÑALES (Python; color de la lista de comprobación de la trampa de valor):
+SEÑALES (Python; color de la lista de {danger_name}):
 {signals}
 
 TASAS BASE (Python, sobre todas las empresas de la SEC desde {first_year}, estratificadas por tamaño y crecimiento, también las que dejaron de presentar informes):
@@ -33,15 +33,13 @@ Responde con este JSON:
  "market_view": {{"belief": "qué cree el mercado, a partir del DCF inverso, los titulares y lo leído", "evidence": ["S:reverse_dcf_growth", "N...", "F..."]}},
  "market_test": [{{"claim": "una idea concreta de lo que cree el mercado", "verdict": "contradice|confirma", "text": "qué evidencia concreta la contradice o la confirma", "evidence": ["F...", "S:..."]}}],
  "moat": {{"type": "<uno de: {moat_types}>", "strength": "<{moat_strengths}>", "why": "en qué se ve y si se está erosionando", "evidence": ["F..."]}},
-{pricing_power_json} "disruption": [{{"vector": "qué podría desplazar a la empresa (tecnología, competidor, regulación, cliente)", "text": "cómo y con qué indicios", "evidence": ["F..."]}}],
+{extra_fields_json} "disruption": [{{"vector": "qué podría desplazar a la empresa (tecnología, competidor, regulación, cliente)", "text": "cómo y con qué indicios", "evidence": ["F..."]}}],
  "signal_explanations": [{{"signal": "<nombre de una señal roja o ámbar>", "explanation": "por qué ocurre", "nature": "{verdicts}", "evidence": ["S:...", "F..."]}}],
  "reversal_plans": [{{"plan": "qué hace la empresa para revertirlo", "credible": "si|parcial|no", "why": "...", "evidence": ["F..."]}}],
- "reverse_dcf_reading": {{"text": "qué descuenta el precio (ritmo actual y vida media de la frenada) frente a lo que muestran las señales", "evidence": ["S:reverse_dcf_growth", "..."]}},
+ "reverse_dcf_reading": {{"text": "qué descuenta el precio frente a lo que muestran las señales", "evidence": ["S:reverse_dcf_growth", "..."]}},
  "verdict": {{"answer": "{verdicts}|null", "headline": "la tesis en una frase de 30 palabras como máximo: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar", "why": "razonamiento principal (si hay frenazo, por qué es temporal, incierto o estructural)", "evidence": ["..."]}},
  "scenarios": {{
-   "bear": {{"year1_growth": 0.0, "half_life_years": 3.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}},
-   "base": {{"year1_growth": 0.0, "half_life_years": 4.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}},
-   "bull": {{"year1_growth": 0.0, "half_life_years": 5.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}}
+{scenarios_schema}
  }},
  "base_rate_justification": {{"<bear|base|bull>": {{"text": "solo para los supuestos cuyos años 2-5 o cambio de margen superan el percentil {justify_pct} de las tasas base: por qué esta empresa sí", "evidence": ["F..."]}}}},
  "coherence_justification": {{
@@ -62,9 +60,9 @@ Responde con este JSON:
 
 Condiciones:
 - Una explicación por cada señal roja o ámbar. Si no hay frenazo, no presupongas uno.
-{pricing_power_cond}- **Forma de los escenarios (Ronda 7):** cada escenario propone `year1_growth` (crecimiento de ingresos del año 1 sobre los últimos 12 meses, como fracción: 0.05 = 5 %), `half_life_years` (entre {hl_min} y {hl_max} años: años que tarda en reducirse a la mitad el exceso de crecimiento sobre el terminal del 2,5 %) y `fcf_margin` (margen FCF − remuneración en acciones del año 5, como fracción). El año 1 se estima a partir del ritmo actual, la guía en vigor y la cartera; Python proyectará los años 1–5 con esa frenada.
+{extra_fields_rules}- {scenarios_rule}
 - **El escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas el bajista para que su valor coincida con lo que descuenta el precio.
-- Orden estricto: bajista < normal < alcista en crecimiento compuesto de 5 años y en margen del año 5; además, `year1_growth` debe ser no decreciente (`bear <= base <= bull`).
+- Orden estricto: bajista < normal < alcista en crecimiento compuesto de 5 años y en margen del año 5{year1_order_note}.
 - Las tasas base son una comprobación (se comprueban los años 2–5 resultantes y el cambio de margen). Por encima del percentil {justify_pct} requiere justificación con evidencia en "base_rate_justification". El crecimiento ya no se rechaza automáticamente por encima del {reject_pct} (el cambio de margen sí).
 - Coherencia del año 1 normal: si los ingresos del año 1 normal quedan por debajo del ritmo actual, si se apartan más de un {guidance_dev_pct} de la guía en vigor, o si el CAGR de 5 años normal supera el doble de la historia de 3 años (o cambia de crecer a decrecer), justifícalo con cita en "coherence_justification" (si no aplica, deja `{{}}`).
 - "milestones": de {milestones_min} a {milestones_max} hitos del motor de la tesis (Python ya fija los hitos de ingresos, margen y guía del escenario normal). Cada uno usa una métrica de {milestone_metrics}, un `deadline` posterior al corte y como mucho a {milestones_max_months} meses (hasta {max_deadline}), `connection` y `evidence`. Si la métrica es de escenario ({scenario_metrics}), el umbral DEBE estar entre el escenario bajista y el normal. No repitas un criterio de invalidación con el signo cambiado.

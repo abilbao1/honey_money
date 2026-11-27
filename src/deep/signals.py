@@ -468,9 +468,12 @@ def color(sig: Signal, test: Dict[str, Any], periods: Optional[float] = None) ->
     return c
 
 
-def checklist(signals: List[Signal]) -> Tuple[List[Tuple[str, Optional[Signal]]], int]:
-    """Colors the checklist signals in place; returns [(test, signal or None)] and the number of reds."""
-    tests = load()["checklist"]["tests"]
+def checklist(signals: List[Signal], profile: Optional[Dict[str, Any]] = None) -> Tuple[List[Tuple[str, Optional[Signal]]], int]:
+    """Colors the strategy's danger checklist signals in place; returns [(test, signal or None)] and the number of reds."""
+    from src.deep.config import default_profile
+
+    prof = profile or default_profile()
+    tests = (prof.get("checklist") or {}).get("tests") or {}
     by = {s.name: s for s in signals}
     rows, reds = [], 0
     for test, spec in tests.items():
@@ -483,6 +486,10 @@ def checklist(signals: List[Signal]) -> Tuple[List[Tuple[str, Optional[Signal]]]
     return rows, reds
 
 
-def risk_level(reds: int) -> str:
-    """Value-trap risk from the number of red tests (config checklist.risk_levels)."""
-    return next(lv["label"] for lv in load()["checklist"]["risk_levels"] if lv["max_reds"] is None or reds <= lv["max_reds"])
+def risk_level(reds: int, profile: Optional[Dict[str, Any]] = None) -> str:
+    """Danger risk level from the number of red tests (profile checklist.risk_levels)."""
+    from src.deep.config import default_profile
+
+    prof = profile or default_profile()
+    levels = (prof.get("checklist") or {}).get("risk_levels") or [{"label": "bajo", "max_reds": None}]
+    return next(lv["label"] for lv in levels if lv["max_reds"] is None or reds <= lv["max_reds"])

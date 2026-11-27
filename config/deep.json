@@ -1,6 +1,6 @@
 {
-  "version": "2.4.0",
-  "description": "DEEP: the ten questions, the catalog of variables (each one serves at least one question), documents to read, signals and their thresholds, the value-trap checklist, the LLM questionnaires, the valuation policy, base rates and the catalog of measurable rules. Every economic parameter of DEEP lives here (docs/deep/diseno.md).",
+  "version": "3.0.0",
+  "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
       "sections": [
@@ -132,77 +132,6 @@
       "ff12"
     ]
   },
-  "checklist": {
-    "tests": {
-      "revenue_deceleration": {
-        "signal": "revenue_yoy_acceleration",
-        "red_below": -0.03,
-        "amber_below": 0.0
-      },
-      "forward_book_below_sales": {
-        "signal": "forward_book_vs_revenue",
-        "red_below": -0.03,
-        "amber_below": 0.0
-      },
-      "gross_margin_falling": {
-        "signal": "gross_margin_vs_3y",
-        "red_below": -0.01,
-        "amber_below": 0.0
-      },
-      "growth_below_industry": {
-        "signal": "revenue_growth_vs_industry",
-        "red_below": -0.05,
-        "amber_below": 0.0
-      },
-      "working_capital_bloat": {
-        "signal": "working_capital_vs_sales",
-        "red_above": 0.1,
-        "amber_above": 0.05
-      },
-      "underinvestment": {
-        "signal": "underinvestment_count",
-        "red_above": 1.5,
-        "amber_above": 0.5
-      },
-      "risk_text_changed": {
-        "signal": "risk_factors_change_percentile",
-        "red_above": 0.9,
-        "amber_above": 0.75,
-        "max_color": "amber"
-      },
-      "leadership_or_auditor_change": {
-        "signal": "leadership_auditor_events",
-        "red_above": 2.5,
-        "amber_above": 0.5
-      },
-      "guidance_missed": {
-        "signal": "guidance_miss_share",
-        "red_from": 0.5,
-        "amber_from": 0.25,
-        "amber_only_below_periods": 4,
-        "periods_signal": "guidance_checked"
-      },
-      "capital_misallocation": {
-        "signal": "capital_allocation_flags",
-        "red_above": 1.5,
-        "amber_above": 0.5
-      }
-    },
-    "risk_levels": [
-      {
-        "label": "bajo",
-        "max_reds": 1
-      },
-      {
-        "label": "moderado",
-        "max_reds": 3
-      },
-      {
-        "label": "alto",
-        "max_reds": null
-      }
-    ]
-  },
   "news": {
     "key_env": "FINNHUB_API_KEY",
     "lookback_days": 365,
@@ -210,11 +139,6 @@
     "summary_chars": 200
   },
   "valuation": {
-    "discount_rate": {
-      "MID_LARGE_COMPOUNDER": 0.09,
-      "VALUE_INVESTING": 0.09,
-      "SMALL_CAP_ASYMMETRY": 0.11
-    },
     "terminal_growth": 0.025,
     "explicit_years": 5,
     "fade_years": 5,
@@ -309,493 +233,252 @@
       }
     }
   },
-  "questions": {
-    "1": "¿Qué negocio es y qué lo mueve?",
-    "2": "¿Es buena?",
-    "3": "¿Está barata?",
-    "4": "¿Por qué está barata y por qué se equivocaría el mercado?",
-    "5": "¿Seguirá siendo buena?",
-    "6": "¿Quién decide y con qué incentivos?",
-    "7": "¿Cuánto puedo perder y qué puede hundirla?",
-    "8": "¿Cuánto puedo ganar, en cuánto tiempo y de qué depende?",
-    "9": "¿Cómo sabré que me equivoco?",
-    "10": "¿Es mejor que las alternativas?"
-  },
   "variables": {
     "revenue_ttm": {
-      "questions": [
-        1
-      ],
-      "role": "contexto, evidencia de la tesis",
+      "role": "ingresos de los últimos 12 meses",
       "unit": "usd"
     },
     "segment:*": {
-      "questions": [
-        1
-      ],
-      "role": "contexto: crecimiento por segmento, producto, canal y geografía",
+      "role": "crecimiento por segmento, producto, canal y geografía",
       "unit": "pct"
     },
     "organic_revenue_growth": {
-      "questions": [
-        1,
-        5
-      ],
       "role": "crecimiento propio: el total menos lo que aportan las compradas según la lectura",
       "unit": "pct"
     },
     "acquisitions_to_fcf": {
-      "questions": [
-        1,
-        6
-      ],
       "role": "crecimiento comprado y asignación de capital",
       "unit": "ratio"
     },
     "customer_max_revenue_share": {
-      "questions": [
-        7
-      ],
       "role": "concentración de clientes (XBRL)",
       "unit": "pct"
     },
     "customer_max_receivables_share": {
-      "questions": [
-        7
-      ],
       "role": "concentración de cobros (XBRL)",
       "unit": "pct"
     },
     "revenue_yoy": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "invalidación",
+      "role": "crecimiento interanual de ingresos (trimestral)",
       "unit": "pct"
     },
     "revenue_ttm_yoy": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "tendencia, invalidación",
+      "role": "crecimiento interanual de ingresos (12 meses)",
       "unit": "pct"
     },
     "revenue_yoy_acceleration": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "lista de la trampa",
+      "role": "aceleración o frenazo del crecimiento de ingresos",
       "unit": "pts"
     },
     "gross_profit_yoy": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "tendencia, invalidación",
+      "role": "crecimiento interanual del beneficio bruto",
       "unit": "pct"
     },
     "gross_margin_vs_3y": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "lista de la trampa (márgenes)",
+      "role": "margen bruto actual frente a su media de 3 años",
       "unit": "pts"
     },
     "operating_margin_vs_3y": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "tendencia (márgenes)",
+      "role": "margen operativo actual frente a su media de 3 años",
       "unit": "pts"
     },
     "forward_book_yoy": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "cartera contratada, invalidación",
+      "role": "crecimiento interanual de la cartera (RPO o ingresos diferidos)",
       "unit": "pct"
     },
     "forward_book_vs_revenue": {
-      "questions": [
-        5,
-        9
-      ],
-      "role": "lista de la trampa",
+      "role": "crecimiento de la cartera frente al de las ventas",
       "unit": "pts"
     },
     "revenue_growth_vs_industry": {
-      "questions": [
-        5
-      ],
-      "role": "lista de la trampa, con la industria más fina",
+      "role": "crecimiento de ingresos frente a la mediana de su industria",
       "unit": "pts"
     },
     "dso_days": {
-      "questions": [
-        5,
-        7,
-        9
-      ],
-      "role": "calidad del crecimiento, invalidación",
+      "role": "días de cobro",
       "unit": "days"
     },
     "dio_days": {
-      "questions": [
-        5,
-        7,
-        9
-      ],
-      "role": "calidad del crecimiento, invalidación",
+      "role": "días de inventario",
       "unit": "days"
     },
     "working_capital_vs_sales": {
-      "questions": [
-        5,
-        7,
-        9
-      ],
-      "role": "lista de la trampa",
+      "role": "crecimiento de cobros o inventario frente a las ventas",
       "unit": "pts"
     },
     "capex_to_da": {
-      "questions": [
-        5,
-        8
-      ],
-      "role": "inversión, coherencia del DCF",
+      "role": "capex sobre amortización",
       "unit": "ratio"
     },
     "rnd_to_sales_change": {
-      "questions": [
-        5,
-        8
-      ],
-      "role": "inversión, coherencia del DCF",
+      "role": "cambio de I+D sobre ventas",
       "unit": "pts"
     },
     "underinvestment_count": {
-      "questions": [
-        5,
-        8
-      ],
-      "role": "lista de la trampa",
+      "role": "indicios de infrainversión en capex o I+D",
       "unit": "count"
     },
     "risk_factors_changed_share": {
-      "questions": [
-        4,
-        5
-      ],
-      "role": "qué teme la empresa",
+      "role": "parte reescrita del apartado 1A del 10-K",
       "unit": "pct"
     },
     "risk_factors_change_percentile": {
-      "questions": [
-        4,
-        5
-      ],
-      "role": "lista de la trampa (por percentil)",
+      "role": "percentil de reescritura del apartado 1A frente al universo",
       "unit": "percentile"
     },
     "mdna_changed_share": {
-      "questions": [
-        5
-      ],
-      "role": "solo informativa; se borra si nadie la usa",
+      "role": "parte reescrita del apartado 7 del 10-K",
       "unit": "pct"
     },
     "industry_book_to_revenue_change": {
-      "questions": [
-        5
-      ],
-      "role": "en duda: se queda si aporta con la industria más fina",
+      "role": "cambio de cartera / ingresos de la industria",
       "unit": "ratio"
     },
     "industry_inventory_to_revenue_change": {
-      "questions": [
-        5
-      ],
-      "role": "en duda: se queda si aporta con la industria más fina",
+      "role": "cambio de inventario / ingresos de la industria",
       "unit": "ratio"
     },
     "leadership_auditor_events": {
-      "questions": [
-        6
-      ],
-      "role": "lista de la trampa (por puntos)",
+      "role": "puntos por relevos de CEO/CFO o cambio de auditor",
       "unit": "count"
     },
     "insider_net_open_market": {
-      "questions": [
-        6
-      ],
-      "role": "contexto, evidencia de la tesis",
+      "role": "compras o ventas netas de directivos en mercado abierto",
       "unit": "usd"
     },
     "activist_13d": {
-      "questions": [
-        6
-      ],
-      "role": "contexto, evidencia de la tesis",
+      "role": "presentaciones 13D recientes",
       "unit": "count"
     },
     "goodwill_impairment_share": {
-      "questions": [
-        6
-      ],
-      "role": "asignación de capital",
+      "role": "deterioro del fondo de comercio sobre el total",
       "unit": "pct"
     },
     "share_count_change": {
-      "questions": [
-        6,
-        8
-      ],
-      "role": "asignación de capital; ritmo de las acciones del BPA",
+      "role": "ritmo anual de cambio en el número de acciones",
       "unit": "pct"
     },
     "buyback_net_reduction": {
-      "questions": [
-        6
-      ],
-      "role": "recompras brutas frente a la reducción real (el resto compensa la remuneración en acciones)",
+      "role": "reducción neta de acciones frente a recompras brutas",
       "unit": "pct"
     },
     "buyback_price_to_price": {
-      "questions": [
-        6
-      ],
-      "role": "precio medio de recompra frente al de hoy (informativa)",
+      "role": "precio medio de recompra frente al precio actual",
       "unit": "ratio"
     },
     "capital_allocation_flags": {
-      "questions": [
-        5,
-        6
-      ],
-      "role": "lista de la trampa",
+      "role": "indicios de mala asignación de capital",
       "unit": "count"
     },
     "guidance_checked": {
-      "questions": [
-        6
-      ],
-      "role": "cuántos periodos con guía se han podido comparar",
+      "role": "periodos con guía comprobados",
       "unit": "count"
     },
     "adjusted_to_gaap_eps": {
-      "questions": [
-        7
-      ],
-      "role": "beneficio ajustado frente al oficial",
+      "role": "beneficio ajustado frente al oficial (GAAP)",
       "unit": "ratio"
     },
     "net_debt": {
-      "questions": [
-        3,
-        7
-      ],
-      "role": "valoración, balance en el bajista",
+      "role": "deuda neta (con arrendamientos financieros)",
       "unit": "usd"
     },
     "price": {
-      "questions": [
-        3,
-        4,
-        8
-      ],
-      "role": "valoración",
+      "role": "precio en la fecha de corte",
       "unit": "price"
     },
     "market_cap": {
-      "questions": [
-        3,
-        4,
-        8
-      ],
-      "role": "valoración",
+      "role": "capitalización",
       "unit": "usd"
     },
     "enterprise_value": {
-      "questions": [
-        3,
-        4,
-        8
-      ],
-      "role": "valoración",
+      "role": "valor de empresa",
       "unit": "usd"
     },
     "reverse_dcf_growth": {
-      "questions": [
-        3,
-        4,
-        8
-      ],
-      "role": "lo que descuenta el precio",
+      "role": "crecimiento anual compuesto de 5 años que descuenta el precio",
       "unit": "pct"
     },
     "fcf_after_sbc_margin_ttm": {
-      "questions": [
-        8,
-        9
-      ],
-      "role": "base de la valoración, invalidación",
+      "role": "margen FCF − remuneración en acciones (12 meses)",
       "unit": "pct"
     },
     "fcf_after_sbc_margin_adjusted": {
-      "questions": [
-        8
-      ],
       "role": "margen de partida sin extraordinarios citados",
       "unit": "pct"
     },
     "guidance_miss_share": {
-      "questions": [
-        5,
-        6
-      ],
-      "role": "lista de la trampa: proporción de periodos por debajo de la guía",
+      "role": "proporción de periodos por debajo de la guía",
       "unit": "pct"
     },
     "buyback_price_to_value": {
-      "questions": [
-        6
-      ],
-      "role": "precio medio de recompra frente al valor del escenario normal (lista de la trampa, como mucho ámbar)",
+      "role": "precio medio de recompra frente al valor de referencia de la estrategia",
       "unit": "ratio"
     },
     "gross_margin_vs_industry": {
-      "questions": [
-        2,
-        5
-      ],
-      "role": "referencia: margen bruto de 12 meses menos la mediana de su industria",
+      "role": "margen bruto de 12 meses menos la mediana de su industria",
       "unit": "pts"
     },
     "operating_margin_vs_industry": {
-      "questions": [
-        2,
-        5
-      ],
-      "role": "referencia: margen operativo de 12 meses menos la mediana de su industria",
+      "role": "margen operativo de 12 meses menos la mediana de su industria",
       "unit": "pts"
     },
     "fcf_margin_vs_industry": {
-      "questions": [
-        2,
-        5
-      ],
-      "role": "referencia: margen FCF − remuneración en acciones de 12 meses menos la mediana de su industria",
+      "role": "margen FCF − remuneración en acciones menos la mediana de su industria",
       "unit": "pts"
     },
     "gross_margin_ttm": {
-      "questions": [
-        2
-      ],
-      "role": "nivel actual del margen bruto (poder de fijación de precios)",
+      "role": "nivel actual del margen bruto",
       "unit": "pct"
     },
     "gross_margin_stability_5y": {
-      "questions": [
-        2
-      ],
       "role": "estabilidad del margen bruto en 5 años (desviación típica anual)",
       "unit": "pts"
     },
     "no_growth_value_per_share": {
-      "questions": [
-        3,
-        7
-      ],
       "role": "valor por acción sin crecimiento (caja normal de mantenimiento / tasa exigida − deuda neta)",
       "unit": "price"
     },
     "no_growth_value_to_price": {
-      "questions": [
-        3
-      ],
       "role": "valor sin crecimiento frente al precio actual",
       "unit": "ratio"
     },
     "margin_of_safety_no_growth": {
-      "questions": [
-        3,
-        7
-      ],
       "role": "margen de seguridad frente al valor sin crecimiento",
       "unit": "pct"
     },
     "dividend_yield_ttm": {
-      "questions": [
-        6
-      ],
       "role": "rentabilidad por dividendo (12 meses)",
       "unit": "pct"
     },
     "dividend_coverage_ttm": {
-      "questions": [
-        6
-      ],
       "role": "cobertura del dividendo por la caja de mantenimiento",
       "unit": "ratio"
     },
     "dividend_cuts_5y": {
-      "questions": [
-        6
-      ],
       "role": "recortes anuales del dividendo (>10 %) en los últimos 5 años",
       "unit": "count"
     },
     "shareholder_yield_ttm": {
-      "questions": [
-        6
-      ],
       "role": "rentabilidad total para el accionista (dividendos + recompras netas / capitalización)",
       "unit": "pct"
     },
     "insider_ownership_share": {
-      "questions": [
-        6
-      ],
       "role": "participación declarada de directivos y consejeros en Form 4 del último año",
       "unit": "pct"
     },
     "maintenance_fcf_margin_ttm": {
-      "questions": [
-        8
-      ],
       "role": "margen de caja con solo capex de mantenimiento (capex limitado a la amortización, informativo)",
       "unit": "pct"
     },
     "reverse_dcf_half_life": {
-      "questions": [
-        3,
-        4,
-        8
-      ],
       "role": "vida media de la frenada (años) que descuenta el precio desde el ritmo actual",
       "unit": "count"
     },
     "revenue_run_rate": {
-      "questions": [
-        1,
-        8
-      ],
       "role": "ritmo anualizado actual de ingresos (ajustado por estacionalidad)",
       "unit": "usd"
     },
     "revenue_run_rate_growth": {
-      "questions": [
-        4,
-        8
-      ],
       "role": "crecimiento que implica el ritmo actual frente a los ingresos de los últimos 12 meses",
       "unit": "pct"
     }
@@ -872,10 +555,7 @@
   },
   "question_colors": {
     "implied_return_green_above_rate_plus": 0.02,
-    "implied_return_amber_above_rate_plus": 0.0,
-    "uncolored": [
-      1
-    ]
+    "implied_return_amber_above_rate_plus": 0.0
   },
   "writing": {
     "sentences": {
@@ -940,42 +620,6 @@
     "run_rate_max_below": 0.0,
     "history_growth_years": 3,
     "history_max_growth_ratio": 2.0
-  },
-  "strategies": {
-    "MID_LARGE_COMPOUNDER": {
-      "buyback_benchmark": "base",
-      "primary_metrics": [
-        "weighted_return"
-      ],
-      "show_no_growth_value": false,
-      "show_pricing_power": false,
-      "show_dividends": false,
-      "show_insider_ownership": false,
-      "smell_test": false
-    },
-    "VALUE_INVESTING": {
-      "buyback_benchmark": "prudent",
-      "primary_metrics": [
-        "margin_of_safety",
-        "weighted_return"
-      ],
-      "show_no_growth_value": true,
-      "show_pricing_power": true,
-      "show_dividends": true,
-      "show_insider_ownership": true,
-      "smell_test": true
-    },
-    "SMALL_CAP_ASYMMETRY": {
-      "buyback_benchmark": "base",
-      "primary_metrics": [
-        "weighted_return"
-      ],
-      "show_no_growth_value": false,
-      "show_pricing_power": false,
-      "show_dividends": false,
-      "show_insider_ownership": false,
-      "smell_test": false
-    }
   },
   "milestones": {
     "horizons_months": [

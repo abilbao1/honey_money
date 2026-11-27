@@ -299,7 +299,7 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
                  margins_now: Optional[Dict[str, float]] = None,
                  coherence_checks: Optional[Callable] = None,
                  pol: Optional[V.Policy] = None,
-                 require_pricing_power: bool = False) -> List[str]:
+                 required_fields: Optional[List[Dict[str, Any]]] = None) -> List[str]:
     cfg = load()
     p = pol or _default_policy()
     errors = check_claims(t, pack)
@@ -322,14 +322,20 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
         errors.append(f"moat.type: debe ser uno de {th['moat_types']}")
     if moat.get("strength") not in th["moat_strengths"]:
         errors.append(f"moat.strength: debe ser uno de {th['moat_strengths']}")
-    if require_pricing_power:
-        pp = t.get("pricing_power") or {}
-        if pp.get("strength") not in ("alto", "medio", "bajo"):
-            errors.append("pricing_power.strength: debe ser uno de ['alto', 'medio', 'bajo']")
-        if not str(pp.get("evidence_of_hikes") or "").strip():
-            errors.append("pricing_power.evidence_of_hikes: falta explicar el poder de fijación de precios")
-        if not (pp.get("evidence") or []):
-            errors.append("pricing_power: falta evidencia citada")
+    for spec in required_fields or []:
+        key = spec["key"]
+        obj = t.get(key) or {}
+        if not isinstance(obj, dict):
+            errors.append(f"{key}: falta el bloque obligatorio en esta estrategia")
+            continue
+        ef = spec.get("enum_field")
+        if ef and obj.get(ef) not in (spec.get("enum_values") or []):
+            errors.append(f"{key}.{ef}: debe ser uno de {spec.get('enum_values')}")
+        tf = spec.get("text_field")
+        if tf and not str(obj.get(tf) or "").strip():
+            errors.append(f"{key}.{tf}: falta explicar {spec.get('label', key)}")
+        if spec.get("require_evidence") and not (obj.get("evidence") or []):
+            errors.append(f"{key}: falta evidencia citada")
     if not (t.get("market_view") or {}).get("belief"):
         errors.append("market_view: falta qué cree el mercado")
     if not t.get("market_test"):

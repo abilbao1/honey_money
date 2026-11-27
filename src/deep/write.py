@@ -1,22 +1,7 @@
 """The text of the page: the model writes it, Python puts the numbers.
 
-At the end of an analysis, one request per company gives the model, question by question, every datum
-with its marker ({S:<signal>}, {R:<result>}, {D<n>.<field>}), its value already formatted in Spanish
-by Python, its reference (industry median, its own history, percentile in the universe, the rule and
-the color Python gave it) and the citations it may use ({F<n>}, {D<n>}). The model returns:
-- `headline`: the thesis in one sentence (from question 4);
-- `intro`: one opening paragraph joining question 1 (what the business is) and the summary;
-- `questions` 2 to 10 (2-4 sentences each; question 5 includes the slowdown diagnosis only when the
-  slowdown signal is amber or red).
-
-Python then rejects (and asks again once):
-- a marker that does not exist or a fact that is not in the evidence;
-- any number written by hand outside a marker (years, dates and document names excepted);
-- a tone that contradicts the color of the question (a red question cannot conclude that all is well);
-- texts too short or too long, slowdown diagnosis in the header or when there is no slowdown, and
-  the words the tool never uses («comprar», «vender»).
-
-The text with markers and the filled text are stored in `narrative`, apart from the data.
+Questions, titles, signal/result/data bindings, danger framing and per-question writing hints all
+come from the active strategy's DEEP profile in config/deep_strategies/<strategy>.json.
 """
 import json
 import re
@@ -27,7 +12,7 @@ from src.db import upsert
 from src.deep import base_rates as BR
 from src.deep import fmt as F
 from src.deep.argue import ask_valid
-from src.deep.config import load, prompt, strategy_config
+from src.deep.config import default_profile, load, prompt, strategy_profile
 
 MARKER = re.compile(r"\{((?:S:|R:)[^{}]+|[FD]\d+(?:\.[a-z_]+)?)\}")
 MONTHS_ES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
@@ -45,14 +30,32 @@ SENTENCE = re.compile(r"[.!?…](?=\s+[«\"(¿¡]?[A-ZÁÉÍÓÚÑ0-9{]|\s*$)")
 SCEN = {"bear": "bajista", "base": "normal", "bull": "alcista"}
 
 
-def slowdown_color(d: Dict[str, Any]) -> Optional[str]:
-    sig_name = load()["checklist"]["tests"]["revenue_deceleration"]["signal"]
-    s = (d.get("sig") or {}).get(sig_name)
+def _resolve_profile(d: Optional[Dict[str, Any]] = None, profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    if profile is not None:
+        return profile
+    if d:
+        if d.get("profile"):
+            return d["profile"]
+        a = d.get("a")
+        if a is not None and "strategy_id" in a.keys() and a["strategy_id"]:
+            return strategy_profile(a["strategy_id"])
+    return default_profile()
+
+
+def slowdown_color(d: Dict[str, Any], profile: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    prof = _resolve_profile(d, profile)
+    test_name = (prof.get("framing") or {}).get("slowdown_test")
+    if not test_name:
+        return None
+    spec = ((prof.get("checklist") or {}).get("tests") or {}).get(test_name)
+    if not spec:
+        return None
+    s = (d.get("sig") or {}).get(spec["signal"])
     return s["color"] if s else None
 
 
-def has_slowdown(d: Dict[str, Any]) -> bool:
-    return slowdown_color(d) in ("red", "amber")
+def has_slowdown(d: Dict[str, Any], profile: Optional[Dict[str, Any]] = None) -> bool:
+    return slowdown_color(d, profile) in ("red", "amber")
 
 
 # ---------------------------------------------------------------------------
@@ -75,8 +78,10 @@ def rank(conn: sqlite3.Connection, a: sqlite3.Row) -> Tuple[Optional[int], int]:
     return 1 + sum(v > own for v in best.values()), len(best)
 
 
-def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, str]:
+def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec,
+           profile: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
     """{marker: formatted value in Spanish} of one analysis."""
+    prof = _resolve_profile(d, profile)
     out: Dict[str, str] = {}
 
     def put(k: str, v: Optional[str]) -> None:
@@ -205,9 +210,11 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec) -> Dict[str, s
             put(f"R:industry.{k}.own", F.pct(v.get("own")))
             put(f"R:industry.{k}.median", F.pct(v.get("median")))
     put("R:industry.companies", str(ind["companies"]) if ind.get("companies") else None)
-    reds = sum(1 for s in d["sig"].values() if s["color"] == "red")
+    tests = (prof.get("checklist") or {}).get("tests") or {}
+    test_sigs = {t["signal"] for t in tests.values()}
+    reds = sum(1 for name, s in d["sig"].items() if name in test_sigs and s["color"] == "red")
     put("R:reds", str(reds))
-    put("R:tests", str(len(load()["checklist"]["tests"])))
+    put("R:tests", str(len(tests)))
     inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
     put("R:rules", str(len(inv)))
     put("R:rules_triggered", str(sum(r["status"] == "TRIGGERED" for r in inv)))
@@ -282,7 +289,7 @@ def segments(d) -> List[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# The package for the model
+# The package for the model (100% driven by profile["questions"])
 # ---------------------------------------------------------------------------
 
 ICON = {"red": "ROJO", "amber": "ÁMBAR", "green": "VERDE", None: "sin color"}
@@ -302,63 +309,53 @@ def rule_text(test: Dict[str, Any]) -> str:
     return t
 
 
-def _signal_lines(d, q: int, vals: Dict[str, str]) -> List[str]:
-    cat, tests = load()["variables"], load()["checklist"]["tests"]
+def _signal_lines(d, q_spec: Dict[str, Any], vals: Dict[str, str], profile: Dict[str, Any]) -> List[str]:
+    tests = (profile.get("checklist") or {}).get("tests") or {}
+    danger = (profile.get("framing") or {}).get("danger_name", "peligro")
     rule = {t["signal"]: rule_text(t) for t in tests.values()}
+    wanted = [s for s in (q_spec.get("signals") or []) if not s.endswith(":*")]
     out = []
-    for name, s in sorted(d["sig"].items()):
-        entry = cat.get(name) or cat.get(name.split(":")[0] + ":*") or {}
-        if q not in entry.get("questions", []) or name.startswith("segment:") or f"S:{name}" not in vals:
+    for name in wanted:
+        if name not in d["sig"] or f"S:{name}" not in vals:
             continue
+        s = d["sig"][name]
         line = f"- {{S:{name}}} = {vals[f'S:{name}']} [{ICON[s['color']]}] — {s['detail']}"
         if name in rule:
-            line += f". Regla de la lista de la trampa: {rule[name]}"
+            line += f". Regla de {danger}: {rule[name]}"
         out.append(line)
     return out
 
 
-R_BY_QUESTION = {
-    1: ["R:seg"],
-    2: ["R:fast_quality", "R:pillar.", "R:industry."],
-    3: ["R:fast_valuation", "R:cash_yield", "R:price", "R:no_growth_", "R:mos_no_growth"],
-    4: ["R:reverse_at_", "R:reverse_half_life", "R:reverse_year1_growth", "R:start_margin", "R:price", "R:run_rate_"],
-    5: ["R:reds", "R:tests", "R:reacceleration", "R:base_rate.", "R:industry."],
-    6: ["R:guidance_", "R:bear.value", "R:base.value", "R:no_growth_value", "R:price"],
-    7: ["R:bear.", "R:bear_", "R:price", "R:no_growth_value", "R:mos_no_growth", "R:mos_bear"],
-    8: ["R:bear.", "R:base.", "R:bull.", "R:sens.", "R:sales_to_capital", "R:reinvestment_rate", "R:min_reinvestment_rate",
-        "R:eps_guidance", "R:discount_rate", "R:start_margin", "R:reported_margin", "R:one_offs", "R:net_margin_gap",
-        "R:share_change_used", "R:run_rate_", "R:maintenance_fcf_margin"],
-    9: ["R:rules", "R:milestones"],
-    10: ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate", "R:mos_weighted", "R:mos_base", "R:mos_no_growth"],
-}
-
-
-def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, List[str]]]) -> str:
+def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, List[str]]],
+            profile: Optional[Dict[str, Any]] = None) -> str:
     """The data of each question with its markers, values, references and colors."""
-    qs = load()["questions"]
+    prof = _resolve_profile(d, profile)
+    qs = prof["questions"]
+    drivers = load()["valuation"]["sensitivity_drivers"]
     L = []
-    for i in range(1, 11):
-        color = answers[i - 1][0]
-        if i == 1:
-            L.append(f"\n### Pregunta 1. {qs['1']} (va en «intro» — sin color)")
+    for pos, q in enumerate(qs, start=1):
+        color = answers[pos - 1][0]
+        if q.get("is_intro") or pos == 1:
+            L.append(f"\n### Pregunta {pos}. {q['title']} (va en «intro» — sin color)")
         else:
-            L.append(f"\n### Pregunta {i}. {qs[str(i)]} — color de Python: {ICON[color]}")
-        L += _signal_lines(d, i, vals)
-        drivers = load()["valuation"]["sensitivity_drivers"]
-        rs = [k for k in vals if any(k.startswith(p) for p in R_BY_QUESTION.get(i, []))
-              and not (k.startswith("R:sens.") and k.split(".")[1] not in drivers)]
-        if i == 1:
+            L.append(f"\n### Pregunta {pos}. {q['title']} — color de Python: {ICON[color]}")
+        L += _signal_lines(d, q, vals, prof)
+        prefixes = list(q.get("results") or [])
+        blocks = set(q.get("blocks") or [])
+        if "R:seg" in prefixes:
             for j, s in enumerate(segments(d), start=1):
                 sub = f" (parte de {s['parent']})" if s.get("parent") else ""
                 L.append(f"- {s['axis']} «{s['name']}»{sub}: peso {{R:seg{j}.share}} = {vals[f'R:seg{j}.share']}, ingresos del último "
                          f"periodo {{R:seg{j}.revenue}} = {vals[f'R:seg{j}.revenue']}, crecimiento {{R:seg{j}.growth}} = {vals[f'R:seg{j}.growth']}")
-            rs = []
+            prefixes = [p for p in prefixes if p != "R:seg"]
+        rs = [k for k in vals if any(k.startswith(p) for p in prefixes)
+              and not (k.startswith("R:sens.") and k.split(".")[1] not in drivers)]
         L += [f"- {{{k}}} = {vals[k]}" for k in rs]
-        if i == 7:
+        if "downside_summary" in blocks:
             bb = (d["res"].get("numbers") or {}).get("bear_balance") or {}
             if bb.get("source"):
                 L.append(f"- fuente de vencimientos de deuda en el bajista: {bb['source']}")
-        if i == 9:
+        if "rules_milestones" in blocks:
             for r in d["rules"]:
                 if r["kind"] == "confirm":
                     who = "escenario normal (Python)" if r["source"] == "python" else "motor de la tesis"
@@ -367,53 +364,59 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
                 else:
                     L.append(f"- criterio ({'invalidación' if r['kind'] == 'invalidation' else 'señal del escenario ' + SCEN[r['kind']]}): "
                              f"{r['description']} — hoy: {r['status'] or 'sin comprobar'}")
-        kinds = {1: ("price_volume", "supplier", "acquired_revenue"), 2: ("price_volume",), 6: ("buyback",),
-                 7: ("litigation", "adjusted_eps"), 8: ("date", "one_off")}.get(i, ())
+        kinds = set(q.get("data_kinds") or [])
         for x in (x for x in d["data"] if x["kind"] in kinds):
             marks = ", ".join(f"{{{k}}} = {v}" for k, v in vals.items() if k.startswith(f"D{x['id']}."))
             L.append(f"- dato leído {{D{x['id']}}} ({x['kind']}, {x['form']} {x['filed_at']}): «{x['quote']}»" + (f" → {marks}" if marks else ""))
     return "\n".join(L)
 
 
-def _strategy_notes(strategy_id: Optional[str]) -> str:
-    scfg = strategy_config(strategy_id or "")
-    lines = []
-    if scfg.get("show_pricing_power"):
-        lines.append("- Pregunta 2 (value investing): responde explícitamente al poder de fijación de precios (nivel y estabilidad del margen bruto, precio frente a volumen y lo que dicen los documentos sobre subidas de precio o descuentos).")
-    if scfg.get("show_no_growth_value"):
-        lines.append("- Pregunta 3 (value investing): incluye el valor sin crecimiento frente al precio («al precio de hoy de {R:price} pagas por un negocio que, sin crecer, vale {R:no_growth_value}»).")
-    if scfg.get("show_dividends") or scfg.get("show_insider_ownership"):
-        lines.append("- Pregunta 6 (value investing): incluye dividendos (rentabilidad, cobertura por caja e historial de recortes o indicar que no paga), rentabilidad total para el accionista, recompras frente al valor prudente (valor sin crecimiento o bajista, no el normal) y participación declarada de los directivos.")
-    if scfg.get("show_no_growth_value"):
-        lines.append("- Pregunta 7 (value investing): incluye el margen de seguridad frente al valor sin crecimiento ({R:mos_no_growth}) y frente al escenario bajista ({R:mos_bear}).")
-    if "margin_of_safety" in (scfg.get("primary_metrics") or []):
-        lines.append("- Pregunta 10 (value investing): muestra las dos métricas candidatas a principal — el margen de seguridad ({R:mos_weighted} frente al valor ponderado y {R:mos_no_growth} frente al valor sin crecimiento) y la rentabilidad anual implícita ponderada ({R:weighted_return}) — junto al puesto entre las analizadas.")
-    return ("\nRequisitos propios de la estrategia:\n" + "\n".join(lines)) if lines else ""
-
-
-def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[str, Any], facts: str) -> str:
+def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[str, Any], facts: str,
+            profile: Optional[Dict[str, Any]] = None) -> str:
+    prof = _resolve_profile(d, profile)
     cfg = load()["writing"]
+    framing = prof.get("framing") or {}
+    qs = prof["questions"]
     v = the.get("verdict") or {}
-    slow = has_slowdown(d)
+    slow = has_slowdown(d, prof)
+    slow_pos = next((i for i, q in enumerate(qs, start=1) if q.get("slowdown_question")), None)
     if slow and v.get("answer"):
-        sc = {"red": "rojo", "amber": "ámbar"}[slowdown_color(d)]
-        slowdown_status = (f"hay señal de frenazo (en {sc}); diagnóstico del frenazo según la tesis: **{v['answer']}** "
-                           "(se menciona dentro de la pregunta 5, nunca en la cabecera);")
-        q5_rule = (f"como la señal de frenazo está en {sc}, incluye explícitamente «Diagnóstico del frenazo: {v['answer']}» "
-                   "y explica brevemente por qué, junto con los márgenes, la industria, la ventaja y las tasas base.")
+        sc = {"red": "rojo", "amber": "ámbar"}[slowdown_color(d, prof)]
+        where_slow = f"dentro de la pregunta {slow_pos}, nunca en la cabecera" if slow_pos else "nunca en la cabecera"
+        slowdown_status = f"hay señal de frenazo (en {sc}); diagnóstico del frenazo según la tesis: **{v['answer']}** (se menciona {where_slow});"
+        slow_hint = (f"Como la señal de frenazo está en {sc}, incluye explícitamente «Diagnóstico del frenazo: {v['answer']}» "
+                     "y explica brevemente por qué.")
     else:
         slowdown_status = "no hay señal de frenazo (está en verde o sin dato): no menciones ningún diagnóstico del frenazo;"
-        q5_rule = ("no hay frenazo: NO menciones «diagnóstico del frenazo»; céntrate en si el negocio seguirá siendo bueno "
-                   "(márgenes, industria, ventaja competitiva, disrupción, tasas base y lista de la trampa).")
-    strategy_id = d["a"]["strategy_id"] if "strategy_id" in d["a"].keys() else None
-    return prompt("write.md").format(
+        slow_hint = "No hay frenazo: NO menciones «diagnóstico del frenazo»."
+
+    q_sentences = "–".join(map(str, cfg["sentences"]["question"]))
+    q_keys = [f'"{pos}": {{"text": "{q_sentences} frases", "tone": "positivo|mixto|negativo"}}' if pos == 2 else f'"{pos}": {{...}}'
+              for pos in range(2, len(qs) + 1)]
+    instr_lines = []
+    for pos, q in enumerate(qs[1:], start=2):
+        hint = q.get("write_hint") or q["title"]
+        if q.get("slowdown_question"):
+            hint = f"{slow_hint} {hint}"
+        instr_lines.append(f"- Pregunta {pos} ({q['title']}): {hint}")
+
+    danger_title = framing.get("danger_title", "Riesgo principal")
+    intro_q = qs[0]
+    return prompt("write.md", prof).format(
         company=d["a"]["name"], ticker=d["a"]["ticker"], cutoff=d["a"]["cutoff"],
-        slowdown_status=slowdown_status, q5_slowdown_rule=q5_rule,
-        strategy_notes=_strategy_notes(strategy_id),
-        risk=d["risk_level"], reds=d["reds"], package=package(d, vals, answers), facts=facts,
+        n_questions=len(qs),
+        danger_name=framing.get("danger_name", "peligro principal"),
+        danger_hypothesis=framing.get("danger_hypothesis", ""),
+        danger_title_lower=danger_title[0].lower() + danger_title[1:] if danger_title else "riesgo principal",
+        slowdown_status=slowdown_status,
+        risk=d["risk_level"], reds=d["reds"], package=package(d, vals, answers, prof), facts=facts,
         thesis=json.dumps(the, ensure_ascii=False, indent=1), antithesis=json.dumps(anti, ensure_ascii=False, indent=1),
+        intro_title=intro_q["title"],
+        intro_hint=intro_q.get("write_hint", ""),
         intro_sentences="–".join(map(str, cfg["sentences"]["intro"])),
-        q_sentences="–".join(map(str, cfg["sentences"]["question"])),
+        q_sentences=q_sentences,
+        question_keys_schema=", ".join(q_keys),
+        question_instructions="\n".join(instr_lines),
         tones=json.dumps(cfg["tones"], ensure_ascii=False))
 
 
@@ -436,12 +439,16 @@ def stray_numbers(text: str) -> List[str]:
 
 
 def check(answer: Dict[str, Any], vals: Dict[str, str], cites: set, colors: Dict[int, Optional[str]],
-          slowdown: bool = False, verdict: Optional[str] = None) -> List[str]:
+          slowdown: bool = False, verdict: Optional[str] = None,
+          profile: Optional[Dict[str, Any]] = None) -> List[str]:
+    prof = _resolve_profile(None, profile)
+    q_specs = prof["questions"]
+    n_qs = len(q_specs)
     cfg = load()["writing"]
     errors: List[str] = []
     parts = {"headline": answer.get("headline"), "intro": answer.get("intro")}
     qs = answer.get("questions") or {}
-    for i in range(2, 11):
+    for i in range(2, n_qs + 1):
         parts[f"q{i}"] = (qs.get(str(i)) or {}).get("text")
     for part, text in parts.items():
         if not isinstance(text, str) or not text.strip():
@@ -472,15 +479,18 @@ def check(answer: Dict[str, Any], vals: Dict[str, str], cites: set, colors: Dict
     head = str(answer.get("headline") or "").lower()
     if "diagnóstico del frenazo" in head:
         errors.append("headline: la cabecera es la tesis en una frase, no el diagnóstico del frenazo")
-    q5_text = str((qs.get("5") or {}).get("text") or "").lower()
-    if slowdown and verdict:
-        if verdict.lower() not in q5_text:
-            errors.append(f"q5: hay señal de frenazo; incluye el diagnóstico ({verdict}) en la pregunta 5")
-    elif not slowdown and "diagnóstico del frenazo" in q5_text:
-        errors.append("q5: no hay señal de frenazo; no menciones «diagnóstico del frenazo»")
-    for i in range(2, 11):
+    slow_pos = next((i for i, q in enumerate(q_specs, start=1) if q.get("slowdown_question")), None)
+    if slow_pos and slow_pos >= 2:
+        qs_text = str((qs.get(str(slow_pos)) or {}).get("text") or "").lower()
+        if slowdown and verdict:
+            if verdict.lower() not in qs_text:
+                errors.append(f"q{slow_pos}: hay señal de frenazo; incluye el diagnóstico ({verdict}) en la pregunta {slow_pos}")
+        elif not slowdown and "diagnóstico del frenazo" in qs_text:
+            errors.append(f"q{slow_pos}: no hay señal de frenazo; no menciones «diagnóstico del frenazo»")
+    for i in range(2, n_qs + 1):
         q = qs.get(str(i)) or {}
-        color = None if i in load()["question_colors"]["uncolored"] else colors.get(i)
+        colored = q_specs[i - 1].get("colored", True)
+        color = colors.get(i) if colored else None
         key = color if color in ("red", "amber", "green") else "none"
         if q.get("tone") not in cfg["tones"][key]:
             errors.append(f"q{i}.tone: con el color {ICON[color]} de Python el tono debe ser uno de {cfg['tones'][key]}")
@@ -511,10 +521,13 @@ def fill(text: str, vals: Dict[str, str], cite) -> str:
     return out.replace(")))([", "))) ([").replace("))([", ")) ([")
 
 
-def store(conn: sqlite3.Connection, aid: int, answer: Dict[str, Any], key: str, valid: bool) -> None:
+def store(conn: sqlite3.Connection, aid: int, answer: Dict[str, Any], key: str, valid: bool,
+          profile: Optional[Dict[str, Any]] = None) -> None:
+    prof = _resolve_profile(None, profile)
+    n_qs = len(prof["questions"])
     qs = answer.get("questions") or {}
     parts = [("headline", answer.get("headline"), None), ("intro", answer.get("intro"), None)]
-    parts += [(f"q{i}", (qs.get(str(i)) or {}).get("text"), (qs.get(str(i)) or {}).get("tone")) for i in range(2, 11)]
+    parts += [(f"q{i}", (qs.get(str(i)) or {}).get("text"), (qs.get(str(i)) or {}).get("tone")) for i in range(2, n_qs + 1)]
     conn.execute("DELETE FROM narrative WHERE analysis_id=?", (aid,))
     for part, text, tone in parts:
         upsert(conn, "narrative", {"analysis_id": aid, "part": part, "template": text or "", "text": None, "tone": tone,
@@ -523,14 +536,17 @@ def store(conn: sqlite3.Connection, aid: int, answer: Dict[str, Any], key: str, 
 
 
 def write(conn: sqlite3.Connection, aid: int, d, vals: Dict[str, str], answers, the, anti, facts: str,
-          cites: set) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+          cites: set, profile: Optional[Dict[str, Any]] = None) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """(answer, errors); answer None while the model has not answered."""
-    colors = {i: answers[i - 1][0] for i in range(1, 11)}
-    slow = has_slowdown(d)
+    prof = _resolve_profile(d, profile)
+    n_qs = len(prof["questions"])
+    colors = {i: answers[i - 1][0] for i in range(1, n_qs + 1)}
+    slow = has_slowdown(d, prof)
     verdict = (the.get("verdict") or {}).get("answer")
-    user = request(d, vals, answers, the, anti, facts)
+    user = request(d, vals, answers, the, anti, facts, profile=prof)
     key, answer, errors = ask_valid(conn, f"write:{d['a']['ticker']}", user,
-                                    lambda a: check(a, vals, cites, colors, slowdown=slow, verdict=verdict), "write_system.md")
+                                    lambda a: check(a, vals, cites, colors, slowdown=slow, verdict=verdict, profile=prof),
+                                    "write_system.md", profile=prof)
     if answer is not None:
-        store(conn, aid, answer, key, not errors)
+        store(conn, aid, answer, key, not errors, profile=prof)
     return answer, errors

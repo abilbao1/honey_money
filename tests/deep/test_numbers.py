@@ -116,11 +116,14 @@ def test_heading_of_the_scenario_signposts():
 
 
 def test_every_signal_of_the_code_serves_a_question():
-    """The catalog (config/deep.json variables) must give at least one question to every signal DEEP produces."""
-    from src.deep.config import load
+    """Every signal DEEP produces must exist in config/deep.json['variables'], every catalog variable
+    must be referenced by at least one strategy profile in config/deep_strategies/, and every
+    checklist test signal in every profile must exist in the catalog."""
+    from src.deep.config import all_profiles, load, profile_signals
 
     catalog = load()["variables"]
-    qs = set(load()["questions"])
+    profiles = all_profiles()
+    assert profiles, "no hay perfiles de estrategia en config/deep_strategies/"
     names = set()
     for f in Path("src/deep").glob("*.py"):
         names |= set(re.findall(r'Signal\(\s*"([a-z_0-9]+)"', f.read_text(encoding="utf-8")))
@@ -128,10 +131,14 @@ def test_every_signal_of_the_code_serves_a_question():
     names |= {"risk_factors_changed_share", "mdna_changed_share", "industry_book_to_revenue_change",
               "industry_inventory_to_revenue_change", "customer_max_revenue_share", "customer_max_receivables_share"}
     missing = sorted(n for n in names if n not in catalog)
-    assert not missing, f"variables sin pregunta en config/deep.json: {missing}"
-    assert all(v["questions"] and {str(q) for q in v["questions"]} <= qs for v in catalog.values())
-    for t in load()["checklist"]["tests"].values():
-        assert t["signal"] in catalog
+    assert not missing, f"variables sin definir en config/deep.json: {missing}"
+    used_anywhere = set().union(*(profile_signals(p) for p in profiles.values()))
+    unused = sorted(v for v in catalog if v not in used_anywhere)
+    assert not unused, f"variables sin uso en ningún perfil de config/deep_strategies/: {unused}"
+    for sid, prof in profiles.items():
+        for t in ((prof.get("checklist") or {}).get("tests") or {}).values():
+            assert t["signal"] in catalog, f"{sid}: señal de checklist desconocida {t['signal']}"
+            assert t.get("label"), f"{sid}: falta label en test de checklist {t}"
 
 
 def test_one_off_amounts_read_from_tables_in_thousands_are_scaled():

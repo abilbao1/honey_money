@@ -561,7 +561,7 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
     from src.financials import store
 
     analyses = conn.execute(
-        "SELECT a.*, c.ticker, c.name, f.run_dir FROM analysis a "
+        "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id FROM analysis a "
         "JOIN company c ON c.cik=a.cik JOIN fast_run f ON f.id=a.fast_run_id "
         "WHERE a.id IN (SELECT MAX(id) FROM analysis WHERE stage='done' GROUP BY cik) ORDER BY c.ticker"
     ).fetchall()
@@ -615,7 +615,10 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
             w_ret = num.get("weighted_return")
         bull_row = conn.execute("SELECT value_mid FROM scenario WHERE analysis_id=? AND name='bull'", (a["id"],)).fetchone()
         bull_mid = bull_row["value_mid"] if bull_row else None
-        tests = {t["signal"] for t in load()["checklist"]["tests"].values()}
+        from src.deep.config import strategy_profile
+
+        prof = strategy_profile(a["strategy_id"])
+        tests = {t["signal"] for t in ((prof.get("checklist") or {}).get("tests") or {}).values()}
         chk_colors = [r["color"] for r in conn.execute("SELECT name, color FROM signal WHERE analysis_id=?", (a["id"],))
                       if r["name"] in tests]
         has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)

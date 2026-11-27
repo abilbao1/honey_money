@@ -52,8 +52,9 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
             "pack": validate.Pack(facts, signals, sources, details, {h["id"] for h in news})}
 
 
-def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_system.md") -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
-    system = prompt(system_prompt)
+def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_system.md",
+              profile: Optional[Dict[str, Any]] = None) -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
+    system = prompt(system_prompt, profile)
     key, answer = llm.ask(conn, stage, system, user)
     if answer is None:
         return key, None, []
@@ -81,10 +82,43 @@ def _groups() -> str:
                      for name, g in load()["invalidation"]["groups"].items())
 
 
+def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
+    """(scenarios_schema, scenarios_rule, year1_order_note) from profile.scenarios.mode."""
+    cfg = load()["valuation"]
+    mode = (profile.get("scenarios") or {}).get("mode", "half_life")
+    if mode == "constant":
+        schema = (
+            '   "bear": {"revenue_growth": 0.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]},\n'
+            '   "base": {"revenue_growth": 0.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]},\n'
+            '   "bull": {"revenue_growth": 0.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}'
+        )
+        rule = ("**Forma de los escenarios:** cada escenario propone `revenue_growth` (crecimiento anual constante de "
+                "ingresos en los años 1–5, como fracción: 0.05 = 5 %) y `fcf_margin` (margen FCF − remuneración en "
+                "acciones del año 5, como fracción).")
+        return schema, rule, ""
+    hl_lo, hl_hi = cfg["half_life_bounds"]
+    schema = (
+        '   "bear": {"year1_growth": 0.0, "half_life_years": 3.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]},\n'
+        '   "base": {"year1_growth": 0.0, "half_life_years": 4.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]},\n'
+        '   "bull": {"year1_growth": 0.0, "half_life_years": 5.0, "fcf_margin": 0.0, "narrative": "...", "evidence": ["..."]}'
+    )
+    rule = (f"**Forma de los escenarios:** cada escenario propone `year1_growth` (crecimiento de ingresos del año 1 "
+            f"sobre los últimos 12 meses, como fracción: 0.05 = 5 %), `half_life_years` (entre {F.num(hl_lo, 1)} y "
+            f"{F.num(hl_hi, 0)} años: años que tarda en reducirse a la mitad el exceso de crecimiento sobre el terminal "
+            f"del {F.pct(cfg['terminal_growth'])}) y `fcf_margin` (margen FCF − remuneración en acciones del año 5, como "
+            f"fracción). El año 1 se estima a partir del ritmo actual, la guía en vigor y la cartera; Python proyectará "
+            f"los años 1–5 con esa frenada.")
+    return schema, rule, "; además, `year1_growth` debe ser no decreciente (`bear <= base <= bull`)"
+
+
 def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Asked through the LLM cache: an unchanged prompt is answered from the database (0 tokens) and
     checked again with today's validator."""
+    from src.deep.config import default_profile
+
     cfg = load()
+    profile = ctx.get("profile") or default_profile()
+    framing = profile.get("framing") or {}
     inv, th, br, ms, coh = cfg["invalidation"], cfg["thesis"], cfg["base_rates"], cfg["milestones"], cfg["coherence"]
     ev = ctx["evidence"]
     has_slowdown = ctx.get("has_slowdown", True)
@@ -98,23 +132,24 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
     max_dl = (date.fromisoformat(ctx["cutoff"][:10]) + timedelta(days=int(ms["max_horizon_months"] * 30.5))).isoformat()
     seg_ms = sorted(ctx.get("segment_metrics") or ())
     m_metrics = list(inv["metrics"]) + ["revenue_ttm_yoy"] + seg_ms
-    req_pp = bool(ctx.get("require_pricing_power"))
-    pp_json = (' "pricing_power": {"strength": "alto|medio|bajo", "evidence_of_hikes": "nivel y estabilidad del margen bruto, '
-               'precio frente a volumen y qué dicen los documentos sobre subidas de precio o descuentos", '
-               '"evidence": ["S:gross_margin_ttm", "S:gross_margin_stability_5y", "F..."]},\n') if req_pp else ""
-    pp_cond = ("- \"pricing_power\" (obligatorio en esta estrategia): evalúa el poder de fijación de precios combinando "
-               "margen bruto (nivel y estabilidad en 5 años), precio frente a volumen y lo que dicen los documentos sobre subidas de precio.\n"
-               if req_pp else "")
+    req_fields = framing.get("required_thesis_fields") or []
+    extra_json = "".join(f" {f['prompt_schema']},\n" for f in req_fields if f.get("prompt_schema"))
+    extra_rules = "".join(f"- {f['prompt_rule']}\n" for f in req_fields if f.get("prompt_rule"))
+    sc_schema, sc_rule, y1_order = _scenario_prompt_parts(profile)
     hl_lo, hl_hi = cfg["valuation"]["half_life_bounds"]
-    user = prompt("thesis.md").format(
-        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], slowdown_note=slowdown_note,
+    user = prompt("thesis.md", profile).format(
+        company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"],
+        framing_intro=framing.get("intro", ""),
+        danger_name=framing.get("danger_name", "peligro principal"),
+        slowdown_note=slowdown_note,
         base=ctx["base_text"], reverse=ctx["reverse_text"],
         coherence_context=ctx.get("coherence_context") or "(sin datos adicionales)",
         signals=ev["signals"], facts=ev["facts"], data=ev["data"], news=ev["news"], base_rates=ctx["base_rates_text"],
         first_year=br["first_year"], justify_pct=f"{br['justify_percentile']:.0%}", reject_pct=f"{br['reject_percentile']:.0%}",
         guidance_dev_pct=F.pct(coh["guidance_max_deviation"], 0),
         moat_types=" | ".join(th["moat_types"]), moat_strengths="|".join(th["moat_strengths"]),
-        verdicts=verdicts_str, pricing_power_json=pp_json, pricing_power_cond=pp_cond,
+        verdicts=verdicts_str, extra_fields_json=extra_json, extra_fields_rules=extra_rules,
+        scenarios_schema=sc_schema, scenarios_rule=sc_rule, year1_order_note=y1_order,
         hl_min=F.num(hl_lo, 1), hl_max=F.num(hl_hi, 0),
         milestones_min=ms["thesis_count"][0], milestones_max=ms["thesis_count"][1],
         milestones_max_months=ms["max_horizon_months"], max_deadline=max_dl,
@@ -128,8 +163,9 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
             has_slowdown=has_slowdown, cutoff=ctx["cutoff"], segment_metrics=set(seg_ms),
             start_margin=ctx.get("start_margin"), margins_now=ctx.get("margins_now"),
             coherence_checks=ctx.get("coherence_checks"), pol=ctx.get("policy"),
-            require_pricing_power=req_pp,
+            required_fields=req_fields,
         ),
+        profile=profile,
     )
     if answer is None:
         return None, []
@@ -138,15 +174,31 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
 
 
 def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[str, int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    from src.deep.config import default_profile
+
     inv = load()["invalidation"]
-    user = prompt("antithesis.md").format(
+    profile = ctx.get("profile") or default_profile()
+    framing = profile.get("framing") or {}
+    mode = (profile.get("scenarios") or {}).get("mode", "half_life")
+    if mode == "constant":
+        adj_schema = '{"revenue_growth": null, "fcf_margin": null, "why": "...", "evidence": ["..."]}'
+        adj_rule = 'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `revenue_growth` o el `fcf_margin` que debería tener (deja null los que no cambien). Si el bajista no cambia, deja ambos en null.'
+    else:
+        adj_schema = '{"year1_growth": null, "half_life_years": null, "fcf_margin": null, "why": "...", "evidence": ["..."]}'
+        adj_rule = 'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`, la `half_life_years` o el `fcf_margin` que debería tener (deja null los que no cambien). Si el bajista no cambia, deja los tres en null.'
+    user = prompt("antithesis.md", profile).format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
+        antithesis_role=framing.get("antithesis_role", ""),
+        danger_name=framing.get("danger_name", "peligro principal"),
+        danger_case_key=framing.get("danger_case_key", "value_trap_case"),
+        bear_adj_schema=adj_schema, bear_adj_rule=adj_rule,
         base=ctx["base_text"], reverse=ctx["reverse_text"], signals=ctx["evidence"]["signals"],
         facts=ctx["evidence"]["facts"] + "\n" + ctx["evidence"]["data"],
         thesis=json.dumps(the, ensure_ascii=False, indent=1), metrics=", ".join(inv["metrics"]),
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
     key, answer, errors = ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
-                                    lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available, pol=ctx.get("policy")))
+                                    lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available, pol=ctx.get("policy")),
+                                    profile=profile)
     if answer is None:
         return None, []
     _store(conn, ctx["analysis_id"], "antithesis", key, answer, errors)
@@ -158,6 +210,9 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
     """One-shot smell test after Python computes the year-by-year scenarios: the model inspects
     revenues vs run-rate, values vs price, P/E, implied returns and base-rate percentiles, and
     either confirms (`keep: true`) or corrects its assumptions ONCE with citations."""
+    from src.deep.config import default_profile
+
+    profile = ctx.get("profile") or default_profile()
     lines = []
     for k, lbl in (("bear", "Bajista"), ("base", "Normal"), ("bull", "Alcista")):
         x = res["scenarios"][k]
@@ -184,7 +239,7 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
         f"margen de seguridad vs valor sin crecimiento: {F.pct(mos.get('no_growth')) or 'sin dato'}; "
         f"vs bajista: {F.pct(mos.get('bear')) or 'sin dato'}."
     )
-    user = prompt("smell_test.md").format(
+    user = prompt("smell_test.md", profile).format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"],
         base=ctx["base_text"], coherence_context=ctx.get("coherence_context") or "(sin datos adicionales)",
         computed_table="\n".join(lines), computed_summary=summary_line,
@@ -193,6 +248,7 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
     key, answer, errors = ask_valid(
         conn, f"smell_test:{ctx['ticker']}", user,
         lambda a: validate.check_smell_test(a, sc, ctx["evidence"]["pack"], pol=ctx.get("policy")),
+        profile=profile,
     )
     if answer is None:
         return None, []

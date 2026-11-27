@@ -11,7 +11,7 @@ import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import upsert
 from src.deep import documents as D
@@ -20,11 +20,14 @@ from src.deep.collect import text_of
 from src.deep.config import load, prompt
 
 
-def questionnaire(doc: sqlite3.Row) -> str:
-    q = load()["reading"]["questionnaire"]
+def doc_kind(doc: sqlite3.Row) -> str:
     if doc["form"] == "8-K":
-        return q["8-K:2.02"] if doc["section"] in ("EX99", "GUIDE") else q["8-K"]
-    return q[doc["form"]]
+        return "8-K:2.02" if doc["section"] in ("EX99", "GUIDE") else "8-K"
+    return doc["form"]
+
+
+def questionnaire(doc: sqlite3.Row) -> str:
+    return load()["reading"]["questionnaire"][doc_kind(doc)]
 
 
 def _prior_read(conn: sqlite3.Connection, doc: sqlite3.Row, version: str) -> bool:
@@ -50,13 +53,26 @@ def plan(conn: sqlite3.Connection, doc: sqlite3.Row) -> Tuple[List[str], str]:
     return D.chunks(text.split("\n"), max_chars), ""
 
 
-def read_document(conn: sqlite3.Connection, doc_id: str, company: str) -> Tuple[int, int]:
+def _inject_extra_questions(base_prompt: str, extra: List[str]) -> str:
+    if not extra:
+        return base_prompt
+    block = "\nPreguntas adicionales de la estrategia (responde solo si el fragmento trata el tema):\n" + "\n".join(
+        f"- {q}" for q in extra
+    ) + "\n\nFRAGMENTO:"
+    if "\nFRAGMENTO:" in base_prompt:
+        return base_prompt.replace("\nFRAGMENTO:", block, 1)
+    return base_prompt + "\n" + block
+
+
+def read_document(conn: sqlite3.Connection, doc_id: str, company: str,
+                  profile: Optional[Dict[str, Any]] = None) -> Tuple[int, int]:
     """Reads what is missing of one document; returns (chunks done, chunks waiting for the LLM)."""
     cfg = load()["reading"]
     version = cfg["questionnaire_version"]
     doc = conn.execute("SELECT * FROM document WHERE id=?", (doc_id,)).fetchone()
     chunks, scope = plan(conn, doc)
-    system = prompt("read_system.md")
+    system = prompt("read_system.md", profile)
+    extra_q = (((profile or {}).get("reading") or {}).get("extra_questions") or {}).get(doc_kind(doc)) or []
     done = waiting = 0
     for i, chunk in enumerate(chunks):
         row = conn.execute("SELECT status FROM reading WHERE document_id=? AND questionnaire_version=? AND chunk=?",
@@ -65,8 +81,9 @@ def read_document(conn: sqlite3.Connection, doc_id: str, company: str) -> Tuple[
             done += 1
             continue
         note = f"Fragmento {i + 1} de {len(chunks)}. {scope}".strip()
-        user = prompt(questionnaire(doc)).format(section=doc["section"], company=company, filed=doc["filed_at"],
-                                                 period=doc["period_end"], items=doc["items"], scope=note, text=chunk)
+        tmpl = _inject_extra_questions(prompt(questionnaire(doc), profile), extra_q)
+        user = tmpl.format(section=doc["section"], company=company, filed=doc["filed_at"],
+                           period=doc["period_end"], items=doc["items"], scope=note, text=chunk)
         key, answer = llm.ask(conn, f"reading:{doc_id}:{i}", system, user)
         status = "waiting" if answer is None else "done"
         if answer is not None:

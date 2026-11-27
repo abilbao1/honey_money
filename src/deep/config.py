@@ -1,11 +1,12 @@
-"""config/deep.json and the LLM prompts of config/deep_prompts/."""
+"""config/deep.json, per-strategy DEEP profiles in config/deep_strategies/ and prompts in config/deep_prompts/."""
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional, Set
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = ROOT / "config" / "deep.json"
+STRATEGIES_DIR = ROOT / "config" / "deep_strategies"
 PROMPTS_DIR = ROOT / "config" / "deep_prompts"
 
 
@@ -14,21 +15,69 @@ def load() -> Dict[str, Any]:
     return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
 
 
-def prompt(name: str) -> str:
+@lru_cache(maxsize=1)
+def _profiles_index() -> Dict[str, tuple[Path, Dict[str, Any]]]:
+    out: Dict[str, tuple[Path, Dict[str, Any]]] = {}
+    for p in sorted(STRATEGIES_DIR.glob("*.json")):
+        data = json.loads(p.read_text(encoding="utf-8"))
+        sid = data.get("strategy_id")
+        if sid:
+            out[sid] = (p, data)
+    return out
+
+
+def all_profiles() -> Dict[str, Dict[str, Any]]:
+    return {sid: data for sid, (_, data) in _profiles_index().items()}
+
+
+def strategy_profile(strategy_id: str) -> Dict[str, Any]:
+    idx = _profiles_index()
+    if strategy_id not in idx:
+        available = ", ".join(sorted(idx)) or "(ninguno)"
+        raise KeyError(f"Perfil DEEP no encontrado para {strategy_id!r} en {STRATEGIES_DIR}; disponibles: {available}")
+    return idx[strategy_id][1]
+
+
+def default_profile() -> Dict[str, Any]:
+    idx = _profiles_index()
+    if not idx:
+        raise FileNotFoundError(f"No hay perfiles de estrategia DEEP en {STRATEGIES_DIR}")
+    return next(iter(idx.values()))[1]
+
+
+def profile_files(profile: Dict[str, Any]) -> List[Path]:
+    """Files that affect the fingerprint (inputs_key) of one strategy profile."""
+    files: List[Path] = []
+    sid = profile.get("strategy_id")
+    if sid and sid in _profiles_index():
+        files.append(_profiles_index()[sid][0])
+    pdir = profile.get("prompts_dir")
+    if pdir:
+        d = PROMPTS_DIR / pdir
+        if d.is_dir():
+            files += sorted(d.glob("*.md"))
+    return files
+
+
+def profile_signals(profile: Dict[str, Any]) -> Set[str]:
+    """Every signal referenced by a profile's questions or danger checklist."""
+    sigs: Set[str] = set()
+    for q in profile.get("questions") or []:
+        sigs.update(q.get("signals") or [])
+    for t in ((profile.get("checklist") or {}).get("tests") or {}).values():
+        if t.get("signal"):
+            sigs.add(t["signal"])
+        if t.get("periods_signal"):
+            sigs.add(t["periods_signal"])
+    return sigs
+
+
+def prompt(name: str, profile: Optional[Dict[str, Any]] = None) -> str:
+    """Strategy-specific prompt in config/deep_prompts/<prompts_dir>/<name> if present, else common prompt."""
+    if profile:
+        pdir = profile.get("prompts_dir")
+        if pdir:
+            override = PROMPTS_DIR / pdir / name
+            if override.is_file():
+                return override.read_text(encoding="utf-8")
     return (PROMPTS_DIR / name).read_text(encoding="utf-8")
-
-
-_DEFAULT_STRATEGY: Dict[str, Any] = {
-    "buyback_benchmark": "base",
-    "primary_metrics": ["weighted_return"],
-    "show_no_growth_value": False,
-    "show_pricing_power": False,
-    "show_dividends": False,
-    "show_insider_ownership": False,
-    "smell_test": False,
-}
-
-
-def strategy_config(strategy_id: str) -> Dict[str, Any]:
-    cfg = load().get("strategies") or {}
-    return {**_DEFAULT_STRATEGY, **(cfg.get(strategy_id) or {})}
