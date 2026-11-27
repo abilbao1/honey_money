@@ -224,10 +224,11 @@ def _reverse_text(b: V.Base, pol: V.Policy, run_rate_growth: Optional[float] = N
             lead = (f"partiendo del ritmo actual ({run_rate_growth:.1%} en el año 1, margen {b.margin:.1%}), el precio descuenta "
                     f"una vida media de frenada de {cur['half_life_years']:.1f} años (S:reverse_dcf_half_life), equivalente a un "
                     f"CAGR de 5 años del {cur['cagr_5y']:.1%} (S:reverse_dcf_growth)")
-        elif cur["mode"] == "year1_below":
-            lead = (f"el precio queda por debajo incluso de una frenada inmediata desde el ritmo actual ({run_rate_growth:.1%}): "
-                    f"con vida media mínima ({cur['half_life_years']:.1f} años) descuenta un crecimiento del año 1 de "
-                    f"{cur['year1_growth']:.1%} (CAGR 5 años {cur['cagr_5y']:.1%}, S:reverse_dcf_growth)")
+        elif cur["mode"] == "constant_below":
+            phrase = "una caída sostenida" if cur["cagr_5y"] < 0 else "un crecimiento sostenido"
+            lead = (f"el precio queda por debajo incluso de frenar inmediatamente desde el ritmo actual ({run_rate_growth:.1%}): "
+                    f"descuenta {phrase} de los ingresos del {cur['cagr_5y']:.1%} anual en los años 1-5 "
+                    f"con el margen de partida del {b.margin:.1%} (S:reverse_dcf_growth)")
         else:
             lead = (f"el precio exige más que sostener el ritmo actual ({run_rate_growth:.1%}): con vida media de "
                     f"{cur['half_life_years']:.1f} años descuenta un año 1 de {cur['year1_growth']:.1%} "
@@ -378,9 +379,13 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 b, pol, eff_rr_growth,
                 tuple(vcfg["half_life_bounds"]), tuple(vcfg["reverse_dcf_growth_bounds"]), vcfg["default_half_life"],
             )
-            sigs.append(S.Signal("reverse_dcf_growth", rev_info["cagr_5y"], cutoff,
-                                 f"crecimiento anual compuesto de 5 años que descuenta el precio (año 1 {F.pct(rev_info['year1_growth'])}, "
-                                 f"vida media {F.num(rev_info['half_life_years'], 1)} años, margen {b.margin:.1%}; tasa {pol.discount_rate:.0%})"))
+            if rev_info["half_life_years"] is not None:
+                rev_detail = (f"crecimiento anual compuesto de 5 años que descuenta el precio (año 1 {F.pct(rev_info['year1_growth'])}, "
+                              f"vida media {F.num(rev_info['half_life_years'], 1)} años, margen {b.margin:.1%}; tasa {pol.discount_rate:.0%})")
+            else:
+                rev_detail = (f"crecimiento anual sostenido de 5 años que descuenta el precio ({F.pct(rev_info['cagr_5y'])} anual en los años 1-5, "
+                              f"margen {b.margin:.1%}; tasa {pol.discount_rate:.0%})")
+            sigs.append(S.Signal("reverse_dcf_growth", rev_info["cagr_5y"], cutoff, rev_detail))
             if rev_info["mode"] == "half_life" and rev_info["half_life_years"] is not None:
                 sigs.append(S.Signal("reverse_dcf_half_life", rev_info["half_life_years"], cutoff,
                                      f"años para que el exceso de crecimiento desde el ritmo actual ({eff_rr_growth:.1%}) "

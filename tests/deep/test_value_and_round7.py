@@ -35,12 +35,14 @@ def test_reverse_dcf_half_life_recovers_half_life_and_falls_back_below_run_rate(
     assert r["mode"] == "half_life"
     assert r["half_life_years"] == pytest.approx(3.0, abs=1e-4)
 
-    # Very cheap price (below immediate fade from +20%): falls back to solving Year 1 growth at min half-life
+    # Very cheap price (below immediate fade from +20%): falls back to sustained constant 5-year rate (no Year-1 cliff)
     cheap = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=150.0)
     rc = V.reverse_dcf_half_life(cheap, POL, run_rate_growth=0.20)
-    assert rc["mode"] == "year1_below"
-    assert rc["half_life_years"] == pytest.approx(0.5)
-    assert rc["year1_growth"] < 0.0
+    assert rc["mode"] == "constant_below"
+    assert rc["half_life_years"] is None
+    assert rc["year1_growth"] == pytest.approx(rc["cagr_5y"])
+    assert rc["cagr_5y"] < 0.0
+    assert V.value_per_share(cheap, rc["cagr_5y"], cheap.margin, POL, half_life=None) == pytest.approx(cheap.price, rel=1e-4)
 
 
 def test_no_growth_value_and_margin_of_safety():

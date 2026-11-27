@@ -147,9 +147,10 @@ def reverse_dcf_half_life(base: Base, p: Policy, run_rate_growth: float,
                           default_hl: float = 4.0) -> Dict[str, Any]:
     """Round 7 A6 reverse DCF: Year 1 = `run_rate_growth`, solve for implied `half_life_years`.
 
-    - If price is below even immediate fade (`hl_min`) from `run_rate_growth`, fix `half_life = hl_min`
-      and solve for implied Year 1 growth (`mode = 'year1_below'`).
-    - If price is above sustaining `run_rate_growth` at `hl_max`, fix `half_life = hl_max` (or `default_hl`
+    - If price is below even immediate fade (`hl_lo`) from `run_rate_growth` (or below terminal growth
+      when `run_rate_growth <= terminal_growth`), solve a sustained constant 5-year rate (`half_life = None`,
+      `mode = 'constant_below'`) rather than forcing an artificial Year-1 cliff with an instant rebound.
+    - If price is above sustaining `run_rate_growth` at `hl_hi`, fix `half_life = hl_hi` (or `default_hl`
       when `run_rate_growth <= terminal_growth`) and solve for implied Year 1 growth (`mode = 'year1_above'`).
     """
     if base.margin <= 0:
@@ -163,7 +164,7 @@ def reverse_dcf_half_life(base: Base, p: Policy, run_rate_growth: float,
         return enterprise_value(base, g1, base.margin, p, half_life=h) - target
 
     def _pack(mode: str, y1: Optional[float], hl: Optional[float]) -> Dict[str, Any]:
-        if y1 is None or hl is None:
+        if y1 is None:
             return {"mode": "unsolvable", "year1_growth": None, "half_life_years": None, "cagr_5y": None}
         rows = project(base, y1, base.margin, p, half_life=hl)
         return {"mode": mode, "year1_growth": y1, "half_life_years": hl, "cagr_5y": cagr_5y(rows, base.revenue, p.explicit_years)}
@@ -174,7 +175,7 @@ def reverse_dcf_half_life(base: Base, p: Policy, run_rate_growth: float,
             if f_lo <= 0 <= f_hi:
                 return _pack("half_life", g1, _bisect_inc(ev_at_hl, hl_lo, hl_hi))
             if f_lo > 0:
-                return _pack("year1_below", reverse_dcf(base, p, g_lo, g1, half_life=hl_lo), hl_lo)
+                return _pack("constant_below", reverse_dcf(base, p, g_lo, g1, half_life=None), None)
             return _pack("year1_above", reverse_dcf(base, p, g1, g_hi, half_life=hl_hi), hl_hi)
         else:
             # g1 < terminal_growth: longer half-life keeps growth lower -> EV decreases with half-life
@@ -182,12 +183,13 @@ def reverse_dcf_half_life(base: Base, p: Policy, run_rate_growth: float,
                 hl = _solve(ev_at_hl, hl_lo, hl_hi)
                 return _pack("half_life", g1, hl)
             if f_hi > 0:
-                return _pack("year1_below", reverse_dcf(base, p, g_lo, g1, half_life=hl_lo), hl_lo)
+                return _pack("constant_below", reverse_dcf(base, p, g_lo, g1, half_life=None), None)
             return _pack("year1_above", reverse_dcf(base, p, g1, g_hi, half_life=default_hl), default_hl)
     # g1 == terminal_growth
-    g_sol = reverse_dcf(base, p, g_lo, g_hi, half_life=default_hl)
-    mode = "year1_below" if g_sol is not None and g_sol < g1 else "year1_above"
-    return _pack(mode, g_sol, default_hl)
+    g_const = reverse_dcf(base, p, g_lo, g_hi, half_life=None)
+    if g_const is not None and g_const < g1:
+        return _pack("constant_below", g_const, None)
+    return _pack("year1_above", reverse_dcf(base, p, g1, g_hi, half_life=default_hl), default_hl)
 
 
 def reverse_dcf_half_life_by_rate(base: Base, p: Policy, step: float, run_rate_growth: float,
