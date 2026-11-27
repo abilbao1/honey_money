@@ -268,7 +268,7 @@ def _scenario_table(d) -> List[str]:
         g_cell = (f"{F.pct(x['revenue_growth'])} (A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)"
                   if x.get("half_life_years") is not None else F.pct(x["revenue_growth"]))
         pol_tg = (num.get("policy") or {}).get("terminal_growth")
-        if x.get("terminal_growth") is not None and (x.get("terminal_regime") or (pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6)):
+        if x.get("terminal_growth") is not None and pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6:
             g_cell += f", term. {F.pct(x['terminal_growth'])}"
         L.append(f"| {SCEN[k]} | {F.pct(x['probability'], 0)} | {g_cell} | {rev5} | {F.pct(x['fcf_margin'])} | "
                  f"{F.num(s['value_low'], 0)} – **{F.num(s['value_mid'], 0)}** – {F.num(s['value_high'], 0)} $ | "
@@ -528,6 +528,47 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
                           "| Año | Vence | Flujo del bajista (FCF − SBC) | Caja al final |", "|---|---|---|---|"]
                 lines += [f"| {_month(r['period_end'])} | {F.usd(r['due'])} | {F.usd(r['cash_flow'])} | {F.usd(r['cash'])} |"
                           for r in bb["path"]]
+
+        elif blk == "growth_triangulation":
+            tri = d["res"].get("growth_triangulation")
+            if tri:
+                bu = tri.get("bottom_up") or {}
+                td = tri.get("top_down") or {}
+                h = tri.get("historical") or {}
+                disc = tri.get("discrepancy_pts")
+                hi_d = tri.get("high_discrepancy")
+                d_lbl = "discrepancia alta" if hi_d else "acuerdo razonable"
+                short_parts.append(
+                    f"contraste de crecimiento (3 vías): abajo arriba 2a {_pct(bu.get('cagr_2y'))}, "
+                    f"curva S sectorial 5a {_pct(td.get('cagr_5y_base'))}, análogos 5a {_pct(h.get('cagr_5y_p50'))} "
+                    f"(discrepancia {F.pts(disc, 1)} — {d_lbl})"
+                )
+                lines += [
+                    "", "**Contraste del crecimiento por 3 vías independientes (ciegas)**", "",
+                    "| Vía | Horizonte | Estimación central | Banda / referencia | Nota |",
+                    "|---|---|---|---|---|",
+                ]
+                bu_llm = bu.get("llm") or {}
+                bu_rng = bu_llm.get("range_y1_y2") or {}
+                bu_band = f"{_pct(bu_rng.get('low'))} a {_pct(bu_rng.get('high'))}" if bu_rng else "—"
+                bu_note = f"A1 {_pct(bu.get('y1'))}, A2 {_pct(bu.get('y2'))}" + (f"; confianza {bu_llm.get('confidence')}" if bu_llm.get("confidence") else "")
+                lines.append(f"| 1. Abajo arriba (ritmo, segmentos, cartera, guía) | Años 1–2 | {_pct(bu.get('cagr_2y'))} | {bu_band} | {bu_note} |")
+                td_py = td.get("python") or {}
+                td_c = td.get("curves") or {}
+                if td_py:
+                    td_band = (f"{_pct(td_c['bear']['cagr_5y'])} a {_pct(td_c['bull']['cagr_5y'])}" if ("bear" in td_c and "bull" in td_c) else "—")
+                    td_note = f"{td_py['sector_label']}: cuota hoy {F.pct(td_py['company_share'], 2)}, sector {F.pct(td_py['sector_growth_used'])}"
+                    lines.append(f"| 2. Arriba abajo + Curva S (sector cotizado SEC) | 5 años | {_pct(td.get('cagr_5y_base'))} | {td_band} | {td_note} |")
+                if h:
+                    h_band = f"P25 {_pct(h.get('cagr_5y_p25'))} a P75 {_pct(h.get('cagr_5y_p75'))}"
+                    crv = " → ".join(F.pct(g, 1) for g in (h.get("curve5") or []))
+                    lines.append(f"| 3. Histórica (análogos sector + fase, Python) | 5 años | {_pct(h.get('cagr_5y_p50'))} | {h_band} | curva A1→A5: {crv or '—'} |")
+                lines.append(f"\n**Discrepancia entre vías:** {F.pts(disc, 1)} ({'⚠️ discrepancia alta ≥ 8 pts: mayor incertidumbre' if hi_d else 'acuerdo razonable < 8 pts'}).")
+                for sym in tri.get("symptoms") or []:
+                    lines.append(f"- **Síntoma de posible ruptura ({sym['direction']}):** {sym['text']}")
+                gs = (the or {}).get("growth_synthesis") or {}
+                if isinstance(gs, dict) and gs.get("resolution"):
+                    lines.append(f"\n**Síntesis elegida (vía principal: {gs.get('primary_way', '?')}):** {gs.get('resolution')}{_ev(gs.get('evidence', []))}")
 
         elif blk == "scenarios_summary":
             sc = num.get("scenarios") or {}

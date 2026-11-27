@@ -337,7 +337,7 @@ def _scenario_table_html(d: Dict[str, Any]) -> str:
         g_cell = (f"{F.pct(x['revenue_growth'])} <span style='color:var(--muted)'>(A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)</span>"
                   if x.get("half_life_years") is not None else _esc(F.pct(x["revenue_growth"])))
         pol_tg = (num.get("policy") or {}).get("terminal_growth")
-        if x.get("terminal_growth") is not None and (x.get("terminal_regime") or (pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6)):
+        if x.get("terminal_growth") is not None and pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6:
             g_cell += f" <span style='color:var(--muted)'>· term. {_esc(F.pct(x['terminal_growth']))}</span>"
         trs.append(f"<tr><td><strong>{_esc(R.SCEN[k])}</strong></td>"
                    f"<td class='num'>{_esc(F.pct(x['probability'], 0))}</td>"

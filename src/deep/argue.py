@@ -87,37 +87,35 @@ def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
     cfg = load()["valuation"]
     sc_cfg = profile.get("scenarios") or {}
     mode = sc_cfg.get("mode", "half_life")
-    regimes = sc_cfg.get("terminal_regimes") or {}
-    reg_keys = "|".join(regimes) if regimes else ""
-    reg_field = f', "terminal_regime": "{reg_keys}"' if regimes else ""
-    reg_rule = ""
-    if regimes:
-        reg_desc = ", ".join(f"`{k}` ({v.get('label', F.pct(v['rate']))})" for k, v in regimes.items())
-        reg_rule = (f" Además, cada escenario elige un `terminal_regime` cerrado entre {reg_desc} "
-                    "(bajista <= normal <= alcista): esto permite modelar tanto empresas que crecen con la economía "
-                    "como negocios que se estancan o decrecen progresivamente en el escenario bajista.")
+    tg_b = sc_cfg.get("terminal_growth_bounds")
+    tg_field = ', "terminal_growth": 0.015' if tg_b else ""
+    tg_rule = ""
+    if tg_b:
+        tg_rule = (f" Además, cada escenario propone un `terminal_growth` numérico anclado en los datos "
+                   f"(entre {F.pct(tg_b[0])} y {F.pct(tg_b[1])}, con orden bajista <= normal <= alcista), "
+                   f"justificado por la curva S del sector y el año 5 de los análogos históricos — sin suponer un 2,5 % automático.")
     if mode == "constant":
         schema = (
-            f'   "bear": {{"revenue_growth": 0.0, "fcf_margin": 0.0{reg_field}, "narrative": "...", "evidence": ["..."]}},\n'
-            f'   "base": {{"revenue_growth": 0.0, "fcf_margin": 0.0{reg_field}, "narrative": "...", "evidence": ["..."]}},\n'
-            f'   "bull": {{"revenue_growth": 0.0, "fcf_margin": 0.0{reg_field}, "narrative": "...", "evidence": ["..."]}}'
+            f'   "bear": {{"revenue_growth": 0.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
+            f'   "base": {{"revenue_growth": 0.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
+            f'   "bull": {{"revenue_growth": 0.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}}'
         )
         rule = ("**Forma de los escenarios:** cada escenario propone `revenue_growth` (crecimiento anual constante de "
                 "ingresos en los años 1–5, como fracción: 0.05 = 5 %) y `fcf_margin` (margen FCF − remuneración en "
-                "acciones del año 5, como fracción)." + reg_rule)
+                "acciones del año 5, como fracción)." + tg_rule)
         return schema, rule, ""
     hl_lo, hl_hi = cfg["half_life_bounds"]
     schema = (
-        f'   "bear": {{"year1_growth": 0.0, "half_life_years": 3.0, "fcf_margin": 0.0{reg_field}, "narrative": "...", "evidence": ["..."]}},\n'
-        f'   "base": {{"year1_growth": 0.0, "half_life_years": 4.0, "fcf_margin": 0.0{reg_field}, "narrative": "...", "evidence": ["..."]}},\n'
-        f'   "bull": {{"year1_growth": 0.0, "half_life_years": 5.0, "fcf_margin": 0.0{reg_field}, "narrative": "...", "evidence": ["..."]}}'
+        f'   "bear": {{"year1_growth": 0.0, "half_life_years": 3.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
+        f'   "base": {{"year1_growth": 0.0, "half_life_years": 4.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
+        f'   "bull": {{"year1_growth": 0.0, "half_life_years": 5.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}}'
     )
-    target_txt = "el crecimiento terminal elegido en `terminal_regime`" if regimes else f"el terminal del {F.pct(cfg['terminal_growth'])}"
+    target_txt = "el crecimiento terminal anclado en datos (`terminal_growth`)" if tg_b else f"el terminal del {F.pct(cfg['terminal_growth'])}"
     rule = (f"**Forma de los escenarios:** cada escenario propone `year1_growth` (crecimiento de ingresos del año 1 "
             f"sobre los últimos 12 meses, como fracción: 0.05 = 5 %), `half_life_years` (entre {F.num(hl_lo, 1)} y "
             f"{F.num(hl_hi, 0)} años: años que tarda en reducirse a la mitad la brecha hacia {target_txt}) y "
             f"`fcf_margin` (margen FCF − remuneración en acciones del año 5, como fracción). El año 1 se estima a "
-            f"partir del ritmo actual, la guía en vigor y la cartera; Python proyectará los años 1–5 con esa curva." + reg_rule)
+            f"partir del ritmo actual, la guía en vigor y la cartera; Python proyectará los años 1–5 con esa curva." + tg_rule)
     return schema, rule, "; además, `year1_growth` debe ser no decreciente (`bear <= base <= bull`)"
 
 
@@ -154,6 +152,7 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
         slowdown_note=slowdown_note,
         base=ctx["base_text"], reverse=ctx["reverse_text"],
         coherence_context=ctx.get("coherence_context") or "(sin datos adicionales)",
+        growth_triangulation=ctx.get("growth_triangulation_text") or "(no activada en esta estrategia)",
         signals=ev["signals"], facts=ev["facts"], data=ev["data"], news=ev["news"], base_rates=ctx["base_rates_text"],
         first_year=br["first_year"], justify_pct=f"{br['justify_percentile']:.0%}", reject_pct=f"{br['reject_percentile']:.0%}",
         guidance_dev_pct=F.pct(coh["guidance_max_deviation"], 0),
@@ -166,7 +165,8 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
         milestone_metrics=", ".join(m_metrics), scenario_metrics=", ".join(ms["scenario_metrics"]),
         signposts_min=th["signposts_per_scenario"][0], signposts_max=th["signposts_per_scenario"][1],
         metrics=", ".join(inv["metrics"]), min_rules=inv["min_rules"], max_rules=inv["thesis_max_rules"], groups=_groups())
-    regimes = (profile.get("scenarios") or {}).get("terminal_regimes") or None
+    tg_b = (profile.get("scenarios") or {}).get("terminal_growth_bounds")
+    tg_bounds = (float(tg_b[0]), float(tg_b[1])) if tg_b else None
     key, answer, errors = ask_valid(
         conn, f"thesis:{ctx['ticker']}", user,
         lambda a: validate.check_thesis(
@@ -174,7 +174,7 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
             has_slowdown=has_slowdown, cutoff=ctx["cutoff"], segment_metrics=set(seg_ms),
             start_margin=ctx.get("start_margin"), margins_now=ctx.get("margins_now"),
             coherence_checks=ctx.get("coherence_checks"), pol=ctx.get("policy"),
-            required_fields=req_fields, terminal_regimes=regimes,
+            required_fields=req_fields, terminal_growth_bounds=tg_bounds,
         ),
         profile=profile,
     )
@@ -192,15 +192,16 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
     framing = profile.get("framing") or {}
     sc_cfg = profile.get("scenarios") or {}
     mode = sc_cfg.get("mode", "half_life")
-    regimes = sc_cfg.get("terminal_regimes") or None
-    reg_adj = ', "terminal_regime": null' if regimes else ""
-    reg_note = f' o el `terminal_regime` ({ "|".join(regimes) })' if regimes else ""
+    tg_b = sc_cfg.get("terminal_growth_bounds")
+    tg_bounds = (float(tg_b[0]), float(tg_b[1])) if tg_b else None
+    tg_adj = ', "terminal_growth": null' if tg_bounds else ""
+    tg_note = " o el `terminal_growth` (fracción)" if tg_bounds else ""
     if mode == "constant":
-        adj_schema = f'{{"revenue_growth": null, "fcf_margin": null{reg_adj}, "why": "...", "evidence": ["..."]}}'
-        adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `revenue_growth`, el `fcf_margin`{reg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
+        adj_schema = f'{{"revenue_growth": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
+        adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `revenue_growth`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
     else:
-        adj_schema = f'{{"year1_growth": null, "half_life_years": null, "fcf_margin": null{reg_adj}, "why": "...", "evidence": ["..."]}}'
-        adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`, la `half_life_years`, el `fcf_margin`{reg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
+        adj_schema = f'{{"year1_growth": null, "half_life_years": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
+        adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`, la `half_life_years`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
     user = prompt("antithesis.md", profile).format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
         antithesis_role=framing.get("antithesis_role", ""),
@@ -213,7 +214,7 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
     key, answer, errors = ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
                                     lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available,
-                                                                        pol=ctx.get("policy"), terminal_regimes=regimes),
+                                                                        pol=ctx.get("policy"), terminal_growth_bounds=tg_bounds),
                                     profile=profile)
     if answer is None:
         return None, []
@@ -261,10 +262,11 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
         computed_table="\n".join(lines), computed_summary=summary_line,
         signals=ctx["evidence"]["signals"], facts=ctx["evidence"]["facts"], data=ctx["evidence"]["data"],
     )
-    regimes = (profile.get("scenarios") or {}).get("terminal_regimes") or None
+    tg_b = (profile.get("scenarios") or {}).get("terminal_growth_bounds")
+    tg_bounds = (float(tg_b[0]), float(tg_b[1])) if tg_b else None
     key, answer, errors = ask_valid(
         conn, f"smell_test:{ctx['ticker']}", user,
-        lambda a: validate.check_smell_test(a, sc, ctx["evidence"]["pack"], pol=ctx.get("policy"), terminal_regimes=regimes),
+        lambda a: validate.check_smell_test(a, sc, ctx["evidence"]["pack"], pol=ctx.get("policy"), terminal_growth_bounds=tg_bounds),
         profile=profile,
     )
     if answer is None:

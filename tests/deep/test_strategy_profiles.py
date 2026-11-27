@@ -275,13 +275,15 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
 
     # Strategy isolation: mid_large and small_cap remain untouched
     assert not mid.get("strengths") and not sml.get("strengths")
-    assert not (mid.get("scenarios") or {}).get("terminal_regimes")
+    assert not (mid.get("scenarios") or {}).get("growth_triangulation")
+    assert not (mid.get("scenarios") or {}).get("terminal_growth_bounds")
     assert all("max_reds" in lv for lv in mid["checklist"]["risk_levels"])
 
-    # Value investing has severity tiers, 5 strengths, and 3 closed terminal regimes
+    # Value investing has severity tiers, 5 strengths, growth triangulation, and numeric terminal growth bounds
     assert any("max_critical_score" in lv for lv in val["checklist"]["risk_levels"])
     assert len(val["strengths"]) == 5
-    assert set(val["scenarios"]["terminal_regimes"]) == {"declive", "estancamiento", "economia"}
+    assert val["scenarios"]["growth_triangulation"] is True
+    assert val["scenarios"]["terminal_growth_bounds"] == [-0.03, 0.035]
 
     # Contextual warning reds alone (slowdown + working capital) NEVER escalate risk above "bajo"
     warn_only = [
@@ -336,10 +338,11 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
         "pricing_power": {"strength": "alto", "evidence_of_hikes": "Estable.", "evidence": ["F1"]},
         "value_focus": {"product_concentration": "invalida", "volume_vs_price": "sano", "internal_catalyst": "claro",
                         "summary": "Texto.", "evidence": ["F1"]},
+        "growth_synthesis": {"primary_way": "mixta", "resolution": "Combina abajo arriba y curva S sectorial.", "evidence": ["F1"]},
         "scenarios": {
-            "bear": {"year1_growth": 0.0, "half_life_years": 2.0, "fcf_margin": 0.12, "terminal_regime": "declive", "narrative": "n", "evidence": ["F1"]},
-            "base": {"year1_growth": 0.04, "half_life_years": 3.0, "fcf_margin": 0.16, "terminal_regime": "estancamiento", "narrative": "n", "evidence": ["F1"]},
-            "bull": {"year1_growth": 0.08, "half_life_years": 4.0, "fcf_margin": 0.20, "terminal_regime": "economia", "narrative": "n", "evidence": ["F1"]},
+            "bear": {"year1_growth": 0.0, "half_life_years": 2.0, "fcf_margin": 0.12, "terminal_growth": -0.015, "narrative": "n", "evidence": ["F1"]},
+            "base": {"year1_growth": 0.04, "half_life_years": 3.0, "fcf_margin": 0.16, "terminal_growth": 0.01, "narrative": "n", "evidence": ["F1"]},
+            "bull": {"year1_growth": 0.08, "half_life_years": 4.0, "fcf_margin": 0.20, "terminal_growth": 0.025, "narrative": "n", "evidence": ["F1"]},
         },
         "invalidation": [{"metric": "revenue_yoy", "operator": "<", "threshold": -0.05, "periods": 2, "description": "d"},
                          {"metric": "gross_margin", "operator": "<", "threshold": 0.40, "periods": 2, "description": "d"}],
@@ -353,10 +356,10 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
                       for k in ("bear", "base", "bull")},
     }
     req = val["framing"]["required_thesis_fields"]
-    regimes = val["scenarios"]["terminal_regimes"]
+    tg_bounds = tuple(val["scenarios"]["terminal_growth_bounds"])
     errs = validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
-                                 has_slowdown=False, required_fields=req, terminal_regimes=regimes)
+                                 has_slowdown=False, required_fields=req, terminal_growth_bounds=tg_bounds)
     assert any("value_focus.product_concentration" in e for e in errs)
     th["value_focus"]["product_concentration"] = "media"
     assert validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
-                                 has_slowdown=False, required_fields=req, terminal_regimes=regimes) == []
+                                 has_slowdown=False, required_fields=req, terminal_growth_bounds=tg_bounds) == []

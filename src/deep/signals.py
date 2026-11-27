@@ -318,7 +318,7 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
         if oi_k:
             eq_k = _near_inst("stockholders_equity", oi_k[0])
             cash_k = _near_inst("cash_and_equivalents", oi_k[0]) or 0.0
-            debt_k = (_near_inst("short_term_debt", oi_k[0]) or 0.0) + (_near_inst("long_term_debt_noncurrent", oi_k[0]) or 0.0)
+            debt_k = (_near_inst("debt_current", oi_k[0]) or 0.0) + (_near_inst("long_term_debt_noncurrent", oi_k[0]) or 0.0)
             if eq_k is not None:
                 ic_k = eq_k + debt_k - cash_k
                 if ic_k > 0:
@@ -337,7 +337,7 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
                           f"desviación típica anual del margen operativo en {len(op_ms)} años"))
 
     # Balance-sheet leverage & interest coverage
-    cash_ins, st_ins, lt_ins = instants(cf, "cash_and_equivalents"), instants(cf, "short_term_debt"), instants(cf, "long_term_debt_noncurrent")
+    cash_ins, st_ins, lt_ins = instants(cf, "cash_and_equivalents"), instants(cf, "debt_current"), instants(cf, "long_term_debt_noncurrent")
     if cash_ins or st_ins or lt_ins:
         cash0 = cash_ins[0][1] if cash_ins else 0.0
         debt0 = (st_ins[0][1] if st_ins else 0.0) + (lt_ins[0][1] if lt_ins else 0.0)

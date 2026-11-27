@@ -69,12 +69,8 @@ def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_off
     return b, sigs
 
 
-def scenario_terminal_growth(s: Dict[str, Any], pol: V.Policy,
-                             terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> float:
-    """Resolves a scenario's terminal growth from `terminal_regime`, explicit `terminal_growth`, or policy default."""
-    reg = s.get("terminal_regime")
-    if reg and terminal_regimes and reg in terminal_regimes:
-        return float(terminal_regimes[reg]["rate"])
+def scenario_terminal_growth(s: Dict[str, Any], pol: V.Policy) -> float:
+    """Resolves a scenario's terminal growth from explicit `terminal_growth` or policy default."""
     if s.get("terminal_growth") is not None:
         return float(s["terminal_growth"])
     return pol.terminal_growth
@@ -89,8 +85,7 @@ def scenario_params(s: Dict[str, Any]) -> Tuple[float, float, Optional[float]]:
 
 
 def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, pol: V.Policy,
-              run_rate_growth: Optional[float] = None,
-              terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Dict[str, Any]]:
+              run_rate_growth: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
     """{name: {...}} with the bear adjusted by the antithesis (the more prudent of the two)
     and «what the price discounts» first."""
     v = load()["valuation"]
@@ -98,14 +93,13 @@ def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, po
     adj = (anti or {}).get("bear_adjustment") or {}
     bear = sc["bear"]
     cur_g, cur_m, cur_hl = scenario_params(bear)
-    cur_tg = scenario_terminal_growth(bear, pol, terminal_regimes)
+    cur_tg = scenario_terminal_growth(bear, pol)
     cand_g = float(adj["year1_growth"]) if adj.get("year1_growth") is not None else (
         float(adj["revenue_growth"]) if adj.get("revenue_growth") is not None and cur_hl is None else cur_g
     )
     cand_hl = float(adj["half_life_years"]) if adj.get("half_life_years") is not None and cur_hl is not None else cur_hl
     cand_m = float(adj["fcf_margin"]) if adj.get("fcf_margin") is not None else cur_m
-    cand_reg = adj.get("terminal_regime") if (adj.get("terminal_regime") and terminal_regimes and adj["terminal_regime"] in terminal_regimes) else bear.get("terminal_regime")
-    cand_tg = float(terminal_regimes[cand_reg]["rate"]) if (cand_reg and terminal_regimes and cand_reg in terminal_regimes) else cur_tg
+    cand_tg = float(adj["terminal_growth"]) if adj.get("terminal_growth") is not None else cur_tg
     changed = (cand_g != cur_g) or (cand_hl != cur_hl) or (cand_m != cur_m) or (cand_tg != cur_tg)
     if changed and V.value_per_share(b, cand_g, cand_m, replace(pol, terminal_growth=cand_tg), half_life=cand_hl) < V.value_per_share(b, cur_g, cur_m, replace(pol, terminal_growth=cur_tg), half_life=cur_hl):
         if cur_hl is not None:
@@ -114,8 +108,7 @@ def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, po
         else:
             bear["revenue_growth"] = cand_g
         bear["fcf_margin"] = cand_m
-        if cand_reg is not None:
-            bear["terminal_regime"] = cand_reg
+        if adj.get("terminal_growth") is not None:
             bear["terminal_growth"] = cand_tg
         bear["adjusted_by_antithesis"] = True
         bear["evidence"] = adj.get("evidence") or bear.get("evidence")
@@ -139,8 +132,7 @@ def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, po
     return sc
 
 
-def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, Any]],
-                     terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Dict[str, Any]]:
+def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """Applies one-shot smell-test adjustments (if `keep` is False) to a copy of `sc`."""
     if not smell or smell.get("keep", True):
         return sc
@@ -151,14 +143,10 @@ def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, An
         if not isinstance(a, dict):
             continue
         changed = False
-        for field in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin"):
-            if a.get(field) is not None and (field in out[k] or field in ("year1_growth", "half_life_years", "fcf_margin")):
+        for field in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth"):
+            if a.get(field) is not None and (field in out[k] or field in ("year1_growth", "half_life_years", "fcf_margin", "terminal_growth")):
                 out[k][field] = float(a[field])
                 changed = True
-        if a.get("terminal_regime") and terminal_regimes and a["terminal_regime"] in terminal_regimes:
-            out[k]["terminal_regime"] = a["terminal_regime"]
-            out[k]["terminal_growth"] = float(terminal_regimes[a["terminal_regime"]]["rate"])
-            changed = True
         if changed:
             out[k]["adjusted_by_smell_test"] = True
             if a.get("why"):
@@ -169,8 +157,7 @@ def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, An
 
 
 def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
-            ngv_per_share: Optional[float] = None, run_rate_growth: Optional[float] = None,
-            terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+            ngv_per_share: Optional[float] = None, run_rate_growth: Optional[float] = None) -> Dict[str, Any]:
     """Everything the report shows about the scenarios."""
     v = load()["valuation"]
     probs = v["scenario_probabilities"]
@@ -178,7 +165,7 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
     out: Dict[str, Any] = {"scenarios": {}, "policy": {"discount_rate": pol.discount_rate, "terminal_growth": pol.terminal_growth}}
     for name, s in sc.items():
         g_in, m, hl = scenario_params(s)
-        tg = scenario_terminal_growth(s, pol, terminal_regimes) if name != "price" else pol.terminal_growth
+        tg = scenario_terminal_growth(s, pol) if name != "price" else pol.terminal_growth
         p_s = replace(pol, terminal_growth=tg)
         rows = V.project(b, g_in, m, p_s, half_life=hl)
         c5 = V.cagr_5y(rows, b.revenue, p_s.explicit_years) if hl is not None else g_in
@@ -190,7 +177,7 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
         x = {
             "revenue_growth": c5, "year1_growth": rows[0]["growth"], "half_life_years": hl,
             "year5_growth": g5, "year2_5_cagr": c25, "fcf_margin": m,
-            "terminal_growth": tg, "terminal_regime": s.get("terminal_regime"),
+            "terminal_growth": tg,
             "probability": probs.get(name), "range": rng, "rows": rows,
             "implied_return": V.implied_return(b, {name: spec}, p_s),
             "pe_today": b.price / eps1 if eps1 and eps1 > 0 else None,
@@ -202,7 +189,7 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
     three = {}
     for k in ("bear", "base", "bull"):
         g_in, m, hl = scenario_params(sc[k])
-        tg = scenario_terminal_growth(sc[k], pol, terminal_regimes)
+        tg = scenario_terminal_growth(sc[k], pol)
         three[k] = (g_in, m, hl, tg)
     out["weighted_return"] = V.implied_return(b, three, pol, probs)
     if run_rate_growth is not None:
@@ -219,7 +206,7 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
     else:
         out["reverse_by_rate"] = V.reverse_dcf_by_rate(b, pol, step, *v["reverse_dcf_growth_bounds"])
     base_g, base_m, base_hl = scenario_params(sc["base"])
-    base_tg = scenario_terminal_growth(sc["base"], pol, terminal_regimes)
+    base_tg = scenario_terminal_growth(sc["base"], pol)
     out["sensitivity"] = V.sensitivity(b, base_g, base_m, replace(pol, terminal_growth=base_tg), v["sensitivity_steps"], half_life=base_hl)
     out["coherence"] = coherence(b, out["scenarios"])
     comp = V.comparison({k: out["scenarios"][k]["range"]["mid"] for k in ("bear", "base", "bull")}, b.price, probs)

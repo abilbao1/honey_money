@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from src.db import connect, upsert
-from src.deep import (argue, base_rates, capital, fmt as F, insiders, llm, news, numbers as N, read, report, segments,
+from src.deep import (argue, base_rates, capital, fmt as F, growth as G, insiders, llm, news, numbers as N, read, report, segments,
                       signals as S, stated, tracking, valuation as V, write)
 from src.deep.baseline import percentile_of
 from src.deep.collect import collect, text_of
@@ -440,7 +440,31 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     if has_ngv and ngv_ps is not None:
         coh_lines.append(f"- Valor sin crecimiento (S:no_growth_value_per_share): {F.price(ngv_ps)} frente al precio de {F.price(b.price) if b else '?'}")
 
-    regimes = sc_cfg.get("terminal_regimes") or None
+    tri_text = None
+    if sc_cfg.get("growth_triangulation") and b is not None:
+        panel = G.load_sec_panel(cutoff)
+        sic4 = str(comp.record.get("sic") or "")
+        ff48 = ff48_of(sic4)
+        bu_py = G.bottom_up_summary(cf, sigs, ag, b.revenue)
+        td_py = G.sector_top_down(comp.cik, b.revenue, growth_now or 0.0, sic4, ff48, panel, cutoff)
+        hist = G.historical_analogs(comp.cik, b.revenue, growth_now, by.get("revenue_cagr_3y"),
+                                    margins_now.get("operating_margin"), ff48, panel, cutoff)
+        syms = G.regime_break_symptoms(cf, sigs)
+        bu_llm, bu_errs = G.ask_bottom_up(conn, comp.cik, comp.name, comp.ticker, cutoff, doc_ids, sigs, bu_py, profile)
+        if bu_llm is None:
+            return stage("growth_bottom_up")
+        if bu_errs:
+            return _stop(stage("growth_bottom_up"), comp.ticker, "la estimación abajo arriba", bu_errs)
+        td_llm = None
+        if td_py is not None:
+            td_llm, td_errs = G.ask_top_down(conn, comp.cik, comp.name, comp.ticker, cutoff, doc_ids, td_py, profile)
+            if td_llm is None:
+                return stage("growth_top_down")
+            if td_errs:
+                return _stop(stage("growth_top_down"), comp.ticker, "la estimación arriba abajo", td_errs)
+        tri = G.assemble(bu_py, bu_llm, td_py, td_llm, hist, syms, b.revenue)
+        _result(conn, aid, "growth_triangulation", tri)
+        tri_text = G.prompt_text(tri)
 
     def _coherence_checks(base_g: float, base_m: float, base_hl: Optional[float] = None, base_tg: Optional[float] = None):
         issues = []
@@ -475,6 +499,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
            "profile": profile,
            "has_slowdown": slow_color in ("red", "amber"), "slowdown_color": slow_color,
            "coherence_context": "\n".join(coh_lines) or "(sin guía vigente ni historial de 3 años)",
+           "growth_triangulation_text": tri_text,
            "segment_metrics": seg_metrics, "start_margin": b.margin if b else None, "margins_now": margins_now,
            "coherence_checks": _coherence_checks, "policy": pol,
            "base_text": _base_text(b, pol, reported, ngv_ps if has_ngv else None, half_life_mode=use_hl) if b else "Sin datos de mercado o de flujo de caja suficientes.",
@@ -496,8 +521,8 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
 
     auto_ms: List[Dict[str, Any]] = []
     if b and the.get("scenarios"):
-        sc = N.scenarios(the, anti, b, pol, run_rate_growth=eff_rr_growth, terminal_regimes=regimes)
-        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth, terminal_regimes=regimes)
+        sc = N.scenarios(the, anti, b, pol, run_rate_growth=eff_rr_growth)
+        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
         if sc_cfg.get("smell_test"):
             smell, errors = argue.smell_test(conn, ctx, sc, res)
             if smell is None:
@@ -514,8 +539,8 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 for k in ("bear", "base", "bull")
             }
             if not smell.get("keep", True):
-                sc = N.apply_smell_test(sc, smell, terminal_regimes=regimes)
-                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth, terminal_regimes=regimes)
+                sc = N.apply_smell_test(sc, smell)
+                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
             res["smell_test"] = {
                 "keep": bool(smell.get("keep", True)),
                 "assessment": smell.get("assessment", ""),
@@ -523,7 +548,7 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
                 "evidence": smell.get("evidence") or [],
                 "before": before_summary,
             }
-        N.store(conn, aid, sc, res, pol, terminal_regimes=regimes)
+        N.store(conn, aid, sc, res, pol)
         discarded_ms: List[str] = []
         auto_ms = tracking.auto_milestones(b, res, checks, run_rate_rev=run_rate_rev, discarded_out=discarded_ms)
         if discarded_ms:

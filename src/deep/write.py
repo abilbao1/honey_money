@@ -149,6 +149,12 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec,
         if len(rows) >= 5:
             put(f"R:{k}.revenue5", F.usd(rows[4]["revenue"]))
     put("R:weighted_return", F.pct(num.get("weighted_return")))
+    tri = d["res"].get("growth_triangulation") or {}
+    if tri:
+        put("R:growth_bu_2y", F.pct((tri.get("bottom_up") or {}).get("cagr_2y")))
+        put("R:growth_td_5y", F.pct((tri.get("top_down") or {}).get("cagr_5y_base")))
+        put("R:growth_hist_5y", F.pct((tri.get("historical") or {}).get("cagr_5y_p50")))
+        put("R:growth_discrepancy", F.pts(tri.get("discrepancy_pts"), 1))
     comp = num.get("comparison") or {}
     put("R:weighted_value", F.price(comp.get("weighted_value")))
     put("R:weighted_vs_price", F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else None)
@@ -379,6 +385,13 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
             st = d["strengths"]
             L.append(f"- fortalezas cumplidas: {{R:strengths_met}} = {vals.get('R:strengths_met', '?')} de {{R:strengths_total}} = {vals.get('R:strengths_total', '?')} "
                      + "(" + "; ".join(f"{x['label']}: {'sí' if x['met'] else 'no'}" for x in st) + ")")
+        if "growth_triangulation" in blocks and d["res"].get("growth_triangulation"):
+            tri = d["res"]["growth_triangulation"]
+            L.append(f"- contraste 3 vías crecimiento: abajo arriba 2a {{R:growth_bu_2y}} = {vals.get('R:growth_bu_2y', 'sin dato')}, "
+                     f"curva S sectorial 5a {{R:growth_td_5y}} = {vals.get('R:growth_td_5y', 'sin dato')}, "
+                     f"análogos históricos 5a {{R:growth_hist_5y}} = {vals.get('R:growth_hist_5y', 'sin dato')}; "
+                     f"discrepancia {{R:growth_discrepancy}} = {vals.get('R:growth_discrepancy', '?')} "
+                     f"({'ALTA' if tri.get('high_discrepancy') else 'acuerdo'})")
         if "downside_summary" in blocks:
             bb = (d["res"].get("numbers") or {}).get("bear_balance") or {}
             if bb.get("source"):

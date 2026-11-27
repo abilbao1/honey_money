@@ -14,6 +14,9 @@ DCF INVERSO (Python): {reverse}
 REFERENCIAS DE COHERENCIA (Python):
 {coherence_context}
 
+ESTIMACIÓN DEL CRECIMIENTO POR 3 VÍAS INDEPENDIENTES (CIEGAS):
+{growth_triangulation}
+
 SEÑALES (Python; color de la lista de {danger_name}):
 {signals}
 

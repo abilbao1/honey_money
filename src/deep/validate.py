@@ -147,21 +147,16 @@ def check_signposts(sp: Dict[str, Any], available: Dict[str, int]) -> List[str]:
     return errors
 
 
-def _scenario_tg(s: Dict[str, Any], pol: V.Policy,
-                 terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> float:
-    reg = s.get("terminal_regime")
-    if reg and terminal_regimes and reg in terminal_regimes:
-        return float(terminal_regimes[reg]["rate"])
+def _scenario_tg(s: Dict[str, Any], pol: V.Policy) -> float:
     if s.get("terminal_growth") is not None:
         return float(s["terminal_growth"])
     return pol.terminal_growth
 
 
-def _scenario_spec(s: Dict[str, Any], pol: V.Policy,
-                   terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> Tuple[float, float, Optional[float], float, float, float]:
+def _scenario_spec(s: Dict[str, Any], pol: V.Policy) -> Tuple[float, float, Optional[float], float, float, float]:
     """(growth_input, fcf_margin, half_life_or_None, cagr_5y, cagr_2_5, terminal_growth) of one scenario dict."""
     m = float(s["fcf_margin"])
-    tg = _scenario_tg(s, pol, terminal_regimes)
+    tg = _scenario_tg(s, pol)
     p_s = replace(pol, terminal_growth=tg)
     if s.get("year1_growth") is not None and s.get("half_life_years") is not None:
         g1, hl = float(s["year1_growth"]), float(s["half_life_years"])
@@ -181,12 +176,11 @@ def _default_policy() -> V.Policy:
 
 def _scenario_bounds(metric: str, sc: Dict[str, Any], start_margin: Optional[float],
                      margins_now: Optional[Dict[str, float]],
-                     pol: Optional[V.Policy] = None,
-                     terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> Optional[Tuple[float, float, float]]:
+                     pol: Optional[V.Policy] = None) -> Optional[Tuple[float, float, float]]:
     """(bear, base, bull) reference level for a scenario metric, or None if not a scenario metric."""
     p = pol or _default_policy()
     try:
-        specs = [_scenario_spec(sc[k], p, terminal_regimes) for k in ("bear", "base", "bull")]
+        specs = [_scenario_spec(sc[k], p) for k in ("bear", "base", "bull")]
         bg, ng, ug = (sp[3] for sp in specs)      # 5-year CAGR (or constant growth)
         bm, nm, um = (sp[1] for sp in specs)
     except (KeyError, TypeError, ValueError):
@@ -207,8 +201,7 @@ _OPPOSITE = {("<", ">"), ("<", ">="), ("<=", ">"), ("<=", ">="), (">", "<"), (">
 def check_milestones(milestones: Any, sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], cutoff: str,
                      available: Dict[str, int], segment_metrics: Optional[set] = None,
                      start_margin: Optional[float] = None, margins_now: Optional[Dict[str, float]] = None,
-                     pol: Optional[V.Policy] = None,
-                     terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+                     pol: Optional[V.Policy] = None) -> List[str]:
     cfg_m, inv = load()["milestones"], load()["invalidation"]
     lo_n, hi_n = cfg_m["thesis_count"]
     ms = milestones if isinstance(milestones, list) else []
@@ -246,7 +239,7 @@ def check_milestones(milestones: Any, sc: Dict[str, Any], inv_rules: List[Dict[s
         if not (m.get("evidence") or []):
             errors.append(f"{tag}: falta evidencia citada")
         if isinstance(m.get("threshold"), (int, float)) and metric in cfg_m["scenario_metrics"]:
-            bnds = _scenario_bounds(metric, sc, start_margin, margins_now, pol, terminal_regimes)
+            bnds = _scenario_bounds(metric, sc, start_margin, margins_now, pol)
             if bnds is not None:
                 bear_v, base_v, _ = bnds
                 lo_v, hi_v = min(bear_v, base_v), max(bear_v, base_v)
@@ -263,8 +256,7 @@ def check_milestones(milestones: Any, sc: Dict[str, Any], inv_rules: List[Dict[s
 
 def check_skeleton(sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], sp: Dict[str, Any],
                    start_margin: Optional[float] = None, margins_now: Optional[Dict[str, float]] = None,
-                   pol: Optional[V.Policy] = None,
-                   terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+                   pol: Optional[V.Policy] = None) -> List[str]:
     """Checks Round 6 A skeleton: invalidation on or below bear for scenario metrics; signposts
     ordered bear < base < bull (or reversed for days) and inside their scenario bands."""
     cfg_m = load()["milestones"]
@@ -273,7 +265,7 @@ def check_skeleton(sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], sp: Dict
     for i, r in enumerate(inv_rules or []):
         m = r.get("metric")
         if m in cfg_m["scenario_metrics"] and r.get("operator") in ("<", "<=") and isinstance(r.get("threshold"), (int, float)):
-            bnds = _scenario_bounds(m, sc, start_margin, margins_now, pol, terminal_regimes)
+            bnds = _scenario_bounds(m, sc, start_margin, margins_now, pol)
             if bnds is not None and float(r["threshold"]) > bnds[0] + 1e-6:
                 errors.append(f"invalidation[{i}]: umbral de {m} ({r['threshold']:.3f}) está por encima del camino bajista ({bnds[0]:.3f})")
     by_metric: Dict[str, Dict[str, float]] = {}
@@ -284,7 +276,7 @@ def check_skeleton(sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], sp: Dict
                 continue
             by_metric.setdefault(m, {})[k] = float(th)
             if m in ("revenue_yoy", "revenue_ttm_yoy", "fcf_after_sbc_margin_ttm"):
-                bnds = _scenario_bounds(m, sc, start_margin, margins_now, pol, terminal_regimes)
+                bnds = _scenario_bounds(m, sc, start_margin, margins_now, pol)
                 if bnds is not None:
                     bv, nv, uv = bnds
                     if k == "bear" and float(th) > (bv + nv) / 2 + 1e-6:
@@ -321,7 +313,7 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
                  coherence_checks: Optional[Callable] = None,
                  pol: Optional[V.Policy] = None,
                  required_fields: Optional[List[Dict[str, Any]]] = None,
-                 terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+                 terminal_growth_bounds: Optional[Tuple[float, float]] = None) -> List[str]:
     cfg = load()
     p = pol or _default_policy()
     errors = check_claims(t, pack)
@@ -371,12 +363,13 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
     bounds = cfg["valuation"]["assumption_bounds"]
     lo_m, hi_m = bounds["fcf_margin"]
     try:
-        if terminal_regimes:
+        if terminal_growth_bounds is not None:
+            lo_tg, hi_tg = float(terminal_growth_bounds[0]), min(float(terminal_growth_bounds[1]), p.discount_rate - 0.02)
             for k in ("bear", "base", "bull"):
-                reg = (sc.get(k) or {}).get("terminal_regime")
-                if reg not in terminal_regimes:
-                    errors.append(f"scenarios.{k}.terminal_regime: debe ser uno de {list(terminal_regimes)}")
-        specs = [_scenario_spec(sc[k], p, terminal_regimes) for k in ("bear", "base", "bull")]
+                tg_v = (sc.get(k) or {}).get("terminal_growth")
+                if not isinstance(tg_v, (int, float)) or not (lo_tg - 1e-9 <= float(tg_v) <= hi_tg + 1e-9):
+                    errors.append(f"scenarios.{k}.terminal_growth: debe ser una fracción entre {lo_tg:.3f} y {hi_tg:.3f}")
+        specs = [_scenario_spec(sc[k], p) for k in ("bear", "base", "bull")]
         g_in = [sp[0] for sp in specs]
         m = [sp[1] for sp in specs]
         hl = [sp[2] for sp in specs]
@@ -386,8 +379,8 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
         uses_hl = all(h is not None for h in hl)
         if not (c5[0] < c5[1] < c5[2] and m[0] < m[1] < m[2]):
             errors.append("scenarios: no se cumple bajista < normal < alcista")
-        if terminal_regimes and not (tgs[0] <= tgs[1] <= tgs[2]):
-            errors.append("scenarios: el régimen terminal debe ser no decreciente (bajista <= normal <= alcista)")
+        if terminal_growth_bounds is not None and not (tgs[0] <= tgs[1] <= tgs[2]):
+            errors.append("scenarios: el crecimiento terminal debe ser no decreciente (bajista <= normal <= alcista)")
         if uses_hl and not (g_in[0] <= g_in[1] <= g_in[2]):
             errors.append("scenarios: el crecimiento del año 1 debe ser no decreciente (bajista <= normal <= alcista)")
         if uses_hl:
@@ -426,15 +419,15 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
         errors.append(f"invalidation: debe tener de {inv['min_rules']} a {inv['thesis_max_rules']} criterios")
     extra_errs = []
     if cutoff is not None:
-        extra_errs += check_milestones(t.get("milestones"), sc, rules, cutoff, available, segment_metrics, start_margin, margins_now, p, terminal_regimes)
-        extra_errs += check_skeleton(sc, rules, t.get("signposts") or {}, start_margin, margins_now, p, terminal_regimes)
+        extra_errs += check_milestones(t.get("milestones"), sc, rules, cutoff, available, segment_metrics, start_margin, margins_now, p)
+        extra_errs += check_skeleton(sc, rules, t.get("signposts") or {}, start_margin, margins_now, p)
     return (errors + check_rules(rules, available, "invalidation") + check_rule_set(rules, "invalidation")
             + check_signposts(t.get("signposts"), available) + extra_errs)
 
 
 def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, available: Dict[str, int],
                      pol: Optional[V.Policy] = None,
-                     terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+                     terminal_growth_bounds: Optional[Tuple[float, float]] = None) -> List[str]:
     p = pol or _default_policy()
     errors = check_claims(a, pack)
     for i, o in enumerate(a.get("objections", [])):
@@ -443,18 +436,20 @@ def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, avai
     if not a.get("objections"):
         errors.append("objections: el pre-mortem no plantea ninguna objeción")
     adj, bear = a.get("bear_adjustment") or {}, (thesis.get("scenarios") or {}).get("bear") or {}
-    if adj.get("terminal_regime") is not None and terminal_regimes and adj["terminal_regime"] not in terminal_regimes:
-        errors.append(f"bear_adjustment.terminal_regime: debe ser null o uno de {list(terminal_regimes)}")
+    if adj.get("terminal_growth") is not None and terminal_growth_bounds is not None:
+        lo_tg, hi_tg = float(terminal_growth_bounds[0]), min(float(terminal_growth_bounds[1]), p.discount_rate - 0.02)
+        if not isinstance(adj["terminal_growth"], (int, float)) or not (lo_tg - 1e-9 <= float(adj["terminal_growth"]) <= hi_tg + 1e-9):
+            errors.append(f"bear_adjustment.terminal_growth: debe ser null o una fracción entre {lo_tg:.3f} y {hi_tg:.3f}")
     try:
-        bg, bm, bhl, _, _, btg = _scenario_spec(bear, p, terminal_regimes)
+        bg, bm, bhl, _, _, btg = _scenario_spec(bear, p)
         cg = float(adj["year1_growth"]) if adj.get("year1_growth") is not None else (
             float(adj["revenue_growth"]) if adj.get("revenue_growth") is not None and bhl is None else bg
         )
         chl = float(adj["half_life_years"]) if adj.get("half_life_years") is not None and bhl is not None else bhl
         cm = float(adj["fcf_margin"]) if adj.get("fcf_margin") is not None else bm
-        ctg = float(terminal_regimes[adj["terminal_regime"]]["rate"]) if (adj.get("terminal_regime") and terminal_regimes and adj["terminal_regime"] in terminal_regimes) else btg
+        ctg = float(adj["terminal_growth"]) if adj.get("terminal_growth") is not None else btg
         dummy = V.Base(revenue=100.0, margin=max(0.05, bm), net_debt=0.0, shares=1.0, price=1.0)
-        if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_regime")):
+        if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth")):
             if V.value_per_share(dummy, cg, cm, replace(p, terminal_growth=ctg), half_life=chl) > V.value_per_share(dummy, bg, bm, replace(p, terminal_growth=btg), half_life=bhl) + 1e-9:
                 errors.append("bear_adjustment: el ajuste es más optimista que el escenario bajista de la tesis")
     except (KeyError, TypeError, ValueError):
@@ -466,7 +461,7 @@ def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, avai
 
 def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], pack: Pack,
                      pol: Optional[V.Policy] = None,
-                     terminal_regimes: Optional[Dict[str, Dict[str, Any]]] = None) -> List[str]:
+                     terminal_growth_bounds: Optional[Tuple[float, float]] = None) -> List[str]:
     """Validates the one-shot smell test (keep: true|false, optional cited adjustments keeping order and bounds)."""
     from src.deep import numbers as N
 
@@ -486,9 +481,11 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
             a = adjs.get(k) or {}
             if not isinstance(a, dict):
                 continue
-            if a.get("terminal_regime") is not None and terminal_regimes and a["terminal_regime"] not in terminal_regimes:
-                errors.append(f"adjustments.{k}.terminal_regime: debe ser null o uno de {list(terminal_regimes)}")
-            if any(a.get(f) is not None for f in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_regime")):
+            if a.get("terminal_growth") is not None and terminal_growth_bounds is not None:
+                lo_tg, hi_tg = float(terminal_growth_bounds[0]), min(float(terminal_growth_bounds[1]), p.discount_rate - 0.02)
+                if not isinstance(a["terminal_growth"], (int, float)) or not (lo_tg - 1e-9 <= float(a["terminal_growth"]) <= hi_tg + 1e-9):
+                    errors.append(f"adjustments.{k}.terminal_growth: debe ser null o una fracción entre {lo_tg:.3f} y {hi_tg:.3f}")
+            if any(a.get(f) is not None for f in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth")):
                 any_change = True
                 if not str(a.get("why") or "").strip():
                     errors.append(f"adjustments.{k}.why: falta justificar el cambio")
@@ -497,17 +494,17 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
         if not any_change:
             errors.append("adjustments: keep es false pero no hay ningún ajuste numérico")
         else:
-            sc_after = N.apply_smell_test(sc_before, ans, terminal_regimes=terminal_regimes)
+            sc_after = N.apply_smell_test(sc_before, ans)
             bounds = load()["valuation"]["assumption_bounds"]
             lo_m, hi_m = bounds["fcf_margin"]
             try:
-                specs = [_scenario_spec(sc_after[k], p, terminal_regimes) for k in ("bear", "base", "bull")]
+                specs = [_scenario_spec(sc_after[k], p) for k in ("bear", "base", "bull")]
                 g_in, m, hl, c5, tgs = [sp[0] for sp in specs], [sp[1] for sp in specs], [sp[2] for sp in specs], [sp[3] for sp in specs], [sp[5] for sp in specs]
                 uses_hl = all(h is not None for h in hl)
                 if not (c5[0] < c5[1] < c5[2] and m[0] < m[1] < m[2]):
                     errors.append("adjustments: tras los cambios no se cumple bajista < normal < alcista")
-                if terminal_regimes and not (tgs[0] <= tgs[1] <= tgs[2]):
-                    errors.append("adjustments: el régimen terminal debe quedar no decreciente (bajista <= normal <= alcista)")
+                if terminal_growth_bounds is not None and not (tgs[0] <= tgs[1] <= tgs[2]):
+                    errors.append("adjustments: el crecimiento terminal debe quedar no decreciente (bajista <= normal <= alcista)")
                 if uses_hl:
                     lo_g1, hi_g1 = bounds["year1_growth"]
                     lo_hl, hi_hl = bounds["half_life_years"]
