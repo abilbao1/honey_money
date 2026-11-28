@@ -30,6 +30,8 @@
         Text change of items 1A and 7 of every 10-K of the universe (reference of the 1A percentile).
     federales deep base-rates --cutoff D
         Base rates of companyfacts (all companies, also those that stopped filing) up to D.
+    federales macro [--cutoff D] [--offline]
+        Deterministic market-climate snapshot (FRED rates/credit/curve + Yahoo VIX/SPY + internal FAST/DEEP comparison).
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
@@ -80,6 +82,10 @@ def main(argv=None) -> int:
     p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
     p_deep.add_argument("--cutoff", help="check / base-rates: facts filed up to this date (default: today).")
 
+    p_macro = sub.add_parser("macro", help="Market climate and multi-strategy context (FRED + VIX/SPY + internal FAST/DEEP).")
+    p_macro.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
+    p_macro.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
+
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
     fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
@@ -102,6 +108,8 @@ def main(argv=None) -> int:
         _fetch(args)
     elif args.command == "deep":
         _deep(args, parser)
+    elif args.command == "macro":
+        _macro(args)
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
@@ -167,6 +175,19 @@ def _deep(args, parser) -> None:
         return
     for ticker, stage in deep_run.run(args.run_dir, only=args.only, online=not args.offline).items():
         print(f"{ticker:6s} {stage}")
+
+
+def _macro(args) -> None:
+    from src.macro import engine as macro_engine
+
+    snap, json_path, md_path = macro_engine.run(cutoff=args.cutoff, online=not args.offline)
+    print(snap["deep_context_line"])
+    alloc = snap["allocation"]
+    w_str = " · ".join(f"{k}: {v:.0%}" for k, v in alloc["suggested_weights"].items())
+    print(f"Orientación dinero nuevo: {w_str}")
+    if snap["tactical"]["review_watchlist"]:
+        print("AVISO TÁCTICO: conviene revisar la watchlist de DEEP.")
+    print(f"Guardado en {md_path} y {json_path}")
 
 
 def _fetch(args) -> None:

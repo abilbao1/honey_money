@@ -1,0 +1,14 @@
+"""Configuration loader for src/macro/ (config/macro.json)."""
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict
+
+from src.screening.config.settings import settings
+
+CONFIG_PATH = settings.FEDERALES_ROOT / "config" / "macro.json"
+
+
+@lru_cache(maxsize=1)
+def load() -> Dict[str, Any]:
+    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))

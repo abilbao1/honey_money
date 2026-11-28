@@ -45,7 +45,7 @@ Detalle: `docs/audits/value_investing.md` (auditoría de cierre) y `docs/strateg
 
 ---
 
-## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ← PRIORIDAD ACTUAL
+## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ← PRIORIDAD SIGUIENTE
 
 Objetivo: auditar por qué el universo pasa de `5.467` emisores con datos SEC a `937` tras la higiene (`4.313` higiene + `337` `DATA_QUALITY`) y recuperar las empresas estadounidenses válidas que hoy se pierden por etiquetas XBRL faltantes, capitalización multiclase o falta de respaldo anual.
 
@@ -56,26 +56,24 @@ Objetivo: auditar por qué el universo pasa de `5.467` emisores con datos SEC a 
 
 ---
 
-## Fase 2 — Interfaz, portfolio, watchlist y diario (herramienta centralizada)
+## Fase 2 — Contexto macro/mercado (`src/macro/`) e integración de análisis técnico (`src/technical/`)  ← EN CURSO (2.0)
 
-- [ ] 2.1 Ampliar la base de datos local (`data/federales.db`) con portfolio, watchlist y diario de inversión.
-- [ ] 2.2 Interfaz Streamlit como capa fina sobre la librería (`src/`) para ejecutar FAST/DEEP, consultar fichas y revisar alertas de `deep check`.
-- [ ] 2.3 Revisión visual de las plantillas HTML (FAST y DEEP): gráficos integrados en su sección, párrafos concisos, detalle desplegable y modo oscuro.
-- [ ] 2.4 Watchlist (entrada desde FAST/DEEP o manual) y alertas de precio objetivo.
-- [ ] 2.5 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
-- [ ] 2.6 Diario de inversión: tesis, entrada, criterios de invalidación, historial de revisiones en dos capas y cambios de estado.
-- [ ] 2.7 **Auditoría de cierre**.
+- [~] 2.0 **Módulo mecánico de contexto macro y de mercado (`src/macro/`, `federales macro`):** 5 variables diarias sin retardo (bono 10Y y tipo real 10Y, diferenciales *High Yield* y *BBB*, curva `10Y − 2Y` informativa, `VIX`/`VIX3M` y tendencia/caída de `SPY`) + comparativa interna entre estrategias propias de FAST/DEEP. Orientación suave para dinero nuevo, aviso táctico de revisión de *watchlist* con VIX alto, contexto ligero para DEEP y contrato limpio para `src/technical/`. Valorar al cierre si añadir capa narrativa/riesgos con LLM.
+- [ ] 2.1 Corregir `tecnica`: beta real frente a `SPY` (eliminar la copia falsa en `demo.py`), conectar las 6 secciones hoy vacías (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`), limpiar dependencias y sacar `__pycache__`.
+- [ ] 2.2 Integrar `tecnica` como `src/technical/` de `federales` (caché local de Twelve Data / Yahoo) y conectarlo con DEEP (`rango de valor`, `maximum_acceptable_price`, `deep check`) y con `src/macro/` (`VIX`, `SPY`, crédito).
+- [ ] 2.3 Reglas de gestión de posición en `src/technical/`: bloquear promediación a la baja cuando la alerta de tesis de `deep check` sea nivel ≥ 2 (`debilitada` o `rota`); permitir piramidación solo con confirmación fundamental (`reforzada` / hitos) + confirmación técnica + precio bajo `maximum_acceptable_price`.
+- [ ] 2.4 **Auditoría de cierre**.
 
 ---
 
-## Fase 3 — Análisis técnico (corrección e integración de `tecnica`)
+## Fase 3 — Interfaz, portfolio, watchlist y diario (herramienta centralizada)
 
-- [ ] 3.1 Corregir la beta falsa (el SPY era una copia de la propia acción en `demo.py`).
-- [ ] 3.2 Conectar las secciones que hoy salen vacías (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`).
-- [ ] 3.3 Limpiar `requirements.txt` y sacar `__pycache__` de git.
-- [ ] 3.4 Integrar como módulo `src/technical/` de federales, con caché local de Twelve Data.
-- [ ] 3.5 Alimentar el plan de entrada por tramos con el rango de valor que produce DEEP.
-- [ ] 3.6 Datos de mercado para el análisis (momentum relativo, posiciones cortas, volatilidad).
+- [ ] 3.1 Ampliar la base de datos local (`data/federales.db`) con portfolio, watchlist y diario de inversión.
+- [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería (`src/`) para ejecutar FAST/DEEP/macro/técnico, consultar fichas y revisar alertas de `deep check`.
+- [ ] 3.3 Revisión visual de las plantillas HTML (FAST y DEEP): gráficos integrados en su sección, párrafos concisos, detalle desplegable y modo oscuro.
+- [ ] 3.4 Watchlist (entrada desde FAST/DEEP o manual) conectada con alertas de precio objetivo y picos de VIX.
+- [ ] 3.5 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
+- [ ] 3.6 Diario de inversión: tesis, entrada, criterios de invalidación, historial de revisiones en dos capas y cambios de estado.
 - [ ] 3.7 **Auditoría de cierre**.
 
 ---

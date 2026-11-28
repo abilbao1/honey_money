@@ -1,0 +1,86 @@
+{
+  "version": "1.0.0",
+  "description": "Deterministic market-climate and multi-strategy context (zero lagging macro prints; daily market prices + internal FAST/DEEP comparison).",
+  "cache_max_age_hours": 12,
+  "history_years": 10,
+  "windows_trading_days": {
+    "1m": 21,
+    "3m": 63,
+    "6m": 126,
+    "1y": 252
+  },
+  "fred": {
+    "base_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}",
+    "series": {
+      "us10y": {"id": "DGS10", "label": "Bono EE. UU. 10 años", "unit": "pct"},
+      "us10y_real": {"id": "DFII10", "label": "Tipo real EE. UU. 10 años (TIPS)", "unit": "pct"},
+      "curve_10y_2y": {"id": "T10Y2Y", "label": "Pendiente curva 10A − 2A", "unit": "pct"},
+      "hy_oas": {"id": "BAMLH0A0HYM2", "label": "Diferencial de crédito High Yield (OAS)", "unit": "pct"},
+      "bbb_oas": {"id": "BAMLC0A4CBBB", "label": "Diferencial de crédito BBB (OAS)", "unit": "pct"}
+    }
+  },
+  "yahoo": {
+    "series": {
+      "vix": {"symbol": "^VIX", "label": "VIX (volatilidad implícita 30d)", "unit": "level"},
+      "vix3m": {"symbol": "^VIX3M", "label": "VIX3M (volatilidad implícita 3m)", "unit": "level"},
+      "spy": {"symbol": "SPY", "label": "S&P 500 (SPY)", "unit": "price"}
+    }
+  },
+  "thresholds": {
+    "equity_hurdle_rate_pct": 9.0,
+    "rates": {
+      "real_high": 2.0,
+      "real_low": 0.5,
+      "nominal_high": 4.5,
+      "nominal_low": 2.5,
+      "trend_3m_change_pts": 0.40
+    },
+    "credit": {
+      "hy_relaxed": 3.5,
+      "hy_tense": 4.75,
+      "hy_stress": 6.0,
+      "hy_jump_1m_alert": 1.0,
+      "bbb_tense": 1.65,
+      "bbb_stress": 2.25
+    },
+    "curve": {
+      "inverted_below": 0.0,
+      "recent_inversion_lookback_days": 252
+    },
+    "vix": {
+      "complacency_below": 15.0,
+      "caution_from": 22.0,
+      "panic_from": 28.0,
+      "backwardation_ratio": 1.02
+    },
+    "spy": {
+      "sma_window": 200,
+      "pullback_drawdown": -0.10,
+      "bear_drawdown": -0.20
+    }
+  },
+  "allocation": {
+    "description": "Soft orientation for NEW money across strategies (user always decides). Never triggers selling existing positions.",
+    "base_weights": {
+      "VALUE_INVESTING": 0.40,
+      "MID_LARGE_COMPOUNDER": 0.40,
+      "SMALL_CAP_ASYMMETRY": 0.20
+    },
+    "strategy_labels": {
+      "VALUE_INVESTING": "Value Investing (calidad barata)",
+      "MID_LARGE_COMPOUNDER": "Growth / Compounders (futura Fase 4)",
+      "SMALL_CAP_ASYMMETRY": "Small Caps (futura Fase 4)"
+    },
+    "min_weight": 0.10,
+    "max_weight": 0.65,
+    "tilts": {
+      "high_real_rates": {"VALUE_INVESTING": 0.08, "MID_LARGE_COMPOUNDER": -0.05, "SMALL_CAP_ASYMMETRY": -0.03},
+      "low_real_rates": {"VALUE_INVESTING": -0.05, "MID_LARGE_COMPOUNDER": 0.05, "SMALL_CAP_ASYMMETRY": 0.00},
+      "rates_falling_fast": {"VALUE_INVESTING": -0.04, "MID_LARGE_COMPOUNDER": 0.04, "SMALL_CAP_ASYMMETRY": 0.00},
+      "credit_stress": {"VALUE_INVESTING": 0.07, "MID_LARGE_COMPOUNDER": 0.03, "SMALL_CAP_ASYMMETRY": -0.10},
+      "credit_tense": {"VALUE_INVESTING": 0.04, "MID_LARGE_COMPOUNDER": 0.01, "SMALL_CAP_ASYMMETRY": -0.05},
+      "credit_relaxed_and_normal_rates": {"VALUE_INVESTING": -0.03, "MID_LARGE_COMPOUNDER": 0.00, "SMALL_CAP_ASYMMETRY": 0.03},
+      "vix_panic": {"VALUE_INVESTING": 0.03, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": -0.05}
+    }
+  }
+}

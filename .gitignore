@@ -41,3 +41,5 @@ dist/
 htmlcov/
 # Local database (DEEP and later phases)
 data/federales.db
+
+data/macro/
