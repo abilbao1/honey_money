@@ -35,6 +35,8 @@
         plus optional grounded LLM commentary with Finnhub general headlines (`--explain`).
     federales technical [--only DECK ...] [--cutoff D] [--offline] [--explain] [--position-pct 0.0]
         Deterministic technical profile and valuation-constrained entry/position plan (connected to DEEP and macro).
+    federales ui [--host 127.0.0.1] [--port 8000] [--no-open] [--ssl-certfile CERT --ssl-keyfile KEY]
+        Launches the local web interface (FastAPI + HTMX + Tabler) over HTTP or optional HTTPS.
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
@@ -97,6 +99,14 @@ def main(argv=None) -> int:
     p_tech.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM execution guidance (via deep-llm skill or API).")
     p_tech.add_argument("--position-pct", type=float, default=0.0, help="Current position fill as fraction 0.0–1.0 (default: 0.0).")
 
+    p_ui = sub.add_parser("ui", help="Launch the local web interface (HTTP by default, optional HTTPS).")
+    p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    p_ui.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
+    p_ui.add_argument("--no-open", action="store_true", help="Do not open the browser automatically.")
+    p_ui.add_argument("--ssl-certfile", help="Optional TLS certificate path for local HTTPS (e.g. from mkcert).")
+    p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
+    p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
+
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
     fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
@@ -123,6 +133,8 @@ def main(argv=None) -> int:
         _macro(args)
     elif args.command == "technical":
         _technical(args)
+    elif args.command == "ui":
+        _ui(args, parser)
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
@@ -246,6 +258,36 @@ def _technical(args) -> None:
             f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "
             "(skill deep-llm); después vuelve a lanzar `federales technical ... --explain --offline`."
         )
+
+
+def _ui(args, parser) -> None:
+    import threading
+    import webbrowser
+
+    if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
+        parser.error("HTTPS requires both --ssl-certfile and --ssl-keyfile")
+    scheme = "https" if args.ssl_certfile else "http"
+    url = f"{scheme}://{args.host}:{args.port}/"
+    if not args.no_open:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    print(f"Federales UI disponible en {url} (Ctrl+C para detener)")
+    import uvicorn
+
+    kwargs = {
+        "host": args.host,
+        "port": args.port,
+        "reload": args.reload,
+        "log_level": "info",
+    }
+    if args.ssl_certfile and args.ssl_keyfile:
+        kwargs["ssl_certfile"] = args.ssl_certfile
+        kwargs["ssl_keyfile"] = args.ssl_keyfile
+    if args.reload:
+        uvicorn.run("src.ui.app:create_app", factory=True, **kwargs)
+    else:
+        from src.ui.app import create_app
+
+        uvicorn.run(create_app(), **kwargs)
 
 
 def _fetch(args) -> None:

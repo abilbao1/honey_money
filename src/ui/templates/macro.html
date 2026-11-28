@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% if view.available %}
+      <form method="get" action="/macro" class="d-flex align-items-center gap-2">
+        <select name="cutoff" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+          {% for c in view.cutoffs %}
+            <option value="{{ c }}" {% if c == view.selected %}selected{% endif %}>Corte {{ c }}</option>
+          {% endfor %}
+        </select>
+        <div class="btn-group btn-group-sm" role="group">
+          {% for y in (1, 3, 5, 10) %}
+            <a href="/macro?cutoff={{ view.selected }}&years={{ y }}" class="btn {% if view.years == y %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ y }}A</a>
+          {% endfor %}
+        </div>
+      </form>
+    {% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="action" value="macro" />
+      <button type="submit" class="btn btn-sm btn-primary">Actualizar Macro hoy</button>
+    </form>
+    <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="action" value="macro" />
+      <input type="hidden" name="explain" value="1" />
+      <button type="submit" class="btn btn-sm btn-outline-primary">Con lectura LLM</button>
+    </form>
+  </div>
+</div>
+
+<div id="macro-job-status" class="mb-2"></div>
+
+{% if not view.available %}
+  <div class="card"><div class="card-body text-secondary">Todavía no hay informes macro en <code>data/macro/</code>. Pulsa <strong>Actualizar Macro hoy</strong> para generar el primero.</div></div>
+{% else %}
+{% set s = view.snap %}
+
+{% if s.tactical.review_watchlist %}
+<div class="alert alert-warning mb-3">
+  <strong>Aviso táctico activo:</strong> {{ s.tactical.note }}
+</div>
+{% endif %}
+
+<!-- 5 Daily Variables KPI Strip -->
+<div class="row row-deck row-cards mb-3">
+  <div class="col-sm-6 col-lg-2">
+    <div class="card">
+      <div class="card-body p-3">
+        <div class="subheader">Bono EE. UU. 10A</div>
+        <div class="h2 mb-1 num">{{ s.rates.us10y.value|pts(2) }}</div>
+        <div class="small text-secondary num">3m: {{ s.rates.us10y.change_3m|num(2, true) }} pts · p{{ (s.rates.us10y.percentile_hist * 100)|round(0)|int if s.rates.us10y.percentile_hist is not none else '—' }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-2">
+    <div class="card">
+      <div class="card-body p-3">
+        <div class="subheader">Tipo Real 10A</div>
+        <div class="h2 mb-1 num">{{ s.rates.us10y_real.value|pts(2) }}</div>
+        <div class="small text-secondary">Nivel: <strong>{{ s.rates.level }}</strong></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-2">
+    <div class="card">
+      <div class="card-body p-3">
+        <div class="subheader">Crédito HY OAS</div>
+        <div class="h2 mb-1 num">{{ s.credit.hy_oas.value|pts(2) }}</div>
+        <div class="small">
+          <span class="fed-pill {% if s.credit.sharp_widening %}fed-pill-amber{% elif s.credit.state in ('tenso','estres') %}fed-pill-red{% else %}fed-pill-green{% endif %}">
+            {{ s.credit.state }}{% if s.credit.sharp_widening %} · +{{ s.credit.hy_oas.change_3m|num(2) }} (3m){% endif %}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-2">
+    <div class="card">
+      <div class="card-body p-3">
+        <div class="subheader">Curva 10A − 2A</div>
+        <div class="h2 mb-1 num">{{ s.curve.curve_10y_2y.value|pts(2, true) }}</div>
+        <div class="small text-secondary">{{ s.curve.state }} (contexto)</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-2">
+    <div class="card">
+      <div class="card-body p-3">
+        <div class="subheader">VIX / VIX3M</div>
+        <div class="h2 mb-1 num">{{ s.tactical.vix.value|num(1) }}</div>
+        <div class="small text-secondary">Ratio: <strong class="num">{{ s.tactical.vix_to_vix3m|num(2) }}×</strong> · {{ s.tactical.vix_state }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-2">
+    <div class="card">
+      <div class="card-body p-3">
+        <div class="subheader">SPY vs SMA200</div>
+        <div class="h2 mb-1 num">{{ s.tactical.spy.value|usd(1) }}</div>
+        <div class="small text-secondary num">52s: {{ s.tactical.spy_drawdown_52w|pct(1, true) }} · {{ 'sobre' if s.tactical.spy_above_sma200 else 'bajo' }} 200</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Allocation + Implications -->
+<div class="row row-cards mb-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Orientación para dinero nuevo</h3></div>
+      <div class="card-body">
+        {% for key, w in s.allocation.suggested_weights.items() %}
+          {% set bw = s.allocation.base_weights.get(key, 0) %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-medium">{{ s.allocation.labels.get(key, key) }}</span>
+              <span class="num"><strong>{{ w|pct(0) }}</strong> <span class="text-secondary">(base {{ bw|pct(0) }})</span></span>
+            </div>
+            <div class="progress progress-sm">
+              <div class="progress-bar bg-primary" style="width: {{ (w * 100)|round(1) }}%"></div>
+            </div>
+          </div>
+        {% endfor %}
+        <ul class="small text-secondary ps-3 mb-0">
+          {% for r in s.allocation.reasons %}<li>{{ r }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Lectura determinista del entorno</h3></div>
+      <div class="card-body">
+        <p class="mb-2"><strong>Tipos ({{ s.rates.level }}):</strong> {{ s.rates.implication }}</p>
+        <p class="mb-2"><strong>Crédito ({{ s.credit.state }}):</strong> {{ s.credit.implication }}</p>
+        <p class="mb-0 text-secondary small"><strong>Curva:</strong> {{ s.curve.note }} · Tasa exigida de referencia: {{ s.rates.hurdle_rate_pct|pts(1) }} (diferencial vs 10A: {{ s.rates.spread_vs_hurdle_pts|num(2) }} pts).</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Apache ECharts -->
+<div class="row row-cards mb-3">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Tipos de interés · Bono 10A vs Real 10A (%)</h3></div>
+      <div class="card-body"><div id="chart-rates" class="echart-box"></div></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Diferenciales de crédito · High Yield vs BBB (%)</h3></div>
+      <div class="card-body"><div id="chart-credit" class="echart-box"></div></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Volatilidad · VIX vs VIX3M</h3></div>
+      <div class="card-body"><div id="chart-vix" class="echart-box"></div></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">S&amp;P 500 (SPY) y media de 200 sesiones</h3></div>
+      <div class="card-body"><div id="chart-spy" class="echart-box"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Internal FAST/DEEP Strategy Comparison -->
+{% if s.internal_strategies %}
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Comparativa interna de estrategias propias (FAST / DEEP)</h3></div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>Estrategia</th>
+          <th>Corte</th>
+          <th class="text-end">Universo</th>
+          <th class="text-end">Supervivientes</th>
+          <th class="text-end">Selección DEEP</th>
+          <th class="text-end">Calidad med.</th>
+          <th class="text-end">Valoración med.</th>
+          <th class="text-end">Rent. DEEP med.</th>
+          <th>Analizadas</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sid, info in s.internal_strategies.items() %}
+        <tr>
+          <td><strong>{{ sid }}</strong> <span class="badge bg-secondary-lt">v{{ info.strategy_version }}</span></td>
+          <td class="num">{{ info.data_cutoff }}</td>
+          <td class="text-end num">{{ info.universe_size }}</td>
+          <td class="text-end num">{{ info.survivors }}</td>
+          <td class="text-end num">{{ info.selected_count }}</td>
+          <td class="text-end num">{{ info.selected_quality_median|num(1) }}</td>
+          <td class="text-end num">{{ info.selected_valuation_median|num(1) }}</td>
+          <td class="text-end num">{{ info.deep_weighted_return_median|pct(1) }}</td>
+          <td>
+            {% for t in info.deep_tickers %}
+              <span class="badge bg-blue-lt text-blue me-1">{{ t }}</span>
+            {% else %}
+              <span class="text-secondary small">—</span>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- LLM Grounded Commentary -->
+{% if s.llm_commentary %}
+<div class="card mb-3">
+  <div class="card-header">
+    <h3 class="card-title">Lectura narrativa e hitos de cambio (LLM trazado a datos y {{ s.news_count or 0 }} titulares)</h3>
+  </div>
+  <div class="card-body">
+    <p class="mb-3">{{ s.llm_commentary.plain_reading }}</p>
+
+    {% if s.llm_commentary.events_and_risks %}
+    <h4 class="mb-2">Focos de riesgo e impacto en mercado</h4>
+    <div class="d-flex flex-column gap-2 mb-3">
+      {% for ev in s.llm_commentary.events_and_risks %}
+      <details class="q-detail">
+        <summary>
+          <span>{{ ev.event }}</span>
+          <span class="badge bg-secondary-lt text-secondary ms-2">{{ ev.evidence|length }} fuentes</span>
+        </summary>
+        <div class="detail-body">
+          <p class="mb-2">{{ ev.why_it_matters }}</p>
+          {% if ev.sources %}
+          <ul class="small text-secondary mb-0">
+            {% for src in ev.sources %}
+              <li><code>{{ src.id }}</code> ({{ src.date }} · {{ src.source }}): {{ src.headline }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if s.llm_commentary.scenario_triggers %}
+    <h4 class="mb-2">Qué cambiaría el diagnóstico</h4>
+    <ul class="mb-0">
+      {% for tr in s.llm_commentary.scenario_triggers %}
+        <li class="mb-1">{{ tr }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if view.available %}
+<script>
+(function() {
+  var CHARTS_DATA = {{ view.charts|tojson_safe|safe }};
+  var instances = [];
+
+  function themeColors() {
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    return {
+      text: dark ? "#cbd5e1" : "#334155",
+      grid: dark ? "#1e293b" : "#e2e8f0",
+      bg: "transparent"
+    };
+  }
+
+  function makeLineChart(elId, seriesList, ySuffix) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    var tc = themeColors();
+    var chart = echarts.init(el);
+    var option = {
+      backgroundColor: tc.bg,
+      tooltip: { trigger: "axis" },
+      legend: { top: 0, textStyle: { color: tc.text } },
+      grid: { left: 48, right: 20, top: 36, bottom: 28 },
+      xAxis: {
+        type: "time",
+        axisLabel: { color: tc.text },
+        axisLine: { lineStyle: { color: tc.grid } }
+      },
+      yAxis: {
+        type: "value",
+        scale: true,
+        axisLabel: { color: tc.text, formatter: function(v) { return v + (ySuffix || ""); } },
+        splitLine: { lineStyle: { color: tc.grid } }
+      },
+      series: seriesList.map(function(s) {
+        return {
+          name: s.name,
+          type: "line",
+          showSymbol: false,
+          smooth: false,
+          lineStyle: { width: s.width || 2, type: s.dashed ? "dashed" : "solid", color: s.color },
+          itemStyle: { color: s.color },
+          data: s.data
+        };
+      })
+    };
+    chart.setOption(option);
+    instances.push({ chart: chart, elId: elId, seriesList: seriesList, ySuffix: ySuffix });
+  }
+
+  function renderAll() {
+    instances.forEach(function(item) { item.chart.dispose(); });
+    instances = [];
+    makeLineChart("chart-rates", [
+      { name: "Bono 10A", data: CHARTS_DATA.rates.us10y, color: "#2563eb" },
+      { name: "Real 10A (TIPS)", data: CHARTS_DATA.rates.real10y, color: "#0ea5e9", dashed: true }
+    ], "%");
+    makeLineChart("chart-credit", [
+      { name: "High Yield OAS", data: CHARTS_DATA.credit.hy, color: "#dc2626" },
+      { name: "BBB OAS", data: CHARTS_DATA.credit.bbb, color: "#d97706" }
+    ], "%");
+    makeLineChart("chart-vix", [
+      { name: "VIX", data: CHARTS_DATA.vix.vix, color: "#7c3aed" },
+      { name: "VIX3M", data: CHARTS_DATA.vix.vix3m, color: "#64748b", dashed: true }
+    ], "");
+    makeLineChart("chart-spy", [
+      { name: "SPY", data: CHARTS_DATA.spy.spy, color: "#16a34a" },
+      { name: "SMA 200", data: CHARTS_DATA.spy.sma200, color: "#ea580c", dashed: true }
+    ], " $");
+  }
+
+  renderAll();
+  window.addEventListener("resize", function() { instances.forEach(function(i) { i.chart.resize(); }); });
+  window.addEventListener("federales:theme", renderAll);
+})();
+</script>
+{% endif %}
+{% endblock %}

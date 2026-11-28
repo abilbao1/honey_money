@@ -1,0 +1,154 @@
+{% macro nav_icon(name) %}
+{% if name == 'home' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 12l-2 0l9 -9l9 9l-2 0" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" /></svg>
+{% elif name == 'world' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /><path d="M3.6 9h16.8" /><path d="M3.6 15h16.8" /><path d="M11.5 3a17 17 0 0 0 0 18" /><path d="M12.5 3a17 17 0 0 1 0 18" /></svg>
+{% elif name == 'filter' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z" /></svg>
+{% elif name == 'microscope' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 21h14" /><path d="M6 18h2" /><path d="M7 18v3" /><path d="M9 11l3 3l6 -6l-3 -3z" /><path d="M10.5 12.5l-1.5 1.5" /><path d="M17 3l3 3" /><path d="M12 21a6 6 0 0 0 3.715 -10.712" /></svg>
+{% elif name == 'chart-candle' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 6m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" /><path d="M6 4l0 2" /><path d="M6 11l0 9" /><path d="M10 14m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" /><path d="M12 4l0 10" /><path d="M12 19l0 1" /><path d="M16 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" /><path d="M18 4l0 1" /><path d="M18 11l0 9" /></svg>
+{% elif name == 'eye' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></svg>
+{% elif name == 'briefcase' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2" /><path d="M12 12l0 .01" /><path d="M3 13a20 20 0 0 0 18 0" /></svg>
+{% elif name == 'book' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" /><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" /><path d="M3 6l0 13" /><path d="M12 6l0 13" /><path d="M21 6l0 13" /></svg>
+{% elif name == 'calendar' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" /></svg>
+{% elif name == 'trophy' %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 21l8 0" /><path d="M12 17l0 4" /><path d="M7 4l10 0" /><path d="M17 4v8a5 5 0 0 1 -10 0v-8" /><path d="M5 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M19 9m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /></svg>
+{% else %}
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="20" height="20" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><circle cx="12" cy="12" r="9" /></svg>
+{% endif %}
+{% endmacro %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page_title }} · Federales</title>
+  <link rel="stylesheet" href="/static/vendor/tabler.min.css" />
+  <link rel="stylesheet" href="/static/vendor/tabulator_bootstrap5.min.css" />
+  <link rel="stylesheet" href="/static/app.css" />
+  <script>
+    (function() {
+      var saved = localStorage.getItem("federales-bs-theme");
+      var theme = saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", theme);
+    })();
+  </script>
+</head>
+<body>
+  <div class="page">
+    <!-- Sidebar -->
+    <aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
+      <div class="container-fluid">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Menú">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <h1 class="navbar-brand navbar-brand-autodark py-2">
+          <a href="/" class="d-flex align-items-center gap-2 text-decoration-none text-white">
+            <span class="avatar avatar-sm bg-primary text-white fw-bold">F</span>
+            <div class="lh-1">
+              <div class="fw-bold" style="font-size: 1.05rem;">Federales</div>
+              <div class="text-secondary" style="font-size: 0.7rem;">Inversión local</div>
+            </div>
+          </a>
+        </h1>
+
+        <div class="collapse navbar-collapse" id="sidebar-menu">
+          <ul class="navbar-nav pt-lg-2">
+            {% for block in nav_blocks %}
+              <li class="sidebar-block-label">{{ block.name }}</li>
+              {% for mod in block.modules %}
+                <li class="nav-item">
+                  <a class="nav-link {% if active_slug == mod.slug %}active{% endif %} {% if mod.status == 'planned' %}is-planned{% endif %}" href="{{ mod.url }}">
+                    <span class="nav-link-icon d-md-none d-lg-inline-block">{{ nav_icon(mod.icon) }}</span>
+                    <span class="nav-link-title">{{ mod.short_title }}</span>
+                    {% if mod.status == 'planned' %}
+                      <span class="badge badge-sm bg-secondary-lt text-secondary ms-auto">{{ mod.phase }}</span>
+                    {% endif %}
+                  </a>
+                </li>
+              {% endfor %}
+            {% endfor %}
+          </ul>
+
+          <div class="mt-auto p-3 border-top border-secondary border-opacity-25">
+            <a href="/jobs" class="btn btn-outline-light btn-sm w-100 d-flex align-items-center justify-content-between {% if active_slug == 'jobs' %}active{% endif %}">
+              <span>Centro de tareas</span>
+              <span id="sidebar-jobs-badge" hx-get="/jobs/badge" hx-trigger="every 4s" hx-swap="innerHTML">
+                {% include "partials/jobs_badge.html" %}
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main wrapper -->
+    <div class="page-wrapper">
+      <header class="navbar navbar-expand-md d-print-none border-bottom">
+        <div class="container-xl">
+          <div class="d-flex align-items-center gap-2">
+            <h2 class="page-title m-0">{{ page_title }}</h2>
+          </div>
+          <div class="navbar-nav flex-row order-md-last align-items-center gap-2">
+            {% if pending_llm_count > 0 %}
+              <a href="/jobs" class="badge bg-amber-lt text-amber px-2 py-2 text-decoration-none" title="Peticiones esperando respuesta de la skill deep-llm">
+                Cola deep-llm: {{ pending_llm_count }} pendiente(s)
+              </a>
+            {% endif %}
+            <a href="/jobs" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2">
+              <span>Tareas</span>
+              <span hx-get="/jobs/badge" hx-trigger="every 4s" hx-swap="innerHTML">
+                {% include "partials/jobs_badge.html" %}
+              </span>
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="theme-toggle-btn" title="Cambiar modo claro/oscuro">
+              Tema
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-body">
+        <div class="container-xl">
+          {% block content %}{% endblock %}
+
+          <footer class="disclaimer-footer">
+            No es asesoramiento financiero. Esta herramienta aplica los criterios definidos por el usuario: las empresas mostradas cumplen los criterios de la estrategia y los valores presentados son rangos estimados con supuestos explícitos que pueden no cumplirse. Toda inversión conlleva riesgo.
+          </footer>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/tabler.min.js"></script>
+  <script src="/static/vendor/htmx.min.js"></script>
+  <script src="/static/vendor/echarts.min.js"></script>
+  <script src="/static/vendor/tabulator.min.js"></script>
+  <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+  <script>
+    (function() {
+      var btn = document.getElementById("theme-toggle-btn");
+      function updateLabel() {
+        var cur = document.documentElement.getAttribute("data-bs-theme") || "light";
+        btn.textContent = cur === "dark" ? "Modo claro" : "Modo oscuro";
+      }
+      updateLabel();
+      btn.addEventListener("click", function() {
+        var cur = document.documentElement.getAttribute("data-bs-theme") || "light";
+        var next = cur === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-bs-theme", next);
+        localStorage.setItem("federales-bs-theme", next);
+        updateLabel();
+        window.dispatchEvent(new CustomEvent("federales:theme", { detail: { theme: next } }));
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

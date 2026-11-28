@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex flex-wrap gap-2">
+    {% for p in view.plans %}
+      <a href="/technical?ticker={{ p.ticker }}" class="btn btn-sm {% if view.selected and p.ticker == view.selected.ticker %}btn-primary{% else %}btn-outline-secondary{% endif %} d-flex align-items-center gap-2">
+        <strong>{{ p.ticker }}</strong>
+        <span class="fed-pill fed-pill-{{ p.status_color }}" style="font-size: 0.7rem; padding: 0.1rem 0.45rem;">{{ p.plan_status }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  <div class="d-flex gap-2">
+    {% if view.selected %}
+      <a href="/deep/{{ view.selected.analysis_id }}" class="btn btn-sm btn-outline-primary">Abrir ficha DEEP</a>
+      <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="technical" />
+        <input type="hidden" name="ticker" value="{{ view.selected.ticker }}" />
+        <button type="submit" class="btn btn-sm btn-primary">Recalcular {{ view.selected.ticker }}</button>
+      </form>
+    {% else %}
+      <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="technical" />
+        <button type="submit" class="btn btn-sm btn-primary">Calcular planes técnicos</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div id="tech-job-status" class="mb-2"></div>
+
+{% if not view.available %}
+  <div class="card"><div class="card-body text-secondary">Todavía no hay planes técnicos en <code>data/technical/</code>. Pulsa <strong>Calcular planes técnicos</strong> para generarlos desde tus análisis DEEP.</div></div>
+{% else %}
+{% set pl = view.plan %}
+{% set pr = view.profile %}
+{% set al = pl.price_valuation_alignment %}
+{% set fc = pl.fundamental_context %}
+{% set mc = pl.macro_context %}
+
+<!-- Plan Status Banner -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <div>
+        <h2 class="mb-0">{{ pl.ticker }} — {{ pl.company_name }}</h2>
+        <div class="text-secondary small">
+          Corte {{ pl.analysis_date }} · OHLCV al {{ pr.market_data_as_of }} ({{ pr.data_sources.ohlcv }}) · Estrategia {{ fc.strategy_id }}
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <span class="fed-pill fed-pill-{{ view.labels.plan_color }}" style="font-size: 0.9rem; padding: 0.35rem 0.8rem;">
+          {{ view.labels.plan_status }}
+        </span>
+        <span class="fed-pill fed-pill-none">Fiabilidad técnica: {{ pl.technical_reliability }}</span>
+      </div>
+    </div>
+
+    {% for req in pl.required_reviews %}
+      <div class="alert alert-danger py-2 px-3 small mb-2"><strong>Revisión obligatoria:</strong> {{ req }}</div>
+    {% endfor %}
+
+    <div class="row row-cards">
+      <div class="col-6 col-md-2">
+        <div class="text-secondary small">Precio actual</div>
+        <div class="h2 mb-0 num">{{ al.current_price|usd(2) }}</div>
+        <div class="small text-secondary">{{ view.labels.align }}</div>
+      </div>
+      <div class="col-6 col-md-2">
+        <div class="text-secondary small">Máx. aceptable DEEP</div>
+        <div class="h2 mb-0 num text-danger">{{ al.maximum_acceptable_price|usd(2) }}</div>
+        <div class="small text-secondary num">Dist.: {{ al.distance_to_max_pct|pct(1, true) }}</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary small">Rango atractivo DEEP</div>
+        <div class="h3 mb-0 num text-success">{{ al.attractive_range.low|usd(2) }} – {{ al.attractive_range.high|usd(2) }}</div>
+        <div class="small text-secondary num">Valor pond.: {{ fc.weighted_value|usd(2) }} ({{ fc.weighted_return|pct(1) }})</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary small">Tesis y Macro</div>
+        <div class="fw-semibold">Tesis: {{ fc.thesis_state }} (alerta {{ fc.alert_level }})</div>
+        <div class="small text-secondary">VIX {{ mc.vix|num(1) }} ({{ mc.vix_state }}) · {% if pl.stressed_regime %}<strong>Entorno convulso</strong>{% else %}Entorno normal{% endif %}</div>
+      </div>
+      <div class="col-12 col-md-2">
+        <div class="text-secondary small">Permisos</div>
+        <div class="d-flex flex-column gap-1 mt-1">
+          <span class="fed-pill {% if pl.allow_average_down %}fed-pill-green{% else %}fed-pill-red{% endif %}">Promediar: {{ 'Sí' if pl.allow_average_down else 'NO' }}</span>
+          <span class="fed-pill {% if pl.allow_pyramiding %}fed-pill-green{% else %}fed-pill-none{% endif %}">Piramidar: {{ 'Sí' if pl.allow_pyramiding else 'NO' }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TradingView Lightweight Charts -->
+<div class="card mb-3">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <h3 class="card-title m-0">Gráfico interactivo · {{ pl.ticker }} (velas diarias + techo de valoración DEEP)</h3>
+    </div>
+    <div class="d-flex flex-wrap gap-3 small">
+      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma20" checked /><span class="form-check-label" style="color:#f59e0b;">SMA 20</span></label>
+      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma50" checked /><span class="form-check-label" style="color:#3b82f6;">SMA 50</span></label>
+      <label class="form-check form-check-inline m-0"><input type="checkbox" class="form-check-input" id="toggle-sma200" checked /><span class="form-check-label" style="color:#a855f7;">SMA 200</span></label>
+    </div>
+  </div>
+  <div class="card-body p-2">
+    <div id="tv-chart" class="tv-chart-box"></div>
+  </div>
+</div>
+
+<!-- Tranches & Pyramiding -->
+<div class="row row-cards mb-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Plan de entrada escalonado por tramos</h3></div>
+      <div class="card-body">
+        {% if pl.tranches %}
+        <div class="d-flex flex-column gap-3">
+          {% for tr in pl.tranches %}
+          <div class="border rounded p-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div>
+                <strong>{{ tr.id }}</strong>
+                <span class="badge bg-blue-lt text-blue ms-1 num">{{ tr.allocation_pct_of_target|pct(1) }}</span>
+                {% if tr.zone %}
+                  <span class="text-secondary small ms-2 num">Zona: {{ tr.zone.lower_bound|usd(2) }} – {{ tr.zone.upper_bound|usd(2) }} ({{ tr.zone.strength }})</span>
+                {% endif %}
+              </div>
+              <span class="fed-pill {% if tr.status == 'AVAILABLE' %}fed-pill-green{% elif tr.status == 'PENDING' %}fed-pill-amber{% else %}fed-pill-red{% endif %}">{{ tr.status }}</span>
+            </div>
+            <ul class="small mb-0 ps-3">
+              {% for cond in tr.conditions %}<li>{{ cond }}</li>{% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+          <div class="text-secondary small">No hay tramos de entrada habilitados en el estado actual (<code>{{ pl.plan_status }}</code>).</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Piramidación (3 compuertas)</h3></div>
+      <div class="card-body">
+        {% set pyr = pl.pyramiding_plan %}
+        <div class="mb-2">
+          <span class="fed-pill {% if pyr.allowed %}fed-pill-green{% else %}fed-pill-none{% endif %}">Estado: {{ pyr.status }}</span>
+          {% if pyr.candidate_resistance %}
+            <span class="text-secondary small ms-2 num">Resistencia candidata: {{ pyr.candidate_resistance|usd(2) }}</span>
+          {% endif %}
+        </div>
+        <ul class="list-unstyled small mb-2">
+          <li>{{ '✔' if pyr.gates.fundamental_confirmed else '✖' }} Confirmación fundamental (tesis <code>reforzada</code>, alerta 0)</li>
+          <li>{{ '✔' if pyr.gates.technical_confirmed else '✖' }} Confirmación técnica limpia</li>
+          <li>{{ '✔' if pyr.gates.below_max_price else '✖' }} Precio bajo máximo aceptable DEEP</li>
+        </ul>
+        {% for u in pyr.unmet_conditions %}
+          <div class="text-secondary small">· {{ u }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Invalidación técnica y stops</h3></div>
+      <div class="card-body">
+        {% set inv = pl.technical_invalidation %}
+        <p class="small mb-2"><strong>Nivel técnico:</strong> <span class="num">{{ inv.level|usd(2) }}</span> — {{ inv.condition }}</p>
+        {% if inv.risk_stop_candidates %}
+        <div class="small fw-semibold mb-1">Referencias de gestión del riesgo:</div>
+        <ul class="small ps-3 mb-2">
+          {% for st in inv.risk_stop_candidates %}
+            <li><strong>{{ st.method }}:</strong> <span class="num">{{ st.level|usd(2) }} ({{ st.distance_pct|pct(1, true) }})</span> — {{ st.note }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if inv.fundamental_invalidation_rules %}
+        <div class="small fw-semibold mb-1">Reglas fundamentales (DEEP):</div>
+        <ul class="small ps-3 mb-0">
+          {% for r in inv.fundamental_invalidation_rules %}
+            <li><span class="badge bg-secondary-lt me-1">{{ r.status }}</span> {{ r.description }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Technical Profile Breakdown + Scenarios + Warnings -->
+<div class="row row-cards mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Perfil técnico determinista</h3></div>
+      <div class="table-responsive">
+        <table class="table table-sm card-table small">
+          <tbody>
+            <tr><th>Régimen</th><td><strong>{{ view.labels.regime }}</strong> (fiabilidad {{ pr.regime.reliability }})</td></tr>
+            <tr><th>Medias móviles</th><td class="num">SMA20 {{ pr.trend.sma20|usd(2) }} · SMA50 {{ pr.trend.sma50|usd(2) }} · SMA200 {{ pr.trend.sma200|usd(2) }}</td></tr>
+            <tr><th>Momento y extensión</th><td class="num">RSI-14 {{ pr.momentum.rsi14|num(1) }} · ADX-14 {{ pr.momentum.adx14|num(1) }} · {{ view.labels.extension }}</td></tr>
+            <tr><th>Volatilidad</th><td class="num">ATR-14 {{ pr.volatility.atr14|usd(2) }} ({{ pr.volatility.atr14_pct|pct(2) }}) · Vol 20d {{ pr.volatility.realized_volatility_20d|pct(1) }}</td></tr>
+            <tr><th>Drawdowns</th><td class="num">Desde máx 52s: {{ pr.drawdowns.drawdown_from_52w_high|pct(1, true) }} · Máx 3a: {{ pr.drawdowns.max_drawdown_3y|pct(1, true) }}</td></tr>
+            <tr><th>Fuerza relativa vs SPY</th><td class="num">3m {{ pr.relative_strength.excess_return_63d|pct(1, true) }} · 6m {{ pr.relative_strength.excess_return_126d|pct(1, true) }} · 12m {{ pr.relative_strength.excess_return_252d|pct(1, true) }} ({{ pr.relative_strength.summary }})</td></tr>
+            <tr><th>Beta y correlación (2a)</th><td class="num">Beta {{ pr.market_sensitivity.beta_2y_weekly|num(2) }} · Corr. {{ pr.market_sensitivity.market_correlation_2y|num(2) }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title">Escenarios operativos y avisos</h3></div>
+      <div class="card-body">
+        {% if pl.material_warnings %}
+          <div class="alert alert-warning py-2 px-3 small">
+            <ul class="mb-0 ps-3">
+              {% for w in pl.material_warnings %}<li>{{ w }}</li>{% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+        <div class="table-responsive">
+          <table class="table table-sm small mb-0">
+            <thead><tr><th>Escenario</th><th>Disparador</th><th>Acción</th></tr></thead>
+            <tbody>
+              {% for sc in pl.scenarios %}
+              <tr>
+                <td><strong>{{ sc.name }}</strong></td>
+                <td>{{ sc.trigger }}</td>
+                <td>{{ sc.action }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if view.bundle.llm_commentary %}
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Guía narrativa de ejecución (LLM trazado)</h3></div>
+  <div class="card-body small">
+    <p>{{ view.bundle.llm_commentary.get('execution_summary', '') }}</p>
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if view.available %}
+<script>
+(function() {
+  var CHART_DATA = {{ view.chart|tojson_safe|safe }};
+  var container = document.getElementById("tv-chart");
+  if (!container || !CHART_DATA.candles || !CHART_DATA.candles.length) return;
+
+  var chart, s20, s50, s200;
+
+  function buildChart() {
+    container.innerHTML = "";
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth,
+      height: 460,
+      layout: {
+        background: { type: "solid", color: dark ? "#182433" : "#ffffff" },
+        textColor: dark ? "#cbd5e1" : "#334155"
+      },
+      grid: {
+        vertLines: { color: dark ? "#243447" : "#f1f5f9" },
+        horzLines: { color: dark ? "#243447" : "#f1f5f9" }
+      },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: dark ? "#334155" : "#cbd5e1" },
+      timeScale: { borderColor: dark ? "#334155" : "#cbd5e1" }
+    });
+
+    var candles = chart.addCandlestickSeries({
+      upColor: "#16a34a",
+      downColor: "#dc2626",
+      borderVisible: false,
+      wickUpColor: "#16a34a",
+      wickDownColor: "#dc2626"
+    });
+    candles.setData(CHART_DATA.candles);
+
+    var vol = chart.addHistogramSeries({
+      priceFormat: { type: "volume" },
+      priceScaleId: ""
+    });
+    vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    vol.setData(CHART_DATA.volume);
+
+    s20 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+    s20.setData(CHART_DATA.sma20);
+    s20.applyOptions({ visible: document.getElementById("toggle-sma20").checked });
+
+    s50 = chart.addLineSeries({ color: "#3b82f6", lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false });
+    s50.setData(CHART_DATA.sma50);
+    s50.applyOptions({ visible: document.getElementById("toggle-sma50").checked });
+
+    s200 = chart.addLineSeries({ color: "#a855f7", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+    s200.setData(CHART_DATA.sma200);
+    s200.applyOptions({ visible: document.getElementById("toggle-sma200").checked });
+
+    var lineStyles = {
+      dashed: LightweightCharts.LineStyle.Dashed,
+      dotted: LightweightCharts.LineStyle.Dotted,
+      sparse: LightweightCharts.LineStyle.SparseDotted,
+      solid: LightweightCharts.LineStyle.Solid
+    };
+
+    (CHART_DATA.price_lines || []).forEach(function(pl) {
+      candles.createPriceLine({
+        price: pl.price,
+        color: pl.color,
+        lineWidth: pl.width || 1,
+        lineStyle: lineStyles[pl.style] || LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: pl.title
+      });
+    });
+
+    chart.timeScale().fitContent();
+  }
+
+  buildChart();
+
+  document.getElementById("toggle-sma20").addEventListener("change", function(e) { if (s20) s20.applyOptions({ visible: e.target.checked }); });
+  document.getElementById("toggle-sma50").addEventListener("change", function(e) { if (s50) s50.applyOptions({ visible: e.target.checked }); });
+  document.getElementById("toggle-sma200").addEventListener("change", function(e) { if (s200) s200.applyOptions({ visible: e.target.checked }); });
+
+  window.addEventListener("resize", function() { if (chart) chart.applyOptions({ width: container.clientWidth }); });
+  window.addEventListener("federales:theme", buildChart);
+})();
+</script>
+{% endif %}
+{% endblock %}

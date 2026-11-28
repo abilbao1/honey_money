@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <a href="/deep" class="btn btn-sm btn-outline-secondary">← Volver al ranking DEEP</a>
+    {% if view.siblings|length > 1 %}
+      <select class="form-select form-select-sm" style="width: auto;" onchange="window.location='/deep/' + this.value">
+        {% for sib in view.siblings %}
+          <option value="{{ sib.id }}" {% if sib.id == view.id %}selected{% endif %}>
+            Análisis #{{ sib.id }} · {{ sib.strategy_id }} ({{ sib.cutoff }})
+          </option>
+        {% endfor %}
+      </select>
+    {% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if view.tech %}
+      <a href="/technical?ticker={{ view.ticker }}" class="btn btn-sm btn-outline-primary">Ver plan técnico ({{ view.tech.plan_status }})</a>
+    {% endif %}
+    <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="action" value="deep_check" />
+      <input type="hidden" name="ticker" value="{{ view.ticker }}" />
+      <button type="submit" class="btn btn-sm btn-primary">Actualizar seguimiento ({{ view.ticker }})</button>
+    </form>
+  </div>
+</div>
+
+<div id="deep-detail-job" class="mb-2"></div>
+
+<!-- Header & Summary Card -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-2">
+      <div>
+        <h1 class="mb-1">{{ view.ticker }} — {{ view.name }}</h1>
+        <div class="text-secondary small d-flex flex-wrap gap-3">
+          <span>CIK <code>{{ view.cik }}</code></span>
+          <span>Corte {{ view.cutoff }}</span>
+          <span>{{ view.strategy_id }} {{ view.strategy_version }}</span>
+          {% if view.fast_rank %}<span>Puesto {{ view.fast_rank }} en FAST</span>{% endif %}
+          <span>Análisis #{{ view.id }} · config {{ view.config_version }}</span>
+        </div>
+      </div>
+      <div class="text-end">
+        <div class="text-secondary small">Precio en corte</div>
+        <div class="h1 mb-0 num">{{ view.price|usd(2) }}</div>
+      </div>
+    </div>
+
+    {% for w in view.warnings %}
+      <div class="alert alert-warning py-2 px-3 small my-2">{{ w }}</div>
+    {% endfor %}
+
+    <div class="deep-thesis-box my-3">
+      <strong>Tesis:</strong> {{ view.headline_html|safe }}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="fed-pill fed-pill-{{ view.risk_color }}">{{ view.risk_label }}: {{ view.risk_level }} ({{ view.risk_detail }})</span>
+      {% if view.strengths %}
+        <span class="fed-pill fed-pill-{{ view.strengths_color }}">Fortalezas: {{ view.strengths_met }}/{{ view.strengths|length }}</span>
+      {% endif %}
+      {% if view.weighted_return is not none %}
+        <span class="fed-pill fed-pill-{{ view.weighted_return_color or 'none' }}">Rent. implícita ponderada: {{ view.weighted_return|pct(1) }}</span>
+      {% endif %}
+      {% if view.show_mos and view.mos.get('weighted') is not none %}
+        <span class="fed-pill fed-pill-{{ view.weighted_return_color or 'none' }}">
+          Margen seg.: {{ view.mos.weighted|pct(0, true) }}
+          {% if view.mos.get('no_growth') is not none %} · sin crec.: {{ view.mos.no_growth|pct(0, true) }}{% endif %}
+        </span>
+      {% endif %}
+      {% if view.rank and view.rank[0] %}
+        <span class="fed-pill fed-pill-none">Puesto {{ view.rank[0] }}.º de {{ view.rank[1] }}</span>
+      {% endif %}
+    </div>
+
+    <!-- 10 Questions Grid -->
+    <div class="row row-cards">
+      {% for q in view.questions %}
+      <div class="col-md-6">
+        <div class="q-item {% if q.color %}c-{{ q.color }}{% endif %} h-100">
+          <div class="d-flex align-items-center gap-2 fw-bold mb-1">
+            <span class="fed-dot fed-pill-{{ q.color or 'none' }}">{{ q.num }}</span>
+            <span>{{ q.title }}</span>
+          </div>
+          <div class="small">{{ q.body_html|safe }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Scenarios Table + ECharts -->
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Escenarios, sensibilidad y proyección a 5 años</h3></div>
+  <div class="card-body">
+    <div class="table-responsive mb-3">
+      {{ view.scenario_table_html|safe }}
+    </div>
+    <div class="row row-cards">
+      <div class="col-lg-4">
+        <div class="border rounded p-3 h-100">
+          <div class="fw-bold small mb-1">Escenarios frente al precio</div>
+          <div class="text-secondary small mb-2">Rango por tasa ±1 punto y valor medio</div>
+          <div id="chart-deep-scenarios" class="echart-box-sm"></div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="border rounded p-3 h-100">
+          <div class="fw-bold small mb-1">Sensibilidad del escenario normal</div>
+          <div class="text-secondary small mb-2">Impacto en valor al mover cada supuesto</div>
+          <div id="chart-deep-sensitivity" class="echart-box-sm"></div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="border rounded p-3 h-100">
+          <div class="fw-bold small mb-1">Proyección de ingresos</div>
+          <div class="text-secondary small mb-2">Evolución en millones de dólares (M$) por escenario</div>
+          <div id="chart-deep-projection" class="echart-box-sm"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tracking / Reviews History -->
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Seguimiento (<code>federales deep check</code>)</h3></div>
+  <div class="card-body">
+    {% if view.reviews %}
+      <div class="d-flex flex-column gap-3">
+        {% for rv in view.reviews %}
+        <div class="border rounded p-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="d-flex flex-wrap gap-2">
+              <span class="fed-pill fed-pill-{{ rv.state_color }}">Estado: {{ rv.thesis_state }}</span>
+              <span class="fed-pill fed-pill-{{ rv.alert_color }}">Nivel {{ rv.alert_level }} · {{ rv.alert_label }} ({{ rv.alert_cause }})</span>
+            </div>
+            <div class="text-secondary small num">
+              Corte {{ rv.cutoff }} · Precio {{ rv.price|usd(2) }} · Rent. implícita {{ rv.implied_return|pct(1) }}
+            </div>
+          </div>
+          <div class="small"><strong>Camino frente a escenarios:</strong> {{ rv.path_note }}.</div>
+          {% if rv.text_html %}<div class="small mt-2">{{ rv.text_html|safe }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-secondary small">Sin revisiones posteriores todavía. Puedes lanzar una arriba con <strong>Actualizar seguimiento</strong>.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Detailed Evidence Collapsibles -->
+<h3 class="mb-2">Detalle por pregunta y evidencia verificada</h3>
+{% for q in view.questions %}
+<details class="q-detail">
+  <summary>
+    <span class="fed-dot fed-pill-{{ q.color or 'none' }}">{{ q.num }}</span>
+    <span>{{ q.title }}</span>
+  </summary>
+  <div class="detail-body">
+    <p>{{ q.body_html|safe }}</p>
+    <p class="small"><strong>Datos (Python):</strong> {{ q.short_html|safe }}</p>
+    {{ q.detail_html|safe }}
+  </div>
+</details>
+{% endfor %}
+
+{% if view.one_offs_html %}
+<details class="q-detail">
+  <summary><span>Extraordinarios quitados del margen de partida</span></summary>
+  <div class="detail-body">{{ view.one_offs_html|safe }}</div>
+</details>
+{% endif %}
+
+<details class="q-detail">
+  <summary><span>Evidencia documental citada (SEC EDGAR / noticias)</span></summary>
+  <div class="detail-body">{{ view.evidence_html|safe }}</div>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var CHARTS = {{ view.charts|tojson_safe|safe }};
+  var instances = [];
+
+  function tc() {
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    return { text: dark ? "#cbd5e1" : "#334155", grid: dark ? "#1e293b" : "#e2e8f0", price: dark ? "#f8fafc" : "#0f172a" };
+  }
+
+  function render() {
+    instances.forEach(function(c) { c.dispose(); });
+    instances = [];
+    var c = tc();
+
+    // 1. Scenarios vs Price
+    var sc = CHARTS.scenarios;
+    if (sc && sc.items && sc.items.length) {
+      var ch1 = echarts.init(document.getElementById("chart-deep-scenarios"));
+      var labels = sc.items.map(function(x) { return x.label; });
+      ch1.setOption({
+        tooltip: {
+          trigger: "axis", axisPointer: { type: "shadow" },
+          formatter: function(params) {
+            var idx = params[0].dataIndex;
+            var it = sc.items[idx];
+            return "<strong>" + it.label + "</strong><br/>Rango: " + it.low + " $ – " + it.high + " $<br/>Medio: <strong>" + it.mid + " $</strong>"
+              + (sc.price ? "<br/>Precio hoy: " + sc.price + " $" : "");
+          }
+        },
+        grid: { left: 78, right: 20, top: 20, bottom: 26 },
+        xAxis: { type: "value", axisLabel: { color: c.text, formatter: "{value} $" }, splitLine: { lineStyle: { color: c.grid } } },
+        yAxis: { type: "category", inverse: true, data: labels, axisLabel: { color: c.text } },
+        series: [
+          {
+            name: "Base", type: "bar", stack: "rng", silent: true,
+            itemStyle: { color: "transparent" },
+            data: sc.items.map(function(x) { return x.low; })
+          },
+          {
+            name: "Rango", type: "bar", stack: "rng", barWidth: 14,
+            data: sc.items.map(function(x) { return { value: Math.max(x.high - x.low, 0.5), itemStyle: { color: x.color, opacity: 0.35, borderRadius: 4 } }; })
+          },
+          {
+            name: "Valor medio", type: "scatter", symbolSize: 10, z: 5,
+            data: sc.items.map(function(x) { return { value: x.mid, itemStyle: { color: x.color } }; }),
+            markLine: sc.price ? {
+              symbol: "none", silent: true,
+              lineStyle: { color: c.price, type: "dashed", width: 2 },
+              label: { formatter: "Precio " + sc.price + " $", color: c.price, position: "insideEndTop" },
+              data: [{ xAxis: sc.price }]
+            } : undefined
+          }
+        ]
+      });
+      instances.push(ch1);
+    }
+
+    // 2. Sensitivity tornado
+    var se = CHARTS.sensitivity;
+    if (se && se.items && se.items.length) {
+      var ch2 = echarts.init(document.getElementById("chart-deep-sensitivity"));
+      ch2.setOption({
+        tooltip: {
+          trigger: "axis", axisPointer: { type: "shadow" },
+          formatter: function(params) {
+            var it = se.items[params[0].dataIndex];
+            return "<strong>" + it.label + "</strong><br/>Baja: " + it.down + " $<br/>Normal: " + se.mid + " $<br/>Sube: " + it.up + " $ (±" + it.effect_pct + " %)";
+          }
+        },
+        grid: { left: 118, right: 18, top: 20, bottom: 26 },
+        xAxis: { type: "value", scale: true, axisLabel: { color: c.text, formatter: "{value} $" }, splitLine: { lineStyle: { color: c.grid } } },
+        yAxis: { type: "category", inverse: true, data: se.items.map(function(x) { return x.label; }), axisLabel: { color: c.text, fontSize: 11 } },
+        series: [
+          {
+            name: "Offset", type: "bar", stack: "t", silent: true, itemStyle: { color: "transparent" },
+            data: se.items.map(function(x) { return Math.min(x.down, x.up); })
+          },
+          {
+            name: "Efecto", type: "bar", stack: "t", barWidth: 14,
+            data: se.items.map(function(x) {
+              return { value: Math.abs(x.up - x.down), itemStyle: { color: x.is_driver ? "#2563eb" : "#94a3b8", borderRadius: 4 } };
+            }),
+            markLine: {
+              symbol: "none", silent: true,
+              lineStyle: { color: c.price, type: "dashed" },
+              label: { formatter: "Normal " + se.mid + " $", color: c.price },
+              data: [{ xAxis: se.mid }]
+            }
+          }
+        ]
+      });
+      instances.push(ch2);
+    }
+
+    // 3. Revenue 5y projection
+    var pr = CHARTS.projection;
+    if (pr && pr.years && pr.years.length) {
+      var ch3 = echarts.init(document.getElementById("chart-deep-projection"));
+      var palette = { bear: "#dc2626", base: "#2563eb", bull: "#16a34a" };
+      var names = { bear: "Bajista", base: "Normal", bull: "Alcista" };
+      var sers = [];
+      ["bear", "base", "bull"].forEach(function(k) {
+        if (pr.revenue_m && pr.revenue_m[k]) {
+          sers.push({ name: names[k], type: "line", smooth: false, data: pr.revenue_m[k], itemStyle: { color: palette[k] }, lineStyle: { width: 2.5, color: palette[k] } });
+        }
+      });
+      ch3.setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, textStyle: { color: c.text } },
+        grid: { left: 54, right: 16, top: 32, bottom: 26 },
+        xAxis: { type: "category", data: pr.years, axisLabel: { color: c.text } },
+        yAxis: { type: "value", scale: true, axisLabel: { color: c.text, formatter: "{value} M$" }, splitLine: { lineStyle: { color: c.grid } } },
+        series: sers
+      });
+      instances.push(ch3);
+    }
+  }
+
+  render();
+  window.addEventListener("resize", function() { instances.forEach(function(c) { c.resize(); }); });
+  window.addEventListener("federales:theme", render);
+})();
+</script>
+{% endblock %}

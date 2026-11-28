@@ -1,0 +1,190 @@
+/* Federales UI polish over Tabler (light + dark theme aware) */
+:root {
+  --fed-green: #15803d;
+  --fed-green-bg: #dcfce7;
+  --fed-amber: #b45309;
+  --fed-amber-bg: #fef3c7;
+  --fed-red: #b91c1c;
+  --fed-red-bg: #fee2e2;
+  --fed-muted-bg: #e2e8f0;
+  --fed-muted-fg: #475569;
+}
+
+[data-bs-theme="dark"] {
+  --fed-green: #4ade80;
+  --fed-green-bg: rgba(22, 163, 74, 0.22);
+  --fed-amber: #fbbf24;
+  --fed-amber-bg: rgba(217, 119, 6, 0.22);
+  --fed-red: #f87171;
+  --fed-red-bg: rgba(220, 38, 38, 0.22);
+  --fed-muted-bg: rgba(148, 163, 184, 0.18);
+  --fed-muted-fg: #cbd5e1;
+}
+
+.num, .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sidebar grouping */
+.sidebar-block-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 0.85rem 1rem 0.25rem;
+}
+
+.navbar-vertical .nav-link.is-planned {
+  opacity: 0.68;
+}
+.navbar-vertical .nav-link.is-planned:hover {
+  opacity: 0.95;
+}
+
+/* Traffic light badges matching DEEP */
+.fed-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.fed-pill-green { background: var(--fed-green-bg); color: var(--fed-green); }
+.fed-pill-amber { background: var(--fed-amber-bg); color: var(--fed-amber); }
+.fed-pill-red   { background: var(--fed-red-bg); color: var(--fed-red); }
+.fed-pill-none  { background: var(--fed-muted-bg); color: var(--fed-muted-fg); }
+
+.fed-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* DEEP 10-question cards */
+.deep-thesis-box {
+  border-left: 4px solid var(--tblr-primary);
+  background: rgba(var(--tblr-primary-rgb), 0.08);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  font-size: 1.02rem;
+  font-weight: 500;
+}
+
+.q-item {
+  border: 1px solid var(--tblr-border-color);
+  border-left: 4px solid var(--tblr-secondary);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  background: var(--tblr-bg-surface);
+}
+.q-item.c-green { border-left-color: var(--fed-green); }
+.q-item.c-amber { border-left-color: var(--fed-amber); }
+.q-item.c-red   { border-left-color: var(--fed-red); }
+
+details.q-detail {
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 10px;
+  margin-bottom: 0.6rem;
+  background: var(--tblr-bg-surface);
+  overflow: hidden;
+}
+details.q-detail > summary {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+details.q-detail > summary::-webkit-details-marker { display: none; }
+details.q-detail > summary::after { content: "▸"; margin-left: auto; color: var(--tblr-secondary); }
+details.q-detail[open] > summary::after { content: "▾"; }
+details.q-detail[open] > summary {
+  border-bottom: 1px solid var(--tblr-border-color);
+  background: rgba(var(--tblr-secondary-rgb), 0.06);
+}
+.detail-body { padding: 0.9rem 1.1rem; font-size: 0.9rem; }
+.detail-body ul { margin-bottom: 0.6rem; padding-left: 1.25rem; }
+.detail-body a.cite { font-size: 0.82rem; }
+
+/* Charts */
+.echart-box { width: 100%; height: 290px; }
+.echart-box-sm { width: 100%; height: 240px; }
+.tv-chart-box { width: 100%; height: 460px; position: relative; }
+
+/* Job log console */
+.job-console {
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Tabulator integration with Tabler dark & light themes */
+.tabulator {
+  border: 1px solid var(--tblr-border-color) !important;
+  border-radius: 8px;
+  background-color: var(--tblr-bg-surface) !important;
+  font-size: 0.86rem;
+}
+.tabulator .tabulator-header {
+  background-color: var(--tblr-bg-surface-tertiary, rgba(148, 163, 184, 0.08)) !important;
+  border-bottom: 1px solid var(--tblr-border-color) !important;
+  color: var(--tblr-body-color) !important;
+}
+.tabulator .tabulator-header .tabulator-col {
+  background-color: transparent !important;
+  border-right-color: var(--tblr-border-color) !important;
+}
+.tabulator .tabulator-tableholder .tabulator-table {
+  background-color: var(--tblr-bg-surface) !important;
+  color: var(--tblr-body-color) !important;
+}
+.tabulator-row {
+  background-color: var(--tblr-bg-surface) !important;
+  border-bottom: 1px solid var(--tblr-border-color) !important;
+}
+.tabulator-row.tabulator-row-even {
+  background-color: rgba(148, 163, 184, 0.04) !important;
+}
+.tabulator-row.tabulator-selectable:hover {
+  background-color: rgba(var(--tblr-primary-rgb), 0.08) !important;
+}
+.tabulator .tabulator-footer {
+  background-color: var(--tblr-bg-surface) !important;
+  border-top: 1px solid var(--tblr-border-color) !important;
+  color: var(--tblr-body-color) !important;
+}
+[data-bs-theme="dark"] .tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-header-filter input,
+[data-bs-theme="dark"] .tabulator .tabulator-header .tabulator-col .tabulator-col-content .tabulator-header-filter select {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 4px;
+}
+
+.disclaimer-footer {
+  font-size: 0.78rem;
+  color: var(--tblr-secondary);
+  border-top: 1px solid var(--tblr-border-color);
+  padding: 0.85rem 0;
+  margin-top: 2rem;
+}

@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <form method="get" action="/deep" class="d-flex flex-wrap align-items-center gap-2">
+      <select name="strategy" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+        <option value="">Todas las estrategias</option>
+        {% for st in view.strategies %}
+          <option value="{{ st }}" {% if st == view.strategy_filter %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+      <label class="form-check form-switch m-0">
+        <input class="form-check-input" type="checkbox" name="all_versions" value="true" {% if all_versions %}checked{% endif %} onchange="this.form.submit()" />
+        <span class="form-check-label small">Mostrar todas las versiones</span>
+      </label>
+    </form>
+  </div>
+  <div class="d-flex gap-2">
+    <form hx-post="/jobs/run" hx-target="#deep-job-status" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="action" value="deep_check" />
+      <button type="submit" class="btn btn-sm btn-primary">Actualizar seguimiento (deep check)</button>
+    </form>
+  </div>
+</div>
+
+<div id="deep-job-status" class="mb-2"></div>
+
+{% if view.queue %}
+<div class="alert alert-warning py-2 px-3 small mb-3">
+  Hay <strong>{{ view.queue|length }} petición(es)</strong> en <code>data/deep/queue/</code> esperando respuesta de la skill <code>deep-llm</code>.
+</div>
+{% endif %}
+
+{% if not view.available or not view.rows %}
+  <div class="card"><div class="card-body text-secondary">Todavía no hay análisis DEEP finalizados en <code>data/federales.db</code>.</div></div>
+{% else %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h3 class="card-title m-0">Ranking DEEP ({{ view.rows|length }} análisis)</h3>
+    <input type="search" id="deep-search" class="form-control form-control-sm" style="width: 220px;" placeholder="Filtrar ticker o empresa…" />
+  </div>
+  <div class="card-body p-2">
+    <div id="deep-table"></div>
+  </div>
+</div>
+{% endif %}
+
+{% if view.in_progress %}
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Análisis en curso / incompletos ({{ view.in_progress|length }})</h3></div>
+  <div class="table-responsive">
+    <table class="table table-sm card-table">
+      <thead><tr><th>ID</th><th>Ticker</th><th>Empresa</th><th>Estrategia</th><th>Corte</th><th>Etapa actual</th></tr></thead>
+      <tbody>
+        {% for ip in view.in_progress %}
+        <tr>
+          <td class="num">#{{ ip.id }}</td>
+          <td><strong>{{ ip.ticker }}</strong></td>
+          <td>{{ ip.name }}</td>
+          <td><span class="badge bg-secondary-lt">{{ ip.strategy_id }}</span></td>
+          <td class="num">{{ ip.cutoff }}</td>
+          <td><span class="fed-pill fed-pill-amber">{{ ip.stage }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if view.available and view.rows %}
+<script>
+(function() {
+  var ROWS = {{ view.rows|tojson_safe|safe }};
+
+  function pctStr(v, signed) {
+    if (v === null || v === undefined) return "—";
+    var n = (v * 100);
+    return (signed && n > 0 ? "+" : "") + n.toFixed(1).replace(".", ",") + " %";
+  }
+  function usdStr(v, dec) {
+    if (v === null || v === undefined) return "—";
+    return v.toFixed(dec === undefined ? 2 : dec).replace(".", ",") + " $";
+  }
+
+  var table = new Tabulator("#deep-table", {
+    data: ROWS,
+    layout: "fitDataStretch",
+    initialSort: [{ column: "display_rank", dir: "asc" }],
+    columns: [
+      { title: "#", field: "display_rank", width: 52, hozAlign: "right", sorter: "number" },
+      {
+        title: "Empresa y tesis", field: "ticker", minWidth: 270,
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          return '<div><a href="/deep/' + r.id + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
+            + '<span class="text-secondary small">' + r.name + '</span>'
+            + ' <span class="badge bg-blue-lt text-blue ms-1">' + r.strategy_id + '</span></div>'
+            + '<div class="text-secondary small text-truncate" style="max-width:420px;">' + (r.headline || "") + '</div>';
+        }
+      },
+      { title: "Precio", field: "price", width: 92, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },
+      {
+        title: "Rent. pond.", field: "weighted_return", width: 112, hozAlign: "right", sorter: "number",
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          return '<span class="fed-pill fed-pill-' + (r.weighted_return_color || "none") + ' num">' + pctStr(r.weighted_return, false) + '</span>';
+        }
+      },
+      {
+        title: "Valor pond.", field: "weighted_value", width: 120, hozAlign: "right", sorter: "number",
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          return '<span class="num">' + usdStr(r.weighted_value, 0) + '</span> <span class="text-secondary small num">' + pctStr(r.weighted_change, true) + '</span>';
+        }
+      },
+      {
+        title: "Riesgo", field: "risk_level", width: 120,
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          return '<span class="fed-pill fed-pill-' + (r.risk_color || "none") + '">' + r.risk_level + '</span>';
+        }
+      },
+      {
+        title: "Fort.", field: "strengths_met", width: 74, hozAlign: "center", sorter: "number",
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          if (!r.strengths_total) return "—";
+          return '<span class="num fw-semibold">' + r.strengths_met + '/' + r.strengths_total + '</span>';
+        }
+      },
+      {
+        title: "Seguimiento", field: "review_state", width: 130,
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          if (!r.review_state) return '<span class="fed-pill fed-pill-none">sin revisar</span>';
+          return '<span class="fed-pill fed-pill-' + r.review_state_color + '">' + r.review_state + '</span> '
+            + '<span class="fed-pill fed-pill-' + r.alert_color + '">N' + r.alert_level + '</span>';
+        }
+      },
+      {
+        title: "10 preguntas", field: "q_colors", width: 255, headerSort: false,
+        formatter: function(cell) {
+          var cols = cell.getValue() || [];
+          return '<div class="d-flex gap-1 flex-wrap">' + cols.map(function(col, i) {
+            return '<span class="fed-dot fed-pill-' + (col || "none") + '">' + (i + 1) + '</span>';
+          }).join("") + '</div>';
+        }
+      },
+      {
+        title: "Acciones", field: "id", width: 135, headerSort: false,
+        formatter: function(cell) {
+          var r = cell.getRow().getData();
+          var html = '<a href="/deep/' + r.id + '" class="btn btn-sm btn-outline-primary py-0 px-2">Ficha</a>';
+          if (r.has_technical) {
+            html += ' <a href="/technical?ticker=' + r.ticker + '" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
+          }
+          return html;
+        }
+      }
+    ]
+  });
+
+  document.getElementById("deep-search").addEventListener("input", function(e) {
+    var q = (e.target.value || "").trim().toLowerCase();
+    if (!q) { table.clearFilter(); return; }
+    table.setFilter(function(r) {
+      return ((r.ticker || "") + " " + (r.name || "") + " " + (r.headline || "")).toLowerCase().indexOf(q) !== -1;
+    });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
