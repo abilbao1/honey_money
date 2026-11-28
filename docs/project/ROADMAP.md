@@ -47,6 +47,8 @@ Detalle: `docs/audits/value_investing.md` (auditoría de cierre) y `docs/strateg
 
 ## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ← PRIORIDAD SIGUIENTE
 
+Prompt: `docs/project/prompts/fase1_5_higiene.md` (diagnóstico del 2026-11-28: 194 empresas operativas recuperables en siete causas, más 77 vehículos que deben caer en la higiene; decisiones del usuario y propuestas). Incluye las small (no las micro) para la futura estrategia small.
+
 Objetivo: auditar por qué el universo pasa de `5.467` emisores con datos SEC a `937` tras la higiene (`4.313` higiene + `337` `DATA_QUALITY`) y recuperar las empresas estadounidenses válidas que hoy se pierden por etiquetas XBRL faltantes, capitalización multiclase o falta de respaldo anual.
 
 - [ ] 1.5.1 Revisión de etiquetas XBRL en `config/financial_data.json` y respaldo anual de `capex_ttm` en `src/financials/metrics.py` (casos detectados: `WTRG`, `ABNB`, `NEE`/eléctricas, `AA`).
