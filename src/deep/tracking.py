@@ -342,10 +342,34 @@ def compare_path(base_info: Dict[str, Any], proj: Dict[str, List[Dict[str, Any]]
 # D. Latest price, recalculated return, thesis state & exit alert level
 # ---------------------------------------------------------------------------
 
+_SNAP_PRICE_CACHE: Dict[str, Dict[str, float]] = {}
+
+
+def _snapshot_prices(path: Path) -> Dict[str, float]:
+    key = str(path)
+    if key in _SNAP_PRICE_CACHE:
+        return _SNAP_PRICE_CACHE[key]
+    prices: Dict[str, float] = {}
+    try:
+        import pandas as pd
+
+        df = pd.read_parquet(path)
+        col = "symbol" if "symbol" in df.columns else "ticker" if "ticker" in df.columns else None
+        pcol = next((c for c in ("price", "current_price", "close") if c in df.columns), None)
+        if col and pcol:
+            for sym, val in zip(df[col], df[pcol]):
+                if isinstance(sym, str) and pd.notna(val) and float(val) > 0:
+                    prices[sym.upper()] = float(val)
+    except Exception:
+        pass
+    _SNAP_PRICE_CACHE[key] = prices
+    return prices
+
+
 def latest_price(ticker: str, cutoff: str, fallback_price: Optional[float],
                  fallback_date: Optional[str]) -> Tuple[Optional[float], Optional[str], str]:
-    """Most recent price <= cutoff from frozen FAST market snapshots (no network); falls back to the
-    analysis price if no newer snapshot exists."""
+    """Most recent price <= cutoff from frozen FAST market snapshots (cached per snapshot, no network);
+    falls back to the analysis price if no newer snapshot exists."""
     folder = settings.DATA_DIR / "market_data"
     if folder.is_dir():
         snaps = []
@@ -353,19 +377,11 @@ def latest_price(ticker: str, cutoff: str, fallback_price: Optional[float],
             m = re.search(r"(\d{4}-\d{2}-\d{2})\.parquet$", p.name)
             if m and m.group(1) <= cutoff:
                 snaps.append((m.group(1), p))
+        tk = ticker.upper()
         for snap_date, path in sorted(snaps, reverse=True):
-            try:
-                import pandas as pd
-                df = pd.read_parquet(path)
-                col = "symbol" if "symbol" in df.columns else "ticker" if "ticker" in df.columns else None
-                if col:
-                    row = df[df[col].str.upper() == ticker.upper()]
-                    if not row.empty:
-                        pcol = next((c for c in ("price", "current_price", "close") if c in row.columns), None)
-                        if pcol and pd.notna(row.iloc[0][pcol]) and float(row.iloc[0][pcol]) > 0:
-                            return float(row.iloc[0][pcol]), snap_date, f"instantánea de mercado FAST ({snap_date})"
-            except Exception:
-                continue
+            px = _snapshot_prices(path).get(tk)
+            if px is not None:
+                return px, snap_date, f"instantánea de mercado FAST ({snap_date})"
     return fallback_price, fallback_date, "precio guardado del análisis (sin instantánea posterior)"
 
 

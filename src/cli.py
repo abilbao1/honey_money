@@ -1,16 +1,16 @@
 """Command line interface.
 
-    federales run    --strategy mid-large
+    federales run    --strategy value-investing
         Downloads today's data (SEC and market prices) and runs FAST: screen, the SEC
         documents of the candidates, and score. Repeated runs only recompute what changed.
 
-    federales run    --strategy mid-large --offline --cutoff 2026-10-08
+    federales run    --strategy value-investing --offline --cutoff 2026-11-22
         Reproduces a past run from the files kept in data/ (no network). The SEC corrects
         old facts in later copies of companyfacts.zip; --facts-zip uses the copy of that time.
 
-    federales screen --strategy small --cutoff 2026-10-08 --run-dir data/runs/2026-10-08_small
-    federales score  --run-dir data/runs/2026-10-08_mid-large
-    federales run    --strategy path/to/my_strategy.json --offline --cutoff 2026-10-08
+    federales screen --strategy value-investing --cutoff 2026-11-22 --run-dir data/runs/2026-11-22_value-investing
+    federales score  --run-dir data/runs/2026-11-22_value-investing
+    federales run    --strategy path/to/my_strategy.json --offline --cutoff 2026-11-22
         Any strategy file (config/strategies/*.json schema) runs without code changes.
 
     federales fetch universe                  universe and SIC codes (today)
@@ -19,18 +19,17 @@
     federales fetch documents --cutoff D --run-dir R   SEC documents of the candidates of R
     federales fetch statements --run-dir R             10-K statements of the companies R sends to DEEP
 
-    federales deep  --run-dir data/runs/2026-11-22_mid-large [--only ADBE] [--offline]
-        DEEP for the companies the run selects: documents, signals, reading, thesis, antithesis,
-        scenarios and invalidation criteria (data/federales.db and data/deep/<run>/<TICKER>.md).
+    federales deep  --run-dir data/runs/2026-11-22_value-investing [--only DECK] [--offline]
+        DEEP for the companies the run selects: documents, signals, reading, 3-way growth, thesis,
+        antithesis, smell test, scenarios and tracking rules (data/federales.db and data/deep/<run>/).
         Resumable: a new run only does what is missing.
-    federales deep check [--cutoff D]
-        Recomputes the invalidation criteria with the facts filed up to D (default: today).
+    federales deep check [--cutoff D] [--only DECK]
+        Updates price & implied return (fast mode if no new filings) or runs two-layer review
+        (strategy critical signals + company rules/milestones/path) when new filings arrive.
     federales deep baseline --run-dir R [--offline]
         Text change of items 1A and 7 of every 10-K of the universe (reference of the 1A percentile).
     federales deep base-rates --cutoff D
         Base rates of companyfacts (all companies, also those that stopped filing) up to D.
-        How much the 10-K text (1A, 7) changed from the year before, for every company of the
-        universe of R: the reference distribution of the text-change signal.
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """

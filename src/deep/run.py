@@ -129,16 +129,48 @@ def industry_reference(cik: str, rows: Dict[str, Dict[str, Any]]) -> Dict[str, A
 # Steps
 # ---------------------------------------------------------------------------
 
+_UNIVERSE_BY_CIK_CACHE: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+_MARKET_DATA_CACHE: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+
+def _universe_for_cik(cutoff: str, cik: str) -> List[Dict[str, Any]]:
+    by_cik = _UNIVERSE_BY_CIK_CACHE.get(cutoff)
+    if by_cik is None:
+        from src.fetch.sec_universe import load_universe
+
+        by_cik = {}
+        for u in load_universe(cutoff):
+            by_cik.setdefault(u["cik"], []).append(u)
+        _UNIVERSE_BY_CIK_CACHE[cutoff] = by_cik
+    return by_cik.get(cik, [])
+
+
+def _market_for_ticker(ticker: str, cutoff: str) -> Dict[str, Any]:
+    key = (cutoff, ticker.upper())
+    if key not in _MARKET_DATA_CACHE:
+        from src.screening.providers.yfinance_provider import YFinanceProvider
+
+        # Load frozen snapshot once per cutoff into cache if available
+        snap = settings.DATA_DIR / "market_data" / f"preliminary_market_data_snapshot_{cutoff}.parquet"
+        if snap.is_file() and (cutoff, "__LOADED__") not in _MARKET_DATA_CACHE:
+            all_tks = [u["symbol"] for entries in _UNIVERSE_BY_CIK_CACHE.get(cutoff, {}).values() for u in entries if u.get("symbol")]
+            loaded = YFinanceProvider().get_market_data(all_tks or [ticker], data_cutoff=cutoff)
+            for sym, rec in loaded.items():
+                _MARKET_DATA_CACHE[(cutoff, sym.upper())] = rec
+            _MARKET_DATA_CACHE[(cutoff, "__LOADED__")] = {"loaded": True}
+        if key not in _MARKET_DATA_CACHE:
+            _MARKET_DATA_CACHE[key] = YFinanceProvider().get_market_data([ticker], data_cutoff=cutoff).get(ticker, {})
+    return _MARKET_DATA_CACHE[key]
+
+
 def _market(cik: str, ticker: str, cutoff: str, cf) -> Optional[Dict[str, float]]:
-    """Price, shares and net debt from FAST's market data and catalog (the same as FAST)."""
-    from src.fetch.sec_universe import load_universe
+    """Price, shares and net debt from FAST's market data and catalog (cached per cutoff)."""
     from src.financials import store
     from src.financials.catalog import Company
-    from src.screening.providers.yfinance_provider import YFinanceProvider
 
-    entries = [u for u in load_universe(cutoff) if u["cik"] == cik]
+    entries = _universe_for_cik(cutoff, cik)
     classes = store.targets(entries)[0]["classes_included"] if entries else [ticker]
-    market = YFinanceProvider().get_market_data([ticker], data_cutoff=cutoff).get(ticker, {})
+    market = _market_for_ticker(ticker, cutoff)
     c = Company(cf, dict(market, classes_included=classes), ticker, cutoff)
     price, cap, nd = c.value("price"), c.value("market_cap"), c.value("net_debt")
     rev, fcf = c.value("revenue_ttm"), c.value("fcf_after_sbc_ttm")

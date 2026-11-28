@@ -3,7 +3,7 @@
 > **Solo la edita la sesión central.** Las demás sesiones la leen como contexto, pero no la modifican; si una decisión suya cambia el rumbo, la proponen a la sesión central.
 > Se actualiza cada vez que se toma una decisión que altera el rumbo del proyecto. Las decisiones nuevas se añaden al registro (sección 7); si una invalida otra anterior, se marca la anterior como sustituida.
 
-Última actualización: 2026-11-21
+Última actualización: 2026-11-28
 
 ---
 
@@ -23,9 +23,9 @@ No es asesoramiento financiero. La herramienta aplica los criterios que define e
 
 **Embudo de tres etapas.** Cada etapa reduce el número de empresas que pasan a la siguiente, para ahorrar cómputo, llamadas al LLM y llamadas a Twelve Data:
 
-1. **Filtro preliminar**: criterios mínimos definidos por la estrategia. *(Hecho: estrategias small asymmetry y mid/large growth.)*
-2. **Motor mecánico de scoring** (Python, determinista). *(Hecho solo para mid/large growth.)* Las etapas 1 y 2 forman la fase **FAST**.
-3. **DEEP**: valoración por escenarios con apoyo de LLM. *(Pendiente.)*
+1. **Filtro preliminar**: higiene y mandato económico definidos en `config/strategies/<id>.json`. *(Cerrado; motor genérico.)*
+2. **Motor mecánico de scoring** (Python, determinista): calidad por pilares con penalizaciones multiplicativas, valoración y selección combinada con contraste 10-K. *(Cerrado; `value_investing v2.0.0` operativa.)* Las etapas 1 y 2 forman **FAST**.
+3. **DEEP**: análisis documental, señales deterministas, triangulación ciega de crecimiento en 3 vías, tesis/antítesis, escenarios DCF en Python, ficha narrativa de 1 página y seguimiento en dos capas (`federales deep check`) en SQLite (`data/federales.db`). *(Cerrado y desacoplado por estrategia; `value_investing 1.3.0` operativa.)*
 
 Después del embudo:
 
@@ -36,18 +36,14 @@ FAST → DEEP (escenarios y `maximum_acceptable_price`) → Técnico (cuándo y 
 ## 4. Decisiones de diseño vigentes
 
 ### DEEP
-- Objetivo honesto: **estimaciones a largo plazo**, no predicción del corto plazo.
-- Tres escenarios: **bajista, normal y alcista**, cada uno con un valor por acción.
-- **El LLM no produce números finales.** Propone *supuestos* por escenario (crecimiento, márgenes, reinversión…), cada uno justificado con cita a la fuente (moat, demanda, innovación, visión de futuro).
-- **Python calcula** el DCF de cada escenario, el precio objetivo y el **DCF inverso** (crecimiento implícito en el precio actual).
-- **Dos pasadas del LLM**: (1) propone los supuestos; (2) hace de abogado del diablo sobre el escenario normal.
-- **Métrica de comparación entre empresas**: diferencia entre la caída del escenario bajista y la media de los escenarios normal y alcista.
-- **Probabilidades por escenario: sí se permiten**, sabiendo que son estimaciones. Cada probabilidad debe indicar en qué se basa (evidencia, supuestos y razonamiento).
-- **Peligro principal: la trampa de valor** (barata y con buenos fundamentales históricos, pero perdiendo fuerza sin poder revertirlo). Lo medible (frenazos, márgenes, cartera de pedidos, cuota frente a su industria, cambios de redacción del 10-K) lo calcula Python; el LLM explica el porqué y juzga si los planes para revertirlo son creíbles. La antítesis es un pre-mortem que defiende la hipótesis de trampa.
-- **Criterios de invalidación medibles** que Python puede recalcular; el seguimiento los vigila para que las salidas las decidan reglas, no sensaciones.
-- Fuentes gratuitas y de formato uniforme; datos de mercado en el análisis técnico, no en DEEP.
-- Sin transcripciones en la v1 (copyright y falta de una fuente gratuita); la v1 usa filings de la SEC.
-- Al LLM siempre se le pasan los documentos; nunca se le pregunta "de memoria".
+- **Totalmente desacoplado por estrategia** (`config/deep_strategies/<id>.json` + `config/deep_prompts/`): el código Python no conoce ninguna estrategia por su nombre.
+- Objetivo honesto: **estimaciones a largo plazo** y brecha de expectativas (qué descuenta el precio, si es creíble y por qué), no predicción de corto plazo.
+- **Diez preguntas antes de invertir**, con ficha corta narrativa en español llano (1–2 cifras clave por pregunta, cero jerga, 100 % trazadas a marcadores de Python) y detalle completo en `detalle/<TICKER>.md` y desplegables HTML.
+- **El LLM no produce cifras finales:** interpreta documentos con citas literales verificadas y propone supuestos; **Python calcula** DCF (año 1 + vida media de frenada + crecimiento terminal graduado), DCF inverso (doble cuando hay pico de capex de expansión), BPA/PER, rentabilidad anual implícita ponderada, sensibilidad y coherencia.
+- **Triangulación ciega de crecimiento en 3 vías:** abajo arriba (años 1–2, segmentos solo si cubren ≥ 85 % ventas + guía/cartera), arriba abajo + curva S sobre el sector cotizado SEC (sin TAM de memoria), e histórica (análogos FF48 + fase en Python). Se muestra la discrepancia y los síntomas de ruptura.
+- **Peligros por gravedad + fortalezas calibradas:** en `value_investing`, 6 señales críticas sobre caja de mantenimiento − SBC, deuda/caja de mantenimiento, devolución sin caja, ROIC, margen bruto y mala asignación (con guardia relativa del 20 % para no penalizar pequeños descensos en márgenes altísimos como `V`), separadas de 9 avisos de contexto; 5 fortalezas estrictas y evaluación condicional `reinvestment_quality` (+ `roiic_3y`) solo cuando hay fuerte inversión de expansión (`META`).
+- **Seguimiento en dos capas (`federales deep check`):** actualización rápida solo de precio si no hay informes nuevos; recálculo completo de la capa 1 (señales críticas y fortalezas de la estrategia) + capa 2 (reglas de invalidación, hitos positivos `reforzada`, señales de rumbo y camino real) cuando llegan nuevos trimestres.
+- Al LLM siempre se le pasan los documentos (SEC EDGAR + noticias Finnhub como contexto); nunca se le pregunta «de memoria». Por defecto se ejecuta mediante la skill única `.agents/skills/deep-llm/SKILL.md`.
 
 ### Modelos de lenguaje
 - Modelos gratuitos (gpt-oss, Qwen, etc.). Proveedor principal actual: Groq (`openai/gpt-oss-120b`), con Gemini de respaldo (ver `.env.example`).
@@ -75,17 +71,14 @@ FAST → DEEP (escenarios y `maximum_acceptable_price`) → Técnico (cuándo y 
 
 Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima durante el trabajo; auditoría profunda solo al cerrar cada fase; limpieza y orden; nada de burocracia (sellos, veredictos, manifiestos).
 
-## 6. Estado actual (2026-11-23)
+## 6. Estado actual (2026-11-28)
 
-- **Fases 0, 0.5 y 0.6 cerradas.** FAST se ejecuta con `federales run --strategy mid-large|small`: descarga lo último de la SEC y de Yahoo y recalcula solo lo que ha cambiado (1–1,5 min desde cero, 30–40 s con caché; la primera instalación tarda unos 27 min por la ficha de sector). `--offline --cutoff` reproduce fechas pasadas. Toda la estrategia vive en `config/`.
-- La reproducción exacta del 2026-10-08 usa una copia archivada de `companyfacts.zip` (la SEC corrige datos antiguos en copias posteriores).
-- **Fase 0.7 cerrada** (diagnóstico, `docs/audits/fase0_7.md`): los datos extraídos del 10-K son exactos, pero la deuda está inflada, no hay control de antigüedad, el ROIC no se calcula en el filtro, el beneficio bruto depende de una etiqueta y las empresas con varias clases de acciones se pierden.
-- **El método del score se rediseña.** El score actual es solo de calidad histórica: no mira el precio, suma de forma compensatoria (un going concern resta unos 8 puntos) y usa las mismas curvas para todos los tipos de negocio. Se diseña un método parametrizado por estrategia (`docs/scoring/metodo_por_estrategia.md`).
-- **Fase 0.8 cerrada** (`docs/audits/fase0_8.md`): una sola extracción (`src/financials`) y un catálogo de 126 métricas, que usan filtro, enriquecimiento y score. Con el método antiguo y los datos correctos: mid/large 125 candidatas y 17 en DEEP; small 150. **Lección:** cada fase de datos ha destapado errores nuevos (en la 0.8, ingresos parciales en 200 empresas o acciones con escala errónea), así que toda empresa que llega a DEEP debe tener sus cifras clave contrastadas con su 10-K.
-- **Fase 0.9 cerrada** (`docs/audits/fase0_9.md`): FAST terminado. Un solo motor; cada estrategia es un `.json`. DEEP de hoy: mid/large DECK, ADBE, EXEL, NVDA, EAT, MELI, MLI, PAYC, SFM, POWL, CVSA, NFLX, DOCS, KTB, TTD; small AMN, JOUT, HRMY, EVER, SHOO, KTB, VMD, PRG, ADEA, REZI, SWBI, ELA, QNST, LINC, IBEX. La selección para DEEP depende de la ejecución anterior que haya en la misma carpeta de ejecuciones (margen de permanencia).
-- **Prioridad actual: Fase 1, DEEP con la base de datos local** (prompt `docs/project/prompts/fase1_deep.md`). Ver `docs/project/ROADMAP.md`.
-- **Lección de las fases 0 y 0.5:** la gobernanza antigua describía cosas que el código no hacía (curvas de la política, Opción C, crecimiento V2 "promovidos" pero nunca programados). La fuente de verdad es lo que se ejecuta y lo que está en `config/`, no los documentos antiguos.
-- `tecnica` (unas 2.400 líneas, limpio) tiene cuatro fallos conocidos: beta falsa, secciones vacías, `requirements.txt` con codificación rota y `__pycache__` en git.
+- **Fases 0 a 0.9 cerradas:** motor FAST rápido, reproducible y 100 % gobernado por configuración (`config/strategies/*.json`), con extracción única (`src/financials`), controles de plausibilidad y contraste automático con el 10-K.
+- **Fase 1 cerrada (`docs/audits/value_investing.md`):** motor DEEP completo y desacoplado por estrategia (`config/deep_strategies/*.json`), base de datos SQLite local (`data/federales.db`) y estrategia **`value_investing`** terminada de punta a punta (`FAST v2.0.0` + `DEEP 1.3.0`, verificada en `DECK`, `ANF`, `FHI` y casos de control `META 2022/2026`, `V 2026`, `VFC 2022`, `INTC 2022`).
+- **Guía de estrategias publicada:** `docs/strategies/value_investing.md` documenta la metodología, lecciones de casos críticos y plantilla para construir `mid_large_compounder` (growth) y `small_cap` en la Fase 4.
+- **Depuración y optimización cerradas:** eliminadas métricas bancarias/aseguradoras y legadas sin uso en `src/financials/metrics.py`, retirados prompts/planes históricos de `docs/project/`, y añadidas cachés en memoria de universo, mercado y panel SEC en DEEP (`246` tests en verde).
+- **Próxima prioridad (Fase 1.5):** recuperar las empresas estadounidenses válidas que hoy se pierden en la higiene y en `DATA_QUALITY` (etiquetas XBRL de `capex`, respaldo anual, capitalización multiclase y cobertura documental de integridad). Ver `docs/project/ROADMAP.md`.
+- `tecnica` (unas 2.400 líneas, limpio) mantiene pendientes sus cuatro arreglos conocidos para la Fase 3.
 
 ## 7. Registro de decisiones
 
@@ -137,3 +130,6 @@ Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima
 | 2026-11-24 | DEEP, ronda 7 (con NVDA). Los escenarios tienen crecimiento del año 1 (estimado con confianza a partir del ritmo actual, la guía y la cartera) y del año 5, con descenso entre ambos; las tasas base, por tramos más finos de crecimiento y por tamaño, se aplican a los años 2–5 (reglas de ralentización para empresas grandes y comparación con empresas parecidas cuando las haya). Bajista libre, sin ancla en las tasas base. Un análisis es fijo a su fecha de corte; se actualiza con revisiones por precio (solo las partes de valoración) y por resultados (el análisis se rehace a ciegas y luego se concilia con el anterior, para que no repita lo mismo). La valoración de FAST, que hoy no tiene en cuenta el crecimiento, se cambia con urgencia antes de pasar al resto de empresas. |
 | 2026-11-24 | Estrategias: la mid/large actual se queda y pasa a llamarse `value_investing` (con ajustes); la small queda aparcada; una estrategia growth vendrá después con sus propias preguntas (sostener el crecimiento, amortizar las inversiones, ser referencia en su sector). FAST: la valoración sirve para no entrar en empresas muy caras, no para castigar el crecimiento; el crecimiento se mide con los últimos trimestres; la inversión no puntúa ni a favor ni en contra (DEEP la analiza). DEEP: el año 5 no se toma de las tasas base; sale del año 1 y de un ritmo de frenada (vida media) propuesto con evidencia, y las tasas base quedan como comprobación que exige cita, sin rechazo automático. El margen sigue como se decidió en la ronda 2 (últimos 12 meses sin extraordinarios). Probabilidades fijas por ahora; las probabilidades por empresa, más adelante. |
 | 2026-11-24 | Producto: para cada empresa que pasa el filtro, decir con honestidad qué hay que creerse para invertir al precio actual, si es creíble y por qué, y avisar cuando cambie; el centro es la brecha de expectativas. Orden: primero `value_investing` (FAST nuevo en `value_investing.json` sin puerta de crecimiento, más peso a estabilidad, rentabilidad sostenida y trato al accionista, valoración por rentabilidades más el valor sin crecimiento; DEEP añade fijación de precios, valor sin crecimiento, dividendos, recompras frente a un valor prudente, margen de seguridad y prueba de olfato), conservando `mid_large.json`. Se verifica con un informe de sesgos de FAST y casos de control con resultado conocido. Growth (valoración del precio con crecimiento y DEEP repensado) y small, en la Fase 4. La siguiente fase tras DEEP es la herramienta que centraliza los procesos (pasa a Fase 2; el análisis técnico, a la 3). |
+| 2026-11-25 | Desacoplamiento completo de DEEP: las diez preguntas, la lista de peligros, las fortalezas, el encuadre y los prompts viven por estrategia en `config/deep_strategies/*.json` y `config/deep_prompts/<estrategia>/`; el motor Python no conoce ninguna estrategia por nombre. DCF inverso corregido para calcular tasa anual sostenida de 5 años cuando el precio descuenta contracción. |
+| 2026-11-27 | Estudio de casos paradigmáticos aplicado a `value_investing`: lista de trampa separada en 6 señales críticas y 9 avisos de contexto (frenazo y circulante no descartan buenas oportunidades), 5 fortalezas estrictas, 3 focos cualitativos (concentración, volumen vs precio, catalizador interno) y triangulación ciega de crecimiento en 3 vías (abajo arriba con cobertura ≥ 85 % de segmentos, curva S del sector cotizado SEC sin TAM de memoria, análogos históricos FF48 + fase) con crecimiento terminal graduado. |
+| 2026-11-28 | Cierre de `value_investing` (`FAST v2.0.0` + `DEEP 1.3.0`): en FAST, mandato por caja de mantenimiento − SBC, crecimiento (12 %) con ventas totales + FCF/acción, valoración con +50 % I+D reconocido y −SBC, penalizaciones de reparto con deuda e infrainversión `(Capex + I+D) / D&A` y curvas desaturadas. En DEEP, ficha narrativa de 1 página (1–2 cifras clave por pregunta, sin jerga), métricas de inversión (`roiic_3y`, capex de expansión) con evaluación condicional `reinvestment_quality`, doble DCF inverso y tope `P95` anclado a caja de mantenimiento en picos inversores, guardia relativa del 20 % en caída de caja, y seguimiento en dos capas en `federales deep check` (solo precio sin informes nuevos; capa 1 de estrategia + capa 2 de empresa con nuevos trimestres). Se cierra la Fase 1 con depuración del código, guía `docs/strategies/value_investing.md` y auditoría `docs/audits/value_investing.md`; siguiente prioridad: Fase 1.5 (recuperar empresas perdidas en higiene y `DATA_QUALITY`). |

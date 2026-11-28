@@ -109,12 +109,19 @@ def _extract_panel_company(args) -> Tuple[str, str, str, Dict[str, Any]]:
     return cik, sic4, ff48, ser
 
 
+_SEC_PANEL_CACHE: Dict[str, Dict[str, Any]] = {}
+
+
 def load_sec_panel(cutoff: str, workers: int = 6) -> Dict[str, Any]:
-    """Load (or build & cache) compact SEC annual panel for `cutoff`.
+    """Load (or build & cache) compact SEC annual panel for `cutoff` (memoized in-process).
     Schema: {cik: {sic4, ff48, ser: {fy_str: [rev, op_margin, filed]}}}."""
+    if cutoff in _SEC_PANEL_CACHE:
+        return _SEC_PANEL_CACHE[cutoff]
     dest = cache_dir() / f"sec_panel_{cutoff}.json"
     if dest.is_file():
-        return json.loads(dest.read_text(encoding="utf-8"))
+        data = json.loads(dest.read_text(encoding="utf-8"))
+        _SEC_PANEL_CACHE[cutoff] = data
+        return data
     sic_path = settings.DATA_DIR / "sec_edgar" / "sic_codes.json"
     if not (settings.FACTS_ZIP_PATH.is_file() and sic_path.is_file()):
         return {}
@@ -144,6 +151,7 @@ def load_sec_panel(cutoff: str, workers: int = 6) -> Dict[str, Any]:
                     out[cik] = {"sic4": sic4, "ff48": ff48, "ser": filt}
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    _SEC_PANEL_CACHE[cutoff] = out
     return out
 
 

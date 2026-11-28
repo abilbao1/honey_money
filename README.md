@@ -1,11 +1,11 @@
 # federales
 
-Análisis fundamental de empresas cotizadas en EE. UU. en dos etapas:
+Análisis fundamental de empresas cotizadas en EE. UU. en dos etapas completamente gobernadas por configuración:
 
-- **FAST** (este repo, operativo): para cada estrategia, un filtro (higiene y reglas de la estrategia) sobre datos de la SEC y de mercado, dos scores por empresa —**calidad**, por pilares y con penalizaciones que no se compensan, y **valoración**, que ordena por precio— y la selección de las empresas que pasan a DEEP, que combina los dos.
-- **DEEP** (en construcción): análisis en profundidad de las empresas seleccionadas por FAST. Lee los resultados con `src/deep/fast_reader.py`.
+- **FAST** (operativo): filtro por estrategia (higiene y mandato económico) sobre datos de la SEC y de mercado, dos puntuaciones deterministas por empresa —**calidad** por pilares con penalizaciones multiplicativas y **valoración** por rentabilidades— y selección combinada para DEEP con contraste automático frente al 10-K.
+- **DEEP** (operativo, cerrado con `value_investing`): recopilación de informes SEC (10-K, 10-Q, 8-K, Form 4, 13D) y noticias, señales deterministas en Python, lectura con citas verificadas, triangulación ciega de crecimiento por 3 vías, tesis y antítesis pre-mortem, escenarios DCF y DCF inverso en Python, ficha narrativa de una página (+ detalle completo y HTML) y seguimiento en dos capas (`federales deep check`) en base de datos SQLite local (`data/federales.db`).
 
-Los resultados son analíticos: indican qué empresas cumplen los criterios de la estrategia. No son recomendaciones de inversión.
+Los resultados son analíticos: indican qué empresas cumplen los criterios de la estrategia y estiman rangos de valor con supuestos explícitos. No son asesoramiento financiero.
 
 ## Instalación
 
@@ -18,85 +18,48 @@ pip install -r requirements.txt
 pip install -e . --no-deps
 ```
 
-`requirements.txt` fija las versiones exactas de todo el entorno: con otras versiones de pandas pueden cambiar algunas métricas.
+`requirements.txt` fija las versiones exactas del entorno para garantizar reproducibilidad.
 
-Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y tu email (la SEC lo exige para descargar). Las claves de LLM solo hacen falta para DEEP.
+Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y email (requisito de la SEC). Las claves de LLM son opcionales: por defecto DEEP usa la skill local `deep-llm` (`DEEP_LLM_BACKEND=skill`).
 
 ## Uso
 
+### 1. Etapa FAST
+
 ```
-federales run --strategy mid-large
-federales run --strategy small
+federales run --strategy value-investing
+federales run --strategy value-investing --offline --cutoff 2026-11-22
 federales run --strategy ruta/a/mi_estrategia.json
 ```
 
-Descarga los datos de hoy y ejecuta FAST. El resultado queda en `data/runs/<fecha>_<estrategia>/`. Una estrategia nueva es solo un fichero con el formato de `config/strategies/*.json`: no hace falta tocar el código.
+Descarga los datos actualizados y ejecuta el embudo completo. Los resultados se guardan en `data/runs/<fecha>_<estrategia>/`. Una estrategia nueva se define en `config/strategies/*.json` y `config/deep_strategies/*.json` sin tocar código Python.
 
-| Paso | Qué hace | Primera vez | Siguientes |
-|---|---|---|---|
-| Universo | Lista de valores cotizados de la SEC y sector (SIC) de cada empresa | ~20 min (5.900 fichas de la SEC) | nada el mismo día; otro día, segundos |
-| companyfacts.zip | Hechos XBRL de todas las empresas (1,4 GB) | ~1 min | nada si la SEC no ha publicado uno nuevo |
-| Precios | Histórico de 3 años de Yahoo Finance hasta la fecha | ~6 min | nada si ya se descargó ese día |
-| Filtro | Extracción, catálogo de métricas, higiene, reglas y datos del score de todo el universo | ~1,5 min | ~45 s (solo empresas que han cambiado) |
-| Documentos SEC | Opinión del auditor, 8-K y avisos de retraso de las supervivientes (distress y penalizaciones) | ~1-2 min | segundos |
-| Score | Calidad, valoración, selección para DEEP y contraste de sus cifras con el 10-K | segundos (+ descarga de los estados del 10-K de las seleccionadas) | segundos |
+Otros subcomandos de FAST y descargas: `federales screen`, `federales score` y `federales fetch universe | facts | market | documents | statements`.
 
-La SEC limita las peticiones; federales hace como mucho 5,5 por segundo.
-
-Para reproducir una ejecución pasada con los ficheros guardados en `data/`, sin red:
+### 2. Etapa DEEP y seguimiento
 
 ```
-federales run --strategy mid-large --offline --cutoff 2026-10-08
+federales deep --run-dir data/runs/2026-11-22_value-investing [--only DECK FHI ANF] [--offline]
+federales deep check [--cutoff 2027-02-15] [--only DECK]
+federales deep baseline --run-dir data/runs/2026-11-22_value-investing [--offline]
+federales deep base-rates --cutoff 2026-11-22
 ```
 
-La SEC corrige hechos antiguos en copias posteriores de `companyfacts.zip`, así que para obtener exactamente el mismo resultado hay que usar la copia de entonces (`--facts-zip data/sec_edgar/archive/companyfacts_2026-10-26.zip`).
-
-Otros comandos: `federales screen` y `federales score` (cada etapa por separado, sin red) y `federales fetch universe | facts | market | documents | statements` (cada descarga por separado). `federales --help` los describe.
-
-## Resultados
-
-Cada ejecución deja en su carpeta:
-
-| Fichero | Contenido |
-|---|---|
-| `run.json` | fecha de corte, estrategia y su versión, versión del código y `companyfacts.zip` usado |
-| `filter.json` | todas las empresas del universo: perfil sectorial y por qué pasan o no (higiene, datos, reglas) |
-| `universe.json` | el universo de la estrategia (las que pasan la higiene): clasificación y datos del score; es el grupo de comparación |
-| `distress.json` | quiebra, salvedad del auditor o liquidación de las supervivientes |
-| `metric_coverage.json` | cobertura de cada métrica del catálogo, con el motivo de lo que falta |
-| `company_scores.json` | por superviviente: calidad (nota de cada pilar, cada métrica y lo que resta cada penalización), valoración (rentabilidades y precio relativo), puesto, selección para DEEP con su motivo y contraste con el 10-K |
-| `company_scores.csv` | lo mismo, una línea por empresa |
-
-La selección para DEEP tiene en cuenta la ejecución anterior de la misma estrategia que esté en la misma carpeta `data/runs/` (margen de permanencia).
-
-Las cifras clave de cada empresa seleccionada se contrastan con los estados de su último 10-K. Si los ingresos, el beneficio operativo o el FCF difieren más de un 5 %, la empresa no pasa a DEEP hasta que se revise y su puesto lo ocupa la siguiente; una diferencia en otra cifra solo deja un aviso.
+- `federales deep` es reanudable y almacena cada análisis en `data/federales.db`, generando `data/deep/<run>/<TICKER>.md`, `detalle/<TICKER>.md`, `<TICKER>.html` e `index.html`.
+- `federales deep check` actualiza solo precio y rentabilidad implícita si no hay informes nuevos; cuando llegan nuevos trimestres, recalcula tanto la red de seguridad de la estrategia (señales críticas y fortalezas) como los criterios específicos de invalidación, hitos positivos y rumbo por escenario.
 
 ## Configuración
 
-Todo parámetro económico vive en `config/`; el código no contiene umbrales, pesos ni curvas propios. Un parámetro que no hace nada no puede existir: la carga de la estrategia lo rechaza.
+Todo parámetro económico, pregunta, umbral y prompt vive en `config/`:
 
-| Fichero | Contenido |
+| Ruta | Contenido |
 |---|---|
-| `config/strategies/mid_large.json`, `small_cap.json` | todo lo que define una estrategia: higiene (perfiles excluidos, extranjeros, tamaño), reglas del mandato, pilares y métricas de la calidad con sus curvas o comparación con empresas parecidas, penalizaciones, valoración y selección para DEEP |
-| `config/financial_data.json` | extracción de companyfacts: etiquetas XBRL de cada concepto, antigüedad máxima de un dato, controles de plausibilidad (escala ×1.000, saltos, signos), base del ROIC y tolerancias del contraste con el 10-K |
-| `config/distress.json` | antigüedad máxima de la evidencia de distress |
-| `config/sectors.json` | perfiles por sector (SIC), la única definición para filtro y score |
-| `config/industries.json` | 12 industrias de Fama y French (grupos de comparación) |
-| `config/universe.json` | bolsas que forman el universo |
-
-Cambiar estos ficheros cambia resultados económicos; cada cambio debe subir la versión del fichero.
-
-## Datos
-
-`data/` no se versiona:
-
-| Carpeta | Contenido |
-|---|---|
-| `data/sec_edgar/` | `companyfacts.zip`, `sic_codes.json`, snapshot documental por fecha, `archive/` con copias antiguas del zip |
-| `data/universe/` | `universe_snapshot_<fecha>.json` |
-| `data/market_data/` | `preliminary_market_data_snapshot_<fecha>.parquet` |
-| `data/cache/` | extracción por empresa, documentos y estados del 10-K ya analizados; se puede borrar, se regenera |
-| `data/runs/` | ejecuciones |
+| `config/strategies/*.json` | Estrategias FAST (`value_investing.json` v2.0.0 como referencia; `mid_large.json`, `small_cap.json`) |
+| `config/deep_strategies/*.json` | Perfil DEEP por estrategia (preguntas, lista de peligros por gravedad, fortalezas, modo de escenarios y métricas principales) |
+| `config/deep.json` | Motor común DEEP (documentos, catálogo de variables, tasas base, coherencia, hitos, alertas y seguimiento) |
+| `config/deep_prompts/` | Prompts comunes y específicos por estrategia (`value_investing/`) |
+| `config/financial_data.json` | Etiquetas XBRL, controles de antigüedad y plausibilidad, y tolerancias de contraste con el 10-K |
+| `config/sectors.json`, `industries.json`, `industries_ff48.json`, `universe.json`, `distress.json` | Clasificaciones sectoriales (SIC, FF12, FF48), bolsas y reglas de distress |
 
 ## Tests
 
@@ -104,24 +67,28 @@ Cambiar estos ficheros cambia resultados económicos; cada cambio debe subir la 
 pytest
 ```
 
-Los tests de comportamiento no necesitan datos. Los marcados `local_data` usan los ficheros de `data/` y se saltan si no están.
+Los tests de comportamiento corren sin red ni datos locales. Los marcados `local_data` usan los snapshots de `data/` y se saltan automáticamente si faltan.
 
-## Estructura
+## Estructura del proyecto
 
 ```
 src/
-  cli.py          comando federales
-  pipeline.py     run, screen y score
-  strategy.py     carga y comprobación de una estrategia
-  fetch/          descargas: universo y SIC, companyfacts.zip, precios, documentos SEC, estados del 10-K
-  financials/     extracción única y catálogo de métricas
-  screening/      filtro: motor de reglas, sectores, distress, caché por empresa
-  scoring/        calidad, penalizaciones, valoración, selección, integridad contable y contraste con el 10-K
-  deep/           lector de resultados de FAST para DEEP
-  llm/            enrutador Groq / Gemini
-config/           estrategias y parámetros
-tests/
-docs/project/     memoria y roadmap
-docs/scoring/     diseño del método
-docs/audits/      auditorías de cierre de fase
+  cli.py            comando único `federales`
+  pipeline.py       orquestación FAST (`run`, `screen`, `score`)
+  strategy.py       carga y validación de estrategias FAST
+  db.py             esquema SQLite y migraciones (`data/federales.db`)
+  fetch/            descargas SEC EDGAR (universo, companyfacts, documentos, estados 10-K) y Yahoo Finance
+  financials/       extracción única, controles de plausibilidad y catálogo común de métricas
+  screening/        filtro (higiene, reglas, sectores, distress, caché por empresa)
+  scoring/          calidad por pilares, penalizaciones, valoración, selección, sesgos y contraste 10-K
+  deep/             motor DEEP completo (documentos, señales, lectura, crecimiento 3 vías, tesis/antítesis, DCF, informes MD/HTML y seguimiento en 2 capas)
+  llm/              enrutador opcional de proveedores API (Groq / Gemini)
+config/             estrategias FAST/DEEP, prompts y parámetros económicos
+tests/              tests espejo de `src/`
+docs/
+  project/          `PROJECT_MEMORY.md` y `ROADMAP.md`
+  strategies/       guía de diseño e implementación por estrategia (plantilla para nuevas estrategias)
+  scoring/          diseño del método FAST por estrategia
+  deep/             diseño del motor DEEP
+  audits/           un documento de auditoría por fase cerrada
 ```

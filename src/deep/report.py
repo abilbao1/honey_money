@@ -877,14 +877,11 @@ def _icon(q_spec: Dict[str, Any], color: Optional[str]) -> str:
 
 
 def _headline_of(d, text: Dict[str, str]) -> str:
-    return text.get("headline") or (d["the"].get("verdict") or {}).get("headline") or text.get("diagnosis") or "*(texto pendiente)*"
+    return text.get("headline") or (d["the"].get("verdict") or {}).get("headline") or "*(texto pendiente)*"
 
 
 def _intro_of(d, text: Dict[str, str]) -> str:
-    if text.get("intro"):
-        return text["intro"]
-    parts = [text.get("summary"), text.get("q1")]
-    return " ".join(p for p in parts if p)
+    return text.get("intro") or ""
 
 
 def _tracking_lines(d) -> List[str]:
