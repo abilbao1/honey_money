@@ -143,7 +143,8 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
             "recency": strat["quality"]["recency"], "business_model": strat["quality"]["business_model"]}
     info = {u["symbol"]: u for u in listed}
     extra = {t["filename"]: {"market": {s: prices.get(s, {}) for s in t["symbols"]},
-                             "sic": {s: str(info[s].get("sic", "")) for s in t["symbols"]},
+                             "sic": {s: str(info[s].get("sic") or "") for s in t["symbols"]},
+                             "name": {s: str(info[s].get("name", "")) for s in t["symbols"]},
                              "cutoff": data_cutoff, "strategy": spec}
              for t in store.targets(listed)}
     decisions, statuses = {}, {}
@@ -151,7 +152,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
         for sym, (d, st) in per_symbol.items():
             u = info[sym]
             decisions[sym] = dict(d, ticker=sym, cik=str(u.get("cik", "")).zfill(10), name=u["name"],
-                                  sic=str(u.get("sic", "")))
+                                  sic=str(u.get("sic") or ""))
             statuses[sym] = st
 
     rows = [decisions[s] for s in sorted(decisions)]

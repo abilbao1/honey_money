@@ -349,6 +349,14 @@ def run(cutoff: str) -> Path:
         retry_frames = _download_chunks(missing_after_p1, chunk_size=30, pause_s=0.4)
         market_frames.update(retry_frames)
 
+    # Yahoo sometimes drops whole batches; a symbol still missing is asked for on its own, twice.
+    for attempt in (1, 2):
+        still_missing = [s for s in unique_symbols if s not in market_frames]
+        if not still_missing:
+            break
+        logger.info(f"Pass {2 + attempt} one-by-one retry for {len(still_missing)} symbols...")
+        market_frames.update(_download_chunks(still_missing, chunk_size=1, pause_s=0.5))
+
     rows: List[Dict[str, Any]] = []
     status_counter: Counter = Counter()
     post_cutoff_splits_reversed: List[Dict[str, Any]] = []

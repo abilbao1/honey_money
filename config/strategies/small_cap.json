@@ -1,6 +1,6 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "3.1.0",
+  "strategy_version": "3.1.1",
   "schema_version": "3",
   "description": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
   "hygiene": {
@@ -8,6 +8,7 @@
     "exclude_profiles": [
       "REIT",
       "SPAC",
+      "FUND",
       "BANK",
       "INSURANCE",
       "BIOTECH",

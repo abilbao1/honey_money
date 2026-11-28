@@ -225,6 +225,37 @@ def test_ordinary_dividends_and_dividend_cuts_with_special_dividend():
     assert g.company().get("dividend_cuts_5y").value == 1.0
 
 
+def test_ttm_when_a_whole_report_is_missing_from_companyfacts():
+    # EIX at 2026-11-22: the Q2 2026 10-Q is not in companyfacts, so Q2 and Q3 cannot be isolated; the
+    # twelve months come from FY2025 + 9 months 2026 - 9 months 2025 (and a year back the same way)
+    f = Facts()
+    f.add("NetCashProvidedByUsedInOperatingActivities", 1427.0, "2026-03-31", "2026-01-01")
+    f.add("NetCashProvidedByUsedInOperatingActivities", 5393.0, "2026-09-30", "2026-01-01")
+    f.add("NetCashProvidedByUsedInOperatingActivities", 4228.0, "2025-09-30", "2025-01-01")
+    f.add("NetCashProvidedByUsedInOperatingActivities", 5800.0, "2025-12-31", "2025-01-01", form="10-K")
+    for end, start, v in (("2025-03-31", "2025-01-01", 1224.0), ("2025-06-30", "2025-01-01", 2106.0)):
+        f.add("NetCashProvidedByUsedInOperatingActivities", v, end, start)
+    v = f.company().get("operating_cash_flow_ttm")
+    assert v.ok and v.value == pytest.approx(6965.0) and v.as_of == "2026-09-30"
+
+
+def test_maintenance_cash_uses_depreciation_when_capex_is_not_reported():
+    # NEE: no capex line in companyfacts -> maintenance capex = D&A (the prudent choice), flagged
+    f = Facts()
+    f.quarters("NetCashProvidedByUsedInOperatingActivities", [250.0] * 4)
+    f.quarters("DepreciationAndAmortization", [50.0] * 4)
+    f.quarters("Revenues", [1000.0] * 4)
+    for yr in (2023, 2024, 2025):
+        f.add("NetCashProvidedByUsedInOperatingActivities", 900.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("DepreciationAndAmortization", 1000.0 if yr == 2023 else 200.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+    c = f.company()
+    v = c.get("maintenance_fcf_ttm")
+    assert v.value == pytest.approx(800.0) and "D&A used" in v.note
+    share = c.get("maintenance_fcf_positive_years_share")
+    assert share.value == pytest.approx(2 / 3) and "3 FYs: capex not available" in share.note
+    assert not c.get("capex_ttm").ok and not c.get("fcf_ttm").ok
+
+
 def test_maintenance_fcf_and_normalized_prudent_cash_flow():
     f = Facts()
     # Growth-capex company: CFO=1000, Capex=600, D&A=200, SBC=100 -> maint FCF = 1000 - 200 - 100 = 700

@@ -1,6 +1,6 @@
 {
   "strategy_id": "VALUE_INVESTING",
-  "strategy_version": "2.0.0",
+  "strategy_version": "2.1.0",
   "schema_version": "3",
   "description": "Buscar buenos negocios consolidados comprados baratos frente a un valor prudente sin crecimiento: caja de mantenimiento estable y consistente, ROIC alto y sostenido, balance sólido y buen trato al accionista sin apalancar repartos ni infrainvertir, con valoración que descuenta SBC y reconoce la I+D como inversión.",
   "hygiene": {
@@ -8,6 +8,7 @@
     "exclude_profiles": [
       "REIT",
       "SPAC",
+      "FUND",
       "BANK",
       "INSURANCE",
       "COMMODITY",
@@ -57,6 +58,7 @@
           {
             "id": "val_fcfps_cagr_3y_nonneg",
             "metric": "fcf_share_cagr_3y",
+            "if_non_positive": "fail",
             "op": "GTE",
             "value": 0.0,
             "reason": "FCF/Share CAGR 3Y < 0%"

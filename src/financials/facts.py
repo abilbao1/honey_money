@@ -520,7 +520,7 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
                     continue
                 if c.is_shares:
                     unit_ok = lambda u: u == "shares"
-                elif c.kind == "per_share":
+                elif c.kind in ("per_share", "per_share_instant"):
                     unit_ok = lambda u, cur=currency: u == f"{cur}/shares"
                 else:
                     unit_ok = lambda u, cur=currency: u == cur

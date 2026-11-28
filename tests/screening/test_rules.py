@@ -87,6 +87,41 @@ def test_one_sector_definition():
     assert profile_of("7372") == "DEFAULT"
 
 
+def test_vehicles_without_their_sic_are_detected_by_name_and_data():
+    assert profile_of("7373", None, "ACP Holdings Acquisition Corp.") == "SPAC"           # no SIC 6770
+    assert profile_of("7373", 5e8, "Cayson Acquisition Corp") == "DEFAULT"                # it has a business
+    assert profile_of("6221", None, "iShares Bitcoin Trust ETF") == "FUND"
+    assert profile_of("", 4e9, "ARES CAPITAL CORP") == "FUND"                             # BDC: the SEC gives no SIC
+    assert profile_of("6726") == "FUND" and profile_of(None) == "FUND"
+    assert profile_of("4899", None, "Black Spade Acquisition III Co") == "SPAC"
+
+    class Co:
+        def __init__(self, re_share):
+            self.re_share = re_share
+
+        def annual_latest(self, concept):
+            from src.financials.catalog import OK, Value
+            return Value(self.re_share, OK, "2025-12-31")
+
+        def annual(self, concept, end):
+            return type("Fact", (), {"val": 1.0})()
+
+    assert profile_of("6510", 2e9, "Invitation Homes Inc.", Co(1.2)) == "REIT"           # INVH
+    assert profile_of("6531", 2e10, "JONES LANG LASALLE INC", Co(0.0)) == "DEFAULT"       # services, no Schedule III
+    assert profile_of("7990", 1e8, "Seaport Entertainment", Co(1.0)) == "DEFAULT"         # SIC not in the test
+
+
+def test_non_positive_growth_fails_the_rule_instead_of_missing():
+    from src.financials.catalog import NOT_COMPUTABLE, NOT_REPORTED, Value
+    node = dict(r("g", "GTE", 0), if_non_positive="fail")
+    neg = Value(None, NOT_COMPUTABLE, note="non-positive value")
+    assert rules.evaluate(node, Stub(g=neg), "DEFAULT").status == rules.FAIL                     # OGE: FCF < 0
+    assert rules.evaluate(r("g", "GTE", 0), Stub(g=neg), "DEFAULT").status == rules.INSUFFICIENT
+    gap = Value(None, NOT_COMPUTABLE, note="capex: missing quarter before 2026-03-31")
+    assert rules.evaluate(node, Stub(g=gap), "DEFAULT").status == rules.INSUFFICIENT             # a data gap stays one
+    assert rules.evaluate(node, Stub(g=Value(None, NOT_REPORTED)), "DEFAULT").status == rules.INSUFFICIENT
+
+
 def test_strategy_file_errors_stop_the_run(tmp_path):
     good = json.loads(json.dumps(load("mid-large")))
     bad_metric = dict(good, mandate=r("revenue_cagr_7y", "GT", 0))

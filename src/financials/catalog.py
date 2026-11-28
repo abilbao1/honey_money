@@ -25,6 +25,7 @@ NOT_APPLICABLE = "NOT_APPLICABLE"
 STALE = "STALE"
 NOT_COMPUTABLE = "NOT_COMPUTABLE"
 IMPLAUSIBLE = "IMPLAUSIBLE"
+NON_POSITIVE = "non-positive"   # note of a NOT_COMPUTABLE growth whose base or value is <= 0 (the data exist)
 REASONS = {OK: "disponible", NOT_REPORTED: "no viene", NOT_APPLICABLE: "no aplica",
            STALE: "dato antiguo", NOT_COMPUTABLE: "no se puede calcular", IMPLAUSIBLE: "dato inverosímil"}
 WINDOWS = ("TTM", "LATEST", "LATEST_FY", "1Y", "3Y", "5Y", "ANNUAL_SERIES", "MARKET")
@@ -168,7 +169,8 @@ class Company:
         if not qs:
             return missing(NOT_REPORTED, concept)
         if not self.facts.is_current(qs[0].end):
-            return missing(STALE, f"{concept}: last quarter {qs[0].end}", qs[0].end)
+            alt = None if quarters_back else self._ttm_without_current_quarter(concept, years_back, average)
+            return alt if alt is not None else missing(STALE, f"{concept}: last quarter {qs[0].end}", qs[0].end)
         if years_back:
             shift = 365 * years_back - 15
             idx = next((i for i, q in enumerate(qs) if days_between(q.end, qs[0].end) >= shift), None)
@@ -202,6 +204,22 @@ class Company:
         if not lo <= days_between(window[-1].start, window[0].end) <= hi:
             return f"{concept}: four quarters do not span a year"
         return ""
+
+    def _ttm_without_current_quarter(self, concept: str, years_back: int, average: bool) -> Optional[Value]:
+        """Twelve months when the latest quarters cannot be isolated (a report missing from companyfacts,
+        so its quarter cannot be subtracted): from the latest current year-to-date period of the concept,
+        or the one about `years_back` years before it, with _ttm_from_year_to_date."""
+        ends = sorted({p.end for p in self.facts.periods.get(concept) or [] if self.facts.is_current(p.end)}, reverse=True)
+        if not ends:
+            return None
+        target = ends[0]
+        if years_back:
+            near = [p.end for p in self.facts.periods.get(concept) or []
+                    if abs(days_between(p.end, target) - 365 * years_back) <= 20]
+            if not near:
+                return None
+            target = max(near)
+        return self._ttm_from_year_to_date(concept, target, average)
 
     def _ttm_from_year_to_date(self, concept: str, end: str, average: bool = False) -> Optional[Value]:
         """Twelve months ending at `end` when a quarter is missing: the fiscal year ending at `end`, or

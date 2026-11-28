@@ -11,7 +11,9 @@ A rule is a JSON node:
                                                the node of the company's sector profile (null: no rule)
 
 Operators: GT, GTE, LT, LTE, EQ, NEQ. A metric without value gives INSUFFICIENT_DATA (with its catalog status
-in the reason), unless the rule says "if_missing": "fail" or "pass". Results: PASS, FAIL, INSUFFICIENT_DATA.
+in the reason), unless the rule says "if_missing": "fail" or "pass". "if_non_positive": "fail" fails the rule when
+the metric is a growth that cannot be computed because its value or its base is <= 0 (the data exist: it is the
+mandate, not missing data). Results: PASS, FAIL, INSUFFICIENT_DATA.
 
 Transition zone (optional, numeric GT/GTE/LT/LTE rules): "transition": {"band": b, "factor_at_band": f}. A value
 that misses the threshold by less than b passes, with a factor that goes from 1 at the threshold to f at the end
@@ -20,6 +22,8 @@ of the band; the score multiplies the quality by it, like a penalty (src/scoring
 import operator
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List
+
+from src.financials.catalog import NON_POSITIVE, NOT_COMPUTABLE
 
 PASS, FAIL, INSUFFICIENT = "PASS", "FAIL", "INSUFFICIENT_DATA"
 OPS: Dict[str, Callable[[Any, Any], bool]] = {
@@ -65,6 +69,8 @@ def validate(node: Dict[str, Any], profiles: Iterable[str], path: str = "$") -> 
             raise RuleError(f"{here}: missing 'value'")
         if node.get("if_missing", "insufficient") not in ("insufficient", "fail", "pass"):
             raise RuleError(f"{here}: if_missing must be insufficient, fail or pass")
+        if node.get("if_non_positive", "insufficient") not in ("insufficient", "fail"):
+            raise RuleError(f"{here}: if_non_positive must be insufficient or fail")
         tr = node.get("transition")
         if tr is not None and (node["op"] not in ("GT", "GTE", "LT", "LTE") or set(tr) != {"band", "factor_at_band"}
                                or not tr["band"] > 0 or not 0 <= tr["factor_at_band"] <= 1):
@@ -148,6 +154,8 @@ def _atomic(node: Dict[str, Any], company) -> Outcome:
     reason = node.get("reason") or f"{node['metric']} {node['op']} {node['value']}"
     if not v.ok:
         how = node.get("if_missing", "insufficient")
+        if node.get("if_non_positive") == "fail" and v.status == NOT_COMPUTABLE and v.note.startswith(NON_POSITIVE):
+            how = "fail"
         if how == "pass":
             return Outcome(PASS)
         if how == "fail":

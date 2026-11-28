@@ -7,7 +7,7 @@ fiscal year; capex, repurchases and dividends are positive amounts (cash paid).
 from typing import Any, Dict, List, Optional
 
 from src.financials.catalog import (
-    NOT_APPLICABLE, NOT_COMPUTABLE, NOT_REPORTED, OK, STALE, Company, Value, first_missing, metric, missing,
+    NON_POSITIVE, NOT_APPLICABLE, NOT_COMPUTABLE, NOT_REPORTED, OK, STALE, Company, Value, first_missing, metric, missing,
 )
 from src.financials.config import param
 from src.financials.facts import days_between, to_date
@@ -29,7 +29,7 @@ def _growth(cur: Value, prior: Value) -> Value:
     if not (cur.ok and prior.ok):
         return first_missing(cur, prior)
     if prior.value <= 0:
-        return missing(NOT_COMPUTABLE, "non-positive base")
+        return missing(NOT_COMPUTABLE, f"{NON_POSITIVE} base")
     return Value(cur.value / prior.value - 1.0, OK, cur.as_of)
 
 
@@ -37,7 +37,7 @@ def _cagr(cur: Value, prior: Value, years: float) -> Value:
     if not (cur.ok and prior.ok):
         return first_missing(cur, prior)
     if prior.value <= 0 or cur.value <= 0:
-        return missing(NOT_COMPUTABLE, "non-positive value")
+        return missing(NOT_COMPUTABLE, f"{NON_POSITIVE} value")
     return Value((cur.value / prior.value) ** (1.0 / years) - 1.0, OK, cur.as_of)
 
 
@@ -1044,6 +1044,17 @@ def _ev_gp(c: Company) -> Value:
 # Cash consistency, maintenance cash flow and shareholder returns
 # ---------------------------------------------------------------------------
 
+DA_AS_CAPEX = "capex not available: D&A used as maintenance capex (prudent)"
+
+
+def maintenance_capex(capex: Optional[float], da: Optional[float]) -> Optional[float]:
+    """Capex that keeps the business as it is: min(capex, D&A); D&A alone when capex is not available
+    (the prudent choice), capex alone when D&A is not reported."""
+    if capex is None:
+        return da
+    return min(capex, da) if da is not None else capex
+
+
 def _maintenance_da_ttm(c: Company) -> Optional[float]:
     da = c.get("depreciation_and_amortization_ttm")
     if da.ok:
@@ -1071,13 +1082,16 @@ def _fcf_pos_share(c: Company) -> Value:
                    "flujo operativo − min(capex, amortización) − remuneración en acciones.")
 def _maint_fcf_ttm(c: Company) -> Value:
     cfo, capex = c.get("operating_cash_flow_ttm"), c.get("capex_ttm")
-    if not (cfo.ok and capex.ok):
-        return first_missing(cfo, capex)
     da = _maintenance_da_ttm(c)
+    if not cfo.ok or (not capex.ok and da is None):
+        return first_missing(cfo, capex)
     sbc = c.get("stock_based_compensation_ttm")
     sbc_val = sbc.value if sbc.ok else 0.0
-    maint_capex = min(capex.value, da) if da is not None else capex.value
-    note = "" if da is not None else "no D&A reported: full capex used"
+    maint_capex = maintenance_capex(capex.value if capex.ok else None, da)
+    if not capex.ok:
+        note = f"{DA_AS_CAPEX} (capex {capex.status}: {capex.note})"
+    else:
+        note = "" if da is not None else "no D&A reported: full capex used"
     return Value(cfo.value - maint_capex - sbc_val, OK, cfo.as_of, note)
 
 
@@ -1100,15 +1114,16 @@ def _norm_maint_fcf(c: Company) -> Value:
         da = annual_value(c, "depreciation_and_amortization", end)
         sb = annual_value(c, "stock_based_compensation", end) or 0.0
         rv = annual_value(c, "revenue", end)
-        if o is not None and cx is not None and rv is not None and rv > 0:
-            mcx = min(cx, da) if da is not None else cx
+        mcx = maintenance_capex(cx, da)
+        if o is not None and mcx is not None and rv is not None and rv > 0:
             margins.append((o - mcx - sb) / rv)
+    flag = f"; {DA_AS_CAPEX}" if DA_AS_CAPEX in ttm_v.note else ""
     if len(margins) < 3:
-        return Value(ttm_v.value, OK, ttm_v.as_of, "fewer than 3 FYs for normalization: TTM used")
+        return Value(ttm_v.value, OK, ttm_v.as_of, "fewer than 3 FYs for normalization: TTM used" + flag)
     norm = rev.value * statistics.median(margins)
     if norm < ttm_v.value:
-        return Value(norm, OK, ttm_v.as_of, f"capped by 5Y median maintenance margin ({statistics.median(margins):.1%})")
-    return Value(ttm_v.value, OK, ttm_v.as_of, f"TTM below 5Y median maintenance margin ({statistics.median(margins):.1%})")
+        return Value(norm, OK, ttm_v.as_of, f"capped by 5Y median maintenance margin ({statistics.median(margins):.1%})" + flag)
+    return Value(ttm_v.value, OK, ttm_v.as_of, f"TTM below 5Y median maintenance margin ({statistics.median(margins):.1%})" + flag)
 
 
 @_derived_series("maintenance_fcf_to_ebitda_annual",
@@ -1119,9 +1134,9 @@ def _maint_conv_s(c, end, prev):
     da = annual_value(c, "depreciation_and_amortization", end)
     sbc = annual_value(c, "stock_based_compensation", end) or 0.0
     oi = annual_value(c, "operating_income", end)
-    if cfo is None or capex is None or oi is None:
+    mcx = maintenance_capex(capex, da)
+    if cfo is None or mcx is None or oi is None:
         return None
-    mcx = min(capex, da) if da is not None else capex
     return _pos_ratio(cfo - mcx - sbc, oi + (da or 0.0))
 
 
@@ -1202,19 +1217,21 @@ def _maint_fcf_margin(c: Company) -> Value:
                    "(flujo operativo − min(capex, amortización) − SBC) fue positiva.")
 def _maint_fcf_pos_share(c: Company) -> Value:
     fys = c.fiscal_years(5)
-    vals = []
+    vals, by_da = [], 0
     for _, _, end in fys:
         cfo = annual_value(c, "operating_cash_flow", end)
         capex = annual_value(c, "capex", end)
         da = annual_value(c, "depreciation_and_amortization", end)
         sbc = annual_value(c, "stock_based_compensation", end) or 0.0
-        if cfo is not None and capex is not None:
-            mcx = min(capex, da) if da is not None else capex
+        mcx = maintenance_capex(capex, da)
+        if cfo is not None and mcx is not None:
+            by_da += capex is None
             vals.append(cfo - mcx - sbc)
     if len(vals) < 3:
         return missing(NOT_COMPUTABLE, f"only {len(vals)} fiscal years with maintenance FCF (need >= 3)")
     pos = sum(1 for v in vals if v > 0)
-    return Value(pos / len(vals), OK, fys[0][2], f"{pos}/{len(vals)} FYs")
+    note = f"{pos}/{len(vals)} FYs" + (f"; {by_da} FYs: {DA_AS_CAPEX}" if by_da else "")
+    return Value(pos / len(vals), OK, fys[0][2], note)
 
 
 def _rnd_ttm_or_zero(c: Company) -> float:

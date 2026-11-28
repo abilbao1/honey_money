@@ -99,6 +99,8 @@ def synthetic_company(i, names, rnd):
             vals[n] = rnd.uniform(-0.15, 0.2)
         elif n == "market_cap":
             vals[n] = 10 ** rnd.uniform(8, 11.5)
+        elif n == "fcf_share_cagr_3y" and rnd.random() < 0.15:   # negative cash flow at one end: data exist
+            vals[n] = Value(None, NOT_COMPUTABLE, note="non-positive value")
         else:
             vals[n] = -0.05 + 0.4 * latent + rnd.gauss(0, 0.08) if rnd.random() < 0.9 else None
     vals["market_cap"] = 10 ** rnd.uniform(8, 11.5)
@@ -319,7 +321,8 @@ def _alternatives(path, value):
         return [value[:-1], value + ["quality"]] if path[-1] == "drivers" else [value[:-1]]
     options = {"normalization": ["absolute", "peer", "blend"], "group_by": ["industry", "business_model", "none"],
                "aggregate": ["latest", "recency_mean", "cagr_blend"], "op": ["GT", "LT", "EQ"],
-               "multiple": ["fcf_after_sbc_to_ev"], "if_missing": ["insufficient", "pass", "fail"]}
+               "multiple": ["fcf_after_sbc_to_ev"], "if_missing": ["insufficient", "pass", "fail"],
+               "if_non_positive": ["insufficient", "fail"]}
     return [o for o in options.get(path[-1], []) if o != value]
 
 

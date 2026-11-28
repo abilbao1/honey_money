@@ -33,12 +33,12 @@ def _hygiene(c, profile: str, hyg: Dict[str, Any]):
     return None
 
 
-def decide(c, sic: str, strategy: Dict[str, Any]) -> Dict[str, Any]:
+def decide(c, sic: str, strategy: Dict[str, Any], name: str = "") -> Dict[str, Any]:
     """strategy: {"hygiene", "mandate", "inputs" (specs), "recency", "business_model"} (see pipeline)."""
     from src.scoring.inputs import compute_all
     from src.scoring.quality import business_model
 
-    profile = profile_of(sic, c.value("revenue_ttm"))
+    profile = profile_of(sic, c.value("revenue_ttm"), name, c)
     out = {"profile": profile, "passed": False, "universe": False, "failure_type": "", "reasons": [], "missing": [],
            "branches": []}
     h = _hygiene(c, profile, strategy["hygiene"])
@@ -72,5 +72,5 @@ def screen_company(t: Dict[str, Any], facts) -> Dict[str, tuple]:
     out = {}
     for sym, market in extra["market"].items():
         c = Company(facts, dict(market, classes_included=t["classes_included"]), sym, extra["cutoff"])
-        out[sym] = (decide(c, extra["sic"].get(sym, ""), extra["strategy"]), statuses(c.all_values()))
+        out[sym] = (decide(c, extra["sic"].get(sym, ""), extra["strategy"], extra.get("name", {}).get(sym, "")), statuses(c.all_values()))
     return out

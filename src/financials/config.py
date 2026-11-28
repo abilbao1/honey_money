@@ -7,7 +7,7 @@ from typing import Dict, List, Tuple
 
 CONFIG_FILE = Path(__file__).resolve().parents[2] / "config" / "financial_data.json"
 TAXONOMIES = ("us-gaap", "ifrs-full", "dei")
-KINDS = ("flow", "instant", "shares_avg", "shares_instant", "per_share")
+KINDS = ("flow", "instant", "shares_avg", "shares_instant", "per_share", "per_share_instant")
 
 
 @dataclass(frozen=True)

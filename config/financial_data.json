@@ -1,6 +1,6 @@
 {
-  "version": "4",
-  "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up).",
+  "version": "5",
+  "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up), per_share_instant (amount per share at a date).",
   "parameters": {
     "staleness_tolerance_days": 100,
     "annual_history_years": 6,
@@ -68,7 +68,7 @@
     }
   },
   "concepts": {
-    "revenue": {"kind": "flow", "largest_total": true, "fallback_tags": ["RevenueFromContractWithCustomerIncludingAssessedTax"], "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax", "Revenues", "SalesRevenueGoodsNet", "SalesRevenueServicesNet", "RevenueMineralSales", "OilAndGasRevenue"], "ifrs-full": ["Revenue", "RevenueFromContractsWithCustomers"]},
+    "revenue": {"kind": "flow", "largest_total": true, "fallback_tags": ["RevenueFromContractWithCustomerIncludingAssessedTax"], "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax", "Revenues", "SalesRevenueGoodsNet", "SalesRevenueServicesNet", "RevenueMineralSales", "OilAndGasRevenue", "RegulatedAndUnregulatedOperatingRevenue"], "ifrs-full": ["Revenue", "RevenueFromContractsWithCustomers"]},
     "cost_of_revenue": {"kind": "flow", "us-gaap": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"], "parts": {"us-gaap": ["CostOfGoodsSold", "CostOfServices"], "single_part": "total"}, "ifrs-full": ["CostOfSales"]},
     "gross_profit": {"kind": "flow", "us-gaap": ["GrossProfit"], "ifrs-full": ["GrossProfit"]},
     "operating_income": {"kind": "flow", "us-gaap": ["OperatingIncomeLoss"], "ifrs-full": ["ProfitLossFromOperatingActivities"]},
@@ -88,7 +88,7 @@
     "operating_cash_flow": {"kind": "flow", "us-gaap": ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"], "ifrs-full": ["CashFlowsFromUsedInOperatingActivities"]},
     "investing_cash_flow": {"kind": "flow", "us-gaap": ["NetCashProvidedByUsedInInvestingActivities", "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"], "ifrs-full": ["CashFlowsFromUsedInInvestingActivities"]},
     "financing_cash_flow": {"kind": "flow", "us-gaap": ["NetCashProvidedByUsedInFinancingActivities", "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"], "ifrs-full": ["CashFlowsFromUsedInFinancingActivities"]},
-    "capex": {"kind": "flow", "us-gaap": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToExploreAndDevelopOilAndGasProperties", "AdditionsToOilAndGasProperties", "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsForCapitalImprovements", "PaymentsToAcquireMachineryAndEquipment", "PaymentsToAcquireOtherProductiveAssets", "PaymentsForSoftware"], "ifrs-full": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"]},
+    "capex": {"kind": "flow", "us-gaap": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsToExploreAndDevelopOilAndGasProperties", "AdditionsToOilAndGasProperties", "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsForCapitalImprovements", "PaymentsToAcquireMachineryAndEquipment", "PaymentsToAcquireOtherProductiveAssets", "PaymentsForProceedsFromProductiveAssets", "PaymentsForSoftware"], "ifrs-full": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"]},
     "share_repurchases": {"kind": "flow", "us-gaap": ["PaymentsForRepurchaseOfCommonStock", "PaymentsForRepurchaseOfEquity"], "ifrs-full": ["PaymentsToAcquireOrRedeemEntitysShares"]},
     "dividends_paid": {"kind": "flow", "us-gaap": ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock", "PaymentsOfOrdinaryDividends"], "ifrs-full": ["DividendsPaidClassifiedAsFinancingActivities", "DividendsPaid"]},
     "share_issuance_proceeds": {"kind": "flow", "us-gaap": ["ProceedsFromIssuanceOfCommonStock", "ProceedsFromIssuanceOrSaleOfEquity"], "ifrs-full": ["ProceedsFromIssuingShares"]},
@@ -129,6 +129,8 @@
     "pension_liabilities_noncurrent": {"kind": "instant", "us-gaap": ["PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent"]},
     "operating_lease_liability_current": {"kind": "instant", "us-gaap": ["OperatingLeaseLiabilityCurrent"]},
     "operating_lease_liability_noncurrent": {"kind": "instant", "us-gaap": ["OperatingLeaseLiabilityNoncurrent"]},
+    "net_asset_value_per_share": {"kind": "per_share_instant", "us-gaap": ["NetAssetValuePerShare"]},
+    "real_estate_schedule_iii": {"kind": "instant", "us-gaap": ["RealEstateGrossAtCarryingValue"]},
     "loans_and_leases": {"kind": "instant", "us-gaap": ["LoansAndLeasesReceivableNetReportedAmount", "NotesReceivableNet", "LoansAndLeasesReceivableNetOfDeferredIncome"]},
     "debt_total": {"kind": "instant", "us-gaap": ["DebtLongtermAndShorttermCombinedAmount"], "ifrs-full": ["Borrowings"]},
     "debt_current": {"kind": "instant", "us-gaap": ["DebtCurrent"]},
