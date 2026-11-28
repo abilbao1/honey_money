@@ -30,8 +30,9 @@
         Text change of items 1A and 7 of every 10-K of the universe (reference of the 1A percentile).
     federales deep base-rates --cutoff D
         Base rates of companyfacts (all companies, also those that stopped filing) up to D.
-    federales macro [--cutoff D] [--offline]
-        Deterministic market-climate snapshot (FRED rates/credit/curve + Yahoo VIX/SPY + internal FAST/DEEP comparison).
+    federales macro [--cutoff D] [--offline] [--explain]
+        Deterministic market-climate snapshot (FRED rates/credit/curve + Yahoo VIX/SPY + internal FAST/DEEP comparison),
+        plus optional grounded LLM commentary with Finnhub general headlines (`--explain`).
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
@@ -85,6 +86,7 @@ def main(argv=None) -> int:
     p_macro = sub.add_parser("macro", help="Market climate and multi-strategy context (FRED + VIX/SPY + internal FAST/DEEP).")
     p_macro.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
     p_macro.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
+    p_macro.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM commentary + Finnhub general headlines (via deep-llm skill or API).")
 
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
@@ -178,15 +180,27 @@ def _deep(args, parser) -> None:
 
 
 def _macro(args) -> None:
+    from src.deep import llm as deep_llm
     from src.macro import engine as macro_engine
 
-    snap, json_path, md_path = macro_engine.run(cutoff=args.cutoff, online=not args.offline)
+    snap, json_path, md_path = macro_engine.run(
+        cutoff=args.cutoff, online=not args.offline, explain=args.explain
+    )
     print(snap["deep_context_line"])
     alloc = snap["allocation"]
     w_str = " · ".join(f"{k}: {v:.0%}" for k, v in alloc["suggested_weights"].items())
     print(f"Orientación dinero nuevo: {w_str}")
     if snap["tactical"]["review_watchlist"]:
         print("AVISO TÁCTICO: conviene revisar la watchlist de DEEP.")
+    if snap.get("explain_status") == "waiting":
+        print(
+            f"Petición de explicación macro esperando respuesta en {deep_llm.queue_dir()} "
+            f"(skill deep-llm · clave {snap.get('explain_queue_key')}); después vuelve a lanzar `federales macro --cutoff {snap['cutoff']} --explain --offline`."
+        )
+    elif snap.get("explain_status") == "invalid":
+        print("La explicación LLM no pasó la validación y no se publicó:", "; ".join(snap.get("explain_errors") or []))
+    elif snap.get("explain_status") == "done":
+        print(f"Lectura LLM integrada incluida ({snap.get('news_count', 0)} titulares de Finnhub).")
     print(f"Guardado en {md_path} y {json_path}")
 
 

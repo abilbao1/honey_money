@@ -55,6 +55,7 @@ No toques nada más: ni la base de datos, ni el código, ni las peticiones. No e
   - respeta el número de frases de cada parte (`headline`, `intro` y preguntas 2 a 10).
 - **Conciliación (`reconcile:`):** tras un análisis rehecho a ciegas, explica cada cambio relevante frente al análisis anterior (supuestos, valores, colores, hitos) con cita de los documentos nuevos. Si un cambio no tiene una causa en lo nuevo, dilo; no lo justifiques a posteriori.
 - **Revisiones (`review:`):** explica en 2–4 frases qué ha cambiado desde el análisis o la última revisión y por qué la tesis queda en el estado y el nivel de alerta que ha decidido Python. Las cifras van por marcadores, y no cambias ni discutes el estado ni el nivel. Es una alerta, no una recomendación: nunca «vender» ni «venta recomendada»; la decisión es del usuario.
+- **Contexto de mercado (`macro:`):** traduce a español llano las cifras calculadas por Python (`plain_reading`), resume únicamente los focos macro/mercados relevantes de los titulares descargados de Finnhub citando `N<k>` en `evidence` (`events_and_risks`, descartando ruido no financiero) y lista 2–4 condiciones concretas de cambio de escenario (`scenario_triggers`). Toda cifra o umbral va exclusivamente como marcador `{M:...}` de la petición; cero números escritos a mano y nunca contradecir pesos ni alertas de Python.
 - **Reintentos (`...:retry1`):** la petición incluye los errores del validador; corrígelos todos.
 - Responde en español (salvo las citas). Nunca «comprar» ni «vender».
 

@@ -3,9 +3,12 @@
 Never looks ahead of `cutoff`. In offline mode reads strictly from `data/cache/macro/`.
 """
 from datetime import date, datetime, timedelta
+import json
 import logging
+import os
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+import time
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 import pandas as pd
@@ -112,4 +115,73 @@ def load_all_series(cutoff: str, online: bool = True) -> Dict[str, SeriesPoints]
         out[key] = fetch_fred(spec["id"], cutoff, online=online)
     for key, spec in cfg["yahoo"]["series"].items():
         out[key] = fetch_yahoo(spec["symbol"], cutoff, online=online)
+    return out
+
+
+def fetch_finnhub_general(cutoff: str, online: bool = True) -> List[Dict[str, Any]]:
+    """Fetches general market/macro headlines from Finnhub (1 request, cached locally per cutoff).
+
+    Returns up to `news.max_headlines` deduplicated items dated on or before `cutoff`:
+    `[{"id": "N1", "date": "YYYY-MM-DD", "source": "...", "headline": "...", "summary": "..."}]`.
+    Returns `[]` cleanly if no API key is configured and no cache exists.
+    """
+    cfg = load()
+    ncfg = cfg["news"]
+    dest = cache_dir() / f"finnhub_general_{cutoff}.json"
+    if online and not _is_fresh(dest, cfg["cache_max_age_hours"]):
+        api_key = os.getenv(ncfg["key_env"])
+        if api_key:
+            for attempt in range(3):
+                try:
+                    r = httpx.get(
+                        ncfg["url"],
+                        params={"category": ncfg["category"]},
+                        headers={"X-Finnhub-Token": api_key},
+                        timeout=20.0,
+                        follow_redirects=True,
+                    )
+                    if r.status_code == 429 and attempt < 2:
+                        time.sleep(2 * (attempt + 1))
+                        continue
+                    r.raise_for_status()
+                    rows = r.json()
+                    if isinstance(rows, list):
+                        dest.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+                    break
+                except Exception as exc:
+                    logger.warning("Finnhub general news fetch failed (%s); using cache if present.", exc)
+                    break
+
+    if not dest.is_file():
+        return []
+    try:
+        raw = json.loads(dest.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if not isinstance(raw, list):
+        return []
+
+    seen: set = set()
+    out: List[Dict[str, Any]] = []
+    max_n = int(ncfg["max_headlines"])
+    max_sum = int(ncfg["summary_chars"])
+    for item in sorted(raw, key=lambda x: -(x.get("datetime") or 0)):
+        ts = item.get("datetime")
+        if not ts:
+            continue
+        dt = date.fromtimestamp(int(ts)).isoformat()
+        headline = (item.get("headline") or "").strip()
+        if dt > cutoff or not headline or headline.lower() in seen:
+            continue
+        seen.add(headline.lower())
+        summary = " ".join((item.get("summary") or "").split())[:max_sum]
+        out.append({
+            "id": f"N{len(out) + 1}",
+            "date": dt,
+            "source": (item.get("source") or "").strip(),
+            "headline": headline,
+            "summary": summary,
+        })
+        if len(out) >= max_n:
+            break
     return out

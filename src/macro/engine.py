@@ -15,7 +15,7 @@ import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.macro.config import load
-from src.macro.fetch import SeriesPoints, load_all_series
+from src.macro.fetch import SeriesPoints, fetch_finnhub_general, load_all_series
 from src.screening.config.settings import settings
 
 
@@ -102,6 +102,7 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], cfg: Dict[str, Any
     th = cfg["thresholds"]["credit"]
     v_hy, v_bbb = hy.get("value"), bbb.get("value")
     jump_1m = hy.get("change_1m")
+    jump_3m = hy.get("change_3m")
 
     if v_hy is None:
         state = "sin_dato"
@@ -114,7 +115,10 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], cfg: Dict[str, Any
     else:
         state = "normal"
 
-    sharp_widening = bool(jump_1m is not None and jump_1m >= th["hy_jump_1m_alert"])
+    sharp_1m = bool(jump_1m is not None and jump_1m >= th["hy_jump_1m_alert"])
+    sharp_3m = bool(jump_3m is not None and jump_3m >= th["hy_jump_3m_alert"])
+    sharp_any = sharp_1m or sharp_3m
+
     if state == "estres":
         implication = (
             "Estrés severo de crédito: la financiación se encarece fuerte. Máxima cautela en empresas endeudadas y small caps "
@@ -131,11 +135,20 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], cfg: Dict[str, Any
             "pero invita a exigir margen de seguridad para no pagar euforia."
         )
     else:
-        implication = "Crédito en zona normal: la financiación corporativa fluye sin señales de alarma."
+        implication = "Crédito en zona normal en nivel absoluto: la financiación corporativa no está en estrés."
+
+    if sharp_any and state in ("normal", "relajado"):
+        horiz = "el último mes" if sharp_1m else "los últimos 3 meses"
+        implication += (
+            f" Ojo: el diferencial High Yield se ha ensanchado rápido en {horiz}, señal temprana de cautela "
+            "para evitar empresas endeudadas y revisar la watchlist."
+        )
 
     return {
         "state": state,
-        "sharp_widening_1m": sharp_widening,
+        "sharp_widening_1m": sharp_1m,
+        "sharp_widening_3m": sharp_3m,
+        "sharp_widening": sharp_any,
         "hy_oas": hy,
         "bbb_oas": bbb,
         "implication": implication,
@@ -206,7 +219,7 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
     review_watchlist = bool(
         vix_state == "panico"
         or backwardation
-        or credit.get("sharp_widening_1m")
+        or credit.get("sharp_widening")
         or (spy_dd is not None and spy_dd <= th_s["pullback_drawdown"])
     )
 
@@ -216,9 +229,14 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
                 "AVISO TÁCTICO: estrés elevado en mercado (VIX / estructura a corto plazo). Conviene revisar la watchlist "
                 "de empresas con tesis intacta en DEEP que hayan caído a zonas de soporte o precio atractivo."
             )
+        elif credit.get("sharp_widening"):
+            tactical_note = (
+                "AVISO TÁCTICO: el diferencial de crédito High Yield se ha ensanchado rápido (alerta mensual o trimestral). "
+                "Conviene revisar la watchlist de empresas con balance sólido y tesis intacta en DEEP que puedan estar cayendo arrastradas."
+            )
         else:
             tactical_note = (
-                "AVISO TÁCTICO: corrección de mercado o salto del crédito. Revisar si alguna empresa vigilada con tesis intacta "
+                "AVISO TÁCTICO: corrección de mercado. Revisar si alguna empresa vigilada con tesis intacta "
                 "está cayendo arrastrada por el índice."
             )
     elif vix_state == "complacencia":
@@ -443,6 +461,9 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
             "spy_above_sma200": tactical["spy_above_sma200"],
             "spy_drawdown_52w": tactical["spy_drawdown_52w"],
             "credit_state": credit["state"],
+            "hy_sharp_widening_1m": credit["sharp_widening_1m"],
+            "hy_sharp_widening_3m": credit["sharp_widening_3m"],
+            "hy_sharp_widening": credit["sharp_widening"],
             "review_watchlist": tactical["review_watchlist"],
         },
     }
@@ -450,13 +471,39 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
     return snap
 
 
-def run(cutoff: Optional[str] = None, online: bool = True) -> Tuple[Dict[str, Any], Path, Path]:
-    """Fetches/reads series up to `cutoff`, evaluates market climate and writes JSON + Markdown to `data/macro/`."""
+def run(cutoff: Optional[str] = None, online: bool = True,
+        explain: bool = False) -> Tuple[Dict[str, Any], Path, Path]:
+    """Fetches/reads series up to `cutoff`, evaluates market climate and writes JSON + Markdown to `data/macro/`.
+
+    When `explain=True`, also fetches Finnhub general market headlines (1 request, cached) and requests
+    the grounded LLM commentary via the `deep-llm` skill queue (or configured API).
+    """
     from src.macro.report import render_markdown
 
     cut = cutoff or date.today().isoformat()
     series = load_all_series(cut, online=online)
     snap = evaluate(series, cut)
+
+    if explain:
+        from src.db import connect
+        from src.macro.explain import run_explain
+
+        headlines = fetch_finnhub_general(cut, online=online)
+        snap["news_count"] = len(headlines)
+        key, commentary, errors = run_explain(connect(), snap, headlines)
+        if commentary is not None:
+            snap["explain_status"] = "done"
+            snap["explain_llm_key"] = key
+            snap["llm_commentary"] = commentary
+        elif errors:
+            snap["explain_status"] = "invalid"
+            snap["explain_llm_key"] = key
+            snap["explain_errors"] = errors
+        else:
+            snap["explain_status"] = "waiting"
+            snap["explain_queue_key"] = key
+    else:
+        snap["explain_status"] = "off"
 
     out_dir = settings.DATA_DIR / "macro"
     out_dir.mkdir(parents=True, exist_ok=True)

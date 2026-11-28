@@ -32,10 +32,18 @@ def render_markdown(snap: Dict[str, Any]) -> str:
     ]
 
     if t["review_watchlist"]:
+        note_clean = t["note"].removeprefix("AVISO TÁCTICO: ")
         L += [
-            "> **AVISO TÁCTICO — Revisar watchlist:** " + t["note"],
+            "> **AVISO TÁCTICO — Revisar watchlist:** " + note_clean,
             "",
         ]
+
+    credit_badges: List[str] = []
+    if c.get("sharp_widening_1m"):
+        credit_badges.append("salto rápido 1m")
+    if c.get("sharp_widening_3m"):
+        credit_badges.append("salto rápido 3m")
+    credit_badge_txt = (" · " + " · ".join(credit_badges)) if credit_badges else ""
 
     L += [
         "## 1. Semáforo de clima actual",
@@ -47,7 +55,7 @@ def render_markdown(snap: Dict[str, Any]) -> str:
         f"| Coste del dinero | Tipo real 10 años (TIPS) | {_fmt_pct(r['us10y_real']['value'])} | {r['us10y_real']['as_of'] or '—'} | "
         f"{_fmt_pct(r['us10y_real'].get('change_3m'), 2, True)} | {_fmt_pctl(r['us10y_real'].get('percentile_hist'))} | prima sobre tasa exigida ({r['hurdle_rate_pct']:.0f} %): {_fmt_num(r['spread_vs_hurdle_pts'], 2)} pts |",
         f"| Crédito | High Yield OAS | {_fmt_pct(c['hy_oas']['value'])} | {c['hy_oas']['as_of'] or '—'} | "
-        f"{_fmt_pct(c['hy_oas'].get('change_3m'), 2, True)} | {_fmt_pctl(c['hy_oas'].get('percentile_hist'))} | **{c['state']}** |",
+        f"{_fmt_pct(c['hy_oas'].get('change_3m'), 2, True)} | {_fmt_pctl(c['hy_oas'].get('percentile_hist'))} | **{c['state']}**{credit_badge_txt} |",
         f"| Crédito | Grado de inversión BBB OAS | {_fmt_pct(c['bbb_oas']['value'])} | {c['bbb_oas']['as_of'] or '—'} | "
         f"{_fmt_pct(c['bbb_oas'].get('change_3m'), 2, True)} | {_fmt_pctl(c['bbb_oas'].get('percentile_hist'))} | referencia corporativa sólida |",
         f"| Ciclo (contexto) | Curva 10A − 2A | {_fmt_pct(cv['curve_10y_2y']['value'], 2, True)} | {cv['curve_10y_2y']['as_of'] or '—'} | "
@@ -110,6 +118,45 @@ def render_markdown(snap: Dict[str, Any]) -> str:
         f"- **Línea DEEP:** {snap['deep_context_line']}",
         f"- **Bandera `review_watchlist`:** `{'sí' if t['review_watchlist'] else 'no'}`",
         "",
+    ]
+
+    comm = snap.get("llm_commentary")
+    if comm:
+        L += [
+            "## 5. Lectura integrada y contexto de actualidad (LLM)",
+            "",
+            "### Lectura en español llano",
+            "",
+            comm["plain_reading"],
+            "",
+            "### Eventos y riesgos en titulares recientes (contexto informativo, no señal definitiva)",
+            "",
+        ]
+        events = comm.get("events_and_risks") or []
+        if events:
+            for item in events:
+                cites = "; ".join(
+                    f"{s['id']} ({s['date']} · {s['source']}: «{s['headline']}»)"
+                    for s in (item.get("sources") or [])
+                )
+                cite_suffix = f" — *Fuentes: {cites}*" if cites else ""
+                L.append(f"- **{item['event']}:** {item['why_it_matters']}{cite_suffix}")
+        else:
+            L.append("- Sin titulares macro o de mercado destacados en el corte actual.")
+        L += [
+            "",
+            "### Qué vigilar para un cambio de escenario",
+            "",
+        ]
+        for tr in comm.get("scenario_triggers") or []:
+            L.append(f"- {tr}")
+        L += [
+            "",
+            f"*Capa opcional de interpretación sobre cifras de Python y {snap.get('news_count', 0)} titulares de Finnhub; no modifica pesos ni alertas.*",
+            "",
+        ]
+
+    L += [
         "*No es asesoramiento financiero. Esta orientación aplica únicamente a decisiones de asignación de nuevo capital y nunca sustituye a las reglas de tesis de cada empresa en DEEP ni implica deshacer posiciones existentes.*",
         "",
     ]

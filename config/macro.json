@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Deterministic market-climate and multi-strategy context (zero lagging macro prints; daily market prices + internal FAST/DEEP comparison).",
   "cache_max_age_hours": 12,
   "history_years": 10,
@@ -40,6 +40,7 @@
       "hy_tense": 4.75,
       "hy_stress": 6.0,
       "hy_jump_1m_alert": 1.0,
+      "hy_jump_3m_alert": 1.0,
       "bbb_tense": 1.65,
       "bbb_stress": 2.25
     },
@@ -82,5 +83,28 @@
       "credit_relaxed_and_normal_rates": {"VALUE_INVESTING": -0.03, "MID_LARGE_COMPOUNDER": 0.00, "SMALL_CAP_ASYMMETRY": 0.03},
       "vix_panic": {"VALUE_INVESTING": 0.03, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": -0.05}
     }
+  },
+  "news": {
+    "url": "https://finnhub.io/api/v1/news",
+    "category": "general",
+    "key_env": "FINNHUB_API_KEY",
+    "max_headlines": 50,
+    "summary_chars": 220
+  },
+  "explain": {
+    "max_validation_retries": 1,
+    "max_events": 6,
+    "min_triggers": 2,
+    "max_triggers": 4,
+    "forbidden_words": [
+      "comprar",
+      "vender",
+      "compra recomendada",
+      "venta recomendada",
+      "recomendamos comprar",
+      "recomendamos vender",
+      "sobreponderar",
+      "infraponderar"
+    ]
   }
 }
