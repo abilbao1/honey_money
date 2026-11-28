@@ -287,7 +287,7 @@
       "results": ["R:seg"],
       "data_kinds": ["price_volume", "supplier", "acquired_revenue"],
       "blocks": ["business_overview", "signals", "data"],
-      "write_hint": "Qué vende, a quién, por qué canales, dónde, cuánto pesa cada parte, de dónde viene su crecimiento y de qué depende (sin repetir la tesis, el precio ni el riesgo principal)."
+      "write_hint": "Explica en lenguaje llano qué vende, por qué canales, dónde y cuál es el motor real del negocio (usa como mucho 2–3 cifras grandes de tamaño/peso, sin recitar todos los subsegmentos ni repetir la tesis o el precio)."
     },
     {
       "id": "quality",
@@ -308,7 +308,7 @@
       "results": ["R:fast_quality", "R:pillar.", "R:industry.", "R:strengths_"],
       "data_kinds": ["price_volume"],
       "blocks": ["fast_quality", "strengths", "pricing_power", "signals", "data"],
-      "write_hint": "Calidad del negocio (pilares FAST, ROIC y estabilidad a 5 años, fortalezas cumplidas {R:strengths_met} de {R:strengths_total}, márgenes frente a su industria) y poder de fijación de precios explícito (nivel y estabilidad del margen bruto, precio frente a volumen y lo que dicen los documentos sobre subidas de precio o descuentos)."
+      "write_hint": "Explica por qué el negocio es bueno (o flojo) comparándolo con su sector y señalando las fortalezas que cumple ({R:strengths_met} de {R:strengths_total}) y su poder real para subir precios sin perder clientes; basta con 1–2 cifras clave, sin enumerar todos los pilares ni desviaciones."
     },
     {
       "id": "valuation",
@@ -329,7 +329,7 @@
       "results": ["R:fast_valuation", "R:cash_yield", "R:price", "R:no_growth_", "R:mos_no_growth"],
       "data_kinds": [],
       "blocks": ["fast_valuation", "no_growth_value", "signals"],
-      "write_hint": "Valoración FAST, rentabilidad de caja sobre el valor de empresa y valor sin crecimiento frente al precio («al precio de hoy de {R:price} pagas por un negocio que, sin crecer, vale {R:no_growth_value}»)."
+      "write_hint": "Contrasta en lenguaje directo el precio actual ({R:price}) con lo que vale el negocio sin crecer ({R:no_growth_value}), mencionando si tiene caja neta o deuda y qué deja implícito sobre el crecimiento futuro (1–2 cifras clave, sin recitar capitalización ni fórmulas de EV)."
     },
     {
       "id": "market_gap",
@@ -349,7 +349,7 @@
       "results": ["R:reverse_at_", "R:reverse_half_life", "R:reverse_year1_growth", "R:start_margin", "R:price", "R:run_rate_"],
       "data_kinds": [],
       "blocks": ["market_gap", "thesis_summary", "news", "signals"],
-      "write_hint": "Qué descuenta el precio (ritmo y frenada implícitos), qué cree el mercado y qué evidencia concreta lo contradice o lo confirma."
+      "write_hint": "Explica con claridad qué miedo descuenta el precio ({S:reverse_dcf_growth} anual en 5 años), qué cree el mercado y qué hechos concretos de las cuentas lo contradicen o lo confirman (sin jerga de vida media ni percentiles)."
     },
     {
       "id": "durability",
@@ -395,7 +395,7 @@
       "results": ["R:reds", "R:tests", "R:critical_", "R:warnings_", "R:reacceleration", "R:base_rate.", "R:industry."],
       "data_kinds": [],
       "blocks": ["slowdown_verdict", "checklist", "value_focus", "moat_disruption", "base_rates", "signals", "signal_explanations"],
-      "write_hint": "Distingue señales críticas de deterioro (caja, deuda, devolución sin caja, ROIC, margen bruto) frente a meros avisos de contexto (frenazo, circulante, fondo de comercio). Si hay señal de frenazo, incluye el diagnóstico; aborda los tres focos cualitativos (concentración de producto/ciclo, volumen frente a precio y catalizador interno), la ventaja competitiva y la disrupción."
+      "write_hint": "Hila la durabilidad del negocio: distingue si hay señales críticas de deterioro real (caja, deuda, devolución sin caja, ROIC, margen bruto) o solo avisos de contexto (frenazo, circulante). Aborda los tres focos cualitativos (concentración de producto/ciclo, volumen frente a precio y catalizador interno), la ventaja competitiva y la amenaza de disrupción, evitando listas de ratios."
     },
     {
       "id": "management",
@@ -427,7 +427,7 @@
       "results": ["R:guidance_", "R:bear.value", "R:base.value", "R:no_growth_value", "R:price"],
       "data_kinds": ["buyback"],
       "blocks": ["management_summary", "dividends_and_ownership", "signals", "guidance_table"],
-      "write_hint": "Relevos directivos, dividendos y cobertura por caja (o indicar que no paga), peso de la remuneración en acciones sobre FCF, rentabilidad total para el accionista, recompras frente al valor prudente (valor sin crecimiento o bajista, no el normal), participación declarada de directivos y cumplimiento de guía."
+      "write_hint": "Explica en palabras claras cómo trata la dirección al accionista y si sus incentivos están alineados: estabilidad del equipo, si devuelve caja mediante dividendo o recompras disciplinadas frente al valor prudente, peso de la compensación en acciones, si los directivos tienen piel en el juego y si cumplen lo que prometen (evita soltar ceros o enumerar cada ratio)."
     },
     {
       "id": "downside",
@@ -451,7 +451,7 @@
       "results": ["R:bear.", "R:bear_", "R:price", "R:no_growth_value", "R:mos_no_growth", "R:mos_bear"],
       "data_kinds": ["litigation", "adjusted_eps"],
       "blocks": ["margin_of_safety", "downside_summary", "data", "signals", "antithesis"],
-      "write_hint": "Margen de seguridad frente al valor sin crecimiento ({R:mos_no_growth}) y frente al escenario bajista ({R:mos_bear}), resistencia del balance y deuda frente a caja en el bajista, litigios o contingencias, concentración de clientes y principales objeciones de la antítesis."
+      "write_hint": "Explica cuánto protege el precio a la baja (margen de seguridad frente al valor sin crecimiento y frente al bajista), si el balance aguanta sin apuros un mal ciclo y qué dos o tres riesgos concretos de la antítesis podrían hundir la tesis (1–2 cifras clave, sin recitar la tabla de caja año a año)."
     },
     {
       "id": "scenarios",
@@ -486,7 +486,7 @@
         "growth_triangulation", "scenarios_summary", "scenarios_table", "sensitivity", "coherence",
         "guidance_contrast", "projections", "smell_test", "future_dates", "base_rate_flags"
       ],
-      "write_hint": "Contraste de las 3 vías de crecimiento (abajo arriba, curva S sectorial e histórica) y su discrepancia ({R:growth_discrepancy}), rentabilidad anual implícita de los escenarios (indicando año 1, frenada y crecimiento terminal anclado en datos) y de qué depende el valor (solo crecimiento y margen; las tasas son iguales para todas las empresas)."
+      "write_hint": "Sintetiza el resultado de las 3 vías de crecimiento (si coinciden o discrepan y qué vía pesa más), la rentabilidad anual implícita del escenario normal ({R:base.implied_return}) y qué palanca mueve más el valor (margen o crecimiento). NO repitas las cifras de ingresos, valores ni PER de la tabla de escenarios que aparece justo debajo."
     },
     {
       "id": "tracking",
@@ -510,7 +510,7 @@
       "results": ["R:rules", "R:milestones"],
       "data_kinds": [],
       "blocks": ["rules_milestones"],
-      "write_hint": "Reglas de invalidación, hitos de confirmación (los del escenario normal y los del motor de la tesis) y señales por escenario."
+      "write_hint": "Explica en lenguaje directo qué señales concretas nos avisarán de que la tesis se rompe (invalidación), qué hitos confirmarán que vamos por buen camino y cómo indican las señales hacia qué escenario se mueve el negocio."
     },
     {
       "id": "alternatives",
@@ -521,7 +521,7 @@
       "results": ["R:weighted_", "R:asymmetry", "R:rank", "R:discount_rate", "R:mos_weighted", "R:mos_base", "R:mos_no_growth"],
       "data_kinds": [],
       "blocks": ["alternatives"],
-      "write_hint": "Muestra las dos métricas candidatas a principal — el margen de seguridad ({R:mos_weighted} frente al valor ponderado y {R:mos_no_growth} frente al valor sin crecimiento) y la rentabilidad anual implícita ponderada ({R:weighted_return}) frente a la tasa exigida — junto al puesto entre las analizadas en el mismo corte."
+      "write_hint": "Conclusión comparativa clara con las dos métricas principales: margen de seguridad frente al valor ponderado ({R:mos_weighted}) y rentabilidad anual implícita ponderada ({R:weighted_return}) frente a la tasa exigida, junto a su puesto entre las analizadas en este corte."
     }
   ],
   "control_cases": [

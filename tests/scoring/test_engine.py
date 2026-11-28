@@ -60,7 +60,7 @@ def synthetic_company(i, names, rnd):
             vals[n] = None
         elif n.endswith("_annual"):
             if n in ("revenue_annual", "shares_diluted_weighted_avg_annual", "cfo_before_working_capital_annual",
-                     "revenue_per_share_annual"):
+                     "revenue_per_share_annual", "fcf_per_share_annual"):
                 g = rnd.uniform(-0.1, 0.4) * (latent if n != "shares_diluted_weighted_avg_annual" else rnd.uniform(-0.2, 0.3))
                 vals[n] = _series(1e9 * rnd.uniform(0.5, 5), g, rnd.uniform(0.0, 0.15), rnd, positive=True)
             else:
@@ -69,8 +69,12 @@ def synthetic_company(i, names, rnd):
             vals[n] = float(rnd.randint(0, 9)) if rnd.random() < 0.9 else None
         elif n in ("ebitda_ttm", "operating_income_ttm"):
             vals[n] = rnd.uniform(-0.6, 1.0) if rnd.random() < 0.9 else None
-        elif n == "fcf_positive_years_share":
+        elif n in ("fcf_positive_years_share", "maintenance_fcf_positive_years_share"):
             vals[n] = rnd.choice([0.0, 0.2, 0.4, 0.6, 0.8, 1.0]) if rnd.random() < 0.95 else None
+        elif n == "debt_funded_payout_excess":
+            vals[n] = rnd.uniform(1.1, 2.5) if rnd.random() < 0.25 else 0.0
+        elif n == "reinvestment_to_da_ttm":
+            vals[n] = rnd.uniform(0.2, 2.0) if rnd.random() < 0.9 else Value(None, NOT_APPLICABLE)
         elif n == "dividend_coverage_ttm":
             r = rnd.random()
             vals[n] = rnd.uniform(0.3, 4.5) if r < 0.55 else (Value(None, NOT_REPORTED) if r < 0.7 else Value(None, NOT_APPLICABLE))

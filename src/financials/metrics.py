@@ -994,6 +994,15 @@ def _rps_s(c, end, prev):
     return _pos_ratio(annual_value(c, "revenue", end), annual_value(c, "shares_diluted_weighted_avg", end))
 
 
+@_derived_series("fcf_per_share_annual", "Flujo de caja libre por acción diluida media de cada ejercicio.")
+def _fcfps_s(c, end, prev):
+    cfo, capex = annual_value(c, "operating_cash_flow", end), annual_value(c, "capex", end)
+    sh = annual_value(c, "shares_diluted_weighted_avg", end)
+    if cfo is None or capex is None or not sh or sh <= 0:
+        return None
+    return (cfo - capex) / sh
+
+
 @_latest_fy_metric("net_debt_to_operating_income", "Deuda neta / beneficio operativo del último ejercicio (sin deuda declarada en "
                    "toda la serie: deuda neta = − caja). Sin valor si el beneficio operativo no es positivo.")
 def _nd_oi(c, fys):
@@ -1329,3 +1338,132 @@ def _sh_yield(c: Company) -> Value:
         return missing(NOT_REPORTED, "neither dividends nor repurchases reported")
     total = (div.value if div.ok else 0.0) + (rep.value if rep.ok else 0.0) - (iss.value if iss.ok else 0.0)
     return Value(total / mc.value, OK, mc.as_of)
+
+
+@metric("maintenance_fcf_margin", window="TTM", unit="RATIO",
+        definition="Margen de caja de mantenimiento TTM: caja de mantenimiento TTM / ingresos TTM.")
+def _maint_fcf_margin(c: Company) -> Value:
+    return _ratio(c.get("maintenance_fcf_ttm"), c.get("revenue_ttm"))
+
+
+@metric("maintenance_fcf_positive_years_share", window="5Y", unit="RATIO",
+        definition="Proporción de los últimos 5 ejercicios (mínimo 3 con dato) en los que la caja de mantenimiento "
+                   "(flujo operativo − min(capex, amortización) − SBC) fue positiva.")
+def _maint_fcf_pos_share(c: Company) -> Value:
+    fys = c.fiscal_years(5)
+    vals = []
+    for _, _, end in fys:
+        cfo = annual_value(c, "operating_cash_flow", end)
+        capex = annual_value(c, "capex", end)
+        da = annual_value(c, "depreciation_and_amortization", end)
+        sbc = annual_value(c, "stock_based_compensation", end) or 0.0
+        if cfo is not None and capex is not None:
+            mcx = min(capex, da) if da is not None else capex
+            vals.append(cfo - mcx - sbc)
+    if len(vals) < 3:
+        return missing(NOT_COMPUTABLE, f"only {len(vals)} fiscal years with maintenance FCF (need >= 3)")
+    pos = sum(1 for v in vals if v > 0)
+    return Value(pos / len(vals), OK, fys[0][2], f"{pos}/{len(vals)} FYs")
+
+
+def _rnd_ttm_or_zero(c: Company) -> float:
+    rnd = c.get("research_and_development_ttm")
+    return max(0.0, rnd.value) if rnd.ok else 0.0
+
+
+@metric("normalized_maintenance_fcf_rnd_to_ev", window="MARKET", unit="RATIO",
+        definition="Caja normal prudente de mantenimiento (tras SBC) más el 50 % del gasto en I+D / valor de empresa.")
+def _norm_maint_fcf_rnd_ev(c: Company) -> Value:
+    nmf, ev = c.get("normalized_maintenance_fcf_ttm"), c.get("enterprise_value")
+    if not (nmf.ok and ev.ok):
+        return first_missing(nmf, ev)
+    if ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "enterprise value <= 0 (net cash above market cap)")
+    rnd = _rnd_ttm_or_zero(c)
+    return Value((nmf.value + 0.5 * rnd) / ev.value, OK, ev.as_of)
+
+
+@metric("normalized_operating_income_rnd_to_ev", window="MARKET", unit="RATIO",
+        definition="Beneficio operativo normalizado (ingresos TTM × mediana de margen operativo de 5 ejercicios; "
+                   "si faltan ejercicios, beneficio operativo TTM) más el 50 % de la I+D / valor de empresa.")
+def _norm_oi_rnd_ev(c: Company) -> Value:
+    import statistics
+
+    ev, rev = c.get("enterprise_value"), c.get("revenue_ttm")
+    if not ev.ok:
+        return ev
+    if ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "enterprise value <= 0 (net cash above market cap)")
+    om_s = c.get("operating_margin_annual")
+    om_vals = [v for _, _, v in om_s.value[:5] if v is not None] if om_s.ok else []
+    if len(om_vals) >= 3 and rev.ok and rev.value > 0:
+        oi_norm = rev.value * statistics.median(om_vals)
+        note = f"5Y median op margin ({statistics.median(om_vals):.1%})"
+    else:
+        oi = c.get("operating_income_ttm")
+        if not oi.ok:
+            return oi
+        oi_norm = oi.value
+        note = "TTM operating income (<3 FYs)"
+    rnd = _rnd_ttm_or_zero(c)
+    return Value((oi_norm + 0.5 * rnd) / ev.value, OK, ev.as_of, note)
+
+
+@metric("economic_fcf_after_sbc_rnd_to_ev", window="MARKET", unit="RATIO",
+        definition="Caja económica real TTM (flujo operativo − amortización − SBC + 50 % I+D; sin amortización usa capex) "
+                   "/ valor de empresa. Restar siempre la amortización evita premiar a quien infrainvierte.")
+def _econ_fcf_sbc_rnd_ev(c: Company) -> Value:
+    cfo, ev = c.get("operating_cash_flow_ttm"), c.get("enterprise_value")
+    if not (cfo.ok and ev.ok):
+        return first_missing(cfo, ev)
+    if ev.value <= 0:
+        return missing(NOT_COMPUTABLE, "enterprise value <= 0 (net cash above market cap)")
+    da = _maintenance_da_ttm(c)
+    if da is not None:
+        maint_charge = da
+        note = ""
+    else:
+        cap = c.get("capex_ttm")
+        if not cap.ok:
+            return cap
+        maint_charge = cap.value
+        note = "no D&A reported: capex used"
+    sbc = c.get("stock_based_compensation_ttm")
+    sbc_val = sbc.value if sbc.ok else 0.0
+    rnd = _rnd_ttm_or_zero(c)
+    return Value((cfo.value - maint_charge - sbc_val + 0.5 * rnd) / ev.value, OK, ev.as_of, note)
+
+
+@metric("debt_funded_payout_excess", window="TTM", unit="RATIO",
+        definition="Ratio (dividendos + recompras) / FCF cuando la deuda neta supera 1,5 veces el beneficio operativo "
+                   "(3,0 si reparte con FCF ≤ 0); 0,0 si no hay apalancamiento relevante.")
+def _debt_funded_payout(c: Company) -> Value:
+    nd_oi = c.get("net_debt_to_operating_income")
+    if not nd_oi.ok:
+        return Value(0.0, OK, c.cutoff, "net_debt_to_operating_income unavailable: not flagged")
+    if nd_oi.value <= 1.5:
+        return Value(0.0, OK, nd_oi.as_of, f"net_debt/OI {nd_oi.value:.2f}x <= 1.5x")
+    div, rep = c.get("dividends_paid_ttm"), c.get("share_repurchases_ttm")
+    payout = (div.value if div.ok else 0.0) + (rep.value if rep.ok else 0.0)
+    if payout <= 0:
+        return Value(0.0, OK, nd_oi.as_of, "no cash payout")
+    fcf = c.get("fcf_ttm")
+    if not fcf.ok:
+        return fcf
+    if fcf.value <= 0:
+        return Value(3.0, OK, fcf.as_of, "payout with non-positive FCF and net_debt/OI > 1.5x")
+    return Value(payout / fcf.value, OK, fcf.as_of, f"payout/FCF with net_debt/OI={nd_oi.value:.2f}x")
+
+
+@metric("reinvestment_to_da_ttm", window="TTM", unit="RATIO",
+        definition="Inversión total en el negocio (capex + I+D) / amortización TTM. Incluye I+D para no penalizar "
+                   "a negocios de software o ingeniería que invierten vía cuenta de resultados.")
+def _reinvest_to_da(c: Company) -> Value:
+    da = _maintenance_da_ttm(c)
+    if da is None or da <= 0:
+        return missing(NOT_APPLICABLE, "D&A not reported or <= 0")
+    cap = c.get("capex_ttm")
+    if not cap.ok:
+        return cap
+    rnd = _rnd_ttm_or_zero(c)
+    return Value((cap.value + rnd) / da, OK, cap.as_of)

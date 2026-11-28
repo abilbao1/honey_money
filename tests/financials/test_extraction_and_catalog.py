@@ -272,3 +272,45 @@ def test_year_to_date_of_two_different_lines_is_never_subtracted():
     g.add("RevenueFromContractWithCustomerExcludingAssessedTax", 2800.0, "2024-12-31", "2024-01-01", form="10-K", filed="2025-02-01")
     q4 = [q for q in g.company().facts.quarters["revenue"] if q.end == "2025-12-31"]
     assert q4 and q4[0].val == 800.0
+
+
+def test_value_v2_rnd_valuation_and_capital_discipline_metrics():
+    f = Facts()
+    # High-R&D software-like business: CFO=1000, Capex=100, D&A=300, SBC=100, R&D=600, OI=700, Rev=4000
+    f.quarters("NetCashProvidedByUsedInOperatingActivities", [250.0] * 4)
+    f.quarters("PaymentsToAcquirePropertyPlantAndEquipment", [25.0] * 4)
+    f.quarters("DepreciationAndAmortization", [75.0] * 4)
+    f.quarters("ShareBasedCompensation", [25.0] * 4)
+    f.quarters("ResearchAndDevelopmentExpense", [150.0] * 4)
+    f.quarters("OperatingIncomeLoss", [175.0] * 4)
+    f.quarters("Revenues", [1000.0] * 4)
+    f.quarters("PaymentsOfDividends", [500.0] * 4)
+    f.add("CashAndCashEquivalentsAtCarryingValue", 200.0, "2026-09-30", form="10-Q")
+    f.add("LongTermDebtNoncurrent", 2200.0, "2026-09-30", form="10-Q")
+    f.add("EntityCommonStockSharesOutstanding", 100.0, "2026-09-30", form="10-Q", unit="shares", tax="dei")
+    for yr in (2023, 2024, 2025):
+        f.add("Revenues", 3000.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("OperatingIncomeLoss", 600.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("NetCashProvidedByUsedInOperatingActivities", 900.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("PaymentsToAcquirePropertyPlantAndEquipment", 100.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("DepreciationAndAmortization", 300.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("ShareBasedCompensation", 100.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+        f.add("WeightedAverageNumberOfDilutedSharesOutstanding", 100.0, f"{yr}-12-31", f"{yr}-01-01", form="10-K", unit="shares")
+        f.add("CashAndCashEquivalentsAtCarryingValue", 200.0, f"{yr}-12-31", form="10-K")
+        f.add("LongTermDebtNoncurrent", 2200.0, f"{yr}-12-31", form="10-K")
+    # Market cap = 100 * 80 = 8000; net debt = 2000; EV = 10000
+    c = f.company(market={"price": 80.0, "price_effective_at": "2026-07-01"})
+    # maintenance_fcf_ttm = 1000 - min(100,300) - 100 = 800 -> margin = 800/4000 = 0.20
+    assert c.get("maintenance_fcf_margin").value == pytest.approx(0.20)
+    assert c.get("maintenance_fcf_positive_years_share").value == pytest.approx(1.0)
+    # economic_fcf_after_sbc_rnd_to_ev = (1000 - 300 - 100 + 0.5*600) / 10000 = 900 / 10000 = 0.09
+    assert c.get("economic_fcf_after_sbc_rnd_to_ev").value == pytest.approx(0.09)
+    # normalized_operating_income_rnd_to_ev: 5y med op margin = 600/3000 = 20% -> 4000*0.20 + 300 = 1100 / 10000 = 0.11
+    assert c.get("normalized_operating_income_rnd_to_ev").value == pytest.approx(0.11)
+    # reinvestment_to_da_ttm = (100 + 600) / 300 = 2.333 (R&D counts as reinvestment -> NOT underinvesting!)
+    assert c.get("reinvestment_to_da_ttm").value == pytest.approx(700.0 / 300.0)
+    # debt_funded_payout_excess: net_debt/OI = 2000/600 = 3.33x > 1.5x; payout=2000, FCF=900 -> 2000/900 = 2.222
+    assert c.get("debt_funded_payout_excess").value == pytest.approx(2000.0 / 900.0)
+    # fcf_per_share_annual: (900 - 100) / 100 = 8.0 per FY
+    fps = c.get("fcf_per_share_annual")
+    assert fps.ok and fps.value[0][2] == pytest.approx(8.0)

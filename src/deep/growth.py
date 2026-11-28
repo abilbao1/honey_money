@@ -713,13 +713,24 @@ def assemble(bu_py: Dict[str, Any], bu_llm: Optional[Dict[str, Any]],
     high_disc = spread >= DISCREPANCY_HIGH_PTS
 
     # Data-anchored terminal growth hints for bear / base / bull
+    # Base caps at 2.5% (long-run nominal GDP anchor); bull graduates smoothly up to 3.2% so
+    # different sectors/analogs do not collide at the exact same ceiling.
     term_refs = [x for x in (w2_term, w3_term) if x is not None]
-    term_mid = statistics.mean(term_refs) if term_refs else 0.015
+    raw_mid = statistics.mean(term_refs) if term_refs else 0.015
+    term_mid = max(-0.025, min(0.025, raw_mid))
     term_bear = (td_curves["bear"]["terminal_hint"] if "bear" in td_curves else max(-0.025, term_mid - 0.02))
-    term_bull = (td_curves["bull"]["terminal_hint"] if "bull" in td_curves else min(0.03, term_mid + 0.01))
-    # Keep bear <= base <= bull
-    term_bear = min(term_bear, term_mid)
-    term_bull = max(term_bull, term_mid)
+    term_bear = max(-0.025, min(term_bear, term_mid - 0.005))
+    bull_refs = []
+    if "bull" in td_curves and td_curves["bull"].get("year5_growth") is not None:
+        bull_refs.append(td_curves["bull"]["year5_growth"])
+    if hist and hist.get("cagr_5y_p75") is not None:
+        bull_refs.append(0.5 * hist["cagr_5y_p75"])
+    if bull_refs:
+        # Graduate smoothly between 2.2% and 3.2% for faster sectors/analogs (vs hard 3.0% clamp)
+        raw_bull = max(raw_mid + 0.004, min(0.032, 0.018 + 0.20 * max(0.0, statistics.mean(bull_refs))))
+        term_bull = max(term_mid + 0.004, min(0.032, raw_bull))
+    else:
+        term_bull = max(term_mid + 0.004, min(0.032, term_mid + 0.007))
 
     return {
         "bottom_up": {"python": bu_py, "llm": bu_llm, "y1": w1_y1, "y2": w1_y2, "cagr_2y": w1_cagr2},

@@ -764,7 +764,8 @@ def extra_detail_lines(q_spec: Dict[str, Any], d: Dict[str, Any], include_scenar
             out += ["", "**Antítesis (pre-mortem)**", "", anti.get("premortem", ""),
                     f"\n**{case_lbl}:** {vt.get('argument', '')}{_ev(vt.get('evidence', []))}\n"]
             for o in anti.get("objections", []):
-                out.append(f"- {'**[material]** ' if o.get('material') else ''}{o.get('objection')} → **{o.get('resolution')}**: "
+                obj_txt = o.get("objection") or o.get("claim") or o.get("text") or ""
+                out.append(f"- {'**[material]** ' if o.get('material') else ''}{obj_txt} → **{o.get('resolution')}**: "
                            f"{o.get('response')}{_ev(o.get('evidence', []))}")
             adj = anti.get("bear_adjustment") or {}
             if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin")):
