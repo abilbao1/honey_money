@@ -33,6 +33,8 @@
     federales macro [--cutoff D] [--offline] [--explain]
         Deterministic market-climate snapshot (FRED rates/credit/curve + Yahoo VIX/SPY + internal FAST/DEEP comparison),
         plus optional grounded LLM commentary with Finnhub general headlines (`--explain`).
+    federales technical [--only DECK ...] [--cutoff D] [--offline] [--explain] [--position-pct 0.0]
+        Deterministic technical profile and valuation-constrained entry/position plan (connected to DEEP and macro).
 
 screen / score always work on local files; only `fetch`, an online `run` and `deep` use the network.
 """
@@ -88,6 +90,13 @@ def main(argv=None) -> int:
     p_macro.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
     p_macro.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM commentary + Finnhub general headlines (via deep-llm skill or API).")
 
+    p_tech = sub.add_parser("technical", help="Technical profile and valuation-constrained entry plan (DEEP + macro + OHLCV).")
+    p_tech.add_argument("--only", nargs="+", help="Tickers or CIKs of finished DEEP companies (default: all finished DEEP).")
+    p_tech.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
+    p_tech.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
+    p_tech.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM execution guidance (via deep-llm skill or API).")
+    p_tech.add_argument("--position-pct", type=float, default=0.0, help="Current position fill as fraction 0.0–1.0 (default: 0.0).")
+
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
     fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
@@ -112,6 +121,8 @@ def main(argv=None) -> int:
         _deep(args, parser)
     elif args.command == "macro":
         _macro(args)
+    elif args.command == "technical":
+        _technical(args)
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
@@ -202,6 +213,39 @@ def _macro(args) -> None:
     elif snap.get("explain_status") == "done":
         print(f"Lectura LLM integrada incluida ({snap.get('news_count', 0)} titulares de Finnhub).")
     print(f"Guardado en {md_path} y {json_path}")
+
+
+def _technical(args) -> None:
+    from src.deep import llm as deep_llm
+    from src.technical import engine as tech_engine
+
+    rows = tech_engine.run(
+        cutoff=args.cutoff,
+        only=args.only,
+        online=not args.offline,
+        explain=args.explain,
+        current_position_pct=args.position_pct,
+    )
+    if not rows:
+        print("No se encontraron análisis DEEP terminados para los filtros indicados.")
+        return
+    waiting = 0
+    for r in rows:
+        if r["status"] != "ok":
+            print(f"{r['ticker']:6s} ERROR: {r['error']}")
+            continue
+        beta_s = f"beta={r['beta']:.2f}" if r.get("beta") is not None else "beta=n/d"
+        print(
+            f"{r['ticker']:6s} {r['plan_status']:26s} | precio {r['price']:7.2f} $ (máx {r['max_price']:7.2f} $) "
+            f"| {r['regime']:18s} | {beta_s} -> {r['md_path']}"
+        )
+        if r.get("explain_status") == "waiting":
+            waiting += 1
+    if waiting:
+        print(
+            f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "
+            "(skill deep-llm); después vuelve a lanzar `federales technical ... --explain --offline`."
+        )
 
 
 def _fetch(args) -> None:

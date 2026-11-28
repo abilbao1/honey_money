@@ -56,13 +56,15 @@ Objetivo: auditar por qué el universo pasa de `5.467` emisores con datos SEC a 
 
 ---
 
-## Fase 2 — Contexto macro/mercado (`src/macro/`) e integración de análisis técnico (`src/technical/`)  ← EN CURSO (2.1)
+## Fase 2 — Contexto macro/mercado (`src/macro/`) e integración de análisis técnico (`src/technical/`)  ✔ CERRADA (2026-11-28)
+
+Detalle: `docs/audits/fase2_macro_tecnico.md`.
 
 - [x] 2.0 **Módulo de contexto macro y de mercado (`src/macro/`, `federales macro [--explain]`):** 5 variables diarias sin retardo (bono 10Y y tipo real 10Y, diferenciales *High Yield* y *BBB* con alerta temprana por salto mensual o trimestral ≥ 1,0 pt, curva `10Y − 2Y` informativa, `VIX`/`VIX3M` y tendencia/caída de `SPY`) + comparativa interna entre estrategias propias de FAST/DEEP. Orientación suave para dinero nuevo, aviso táctico de revisión de *watchlist*, contexto ligero para DEEP, contrato limpio para `src/technical/` y capa opcional `--explain` (titulares generales de Finnhub en 1 petición + explicación en español llano y señales de cambio vía skill `deep-llm` con marcadores `{M:...}` verificados).
-- [ ] 2.1 Corregir `tecnica`: beta real frente a `SPY` (eliminar la copia falsa en `demo.py`), conectar las 6 secciones hoy vacías (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`), limpiar dependencias y sacar `__pycache__`.
-- [ ] 2.2 Integrar `tecnica` como `src/technical/` de `federales` (caché local de Twelve Data / Yahoo) y conectarlo con DEEP (`rango de valor`, `maximum_acceptable_price`, `deep check`) y con `src/macro/` (`VIX`, `SPY`, crédito).
-- [ ] 2.3 Reglas de gestión de posición en `src/technical/`: bloquear promediación a la baja cuando la alerta de tesis de `deep check` sea nivel ≥ 2 (`debilitada` o `rota`); permitir piramidación solo con confirmación fundamental (`reforzada` / hitos) + confirmación técnica + precio bajo `maximum_acceptable_price`.
-- [ ] 2.4 **Auditoría de cierre**.
+- [x] 2.1 **Motor técnico corregido y sin dependencias nuevas (`src/technical/`, `config/technical.json`):** beta y correlación semanales reales frente a `SPY`, las 6 secciones antes vacías rellenas (`trend`, `momentum`, `volatility`, `volume`, `gap_risk`, `relative_strength`), bug de ventana de cruces en `regime` corregido, expansión de volatilidad e interacciones de zonas reales, y sustitución de `ta`/`twelvedata`/`pandas-market-calendars` por código propio sobre dependencias ya fijadas.
+- [x] 2.2 **Integración con DEEP, macro y SQLite (`federales technical`):** lectura automática de escenarios, reglas, fechas y `deep check` desde `data/federales.db` (Opción A: `maximum_acceptable_price = min(base.value_low, weighted_value)`, `attractive_price_range = [bear.value_mid, weighted_value × 0,80]`), lectura del contrato de `src/macro/`, descarga OHLCV Twelve Data + respaldo Yahoo en `data/cache/technical/` y persistencia en tabla `technical_plan` (`SCHEMA_6`).
+- [x] 2.3 **Reglas de posición y capa `--explain`:** techo estricto de valoración, bloqueo de entrada y promediación con alerta fundamental ≥ 2, piramidación solo con las 3 compuertas (tesis `reforzada` + confirmación técnica + bajo techo), reparto `40/30/30 %` bajando a `25/37,5/37,5 %` en entorno convulso (`review_watchlist`/alta volatilidad) y explicación opcional `--explain` por skill `deep-llm` con marcadores `{T:...}`.
+- [x] 2.4 **Auditoría de cierre:** `docs/audits/fase2_macro_tecnico.md` (`255` tests en verde; verificado en real sobre `ANF`, `DECK`, `FHI` y `NVDA`).
 
 ---
 

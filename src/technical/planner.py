@@ -1,0 +1,481 @@
+"""Deterministic valuation-constrained entry, averaging-down and pyramiding planner.
+
+Hard rules (never overridden by any LLM):
+  1. Never open a tranche, average down or pyramid above `maximum_acceptable_price`.
+  2. If DEEP `alert_level >= 2` (thesis weakened/broken): block all new entries and prohibit averaging down.
+  3. Averaging down is allowed ONLY with intact/reinforced thesis (`alert_level == 0`) at valid supports below max price.
+  4. Pyramiding is allowed ONLY when ALL 3 hold:
+       - fundamental confirmation (`thesis_state == "reforzada"` and `alert_level == 0`),
+       - technical confirmation (uptrend/range breakout without extreme overextension),
+       - breakout level strictly `<= maximum_acceptable_price`.
+  5. Macro stress (`review_watchlist`, VIX panic, credit widening) or high stock volatility drops the
+     initial tranche to 25 % of target position so dry powder is kept for deeper supports.
+"""
+from typing import Any, Dict, List, Optional
+
+from src.technical.config import load
+
+
+def _alignment(price: float, val: Dict[str, Any]) -> Dict[str, Any]:
+    att = val["attractive_price_range"]
+    max_p = float(val["maximum_acceptable_price"])
+    if price > max_p:
+        status = "ABOVE_MAX_ACCEPTABLE_PRICE"
+    elif price < att["low"]:
+        status = "BELOW_ATTRACTIVE_RANGE"
+    elif price <= att["high"]:
+        status = "IN_ATTRACTIVE_RANGE"
+    else:
+        status = "ACCEPTABLE_WITH_CAUTION"
+    dist_max = round(price / max_p - 1.0, 4) if max_p > 0 else None
+    return {
+        "status": status,
+        "current_price": round(price, 2),
+        "attractive_range": att,
+        "fair_value_range": val["current_fair_value_range"],
+        "maximum_acceptable_price": max_p,
+        "distance_to_max_pct": dist_max,
+    }
+
+
+def build_position_plan(
+    deep_ctx: Dict[str, Any],
+    profile: Dict[str, Any],
+    macro_contract: Dict[str, Any],
+    current_position_pct: float = 0.0,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Builds the complete deterministic entry & position-management plan."""
+    c = cfg or load()
+    pcfg = c["planning"]
+
+    price = float(profile["current_price"]["close"])
+    atr = float((profile.get("volatility") or {}).get("atr14") or max(price * 0.02, 0.01))
+    atr_pct = float((profile.get("volatility") or {}).get("atr14_pct") or 0.0)
+    regime = (profile.get("regime") or {}).get("value", "RANGE")
+    ext_status = (profile.get("extension") or {}).get("extension_status", "NORMAL")
+
+    val = deep_ctx["valuation"]
+    max_p = float(val["maximum_acceptable_price"])
+    align = _alignment(price, val)
+
+    rev = deep_ctx["review"]
+    thesis_state = str(rev.get("thesis_state") or "intacta").lower()
+    alert_level = int(rev.get("alert_level") or 0)
+    block_from = int(pcfg["block_entry_alert_level_from"])
+
+    vix_state = macro_contract.get("vix_state", "normal")
+    review_wl = bool(macro_contract.get("review_watchlist"))
+    hy_wide = bool(macro_contract.get("hy_sharp_widening"))
+
+    pos_pct = max(0.0, min(1.0, float(current_position_pct)))
+    rem_cap = round(max(0.0, 1.0 - pos_pct), 4)
+
+    warnings: List[str] = []
+    required_reviews: List[str] = []
+
+    # 1. Fundamental gate & position-management permissions
+    fundamental_blocked = (alert_level >= block_from) or (thesis_state in ("debilitada", "rota"))
+    fundamental_caution = (alert_level == int(pcfg["caution_alert_level"])) and not fundamental_blocked
+
+    allow_average_down = (alert_level == 0) and (thesis_state in ("intacta", "reforzada"))
+
+    # 2. Check all 3 pyramiding conditions explicitly
+    py_fund_ok = (thesis_state in pcfg["pyramid_requires_thesis_states"]) and (alert_level == 0)
+    py_tech_ok = (regime in pcfg["pyramid_allowed_regimes"]) and (ext_status != "HIGHLY_EXTENDED")
+    valid_resistances = [
+        z for z in (profile.get("nearest_resistance_zones") or [])
+        if float(z["upper_bound"]) <= max_p
+    ]
+    py_val_ok = bool(valid_resistances) or (price <= max_p and regime in ("UPTREND", "STRONG_UPTREND"))
+    allow_pyramiding = bool(py_fund_ok and py_tech_ok and py_val_ok and not fundamental_blocked and rem_cap > 0)
+
+    pyramid_unmet: List[str] = []
+    if not py_fund_ok:
+        pyramid_unmet.append(
+            f"Falta confirmación fundamental (estado actual: '{thesis_state}', alerta {alert_level}; se exige tesis 'reforzada' con alerta 0)."
+        )
+    if not py_tech_ok:
+        pyramid_unmet.append(
+            f"Falta confirmación técnica limpia (régimen {regime}, extensión {ext_status})."
+        )
+    if not py_val_ok:
+        pyramid_unmet.append(
+            f"No hay nivel de ruptura por debajo del precio máximo aceptable ({max_p:.2f} $)."
+        )
+
+    # 3. Volatility / macro regime -> tranche sizing (40/30/30 normal vs 25/37.5/37.5 convulsed)
+    stressed_reasons: List[str] = []
+    if review_wl:
+        stressed_reasons.append("aviso táctico macro activo (`review_watchlist`)")
+    if vix_state == "panico":
+        stressed_reasons.append("VIX en zona de pánico")
+    if hy_wide:
+        stressed_reasons.append("ensanchamiento rápido del crédito High Yield")
+    if atr_pct >= float(pcfg["high_atr_pct_warning"]):
+        stressed_reasons.append(f"volatilidad diaria alta de la acción (ATR {atr_pct:.1%})")
+    if fundamental_caution:
+        stressed_reasons.append(f"alerta fundamental nivel {alert_level} ({rev.get('alert_label')})")
+
+    is_stressed = bool(stressed_reasons)
+    raw_weights = list(pcfg["stressed_tranches_pct"] if is_stressed else pcfg["default_tranches_pct"])
+    # Scale to remaining position capacity
+    tranche_weights = [round(w * rem_cap, 4) for w in raw_weights]
+
+    # 4. Event risk check (upcoming SEC/earnings dates)
+    pause_days = int(pcfg["event_pause_sessions"]) + 2  # ~5 trading sessions ≈ 7 calendar days
+    imminent_events = [
+        ev for ev in (deep_ctx.get("upcoming_events") or [])
+        if ev.get("days_away") is not None and 0 <= int(ev["days_away"]) <= pause_days
+    ]
+    if imminent_events:
+        ev0 = imminent_events[0]
+        warnings.append(
+            f"Evento próximo el {ev0['date']} ({ev0['description']}): conviene evitar abrir tamaño completo antes del dato."
+        )
+
+    gap_p95 = (profile.get("gap_risk") or {}).get("gap_abs_p95_252d")
+    if gap_p95 is not None and gap_p95 >= float(pcfg["high_gap_risk_p95_pct"]):
+        warnings.append(f"Riesgo de hueco (gap) elevado: percentil 95 de huecos diarios en {gap_p95:.1%}.")
+    if profile.get("contradictions"):
+        warnings.extend(profile["contradictions"])
+    if is_stressed:
+        warnings.append(
+            "Entorno convulso o de cautela (" + ", ".join(stressed_reasons)
+            + "): se reduce el tramo inicial al 25 % para guardar liquidez ante posibles caídas adicionales."
+        )
+
+    # 5. Filter support zones strictly under maximum_acceptable_price
+    valid_supports = [
+        z for z in (profile.get("nearest_support_zones") or [])
+        if float(z["upper_bound"]) <= max_p
+    ]
+    inside_zones = [
+        z for z in (profile.get("zones_containing_price") or [])
+        if float(z["upper_bound"]) <= max_p
+    ]
+
+    # 6. Determine plan_status, preferred_strategy and mechanical tranches
+    tranches: List[Dict[str, Any]] = []
+    if fundamental_blocked:
+        plan_status = "REQUIRE_FUNDAMENTAL_REVIEW"
+        preferred_strategy = "BLOCKED_FUNDAMENTAL_ALERT"
+        required_reviews.append(
+            f"Tesis en estado '{thesis_state}' con alerta nivel {alert_level} ({rev.get('alert_label')}): "
+            "prohibido abrir tramos nuevos o promediar a la baja hasta revisar en DEEP."
+        )
+        tranches.append({
+            "id": "TRANCHE_BLOCKED",
+            "type": "INITIAL",
+            "allocation_pct_of_target": 0.0,
+            "zone": None,
+            "conditions": [f"Bloqueado por alerta fundamental nivel {alert_level} ({thesis_state})"],
+            "status": "BLOCKED",
+        })
+    elif rem_cap <= 0.0:
+        plan_status = "MONITOR_ONLY"
+        preferred_strategy = "POSITION_FULL"
+        warnings.append("La posición objetivo ya está completa (100 %): solo seguimiento y control de tesis.")
+    elif align["status"] == "ABOVE_MAX_ACCEPTABLE_PRICE":
+        if valid_supports:
+            plan_status = "WAIT_FOR_PULLBACK"
+            preferred_strategy = "WAIT_BELOW_MAX_PRICE"
+        else:
+            plan_status = "NO_VALID_ENTRY"
+            preferred_strategy = "PRICE_ABOVE_VALUATION_CEILING"
+        warnings.append(
+            f"Precio actual ({price:.2f} $) por encima del máximo aceptable ({max_p:.2f} $): no se abre tramo inicial."
+        )
+        for idx, sup in enumerate(valid_supports[:len(tranche_weights)], start=1):
+            tranches.append({
+                "id": f"TRAMO_SOPORTE_{idx}",
+                "type": "PULLBACK",
+                "allocation_pct_of_target": tranche_weights[idx - 1],
+                "zone": {"lower_bound": sup["lower_bound"], "upper_bound": sup["upper_bound"], "strength": sup.get("strength")},
+                "conditions": [
+                    f"Retroceso hasta zona de soporte {sup['lower_bound']:.2f}–{sup['upper_bound']:.2f} $ (bajo techo {max_p:.2f} $)",
+                    "Tesis intacta (alerta 0 en deep check)",
+                ],
+                "status": "PENDING",
+            })
+        allocated = sum(t["allocation_pct_of_target"] for t in tranches)
+        unallocated = round(max(0.0, rem_cap - allocated), 4)
+        if valid_supports and unallocated >= 0.05:
+            tranches.append({
+                "id": "TRAMO_RESERVA",
+                "type": "PULLBACK",
+                "allocation_pct_of_target": unallocated,
+                "zone": None,
+                "conditions": [
+                    f"Reserva para soporte adicional o confirmación siempre por debajo de {max_p:.2f} $",
+                    "Tesis intacta (alerta 0 en deep check)",
+                ],
+                "status": "PENDING",
+            })
+    elif imminent_events:
+        plan_status = "PAUSE_FOR_EVENT"
+        preferred_strategy = "WAIT_AFTER_EVENT"
+        tranches.append({
+            "id": "TRAMO_1_POST_EVENTO",
+            "type": "INITIAL",
+            "allocation_pct_of_target": tranche_weights[0],
+            "zone": {"lower_bound": round(price - 0.5 * atr, 2), "upper_bound": min(max_p, round(price + 0.5 * atr, 2))},
+            "conditions": [
+                f"Esperar a que pase el evento del {imminent_events[0]['date']}",
+                f"Mantener precio <= {max_p:.2f} $ y tesis sin deterioro",
+            ],
+            "status": "PENDING",
+        })
+    elif ext_status in ("EXTENDED", "HIGHLY_EXTENDED") or (vix_state == "complacencia" and ext_status == "EXTENDED"):
+        plan_status = "WAIT_FOR_PULLBACK"
+        preferred_strategy = "PULLBACK_ACCUMULATION"
+        warnings.append(
+            f"Acción técnicamente extendida ({ext_status}, RSI {(profile.get('momentum') or {}).get('rsi14')}): "
+            "evitar perseguir subidas y esperar apoyo en soporte o enfriamiento."
+        )
+        for idx, sup in enumerate(valid_supports[:len(tranche_weights)], start=1):
+            tranches.append({
+                "id": f"TRAMO_SOPORTE_{idx}",
+                "type": "PULLBACK",
+                "allocation_pct_of_target": tranche_weights[idx - 1],
+                "zone": {"lower_bound": sup["lower_bound"], "upper_bound": sup["upper_bound"], "strength": sup.get("strength")},
+                "conditions": [
+                    f"Apoyo en soporte {sup['lower_bound']:.2f}–{sup['upper_bound']:.2f} $",
+                    f"Precio <= {max_p:.2f} $ y tesis intacta",
+                ],
+                "status": "PENDING",
+            })
+        allocated = sum(t["allocation_pct_of_target"] for t in tranches)
+        unallocated = round(max(0.0, rem_cap - allocated), 4)
+        if unallocated >= 0.05:
+            tranches.append({
+                "id": "TRAMO_RESERVA",
+                "type": "PULLBACK",
+                "allocation_pct_of_target": unallocated,
+                "zone": None,
+                "conditions": [
+                    f"Reserva para apoyo más profundo o confirmación bajo techo {max_p:.2f} $",
+                    "Tesis intacta (alerta 0 en deep check)",
+                ],
+                "status": "PENDING",
+            })
+    else:
+        # Valid entry window below maximum_acceptable_price!
+        plan_status = "ENTER_INITIAL" if pos_pct == 0.0 else "ENTER_PARTIAL"
+        preferred_strategy = "STAGGERED_VALUE_ACCUMULATION" if is_stressed else "HYBRID_ENTRY"
+
+        if review_wl and align["status"] in ("IN_ATTRACTIVE_RANGE", "BELOW_ATTRACTIVE_RANGE"):
+            warnings.append(
+                "Oportunidad en vigilancia: clima macro tenso con precio en rango atractivo y tesis intacta; "
+                "se propone entrada escalonada empezando con tramo prudente."
+            )
+
+        init_conds = [
+            f"Precio actual ({price:.2f} $) dentro de límite de valoración (máx. {max_p:.2f} $)",
+            f"Tesis '{thesis_state}' (alerta {alert_level}) y extensión '{ext_status}'",
+        ]
+        if inside_zones:
+            z0 = inside_zones[0]
+            init_conds.append(f"Precio actualmente apoyado dentro de zona {z0['lower_bound']:.2f}–{z0['upper_bound']:.2f} $")
+
+        tranches.append({
+            "id": "TRAMO_1_INICIAL",
+            "type": "INITIAL",
+            "allocation_pct_of_target": tranche_weights[0],
+            "zone": (
+                {"lower_bound": inside_zones[0]["lower_bound"], "upper_bound": inside_zones[0]["upper_bound"], "strength": inside_zones[0].get("strength")}
+                if inside_zones else None
+            ),
+            "conditions": init_conds,
+            "status": "AVAILABLE",
+        })
+
+        # Remaining 2 tranches: distinct support pullbacks at least 0.35 ATR below current price
+        distinct_supports = [
+            sup for sup in valid_supports
+            if (price - float(sup["upper_bound"])) >= 0.35 * atr
+        ] or valid_supports
+        for idx, sup in enumerate(distinct_supports[:2], start=1):
+            w_t = tranche_weights[idx] if idx < len(tranche_weights) else 0.0
+            tranches.append({
+                "id": f"TRAMO_{idx + 1}_SOPORTE",
+                "type": "AVERAGE_DOWN" if pos_pct > 0 else "PULLBACK",
+                "allocation_pct_of_target": w_t if allow_average_down else 0.0,
+                "zone": {"lower_bound": sup["lower_bound"], "upper_bound": sup["upper_bound"], "strength": sup.get("strength")},
+                "conditions": (
+                    [
+                        f"Llegada a zona de soporte {sup['lower_bound']:.2f}–{sup['upper_bound']:.2f} $ ({sup.get('strength')})",
+                        "Confirmar en `deep check` que la tesis sigue intacta (alerta 0)",
+                    ]
+                    if allow_average_down
+                    else ["Promediación bloqueada mientras persista alerta fundamental"]
+                ),
+                "status": "PENDING" if allow_average_down else "BLOCKED",
+            })
+
+        # If fewer than 2 supports exist below price, keep remaining capacity reserved for pullback or pyramiding
+        allocated = sum(t["allocation_pct_of_target"] for t in tranches)
+        unallocated = round(max(0.0, rem_cap - allocated), 4)
+        if unallocated >= 0.05:
+            tranches.append({
+                "id": "TRAMO_RESERVA",
+                "type": "PYRAMID" if allow_pyramiding else "PULLBACK",
+                "allocation_pct_of_target": unallocated,
+                "zone": (
+                    {"lower_bound": valid_resistances[0]["lower_bound"], "upper_bound": valid_resistances[0]["upper_bound"]}
+                    if (allow_pyramiding and valid_resistances) else None
+                ),
+                "conditions": [
+                    "Reserva de capital para apoyo en nueva estructura de soporte o futura piramidación con tesis reforzada",
+                    f"Siempre por debajo del techo de valoración ({max_p:.2f} $)",
+                ],
+                "status": "PENDING",
+            })
+
+    # 7. Pyramiding plan block (explicitly showing all 3 gates)
+    pyramid_level = round(float(valid_resistances[0]["upper_bound"]), 2) if valid_resistances else None
+    pyramiding_plan = {
+        "allowed": allow_pyramiding,
+        "level": pyramid_level if allow_pyramiding else None,
+        "candidate_resistance": pyramid_level,
+        "gates": {
+            "fundamental_confirmed": py_fund_ok,
+            "technical_confirmed": py_tech_ok,
+            "below_max_price": py_val_ok,
+        },
+        "unmet_conditions": pyramid_unmet,
+        "conditions": (
+            [
+                f"Cierre semanal confirmado por encima de {pyramid_level:.2f} $" if pyramid_level else "Continuación de tendencia alcista con apoyo limpio",
+                f"Precio de entrada <= {max_p:.2f} $ y tesis 'reforzada' (alerta 0)",
+            ]
+            if allow_pyramiding else pyramid_unmet
+        ),
+        "status": "PENDING" if allow_pyramiding else "BLOCKED",
+    }
+
+    # 8. Technical invalidation vs Risk stop vs Fundamental invalidation
+    deepest_sup = valid_supports[-1] if valid_supports else None
+    sma200 = (profile.get("trend") or {}).get("sma200")
+    if deepest_sup:
+        tech_inv_lvl = round(float(deepest_sup["lower_bound"]) - 0.5 * atr, 2)
+        tech_inv_cond = f"Cierre semanal por debajo de {tech_inv_lvl:.2f} $ (pérdida del soporte {deepest_sup['lower_bound']:.2f}–{deepest_sup['upper_bound']:.2f} $ con margen de 0,5 ATR)."
+    elif sma200 is not None:
+        tech_inv_lvl = round(float(sma200) - atr, 2)
+        tech_inv_cond = f"Cierre semanal por debajo de {tech_inv_lvl:.2f} $ (SMA200 menos 1 ATR)."
+    else:
+        tech_inv_lvl = round(price - 2.5 * atr, 2)
+        tech_inv_cond = f"Pérdida de {tech_inv_lvl:.2f} $ (2,5 ATR bajo el precio actual)."
+
+    risk_mult = float(pcfg["risk_stop_atr_multiplier"])
+    risk_stops: List[Dict[str, Any]] = [
+        {
+            "method": f"ATR ({risk_mult:.1f}× ATR14)",
+            "level": round(max(0.01, price - risk_mult * atr), 2),
+            "distance_pct": round(-(risk_mult * atr) / price, 4),
+            "note": "Referencia de volatilidad (no implica invalidez fundamental).",
+        }
+    ]
+    if valid_supports:
+        s1 = valid_supports[0]
+        s1_stop = round(max(0.01, float(s1["lower_bound"]) - 0.5 * atr), 2)
+        risk_stops.append({
+            "method": "Bajo soporte 1 − 0,5 ATR",
+            "level": s1_stop,
+            "distance_pct": round(s1_stop / price - 1.0, 4),
+            "note": f"Referencia estructural bajo soporte {s1['lower_bound']:.2f}–{s1['upper_bound']:.2f} $.",
+        })
+
+    # 9. Conditional scenarios map
+    scenarios: List[Dict[str, str]] = []
+    if valid_supports:
+        s1 = valid_supports[0]
+        scenarios.append({
+            "name": "Retroceso ordenado a soporte",
+            "trigger": f"Precio retrocede a {s1['lower_bound']:.2f}–{s1['upper_bound']:.2f} $ manteniendo tesis intacta (alerta 0).",
+            "action": "Ejecutar tramo de soporte / promediación según plan." if allow_average_down else "No añadir mientras exista alerta fundamental.",
+            "invalidation": f"Cierre semanal bajo {tech_inv_lvl:.2f} $ o activación de alerta ≥ 2 en `deep check`.",
+        })
+    scenarios.append({
+        "name": "Superación del techo de valoración",
+        "trigger": f"Precio supera el máximo aceptable de {max_p:.2f} $ sin revisión al alza en DEEP.",
+        "action": "Detener nuevas entradas y pasar a seguimiento de posición (`MONITOR_ONLY`).",
+        "invalidation": "Nuevo análisis DEEP con resultados que eleve el rango de valor.",
+    })
+    scenarios.append({
+        "name": "Deterioro fundamental en resultados",
+        "trigger": "Nueva revisión de `federales deep check` sube la alerta a nivel ≥ 2 (tesis debilitada o rota).",
+        "action": "Cancelar todos los tramos pendientes, bloquear promediación a la baja y revisar la tesis.",
+        "invalidation": "Recuperación verificada de métricas en trimestres posteriores.",
+    })
+    if pyramid_level:
+        scenarios.append({
+            "name": "Confirmación alcista (piramidación)",
+            "trigger": f"Tesis pasa a 'reforzada' (hitos cumplidos, alerta 0) y precio rompe {pyramid_level:.2f} $ aún bajo {max_p:.2f} $.",
+            "action": "Habilitar tramo de piramidación respetando el tamaño máximo de posición.",
+            "invalidation": "Ruptura fallida o superación del precio máximo aceptable.",
+        })
+
+    # Overall plan reliability
+    tech_rel = profile.get("technical_reliability", "MEDIUM")
+    if fundamental_blocked or tech_rel == "LOW":
+        plan_rel = "LOW"
+    elif tech_rel == "MEDIUM" or is_stressed or bool(imminent_events):
+        plan_rel = "MEDIUM"
+    else:
+        plan_rel = "HIGH"
+
+    return {
+        "ticker": deep_ctx["ticker"],
+        "cik": deep_ctx["cik"],
+        "company_name": deep_ctx["company_name"],
+        "analysis_date": profile["analysis_date"],
+        "deep_analysis_id": deep_ctx["analysis_id"],
+        "config_version": c["version"],
+        "plan_status": plan_status,
+        "preferred_strategy": preferred_strategy,
+        "technical_reliability": tech_rel,
+        "plan_reliability": plan_rel,
+        "current_position_pct": pos_pct,
+        "remaining_capacity_pct": rem_cap,
+        "stressed_regime": is_stressed,
+        "stressed_reasons": stressed_reasons,
+        "allow_average_down": allow_average_down,
+        "allow_pyramiding": allow_pyramiding,
+        "price_valuation_alignment": align,
+        "fundamental_context": {
+            "strategy_id": deep_ctx["strategy_id"],
+            "deep_cutoff": deep_ctx["deep_cutoff"],
+            "weighted_value": val["weighted_value"],
+            "weighted_return": val["weighted_return"],
+            "thesis_state": thesis_state,
+            "alert_level": alert_level,
+            "alert_label": rev.get("alert_label"),
+            "path_closest": rev.get("path_closest"),
+        },
+        "macro_context": {
+            "vix": macro_contract.get("vix"),
+            "vix_state": vix_state,
+            "vix_backwardation": macro_contract.get("vix_backwardation"),
+            "spy_above_sma200": macro_contract.get("spy_above_sma200"),
+            "spy_drawdown_52w": macro_contract.get("spy_drawdown_52w"),
+            "credit_state": macro_contract.get("credit_state"),
+            "hy_sharp_widening": hy_wide,
+            "review_watchlist": review_wl,
+        },
+        "tranches": tranches,
+        "pyramiding_plan": pyramiding_plan,
+        "technical_invalidation": {
+            "level": tech_inv_lvl,
+            "condition": tech_inv_cond,
+            "risk_stop_candidates": risk_stops,
+            "fundamental_invalidation_rules": [
+                {"description": r["description"], "status": r.get("status") or "sin comprobar"}
+                for r in (deep_ctx.get("invalidation_conditions") or [])
+            ],
+        },
+        "upcoming_events": deep_ctx.get("upcoming_events") or [],
+        "scenarios": scenarios,
+        "material_warnings": warnings,
+        "required_reviews": required_reviews,
+    }

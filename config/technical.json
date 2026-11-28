@@ -1,0 +1,127 @@
+{
+  "version": "1.0.0",
+  "description": "Deterministic technical analysis, valuation-constrained entry planning, position-management rules and optional LLM commentary for `federales technical`.",
+  "data": {
+    "provider_priority": ["TWELVE_DATA", "YFINANCE"],
+    "twelvedata_url": "https://api.twelvedata.com/time_series",
+    "twelvedata_key_env": "TWELVE_DATA_API_KEY",
+    "outputsize": 1300,
+    "history_years": 5,
+    "benchmark_symbol": "SPY",
+    "cache_max_age_hours": 12
+  },
+  "indicators": {
+    "trend": {
+      "sma_short": 20,
+      "sma_medium": 50,
+      "sma_long": 200,
+      "ema_short": 20,
+      "slope_medium_window": 20,
+      "slope_long_window": 63
+    },
+    "momentum": {
+      "rsi_window": 14,
+      "adx_window": 14,
+      "roc_windows": [20, 60]
+    },
+    "volatility": {
+      "atr_window": 14,
+      "rv_windows": [20, 60, 252],
+      "gap_window": 252
+    },
+    "volume": {
+      "adv_window": 20,
+      "sma_window": 60
+    },
+    "relative_strength_windows": [21, 63, 126, 252]
+  },
+  "rules": {
+    "trend": {
+      "slope_epsilon": 0.02,
+      "crosses_window": 20,
+      "frequent_crossing_threshold": 4,
+      "high_vol_atr_pct": 0.05,
+      "high_vol_adx_below": 15.0
+    },
+    "extension": {
+      "highly_extended_sma20_atr": 2.5,
+      "highly_extended_sma50_atr": 4.0,
+      "highly_extended_rsi": 75.0,
+      "extended_sma20_atr": 1.5,
+      "extended_sma50_atr": 2.5,
+      "extended_rsi": 68.0,
+      "deeply_oversold_sma20_atr": -2.5,
+      "deeply_oversold_sma50_atr": -4.0,
+      "deeply_oversold_rsi": 25.0,
+      "oversold_rsi": 30.0
+    },
+    "compression": {
+      "atr_compression_ratio": 0.75,
+      "atr_moderate_ratio": 0.85,
+      "volatility_compression_threshold": 0.80
+    },
+    "expansion": {
+      "moderate_expansion_ratio": 1.20,
+      "strong_expansion_ratio": 1.40
+    },
+    "structure": {
+      "pivot_left_window": 3,
+      "pivot_right_window": 3,
+      "max_atr_distance": 0.50,
+      "minimum_prominence_atr": 0.75,
+      "zone_buffer_atr": 0.15,
+      "max_zone_width_atr": 1.50,
+      "interaction_reset_atr": 0.50,
+      "reaction_horizon_days": 10,
+      "reaction_confirm_atr": 1.00,
+      "break_confirm_atr": 0.35,
+      "broken_lookback_days": 30,
+      "confluence_atr_tolerance": 0.50,
+      "max_supports": 3,
+      "max_resistances": 3,
+      "max_broken": 2,
+      "max_confluence": 2
+    },
+    "returns": {
+      "annualized_return_minimum_coverage": 0.90
+    },
+    "drawdowns": {
+      "drawdown_minimum_coverage_3y": 680
+    },
+    "market_sensitivity": {
+      "beta_weeks": 104,
+      "beta_minimum_observations": 78
+    }
+  },
+  "valuation_bridge": {
+    "description": "Maps DEEP scenarios into entry constraints (Option A approved 2026-11-28).",
+    "max_price_source": "base_value_low_capped_by_weighted",
+    "attractive_high_weighted_multiplier": 0.80,
+    "attractive_low_source": "bear_value_mid"
+  },
+  "planning": {
+    "default_tranches_pct": [0.40, 0.30, 0.30],
+    "stressed_tranches_pct": [0.25, 0.375, 0.375],
+    "block_entry_alert_level_from": 2,
+    "caution_alert_level": 1,
+    "pyramid_requires_thesis_states": ["reforzada"],
+    "pyramid_allowed_regimes": ["UPTREND", "STRONG_UPTREND", "RANGE", "UPTREND_PULLBACK"],
+    "event_pause_sessions": 5,
+    "risk_stop_atr_multiplier": 2.0,
+    "high_gap_risk_p95_pct": 0.05,
+    "high_atr_pct_warning": 0.045
+  },
+  "explain": {
+    "max_validation_retries": 1,
+    "forbidden_words": [
+      "comprar",
+      "vender",
+      "compra recomendada",
+      "venta recomendada",
+      "recomendamos comprar",
+      "recomendamos vender",
+      "sobreponderar",
+      "infraponderar"
+    ]
+  }
+}

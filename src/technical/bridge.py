@@ -1,0 +1,216 @@
+"""Bridges DEEP (`data/federales.db`) and `src/macro/` into the input contract for `src/technical/`.
+
+Zero manual copy-paste: companies are resolved by CIK, scenarios and `deep check` reviews come
+directly from SQLite, and market climate comes from `data/macro/<cutoff>.json` (or live/cached evaluation).
+"""
+from datetime import date, timedelta
+import json
+import sqlite3
+from typing import Any, Dict, List, Optional
+
+from src.macro import engine as macro_engine
+from src.macro.fetch import load_all_series
+from src.screening.config.settings import settings
+from src.technical.config import load
+
+
+def list_deep_targets(conn: sqlite3.Connection, cutoff: str,
+                      only: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+    """Returns latest finished DEEP analyses up to `cutoff` (one per CIK), optionally filtered by ticker/CIK."""
+    rows = conn.execute(
+        "SELECT a.id, a.cik, c.ticker, c.name, a.cutoff, a.price, a.deep_config_version, "
+        "f.strategy_id, f.strategy_version "
+        "FROM analysis a "
+        "JOIN company c ON c.cik = a.cik "
+        "JOIN fast_run f ON f.id = a.fast_run_id "
+        "WHERE a.stage = 'done' AND a.cutoff <= ? "
+        "AND a.id IN (SELECT MAX(id) FROM analysis WHERE stage = 'done' AND cutoff <= ? GROUP BY cik) "
+        "ORDER BY c.ticker",
+        (cutoff, cutoff),
+    ).fetchall()
+    out = [dict(r) for r in rows]
+    if only:
+        wanted = {x.strip().upper() for x in only}
+        wanted_ciks = {x.strip().zfill(10) for x in only if x.strip().isdigit()}
+        out = [r for r in out if (r["ticker"] or "").upper() in wanted or r["cik"] in wanted_ciks]
+    return out
+
+
+def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
+                      cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Extracts valuation ranges, invalidation rules, upcoming dates and latest `deep check` review from SQLite."""
+    c = cfg or load()
+    vb = c["valuation_bridge"]
+
+    a = conn.execute(
+        "SELECT a.id, a.cik, c.ticker, c.name, a.cutoff, a.price, a.deep_config_version, "
+        "f.strategy_id, f.strategy_version "
+        "FROM analysis a "
+        "JOIN company c ON c.cik = a.cik "
+        "JOIN fast_run f ON f.id = a.fast_run_id "
+        "WHERE a.id = ?",
+        (analysis_id,),
+    ).fetchone()
+    if a is None:
+        raise ValueError(f"Análisis DEEP {analysis_id} no encontrado")
+
+    scens = {
+        r["name"]: dict(r)
+        for r in conn.execute("SELECT * FROM scenario WHERE analysis_id = ?", (analysis_id,)).fetchall()
+    }
+    res_row = conn.execute(
+        "SELECT content FROM result WHERE analysis_id = ? AND name = 'numbers'",
+        (analysis_id,),
+    ).fetchone()
+    numbers = json.loads(res_row["content"]) if res_row and res_row["content"] else {}
+    comp = numbers.get("comparison") or {}
+    weighted_val = comp.get("weighted_value")
+    weighted_ret = numbers.get("weighted_return")
+
+    bear = scens.get("bear") or {}
+    base = scens.get("base") or {}
+    bull = scens.get("bull") or {}
+
+    base_low = base.get("value_low")
+    base_mid = base.get("value_mid")
+    base_high = base.get("value_high")
+    bear_mid = bear.get("value_mid")
+
+    # Option A (approved 2026-11-28):
+    # maximum_acceptable_price = min(base.value_low, weighted_value)
+    # attractive_price_range   = [bear.value_mid, min(max_price, weighted_value * 0.80)]
+    candidates_max = [x for x in (base_low, weighted_val) if x is not None and x > 0]
+    if not candidates_max:
+        raise ValueError(f"El análisis DEEP de {a['ticker']} no tiene escenarios de valoración válidos")
+    max_price = round(min(candidates_max), 2)
+
+    mult = float(vb.get("attractive_high_weighted_multiplier", 0.80))
+    att_hi_raw = (weighted_val * mult) if (weighted_val is not None and weighted_val > 0) else max_price
+    att_hi = round(min(max_price, att_hi_raw), 2)
+    att_lo = round(bear_mid, 2) if (bear_mid is not None and bear_mid > 0) else round(att_hi * 0.75, 2)
+    if att_lo > att_hi:
+        att_lo = att_hi
+
+    fair_lo = round(base_low, 2) if base_low is not None else max_price
+    fair_hi = round(base_high, 2) if base_high is not None else round(base_mid or max_price, 2)
+
+    # Latest `deep check` review up to cutoff
+    rev_row = conn.execute(
+        "SELECT * FROM review WHERE analysis_id = ? AND cutoff <= ? ORDER BY cutoff DESC, id DESC LIMIT 1",
+        (analysis_id, cutoff),
+    ).fetchone()
+
+    # Invalidation rules and confirmation milestones + latest status
+    rule_rows = conn.execute(
+        "SELECT r.id, r.kind, r.metric, r.operator, r.threshold, r.description, r.deadline, "
+        "(SELECT rc.status FROM rule_check rc WHERE rc.rule_id = r.id AND rc.cutoff <= ? "
+        " ORDER BY rc.cutoff DESC, rc.checked_at DESC LIMIT 1) AS status "
+        "FROM rule r WHERE r.analysis_id = ? ORDER BY r.kind, r.id",
+        (cutoff, analysis_id),
+    ).fetchall()
+    invalidation_rules = [dict(r) for r in rule_rows if r["kind"] == "invalidation"]
+    milestones = [dict(r) for r in rule_rows if r["kind"] == "confirm"]
+
+    triggered_inv = sum(1 for r in invalidation_rules if r.get("status") == "TRIGGERED")
+    met_milestones = sum(1 for r in milestones if r.get("status") in ("MET", "CONFIRMED", "OK"))
+
+    if rev_row is not None:
+        thesis_state = rev_row["thesis_state"] or "intacta"
+        alert_level = int(rev_row["alert_level"] or 0)
+        alert_label = rev_row["alert_label"] or "Tesis intacta"
+        alert_cause = rev_row["alert_cause"] or ""
+        review_cutoff = rev_row["cutoff"]
+        path_closest = rev_row["path_closest"]
+    else:
+        thesis_state = "debilitada" if triggered_inv > 0 else "intacta"
+        alert_level = 2 if triggered_inv > 0 else 0
+        alert_label = "Regla de invalidación activada" if triggered_inv > 0 else "Tesis intacta (sin revisión posterior)"
+        alert_cause = "invalidation_rule" if triggered_inv > 0 else "initial_deep"
+        review_cutoff = a["cutoff"]
+        path_closest = None
+
+    # Upcoming dates extracted by DEEP from SEC filings (`datum` kind='date')
+    upcoming_events: List[Dict[str, Any]] = []
+    cut_d = date.fromisoformat(cutoff)
+    horizon_d = cut_d + timedelta(days=int(c["planning"]["event_pause_sessions"]) * 3 + 7)
+    dat_rows = conn.execute(
+        "SELECT x.fields, x.quote, d.form, d.filed_at FROM datum x JOIN document d ON d.id = x.document_id "
+        "WHERE d.cik = ? AND x.kind = 'date' AND x.verified = 1 AND d.filed_at <= ?",
+        (a["cik"], cutoff),
+    ).fetchall()
+    for dr in dat_rows:
+        try:
+            fields = json.loads(dr["fields"]) if isinstance(dr["fields"], str) else (dr["fields"] or {})
+            ev_dt_s = str(fields.get("date") or "")[:10]
+            if len(ev_dt_s) == 10:
+                ev_d = date.fromisoformat(ev_dt_s)
+                if cut_d <= ev_d <= horizon_d:
+                    upcoming_events.append({
+                        "date": ev_dt_s,
+                        "days_away": (ev_d - cut_d).days,
+                        "description": fields.get("event") or fields.get("description") or dr["quote"][:120],
+                        "source": f"{dr['form']} {dr['filed_at']}",
+                    })
+        except Exception:
+            continue
+    upcoming_events.sort(key=lambda x: x["date"])
+
+    return {
+        "analysis_id": int(a["id"]),
+        "cik": a["cik"],
+        "ticker": a["ticker"],
+        "company_name": a["name"],
+        "strategy_id": a["strategy_id"],
+        "strategy_version": a["strategy_version"],
+        "deep_cutoff": a["cutoff"],
+        "deep_price_at_analysis": round(float(a["price"]), 2) if a["price"] is not None else None,
+        "valuation": {
+            "bear_mid": round(bear_mid, 2) if bear_mid is not None else None,
+            "base_low": round(base_low, 2) if base_low is not None else None,
+            "base_mid": round(base_mid, 2) if base_mid is not None else None,
+            "base_high": round(base_high, 2) if base_high is not None else None,
+            "bull_mid": round(bull["value_mid"], 2) if bull.get("value_mid") is not None else None,
+            "weighted_value": round(weighted_val, 2) if weighted_val is not None else None,
+            "weighted_return": round(weighted_ret, 4) if weighted_ret is not None else None,
+            "current_fair_value_range": {"low": fair_lo, "high": fair_hi},
+            "attractive_price_range": {"low": att_lo, "high": att_hi},
+            "maximum_acceptable_price": max_price,
+        },
+        "review": {
+            "thesis_state": thesis_state,
+            "alert_level": alert_level,
+            "alert_label": alert_label,
+            "alert_cause": alert_cause,
+            "review_cutoff": review_cutoff,
+            "path_closest": path_closest,
+            "triggered_invalidations": triggered_inv,
+            "milestones_total": len(milestones),
+            "milestones_met": met_milestones,
+        },
+        "invalidation_conditions": invalidation_rules,
+        "upcoming_events": upcoming_events,
+    }
+
+
+def load_macro_contract(cutoff: str, online: bool = False) -> Dict[str, Any]:
+    """Loads `technical_contract` from `data/macro/<cutoff>.json` (or computes from cached macro series)."""
+    macro_file = settings.DATA_DIR / "macro" / f"{cutoff}.json"
+    if macro_file.is_file():
+        try:
+            snap = json.loads(macro_file.read_text(encoding="utf-8"))
+            if snap.get("technical_contract"):
+                return {
+                    **snap["technical_contract"],
+                    "source": str(macro_file),
+                    "deep_context_line": snap.get("deep_context_line", ""),
+                }
+        except Exception:
+            pass
+    # Fallback: evaluate deterministically from cached/online macro series
+    series = load_all_series(cutoff, online=online)
+    snap = macro_engine.evaluate(series, cutoff, internal={})
+    return {
+        **snap["technical_contract"],
+        "source": "evaluated_on_the_fly",
+        "deep_context_line": snap.get("deep_context_line", ""),
+    }

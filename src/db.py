@@ -180,7 +180,35 @@ CREATE TABLE review (
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5]     # applied in order; an applied migration is never edited
+SCHEMA_6 = """
+-- 6: Phase 2 — technical profile and valuation-constrained position plans (`federales technical`).
+CREATE TABLE IF NOT EXISTS technical_plan (
+    id INTEGER PRIMARY KEY,
+    cik TEXT,
+    ticker TEXT,
+    analysis_id INTEGER REFERENCES analysis(id),
+    cutoff TEXT,
+    config_version TEXT,
+    price REAL,
+    max_acceptable_price REAL,
+    plan_status TEXT,
+    regime TEXT,
+    extension TEXT,
+    technical_reliability TEXT,
+    allow_average_down INTEGER,
+    allow_pyramiding INTEGER,
+    thesis_state TEXT,
+    alert_level INTEGER,
+    macro_review_watchlist INTEGER,
+    profile_json TEXT,
+    plan_json TEXT,
+    explain_json TEXT,
+    created_at TEXT,
+    UNIQUE (cik, cutoff)
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:
