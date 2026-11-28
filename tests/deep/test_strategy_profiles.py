@@ -289,8 +289,9 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     warn_only = [
         Signal("revenue_yoy_acceleration", -0.08, "2026-09-30", "frenazo"),
         Signal("working_capital_vs_sales", 0.22, "2026-09-30", "circulante"),
-        Signal("fcf_margin_vs_3y", 0.01, "2026-09-30", "caja estable"),
-        Signal("net_debt_to_fcf", -0.5, "2026-09-30", "caja neta"),
+        Signal("maintenance_fcf_margin_ttm", 0.14, "2026-09-30", "margen caja mant"),
+        Signal("maintenance_fcf_margin_vs_3y", 0.01, "2026-09-30", "caja estable"),
+        Signal("net_debt_to_maintenance_fcf", -0.5, "2026-09-30", "caja neta"),
         Signal("debt_funded_payout_ratio", 0.3, "2026-09-30", "cubierto"),
         Signal("roic_ttm", 0.25, "2026-09-30", "roic alto"),
         Signal("gross_margin_vs_3y", 0.01, "2026-09-30", "margen firme"),
@@ -300,12 +301,23 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     assert reds_w == 2
     assert S.risk_level(reds_w, val, rows_w) == "bajo"
 
+    # Relative-drop guard: -7 pts from 53% -> 46% (13% relative) caps at amber, while -7 pts from 15% -> 8% (47% relative) is red
+    high_margin_dip = [
+        Signal("maintenance_fcf_margin_ttm", 0.46, "2026-09-30", ""),
+        Signal("maintenance_fcf_margin_vs_3y", -0.07, "2026-09-30", ""),
+    ]
+    S.checklist(high_margin_dip, val)
+    assert high_margin_dip[1].color == "amber"
+
     # 1 critical red -> moderado; 2 critical reds -> alto
-    one_crit = [Signal(s.name, 5.0 if s.name == "net_debt_to_fcf" else s.value, s.as_of, s.detail) for s in warn_only]
+    one_crit = [Signal(s.name, 5.0 if s.name == "net_debt_to_maintenance_fcf" else s.value, s.as_of, s.detail) for s in warn_only]
     rows_1, reds_1 = S.checklist(one_crit, val)
     assert S.risk_level(reds_1, val, rows_1) == "moderado"
 
-    two_crit = [Signal(s.name, -0.08 if s.name == "fcf_margin_vs_3y" else s.value, s.as_of, s.detail) for s in one_crit]
+    two_crit = [
+        Signal(s.name, -0.08 if s.name == "maintenance_fcf_margin_vs_3y" else (0.08 if s.name == "maintenance_fcf_margin_ttm" else s.value), s.as_of, s.detail)
+        for s in one_crit
+    ]
     rows_2, reds_2 = S.checklist(two_crit, val)
     assert S.risk_level(reds_2, val, rows_2) == "alto"
 
@@ -315,12 +327,12 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
         "roic_5y_min": Signal("roic_5y_min", 0.16, None, ""),
         "operating_margin_5y_min": Signal("operating_margin_5y_min", 0.14, None, ""),
         "operating_margin_5y_std": Signal("operating_margin_5y_std", 0.02, None, ""),
-        "net_debt_to_fcf": Signal("net_debt_to_fcf", -0.5, None, ""),
+        "net_debt_to_maintenance_fcf": Signal("net_debt_to_maintenance_fcf", -0.5, None, ""),
         "goodwill_to_assets": Signal("goodwill_to_assets", 0.05, None, ""),
         "revenue_cagr_3y": Signal("revenue_cagr_3y", 0.08, None, ""),
         "revenue_ttm_yoy": Signal("revenue_ttm_yoy", 0.05, None, ""),
-        "fcf_after_sbc_margin_ttm": Signal("fcf_after_sbc_margin_ttm", 0.16, None, ""),
-        "fcf_margin_vs_3y": Signal("fcf_margin_vs_3y", 0.00, None, ""),
+        "maintenance_fcf_margin_ttm": Signal("maintenance_fcf_margin_ttm", 0.16, None, ""),
+        "maintenance_fcf_margin_vs_3y": Signal("maintenance_fcf_margin_vs_3y", 0.00, None, ""),
         "dio_days_change": Signal("dio_days_change", 25.0, None, ""),   # fails clean_cash (>15d)
         "debt_funded_payout_ratio": Signal("debt_funded_payout_ratio", 0.5, None, ""),
         "sbc_to_fcf_ttm": Signal("sbc_to_fcf_ttm", 0.08, None, ""),
@@ -330,6 +342,13 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     assert sum(x["met"] for x in st) == 4
     assert next(x for x in st if x["id"] == "clean_cash")["met"] is False
     assert S.evaluate_strengths(sig_map, mid) == []
+
+    # Conditional required_thesis_fields: reinvestment_quality only activates when growth_capex_to_revenue >= 4% or reinvestment_to_ocf >= 50%
+    from src.deep import argue
+    rq_spec = next(f for f in val["framing"]["required_thesis_fields"] if f["key"] == "reinvestment_quality")
+    assert argue._field_active(rq_spec, {"growth_capex_to_revenue": 0.015, "reinvestment_to_ocf": 0.20}) is False
+    assert argue._field_active(rq_spec, {"growth_capex_to_revenue": 0.12, "reinvestment_to_ocf": 0.30}) is True
+    assert argue._field_active(rq_spec, {"growth_capex_to_revenue": 0.01, "reinvestment_to_ocf": 0.65}) is True
 
     # Structured subfields validation for value_focus
     pack = validate.Pack({"F1": ("Ventas suben 5% por unidades.", "Sales up 5% on volume.")}, {"S:gross_margin_ttm": 0.50}, news={"N1"})
@@ -355,7 +374,7 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
                           {"metric": "gross_margin", "operator": ">=", "threshold": 0.45, "periods": 2, "description": "d"}]
                       for k in ("bear", "base", "bull")},
     }
-    req = val["framing"]["required_thesis_fields"]
+    req = [f for f in val["framing"]["required_thesis_fields"] if not f.get("when_any_signal")]
     tg_bounds = tuple(val["scenarios"]["terminal_growth_bounds"])
     errs = validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
                                  has_slowdown=False, required_fields=req, terminal_growth_bounds=tg_bounds)

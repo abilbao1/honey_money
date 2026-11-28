@@ -392,10 +392,15 @@ def recalculate_return(base_info: Dict[str, Any], net_debt: Optional[float], sc_
 def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_return: Optional[float],
                  discount_rate: float, inv_triggered: int, missed: int, met: int,
                  path_info: Dict[str, Any], heading: Optional[str],
-                 has_amber_or_red: bool) -> Dict[str, Any]:
+                 has_amber_or_red: bool,
+                 new_critical_reds: int = 0,
+                 new_critical_red_labels: Optional[List[str]] = None) -> Dict[str, Any]:
     """Computes thesis_state and exit alert level (0..4) from config/deep.json `tracking` rules.
-    Round 7 C: price only triggers Level 3 (return < discount_rate) and Level 4 (price >= bull_mid);
-    Level 2 by price is removed."""
+    Combines two layers when new filings arrive:
+      - Layer 1 (strategy safety net): newly triggered critical red checklist signals escalate to Level 2/3.
+      - Layer 2 (company-specific): invalidation (Level 4), missed milestones / bear path / heading (Level 2/3),
+        and positive confirmation (`reforzada`).
+    Price side triggers Level 3 (return < discount_rate) and Level 4 (price >= bull_mid)."""
     cfg = load()["tracking"]
     # Price side
     price_level, price_why = 0, None
@@ -404,24 +409,36 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
     elif weighted_return is not None and weighted_return < discount_rate:
         price_level, price_why = 3, f"rentabilidad implícita ({F.pct(weighted_return)}) por debajo de la tasa exigida ({F.pct(discount_rate)})"
 
-    # Thesis side
+    # Thesis side (Layer 2 specific + Layer 1 general strategy critical signals)
     below_q = path_info.get("below_bear_quarters", 0)
     closest = path_info.get("closest")
     new_q = path_info.get("new_quarters", 0)
+    crit_l2 = cfg.get("new_critical_reds_level_2", 1)
+    crit_l3 = cfg.get("new_critical_reds_level_3", 2)
+    crit_names = ", ".join((new_critical_red_labels or [])[:3])
     thesis_level, thesis_state, thesis_why = 0, "intacta", None
     if inv_triggered >= 1:
         thesis_level, thesis_state = 4, "rota"
         thesis_why = f"{inv_triggered} criterio(s) de invalidación activado(s)"
-    elif missed >= cfg["missed_milestones_level_3"] or below_q >= cfg["path_bear_quarters_level_3"]:
+    elif missed >= cfg["missed_milestones_level_3"] or below_q >= cfg["path_bear_quarters_level_3"] or new_critical_reds >= crit_l3:
         thesis_level, thesis_state = 3, "debilitada"
-        thesis_why = (f"{missed} hitos vencidos" if missed >= cfg["missed_milestones_level_3"]
-                      else f"camino real por debajo del bajista durante {below_q} trimestres")
-    elif missed >= cfg["missed_milestones_level_2"] or (new_q > 0 and closest == "bear") or heading == "bear":
+        if new_critical_reds >= crit_l3:
+            thesis_why = f"{new_critical_reds} nuevas señales críticas de la estrategia en rojo" + (f" ({crit_names})" if crit_names else "")
+        elif missed >= cfg["missed_milestones_level_3"]:
+            thesis_why = f"{missed} hitos vencidos"
+        else:
+            thesis_why = f"camino real por debajo del bajista durante {below_q} trimestres"
+    elif missed >= cfg["missed_milestones_level_2"] or (new_q > 0 and closest == "bear") or heading == "bear" or new_critical_reds >= crit_l2:
         thesis_level, thesis_state = 2, "debilitada"
-        thesis_why = (f"{missed} hito vencido" if missed >= cfg["missed_milestones_level_2"]
-                      else "camino real más cerca del bajista que del normal" if closest == "bear"
-                      else "señales de escenario apuntan al bajista")
-    elif met >= 1 and missed == 0 and (closest in ("base", "bull") or heading in ("base", "bull")):
+        if new_critical_reds >= crit_l2:
+            thesis_why = f"nueva señal crítica de la estrategia en rojo" + (f" ({crit_names})" if crit_names else "")
+        elif missed >= cfg["missed_milestones_level_2"]:
+            thesis_why = f"{missed} hito vencido"
+        elif closest == "bear":
+            thesis_why = "camino real más cerca del bajista que del normal"
+        else:
+            thesis_why = "señales de escenario apuntan al bajista"
+    elif met >= 1 and missed == 0 and new_critical_reds == 0 and (closest in ("base", "bull") or heading in ("base", "bull")):
         thesis_state = "reforzada"
         if has_amber_or_red:
             thesis_level, thesis_why = 1, "señales de la lista de la trampa en ámbar o rojo"
@@ -619,25 +636,86 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
         from src.deep.config import strategy_profile
 
         prof = strategy_profile(a["strategy_id"])
-        tests = {t["signal"] for t in ((prof.get("checklist") or {}).get("tests") or {}).values()}
-        chk_colors = [r["color"] for r in conn.execute("SELECT name, color FROM signal WHERE analysis_id=?", (a["id"],))
-                      if r["name"] in tests]
-        has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
+        tests_cfg = (prof.get("checklist") or {}).get("tests") or {}
+        orig_rows = {
+            r["name"]: {"name": r["name"], "value": r["value"], "color": r["color"]}
+            for r in conn.execute("SELECT name, value, color FROM signal WHERE analysis_id=?", (a["id"],))
+        }
+        latest_q = max((pts[0][0] for pts in ser.values() if pts), default=None)
+        base_as_of = base_info.get("as_of") or a["cutoff"]
+        has_new_filings = bool(cf and latest_q and latest_q > base_as_of)
+
+        new_crit_labels: List[str] = []
+        if has_new_filings:
+            # Layer 1 (general strategy safety net + strengths) recomputed on the newly filed quarters
+            fresh_sigs = S.company_signals(cf, cutoff)
+            S.checklist(fresh_sigs, prof)
+            fresh_by = {s.name: s for s in fresh_sigs}
+            chk_colors = []
+            crit_reds_now: List[str] = []
+            for tname, tspec in tests_cfg.items():
+                sname = tspec["signal"]
+                cur_s = fresh_by.get(sname)
+                cur_col = cur_s.color if cur_s else (orig_rows.get(sname) or {}).get("color")
+                orig_col = (orig_rows.get(sname) or {}).get("color")
+                if cur_col:
+                    chk_colors.append(cur_col)
+                if tspec.get("severity", "critical") == "critical" and cur_col == "red":
+                    lbl = tspec.get("label", tname)
+                    crit_reds_now.append(lbl)
+                    if orig_col != "red":
+                        new_crit_labels.append(lbl)
+            has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
+            st_now = S.evaluate_strengths({**orig_rows, **fresh_by}, prof)
+            st_orig = S.evaluate_strengths(orig_rows, prof)
+            path_info["strategy_check"] = {
+                "review_mode": "dos_capas",
+                "latest_period": latest_q,
+                "new_critical_reds": new_crit_labels,
+                "critical_reds_now": crit_reds_now,
+                "strengths_now": f"{sum(x['met'] for x in st_now)}/{len(st_now)}" if st_now else None,
+                "strengths_orig": f"{sum(x['met'] for x in st_orig)}/{len(st_orig)}" if st_orig else None,
+            }
+        else:
+            # Fast price-only update: keep stored baseline checklist when no new financial reports arrived
+            test_sigs = {t["signal"] for t in tests_cfg.values()}
+            chk_colors = [r["color"] for name, r in orig_rows.items() if name in test_sigs]
+            has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
+            path_info["strategy_check"] = {
+                "review_mode": "solo_precio",
+                "latest_period": latest_q,
+                "new_critical_reds": [],
+            }
 
         assessment = assess_alert(cur_price, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
-                                  path_info, head, has_amber_or_red)
+                                  path_info, head, has_amber_or_red,
+                                  new_critical_reds=len(new_crit_labels),
+                                  new_critical_red_labels=new_crit_labels)
         path_json = json.dumps(path_info, ensure_ascii=False)
         same_day = conn.execute(
             "SELECT * FROM review WHERE analysis_id=? AND cutoff=? ORDER BY id DESC LIMIT 1",
             (a["id"], cutoff),
         ).fetchone()
         rs_sum = {"inv_triggered": inv_triggered, "inv_total": inv_total, "met": met, "missed": missed, "pending": pending}
+        def _same_path(old_raw: Optional[str], new_info: Dict[str, Any]) -> bool:
+            if old_raw == path_json:
+                return True
+            if not old_raw:
+                return False
+            try:
+                old_d = json.loads(old_raw)
+            except Exception:
+                return False
+            if "strategy_check" not in old_d and (new_info.get("strategy_check") or {}).get("review_mode") == "solo_precio":
+                return old_d == {k: v for k, v in new_info.items() if k != "strategy_check"}
+            return False
+
         if (same_day and same_day["thesis_state"] == assessment["thesis_state"]
                 and same_day["alert_level"] == assessment["alert_level"]
                 and same_day["alert_cause"] == assessment["alert_cause"]
                 and same_day["reason"] == assessment["reason"]
                 and same_day["price"] == cur_price
-                and same_day["path_detail"] == path_json):
+                and _same_path(same_day["path_detail"], path_info)):
             filled = same_day["text"]
         else:
             prev = conn.execute(

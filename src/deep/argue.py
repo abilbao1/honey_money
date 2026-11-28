@@ -119,6 +119,25 @@ def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
     return schema, rule, "; además, `year1_growth` debe ser no decreciente (`bear <= base <= bull`)"
 
 
+def _field_active(spec: Dict[str, Any], sig_vals: Dict[str, Any]) -> bool:
+    """Evaluates optional `when_any_signal` trigger on a strategy's required_thesis_fields entry."""
+    conds = spec.get("when_any_signal")
+    if not conds:
+        return True
+    for c in conds:
+        v = sig_vals.get(c["signal"])
+        if v is None:
+            continue
+        ok = True
+        if "min" in c and v < c["min"]:
+            ok = False
+        if "max" in c and v > c["max"]:
+            ok = False
+        if ok:
+            return True
+    return False
+
+
 def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, int]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Asked through the LLM cache: an unchanged prompt is answered from the database (0 tokens) and
     checked again with today's validator."""
@@ -135,12 +154,14 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
         sc = {"red": "rojo", "amber": "ámbar"}.get(ctx.get("slowdown_color"), "ámbar/rojo")
         slowdown_note = f"Señal de frenazo en {sc}: en verdict.answer indica el diagnóstico del frenazo ({verdicts_str})."
     else:
-        slowdown_note = ("No hay señal de frenazo (está en verde o sin dato): no presupongas un frenazo; "
-                         "deja verdict.answer en null y escribe en verdict.headline la tesis en una frase.")
+        slowdown_note = ("No hay señal de frenazo (está en verde o sin dato): no presupongas un frenazo ni inventes una crisis; "
+                         "deja verdict.answer en null, puedes dejar reversal_plans en [] si no hay deterioro que revertir, "
+                         "y escribe en verdict.headline la tesis en una frase.")
     max_dl = (date.fromisoformat(ctx["cutoff"][:10]) + timedelta(days=int(ms["max_horizon_months"] * 30.5))).isoformat()
     seg_ms = sorted(ctx.get("segment_metrics") or ())
     m_metrics = list(inv["metrics"]) + ["revenue_ttm_yoy"] + seg_ms
-    req_fields = framing.get("required_thesis_fields") or []
+    sig_vals = ctx.get("signal_values") or {}
+    req_fields = [f for f in (framing.get("required_thesis_fields") or []) if _field_active(f, sig_vals)]
     extra_json = "".join(f" {f['prompt_schema']},\n" for f in req_fields if f.get("prompt_schema"))
     extra_rules = "".join(f"- {f['prompt_rule']}\n" for f in req_fields if f.get("prompt_rule"))
     sc_schema, sc_rule, y1_order = _scenario_prompt_parts(profile)

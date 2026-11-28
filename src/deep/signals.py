@@ -253,19 +253,33 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
                               f"desviación típica anual del margen bruto en {len(gm_ann)} años "
                               f"(rango {min(gm_ann):.1%}–{max(gm_ann):.1%}, mediana {statistics.median(gm_ann):.1%})"))
 
-    # Round 7 E3: maintenance FCF margin (capex capped at D&A), informative in Q8
+    # Round 7 E3: maintenance FCF margin (capex capped at D&A) + expansion reinvestment metrics
     ocf_t = ttm(quarters(cf, "operating_cash_flow"), 0)
     capex_t = ttm(quarters(cf, "capex"), 0)
     da_t = ttm(quarters(cf, "depreciation_and_amortization"), 0)
     sbc_t = ttm(quarters(cf, "stock_based_compensation"), 0)
+    rnd_t = ttm(quarters(cf, "research_and_development"), 0)
     rev_t = ttm(rev, 0)
-    if ocf_t and capex_t and da_t and rev_t and rev_t[1] > 0:
-        maint_capex = min(capex_t[1], da_t[1])
+    maint_fcf_now: Optional[float] = None
+    maint_m_now: Optional[float] = None
+    if ocf_t and capex_t and rev_t and rev_t[1] > 0:
+        maint_capex = min(capex_t[1], da_t[1]) if da_t else capex_t[1]
         sbc_v = sbc_t[1] if sbc_t else 0.0
-        maint_m = (ocf_t[1] - maint_capex - sbc_v) / rev_t[1]
-        out.append(Signal("maintenance_fcf_margin_ttm", maint_m, rev_t[0],
+        maint_fcf_now = ocf_t[1] - maint_capex - sbc_v
+        maint_m_now = maint_fcf_now / rev_t[1]
+        da_note = f", amortización {da_t[1] / 1e6:,.0f} M$" if da_t else ", sin amortización separada"
+        out.append(Signal("maintenance_fcf_margin_ttm", maint_m_now, rev_t[0],
                           f"(flujo operativo − capex limitado a la amortización − SBC) / ingresos, 12 meses "
-                          f"(capex {capex_t[1] / 1e6:,.0f} M$, amortización {da_t[1] / 1e6:,.0f} M$)"))
+                          f"(capex {capex_t[1] / 1e6:,.0f} M${da_note})"))
+        if da_t:
+            growth_cap = max(0.0, capex_t[1] - da_t[1])
+            out.append(Signal("growth_capex_to_revenue", growth_cap / rev_t[1], rev_t[0],
+                              f"capex de expansión sobre amortización ({growth_cap / 1e6:,.0f} M$) / ingresos ({rev_t[1] / 1e6:,.0f} M$)"))
+    if ocf_t and ocf_t[1] > 0 and (capex_t or rnd_t):
+        cap_v = capex_t[1] if capex_t else 0.0
+        rnd_v = rnd_t[1] if rnd_t else 0.0
+        out.append(Signal("reinvestment_to_ocf", (cap_v + rnd_v) / ocf_t[1], ocf_t[0],
+                          f"(capex {cap_v / 1e6:,.0f} M$ + I+D {rnd_v / 1e6:,.0f} M$) sobre flujo operativo ({ocf_t[1] / 1e6:,.0f} M$)"))
 
     # Round 7 A2 / B1: deseasonalized current revenue run-rate
     rr = deseasonalized_run_rate(cf)
@@ -282,7 +296,8 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
         out.append(Signal("revenue_cagr_3y", (rev_t[1] / rev_3y[1]) ** (1.0 / 3.0) - 1.0, as_of_rev,
                           "crecimiento anual compuesto de ingresos (3 años)"))
 
-    ocf_q, capex_q, sbc_q = quarters(cf, "operating_cash_flow"), quarters(cf, "capex"), quarters(cf, "stock_based_compensation")
+    ocf_q, capex_q, da_q, sbc_q = (quarters(cf, "operating_cash_flow"), quarters(cf, "capex"),
+                                   quarters(cf, "depreciation_and_amortization"), quarters(cf, "stock_based_compensation"))
     fcf_now_val = (ocf_t[1] - capex_t[1]) if (ocf_t and capex_t) else None
     sbc_now_val = sbc_t[1] if sbc_t else 0.0
     if fm:
@@ -295,6 +310,20 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
         if past_fm:
             out.append(Signal("fcf_margin_vs_3y", fm[0][1] - _mean(past_fm), fm[0][0],
                               f"margen FCF − SBC de 12 meses ({fm[0][1]:.1%}) menos su media de los {len(past_fm)} años anteriores ({_mean(past_fm):.1%})"))
+    if maint_m_now is not None:
+        past_mm = []
+        for k in (1, 2, 3):
+            rk, ok, ck, dk = ttm(rev, 4 * k), ttm(ocf_q, 4 * k), ttm(capex_q, 4 * k), ttm(da_q, 4 * k)
+            sk = ttm(sbc_q, 4 * k)
+            if rk and rk[1] > 0 and ok and ck:
+                mc_k = min(ck[1], dk[1]) if dk else ck[1]
+                past_mm.append((ok[1] - mc_k - (sk[1] if sk else 0.0)) / rk[1])
+        if past_mm:
+            pm = _mean(past_mm)
+            diff_m = maint_m_now - pm
+            rel_s = f" ({diff_m / pm:+.0%} relativo)" if pm > 0 else ""
+            out.append(Signal("maintenance_fcf_margin_vs_3y", diff_m, as_of_rev,
+                              f"margen de caja de mantenimiento − SBC ({maint_m_now:.1%}) menos su media de {len(past_mm)} años ({pm:.1%}){rel_s}"))
     if fcf_now_val is not None:
         if fcf_now_val > 0:
             out.append(Signal("sbc_to_fcf_ttm", sbc_now_val / fcf_now_val, as_of_rev,
@@ -310,7 +339,7 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
         return min(cand)[1] if cand else None
 
     oi_q = quarters(cf, "operating_income")
-    roics, op_ms = [], []
+    roics, op_ms, nopat_ic = [], [], {}
     for k in (0, 4, 8, 12, 16):
         rt_k, oi_k = ttm(rev, k), ttm(oi_q, k)
         if rt_k and rt_k[1] > 0 and oi_k:
@@ -322,10 +351,19 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
             if eq_k is not None:
                 ic_k = eq_k + debt_k - cash_k
                 if ic_k > 0:
-                    roics.append((k, (oi_k[1] * 0.79) / ic_k))
+                    nopat_k = oi_k[1] * 0.79
+                    roics.append((k, nopat_k / ic_k))
+                    nopat_ic[k] = (nopat_k, ic_k)
     if roics and roics[0][0] == 0:
         out.append(Signal("roic_ttm", roics[0][1], as_of_rev,
                           "ROIC estimado de 12 meses (NOPAT al 21 % fiscal / capital invertido)"))
+    if 0 in nopat_ic and 12 in nopat_ic:
+        dnopat = nopat_ic[0][0] - nopat_ic[12][0]
+        dic = nopat_ic[0][1] - nopat_ic[12][1]
+        if dic > 0.05 * nopat_ic[12][1]:
+            roiic = max(-1.0, min(2.0, dnopat / dic))
+            out.append(Signal("roiic_3y", roiic, as_of_rev,
+                              f"retorno del capital nuevo en 3 años: ΔNOPAT ({dnopat / 1e6:+,.0f} M$) / Δcapital invertido ({dic / 1e6:+,.0f} M$)"))
     if len(roics) >= 3:
         r_vals = [v for _, v in roics]
         out.append(Signal("roic_5y_min", min(r_vals), as_of_rev,
@@ -352,6 +390,17 @@ def company_signals(cf: CompanyFacts, business_model: Optional[str] = None) -> L
                                   f"deuda neta positiva ({nd0 / 1e6:,.0f} M$) con FCF negativo o nulo ({fcf_now_val / 1e6:,.0f} M$)"))
             else:
                 out.append(Signal("net_debt_to_fcf", -1.0, nd_as_of,
+                                  f"caja neta ({-nd0 / 1e6:,.0f} M$)"))
+        maint_cash_base = maint_fcf_now if maint_fcf_now is not None else fcf_now_val
+        if maint_cash_base is not None:
+            if maint_cash_base > 0:
+                out.append(Signal("net_debt_to_maintenance_fcf", nd0 / maint_cash_base, nd_as_of,
+                                  f"deuda neta ({nd0 / 1e6:,.0f} M$) / caja de mantenimiento − SBC ({maint_cash_base / 1e6:,.0f} M$)"))
+            elif nd0 > 0:
+                out.append(Signal("net_debt_to_maintenance_fcf", 99.0, nd_as_of,
+                                  f"deuda neta positiva ({nd0 / 1e6:,.0f} M$) con caja de mantenimiento negativa o nula ({maint_cash_base / 1e6:,.0f} M$)"))
+            else:
+                out.append(Signal("net_debt_to_maintenance_fcf", -1.0, nd_as_of,
                                   f"caja neta ({-nd0 / 1e6:,.0f} M$)"))
         # Debt-funded shareholder payout (dividends + buybacks vs FCF over 3y when carrying net debt, or uncovered dividend)
         div_q, bb_q = quarters(cf, "dividends_paid"), quarters(cf, "share_repurchases")
@@ -565,10 +614,12 @@ def text_change(share: Optional[float], name: str, filed: Optional[str], pct: Op
 # Checklist
 # ---------------------------------------------------------------------------
 
-def color(sig: Signal, test: Dict[str, Any], periods: Optional[float] = None) -> str:
+def color(sig: Signal, test: Dict[str, Any], periods: Optional[float] = None,
+          level: Optional[float] = None) -> str:
     """Thresholds: red_below/amber_below (<), red_above/amber_above (>) or red_from/amber_from (>=).
     `max_color: amber` caps a test that is a warning, not evidence; `amber_only_below_periods` caps a
-    test measured on fewer periods than that (their number is the value of `periods_signal`)."""
+    test measured on fewer periods than that (their number is the value of `periods_signal`);
+    `min_relative_drop` (with `level_signal`) prevents a modest relative dip on a very high margin from turning red."""
     v = sig.value
     if "red_below" in test:
         c = "red" if v < test["red_below"] else "amber" if v < test["amber_below"] else "green"
@@ -576,6 +627,12 @@ def color(sig: Signal, test: Dict[str, Any], periods: Optional[float] = None) ->
         c = "red" if v >= test["red_from"] else "amber" if v >= test["amber_from"] else "green"
     else:
         c = "red" if v > test["red_above"] else "amber" if v > test["amber_above"] else "green"
+    if c == "red" and "min_relative_drop" in test and level is not None and v is not None and v < 0:
+        base_lvl = level - v
+        if base_lvl > 0:
+            rel_drop = abs(v) / base_lvl
+            if rel_drop < test["min_relative_drop"]:
+                c = "amber" if rel_drop >= test["min_relative_drop"] * 0.5 else "green"
     few = "amber_only_below_periods" in test and (periods is None or periods < test["amber_only_below_periods"])
     if c == "red" and (test.get("max_color") == "amber" or few):
         c = "amber"
@@ -594,7 +651,8 @@ def checklist(signals: List[Signal], profile: Optional[Dict[str, Any]] = None) -
         s = by.get(spec["signal"])
         if s is not None and s.value is not None:
             p = by.get(spec["periods_signal"]) if "periods_signal" in spec else None
-            s.color = color(s, spec, p.value if p else None)
+            lv = by.get(spec["level_signal"]) if "level_signal" in spec else None
+            s.color = color(s, spec, p.value if p else None, lv.value if lv else None)
             reds += s.color == "red"
         rows.append((test, s))
     return rows, reds

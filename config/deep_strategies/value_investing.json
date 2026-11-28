@@ -1,6 +1,6 @@
 {
   "strategy_id": "VALUE_INVESTING",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "prompts_dir": "value_investing",
   "description": "DEEP profile for value_investing: good business cheap against prudent/no-growth value, 3-way blind growth triangulation (bottom-up Y1-2, SEC listed-sector S-curve, FF48+phase historical analogs) with data-anchored terminal growth, severity-tiered critical/warning checklist, calibrated value strengths, 3 qualitative focus checks, dividends & insider ownership, prudent buybacks, smell test, margin of safety + weighted return.",
   "framing": {
@@ -46,21 +46,39 @@
         "require_evidence": true,
         "prompt_schema": "\"growth_synthesis\": {\"primary_way\": \"abajo_arriba|arriba_abajo_curva_s|historica|mixta\", \"resolution\": \"explica en 2-4 frases qué vía de crecimiento pesa más, por qué (incluyendo si hay segmentos en fases distintas o síntomas de ruptura), cómo resuelves la discrepancia entre las 3 vías y en qué datos anclas el crecimiento terminal de cada escenario\", \"evidence\": [\"F...\", \"S:...\"]}",
         "prompt_rule": "\"growth_synthesis\" (obligatorio en esta estrategia): sintetiza las 3 vías independientes de crecimiento (abajo arriba, arriba abajo/curva S sectorial e histórica), explica qué vía pesa más, cómo resuelves la discrepancia y en qué datos anclas el `terminal_growth` de cada escenario."
+      },
+      {
+        "key": "reinvestment_quality",
+        "label": "Calidad y reversibilidad de la inversión",
+        "when_any_signal": [
+          {"signal": "growth_capex_to_revenue", "min": 0.04},
+          {"signal": "reinvestment_to_ocf", "min": 0.50}
+        ],
+        "subfields": {
+          "verdict": ["productiva", "mixta", "dudosa"],
+          "reversible": ["alta", "media", "baja"]
+        },
+        "text_field": "summary",
+        "require_evidence": true,
+        "prompt_schema": "\"reinvestment_quality\": {\"verdict\": \"productiva|mixta|dudosa\", \"reversible\": \"alta|media|baja\", \"summary\": \"explica en 2-3 frases en qué está invirtiendo la compañía (capex de expansión o I+D), qué retorno incremental (ROIIC) muestra y si puede frenar ese gasto si el ciclo se tuerce\", \"evidence\": [\"F...\", \"S:...\"]}",
+        "prompt_rule": "\"reinvestment_quality\" (obligatorio cuando hay inversión fuerte en expansión): evalúa en qué invierte la empresa, si ese gasto es reversible y si el retorno del capital nuevo justifica reducir la caja libre hoy."
       }
     ]
   },
   "checklist": {
     "tests": {
       "fcf_margin_collapsing": {
-        "signal": "fcf_margin_vs_3y",
-        "label": "Margen de caja (FCF−SBC) hundiéndose frente a 3 años",
+        "signal": "maintenance_fcf_margin_vs_3y",
+        "level_signal": "maintenance_fcf_margin_ttm",
+        "min_relative_drop": 0.20,
+        "label": "Margen de caja de mantenimiento (FCF−SBC) hundiéndose frente a 3 años",
         "severity": "critical",
         "red_below": -0.05,
         "amber_below": -0.02
       },
       "debt_burden": {
-        "signal": "net_debt_to_fcf",
-        "label": "Deuda neta elevada frente a la caja anual",
+        "signal": "net_debt_to_maintenance_fcf",
+        "label": "Deuda neta elevada frente a la caja de mantenimiento anual",
         "severity": "critical",
         "red_above": 4.0,
         "amber_above": 2.0
@@ -190,9 +208,9 @@
     {
       "id": "fortress_balance",
       "label": "Balance blindado",
-      "detail": "deuda neta ≤ 1 año de flujo de caja libre (o caja neta)",
+      "detail": "deuda neta ≤ 1 año de caja de mantenimiento − SBC (o caja neta)",
       "conditions": [
-        {"signal": "net_debt_to_fcf", "max": 1.0}
+        {"signal": "net_debt_to_maintenance_fcf", "max": 1.0}
       ]
     },
     {
@@ -208,10 +226,15 @@
     {
       "id": "clean_cash",
       "label": "Caja alta y circulante limpio",
-      "detail": "margen FCF−SBC ≥ 12 %, sin caída > 2 puntos frente a 3 años y sin atasco en inventario o cobros",
+      "detail": "margen de caja de mantenimiento − SBC ≥ 12 %, estable frente a 3 años (o ≥ 25 %) y sin atasco en inventario o cobros",
       "conditions": [
-        {"signal": "fcf_after_sbc_margin_ttm", "min": 0.12},
-        {"signal": "fcf_margin_vs_3y", "min": -0.02},
+        {"signal": "maintenance_fcf_margin_ttm", "min": 0.12},
+        {
+          "any_of": [
+            {"signal": "maintenance_fcf_margin_vs_3y", "min": -0.02},
+            {"signal": "maintenance_fcf_margin_ttm", "min": 0.25}
+          ]
+        },
         {"signal": "dio_days_change", "max": 15.0, "optional": true},
         {"signal": "working_capital_vs_sales", "max": 0.15, "optional": true}
       ]
@@ -243,11 +266,11 @@
       "10-K": [
         "Poder de fijación de precios: subidas de precio recientes, descuentos promocionales o capacidad declarada de trasladar inflación de costes o aranceles al cliente.",
         "Concentración de producto, marca o patente: cuánto depende el negocio de un solo producto, línea de moda, patente con vencimiento próximo o ciclo concreto.",
-        "Política de dividendos, recompras y catalizadores internos: historial de dividendos, prioridad de asignación de capital y planes verificables de eficiencia o crecimiento interno."
+        "Política de dividendos, recompras, inversión en expansión (capex o I+D) y catalizadores internos: en qué invierte la empresa, si ese gasto es discrecional o reversible, y qué prioridad tiene frente a dividendos y recompras."
       ],
       "10-Q": [
         "Volumen frente a precio y promociones: cuánto del cambio en ventas vino de unidades vendidas (tráfico/volumen) frente a subidas de precio o mix, y su efecto en el margen bruto.",
-        "Avance de catalizadores internos (recortes de costes, aperturas, nuevos productos o uso de caja) y posibles señales de saturación en el producto principal."
+        "Avance de catalizadores internos, ritmo de inversión en expansión (capex/I+D) y posibles señales de saturación en el producto principal."
       ],
       "8-K:2.02": [
         "Volumen frente a precio (unidades, tráfico, comparables) y menciones a planes de eficiencia, recortes de costes o reasignación de capital."
@@ -297,6 +320,7 @@
       "signals": [
         "roic_ttm",
         "roic_5y_min",
+        "roiic_3y",
         "operating_margin_5y_min",
         "operating_margin_5y_std",
         "gross_margin_ttm",
@@ -321,6 +345,7 @@
         "net_debt",
         "enterprise_value",
         "reverse_dcf_growth",
+        "reverse_dcf_maintenance_growth",
         "reverse_dcf_half_life",
         "no_growth_value_per_share",
         "no_growth_value_to_price",
@@ -341,6 +366,7 @@
         "market_cap",
         "enterprise_value",
         "reverse_dcf_growth",
+        "reverse_dcf_maintenance_growth",
         "reverse_dcf_half_life",
         "revenue_run_rate_growth",
         "risk_factors_changed_share",
@@ -349,7 +375,7 @@
       "results": ["R:reverse_at_", "R:reverse_half_life", "R:reverse_year1_growth", "R:start_margin", "R:price", "R:run_rate_"],
       "data_kinds": [],
       "blocks": ["market_gap", "thesis_summary", "news", "signals"],
-      "write_hint": "Explica con claridad qué miedo descuenta el precio ({S:reverse_dcf_growth} anual en 5 años), qué cree el mercado y qué hechos concretos de las cuentas lo contradicen o lo confirman (sin jerga de vida media ni percentiles)."
+      "write_hint": "Explica con claridad qué descuenta el precio (crecimiento implícito a caja actual o, si hay fuerte inversión en expansión, a caja de mantenimiento), qué cree el mercado —sin inventar una crisis si el negocio va bien— y qué hechos concretos de las cuentas lo contradicen o confirman (sin jerga de vida media ni percentiles)."
     },
     {
       "id": "durability",
@@ -359,8 +385,10 @@
       "slowdown_question": true,
       "signals": [
         "fcf_margin_vs_3y",
+        "maintenance_fcf_margin_vs_3y",
         "roic_ttm",
         "net_debt_to_fcf",
+        "net_debt_to_maintenance_fcf",
         "debt_funded_payout_ratio",
         "goodwill_to_assets",
         "sbc_to_fcf_ttm",
@@ -421,13 +449,17 @@
         "buyback_price_to_price",
         "buyback_price_to_value",
         "capital_allocation_flags",
+        "growth_capex_to_revenue",
+        "reinvestment_to_ocf",
+        "roiic_3y",
+        "capex_to_da",
         "guidance_checked",
         "guidance_miss_share"
       ],
       "results": ["R:guidance_", "R:bear.value", "R:base.value", "R:no_growth_value", "R:price"],
       "data_kinds": ["buyback"],
-      "blocks": ["management_summary", "dividends_and_ownership", "signals", "guidance_table"],
-      "write_hint": "Explica en palabras claras cómo trata la dirección al accionista y si sus incentivos están alineados: estabilidad del equipo, si devuelve caja mediante dividendo o recompras disciplinadas frente al valor prudente, peso de la compensación en acciones, si los directivos tienen piel en el juego y si cumplen lo que prometen (evita soltar ceros o enumerar cada ratio)."
+      "blocks": ["management_summary", "reinvestment_summary", "dividends_and_ownership", "signals", "guidance_table"],
+      "write_hint": "Explica en palabras claras cómo asigna el capital la dirección y si sus incentivos están alineados: estabilidad del equipo, si está reinvirtiendo fuerte en el negocio (y con qué retorno/reversibilidad cuando aplique), cómo devuelve excedente mediante dividendo o recompras disciplinadas frente al valor prudente, participación de directivos y cumplimiento de guías (sin soltar ceros ni listas de ratios)."
     },
     {
       "id": "downside",
@@ -439,6 +471,7 @@
         "margin_of_safety_no_growth",
         "net_debt",
         "net_debt_to_fcf",
+        "net_debt_to_maintenance_fcf",
         "interest_coverage",
         "adjusted_to_gaap_eps",
         "customer_max_revenue_share",

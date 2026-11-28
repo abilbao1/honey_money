@@ -367,9 +367,13 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
             mt = the.get("market_test") or []
             n_c, n_f = sum(m.get("verdict") == "contradice" for m in mt), sum(m.get("verdict") == "confirma" for m in mt)
             rev = sig.get("reverse_dcf_growth")
+            rev_m = sig.get("reverse_dcf_maintenance_growth")
             belief = (the.get("market_view") or {}).get("belief", "")
+            rev_txt = fmt("reverse_dcf_growth", rev["value"]) if (rev and rev["value"] is not None) else "?"
+            if rev_m and rev_m["value"] is not None:
+                rev_txt += f" ({fmt('reverse_dcf_maintenance_growth', rev_m['value'])} a caja de mantenimiento)"
             short_parts.append(
-                f"El precio descuenta un crecimiento de {fmt('reverse_dcf_growth', rev['value']) if rev else '?'} anual en 5 años. "
+                f"El precio descuenta un crecimiento de {rev_txt} anual en 5 años. "
                 f"{belief[:220]}{'…' if len(belief) > 220 else ''} Evidencia: {n_c} en contra y {n_f} a favor de lo que cree el mercado"
             )
             lines += [f"**Qué cree el mercado:** {belief}{_ev((the.get('market_view') or {}).get('evidence', []))}", ""]
@@ -378,6 +382,9 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
             if by:
                 lines.append("\nCrecimiento que descuenta el precio según la tasa de descuento: "
                              + ", ".join(f"{F.pct(float(r), 0)}: {_pct(g)}" for r, g in by.items()) + ".")
+            if rev_m and rev_m["value"] is not None:
+                lines.append(f"\n**Crecimiento que descuenta el precio a caja de mantenimiento:** "
+                             f"{fmt('reverse_dcf_maintenance_growth', rev_m['value'])} — {rev_m['detail']}.")
             r = the.get("reverse_dcf_reading") or {}
             if r:
                 lines.append(f"\n{r.get('text', '')}{_ev(r.get('evidence', []))}")
@@ -466,6 +473,26 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
             ):
                 if item:
                     short_parts.append(item)
+
+        elif blk == "reinvestment_summary":
+            gc, re_ocf, roiic = sig.get("growth_capex_to_revenue"), sig.get("reinvestment_to_ocf"), sig.get("roiic_3y")
+            rq = (the or {}).get("reinvestment_quality") or {}
+            bits = []
+            if gc and gc["value"] is not None and gc["value"] >= 0.03:
+                bits.append(f"capex de expansión {F.pct(gc['value'])} de ventas")
+            if re_ocf and re_ocf["value"] is not None and re_ocf["value"] >= 0.25:
+                bits.append(f"reinversión (capex + I+D) {F.pct(re_ocf['value'])} del flujo operativo")
+            if roiic and roiic["value"] is not None:
+                bits.append(f"retorno sobre capital nuevo (ROIIC 3a) {F.pct(roiic['value'])}")
+            if bits:
+                short_parts.append("; ".join(bits))
+            if isinstance(rq, dict) and rq.get("summary"):
+                short_parts.append(f"inversión {rq.get('verdict', '?')} (reversibilidad {rq.get('reversible', '?')})")
+                lines += [
+                    "",
+                    f"**Inversión y reinversión del capital ({rq.get('verdict', '?')}, reversibilidad {rq.get('reversible', '?')}):** "
+                    f"{rq.get('summary', '')}{_ev(rq.get('evidence', []))}",
+                ]
 
         elif blk == "dividends_and_ownership":
             div_y, div_c, div_cuts = sig.get("dividend_yield_ttm"), sig.get("dividend_coverage_ttm"), sig.get("dividend_cuts_5y")
@@ -865,13 +892,24 @@ def _tracking_lines(d) -> List[str]:
     if not rev:
         return ["", "## Seguimiento", "", "Sin revisiones todavía (`federales deep check`)."]
     pd = json.loads(rev["path_detail"]) if rev["path_detail"] else {}
+    sc = pd.get("strategy_check") or {}
+    mode_txt = ("revisión en dos capas (informes nuevos)" if sc.get("review_mode") == "dos_capas"
+                else "actualización de precio (sin informes nuevos)" if sc.get("review_mode") == "solo_precio" else "")
+    st_txt = ""
+    if sc.get("strengths_now"):
+        st_txt = (f" · fortalezas {sc['strengths_orig']} → **{sc['strengths_now']}**"
+                  if sc.get("strengths_orig") and sc["strengths_orig"] != sc["strengths_now"]
+                  else f" · fortalezas **{sc['strengths_now']}**")
+    crit_txt = ""
+    if sc.get("new_critical_reds"):
+        crit_txt = f" · nuevas críticas en rojo: **{', '.join(sc['new_critical_reds'])}**"
     L = [
         "", "## Seguimiento", "",
-        f"Última revisión ({rev['cutoff']}): estado **{rev['thesis_state']}** · "
+        f"Última revisión ({rev['cutoff']}" + (f", {mode_txt}" if mode_txt else "") + f"): estado **{rev['thesis_state']}** · "
         f"alerta **nivel {rev['alert_level']} ({rev['alert_label']})** (causa: {rev['alert_cause']}).  ",
         f"Precio {F.price(rev['price'])} (a {rev['price_as_of'] or rev['cutoff']}) · "
         f"rentabilidad implícita recalculada **{F.pct(rev['implied_return']) if rev['implied_return'] is not None else 'sin dato'}** · "
-        f"camino: {pd.get('note', 'sin dato')}.",
+        f"camino: {pd.get('note', 'sin dato')}{st_txt}{crit_txt}.",
     ]
     if rev["text"]:
         L += ["", rev["text"]]

@@ -166,3 +166,73 @@ def test_deep_check_is_idempotent_on_same_cutoff(tmp_path):
     assert res[0]["text"] == "Texto original del LLM."
     assert conn.execute("SELECT COUNT(*) FROM review WHERE analysis_id=1").fetchone()[0] == 1
 
+
+def test_two_layer_alert_escalation_from_new_strategy_critical_reds():
+    path_ok = {"new_quarters": 1, "below_bear_quarters": 0, "closest": "base"}
+    # 1 new strategy critical red -> Level 2 debilitada even with 0 specific invalidation/missed milestones
+    a2 = T.assess_alert(100.0, 200.0, 0.13, 0.09, inv_triggered=0, missed=0, met=1,
+                        path_info=path_ok, heading="base", has_amber_or_red=True,
+                        new_critical_reds=1, new_critical_red_labels=["Deuda neta elevada"])
+    assert a2["alert_level"] == 2
+    assert a2["thesis_state"] == "debilitada"
+    assert "Deuda neta elevada" in a2["reason"]
+
+    # 2 new strategy critical reds -> Level 3 debilitada
+    a3 = T.assess_alert(100.0, 200.0, 0.13, 0.09, inv_triggered=0, missed=0, met=0,
+                        path_info=path_ok, heading="base", has_amber_or_red=True,
+                        new_critical_reds=2, new_critical_red_labels=["Deuda neta elevada", "ROIC bajo"])
+    assert a3["alert_level"] == 3
+    assert a3["thesis_state"] == "debilitada"
+
+    # 0 new critical reds + met milestone + base path -> reforzada
+    a0 = T.assess_alert(100.0, 200.0, 0.13, 0.09, inv_triggered=0, missed=0, met=1,
+                        path_info=path_ok, heading="base", has_amber_or_red=False,
+                        new_critical_reds=0, new_critical_red_labels=[])
+    assert a0["alert_level"] == 0
+    assert a0["thesis_state"] == "reforzada"
+
+
+def test_deep_check_two_layers_recomputes_strategy_critical_signals_on_new_filings(tmp_path, monkeypatch):
+    import json
+    from src import db
+    from src.deep.signals import Signal
+    from src.financials import store
+
+    conn = db.connect(tmp_path / "test.db")
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000000002', 'VAL', 'VALUE CORP')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, imported_at) "
+                 "VALUES (1, ?, 'VALUE_INVESTING', '2.0.0', '2026-11-22', '2026-11-22T00:00:00Z')",
+                 (str(tmp_path / "missing"),))
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
+                 "VALUES (1, '0000000002', 1, '2026-11-22', 'done', '3.0.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')")
+    conn.execute("INSERT INTO signal VALUES (1, 'net_debt_to_maintenance_fcf', 0.5, '2026-09-30', 'sana', 'green')")
+    conn.execute("INSERT INTO signal VALUES (1, 'roic_ttm', 0.25, '2026-09-30', 'alto', 'green')")
+    conn.execute("INSERT INTO result (analysis_id, name, content) VALUES (1, 'numbers', ?)",
+                 (json.dumps({"base": {"revenue": 1000.0, "margin": 0.2, "shares": 10.0, "price": 100.0, "as_of": "2026-09-30"},
+                              "policy": {"discount_rate": 0.09, "terminal_growth": 0.025},
+                              "scenarios": {"bear": {"revenue_growth": 0.01, "fcf_margin": 0.15, "terminal_growth": 0.01},
+                                            "base": {"revenue_growth": 0.06, "fcf_margin": 0.20, "terminal_growth": 0.025},
+                                            "bull": {"revenue_growth": 0.10, "fcf_margin": 0.22, "terminal_growth": 0.03}},
+                              "weighted_return": 0.14}),))
+    conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high, implied_return) "
+                 "VALUES (1, 'bull', 0.25, 180.0, 200.0, 220.0, 0.16)")
+    conn.commit()
+
+    # Simulate a newer quarter (2026-12-31 > 2026-09-30) where net_debt_to_maintenance_fcf deteriorates into critical red (5.2x)
+    monkeypatch.setattr(store, "load", lambda cik, cutoff: object())
+    monkeypatch.setattr(T.S, "series", lambda cf: {"revenue_yoy": [("2026-12-31", 0.05), ("2026-09-30", 0.06)]})
+    monkeypatch.setattr(T.S, "company_signals", lambda cf, cutoff: [
+        Signal("net_debt_to_maintenance_fcf", 5.2, "2026-12-31", "deuda disparada"),
+        Signal("roic_ttm", 0.22, "2026-12-31", "roic alto"),
+    ])
+    monkeypatch.setattr(T, "_review_narrative", lambda *args, **kwargs: ("k", "Rev.", "Rev."))
+
+    res = T.check(conn, "2027-02-15", only=["VAL"])
+    assert len(res) == 1 and res[0]["status"] == "done"
+    assert res[0]["assessment"]["alert_level"] == 2
+    assert res[0]["assessment"]["thesis_state"] == "debilitada"
+    sc = res[0]["path"]["strategy_check"]
+    assert sc["review_mode"] == "dos_capas"
+    assert len(sc["new_critical_reds"]) == 1
+    assert sc["strengths_orig"] == "1/5" and sc["strengths_now"] == "0/5"
+

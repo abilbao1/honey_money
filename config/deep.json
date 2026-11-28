@@ -529,6 +529,30 @@
     "goodwill_to_assets": {
       "role": "peso del fondo de comercio sobre los activos totales",
       "unit": "pct"
+    },
+    "growth_capex_to_revenue": {
+      "role": "capex de expansión (por encima de la amortización) sobre ingresos",
+      "unit": "pct"
+    },
+    "reinvestment_to_ocf": {
+      "role": "reinversión total (capex + I+D) sobre el flujo de caja operativo",
+      "unit": "pct"
+    },
+    "roiic_3y": {
+      "role": "retorno aproximado sobre el capital incremental invertido en 3 años (ΔNOPAT / Δcapital invertido)",
+      "unit": "pct"
+    },
+    "maintenance_fcf_margin_vs_3y": {
+      "role": "margen de caja de mantenimiento − SBC de 12 meses menos su media de los 3 años anteriores",
+      "unit": "pts"
+    },
+    "net_debt_to_maintenance_fcf": {
+      "role": "deuda neta dividida entre la caja de mantenimiento − SBC de 12 meses",
+      "unit": "ratio"
+    },
+    "reverse_dcf_maintenance_growth": {
+      "role": "crecimiento anual de 5 años que descuenta el precio usando el margen de caja de mantenimiento",
+      "unit": "pct"
     }
   },
   "capital": {
@@ -697,6 +721,8 @@
     "path_bear_quarters_level_3": 2,
     "missed_milestones_level_3": 2,
     "missed_milestones_level_2": 1,
+    "new_critical_reds_level_2": 1,
+    "new_critical_reds_level_3": 2,
     "return_amber_above_rate_plus": 0.02,
     "thesis_states": [
       "intacta",

@@ -1,6 +1,6 @@
 # Auditoría de cierre — Estrategia `value_investing` (FAST + DEEP)
 
-Fecha: 2026-11-28 · Rama: `main` (sin push) · Corte de referencia: **2026-11-22** · Estrategia FAST: `VALUE_INVESTING 2.0.0` · Perfil DEEP: `VALUE_INVESTING 1.2.0` (`config/deep.json 3.0.0`).
+Fecha: 2026-11-28 · Rama: `main` (sin push) · Corte de referencia: **2026-11-22** · Estrategia FAST: `VALUE_INVESTING 2.0.0` · Perfil DEEP: `VALUE_INVESTING 1.3.0` (`config/deep.json 3.0.0`).
 
 ---
 
@@ -12,11 +12,12 @@ Construir de punta a punta la estrategia `value_investing` de `federales` —fil
 |---|---|---|
 | Estrategia FAST definida solo en configuración (`v2.0.0`) | **Cumplido** | Ejecución offline completa sobre el corte `2026-11-22` (`5.919` emisores → `937` universo → `546` supervivientes → Top-15). |
 | Cada parámetro de FAST tiene efecto real y ninguna métrica desconocida pasa en silencio | **Cumplido** | `tests/scoring/test_engine.py::test_every_score_parameter_has_an_effect[value-investing]` en verde. |
-| Motor DEEP desacoplado de las estrategias (`config/deep_strategies/*.json` + prompts) | **Cumplido** | El código Python no contiene nombres de estrategia ni interruptores específicos de `value_investing`; perfil `1.2.0` validado con tests. |
+| Motor DEEP desacoplado de las estrategias (`config/deep_strategies/*.json` + prompts) | **Cumplido** | El código Python no contiene nombres de estrategia ni interruptores específicos de `value_investing`; perfil `1.3.0` validado con tests. |
 | Ficha DEEP de 1 página comprensible, narrativa y con todas las cifras trazadas a Python | **Cumplido** | Regeneradas de punta a punta `DECK`, `ANF` y `FHI` (`data/deep/2026-11-22_value-investing/{DECK,ANF,FHI}.md`, `detalle/*.md` y HTML). |
+| Inversión en expansión, empresas sanas y seguimiento en dos capas (`deep check`) | **Cumplido** | Verificado sobre 8 casos reales (`META 2022/2026`, `V 2026`, `VFC 2022`, `INTC 2022`, `DECK`, `ANF`, `FHI`) y tests unitarios de seguimiento en 2 capas. |
 | Contraste de crecimiento a ciegas por 3 vías + crecimiento terminal anclado a datos | **Cumplido** | 3 vías ciegas (`abajo arriba`, `curva S sectorial SEC`, `análogos históricos FF48`) y terminales diferenciados (`DECK` 1,0/2,4/3,0 %, `ANF` 0,8/2,2/2,8 %, `FHI` 1,0/2,5/3,2 %). |
 | Lenguaje de análisis, nunca asesoramiento financiero | **Cumplido** | Validador automático en DEEP prohíbe «comprar»/«vender» y exige «cumple los criterios» / «rango de valor estimado». |
-| Suite de tests | **Cumplido** | **244 passed** (`pytest -q`, 0 fallos) + **111 passed** en `tests/deep` tras el último ajuste puntual en `src/deep/tracking.py`. |
+| Suite de tests | **Cumplido** | **246 passed** (`pytest -q`, 0 fallos, incluidos **113 passed** en `tests/deep`). |
 
 ---
 
@@ -40,12 +41,20 @@ Construir de punta a punta la estrategia `value_investing` de `federales` —fil
    - `fcf_per_share_growth` (techo ampliado a `+35 %`): el porcentaje de supervivientes con nota `100` baja del `41 %` al `16 %`.
    - `dividend_coverage` (techo ampliado a `7,0×`): el porcentaje con nota `100` baja del `43 %` al `21 %`.
 
-### DEEP (`VALUE_INVESTING 1.2.0` + motor `3.0.0`)
+### DEEP (`VALUE_INVESTING 1.3.0` + motor `3.0.0`)
 
 1. **Desacoplamiento por configuración:** las 10 preguntas, la lista de comprobación por niveles de gravedad (6 señales críticas de trampa + 9 avisos), las 5 fortalezas calibradas, los 3 focos cualitativos (`product_concentration`, `volume_vs_price`, `internal_catalyst`) y los guiones de redacción viven en `config/deep_strategies/value_investing.json` y `config/deep_prompts/`.
-2. **DCF inverso sensato en contracciones:** cuando el precio descuenta caída de ventas, calcula una tasa anual sostenida a 5 años en lugar de forzar una caída artificial extrema el primer año.
-3. **Crecimiento a ciegas por 3 vías y terminal graduado:** cada vía (abajo arriba a 1–2 años, curva S del sector cotizado SEC a 5 años y análogos históricos FF48 + fase a 5 años) se estima por separado; se muestran la discrepancia y posibles síntomas de ruptura; el crecimiento terminal se gradúa suavemente según el sector y los análogos (normal hasta `2,5 %`, alcista hasta `3,2 %`), evitando colisiones artificiales entre empresas distintas.
-4. **Ficha narrativa de 1 página:** mantiene la misma extensión y el 100 % del respaldo en Python, pero prioriza explicar la historia del negocio con 1–2 cifras clave por pregunta, sin jerga innecesaria ni repetir la tabla de escenarios; todo el desglose técnico permanece en `detalle/<TICKER>.md` y en los desplegables del HTML.
+2. **Inversión en expansión y equilibrio en empresas sanas:**
+   - Nuevas señales Python: `growth_capex_to_revenue`, `reinvestment_to_ocf`, `roiic_3y`, `maintenance_fcf_margin_vs_3y`, `net_debt_to_maintenance_fcf` y `reverse_dcf_maintenance_growth`.
+   - La señal crítica de caída de caja y la deuda neta/caja usan **caja de mantenimiento − SBC** y un filtro de caída relativa mínima (`min_relative_drop: 20 %`): no confunde inversión de expansión (`META`) ni pequeños vaivenes en márgenes altísimos (`V`: 53 % → 46,6 %) con trampas reales (`VFC`, `INTC`).
+   - En picos inversores (`Capex > 1,5× D&A`), muestra doble DCF inverso (actual y a caja de mantenimiento), ancla el tope `P95` de tasas base a la caja de mantenimiento para permitir normalizar el capex y activa de forma condicional la evaluación `reinvestment_quality` (solo cuando `growth_capex_to_revenue ≥ 4 %` o `reinvestment_to_ocf ≥ 50 %`).
+   - Cuando no hay frenazo ni deterioro, los prompts permiten dejar `reversal_plans` en `[]` sin forzar crisis artificiales, y P6 integra las dos caras de la asignación de capital (reinversión + devolución).
+3. **Seguimiento en dos capas (`federales deep check`):**
+   - Sin informes nuevos: actualización rápida solo de precio y rentabilidad implícita (respetando el crecimiento terminal de cada escenario).
+   - Con informes nuevos: recalcula la **capa 1** (6 señales críticas + 5 fortalezas de la estrategia; 1 crítica roja nueva → nivel 2 `debilitada`, 2+ → nivel 3) junto a la **capa 2** específica de la empresa (invalidación, hitos positivos, señales de rumbo y camino real).
+4. **DCF inverso sensato en contracciones:** cuando el precio descuenta caída de ventas, calcula una tasa anual sostenida a 5 años en lugar de forzar una caída artificial extrema el primer año.
+5. **Crecimiento a ciegas por 3 vías y terminal graduado:** cada vía (abajo arriba a 1–2 años, curva S del sector cotizado SEC a 5 años y análogos históricos FF48 + fase a 5 años) se estima por separado; se muestran la discrepancia y posibles síntomas de ruptura; el crecimiento terminal se gradúa suavemente según el sector y los análogos (normal hasta `2,5 %`, alcista hasta `3,2 %`), evitando colisiones artificiales entre empresas distintas.
+6. **Ficha narrativa de 1 página:** mantiene la misma extensión y el 100 % del respaldo en Python, pero prioriza explicar la historia del negocio con 1–2 cifras clave por pregunta, sin jerga innecesaria ni repetir la tabla de escenarios; todo el desglose técnico permanece en `detalle/<TICKER>.md` y en los desplegables del HTML.
 
 ---
 
@@ -99,6 +108,19 @@ Ejecución de `config/strategies/value_investing.json` (`v2.0.0`) sobre los cuat
 | **DECK** | 77,94 $ | 93,12 $ | bajo (0/6 críticas rojas) | 3/5 | 1,0 % / 2,4 % / 3,0 % | 122 $ | **12,7 %** |
 | **ANF** | 137,92 $ | 127,91 $ | bajo (0/6 críticas rojas) | 3/5 | 0,8 % / 2,2 % / 2,8 % | 213 $ | **12,5 %** |
 
+### 3.4. Comprobación de inversión, empresas sanas y trampas en DEEP `1.3.0` (8 casos reales)
+
+| Empresa y corte | Riesgo trampa | Fortalezas | `reinvestment_quality` | Margen caja mant. | `roiic_3y` | DCF inv. (actual / mant.) | Tope `P95` margen año 5 |
+|---|---|---|---:|---:|---:|---|---:|
+| **META** (`2022-11-30`, desplome) | moderado (0 críticas rojas) | 3/5 | Sí (`capex` 3,32×) | 29,1 % | **+23,1 %** | +5,8 % / **−8,7 %** | **45,9 %** (antes 26,8 %) |
+| **META** (`2026-11-22`, `#6` hoy) | **bajo** (0 críticas rojas) | 3/5 | Sí (`capex` 4,31×) | 34,0 % | **+15,5 %** | sin sol. / **+5,3 %** | **56,9 %** (antes 13,3 %) |
+| **V** (`2026-11-22`, `#2` hoy) | moderado (0 críticas rojas) | 3/5 | No | 46,6 % | **+105,5 %** | −6,7 % / n/a | 69,0 % |
+| **VFC** (`2022-06-30`, trampa) | **alto** (3 críticas rojas) | **0/5** | No | 5,3 % | — | +20,8 % / n/a | 17,9 % |
+| **INTC** (`2022-06-30`, trampa) | **alto** (2 críticas rojas) | **0/5** | Sí (`capex` alto) | 20,6 % | **−6,6 %** | +5,1 % / −5,3 % | 37,3 % |
+| **DECK / ANF / FHI** (`2026-11-22`) | **bajo** | 3/5 · 2/5 · 3/5* | No | 18,1 / 11,5 / 18,0 % | > +80 % | sin cambios | sin cambios |
+
+*\*En `FHI`, con el bloque de dividendos de `capital.py` durante una ejecución completa DEEP, alcanza 4/5 fortalezas.*
+
 ---
 
 ## 4. Auditoría técnica de calidad de datos, cobertura y fallos silenciosos
@@ -132,31 +154,29 @@ Causas principales en `filter.json`:
 - **Fallos silenciosos corregidos en esta tarea:**
   1. `src/deep/report.py` (línea 767): las objeciones de la antítesis salían impresas como `None → bajista` en `detalle/FHI.md` cuando el modelo usaba la clave `objection` en lugar de `claim`/`text`. Corregido.
   2. `src/deep/tracking.py` (líneas 384–387): `recalculate_return()` recalculaba la rentabilidad implícita al precio nuevo sin pasar el `terminal_growth` específico de cada escenario a `V.implied_return()`, perdiendo el anclaje graduado al hacer `deep check`. Corregido.
-- **Fallo silencioso abierto en el seguimiento (`src/deep/tracking.py`, líneas 620–628):**
-  - `federales deep check` ya evalúa sobre informes nuevos las reglas de invalidación de la empresa, los hitos positivos de confirmación (`confirm`), las señales de rumbo por escenario (`bear`/`base`/`bull`) y la desviación trimestral del camino esperado.
-  - **Sin embargo**, las señales de la lista de trampa de valor (`has_amber_or_red`) **no se recalculan** con los nuevos trimestres: lee los colores guardados del día del análisis original (`SELECT name, color FROM signal WHERE analysis_id=?`), mezcla señales críticas con avisos menores y las topa en nivel 1. Queda pendiente de la decisión del usuario sobre el rediseño en dos capas (ver sección 6).
+  3. `src/deep/tracking.py` (líneas 638–695): `federales deep check` ya combina las dos capas: actualización rápida solo de precio si no hay informes nuevos, y recálculo completo de las señales críticas y fortalezas de la estrategia + reglas específicas de la empresa cuando llegan nuevos trimestres.
 
 ---
 
 ## 5. Tests ejecutados
 
-- Suite completa: `python -m pytest -q` → **244 passed** en 214 s (0 fallos, 0 saltados).
+- Suite completa: `python -m pytest -q` → **246 passed** (0 fallos, 0 saltados).
 - Tests de métricas nuevas (`tests/financials/test_extraction_and_catalog.py`): **19 passed**.
-- Tests de DEEP (`tests/deep`) tras el arreglo de `tracking.py`: **111 passed** en 1,80 s.
+- Tests de DEEP (`tests/deep`): **113 passed** en 1,87 s (incluyendo guardia relativa de margen, activación condicional de `reinvestment_quality` y seguimiento en dos capas).
 
 ---
 
 ## 6. Decisiones pendientes y puntos fuera de alcance (para el roadmap)
 
-### Decisiones para validar antes de cerrar y publicar (`push`)
+### Decisiones para validar antes de publicar (`push`)
 
-1. **Seguimiento en dos capas en `federales deep check`:** activar el recálculo de las 6 señales críticas de la estrategia sobre los nuevos informes (capa 1, red de seguridad automática) combinado con las reglas específicas de invalidación, hitos positivos y rumbo por escenario de cada empresa (capa 2), corrigiendo el fallo de `src/deep/tracking.py:620-628`.
-2. **Saturación de `resi.revenue_drawdown` (51 % en nota 100) y penalización `low_f_score` (0 % de disparo):** decidir si se mantienen así en `v2.0.0` o se ajustan/eliminan en una revisión menor.
-3. **Permiso para `git push` a `origin`** tras revisar esta auditoría y las fichas regeneradas.
+1. **Saturación de `resi.revenue_drawdown` (51 % en nota 100) y penalización `low_f_score` (0 % de disparo):** decidir si se mantienen así en `v2.0.0` o se ajustan en una revisión posterior.
+2. **Permiso para `git push` a `origin`** tras revisar esta auditoría.
 
 ### Fuera de alcance detectado (propuestas para la sesión central / `ROADMAP.md`)
 
-- **Respaldo anual de `capex_ttm` en `src/financials/metrics.py`** (como ya existe para `D&A`), para evitar falsos `STALE` en empresas que solo desglosan capex en el 10-K (`WTRG`).
+- **Revisión de etiquetas XBRL para empresas faltantes (`WTRG`, `ABNB`, `NEE`, `AA`):** añadir respaldo anual de `capex_ttm` en `src/financials/metrics.py` (como ya existe para `D&A`) y revisar etiquetas alternativas en `config/financial_data.json`.
+- **Estrategia `mid_large_compounder` (siguiente fase):** profundizar el análisis de reinversión y pista de crecimiento a largo plazo en la estrategia de compounders, manteniendo `value_investing` centrada en calidad barata.
 - **Cobertura de integridad documental y contraste 10-K:** ejecutar `federales fetch` de señales de integridad y estados 10-K para las supervivientes sin evidencia (`391/546` en integridad; `META`, `UTHR`, `V` en contraste 10-K) antes de tomar decisiones sobre el Top-15 completo.
 - **Ampliación del contraste 10-K:** revisar avisos de deuda financiera en `INCY` y `SFM`.
-- **Actualizar `PROJECT_MEMORY.md` y `ROADMAP.md` (sesión central):** marcar `value_investing` (`FAST v2.0.0` + `DEEP 1.2.0`) como cerrada una vez aprobada esta auditoría.
+- **Actualizar `PROJECT_MEMORY.md` y `ROADMAP.md` (sesión central):** marcar `value_investing` (`FAST v2.0.0` + `DEEP 1.3.0`) como cerrada una vez aprobada esta auditoría.

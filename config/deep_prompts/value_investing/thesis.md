@@ -64,7 +64,7 @@ Responde con este JSON:
 }}
 
 Condiciones:
-- Una explicación por cada señal roja o ámbar. Si no hay frenazo, no presupongas uno.
+- Una explicación por cada señal roja o ámbar. Si no hay frenazo ni deterioro real, no presupongas una crisis (puedes dejar "reversal_plans" en [] y enfocar "market_view" en qué infravalora el precio: duración del crecimiento o normalización de la inversión).
 {extra_fields_rules}- {scenarios_rule}
 - **El escenario bajista sale de la evidencia y de las tasas base, nunca del precio:** no elijas el bajista para que su valor coincida con lo que descuenta el precio.
 - Orden estricto: bajista < normal < alcista en crecimiento compuesto de 5 años y en margen del año 5{year1_order_note}.
