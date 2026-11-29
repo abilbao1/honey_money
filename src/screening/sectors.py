@@ -44,11 +44,27 @@ def _holds(cond: Dict[str, Any], company) -> bool:
     return r is not None and r >= cond["min"]
 
 
+def _no_common_shares(company) -> bool:
+    """The cover of the latest report declares 0 common shares and the latest fiscal year has no weighted average
+    shares: what is listed is preferred stock or notes (CHS, Qwest, Tennessee Valley Authority)."""
+    facts = getattr(company, "facts", None)
+    if any(x.get("shares") for x in getattr(facts, "cover_classes", None) or []):
+        return False      # the cover by class shows common shares (HLNE, CWH: the undivided figure is 0)
+    cover = (getattr(facts, "instants", None) or {}).get("shares_outstanding_point_in_time") or {}
+    if not cover or cover[max(cover)].val != 0:
+        return False
+    fys = company.fiscal_years(1)
+    return not fys or all(company.annual(k, fys[0][2]) is None
+                          for k in ("shares_diluted_weighted_avg", "shares_basic_weighted_avg"))
+
+
 def _also_matches(test: Dict[str, Any], sic: str, name: str, revenue_ttm: Optional[float], company) -> bool:
     """One of the `also` tests of a profile on the company's own data (see config/sectors.json)."""
     if "name_pattern" in test:
         cap = test.get("max_revenue_ttm_usd")
         return bool(re.search(test["name_pattern"], name or "", re.I)) and (cap is None or not revenue_ttm or revenue_ttm < cap)
+    if test.get("no_common_shares"):
+        return company is not None and _no_common_shares(company)
     if "when" in test:
         return company is not None and _sic_matches(sic, test) and _holds(test["when"], company)
     raise ValueError(f"{SECTORS_FILE.name}: unknown test {sorted(test)}")

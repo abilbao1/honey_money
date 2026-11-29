@@ -8,9 +8,11 @@ Objetivo (`docs/project/prompts/fase1_5_higiene.md`): recuperar las empresas est
 
 | Estrategia | Universo | Pasan el filtro | Sin dato (`DATA_QUALITY`) | Selección para DEEP |
 |---|---|---|---|---|
-| `value_investing` 2.1.0 | 937 → 968 | 546 → 636 | **337 → 34** | sale `V`, entra `EXEL` |
-| `small_cap` 3.1.1 | 897 → 906 | 105 → 119 | **297 → 50** | entran `TWFG`, `CSTM`, `GEL`; salen `ADEA`, `REZI`, `QNST` |
-| `mid_large` 3.1.1 | 937 → 968 | 216 → 229 | **388 → 161** | igual |
+| `value_investing` 2.1.0 | 937 → 968 | 546 → 636 | **337 → 31** | sale `V`, entra `EXEL` |
+| `small_cap` 3.1.1 | 897 → 905 | 105 → 118 | **297 → 49** | entran `TWFG`, `GEL`; salen `REZI`, `QNST` |
+| `mid_large` 3.1.1 | 937 → 968 | 216 → 229 | **388 → 158** | igual |
+
+Cambios de selección aprobados por el usuario (2026-11-29). Cifras de la ejecución final, con la documentación de integridad completa (§10).
 
 `mid_large` solo cambia por los datos nuevos; ningún cambio de método. La única regla de mandato modificada es la de `value_investing` (crecimiento y caja negativa, decisiones del usuario).
 
@@ -70,14 +72,14 @@ Propuesta del usuario: almacenar las empresas descartadas por `DATA_QUALITY` en 
 
 Verificado con la referencia y la ejecución nueva: las categorías bajan de 337 a 34 empresas y la revisión por la skill propuso dejar fuera a FingerMotion por falta de precio, citando una etiqueta real.
 
-## 7. Lo que sigue sin dato en `value_investing` (34) y en qué etapa
+## 7. Lo que sigue sin dato en `value_investing` (31) y en qué etapa
 
 Todas quedan en el filtro, como `DATA_QUALITY`:
 
 | Motivo | Empresas | ¿Imputable? |
 |---|---|---|
 | Salida a bolsa o escisión sin un año completo de informes | HONA, SPCX, CBRS, INIO, LFTO, MAIR, MBGL, MWH, OCTV, ARXS, JMKE, PS | Solo anualizando el acumulado del año; no recomendado. Entran con su primer 10-K |
-| No cotiza acción ordinaria | CHSCL (preferentes), CTGG (bonos de Qwest), TVE | No: deberían salir por higiene (propuesta pendiente) |
+| ~~No cotiza acción ordinaria~~ | CHSCL, CTGG, TVE | Salen ya por la higiene (perfil `NO_COMMON`, §10) |
 | Beneficio operativo no calculable | CNK, DPC, PIPR, TXT, VAC, VYLR | Solo con etiquetas propias de resultados no operativos |
 | Acciones solo por clase | STZ, CQP, VSNT, FWONA | Con la portada como serie histórica (no disponible) |
 | Presentan tarde o no tienen precio | HUBG, TONT, IPWR, FNGR | No |
@@ -86,14 +88,24 @@ Todas quedan en el filtro, como `DATA_QUALITY`:
 
 ## 8. Verificación
 
-- Tests: suite completa en verde, **280 tests**. Casos reales pequeños: LLY y JNJ (beneficio operativo), NEE y EIX (capex y 12 meses), CVNA, LEN, BLK y SKYD (clases), CRH (historia anual), SharkNinja (interanual), STZ (acciones), una SPAC sin SIC 6770, INVH (REIT), MS y CME (brokers), AON y EQH (corredores), OGE (caja negativa), y los casos de mantenimiento.
+- Tests: suite completa en verde, **287 tests** (con los de precisión de los datos calculados). Casos reales pequeños: LLY y JNJ (beneficio operativo), NEE y EIX (capex y 12 meses), CVNA, LEN, BLK y SKYD (clases), CRH (historia anual), SharkNinja (interanual), STZ (acciones), una SPAC sin SIC 6770, INVH (REIT), MS y CME (brokers), AON y EQH (corredores), OGE (caja negativa), y los casos de mantenimiento.
 - Ejecución completa offline de las tres estrategias al 2026-11-22 y contraste 10-K de los seleccionados (descargado: META, UTHR y V ya contrastadas; INCY y SFM con aviso de deuda, como antes).
-- Cambios de selección explicados: `value_investing` (Visa estaba infravalorada en capitalización ×3,8; EXEL sube del 16 al 15) y `small` (tres empresas recuperadas entran en los puestos 1, 5 y 6). **Pendientes de la aprobación del usuario.**
+- Cambios de selección explicados: `value_investing` (Visa estaba infravalorada en capitalización ×3,8; EXEL sube del 16 al 15) y `small` (TWFG y GEL, recuperadas, entran en los puestos 1 y 6; CSTM entró y vuelve a salir por la penalización de reformulación que trae la documentación de integridad). Aprobados por el usuario.
 
 ## 9. Pendiente y fuera de alcance
 
 - **Instantánea de precios del 22-11 regenerada** (57 cotizaciones nuevas y los precios de las otras clases cotizadas); Yahoo revisó 5 precios y 86 volúmenes respecto a la original.
-- **1.5.3 del roadmap** (descargas documentales de integridad de los 391 supervivientes sin evidencia) no estaba en el mandato de esta fase y sigue pendiente.
 - Ratio de conversión de las clases sin cotizar: se asume 1:1 y se marca (Visa B/C convierten a más).
 - Fuera de alcance: XChange TEC (XHG) con una capitalización imposible de 86.000 M$; el perfil cíclico incluye todo el SIC 49 (eléctricas y residuos como cíclicas), anotado para rehacer la estrategia small.
 - Propuestas a la sesión central: roadmap (1.5.1, 1.5.2 y 1.5.4 hechos; 1.5.3 pendiente; mantenimiento con `federales health`) y memoria (las decisiones B–F y las de brokers y corredores).
+
+## 10. Tarea 1.5.3, emisores sin acción ordinaria y datos calculados
+
+**Documentación de integridad (1.5.3).** Descargada para los 498 supervivientes de las tres estrategias que no la tenían (el archivo del 22-11 pasa a 864 empresas): ahora el 100 % de los supervivientes tiene evidencia (antes 159 de 636 en `value_investing`). Efectos: `CSTM` recibe la penalización por reformulación de cuentas y sale de la selección de `small` (puesto 5 → 15); `GVA` queda bloqueada por distress en `mid_large` por un 8-K con el apartado 1.03 (quiebra) junto a un acuerdo y una emisión de acciones: **posible falso positivo a revisar** (puede ser la compra de una empresa en quiebra). Contraste 10-K de los seleccionados: todas `MATCH` salvo el aviso de deuda de `INCY` y `SFM`, y el de acciones de `LINC`, ya conocidos.
+
+**Emisores sin acción ordinaria cotizada** (perfil `NO_COMMON`, `sectors.json` 3.2.0, excluido en las tres estrategias): la portada declara 0 acciones ordinarias, la portada por clases no muestra ninguna y el último ejercicio no tiene acciones medias ponderadas. Salen CHS (preferentes), Qwest (bonos), Tennessee Valley Authority, la cooperativa NRUC y las preferentes de Brookfield Property Partners. Sin falsos positivos en las empresas multiclase (Hamilton Lane, Camping World, Haverty: su portada sin desglosar dice 0, pero la portada por clases sí trae acciones).
+
+**Datos calculados: primero el informe, después la estimación, siempre comprobada** (propuesta del usuario):
+1. *Buscar el dato antes de estimarlo.* El orden ya es companyfacts → XBRL de los 10-K y 10-Q → cálculo. Ahora el XBRL de los informes se descarga también para toda empresa con algún valor calculado (156 más), no solo para las que se quedan sin dato. Estudio: en ninguna de las 99 empresas con beneficio operativo calculado de `value_investing` aparece una etiqueta propia de beneficio operativo: todo lo que está en los estados financieros va etiquetado en XBRL, así que si el XBRL no lo trae, el 10-K o el 10-Q no publican esa línea. Los 8-K de resultados (EX-99.1) no van etiquetados y repiten los estados del 10-Q (o cifras ajustadas no comparables): solo adelantarían un trimestre, no aportan un dato que falte.
+2. *Coherencia de cada valor calculado* (`calculated_checks` en `financial_data.json`): un beneficio operativo calculado nunca por encima de los ingresos ni del beneficio bruto; unas acciones calculadas (neto / BPA) a menos del 30 % de la portada de la misma fecha (total o alguna clase). El que no cumple queda fuera como `IMPLAUSIBLE` con su motivo. Efecto: `LIFE` (salida a bolsa reciente) queda sin dato en `small`. Se estudiaron controles más finos (margen frente al año anterior, EBITDA frente a la caja operativa): marcan 16 de 48 cálculos malos pero también 49 de 167 buenos, así que no se usan.
+3. *Precisión de cada método*, medida donde la cifra real se publica y fijada como test (`tests/financials/test_imputation_accuracy.py`, falla si un método empeora): beneficio operativo calculado (mediana del desvío 0 %, el 72 % a menos del 5 %, el 78 % a menos del 10 %), acciones = neto / BPA (89 % a menos del 2 %), antes de impuestos = neto + impuestos (79 % a menos del 2 %; falla con actividades interrumpidas y minoritarios) y crecimiento con el periodo comparativo (mediana de 1,3 puntos frente al de doce meses).

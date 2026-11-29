@@ -179,11 +179,15 @@ def run(ciks: Iterable[str], cutoff: str, workers: int = 4) -> int:
 
 
 def targets_of_runs(run_dirs: Iterable[str]) -> List[str]:
-    """CIKs that a screened run leaves out for missing data (DATA_QUALITY)."""
+    """CIKs whose figures the reports may hold: those a screened run leaves out for missing data (DATA_QUALITY)
+    and those with a calculated value (a figure is looked for in the reports before it is estimated), and those
+    whose undivided cover shows no common shares."""
     out = set()
     for d in run_dirs:
         f = json.loads((Path(d) / "filter.json").read_text(encoding="utf-8"))
-        out |= {c["cik"] for c in f["companies"] if c["failure_type"] == "DATA_QUALITY"}
+        out |= {c["cik"] for c in f["companies"]
+                if c["failure_type"] == "DATA_QUALITY" or (c["failure_type"] != "HYGIENE" and c.get("calculated"))
+                or c.get("profile") == "NO_COMMON"}   # the cover by class may show common shares after all
     return sorted(out)
 
 

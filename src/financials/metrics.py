@@ -7,7 +7,7 @@ fiscal year; capex, repurchases and dividends are positive amounts (cash paid).
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.financials.catalog import (
-    NON_POSITIVE, NOT_APPLICABLE, NOT_COMPUTABLE, NOT_REPORTED, OK, STALE, Company, Value, first_missing, metric, missing,
+    IMPLAUSIBLE, NON_POSITIVE, NOT_APPLICABLE, NOT_COMPUTABLE, NOT_REPORTED, OK, STALE, Company, Value, first_missing, metric, missing,
 )
 from src.financials.config import param
 from src.financials.facts import days_between, to_date
@@ -65,7 +65,16 @@ def _shares_ttm(c: Company, years_back: int = 0) -> Value:
         end = fys[years_back][2]
         ni, eps = c.annual("net_income", end), c.annual("eps_diluted", end)
         if ni is not None and eps is not None and eps.val and ni.val / eps.val > 0:
-            return Value(ni.val / eps.val, OK, end, f"calculated: net income / diluted EPS of FY {end}")
+            implied = ni.val / eps.val
+            cover = c.facts.instants.get("shares_outstanding_point_in_time") or {}
+            near = [f.val for d, f in cover.items() if f.val > 0 and abs(days_between(d, end)) <= 200]
+            by_class = [x for x in c.facts.cover_classes if x.get("shares") and abs(days_between(x["date"], end)) <= 200]
+            if by_class:   # the total or one class (LIFE: undivided cover with class A only; CVNA: EPS of class A)
+                near += [sum(x["shares"] for x in by_class)] + [x["shares"] for x in by_class]
+            dev = param("calculated_checks")["shares_max_deviation_to_cover"]
+            if near and all(abs(implied / s - 1) > dev for s in near):
+                return missing(IMPLAUSIBLE, f"calculated shares {implied:,.0f} incoherent: cover shares {max(near):,.0f}", end)
+            return Value(implied, OK, end, f"calculated: net income / diluted EPS of FY {end}")
     return v
 
 
@@ -188,7 +197,22 @@ def operating_income_ttm_value(c: Company, years_back: int = 0, quarters_back: i
     derived, how = derive_operating_income(inputs)
     if derived is None:
         return op if op.status != NOT_REPORTED else missing(NOT_REPORTED, "operating income not reported nor derivable")
+    problem = _incoherent_operating_income(derived, inputs.get("revenue"), inputs.get("cost_of_revenue"))
+    if problem:
+        return missing(IMPLAUSIBLE, f"calculated operating income {derived:,.0f} incoherent: {problem}", as_of)
     return Value(derived, OK, as_of, how)
+
+
+def _incoherent_operating_income(oi: float, revenue: Optional[float], cost_of_revenue: Optional[float]) -> str:
+    """A calculated operating income can never exceed revenue nor gross profit (config: calculated_checks)."""
+    chk = param("calculated_checks")
+    if revenue is not None and revenue > 0 and abs(oi) > revenue:
+        return f"larger than revenue {revenue:,.0f}"
+    if revenue is not None and cost_of_revenue is not None:
+        gp = revenue - abs(cost_of_revenue)
+        if gp > 0 and oi > gp * chk["operating_income_max_to_gross_profit"]:
+            return f"larger than gross profit {gp:,.0f}"
+    return ""
 
 
 @metric("operating_income_ttm", window="TTM", unit="USD",
@@ -641,7 +665,8 @@ def annual_value(c: Company, concept: str, end: str) -> Optional[float]:
         inputs = {k: (c.annual(k, end).val if c.annual(k, end) else None) for k in OPINC_INPUTS}
         pre = c.annual("pretax_income", end)
         inputs["pretax_excludes_equity_income"] = pre is not None and "EquityMethod" in pre.tag
-        return derive_operating_income(inputs)[0]
+        oi = derive_operating_income(inputs)[0]
+        return None if oi is None or _incoherent_operating_income(oi, inputs["revenue"], inputs["cost_of_revenue"]) else oi
     if concept == "interest_expense":
         paid = c.annual("interest_paid", end)
         return abs(paid.val) if paid else None
@@ -1137,7 +1162,7 @@ def _ev_gp(c: Company) -> Value:
 # Cash consistency, maintenance cash flow and shareholder returns
 # ---------------------------------------------------------------------------
 
-DA_AS_CAPEX = "capex not available: D&A used as maintenance capex (prudent)"
+DA_AS_CAPEX = "calculated: D&A used as maintenance capex, capex not available (prudent)"
 
 
 def maintenance_capex(capex: Optional[float], da: Optional[float]) -> Optional[float]:
@@ -1182,7 +1207,7 @@ def _maint_fcf_ttm(c: Company) -> Value:
     sbc_val = sbc.value if sbc.ok else 0.0
     maint_capex = maintenance_capex(capex.value if capex.ok else None, da)
     if not capex.ok:
-        note = f"{DA_AS_CAPEX} (capex {capex.status}: {capex.note})"
+        note = f"{DA_AS_CAPEX}; capex {capex.status}: {capex.note}"
     else:
         note = "" if da is not None else "no D&A reported: full capex used"
     return Value(cfo.value - maint_capex - sbc_val, OK, cfo.as_of, note)

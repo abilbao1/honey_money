@@ -20,6 +20,7 @@
     "fallback_market_cap_max_age_days": 275,
     "fallback_market_cap_max_deviation": 0.3,
     "cover_listed_shares_max_to_diluted": 1.5,
+    "calculated_checks": {"description": "Coherence of every calculated value (src/financials/metrics.py): one that fails is left out as IMPLAUSIBLE. A calculated operating income never above revenue nor above gross profit x operating_income_max_to_gross_profit; shares calculated as net income / diluted EPS within shares_max_deviation_to_cover of the cover shares of the same date.", "operating_income_max_to_gross_profit": 1.02, "shares_max_deviation_to_cover": 0.3},
     "derived_operating_income_tolerance": 0.02,
     "debt_total_reconciliation_tolerance": 0.01,
     "annual_report_forms": [

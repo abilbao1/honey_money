@@ -72,5 +72,8 @@ def screen_company(t: Dict[str, Any], facts) -> Dict[str, tuple]:
     out = {}
     for sym, market in extra["market"].items():
         c = Company(facts, dict(market, classes_included=t["classes_included"]), sym, extra["cutoff"])
-        out[sym] = (decide(c, extra["sic"].get(sym, ""), extra["strategy"], extra.get("name", {}).get(sym, "")), statuses(c.all_values()))
+        d = decide(c, extra["sic"].get(sym, ""), extra["strategy"], extra.get("name", {}).get(sym, ""))
+        values = c.all_values()
+        d["calculated"] = sorted(n for n, v in values.items() if v.ok and "calculated:" in v.note)   # estimated, not reported
+        out[sym] = (d, statuses(values))
     return out

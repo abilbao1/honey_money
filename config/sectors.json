@@ -1,7 +1,8 @@
 {
-  "version": "3.1.0",
-  "description": "Sector profiles of a company: the only definition, used by the filter and the score of every strategy. A company gets the first profile of `order` that matches; otherwise DEFAULT. A profile matches by SIC (prefix or code; BIOTECH only below max_revenue_ttm_usd of revenue, or when revenue is unknown) or by one of its `also` tests on the company's own data: `name_pattern` (a regular expression on the company name, only below max_revenue_ttm_usd of revenue or without revenue) or, for the SIC listed in the test, `when` (ratios of the latest fiscal year: {'ratio': [numerator, denominator], 'min': x}, combined with 'all' / 'any'; concepts of config/financial_data.json). Each strategy decides which profiles it excludes and which rules apply to each one. REIT also covers the real estate owners with another SIC whose Schedule III properties are most of their assets (INVH, TRNO). SPAC, the blank-check companies without SIC 6770 (name 'Acquisition Corp' and no revenue). FUND, the listed funds and trusts of commodities or crypto (SIC 6221), the closed-end funds and BDCs (SIC 6726, or no SIC: the SEC gives none to investment companies). INSURANCE is the SIC 63 underwriters plus the insurance brokers (6411) and the asset managers or brokers (62xx) that underwrite risk themselves (premiums >= 10% of revenue or policy liabilities >= 2% of assets: EQH, APO with Athene, KKR with Global Atlantic); the brokers that do not underwrite (AON, MRSH, AJG, BRO) are DEFAULT. BANK is SIC 60-61 and 6712 plus the broker-dealers with a bank balance sheet (SIC 6200/6211 with net interest income >= 10% of revenue and assets >= 7x equity: MS, GS, IBKR); exchanges with clearing balances (CME, ICE) do not qualify. COMMODITY includes the oil and mineral royalty traders (6792, 6795); CYCLICAL includes deep-sea freight shipping (4412).",
+  "version": "3.2.0",
+  "description": "Sector profiles of a company: the only definition, used by the filter and the score of every strategy. A company gets the first profile of `order` that matches; otherwise DEFAULT. A profile matches by SIC (prefix or code; BIOTECH only below max_revenue_ttm_usd of revenue, or when revenue is unknown) or by one of its `also` tests on the company's own data: `name_pattern` (a regular expression on the company name, only below max_revenue_ttm_usd of revenue or without revenue) or, for the SIC listed in the test, `when` (ratios of the latest fiscal year: {'ratio': [numerator, denominator], 'min': x}, combined with 'all' / 'any'; concepts of config/financial_data.json). Each strategy decides which profiles it excludes and which rules apply to each one. NO_COMMON is an issuer whose listed securities are not common stock: its latest cover declares 0 common shares and its latest fiscal year has no weighted average shares (CHS lists preferred stock; Qwest and Tennessee Valley Authority, notes). REIT also covers the real estate owners with another SIC whose Schedule III properties are most of their assets (INVH, TRNO). SPAC, the blank-check companies without SIC 6770 (name 'Acquisition Corp' and no revenue). FUND, the listed funds and trusts of commodities or crypto (SIC 6221), the closed-end funds and BDCs (SIC 6726, or no SIC: the SEC gives none to investment companies). INSURANCE is the SIC 63 underwriters plus the insurance brokers (6411) and the asset managers or brokers (62xx) that underwrite risk themselves (premiums >= 10% of revenue or policy liabilities >= 2% of assets: EQH, APO with Athene, KKR with Global Atlantic); the brokers that do not underwrite (AON, MRSH, AJG, BRO) are DEFAULT. BANK is SIC 60-61 and 6712 plus the broker-dealers with a bank balance sheet (SIC 6200/6211 with net interest income >= 10% of revenue and assets >= 7x equity: MS, GS, IBKR); exchanges with clearing balances (CME, ICE) do not qualify. COMMODITY includes the oil and mineral royalty traders (6792, 6795); CYCLICAL includes deep-sea freight shipping (4412).",
   "order": [
+    "NO_COMMON",
     "REIT",
     "SPAC",
     "FUND",
@@ -12,6 +13,13 @@
     "CYCLICAL"
   ],
   "profiles": {
+    "NO_COMMON": {
+      "also": [
+        {
+          "no_common_shares": true
+        }
+      ]
+    },
     "REIT": {
       "sic_codes": [
         "6798"

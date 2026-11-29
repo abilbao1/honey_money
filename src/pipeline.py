@@ -173,7 +173,7 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
 
     rows = [decisions[s] for s in sorted(decisions)]
     counts = Counter("PASS" if d["passed"] else d["failure_type"] for d in rows)
-    keep = ("ticker", "cik", "name", "sic", "profile", "passed", "failure_type", "reasons", "branches", "missing")
+    keep = ("ticker", "cik", "name", "sic", "profile", "passed", "failure_type", "reasons", "branches", "missing", "calculated")
     Path(output_dir, "filter.json").write_text(json.dumps(
         {"data_cutoff": data_cutoff, "counts": dict(counts), "companies": [{k: d[k] for k in keep} for d in rows]},
         indent=1), encoding="utf-8")

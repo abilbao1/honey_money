@@ -162,3 +162,16 @@ def test_transition_zone_passes_with_a_penalty():
     assert rules.evaluate(tree, Stub(dilution=0.03, fcf=0.2), "DEFAULT").soft == []
     with pytest.raises(rules.RuleError, match="transition"):
         rules.validate(r("a", "EQ", 1, transition={"band": 1, "factor_at_band": 0.5}), profile_names())
+
+
+def test_issuers_without_listed_common_stock():
+    from tests.financials.test_extraction_and_catalog import Facts
+    # CHS: cover with 0 common shares and no weighted average shares (it lists preferred stock)
+    f = Facts()
+    f.add("EntityCommonStockSharesOutstanding", 0.0, "2026-11-04", form="10-K", unit="shares", tax="dei", filed="2026-11-05")
+    f.add("Revenues", 39e9, "2026-08-31", "2025-09-01", form="10-K")
+    chs = f.company()
+    assert profile_of("5150", 39e9, "CHS INC", chs) == "NO_COMMON"
+    # Rockwell Medical also shows 0 on a cover, but reports weighted average shares: it lists common stock
+    f.add("WeightedAverageNumberOfDilutedSharesOutstanding", 34e6, "2026-08-31", "2025-09-01", form="10-K", unit="shares")
+    assert profile_of("2834", 1e8, "ROCKWELL MEDICAL", f.company()) == "DEFAULT"

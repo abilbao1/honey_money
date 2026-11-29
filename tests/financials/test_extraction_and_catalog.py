@@ -327,7 +327,7 @@ def test_maintenance_cash_uses_depreciation_when_capex_is_not_reported():
     v = c.get("maintenance_fcf_ttm")
     assert v.value == pytest.approx(800.0) and "D&A used" in v.note
     share = c.get("maintenance_fcf_positive_years_share")
-    assert share.value == pytest.approx(2 / 3) and "3 FYs: capex not available" in share.note
+    assert share.value == pytest.approx(2 / 3) and "3 FYs: calculated: D&A used" in share.note
     assert not c.get("capex_ttm").ok and not c.get("fcf_ttm").ok
 
 
@@ -420,3 +420,23 @@ def test_value_v2_rnd_valuation_and_capital_discipline_metrics():
     # fcf_per_share_annual: (900 - 100) / 100 = 8.0 per FY
     fps = c.get("fcf_per_share_annual")
     assert fps.ok and fps.value[0][2] == pytest.approx(8.0)
+
+
+def test_a_calculated_value_that_is_impossible_is_left_out():
+    # backwards from pretax: 300 - (-500) + 0 = 800, above gross profit (1,000 - 400): incoherent
+    f = Facts()
+    for tag, v in (("Revenues", 1000.0), ("CostOfRevenue", 400.0), ("OtherNonoperatingIncomeExpense", -500.0),
+                   ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", 300.0)):
+        _quarterly(f, tag, v)
+    v = f.company().get("operating_income_ttm")
+    assert v.status == "IMPLAUSIBLE" and "gross profit" in v.note
+
+
+def test_calculated_shares_must_match_the_cover():
+    from src.financials.metrics import _shares_ttm
+    f = Facts()
+    f.add("NetIncomeLoss", 1800.0, "2026-02-28", "2025-03-01", form="10-K")
+    f.add("EarningsPerShareDiluted", 10.0, "2026-02-28", "2025-03-01", form="10-K", unit="USD/shares")
+    f.add("EntityCommonStockSharesOutstanding", 400.0, "2026-04-15", form="10-K", unit="shares", tax="dei", filed="2026-04-20")
+    v = _shares_ttm(f.company(cutoff="2026-05-01"))      # 180 calculated against 400 on the cover
+    assert v.status == "IMPLAUSIBLE" and "cover shares" in v.note
