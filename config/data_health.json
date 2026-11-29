@@ -1,18 +1,63 @@
 {
-  "version": "1.0.0",
-  "description": "Maintenance of the data extraction (src/financials/health.py, `federales health`). Every full screened run records the companies it leaves out for missing data (DATA_QUALITY) in data/federales.db, each missing metric with a category given by the first rule of `categories` whose status and note match. Against the previous run of the same strategy it finds the new cases and the regressions (a company that was measured and now is not: usually an XBRL tag the company changed). When one of the `review_when` thresholds is reached, an LLM review of the new cases and regressions is prepared: for each case the metric, its catalog note and the company's own tags of the latest reports whose names contain one of the `evidence_keywords` of the concept; the LLM categorises the cause and proposes a fix citing only those tags. Nothing is changed: a fix is a change of config/financial_data.json that the user approves.",
+  "version": "1.1.0",
+  "description": "Maintenance of the data extraction (src/financials/health.py, `federales health`). Every full screened run records the companies it leaves out for missing data (DATA_QUALITY) in data/federales.db, each missing metric with a category given by the first rule of `categories` whose status and note match. Against the previous run of the same strategy it finds the new cases and the regressions (a company that was measured and now is not: usually an XBRL tag the company changed). When one of the `review_when` thresholds is reached, an LLM review of the new cases and regressions is prepared: for each case the metric, its catalog note and the company's own tags of the latest reports whose names contain one of the `evidence_keywords` of the concept; the LLM categorises the cause and proposes a fix citing only those tags. The proposals are stored as pending; the user accepts or rejects each one (application settings, or `federales health --accept/--reject ID`): accepting an extra tag or an own tag pattern writes it into config/financial_data.json and raises its version. Without a model (review.enabled false, or the API backend with no key) the review is skipped. Once a review is done, the case rows of the earlier runs are deleted; the summary of each run stays.",
   "categories": [
-    {"id": "price", "label": "precio no descargado", "metric": "market_cap", "note": "no price|NOT_POINT_IN_TIME_VERIFIED$"},
-    {"id": "share_classes", "label": "capitalización: acciones por clase", "metric": "market_cap", "note": "MULTI_CLASS|cover"},
-    {"id": "shares", "label": "acciones en circulación", "metric": "market_cap"},
-    {"id": "short_history", "label": "historia corta (salida a bolsa, escisión)", "note": "insufficient quarterly history|only \\d+ fiscal years|fewer than"},
-    {"id": "missing_report", "label": "falta un trimestre (informe ausente o cambio de ejercicio)", "note": "missing quarter"},
-    {"id": "stale_tag", "label": "dato antiguo: la empresa cambió de etiqueta", "status": "STALE"},
-    {"id": "operating_income", "label": "beneficio operativo sin línea ni cálculo", "metric": "operating_income"},
-    {"id": "capex", "label": "capex sin etiqueta", "note": "capex"},
-    {"id": "per_share", "label": "acciones diluidas que faltan", "note": "shares_diluted|shares_basic"},
-    {"id": "implausible", "label": "dato inverosímil descartado", "status": "IMPLAUSIBLE"},
-    {"id": "other", "label": "otros"}
+    {
+      "id": "price",
+      "label": "precio no descargado",
+      "metric": "market_cap",
+      "note": "no price|NOT_POINT_IN_TIME_VERIFIED$"
+    },
+    {
+      "id": "share_classes",
+      "label": "capitalización: acciones por clase",
+      "metric": "market_cap",
+      "note": "MULTI_CLASS|cover"
+    },
+    {
+      "id": "shares",
+      "label": "acciones en circulación",
+      "metric": "market_cap"
+    },
+    {
+      "id": "short_history",
+      "label": "historia corta (salida a bolsa, escisión)",
+      "note": "insufficient quarterly history|only \\d+ fiscal years|fewer than"
+    },
+    {
+      "id": "missing_report",
+      "label": "falta un trimestre (informe ausente o cambio de ejercicio)",
+      "note": "missing quarter"
+    },
+    {
+      "id": "stale_tag",
+      "label": "dato antiguo: la empresa cambió de etiqueta",
+      "status": "STALE"
+    },
+    {
+      "id": "operating_income",
+      "label": "beneficio operativo sin línea ni cálculo",
+      "metric": "operating_income"
+    },
+    {
+      "id": "capex",
+      "label": "capex sin etiqueta",
+      "note": "capex"
+    },
+    {
+      "id": "per_share",
+      "label": "acciones diluidas que faltan",
+      "note": "shares_diluted|shares_basic"
+    },
+    {
+      "id": "implausible",
+      "label": "dato inverosímil descartado",
+      "status": "IMPLAUSIBLE"
+    },
+    {
+      "id": "other",
+      "label": "otros"
+    }
   ],
   "review_when": {
     "regressions": 5,
@@ -21,16 +66,43 @@
     "category_growth_min_cases": 8
   },
   "review": {
+    "enabled": true,
     "max_cases": 40,
     "evidence_tags_per_case": 12,
     "evidence_keywords": {
-      "capex": ["PropertyPlant", "PropertyAndEquipment", "Capital", "Expenditure", "ProductiveAssets"],
-      "operating_income": ["OperatingIncome", "Operating", "BeforeIncomeTaxes", "Restructuring", "SpecialCharges"],
-      "revenue": ["Revenue", "Sales"],
-      "operating_cash_flow": ["OperatingActivities"],
-      "depreciation_and_amortization": ["Depreciation", "Amortization"],
-      "shares_diluted_weighted_avg": ["WeightedAverage", "Diluted"],
-      "market_cap": ["SharesOutstanding", "CommonStock"]
+      "capex": [
+        "PropertyPlant",
+        "PropertyAndEquipment",
+        "Capital",
+        "Expenditure",
+        "ProductiveAssets"
+      ],
+      "operating_income": [
+        "OperatingIncome",
+        "Operating",
+        "BeforeIncomeTaxes",
+        "Restructuring",
+        "SpecialCharges"
+      ],
+      "revenue": [
+        "Revenue",
+        "Sales"
+      ],
+      "operating_cash_flow": [
+        "OperatingActivities"
+      ],
+      "depreciation_and_amortization": [
+        "Depreciation",
+        "Amortization"
+      ],
+      "shares_diluted_weighted_avg": [
+        "WeightedAverage",
+        "Diluted"
+      ],
+      "market_cap": [
+        "SharesOutstanding",
+        "CommonStock"
+      ]
     }
   }
 }

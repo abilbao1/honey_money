@@ -57,3 +57,13 @@ def test_no_false_positives_of_the_old_gate(entities, cik):
 def test_liquidating_entity_name_and_no_evidence():
     assert evaluate(None, "2026-11-21", "XYZ LIQUIDATING TRUST").reason == "LIQUIDATION"
     assert evaluate(None, "2026-11-21", "Normal Corp").status == NO_EVIDENCE
+
+
+def test_an_8k_indexed_as_bankruptcy_whose_text_does_not_say_so_does_not_block():
+    # Granite Construction, 2026-02-18: indexed with Item 1.03, the text has Items 1.01, 1.02, 3.02 (a note exchange)
+    from src.screening import distress
+    r = {"filed_at": "2026-02-18", "items": ["1.01", "1.03", "3.02", "9.01"], "accession": "0000861459-26-000006"}
+    gva = {"current_reports_8k": [dict(r, bankruptcy_item_in_text=False)], "periodic_filings_inspected": []}
+    real = {"current_reports_8k": [dict(r, bankruptcy_item_in_text=True)], "periodic_filings_inspected": []}
+    assert distress.evaluate(gva, "2026-11-22").status == distress.CLEAR
+    assert distress.evaluate(real, "2026-11-22").status == distress.BLOCKED

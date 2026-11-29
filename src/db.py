@@ -208,7 +208,54 @@ CREATE TABLE IF NOT EXISTS technical_plan (
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6]     # applied in order; an applied migration is never edited
+SCHEMA_7 = """
+-- 7: Phase 1.5 — maintenance of the data extraction (`federales health`, src/financials/health.py).
+DROP TABLE IF EXISTS data_quality_case;          -- ad-hoc versions of the same tables during the phase
+DROP TABLE IF EXISTS data_quality_run;
+CREATE TABLE data_quality_run (                  -- one row per screened run: kept, it is small
+    run_dir TEXT PRIMARY KEY,
+    strategy_id TEXT,
+    cutoff TEXT,
+    measured TEXT,          -- JSON list of the CIKs measured (passed or failed the mandate)
+    missing TEXT,           -- JSON list of the CIKs left out for missing data
+    categories TEXT,        -- JSON {category: companies}
+    review TEXT,            -- '' | skipped: <why> | waiting | done
+    recorded_at TEXT
+);
+CREATE TABLE data_quality_case (                 -- the missing data of each company: deleted once reviewed
+    id INTEGER PRIMARY KEY,
+    run_dir TEXT,
+    strategy_id TEXT,
+    cutoff TEXT,
+    cik TEXT,
+    ticker TEXT,
+    metric TEXT,
+    status TEXT,
+    category TEXT,
+    note TEXT,
+    UNIQUE (run_dir, cik, metric)
+);
+CREATE TABLE data_quality_proposal (             -- what the LLM review proposes; the user accepts or rejects it
+    id INTEGER PRIMARY KEY,
+    run_dir TEXT,
+    strategy_id TEXT,
+    cutoff TEXT,
+    ticker TEXT,
+    cik TEXT,
+    category TEXT,
+    cause TEXT,
+    type TEXT,              -- add_tag | custom_pattern | imputation | leave_out
+    concept TEXT,
+    tag TEXT,
+    how TEXT,
+    status TEXT,            -- pending | accepted | rejected
+    created_at TEXT,
+    decided_at TEXT,
+    UNIQUE (cik, type, concept, tag)
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

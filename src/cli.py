@@ -111,8 +111,11 @@ def main(argv=None) -> int:
 
     p_health = sub.add_parser("health", help="Companies left out for missing data: categories, new cases, regressions "
                                              "against the previous run and, past a threshold, an LLM review.")
-    p_health.add_argument("--run-dir", required=True)
+    p_health.add_argument("--run-dir", help="Screened run to record and compare (without it: the pending proposals).")
     p_health.add_argument("--review", action="store_true", help="Ask for the LLM review even below the thresholds.")
+    p_health.add_argument("--proposals", action="store_true", help="List the pending proposals of the LLM reviews.")
+    p_health.add_argument("--accept", type=int, metavar="ID", help="Accept a proposal (a tag is written into financial_data.json).")
+    p_health.add_argument("--reject", type=int, metavar="ID", help="Reject a proposal.")
 
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
@@ -306,26 +309,27 @@ def _ui(args, parser) -> None:
 
 def _health(args) -> None:
     from src.db import connect
-    from src.deep import llm
     from src.financials import health
 
     conn = connect()
+    if args.accept or args.reject:
+        print(health.decide(conn, args.accept or args.reject, accept=bool(args.accept)))
+        return
+    if args.proposals or not args.run_dir:
+        rows = health.proposals(conn)
+        print(f"{len(rows)} pending proposals" + ("" if rows else " (none)"))
+        for r in rows:
+            print(f"  [{r['id']}] {r['ticker']} {r['category']}: {r['cause']} -> {r['type']} {r['concept']} {r['tag']}".rstrip())
+        return
     meta = json.loads((Path(args.run_dir) / "run.json").read_text(encoding="utf-8"))
     health.record(conn, args.run_dir, meta["strategy_id"])
     rep = health.report(conn, args.run_dir)
-    review = None
-    if rep["review_due"] or args.review:
-        system, user, allowed = health.review_request(rep)
-        key, answer = llm.ask(conn, f"health:{rep['strategy_id']}:{rep['cutoff']}", system, user)
-        if answer is None:
-            print(f"LLM review waiting for the skill deep-llm: data/deep/queue/{key}.request.json; run again afterwards.")
-        else:
-            errors = health.validate_review(answer, allowed)
-            if errors:
-                print("LLM review rejected (it cites what is not in the evidence):\n- " + "\n- ".join(errors))
-            else:
-                review = answer
-    text = health.render(rep, review)
+    result = health.review(conn, rep, force=args.review)
+    if result["status"] == "waiting":
+        print(f"LLM review waiting for the skill deep-llm: {result['detail']}; run again afterwards.")
+    elif result["status"] in ("skipped", "rejected"):
+        print(f"LLM review {result['status']}: {result['detail']}")
+    text = health.render(rep, result if result["status"] == "done" else None)
     (Path(args.run_dir) / "data_quality.md").write_text(text, encoding="utf-8")
     print(text)
 

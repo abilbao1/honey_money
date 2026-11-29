@@ -384,6 +384,18 @@ def analyze_periodic_filing_html(
     }
 
 
+def _bankruptcy_in_text(cik_int: int, accn: str, doc: str) -> Optional[bool]:
+    """Whether the text of an 8-K indexed with Item 1.03 really has that item (None if it cannot be read): the index
+    is written by the filer and is sometimes wrong (config/distress.json: bankruptcy_text_pattern)."""
+    from src.screening.distress import config as distress_config
+
+    raw = fetch_sec_bytes(f"https://www.sec.gov/Archives/edgar/data/{cik_int}/{accn.replace('-', '')}/{doc}")
+    if raw is None:
+        return None
+    text = html.unescape(re.sub(r"<[^>]+>", " ", raw.decode("utf-8", errors="replace")))
+    return bool(re.search(distress_config()["bankruptcy_text_pattern"], re.sub(r"\s+", " ", text), re.I))
+
+
 def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict[str, Any]]:
     norm_cik = str(cik).strip().zfill(10)
     cik_int = int(norm_cik)
@@ -454,7 +466,11 @@ def acquire_for_cik(cik: str, fallback_meta: Tuple[str, str]) -> Tuple[str, Dict
             # Retain all 8-Ks from 2019-01-01 onward plus any historical distress/restatement item
             has_key_item = any(it in ("1.03", "2.04", "4.02", "1.02", "2.06", "4.01") for it in parsed_items)
             if f_dt >= "2019-01-01" or has_key_item:
-                current_reports_8k.append({
+                if "1.03" in parsed_items and p_doc:
+                    extra = {"bankruptcy_item_in_text": _bankruptcy_in_text(cik_int, accn, p_doc)}
+                else:
+                    extra = {}
+                current_reports_8k.append({**extra,
                     "accession": accn,
                     "form": form,
                     "filed_at": f_dt,

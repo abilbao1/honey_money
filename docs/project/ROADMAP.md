@@ -45,16 +45,14 @@ Detalle: `docs/audits/value_investing.md` (auditoría de cierre) y `docs/strateg
 
 ---
 
-## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ← PRIORIDAD EN CURSO (con Claude)
+## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ✔ CERRADA (2026-11-29)
 
-Prompt: `docs/project/prompts/fase1_5_higiene.md` (diagnóstico del 2026-11-28: 194 empresas operativas recuperables en siete causas, más 77 vehículos que deben caer en la higiene; decisiones del usuario y propuestas). Incluye las small (no las micro) para la futura estrategia small.
+Detalle: `docs/audits/higiene_datos.md`. Resultado (corte 2026-11-22): sin dato (`DATA_QUALITY`) de `337 → 31` en `value_investing`, `297 → 49` en `small` y `388 → 158` en `mid_large`; supervivientes de `value_investing` de `546 → 636`. Selecciones aprobadas por el usuario (`value_investing`: sale `V`, entra `EXEL`; `small`: entran `TWFG`, `GEL`).
 
-Objetivo: auditar por qué el universo pasa de `5.467` emisores con datos SEC a `937` tras la higiene (`4.313` higiene + `337` `DATA_QUALITY`) y recuperar las empresas estadounidenses válidas que hoy se pierden por etiquetas XBRL faltantes, capitalización multiclase o falta de respaldo anual.
-
-- [~] 1.5.1 Revisión de etiquetas XBRL en `config/financial_data.json` y respaldo anual de `capex_ttm` en `src/financials/metrics.py` (casos detectados: `WTRG`, `ABNB`, `NEE`/eléctricas, `AA`).
-- [~] 1.5.2 Revisión de rechazos `DATA_QUALITY` por `market_cap` (clases múltiples y `NOT_POINT_IN_TIME_VERIFIED`) y verificación de filtros de higiene (`4.313` exclusiones).
-- [~] 1.5.3 Completar descargas documentales de integridad (`391/546` supervivientes sin evidencia en el snapshot offline) y contraste 10-K pendiente (`META`, `UTHR`, `V`, avisos en `INCY`/`SFM`).
-- [ ] 1.5.4 Verificar impacto en la selección de `value_investing` y **auditoría de cierre** (`docs/audits/higiene_datos.md`).
+- [x] 1.5.1 **Etiquetas XBRL y capex:** etiqueta por periodo, etiquetas propias por patrón (`custom_patterns`, sumadas si la empresa parte el concepto en líneas), doce meses con el acumulado del año si falta un 10-Q, amortización como respaldo prudente del capex (marcada), ingresos de eléctricas y de brokers; `federales fetch xbrl` lee el XBRL de los propios informes (etiquetas propias, portada por clases, 10-Q que no llegan a companyfacts) y la ejecución en línea lo hace sola.
+- [x] 1.5.2 **Capitalización multiclase e higiene:** suma de las clases de la portada (las que no cotizan, al precio de la cotizada, 1:1), perfiles nuevos `FUND` (fondos, trusts, BDC), `NO_COMMON` (sin acción ordinaria cotizada) y REIT/SPAC detectados por sus datos, brokers con balance bancario como banco y corredores de seguros que no suscriben dentro (`config/sectors.json 3.2.0`); beneficio operativo calculado (líneas con reestructuración o hacia atrás desde el beneficio antes de impuestos) y crecimiento con 2–3 ejercicios si la historia es corta (`value_investing 2.1.0`).
+- [x] 1.5.3 **Documentación de integridad completa** (498 supervivientes que no la tenían; 100 % con evidencia) y contraste 10-K de los seleccionados (`META`, `UTHR`, `V` coinciden). Regla de quiebra corregida: un 8-K indexado con el apartado 1.03 solo bloquea si su texto lo contiene (falso positivo de `GVA`).
+- [x] 1.5.4 **Impacto en la selección y auditoría de cierre** (`docs/audits/higiene_datos.md`, `291` tests): datos calculados solo tras buscarlos en los informes, controles de coherencia de cada valor calculado (`calculated_checks`) y tests de precisión de cada método con empresas reales; mantenimiento de la extracción (`federales health`): registro de empresas sin dato por ejecución, regresiones frente a la anterior y revisión con LLM al pasar un umbral, con propuestas pendientes de aceptar o rechazar (sin modelo, la revisión se omite).
 
 ---
 
@@ -81,7 +79,8 @@ Objetivo: construir el núcleo de seguimiento en la app web HTML (`src/ui/` + `d
 - [ ] 3.3 **Motor de actualización rápida (`federales update --fast`, sin LLM):** descarga de precios y EUR/USD, recálculo determinista de rentabilidad histórica (EUR/USD, TWR frente a S&P 500, MWR/TIR) y **rentabilidad anual esperada ajustada al precio de hoy** (desde los flujos DCF vigentes), alertas de precio en Watchlist y estado Técnico.
 - [ ] 3.4 **Pantallas Portfolio y Watchlist + Riesgos de cartera:** reparto por estrategia (frente a bandas Macro), sector y concentración; **beta ponderada de la cartera y alertas de alta correlación** entre posiciones; **gráfico de Coste de Oportunidad** (Portfolio vs Watchlist).
 - [ ] 3.5 **Rediseño de la Portada (`/`):** vista minimalista con botón principal «Actualizar», franja fina de Macro, bandeja «Requiere tu atención», pulso compacto del Portfolio y hueco para próximos 15 días.
-- [ ] 3.6 **Auditoría de cierre** (`docs/audits/fase3_cartera_watchlist.md`).
+- [ ] 3.6 **Ajustes · Calidad de datos (pendiente de la Fase 1.5):** apartado en los ajustes de la app que muestre el informe de `federales health` (categorías, regresiones, estado de la revisión: `no hace falta`, `omitida sin modelo`, `esperando a la skill`, `hecha`) y las propuestas del LLM pendientes con su causa y la etiqueta citada, con botones «Aceptar» / «Rechazar» que llamen a `src/financials/health.py` (`proposals()`, `decide()`); al aceptar una etiqueta se avisa de que sube la versión de `config/financial_data.json` y la próxima ejecución vuelve a extraer.
+- [ ] 3.7 **Auditoría de cierre** (`docs/audits/fase3_cartera_watchlist.md`).
 
 ---
 

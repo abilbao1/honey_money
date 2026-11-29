@@ -1,8 +1,23 @@
 {
-  "version": "1",
-  "description": "Distress (D5): what blocks a company after the filter, in both strategies. A signal blocks if it was filed in the last max_age_days before the cutoff. Nothing else is a distress signal (negative equity, 8-K Item 2.04 and XBRL compromise tags are not).",
+  "version": "2",
+  "description": "Distress (D5): what blocks a company after the filter, in both strategies. A signal blocks if it was filed in the last max_age_days before the cutoff. Nothing else is a distress signal (negative equity, 8-K Item 2.04 and XBRL compromise tags are not). An 8-K that the SEC index lists with Item 1.03 only blocks if its text has that item (bankruptcy_text_pattern): companies mislabel the index (Granite Construction, 2026-02-18: an exchange of convertible notes indexed as 1.03 whose text has Item 1.02).",
   "max_age_days": 548,
-  "bankruptcy_8k_items": ["1.03"],
-  "annual_report_forms": ["10-K", "10-K/A", "10-KT", "20-F", "20-F/A", "40-F", "40-F/A"],
-  "liquidation_name_keywords": ["LIQUIDATING TRUST", "LIQUIDATION CO", "LIQUIDATING"]
+  "bankruptcy_8k_items": [
+    "1.03"
+  ],
+  "annual_report_forms": [
+    "10-K",
+    "10-K/A",
+    "10-KT",
+    "20-F",
+    "20-F/A",
+    "40-F",
+    "40-F/A"
+  ],
+  "liquidation_name_keywords": [
+    "LIQUIDATING TRUST",
+    "LIQUIDATION CO",
+    "LIQUIDATING"
+  ],
+  "bankruptcy_text_pattern": "Item\\s*1\\.03|Bankruptcy\\s+or\\s+Receivership"
 }

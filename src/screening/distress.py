@@ -1,7 +1,7 @@
 """Distress (D5): bankruptcy, going concern and liquidation block a company after the filter.
 
 Evidence comes from the SEC documentary snapshot of the cutoff (`federales fetch documents`):
-- bankruptcy: an 8-K with Item 1.03 (bankruptcy or receivership);
+- bankruptcy: an 8-K with Item 1.03 (bankruptcy or receivership), confirmed in its text when the snapshot read it;
 - going concern: the auditor's substantial doubt in the latest annual report (PCAOB AS 2415);
 - liquidation: a periodic report that discloses liquidation or cessation of operations, or a
   legal name of a liquidating entity.
@@ -53,7 +53,8 @@ def evaluate(entity: Optional[Dict[str, Any]], cutoff: str, legal_name: str = ""
     evidence: List[str] = []
     for r in entity.get("current_reports_8k", []):
         items = {_item(i) for i in r.get("items", [])}
-        if items & set(cfg["bankruptcy_8k_items"]) and _recent(r.get("filed_at", ""), cutoff):
+        if (items & set(cfg["bankruptcy_8k_items"]) and _recent(r.get("filed_at", ""), cutoff)
+                and r.get("bankruptcy_item_in_text") is not False):   # the index lists 1.03 but the text does not
             evidence.append(f"8-K Item 1.03 filed {r['filed_at']} ({r.get('accession')})")
     if evidence:
         return Distress(BLOCKED, "BANKRUPTCY", evidence)

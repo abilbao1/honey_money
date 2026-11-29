@@ -10,10 +10,15 @@ run with the previous one of the same strategy:
                   the usual sign of a changed tag
     categories    how many cases each category has, and how it moved
 
-When a threshold of `review_when` is reached, `review_request()` prepares the LLM review: for each new case or
-regression, the metric, its note and the company's own tags of its latest reports that may hold the missing
-concept (the evidence). The LLM categorises the cause and proposes a fix citing only those tags; the proposal is
-checked against the evidence and written next to the run. Nothing is changed automatically.
+When a threshold of `review_when` is reached, `review()` asks the LLM (API or skill `deep-llm`): for each new case
+or regression, the metric, its note and the company's own tags of its latest reports that may hold the missing
+concept (the evidence). The LLM categorises the cause and proposes a fix citing only those tags. The proposals are
+checked against the evidence and stored as pending (`data_quality_proposal`); the user accepts or rejects each one
+(`decide()`: the application's settings or `federales health --accept/--reject`). Accepting an extra tag or an own
+tag pattern adds it to config/financial_data.json and raises its version; an imputation or leaving the company out
+is only recorded (it needs code or nothing). Without a model (review disabled, no API provider) the review is
+skipped and only the deterministic report is kept. Once a review is done, the case rows of the earlier runs of the
+strategy are deleted: their summary per run is enough to compare.
 """
 import json
 import re
@@ -24,28 +29,17 @@ from typing import Any, Dict, List, Optional, Tuple
 
 CONFIG_FILE = Path(__file__).resolve().parents[2] / "config" / "data_health.json"
 REASON = re.compile(r"^(?P<metric>[a-z0-9_]+) missing \((?P<status>[A-Z_]+)(?::\s*(?P<note>.*))?\)?$")
-TABLE = """
-CREATE TABLE IF NOT EXISTS data_quality_case (
-    id INTEGER PRIMARY KEY,
-    run_dir TEXT,
-    strategy_id TEXT,
-    cutoff TEXT,
-    cik TEXT,
-    ticker TEXT,
-    metric TEXT,
-    status TEXT,
-    category TEXT,
-    note TEXT,
-    UNIQUE (run_dir, cik, metric)
-);
-CREATE TABLE IF NOT EXISTS data_quality_run (
-    run_dir TEXT PRIMARY KEY,
-    strategy_id TEXT,
-    cutoff TEXT,
-    measured TEXT,          -- JSON list of the CIKs measured (passed or failed the mandate)
-    recorded_at TEXT
-);
-"""
+FINANCIAL_DATA = CONFIG_FILE.parent / "financial_data.json"
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _ready(conn: sqlite3.Connection) -> None:
+    from src.db import migrate
+    migrate(conn)
 
 
 @lru_cache(maxsize=1)
@@ -92,21 +86,22 @@ def cases(filter_json: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def record(conn: sqlite3.Connection, run_dir: str, strategy_id: str) -> int:
     """Stores the DATA_QUALITY cases of a screened run (replacing those of the same run directory)."""
-    from datetime import datetime, timezone
-
-    conn.executescript(TABLE)
+    _ready(conn)
     f = json.loads((Path(run_dir) / "filter.json").read_text(encoding="utf-8"))
     run_dir = str(Path(run_dir).resolve())
     rows = cases(f)
     measured = sorted(c["cik"] for c in f["companies"] if c["failure_type"] in ("", "ECONOMIC"))
+    missing = sorted({r["cik"] for r in rows})
+    cats = {k: len({r["cik"] for r in rows if r["category"] == k}) for k in {r["category"] for r in rows}}
     with conn:
         conn.execute("DELETE FROM data_quality_case WHERE run_dir = ?", (run_dir,))
         conn.executemany("INSERT OR REPLACE INTO data_quality_case (run_dir, strategy_id, cutoff, cik, ticker, metric, status, "
                          "category, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          [(run_dir, strategy_id, f["data_cutoff"], r["cik"], r["ticker"], r["metric"], r["status"],
                            r["category"], r["note"][:300]) for r in rows])
-        conn.execute("INSERT OR REPLACE INTO data_quality_run VALUES (?, ?, ?, ?, ?)",
-                     (run_dir, strategy_id, f["data_cutoff"], json.dumps(measured), datetime.now(timezone.utc).isoformat()))
+        conn.execute("INSERT OR REPLACE INTO data_quality_run (run_dir, strategy_id, cutoff, measured, missing, categories, "
+                     "review, recorded_at) VALUES (?, ?, ?, ?, ?, ?, '', ?)",
+                     (run_dir, strategy_id, f["data_cutoff"], json.dumps(measured), json.dumps(missing), json.dumps(cats), _now()))
     return len(rows)
 
 
@@ -117,20 +112,20 @@ def _run_cases(conn, run_dir: str) -> List[Dict[str, Any]]:
 
 def report(conn: sqlite3.Connection, run_dir: str) -> Dict[str, Any]:
     """New cases, regressions and categories of a recorded run against the previous recorded run of its strategy."""
-    conn.executescript(TABLE)
+    _ready(conn)
     run_dir = str(Path(run_dir).resolve())
     row = conn.execute("SELECT strategy_id, cutoff FROM data_quality_run WHERE run_dir = ?", (run_dir,)).fetchone()
     if row is None:
         raise ValueError(f"{run_dir}: not recorded (run `federales health --run-dir {run_dir}` after a full screen)")
     strategy_id, cutoff = row
-    prev = conn.execute("SELECT run_dir, cutoff, measured FROM data_quality_run WHERE strategy_id = ? AND run_dir != ? "
-                        "AND cutoff <= ? ORDER BY cutoff DESC, recorded_at DESC LIMIT 1", (strategy_id, run_dir, cutoff)).fetchone()
+    prev = conn.execute("SELECT run_dir, cutoff, measured, missing, categories FROM data_quality_run WHERE strategy_id = ? "
+                        "AND run_dir != ? AND cutoff <= ? ORDER BY cutoff DESC, recorded_at DESC LIMIT 1",
+                        (strategy_id, run_dir, cutoff)).fetchone()
     now = _run_cases(conn, run_dir)
-    before = _run_cases(conn, prev[0]) if prev else []
-    before_ciks = {c["cik"] for c in before}
+    before_ciks = set(json.loads(prev[3])) if prev else set()
     measured_before = set(json.loads(prev[2])) if prev else set()
-    count = lambda rows: {k: len({r["cik"] for r in rows if r["category"] == k}) for k in {r["category"] for r in rows}}
-    cats_now, cats_before = count(now), count(before)
+    cats_now = {k: len({r["cik"] for r in now if r["category"] == k}) for k in {r["category"] for r in now}}
+    cats_before = json.loads(prev[4]) if prev else {}
     new = [c for c in now if c["cik"] not in before_ciks]
     regressions = [c for c in now if c["cik"] in measured_before]
     rw = config()["review_when"]
@@ -253,11 +248,150 @@ def render(rep: Dict[str, Any], review: Optional[Dict[str, Any]] = None) -> str:
     lines += [f"- {c['ticker']}: {c['metric']} ({c['status']}: {c['note'][:120]})" for c in rep["regressions"]]
     lines += ["", f"Revisión con LLM: {'sí — ' + '; '.join(rep['review_reasons']) if rep['review_due'] else 'no hace falta'}"]
     if review:
-        lines += ["", "## Propuestas del LLM (no aplicadas: cada cambio de config/financial_data.json lo aprueba el usuario)", ""]
-        for x in review.get("cases", []):
+        lines += ["", "## Propuestas del LLM (pendientes: se aceptan o rechazan en los ajustes de la aplicación o con "
+                  "`federales health --accept/--reject ID`)", ""]
+        for x in review.get("proposals", []):
             p = x.get("proposal") or {}
             lines.append(f"- **{x['ticker']}** [{labels.get(x.get('category'), x.get('category'))}] {x.get('cause', '')} "
                          f"→ {p.get('type', '')} {p.get('concept', '')} {p.get('tag', '')}".rstrip())
         for g in review.get("patterns", []):
             lines.append(f"- Patrón común: {g}")
     return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# Review, proposals and their decision
+# ---------------------------------------------------------------------------
+
+def review(conn: sqlite3.Connection, rep: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
+    """Runs the LLM review of a report when it is due (or forced): {"status", "detail", "proposals"}.
+    status: not_due | skipped (no model, or disabled) | waiting (skill queue) | rejected (cites what is not in the
+    evidence) | done (proposals stored as pending, case rows of earlier runs deleted)."""
+    from src.deep import llm
+
+    if not (rep["review_due"] or force):
+        return {"status": "not_due", "detail": "", "proposals": []}
+    why = no_model()
+    if why:
+        _set_review(conn, rep, f"skipped: {why}")
+        return {"status": "skipped", "detail": why, "proposals": []}
+    system, user, allowed = review_request(rep)
+    try:
+        key, answer = llm.ask(conn, f"health:{rep['strategy_id']}:{rep['cutoff']}", system, user)
+    except (llm.QuotaExhausted, llm.Unavailable) as e:
+        _set_review(conn, rep, f"skipped: {e}")
+        return {"status": "skipped", "detail": str(e), "proposals": []}
+    if answer is None:
+        _set_review(conn, rep, "waiting")
+        return {"status": "waiting", "detail": f"data/deep/queue/{key}.request.json", "proposals": []}
+    errors = validate_review(answer, allowed)
+    if errors:
+        return {"status": "rejected", "detail": "; ".join(errors), "proposals": []}
+    stored = _store_proposals(conn, rep, answer)
+    _set_review(conn, rep, "done")
+    purge(conn, rep)
+    return {"status": "done", "detail": f"{stored} new proposals pending", "proposals": answer.get("cases", []),
+            "patterns": answer.get("patterns", [])}
+
+
+def no_model() -> str:
+    """Why there is no model to review with ("" if there is one): the review disabled in config/data_health.json,
+    or the API backend without a key for any configured provider. The skill backend always has one (the queue)."""
+    import os
+
+    from src.deep import llm
+
+    if not config()["review"].get("enabled", True):
+        return "the review is disabled (config/data_health.json: review.enabled)"
+    if llm.backend() == "skill":
+        return ""
+    from src.llm.config import LLMConfigManager
+
+    cfg = LLMConfigManager.get_instance()
+    providers = [cfg.primary_provider] + list(cfg.fallback_providers)
+    if any(os.getenv(f"{p.upper()}_API_KEY") for p in providers):
+        return ""
+    return f"no API key for the LLM providers ({', '.join(providers)})"
+
+
+def _set_review(conn, rep, status: str) -> None:
+    with conn:
+        conn.execute("UPDATE data_quality_run SET review = ? WHERE run_dir = ?", (status, rep["run_dir"]))
+
+
+def _store_proposals(conn, rep, answer) -> int:
+    ciks = {c["ticker"]: c["cik"] for c in rep["cases"]}
+    n = 0
+    with conn:
+        for x in answer.get("cases", []):
+            p = x.get("proposal") or {}
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO data_quality_proposal (run_dir, strategy_id, cutoff, ticker, cik, category, cause, type, "
+                "concept, tag, how, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+                (rep["run_dir"], rep["strategy_id"], rep["cutoff"], x["ticker"], ciks.get(x["ticker"], ""), x.get("category"),
+                 x.get("cause", ""), p.get("type", ""), p.get("concept", ""), p.get("tag", ""), p.get("how", ""), _now()))
+            n += cur.rowcount
+    return n
+
+
+def purge(conn: sqlite3.Connection, rep: Dict[str, Any]) -> int:
+    """Deletes the case rows of the earlier runs of the strategy (their summary per run stays for the comparison)."""
+    with conn:
+        cur = conn.execute("DELETE FROM data_quality_case WHERE strategy_id = ? AND run_dir != ? AND cutoff <= ?",
+                           (rep["strategy_id"], rep["run_dir"], rep["cutoff"]))
+    return cur.rowcount
+
+
+def proposals(conn: sqlite3.Connection, status: Optional[str] = "pending") -> List[Dict[str, Any]]:
+    """The proposals of the LLM reviews (pending by default), latest first: what the application's settings show."""
+    _ready(conn)
+    sql = "SELECT * FROM data_quality_proposal" + (" WHERE status = ?" if status else "") + " ORDER BY created_at DESC, id"
+    cur = conn.execute(sql, (status,) if status else ())
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, r)) for r in cur]
+
+
+def decide(conn: sqlite3.Connection, proposal_id: int, accept: bool, path: Path = FINANCIAL_DATA) -> str:
+    """Accepts or rejects one proposal. Accepting an extra standard tag or an own tag pattern writes it into
+    config/financial_data.json (raising its version, so every company is extracted again at the next run); an
+    imputation or leaving the company out is only recorded. Returns what was done."""
+    _ready(conn)
+    cur = conn.execute("SELECT * FROM data_quality_proposal WHERE id = ?", (proposal_id,))
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"proposal {proposal_id} does not exist")
+    p = dict(zip([d[0] for d in cur.description], row))
+    if p["status"] != "pending":
+        raise ValueError(f"proposal {proposal_id} is already {p['status']}")
+    done = "rejected"
+    if accept:
+        done = _apply(p, path) if p["type"] in ("add_tag", "custom_pattern") else f"accepted ({p['type']}: no configuration change)"
+    with conn:
+        conn.execute("UPDATE data_quality_proposal SET status = ?, decided_at = ? WHERE id = ?",
+                     ("accepted" if accept else "rejected", _now(), proposal_id))
+    return done
+
+
+def _apply(p: Dict[str, Any], path: Path) -> str:
+    """Adds the proposal's tag to its concept in config/financial_data.json and raises the version."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    concept = data["concepts"].get(p["concept"])
+    if concept is None:
+        raise ValueError(f"unknown concept {p['concept']!r}")
+    tax, _, tag = p["tag"].partition(":")
+    if p["type"] == "custom_pattern" or tax == "custom":
+        pattern = f"^{re.escape(tag)}$"
+        concept.setdefault("custom_patterns", [])
+        if pattern not in concept["custom_patterns"]:
+            concept["custom_patterns"].append(pattern)
+        what = f"own tag {tag} added to {p['concept']}"
+    else:
+        concept.setdefault(tax, [])
+        if tag not in concept[tax]:
+            concept[tax].append(tag)
+        what = f"{tax}:{tag} added to {p['concept']}"
+    data["version"] = str(int(data["version"]) + 1)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    from src.financials.config import load_config
+    load_config.cache_clear()
+    return f"{what} (financial_data.json version {data['version']})"
