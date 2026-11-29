@@ -7,6 +7,7 @@ companies in worker processes, so only its results travel back.
 import json
 import logging
 import zipfile
+import zlib
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from src.financials.config import load_config
@@ -61,18 +62,33 @@ def _worker_init(zip_path: str) -> None:
     _WORKER["zip_path"] = zip_path
 
 
+def _supplement(cik: str, crc: int) -> Tuple[Optional[Dict[str, Any]], int]:
+    """Facts of the company's reports not in companyfacts (src/fetch/sec_xbrl.py) and the cache key that
+    covers both sources."""
+    from src.fetch import sec_xbrl
+
+    p = sec_xbrl.company_path(cik)
+    if not p.is_file():
+        return None, crc
+    raw = p.read_bytes()
+    return json.loads(raw), zlib.crc32(raw, crc)
+
+
 def _facts(t: Dict[str, Any], cutoff: Optional[str]) -> Tuple[CompanyFacts, bool]:
-    """(facts, extracted now) of one target, from the cache or the zip."""
+    """(facts, extracted now) of one target, from the cache or the zip (+ the XBRL of its reports)."""
+    from src.fetch.sec_xbrl import merge
+
     cache = _WORKER.setdefault("cache", _cache())
-    facts = cache.get(t["filename"], t["crc"], cutoff)
+    supp, key = _supplement(t["cik"], t["crc"])
+    facts = cache.get(t["filename"], key, cutoff)
     if facts is not None:
         return facts, False
     if "zip" not in _WORKER:
         _WORKER["zip"] = zipfile.ZipFile(_WORKER.get("zip_path") or settings.FACTS_ZIP_PATH, "r")
     with _WORKER["zip"].open(t["filename"]) as f:
-        data = json.load(f)
+        data = merge(json.load(f), supp)
     facts = extract(data, cutoff, t["cik"])
-    cache.put(t["filename"], t["crc"], filed_dates(data), cutoff, facts)
+    cache.put(t["filename"], key, filed_dates(data), cutoff, facts)
     return facts, True
 
 
@@ -148,12 +164,16 @@ def load(cik: str, cutoff: Optional[str]) -> Optional[CompanyFacts]:
             crc = z.getinfo(name).CRC
         except KeyError:
             return None
+    from src.fetch.sec_xbrl import merge
+
     cache = _cache()
-    facts = cache.get(name, crc, cutoff)
+    supp, key = _supplement(cik, crc)
+    facts = cache.get(name, key, cutoff)
     if facts is None:
         data = read_company_facts(settings.FACTS_ZIP_PATH, cik)
         if data is None:
             return None
+        data = merge(data, supp)
         facts = extract(data, cutoff, cik)
-        cache.put(name, crc, filed_dates(data), cutoff, facts)
+        cache.put(name, key, filed_dates(data), cutoff, facts)
     return facts

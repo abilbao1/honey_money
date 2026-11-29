@@ -117,6 +117,11 @@ def main(argv=None) -> int:
     p_docs.add_argument("--cutoff", required=True)
     p_docs.add_argument("--run-dir", required=True)
     p_docs.add_argument("--workers", type=int, default=4)
+    p_xbrl = fetch_sub.add_parser("xbrl", help="XBRL of the reports of the companies screened runs leave out for missing data "
+                                               "(own tags, cover shares by class, reports missing from companyfacts).")
+    p_xbrl.add_argument("--cutoff", required=True)
+    p_xbrl.add_argument("--run-dir", required=True, nargs="+", help="Screened runs whose DATA_QUALITY companies are fetched.")
+    p_xbrl.add_argument("--workers", type=int, default=4)
     p_stm = fetch_sub.add_parser("statements", help="10-K statements of the companies a scored run sends to DEEP.")
     p_stm.add_argument("--run-dir", required=True)
 
@@ -302,6 +307,9 @@ def _fetch(args) -> None:
         market_data.run(args.cutoff)
     elif args.what == "statements":
         pipeline.score(args.run_dir, fetch_statements=True)
+    elif args.what == "xbrl":
+        from src.fetch import sec_xbrl
+        sec_xbrl.run(sec_xbrl.targets_of_runs(args.run_dir), args.cutoff, workers=args.workers)
     else:
         from src.fetch import sec_documents
         sec_documents.run(args.run_dir, args.cutoff, workers=args.workers)

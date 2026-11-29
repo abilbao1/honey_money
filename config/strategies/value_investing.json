@@ -50,18 +50,18 @@
         "any": [
           {
             "id": "val_rev_cagr_3y_nonneg",
-            "metric": "revenue_cagr_3y",
+            "metric": "revenue_cagr_3y_or_annual",
             "op": "GTE",
             "value": 0.0,
-            "reason": "Rev CAGR 3Y < 0%"
+            "reason": "Rev CAGR 3Y (or 2-3 FYs) < 0%"
           },
           {
             "id": "val_fcfps_cagr_3y_nonneg",
-            "metric": "fcf_share_cagr_3y",
+            "metric": "fcf_share_cagr_3y_or_annual",
             "if_non_positive": "fail",
             "op": "GTE",
             "value": 0.0,
-            "reason": "FCF/Share CAGR 3Y < 0%"
+            "reason": "FCF/Share CAGR 3Y (or 2-3 FYs) < 0%"
           }
         ]
       },

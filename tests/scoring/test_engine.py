@@ -58,7 +58,7 @@ def synthetic_company(i, names, rnd):
     for n in names:
         if n.endswith("_annual") and rnd.random() < 0.06:
             vals[n] = None
-        elif n.endswith("_annual"):
+        elif n.endswith("_annual") and not n.endswith("_or_annual"):
             if n in ("revenue_annual", "shares_diluted_weighted_avg_annual", "cfo_before_working_capital_annual",
                      "revenue_per_share_annual", "fcf_per_share_annual"):
                 g = rnd.uniform(-0.1, 0.4) * (latent if n != "shares_diluted_weighted_avg_annual" else rnd.uniform(-0.2, 0.3))
@@ -99,7 +99,7 @@ def synthetic_company(i, names, rnd):
             vals[n] = rnd.uniform(-0.15, 0.2)
         elif n == "market_cap":
             vals[n] = 10 ** rnd.uniform(8, 11.5)
-        elif n == "fcf_share_cagr_3y" and rnd.random() < 0.15:   # negative cash flow at one end: data exist
+        elif n.startswith("fcf_share_cagr_3y") and rnd.random() < 0.15:   # negative cash flow at one end: data exist
             vals[n] = Value(None, NOT_COMPUTABLE, note="non-positive value")
         else:
             vals[n] = -0.05 + 0.4 * latent + rnd.gauss(0, 0.08) if rnd.random() < 0.9 else None

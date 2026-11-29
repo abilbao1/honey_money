@@ -130,7 +130,7 @@ def test_gross_profit_derived_from_revenue_minus_cost_of_revenue():
     assert v.value == 240 and "derived" in v.note
 
 
-def test_operating_income_derived_only_when_it_reconciles():
+def test_operating_income_from_lines_when_they_reconcile_else_from_pretax():
     def company(pretax):
         f = Facts()
         for tag, v in (("Revenues", 1000.0), ("CostOfRevenue", 400.0), ("ResearchAndDevelopmentExpense", 100.0),
@@ -141,7 +141,82 @@ def test_operating_income_derived_only_when_it_reconciles():
               "2025-12-31", "2025-01-01", form="10-K")
         return f.company()
     assert annual_value(company(290.0), "operating_income", "2025-12-31") == 300.0   # 300 + 10 - 20 = 290
-    assert annual_value(company(150.0), "operating_income", "2025-12-31") is None
+    # the lines do not reconcile: backwards from pretax, 150 - 10 (non-operating) + 20 (interest) = 160
+    assert annual_value(company(150.0), "operating_income", "2025-12-31") == 160.0
+
+
+def _quarterly(f, tag, total, end="2026-09-30"):
+    """Four quarters of `total / 4`."""
+    return f.quarters(tag, [total / 4] * 4, last_end=end)
+
+
+def test_operating_income_with_restructuring_and_acquired_rnd_lines():
+    # LLY, 9 months 2026: 67,170 - 10,778 - 11,576 - 9,489 - 7,541 (acquired IPR&D) - 1,285 (restructuring)
+    # = 26,501 against pretax 26,503: the lines reconcile, so the calculated figure is the statement's
+    f = Facts()
+    for tag, v in (("Revenues", 67170.0), ("CostOfGoodsAndServicesSold", 10778.0),
+                   ("ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost", 11576.0),
+                   ("SellingGeneralAndAdministrativeExpense", 9489.0),
+                   ("ResearchAndDevelopmentAssetAcquiredOtherThanThroughBusinessCombinationWrittenOff", 7541.0),
+                   ("RestructuringSettlementAndImpairmentProvisions", 1285.0),
+                   ("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", 26503.0),
+                   ("NonoperatingIncomeExpense", 2.0)):
+        _quarterly(f, tag, v)
+    v = f.company().get("operating_income_ttm")
+    assert v.value == pytest.approx(26501.0) and v.note.startswith("calculated: revenue")
+
+
+def test_operating_income_backwards_from_pretax():
+    # JNJ-like: no operating cost lines that reconcile; pretax - (other + interest income) + interest expense
+    f = Facts()
+    for tag, v in (("IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", 12771.0),
+                   ("OtherNonoperatingIncomeExpense", -6405.0), ("InvestmentIncomeInterest", 634.0),
+                   ("InterestExpenseNonoperating", 770.0)):
+        _quarterly(f, tag, v)
+    v = f.company().get("operating_income_ttm")
+    assert v.value == pytest.approx(12771.0 + 6405.0 - 634.0 + 770.0) and "pretax income" in v.note
+
+
+def test_pretax_income_is_net_income_plus_tax_when_the_annual_report_omits_it():
+    # CASY tags pretax income in its 10-Q only
+    f = Facts()
+    for tag, v in (("NetIncomeLoss", 500.0), ("IncomeTaxExpenseBenefit", 150.0), ("InterestExpense", 90.0)):
+        f.add(tag, v, "2026-04-30", "2025-05-01", form="10-K")
+    c = f.company()
+    assert annual_value(c, "operating_income", "2026-04-30") == pytest.approx(740.0)
+
+
+def test_growth_over_two_or_three_fiscal_years_only_when_the_twelve_months_cannot_be_measured():
+    # CRH: 10-K filer since FY2023, no quarterly history three years back -> annual CAGR over 2 fiscal years
+    f = Facts()
+    for yr, v in ((2023, 1000.0), (2024, 1100.0), (2025, 1210.0)):
+        f.add("Revenues", v, f"{yr}-12-31", f"{yr}-01-01", form="10-K")
+    f.quarters("Revenues", [310.0] * 4)
+    c = f.company()
+    assert not c.get("revenue_cagr_3y").ok
+    v = c.get("revenue_cagr_3y_or_annual")
+    assert v.value == pytest.approx(0.10) and "2 fiscal years" in v.note
+    g = Facts().quarters("Revenues", [100.0] * 16)
+    assert g.company().get("revenue_cagr_3y_or_annual").value == pytest.approx(0.0)    # 3-year TTM CAGR first
+
+
+def test_yoy_growth_from_the_comparative_period_of_the_latest_report():
+    # SharkNinja, first 10-Q as a domestic filer: 9 months vs the 9 months a year before, both in the report
+    f = Facts()
+    f.add("Revenues", 4400.0, "2026-09-30", "2026-01-01").add("Revenues", 4000.0, "2025-09-30", "2025-01-01")
+    v = f.company().get("revenue_growth_ttm_yoy")
+    assert v.value == pytest.approx(0.10) and "same period a year before" in v.note
+
+
+def test_diluted_shares_calculated_from_net_income_and_eps():
+    # STZ reports its weighted shares by class only (not in companyfacts): net income / diluted EPS
+    f = Facts()
+    f.add("NetIncomeLoss", 1800.0, "2026-02-28", "2025-03-01", form="10-K")
+    f.add("EarningsPerShareDiluted", 10.0, "2026-02-28", "2025-03-01", form="10-K", unit="USD/shares")
+    f.add("Revenues", 9000.0, "2026-02-28", "2025-03-01", form="10-K")
+    from src.financials.metrics import _shares_ttm
+    v = _shares_ttm(f.company(cutoff="2026-05-01"))
+    assert v.value == pytest.approx(180.0) and "diluted EPS" in v.note
 
 
 def test_interest_paid_is_the_fallback_of_interest_expense():

@@ -78,7 +78,10 @@ class YFinanceProvider:
                                     if "terminal_market_status" in t_rows.columns
                                     else _clean_str(status_map.get("current_price"))
                                 )
+                                classes = t_rows[t_rows["field_id"] == "class_price"]
                                 results[t] = {
+                                    "class_prices": {str(r.share_class): float(r.value) for r in classes.itertuples()
+                                                     if r.value is not None and not pd.isna(r.value)},
                                     "price": _clean_num(field_map.get("current_price")),
                                     "adv20d": _clean_num(field_map.get("adv_20d")),
                                     "beta": _clean_num(field_map.get("beta")),

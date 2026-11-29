@@ -4,7 +4,7 @@ Names match the fields the filter rules already use (MetricsTTM), so the strateg
 Conventions: TTM = sum of the last four quarters; LATEST = latest balance sheet; LATEST_FY = latest
 fiscal year; capex, repurchases and dividends are positive amounts (cash paid).
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.financials.catalog import (
     NON_POSITIVE, NOT_APPLICABLE, NOT_COMPUTABLE, NOT_REPORTED, OK, STALE, Company, Value, first_missing, metric, missing,
@@ -52,12 +52,20 @@ def _sub(a: Value, b: Value, note: str = "") -> Value:
 
 
 def _shares_ttm(c: Company, years_back: int = 0) -> Value:
-    """Diluted weighted average shares over the TTM (basic if diluted is not reported)."""
+    """Diluted weighted average shares over the TTM (basic if diluted is not reported; else, calculated, net income
+    / diluted EPS of the fiscal year, e.g. STZ, which reports its shares by class only)."""
     v = c.ttm("shares_diluted_weighted_avg", years_back=years_back, average=True)
-    if v.status in (NOT_REPORTED, STALE):
-        basic = c.ttm("shares_basic_weighted_avg", years_back=years_back, average=True)
-        if basic.ok:
-            return Value(basic.value, OK, basic.as_of, "basic shares (diluted not reported): " + basic.note)
+    if v.ok:
+        return v
+    basic = c.ttm("shares_basic_weighted_avg", years_back=years_back, average=True)
+    if basic.ok and v.status in (NOT_REPORTED, STALE):
+        return Value(basic.value, OK, basic.as_of, "basic shares (diluted not reported): " + basic.note)
+    fys = c.fiscal_years(years_back + 1)
+    if len(fys) > years_back:
+        end = fys[years_back][2]
+        ni, eps = c.annual("net_income", end), c.annual("eps_diluted", end)
+        if ni is not None and eps is not None and eps.val and ni.val / eps.val > 0:
+            return Value(ni.val / eps.val, OK, end, f"calculated: net income / diluted EPS of FY {end}")
     return v
 
 
@@ -122,50 +130,71 @@ def _gross_profit_ttm(c: Company) -> Value:
 
 
 OPINC_INPUTS = ("revenue", "cost_of_revenue", "costs_and_expenses", "operating_expenses", "research_and_development",
-                "selling_general_and_administrative", "impairment_charges", "pretax_income", "nonoperating_income",
-                "interest_expense")
+                "selling_general_and_administrative", "impairment_charges", "restructuring_charges",
+                "acquired_in_process_rnd", "pretax_income", "nonoperating_income", "other_nonoperating_income",
+                "interest_income_nonoperating", "equity_method_income", "interest_expense", "net_income", "income_tax_expense")
+FROM_LINES = "calculated: revenue - operating cost lines (reconciled with pretax income)"
+FROM_PRETAX = "calculated: pretax income - non-operating items + interest expense"
 
 
-def derive_operating_income(v: Dict[str, Optional[float]]) -> Optional[float]:
-    """Operating income when the line is not reported (D1b), from the lines of the income statement:
-    revenue - costs and expenses; or revenue - cost of revenue - operating expenses; or revenue - cost of
-    revenue - R&D - SG&A - impairments. Only used if it reconciles with pretax income: operating income
-    + non-operating items (- interest expense when it is a separate line) = pretax income."""
+def derive_operating_income(v: Dict[str, Optional[float]]) -> Tuple[Optional[float], str]:
+    """(operating income, how) when the line is not reported. First from the lines of the income statement
+    (revenue - costs and expenses; revenue - cost of revenue - operating expenses; revenue - cost of revenue -
+    R&D - SG&A - impairments - restructuring and special charges - acquired in-process R&D), the one that best
+    reconciles with pretax income (operating income + non-operating items, - interest expense when it is a line
+    of its own); else backwards from pretax income: pretax - non-operating items + interest expense."""
     rev, pretax = v.get("revenue"), v.get("pretax_income")
-    if rev is None or pretax is None:
-        return None
-    cor = abs(v["cost_of_revenue"]) if v.get("cost_of_revenue") is not None else None
-    candidates = []
-    if v.get("costs_and_expenses") is not None:
-        candidates.append(rev - v["costs_and_expenses"])
-    if cor is not None and v.get("operating_expenses") is not None:
-        candidates.append(rev - cor - v["operating_expenses"])
-    if cor is not None and (v.get("research_and_development") is not None or v.get("selling_general_and_administrative") is not None):
-        candidates.append(rev - cor - (v.get("research_and_development") or 0.0)
-                          - (v.get("selling_general_and_administrative") or 0.0) - (v.get("impairment_charges") or 0.0))
-    tol = param("derived_operating_income_tolerance") * max(abs(rev), 1.0)
-    non_op = v.get("nonoperating_income") or 0.0
+    if pretax is None and v.get("net_income") is not None and v.get("income_tax_expense") is not None:
+        pretax = v["net_income"] + v["income_tax_expense"]     # CASY tags pretax income in its 10-Q only
+    if pretax is None:
+        return None, ""
+    if v.get("nonoperating_income") is not None:      # the total line of non-operating items
+        non_op = v["nonoperating_income"]
+    else:                                              # its lines; equity income only if pretax includes it
+        non_op = (v.get("other_nonoperating_income") or 0.0) + (v.get("interest_income_nonoperating") or 0.0) + (
+            0.0 if v.get("pretax_excludes_equity_income") else (v.get("equity_method_income") or 0.0))
     interest = abs(v.get("interest_expense") or 0.0)
-    for derived in candidates:
-        if abs(derived + non_op - pretax) <= tol or abs(derived + non_op - interest - pretax) <= tol:
-            return derived
-    return None
+    if rev is not None:
+        cor = abs(v["cost_of_revenue"]) if v.get("cost_of_revenue") is not None else None
+        candidates = []
+        if v.get("costs_and_expenses") is not None:
+            candidates.append(rev - v["costs_and_expenses"])
+        if cor is not None and v.get("operating_expenses") is not None:
+            candidates.append(rev - cor - v["operating_expenses"])
+        if cor is not None and (v.get("research_and_development") is not None or v.get("selling_general_and_administrative") is not None):
+            base = rev - cor - (v.get("research_and_development") or 0.0) - (v.get("selling_general_and_administrative") or 0.0)
+            extras = [v.get(k) for k in ("impairment_charges", "restructuring_charges", "acquired_in_process_rnd")]
+            for mask in range(8):   # each extra line in or out: the statement decides through the reconciliation
+                candidates.append(base - sum(abs(x or 0.0) for i, x in enumerate(extras) if mask >> i & 1 and x is not None))
+        tol = param("derived_operating_income_tolerance") * max(abs(rev), 1.0)
+        gaps = [(min(abs(d + non_op - pretax), abs(d + non_op - interest - pretax)), d) for d in candidates]
+        fits = [g for g in gaps if g[0] <= tol]
+        if fits:
+            return min(fits, key=lambda g: g[0])[1], FROM_LINES
+    if all(v.get(k) is None for k in ("nonoperating_income", "other_nonoperating_income", "interest_income_nonoperating",
+                                      "equity_method_income", "interest_expense")):
+        return None, ""
+    return pretax - non_op + interest, FROM_PRETAX
 
 
 def operating_income_ttm_value(c: Company, years_back: int = 0, quarters_back: int = 0) -> Value:
     op = c.ttm("operating_income", years_back=years_back, quarters_back=quarters_back)
-    if op.ok or op.status not in (NOT_REPORTED, STALE):
+    if op.ok:
         return op
     vals = {k: c.ttm(k, years_back=years_back, quarters_back=quarters_back) for k in OPINC_INPUTS}
-    as_of = vals["revenue"].as_of
-    derived = derive_operating_income({k: (v.value if (v.ok and v.as_of == as_of) else None) for k, v in vals.items()})
+    as_of = vals["pretax_income"].as_of or vals["net_income"].as_of
+    inputs = {k: (v.value if (v.ok and v.as_of == as_of) else None) for k, v in vals.items()}
+    inputs["pretax_excludes_equity_income"] = "EquityMethod" in vals["pretax_income"].note
+    derived, how = derive_operating_income(inputs)
     if derived is None:
         return op if op.status != NOT_REPORTED else missing(NOT_REPORTED, "operating income not reported nor derivable")
-    return Value(derived, OK, as_of, "derived: revenue - costs and expenses (reconciled with pretax income)")
+    return Value(derived, OK, as_of, how)
 
 
 @metric("operating_income_ttm", window="TTM", unit="USD",
-        definition="Beneficio operativo TTM; si la línea no existe, ingresos menos costes y gastos, solo si cuadra con el beneficio antes de impuestos (D1b).")
+        definition="Beneficio operativo TTM; si la línea no existe, calculado: ingresos menos las líneas de costes operativos "
+                   "(con reestructuración y cargos especiales) si cuadra con el beneficio antes de impuestos; si no, beneficio "
+                   "antes de impuestos − resultados no operativos + intereses.")
 def _operating_income_ttm(c: Company) -> Value:
     return operating_income_ttm_value(c)
 
@@ -216,7 +245,22 @@ def _revenue_ttm_prior(c: Company) -> Value:
 
 @metric("revenue_growth_ttm_yoy", window="1Y", unit="RATIO", definition="Crecimiento de los ingresos TTM frente a los de hace un año.")
 def _revenue_growth(c: Company) -> Value:
-    return _growth(c.get("revenue_ttm"), c.get("revenue_ttm_prior"))
+    v = _growth(c.get("revenue_ttm"), c.get("revenue_ttm_prior"))
+    return v if v.ok or v.note.startswith(NON_POSITIVE) else (_ytd_growth(c, "revenue") or v)
+
+
+def _ytd_growth(c: Company, concept: str) -> Optional[Value]:
+    """Growth of the latest year-to-date (or fiscal year) against the same period a year before, when the twelve
+    months a year ago cannot be formed (first reports after an IPO, a spin-off or a change of fiscal year): the
+    report itself carries the comparative period. Marked."""
+    periods = (c.facts.periods.get(concept) or []) + (c.facts.quarters.get(concept) or [])
+    current = [p for p in periods if c.facts.is_current(p.end)]
+    for p in sorted(current, key=lambda p: (p.end, p.days), reverse=True):
+        prior = next((x for x in periods if abs(x.days - p.days) <= 7 and abs(days_between(x.end, p.end) - 365) <= 20), None)
+        if prior is not None and prior.val > 0:
+            return Value(p.val / prior.val - 1.0, OK, p.end,
+                         f"calculated: {p.days} days to {p.end} vs the same period a year before")
+    return None
 
 
 @metric("revenue_growth_ttm_yoy_previous_quarter_window", window="1Y", unit="RATIO",
@@ -449,6 +493,10 @@ def capitalization(c: Company) -> Dict[str, Any]:
     `fallback_market_cap_max_deviation` of the latest fiscal year's."""
     if "_cap" in c.market:
         return c.market["_cap"]
+    cover = cover_capitalization(c)
+    if cover and len(c.facts.cover_classes) > 1:
+        c.market["_cap"] = cover
+        return cover
     from src.screening.multiclass_capitalization import resolve_issuer_capitalization
 
     def as_dicts(facts, concept):
@@ -470,7 +518,9 @@ def capitalization(c: Company) -> Dict[str, Any]:
         primary_price_source=c.market.get("price_source", "MARKET_DATA"), data_cutoff=c.cutoff,
     )
     res["fallback_note"] = ""
-    if not (res["issuer_market_cap"] and res["issuer_market_cap"] > 0) and price > 0:
+    if not (res["issuer_market_cap"] and res["issuer_market_cap"] > 0) and cover:
+        res = cover
+    elif not (res["issuer_market_cap"] and res["issuer_market_cap"] > 0) and price > 0:
         q = (c.quarters("shares_diluted_weighted_avg") or [None])[0]
         fys = c.fiscal_years(1)
         annual = c.annual("shares_diluted_weighted_avg", fys[0][2]) if fys else None
@@ -491,6 +541,46 @@ def capitalization(c: Company) -> Dict[str, Any]:
             res["fallback_note"] = f"D1c: diluted weighted average shares of {q.end} × price"
     c.market["_cap"] = res
     return res
+
+
+def _symbol(s: Optional[str]) -> str:
+    return (s or "").strip().upper().replace(".", "-").replace("/", "-")
+
+
+def cover_capitalization(c: Company) -> Optional[Dict[str, Any]]:
+    """Market capitalization from the shares of each class on the cover of the latest report (src/fetch/sec_xbrl.py):
+    each listed class at its own price, each class without a price of its own (class B, exchangeable units of an
+    Up-C) at the price of the company's listed class, assuming one share converts into one. None when the cover is
+    older than `fallback_market_cap_max_age_days` or there is no price."""
+    cover, price = c.facts.cover_classes, c.market.get("price") or 0.0
+    if not cover or price <= 0 or not c.cutoff:
+        return None
+    as_of = max(x["date"] for x in cover)
+    if days_between(as_of, c.cutoff) > param("fallback_market_cap_max_age_days"):
+        return None
+    prices = {_symbol(k): v for k, v in (c.market.get("class_prices") or {}).items() if v}
+    prices[_symbol(c.ticker)] = price
+    # a row that is the sum of the others is a total (BLK: "fully diluted shares"), not a class
+    cover = [x for x in cover if not (len(cover) > 2 and abs(x["shares"] - (sum(y["shares"] for y in cover) - x["shares"]))
+                                      <= 0.01 * x["shares"])]
+    listed = sum(x["shares"] for x in cover if prices.get(_symbol(x.get("symbol"))))
+    q = (c.quarters("shares_diluted_weighted_avg") or [None])[0]
+    if q is not None and q.val > 0 and listed > param("cover_listed_shares_max_to_diluted") * q.val:
+        return None   # SKYD: 5,013 M class B shares on the cover against 1,125 M diluted shares: a tagging error
+    total, cap, notes, class_caps = 0.0, 0.0, [], {}
+    for x in cover:
+        name = x["member"].split(":")[-1].removesuffix("Member") or "common"
+        own = prices.get(_symbol(x.get("symbol")))
+        p = own or price
+        if not own:
+            notes.append(f"{name} valued at the price of {c.ticker} (1:1 assumed)")
+        total += x["shares"]
+        cap += x["shares"] * p
+        class_caps[name] = x["shares"] * p
+    return {"issuer_market_cap": cap, "issuer_total_shares": total, "class_market_caps": class_caps,
+            "market_cap_reconciliation_status": "COVER_CLASS_SUM", "calculation_source": "COVER_SHARES_BY_CLASS_TIMES_PRICE",
+            "raw_point_in_time_shares_date": as_of,
+            "fallback_note": f"cover of {as_of}: {len(cover)} class(es)" + (f"; {'; '.join(notes)}" if notes else "")}
 
 
 def _eps_consistent(c: Company, shares) -> bool:
@@ -548,7 +638,10 @@ def annual_value(c: Company, concept: str, end: str) -> Optional[float]:
         rev, cor = c.annual("revenue", end), c.annual("cost_of_revenue", end)
         return rev.val - abs(cor.val) if (rev and cor) else None
     if concept == "operating_income":
-        return derive_operating_income({k: (c.annual(k, end).val if c.annual(k, end) else None) for k in OPINC_INPUTS})
+        inputs = {k: (c.annual(k, end).val if c.annual(k, end) else None) for k in OPINC_INPUTS}
+        pre = c.annual("pretax_income", end)
+        inputs["pretax_excludes_equity_income"] = pre is not None and "EquityMethod" in pre.tag
+        return derive_operating_income(inputs)[0]
     if concept == "interest_expense":
         paid = c.annual("interest_paid", end)
         return abs(paid.val) if paid else None
@@ -1335,3 +1428,54 @@ def _reinvest_to_da(c: Company) -> Value:
         return cap
     rnd = _rnd_ttm_or_zero(c)
     return Value((cap.value + rnd) / da, OK, cap.as_of)
+
+
+# ---------------------------------------------------------------------------
+# Growth over the annual reports (2 or 3 years): companies with a short history (spin-offs, IPOs, former
+# foreign filers) can be measured from their first 10-K, which carries the comparative years
+# ---------------------------------------------------------------------------
+
+def _annual_cagr(c: Company, value_of) -> Value:
+    """CAGR from the latest fiscal year to the one 3 years before, or 2 if there is no third; consecutive years only."""
+    fys = c.fiscal_years(4)
+    if len(fys) < 3:
+        return missing(NOT_COMPUTABLE, f"only {len(fys)} fiscal years (2 years of growth needed)")
+    end = fys[0][2]
+    now = value_of(c, end)
+    if now is None:
+        return missing(NOT_COMPUTABLE, f"latest fiscal year {end} incomplete", end)
+    for back in (3, 2):
+        if len(fys) <= back or abs(days_between(fys[back][2], end) - 365 * back) > 20:
+            continue
+        then = value_of(c, fys[back][2])
+        if then is None:
+            continue
+        v = _cagr(Value(now, OK, end), Value(then, OK), back)
+        return Value(v.value, OK, end, f"{back} fiscal years ({fys[back][2]} to {end})") if v.ok else v
+    return missing(NOT_COMPUTABLE, "no comparable fiscal year 2 or 3 years before", end)
+
+
+def _cagr_3y_or_annual(c: Company, three_year: str, value_of) -> Value:
+    """The 3-year CAGR of the last twelve months; when it cannot be computed (short history), the annual CAGR
+    over 2 or 3 fiscal years, marked."""
+    v = c.get(three_year)
+    if v.ok or v.note.startswith(NON_POSITIVE):
+        return v
+    a = _annual_cagr(c, value_of)
+    if not a.ok:
+        return a if a.note.startswith(NON_POSITIVE) else v
+    return Value(a.value, OK, a.as_of, f"annual CAGR over {a.note} ({three_year}: {v.status})")
+
+
+@metric("revenue_cagr_3y_or_annual", window="3Y", unit="RATIO",
+        definition="Crecimiento anual compuesto de los ingresos en 3 años (últimos doce meses); si no se puede calcular por "
+                   "historia corta, entre el último ejercicio y el de 3 años antes (2 si no hay tercero).")
+def _rev_cagr_3y_or_annual(c: Company) -> Value:
+    return _cagr_3y_or_annual(c, "revenue_cagr_3y", lambda c, end: annual_value(c, "revenue", end))
+
+
+@metric("fcf_share_cagr_3y_or_annual", window="3Y", unit="RATIO",
+        definition="Crecimiento anual compuesto del flujo de caja libre por acción en 3 años (últimos doce meses); si no se "
+                   "puede calcular por historia corta, entre el último ejercicio y el de 3 años antes (2 si no hay tercero).")
+def _fcfps_cagr_3y_or_annual(c: Company) -> Value:
+    return _cagr_3y_or_annual(c, "fcf_share_cagr_3y", lambda c, end: _fcfps_s(c, end, None))

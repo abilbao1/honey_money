@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # Taxonomies read by the extraction; facts of other taxonomies never affect it.
-EXTRACTED_TAXONOMIES = ("dei", "us-gaap", "ifrs-full")
+EXTRACTED_TAXONOMIES = ("dei", "us-gaap", "ifrs-full", "custom")   # custom: own tags of the reports (src/fetch/sec_xbrl.py)
 
 
 @lru_cache(maxsize=1)

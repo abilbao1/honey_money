@@ -18,6 +18,7 @@ Result (CompanyFacts):
              the configuration): scale errors (x1000), spikes and impossible signs.
 """
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import lru_cache
@@ -71,6 +72,7 @@ class CompanyFacts:
     instants: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
     split_events: List[Dict[str, Any]] = field(default_factory=list)
     rejected: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
+    cover_classes: List[Dict[str, Any]] = field(default_factory=list)   # shares by class on the latest cover
 
     @property
     def has_data(self) -> bool:
@@ -314,7 +316,7 @@ def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], ta
             rejected: Optional[List[Dict[str, Any]]] = None, reference: Optional[List[float]] = None) -> Dict[Tuple, Fact]:
     """One fact per period: first total tag by precedence; else the parts added together.
     Two total tags of one report that differ by a scale factor are resolved against the other periods."""
-    totals = [t for t in concept.tags.get(taxonomy, ()) if t in by_tag]
+    totals = [t for t in concept.tags.get(taxonomy, ()) if t in by_tag] + [t for t in by_tag if t.startswith("custom:")]
     if concept.kind == "shares_instant" and "dei" in concept.tags:
         totals = [t for t in concept.tags["dei"] if t in by_tag] + totals
     parts = [t for t in concept.parts.get(taxonomy, ()) if t in by_tag]
@@ -329,6 +331,13 @@ def _select(concept: Concept, by_tag: Dict[str, Dict[Tuple, Dict[str, Any]]], ta
         if check_scale and len(same_report) > 1 and any(
                 _scale_related(a["val"], b["val"]) for i, a in enumerate(same_report) for b in same_report[i + 1:]):
             conflicts[key] = same_report
+        own = [f for f in same_report if f["source_tag"].startswith("custom:")]
+        if concept.custom_sum and len(own) > 1 and len(own) == len(same_report):   # the company splits it in lines
+            fact = _to_fact(own[0], how="parts")
+            fact.val = sum(f["val"] for f in own)
+            fact.tag = "+".join(f["source_tag"] for f in own)
+            out[key] = fact
+            continue
         if concept.largest_total and same_report:
             main = [f for f in same_report if f["source_tag"] not in concept.fallback_tags] or same_report
             chosen = max(main, key=lambda f: abs(f["val"]))
@@ -527,6 +536,13 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
                 raw = _raw_facts(node, unit_ok, all_forms, cutoff, tag)
                 if raw:
                     by_tag[tag] = raw
+        for pattern in c.custom_patterns:    # the company's own tags (XBRL of its reports, src/fetch/sec_xbrl.py)
+            for tag, node in sorted(root.get("custom", {}).items()):
+                if f"custom:{tag}" not in by_tag and re.search(pattern, tag, re.I) and not (
+                        c.custom_exclude and re.search(c.custom_exclude, tag, re.I)):
+                    raw = _raw_facts(node, lambda u, cur=currency: u == cur, all_forms, cutoff, f"custom:{tag}")
+                    if raw:
+                        by_tag[f"custom:{tag}"] = raw
         if by_tag:
             raw_by_concept[c.name] = by_tag
             if c.is_shares:
@@ -614,4 +630,14 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
     ends += [e for e in out.instants.get("total_assets", {})]
     ends += [e for _, _, e in out.fiscal_years[:1]]
     out.latest_period_end = max(ends) if ends else None
+    out.cover_classes = _cover_classes(data.get("cover") or [], cutoff)
     return out
+
+
+def _cover_classes(cover: List[Dict[str, Any]], cutoff: str) -> List[Dict[str, Any]]:
+    """Shares of each class of stock on the cover of the latest report filed on or before the cutoff."""
+    seen = [c for c in cover if c.get("filed", "") <= cutoff and c.get("shares")]
+    if not seen:
+        return []
+    last = max(c["filed"] for c in seen)
+    return [{k: c.get(k) for k in ("member", "shares", "date", "symbol", "filed")} for c in seen if c["filed"] == last]

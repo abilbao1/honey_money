@@ -223,8 +223,9 @@ class Company:
 
     def _ttm_from_year_to_date(self, concept: str, end: str, average: bool = False) -> Optional[Value]:
         """Twelve months ending at `end` when a quarter is missing: the fiscal year ending at `end`, or
-        the last fiscal year + year-to-date now - the same year-to-date a year before."""
-        periods = self.facts.periods.get(concept) or []
+        the last fiscal year + year-to-date now - the same year-to-date a year before (the first quarter of a
+        fiscal year counts as its year to date)."""
+        periods = (self.facts.periods.get(concept) or []) + (self.facts.quarters.get(concept) or [])
         a_lo, a_hi = param("annual_period_days")
         tol = param("ttm_max_gap_days")
         for p in (x for x in periods if x.end == end):

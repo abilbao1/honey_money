@@ -19,6 +19,9 @@ class Concept:
     single_part: str                   # "total": one part alone is the concept; "partial": it is flagged partial
     largest_total: bool = False        # several total tags in one period: the largest wins
     fallback_tags: Tuple[str, ...] = ()  # totals that only count when no other total is reported
+    custom_patterns: Tuple[str, ...] = ()  # regex on the local name of a company's own tag: totals after the standard ones
+    custom_exclude: str = ""               # regex of own tags that never count (accruals, unpaid amounts)
+    custom_sum: bool = False               # several own tags of one report are added (the concept split in lines)
 
     @property
     def is_flow(self) -> bool:
@@ -60,6 +63,9 @@ def load_config() -> FinancialDataConfig:
             single_part=parts.get("single_part", "total"),
             largest_total=bool(spec.get("largest_total", False)),
             fallback_tags=tuple(spec.get("fallback_tags", ())),
+            custom_patterns=tuple(spec.get("custom_patterns", ())),
+            custom_exclude=spec.get("custom_exclude", ""),
+            custom_sum=bool(spec.get("custom_sum", False)),
         )
     return FinancialDataConfig(version=str(data["version"]), params=data["parameters"], concepts=concepts)
 

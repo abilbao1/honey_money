@@ -95,20 +95,36 @@ def test_vehicles_without_their_sic_are_detected_by_name_and_data():
     assert profile_of("6726") == "FUND" and profile_of(None) == "FUND"
     assert profile_of("4899", None, "Black Spade Acquisition III Co") == "SPAC"
 
-    class Co:
-        def __init__(self, re_share):
-            self.re_share = re_share
+    assert profile_of("6510", 2e9, "Invitation Homes Inc.", Annual(real_estate_schedule_iii=1.2)) == "REIT"   # INVH
+    assert profile_of("6531", 2e10, "JONES LANG LASALLE INC", Annual()) == "DEFAULT"     # services, no Schedule III
+    assert profile_of("7990", 1e8, "Seaport Entertainment", Annual(real_estate_schedule_iii=1.0)) == "DEFAULT"
 
-        def annual_latest(self, concept):
-            from src.financials.catalog import OK, Value
-            return Value(self.re_share, OK, "2025-12-31")
 
-        def annual(self, concept, end):
-            return type("Fact", (), {"val": 1.0})()
+class Annual:
+    """A company of the catalog with the given latest fiscal year figures, as shares of total assets = 1."""
 
-    assert profile_of("6510", 2e9, "Invitation Homes Inc.", Co(1.2)) == "REIT"           # INVH
-    assert profile_of("6531", 2e10, "JONES LANG LASALLE INC", Co(0.0)) == "DEFAULT"       # services, no Schedule III
-    assert profile_of("7990", 1e8, "Seaport Entertainment", Co(1.0)) == "DEFAULT"         # SIC not in the test
+    def __init__(self, **v):
+        self.v = dict({"total_assets": 1.0, "revenue": 1.0}, **v)
+
+    def annual_latest(self, concept):
+        from src.financials.catalog import NOT_REPORTED, OK, Value
+        return Value(self.v[concept], OK, "2025-12-31") if concept in self.v else Value(None, NOT_REPORTED)
+
+    def annual(self, concept, end):
+        return type("Fact", (), {"val": self.v[concept]})() if concept in self.v else None
+
+
+def test_brokers_with_a_bank_balance_sheet_and_insurers_inside_other_sic():
+    # MS: net interest income 14% of revenue, assets 12.7x equity -> bank; CME: clearing balance, no interest margin
+    assert profile_of("6211", 6e10, "MORGAN STANLEY", Annual(net_interest_income=0.14, stockholders_equity=1 / 12.7)) == "BANK"
+    assert profile_of("6200", 6e9, "CME GROUP INC.", Annual(stockholders_equity=1 / 6.9)) == "DEFAULT"
+    assert profile_of("6211", 5e9, "Robinhood", Annual(net_interest_income=0.34, stockholders_equity=1 / 4.2)) == "DEFAULT"
+    # insurance brokers do not underwrite (AON); the ones that do, and asset managers with an insurer, are insurers
+    assert profile_of("6411", 1.6e10, "Aon plc", Annual(stockholders_equity=0.2)) == "DEFAULT"
+    assert profile_of("6411", 1e9, "Brown & Brown", Annual(premiums_earned=0.01)) == "DEFAULT"
+    assert profile_of("6411", 1e10, "Equitable Holdings", Annual(future_policy_benefits=0.06)) == "INSURANCE"
+    assert profile_of("6282", 2e10, "Apollo Global Management", Annual(premiums_earned=0.08, future_policy_benefits=0.11)) == "INSURANCE"
+    assert profile_of("6331", 1e10, "an underwriter") == "INSURANCE"
 
 
 def test_non_positive_growth_fails_the_rule_instead_of_missing():

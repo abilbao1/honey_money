@@ -26,20 +26,31 @@ def _sic_matches(sic: str, spec: Dict[str, Any]) -> bool:
     return sic.startswith(tuple(spec.get("sic_prefixes", ()))) or sic in spec.get("sic_codes", ())
 
 
+def _ratio(company, num: str, den: str) -> Optional[float]:
+    """num / den of the latest fiscal year that reports num (annual figures: Schedule III comes with the 10-K only)."""
+    n = company.annual_latest(num)
+    if not n.ok:
+        return None
+    d = company.annual(den, n.as_of)
+    return n.value / d.val if d is not None and d.val > 0 else None
+
+
+def _holds(cond: Dict[str, Any], company) -> bool:
+    if "all" in cond:
+        return all(_holds(x, company) for x in cond["all"])
+    if "any" in cond:
+        return any(_holds(x, company) for x in cond["any"])
+    r = _ratio(company, *cond["ratio"])
+    return r is not None and r >= cond["min"]
+
+
 def _also_matches(test: Dict[str, Any], sic: str, name: str, revenue_ttm: Optional[float], company) -> bool:
     """One of the `also` tests of a profile on the company's own data (see config/sectors.json)."""
     if "name_pattern" in test:
         cap = test.get("max_revenue_ttm_usd")
         return bool(re.search(test["name_pattern"], name or "", re.I)) and (cap is None or not revenue_ttm or revenue_ttm < cap)
-    if "asset_share" in test:
-        t = test["asset_share"]
-        if company is None or not _sic_matches(sic, t):
-            return False
-        part = company.annual_latest(t["concept"])         # Schedule III comes with the 10-K only
-        if not part.ok:
-            return False
-        assets = company.annual("total_assets", part.as_of)
-        return assets is not None and assets.val > 0 and part.value >= t["min_share_of_assets"] * assets.val
+    if "when" in test:
+        return company is not None and _sic_matches(sic, test) and _holds(test["when"], company)
     raise ValueError(f"{SECTORS_FILE.name}: unknown test {sorted(test)}")
 
 

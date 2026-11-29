@@ -339,7 +339,11 @@ def run(cutoff: str) -> Path:
         else:
             valid_symbols.append(sym)
 
-    unique_symbols = list(dict.fromkeys(valid_symbols))
+    # the other listed classes of each issuer (LEN-B, FWONK, GOOG): their price values their shares
+    other_classes = {str(iss.get("cik", "")).strip().zfill(10): [s for s in (iss.get("classes_included") or [])
+                                                                  if s and s != iss.get("symbol") and not any(ch.isspace() for ch in s)]
+                     for iss in issuers}
+    unique_symbols = list(dict.fromkeys(valid_symbols + [s for v in other_classes.values() for s in v]))
     logger.info(f"Pass 1 yfinance download for {len(unique_symbols)} unique symbols...")
     market_frames = _download_chunks(unique_symbols, chunk_size=120, pause_s=0.2)
 
@@ -460,6 +464,12 @@ def run(cutoff: str) -> Path:
             ),
         ]
 
+        for cls in other_classes.get(cik_norm, []):
+            cres = _compute_ticker_market_metrics(market_frames.get(cls), spy_ret, spy_var)
+            cp = cres.get("current_price")
+            field_specs.append(("class_price", cp, "POINT_IN_TIME_VERIFIED" if cp is not None else cres["terminal_market_status"],
+                                "USD", cres.get("effective_at") or "", "YFINANCE",
+                                f"YFINANCE_HISTORICAL_DAILY_CLOSE_AUTO_ADJUST_FALSE|{cls}", cp is not None))
         for field_id, val, fstatus, curr, eff_at, prov, src, pit_ok in field_specs:
             rows.append(
                 {
@@ -472,7 +482,7 @@ def run(cutoff: str) -> Path:
                     "terminal_market_status": term_status,
                     "currency": curr,
                     "exchange": exchange,
-                    "share_class": share_class,
+                    "share_class": src.split("|", 1)[1] if field_id == "class_price" else share_class,
                     "effective_at": eff_at,
                     "retrieved_at": retrieved_at,
                     "provider": prov,
