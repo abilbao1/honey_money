@@ -68,19 +68,17 @@ Detalle: `docs/audits/fase2_macro_tecnico.md`.
 
 ---
 
-## Fase 3 — Puerta FAST→DEEP, Portfolio, Watchlist, Actualización rápida y Portada limpia
+## Fase 3 — Puerta FAST→DEEP, Portfolio, Watchlist, Actualización rápida y Portada limpia  ✔ CERRADA (2026-11-30)
 
-Prompt: `docs/project/prompts/fase3_cartera_watchlist_portada.md`.
+Detalle: `docs/audits/fase3_cartera_watchlist.md` (`SCHEMA_8`, `config/portfolio.json v1.0.0`, `value_investing v2.2.0`, `299` tests en verde).
 
-Objetivo: construir el núcleo de seguimiento en la app web HTML (`src/ui/` + `data/federales.db`) para gestionar empresas estadounidenses en cartera y watchlist desde el día 1, con rentabilidad pasada + esperada hoy, riesgos de cartera y una portada limpia orientada a revisión semanal en calma y diaria en picos de VIX.
-
-- [ ] 3.1 **Puerta FAST → DEEP (`config/strategies/*.json` + UI FAST):** `combined ≥ 90` automático (con tope de seguridad), `80 ≤ combined < 90` elegible manualmente por el usuario y `< 80` bloqueado para DEEP nuevo (nunca bloquea empresas ya en Portfolio/Watchlist); garantizar clave `(CIK, estrategia)` en análisis y 1 estrategia asignada por posición en cartera.
-- [ ] 3.2 **Esquema SQLite de seguimiento (`data/federales.db`):** tablas de Watchlist, Portfolio (operaciones con formulario mínimo `nº acciones` y `precio`, `estrategia`/`EUR-USD`/`comisión` autorrellenados, splits y dividendos), instantáneas periódicas desde el día 1 y archivado sin borrado.
-- [ ] 3.3 **Motor de actualización rápida (`federales update --fast`, sin LLM):** descarga de precios y EUR/USD, recálculo determinista de rentabilidad histórica (EUR/USD, TWR frente a S&P 500, MWR/TIR) y **rentabilidad anual esperada ajustada al precio de hoy** (desde los flujos DCF vigentes), alertas de precio en Watchlist y estado Técnico.
-- [ ] 3.4 **Pantallas Portfolio y Watchlist + Riesgos de cartera:** reparto por estrategia (frente a bandas Macro), sector y concentración; **beta ponderada de la cartera y alertas de alta correlación** entre posiciones; **gráfico de Coste de Oportunidad** (Portfolio vs Watchlist).
-- [ ] 3.5 **Rediseño de la Portada (`/`):** vista minimalista con botón principal «Actualizar», franja fina de Macro, bandeja «Requiere tu atención», pulso compacto del Portfolio y hueco para próximos 15 días.
-- [ ] 3.6 **Ajustes · Calidad de datos (pendiente de la Fase 1.5):** apartado en los ajustes de la app que muestre el informe de `federales health` (categorías, regresiones, estado de la revisión: `no hace falta`, `omitida sin modelo`, `esperando a la skill`, `hecha`) y las propuestas del LLM pendientes con su causa y la etiqueta citada, con botones «Aceptar» / «Rechazar» que llamen a `src/financials/health.py` (`proposals()`, `decide()`); al aceptar una etiqueta se avisa de que sube la versión de `config/financial_data.json` y la próxima ejecución vuelve a extraer.
-- [ ] 3.7 **Auditoría de cierre** (`docs/audits/fase3_cartera_watchlist.md`).
+- [x] 3.1 **Puerta FAST → DEEP (`config/strategies/*.json` + UI FAST):** `combined ≥ 90` automático (tope de seguridad `10`, sin `retention_rank`), `80 ≤ combined < 90` elegible manualmente con contraste 10-K al vuelo y `< 80` bloqueada para DEEP nuevo (nunca bloquea Portfolio/Watchlist); clave `(CIK, estrategia)` consolidada en `technical_plan`, DEEP y UI.
+- [x] 3.2 **Esquema SQLite de seguimiento (`SCHEMA_8`, `data/federales.db`):** tablas de Watchlist `(CIK, estrategia)`, Portfolio (1 estrategia por posición, formulario mínimo con autorrelleno de estrategia/`EUR-USD`/comisión), splits, dividendos (propuestos al `15 %` editable / confirmados en 1 clic / manuales), instantáneas diarias desde el día 1 y archivado sin borrado.
+- [x] 3.3 **Motor de actualización rápida (`src/portfolio/`, `federales update --fast`, sin LLM):** descarga en lote de precios/splits/dividendos (`yfinance` sin ajustar por dividendos) + `EUR/USD` (Yahoo + respaldo FRED `DEXUSEU`), rentabilidad EUR/USD desglosada (empresa + dividendos + divisa), TWR vs S&P 500, MWR/TIR y rentabilidad anual esperada recalculada hoy con DEEP (con ajuste post-split).
+- [x] 3.4 **Pantallas Portfolio (`/portfolio`) y Watchlist (`/watchlist`) + Riesgos:** reparto por estrategia vs bandas Macro (`±10 pts`), sectores FF12 (`≥ 35 %`) y FF48, concentración individual (`12 / 15 %`), beta ponderada vs `SPY`, alertas de alta correlación (`0,70 / 0,85`) y gráfico ECharts de Coste de Oportunidad (Portfolio + Watchlist).
+- [x] 3.5 **Rediseño de la Portada (`/`):** 4 bloques limpios (botón principal «Actualizar» con refresco HTMX + franja fina de Macro en 1 línea, bandeja «Requiere tu atención», pulso compacto del Portfolio y próximos 15 días).
+- [x] 3.6 **Ajustes · Calidad de datos (`/settings`):** informe de `federales health` por estrategia y propuestas del LLM pendientes con edición inline para aceptar, ajustar antes de aceptar o rechazar (avisando de la subida de versión de `config/financial_data.json`).
+- [x] 3.7 **Auditoría de cierre** (`docs/audits/fase3_cartera_watchlist.md`).
 
 ---
 
