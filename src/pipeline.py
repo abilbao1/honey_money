@@ -92,8 +92,10 @@ def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
 def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0, fetch_documents: bool = False) -> int:
     """Filter on the local data of the cutoff, then distress of the survivors.
 
-    fetch_documents (online run): downloads the SEC documents of the survivors between the filter
-    and the distress check; otherwise the documentary snapshot of the cutoff already on disk is used.
+    fetch_documents (online run): downloads the XBRL of the reports of the companies the filter leaves out for
+    missing data and filters again (src/fetch/sec_xbrl.py), then the SEC documents of the survivors before the
+    distress check; otherwise what is on disk is used. A full run (no limit) records its missing-data cases for
+    the maintenance of the extraction (src/financials/health.py).
     """
     from src.screening.offline import OfflineNetworkGuard
 
@@ -101,6 +103,20 @@ def screen(strategy: str, data_cutoff: str, run_dir: str, limit: int = 0, fetch_
     os.makedirs(run_dir, exist_ok=True)
     with OfflineNetworkGuard():
         survivors = _screen(strategy, data_cutoff, run_dir, limit=limit)
+    if fetch_documents:
+        from src.fetch import sec_xbrl
+
+        if sec_xbrl.run(sec_xbrl.targets_of_runs([run_dir]), data_cutoff):
+            with OfflineNetworkGuard():
+                survivors = _screen(strategy, data_cutoff, run_dir, limit=limit)
+    if not limit:
+        from src.db import connect
+        from src.financials import health
+
+        conn = connect()
+        n = health.record(conn, run_dir, _strategy(strategy)["strategy_id"])
+        logger.info(f"Missing-data cases recorded for maintenance: {n} (`federales health --run-dir {run_dir}`)")
+        conn.close()
     if survivors and fetch_documents:
         from src.fetch import sec_documents
 

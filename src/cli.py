@@ -42,8 +42,10 @@ screen / score always work on local files; only `fetch`, an online `run` and `de
 """
 import argparse
 import logging
+import json
 import sys
 from datetime import date
+from pathlib import Path
 
 from src import pipeline
 
@@ -107,6 +109,11 @@ def main(argv=None) -> int:
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
 
+    p_health = sub.add_parser("health", help="Companies left out for missing data: categories, new cases, regressions "
+                                             "against the previous run and, past a threshold, an LLM review.")
+    p_health.add_argument("--run-dir", required=True)
+    p_health.add_argument("--review", action="store_true", help="Ask for the LLM review even below the thresholds.")
+
     p_fetch = sub.add_parser("fetch", help="Download data (network).")
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
     fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
@@ -132,6 +139,8 @@ def main(argv=None) -> int:
         _use_facts_zip(args.facts_zip)
     if args.command == "fetch":
         _fetch(args)
+    elif args.command == "health":
+        _health(args)
     elif args.command == "deep":
         _deep(args, parser)
     elif args.command == "macro":
@@ -293,6 +302,32 @@ def _ui(args, parser) -> None:
         from src.ui.app import create_app
 
         uvicorn.run(create_app(), **kwargs)
+
+
+def _health(args) -> None:
+    from src.db import connect
+    from src.deep import llm
+    from src.financials import health
+
+    conn = connect()
+    meta = json.loads((Path(args.run_dir) / "run.json").read_text(encoding="utf-8"))
+    health.record(conn, args.run_dir, meta["strategy_id"])
+    rep = health.report(conn, args.run_dir)
+    review = None
+    if rep["review_due"] or args.review:
+        system, user, allowed = health.review_request(rep)
+        key, answer = llm.ask(conn, f"health:{rep['strategy_id']}:{rep['cutoff']}", system, user)
+        if answer is None:
+            print(f"LLM review waiting for the skill deep-llm: data/deep/queue/{key}.request.json; run again afterwards.")
+        else:
+            errors = health.validate_review(answer, allowed)
+            if errors:
+                print("LLM review rejected (it cites what is not in the evidence):\n- " + "\n- ".join(errors))
+            else:
+                review = answer
+    text = health.render(rep, review)
+    (Path(args.run_dir) / "data_quality.md").write_text(text, encoding="utf-8")
+    print(text)
 
 
 def _fetch(args) -> None:
