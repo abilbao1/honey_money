@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set m = view.macro.snap if view.macro.available else None %}
+{% if m and m.tactical.review_watchlist %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="alert">
+  <div>
+    <strong>Aviso táctico Macro ({{ view.macro.selected }}):</strong> {{ m.tactical.note }}
+  </div>
+  <a href="/macro" class="btn btn-sm btn-warning">Ver clima Macro</a>
+</div>
+{% endif %}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="text-secondary small">
+    Seguimiento por <strong>(CIK, estrategia)</strong> · Solo empresas estadounidenses cubiertas por SEC EDGAR.
+    {% if view.last_update %} · Última actualización: <strong>{{ view.last_update }}</strong>{% endif %}
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <form hx-post="/jobs/run" hx-target="#wl-update-banner" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="action" value="update_fast" />
+      <input type="hidden" name="inline_banner" value="1" />
+      <button type="submit" class="btn btn-primary btn-sm">Actualizar precios y rentabilidades</button>
+    </form>
+  </div>
+</div>
+
+<div id="wl-update-banner"></div>
+
+<!-- Add to Watchlist compact form -->
+<div class="card mb-3">
+  <div class="card-header">
+    <h3 class="card-title">Añadir empresa a Watchlist</h3>
+  </div>
+  <div class="card-body py-3">
+    <form method="post" action="/watchlist/add" class="row g-2 align-items-end">
+      <input type="hidden" name="return_to" value="/watchlist" />
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Ticker EE. UU.</label>
+        <input type="text" name="ticker" class="form-control form-control-sm text-uppercase" placeholder="Ej. DECK" required />
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1">Estrategia</label>
+        <select name="strategy_id" class="form-select form-select-sm">
+          {% for sid, lbl in view.strategy_choices %}
+            <option value="{{ sid }}">{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Techo manual USD (opc.)</label>
+        <input type="number" step="0.01" name="target_price" class="form-control form-control-sm" placeholder="Auto DEEP" />
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-1">Nota breve (opcional)</label>
+        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Qué vigilar…" />
+      </div>
+      <div class="col-12 col-md-2">
+        <button type="submit" class="btn btn-sm btn-outline-primary w-100">+ Añadir</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Active Watchlist table -->
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Empresas en vigilancia activa ({{ view.watchlist.active|length }})</h3>
+    <span class="text-secondary small">Ordenadas por rentabilidad esperada hoy (DEEP)</span>
+  </div>
+  {% if view.watchlist.active %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th>Empresa</th>
+          <th>Estrategia</th>
+          <th class="text-end">Precio hoy</th>
+          <th class="text-end">Techo / Rango</th>
+          <th class="text-end">Rent. esp. hoy</th>
+          <th>Zona</th>
+          <th>Tesis DEEP</th>
+          <th>Técnico</th>
+          <th class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in view.watchlist.active %}
+        <tr>
+          <td>
+            <div class="fw-bold">
+              {% if w.analysis_id %}
+                <a href="/deep/{{ w.analysis_id }}" class="text-decoration-none">{{ w.ticker }}</a>
+              {% else %}
+                {{ w.ticker }}
+              {% endif %}
+            </div>
+            <div class="text-secondary small text-truncate" style="max-width: 190px;">{{ w.name }}</div>
+            {% if w.notes %}<div class="text-secondary small fst-italic">{{ w.notes }}</div>{% endif %}
+          </td>
+          <td><span class="badge bg-blue-lt text-blue">{{ w.strategy_label }}</span></td>
+          <td class="text-end num">
+            <div>{{ w.price_usd|usd(2) }}</div>
+            {% if w.price_date %}<div class="text-secondary" style="font-size: 0.72rem;">{{ w.price_date }}</div>{% endif %}
+          </td>
+          <td class="text-end num">
+            <div>{{ w.effective_ceiling|usd(2) }}</div>
+            {% if w.distance_to_max_pct is not none %}
+              <div class="small {% if w.distance_to_max_pct <= 0 %}text-success{% else %}text-secondary{% endif %}">
+                {{ w.distance_to_max_pct|pct(1, true) }}
+              </div>
+            {% endif %}
+          </td>
+          <td class="text-end num">
+            {% if w.expected_return is not none %}
+              <span class="fed-pill {% if w.expected_return >= 0.11 %}fed-pill-green{% elif w.expected_return >= 0.09 %}fed-pill-amber{% else %}fed-pill-red{% endif %}">
+                {{ w.expected_return|pct(1) }}
+              </span>
+            {% else %}
+              <span class="badge bg-secondary-lt text-secondary">Sin tesis DEEP</span>
+            {% endif %}
+          </td>
+          <td><span class="fed-pill fed-pill-{{ w.zone_color }}">{{ w.zone_label }}</span></td>
+          <td>
+            {% if w.has_deep %}
+              <span class="fed-pill {% if (w.alert_level or 0) >= 3 %}fed-pill-red{% elif (w.alert_level or 0) >= 2 %}fed-pill-amber{% else %}fed-pill-green{% endif %}">
+                {{ w.thesis_state }} ({{ w.alert_level }})
+              </span>
+            {% else %}
+              <span class="text-secondary small">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if w.tech_status %}
+              <a href="/technical?ticker={{ w.ticker }}" class="small text-decoration-none">{{ w.tech_status_es }}</a>
+            {% else %}
+              <span class="text-secondary small">—</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-flex justify-content-end flex-wrap gap-1">
+              <a href="/portfolio?prefill_ticker={{ w.ticker }}&prefill_strategy={{ w.strategy_id }}"
+                 class="btn btn-sm py-0 px-2 btn-outline-success" title="Registrar entrada en Portfolio con esta estrategia">
+                Pasar a Portfolio
+              </a>
+              <form hx-post="/jobs/run" hx-target="#wl-update-banner" hx-swap="innerHTML" class="d-inline">
+                <input type="hidden" name="action" value="deep_single" />
+                <input type="hidden" name="strategy" value="{{ w.strategy_id }}" />
+                <input type="hidden" name="ticker" value="{{ w.ticker }}" />
+                <input type="hidden" name="inline_banner" value="1" />
+                <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-primary" title="Nunca bloqueado para empresas en Watchlist">
+                  Revisar DEEP
+                </button>
+              </form>
+              <form method="post" action="/watchlist/{{ w.id }}/archive" class="d-inline">
+                <input type="hidden" name="reason" value="Archivada desde Watchlist" />
+                <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-secondary">Archivar</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body text-secondary">
+    Aún no tienes empresas en tu Watchlist. Puedes añadir una arriba o directamente con el botón <strong>+ WL</strong> desde la pantalla de <a href="/fast">FAST</a>.
+  </div>
+  {% endif %}
+</div>
+
+<!-- Archived Watchlist (no physical deletion) -->
+{% if view.watchlist.archived %}
+<details class="q-detail">
+  <summary><span>Archivadas ({{ view.watchlist.archived|length }}) — histórico conservado sin borrado</span></summary>
+  <div class="detail-body p-0">
+    <div class="table-responsive">
+      <table class="table table-vcenter table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Estrategia</th>
+            <th>Archivada el</th>
+            <th>Motivo</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in view.watchlist.archived %}
+          <tr>
+            <td><strong>{{ a.ticker }}</strong> <span class="text-secondary small">{{ a.name }}</span></td>
+            <td><span class="badge bg-secondary-lt">{{ a.strategy_label }}</span></td>
+            <td class="num small">{{ a.archived_at[:10] if a.archived_at else '—' }}</td>
+            <td class="small text-secondary">{{ a.archive_reason or '—' }}</td>
+            <td class="text-end">
+              <form method="post" action="/watchlist/{{ a.id }}/reactivate" class="d-inline">
+                <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-primary">Reactivar</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</details>
+{% endif %}
+{% endblock %}

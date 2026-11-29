@@ -4,12 +4,16 @@ import json
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from src.db import connect
+from src.portfolio import store as pf_store
+from src.screening.config.settings import settings
 from src.ui import data as D
 from src.ui.jobs import job_manager
 from src.ui.registry import get_module, nav_blocks
@@ -49,15 +53,28 @@ def _fmt_pts(v: Any, dec: int = 2, signed: bool = False) -> str:
     return s.replace(".", ",") + " %"
 
 
-def _fmt_usd(v: Any, dec: int = 2) -> str:
+def _fmt_usd(v: Any, dec: int = 2, signed: bool = False) -> str:
     if v is None or v == "":
         return "—"
     try:
         f = float(v)
     except (TypeError, ValueError):
         return "—"
-    s = f"{f:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    fmt = f"{f:+,.{dec}f}" if signed else f"{f:,.{dec}f}"
+    s = fmt.replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{s} $"
+
+
+def _fmt_eur(v: Any, dec: int = 2, signed: bool = False) -> str:
+    if v is None or v == "":
+        return "—"
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return "—"
+    fmt = f"{f:+,.{dec}f}" if signed else f"{f:,.{dec}f}"
+    s = fmt.replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{s} €"
 
 
 def _fmt_num(v: Any, dec: int = 2, signed: bool = False) -> str:
@@ -75,6 +92,21 @@ def _to_json_safe(v: Any) -> str:
     return json.dumps(v, ensure_ascii=False)
 
 
+def _opt_float(raw: Optional[str]) -> Optional[float]:
+    if raw is None or not str(raw).strip():
+        return None
+    return float(str(raw).strip().replace(",", "."))
+
+
+def _redirect_msg(url: str, msg: str = "", err: str = "") -> RedirectResponse:
+    sep = "&" if "?" in url else "?"
+    if err:
+        return RedirectResponse(f"{url}{sep}err={quote(err)}", status_code=303)
+    if msg:
+        return RedirectResponse(f"{url}{sep}msg={quote(msg)}", status_code=303)
+    return RedirectResponse(url, status_code=303)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Federales", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -83,6 +115,7 @@ def create_app() -> FastAPI:
     templates.env.filters["pct"] = _fmt_pct
     templates.env.filters["pts"] = _fmt_pts
     templates.env.filters["usd"] = _fmt_usd
+    templates.env.filters["eur"] = _fmt_eur
     templates.env.filters["num"] = _fmt_num
     templates.env.filters["tojson_safe"] = _to_json_safe
 
@@ -95,17 +128,19 @@ def create_app() -> FastAPI:
             "running_jobs": job_manager.running_count(),
             "pending_llm_count": len(D.pending_llm_queue()),
             "today_iso": date.today().isoformat(),
+            "flash_msg": request.query_params.get("msg", ""),
+            "flash_err": request.query_params.get("err", ""),
             **extra,
         }
 
-    # --- Dashboard ---
+    # --- Minimalist Dashboard (4 clean blocks) ---
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
         summary = D.load_dashboard_summary()
         return templates.TemplateResponse(
             request,
             "dashboard.html",
-            _ctx(request, "dashboard", "Panel de inicio", summary=summary, jobs=job_manager.list_jobs()[:5]),
+            _ctx(request, "dashboard", "Inicio", summary=summary),
         )
 
     # --- Macro ---
@@ -169,6 +204,285 @@ def create_app() -> FastAPI:
             _ctx(request, "technical", "Análisis técnico y plan de entrada", view=view),
         )
 
+    # --- Watchlist (Phase 3) ---
+    @app.get("/watchlist", response_class=HTMLResponse)
+    def watchlist_page(request: Request):
+        view = D.load_watchlist_view()
+        return templates.TemplateResponse(
+            request,
+            "watchlist.html",
+            _ctx(request, "watchlist", "Watchlist · Lista de seguimiento", view=view),
+        )
+
+    @app.post("/watchlist/add")
+    def watchlist_add(
+        ticker: str = Form(...),
+        strategy_id: str = Form("VALUE_INVESTING"),
+        target_price: Optional[str] = Form(None),
+        notes: str = Form(""),
+        return_to: str = Form("/watchlist"),
+    ):
+        dest = return_to if return_to.startswith("/") else "/watchlist"
+        conn = connect()
+        try:
+            item = pf_store.add_to_watchlist(
+                conn,
+                ticker_or_cik=ticker,
+                strategy_id=strategy_id,
+                target_price=_opt_float(target_price),
+                notes=notes,
+            )
+            return _redirect_msg(dest, msg=f"{item['ticker']} ({item['strategy_id']}) añadida a Watchlist.")
+        except Exception as exc:
+            return _redirect_msg(dest, err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/watchlist/{item_id}/update")
+    def watchlist_update(
+        item_id: int,
+        target_price: Optional[str] = Form(None),
+        notes: str = Form(""),
+    ):
+        conn = connect()
+        try:
+            it = pf_store.update_watchlist_item(conn, item_id, target_price=_opt_float(target_price), notes=notes)
+            return _redirect_msg("/watchlist", msg=f"{it['ticker']} actualizada en Watchlist.")
+        except Exception as exc:
+            return _redirect_msg("/watchlist", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/watchlist/{item_id}/archive")
+    def watchlist_archive(item_id: int, reason: str = Form("")):
+        conn = connect()
+        try:
+            it = pf_store.archive_watchlist_item(conn, item_id, reason=reason)
+            return _redirect_msg("/watchlist", msg=f"{it['ticker']} archivada (el histórico se conserva).")
+        except Exception as exc:
+            return _redirect_msg("/watchlist", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/watchlist/{item_id}/reactivate")
+    def watchlist_reactivate(item_id: int):
+        conn = connect()
+        try:
+            it = pf_store.reactivate_watchlist_item(conn, item_id)
+            return _redirect_msg("/watchlist", msg=f"{it['ticker']} reactivada en Watchlist.")
+        except Exception as exc:
+            return _redirect_msg("/watchlist", err=str(exc))
+        finally:
+            conn.close()
+
+    # --- Portfolio (Phase 3) ---
+    @app.get("/portfolio", response_class=HTMLResponse)
+    def portfolio_page(
+        request: Request,
+        prefill_ticker: str = "",
+        prefill_strategy: str = "",
+    ):
+        view = D.load_portfolio_view()
+        return templates.TemplateResponse(
+            request,
+            "portfolio.html",
+            _ctx(
+                request,
+                "portfolio",
+                "Portfolio · Cartera",
+                view=view,
+                prefill_ticker=prefill_ticker.upper(),
+                prefill_strategy=prefill_strategy,
+            ),
+        )
+
+    @app.get("/api/portfolio/autofill")
+    def api_portfolio_autofill(ticker: str, trade_date: Optional[str] = None):
+        tk = ticker.strip().upper()
+        if not tk or not _SAFE_TICKER.match(tk):
+            raise HTTPException(status_code=400, detail="Ticker inválido")
+        conn = connect()
+        try:
+            info = pf_store.lookup_autofill(conn, tk, trade_date=trade_date, online=False)
+            return JSONResponse(info)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/portfolio/trade")
+    def portfolio_trade(
+        ticker: str = Form(...),
+        trade_type: str = Form("BUY"),
+        trade_date: str = Form(""),
+        shares: str = Form(...),
+        price_usd: str = Form(...),
+        strategy_id: str = Form(""),
+        fx_eurusd: str = Form(""),
+        commission_usd: str = Form("0"),
+        notes: str = Form(""),
+        close_reason: str = Form(""),
+    ):
+        conn = connect()
+        try:
+            res = pf_store.record_trade(
+                conn,
+                ticker_or_cik=ticker,
+                trade_type=trade_type,
+                trade_date=trade_date or date.today().isoformat(),
+                shares=float(shares.replace(",", ".")),
+                price_usd=float(price_usd.replace(",", ".")),
+                strategy_id=strategy_id or None,
+                fx_eurusd=_opt_float(fx_eurusd),
+                commission_usd=_opt_float(commission_usd) or 0.0,
+                notes=notes,
+                close_reason=close_reason,
+                online=False,
+            )
+            tr = res["trade"]
+            kind_es = "Compra" if tr["trade_type"] == "BUY" else "Venta"
+            return _redirect_msg(
+                "/portfolio",
+                msg=f"{kind_es} registrada: {tr['shares']:g} acc. de {tr['ticker']} a {tr['price_usd']:.2f} $.",
+            )
+        except Exception as exc:
+            return _redirect_msg("/portfolio", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/portfolio/trade/{trade_id}/void")
+    def portfolio_trade_void(trade_id: int):
+        conn = connect()
+        try:
+            pos = pf_store.void_trade(conn, trade_id)
+            return _redirect_msg("/portfolio", msg=f"Operación #{trade_id} anulada en {pos['ticker']} (sin borrado físico).")
+        except Exception as exc:
+            return _redirect_msg("/portfolio", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/portfolio/position/{position_id}/strategy")
+    def portfolio_assign_strategy(position_id: int, strategy_id: str = Form(...)):
+        conn = connect()
+        try:
+            pos = pf_store.assign_position_strategy(conn, position_id, strategy_id)
+            return _redirect_msg("/portfolio", msg=f"Estrategia {pos['strategy_id']} asignada a {pos['ticker']}.")
+        except Exception as exc:
+            return _redirect_msg("/portfolio", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/portfolio/split")
+    def portfolio_split(
+        ticker: str = Form(...),
+        split_date: str = Form(...),
+        ratio: str = Form(...),
+    ):
+        conn = connect()
+        try:
+            sp = pf_store.record_split(conn, ticker, split_date, float(ratio.replace(",", ".")), source="manual")
+            return _redirect_msg("/portfolio", msg=f"Split {sp['ratio']:g}:1 registrado para {sp['ticker']} ({sp['split_date']}).")
+        except Exception as exc:
+            return _redirect_msg("/portfolio", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/portfolio/dividend/manual")
+    def portfolio_dividend_manual(
+        ticker: str = Form(...),
+        ex_date: str = Form(...),
+        amount_per_share_usd: str = Form(...),
+        shares_at_ex: str = Form(""),
+        withholding_pct: str = Form("15"),
+        fx_eurusd: str = Form(""),
+    ):
+        conn = connect()
+        try:
+            wh = (float(withholding_pct.replace(",", ".")) / 100.0) if withholding_pct.strip() else None
+            dv = pf_store.record_manual_dividend(
+                conn,
+                ticker_or_cik=ticker,
+                ex_date=ex_date,
+                amount_per_share_usd=float(amount_per_share_usd.replace(",", ".")),
+                shares_at_ex=_opt_float(shares_at_ex),
+                withholding_rate=wh,
+                fx_eurusd=_opt_float(fx_eurusd),
+                online=False,
+            )
+            return _redirect_msg("/portfolio", msg=f"Dividendo registrado: {dv['ticker']} ({dv['net_usd']:.2f} $ netos).")
+        except Exception as exc:
+            return _redirect_msg("/portfolio", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/portfolio/dividend/{div_id}/decide")
+    def portfolio_dividend_decide(
+        div_id: int,
+        action: str = Form(...),
+        withholding_pct: str = Form(""),
+        amount_per_share_usd: str = Form(""),
+        fx_eurusd: str = Form(""),
+    ):
+        conn = connect()
+        try:
+            wh = (float(withholding_pct.replace(",", ".")) / 100.0) if withholding_pct.strip() else None
+            dv = pf_store.decide_dividend(
+                conn,
+                div_id=div_id,
+                action=action,
+                withholding_rate=wh,
+                amount_per_share_usd=_opt_float(amount_per_share_usd),
+                fx_eurusd=_opt_float(fx_eurusd),
+            )
+            label = "confirmado" if dv["status"] == "confirmed" else "descartado"
+            return _redirect_msg("/portfolio", msg=f"Dividendo de {dv['ticker']} ({dv['ex_date']}) {label}.")
+        except Exception as exc:
+            return _redirect_msg("/portfolio", err=str(exc))
+        finally:
+            conn.close()
+
+    # --- Settings · Data Quality (`federales health`, Task 3.6) ---
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request):
+        view = D.load_settings_health_view()
+        return templates.TemplateResponse(
+            request,
+            "settings.html",
+            _ctx(request, "settings", "Ajustes · Calidad de datos", view=view),
+        )
+
+    @app.post("/settings/health/proposal/{proposal_id}/decide")
+    def settings_health_decide(
+        proposal_id: int,
+        action: str = Form(...),
+        prop_type: str = Form(""),
+        concept: str = Form(""),
+        tag: str = Form(""),
+    ):
+        from src.financials import health
+
+        accept = action.strip().lower() == "accept"
+        override = None
+        if accept and (prop_type.strip() or concept.strip() or tag.strip()):
+            override = {
+                "type": prop_type.strip(),
+                "concept": concept.strip(),
+                "tag": tag.strip(),
+            }
+        conn = connect()
+        try:
+            result = health.decide(conn, proposal_id, accept=accept, override=override)
+            extra = (
+                " Sube la versión de config/financial_data.json: la próxima ejecución volverá a extraer los datos."
+                if accept and "financial_data.json" in result
+                else ""
+            )
+            return _redirect_msg("/settings", msg=f"Propuesta #{proposal_id}: {result}.{extra}")
+        except Exception as exc:
+            return _redirect_msg("/settings", err=str(exc))
+        finally:
+            conn.close()
+
     # --- Upcoming planned modules ---
     @app.get("/upcoming/{slug}", response_class=HTMLResponse)
     def upcoming_module(request: Request, slug: str):
@@ -214,6 +528,20 @@ def create_app() -> FastAPI:
             {"request": request, "running_jobs": job_manager.running_count()},
         )
 
+    @app.get("/jobs/update-banner/{job_id}", response_class=HTMLResponse)
+    def jobs_update_banner(request: Request, job_id: str):
+        job = job_manager.get_job(job_id)
+        if not job:
+            return HTMLResponse("")
+        resp = templates.TemplateResponse(
+            request,
+            "partials/update_banner.html",
+            {"request": request, "job": job},
+        )
+        if job["status"] == "done":
+            resp.headers["HX-Refresh"] = "true"
+        return resp
+
     @app.post("/jobs/run", response_class=HTMLResponse)
     def jobs_run(
         request: Request,
@@ -221,8 +549,10 @@ def create_app() -> FastAPI:
         strategy: str = Form("value-investing"),
         cutoff: str = Form(""),
         ticker: str = Form(""),
+        run_name: str = Form(""),
         offline: Optional[str] = Form(None),
         explain: Optional[str] = Form(None),
+        inline_banner: Optional[str] = Form(None),
     ):
         is_offline = offline in ("1", "true", "on", "yes")
         is_explain = explain in ("1", "true", "on", "yes")
@@ -240,7 +570,14 @@ def create_app() -> FastAPI:
 
         cli_args: List[str]
         label: str
-        if action == "macro":
+        if action == "update_fast":
+            cli_args = ["update", "--fast"]
+            if clean_cutoff:
+                cli_args += ["--cutoff", clean_cutoff]
+            if is_offline:
+                cli_args.append("--offline")
+            label = "Actualización rápida (precios, EUR/USD, rent. esperada y Macro)"
+        elif action == "macro":
             cli_args = ["macro"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
@@ -267,6 +604,33 @@ def create_app() -> FastAPI:
             if clean_tickers:
                 cli_args += ["--only", *clean_tickers]
             label = "Seguimiento DEEP (" + (", ".join(clean_tickers) if clean_tickers else "todas") + ")"
+        elif action == "deep_single":
+            if not clean_tickers:
+                raise HTTPException(status_code=400, detail="Indica un ticker para analizar en DEEP")
+            if not run_name or not _SAFE_TOKEN.match(run_name):
+                # Find latest FAST run matching strategy if run_name not specified
+                all_runs = D.list_fast_runs()
+                sid = strategy.strip().upper().replace("-", "_")
+                match = next((r for r in all_runs if r["strategy_id"] == sid), all_runs[0] if all_runs else None)
+                if not match:
+                    raise HTTPException(status_code=404, detail="No existe ningún corte FAST disponible")
+                run_path = match["path"]
+            else:
+                run_path = str(settings.DATA_DIR / "runs" / run_name)
+                if not Path(run_path).is_dir():
+                    raise HTTPException(status_code=404, detail="Corte FAST no encontrado")
+            cli_args = ["deep", "--run-dir", run_path, "--only", *clean_tickers]
+            if is_offline:
+                cli_args.append("--offline")
+            label = f"DEEP ({', '.join(clean_tickers)})"
+        elif action == "health_review":
+            if not run_name or not _SAFE_TOKEN.match(run_name):
+                raise HTTPException(status_code=400, detail="Nombre de corte inválido")
+            run_path = str(settings.DATA_DIR / "runs" / run_name)
+            if not Path(run_path).is_dir():
+                raise HTTPException(status_code=404, detail="Corte FAST no encontrado")
+            cli_args = ["health", "--run-dir", run_path, "--review"]
+            label = f"Revisión calidad de datos ({run_name})"
         elif action == "fast_run":
             if not _SAFE_TOKEN.match(strategy):
                 raise HTTPException(status_code=400, detail="Estrategia inválida")
@@ -280,6 +644,12 @@ def create_app() -> FastAPI:
 
         job = job_manager.start(action=action, label=label, cli_args=cli_args)
         if request.headers.get("HX-Request"):
+            if inline_banner in ("1", "true", "yes"):
+                return templates.TemplateResponse(
+                    request,
+                    "partials/update_banner.html",
+                    {"request": request, "job": job.to_dict()},
+                )
             return templates.TemplateResponse(
                 request,
                 "partials/jobs_panel.html",

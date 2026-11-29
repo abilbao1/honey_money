@@ -1,0 +1,25 @@
+{% if job.status == 'running' %}
+<div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center justify-content-between gap-2"
+     hx-get="/jobs/update-banner/{{ job.id }}"
+     hx-trigger="every 1.5s"
+     hx-swap="outerHTML">
+  <div class="d-flex align-items-center gap-2 small">
+    <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+    <span>
+      <strong>{{ job.label }}</strong> — en curso…
+      {% if job.logs %}<span class="text-secondary ms-1">{{ job.logs[-1] }}</span>{% endif %}
+    </span>
+  </div>
+  <a href="/jobs" class="small text-decoration-none">Ver consola</a>
+</div>
+{% elif job.status == 'done' %}
+<div class="alert alert-success py-2 px-3 mb-3 small">
+  <strong>{{ job.label }}</strong> completada ({{ job.finished_at }}). Actualizando vista…
+</div>
+{% elif job.status == 'error' %}
+<div class="alert alert-danger py-2 px-3 mb-3 small">
+  <strong>Error en {{ job.label }}</strong> (código {{ job.return_code }}).
+  {% if job.logs %}<div class="mt-1"><code>{{ job.logs[-1] }}</code></div>{% endif %}
+  <a href="/jobs" class="d-inline-block mt-1">Ver detalle en Centro de tareas</a>
+</div>
+{% endif %}

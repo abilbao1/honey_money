@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="text-secondary small">
+    Mantenimiento de la extracción SEC (<code>federales health</code>) · Versión actual de
+    <code>config/financial_data.json</code>: <strong>v{{ view.financial_data_version }}</strong>
+  </div>
+  {% if view.no_model_why %}
+    <span class="badge bg-secondary-lt text-secondary">Revisión LLM: {{ view.no_model_why }}</span>
+  {% endif %}
+</div>
+
+<div id="settings-job-banner"></div>
+
+<!-- Pending LLM Proposals (Accept, Adjust & Accept, or Reject) -->
+<div class="card mb-4">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Propuestas pendientes de etiquetas XBRL ({{ view.pending_proposals|length }})</h3>
+    <span class="text-secondary small">Al aceptar una etiqueta sube la versión de <code>config/financial_data.json</code> y la próxima ejecución volverá a extraer</span>
+  </div>
+  {% if view.pending_proposals %}
+  <div class="list-group list-group-flush">
+    {% for p in view.pending_proposals %}
+    <div class="list-group-item py-3">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <div>
+          <strong class="fs-4">{{ p.ticker }}</strong>
+          <span class="badge bg-blue-lt text-blue ms-1">{{ p.strategy_id }}</span>
+          <span class="badge bg-amber-lt text-amber ms-1">{{ p.category_label }}</span>
+          <span class="text-secondary small ms-2">Corte {{ p.cutoff }}</span>
+        </div>
+        <span class="text-secondary small">Propuesta #{{ p.id }}</span>
+      </div>
+      <div class="small mb-2">
+        <strong>Causa detectada:</strong> {{ p.cause or '—' }}
+        {% if p.how %}<div class="text-secondary mt-1">Cómo aplicarlo: {{ p.how }}</div>{% endif %}
+      </div>
+
+      <form method="post" action="/settings/health/proposal/{{ p.id }}/decide" class="row g-2 align-items-end mt-1">
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Tipo</label>
+          <select name="prop_type" class="form-select form-select-sm">
+            {% for t in ['add_tag', 'custom_pattern', 'imputation', 'leave_out'] %}
+              <option value="{{ t }}" {% if p.type == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Concepto</label>
+          <select name="concept" class="form-select form-select-sm">
+            <option value="{{ p.concept }}">{{ p.concept or '(ninguno)' }}</option>
+            {% for con in view.concepts if con != p.concept %}
+              <option value="{{ con }}">{{ con }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Etiqueta citada (editable antes de aceptar)</label>
+          <input type="text" name="tag" value="{{ p.tag or '' }}" class="form-control form-control-sm font-monospace" />
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" name="action" value="accept" class="btn btn-sm btn-success flex-grow-1">Aceptar</button>
+          <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger">Rechazar</button>
+        </div>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card-body text-secondary">
+    No hay propuestas pendientes del LLM en este momento.
+  </div>
+  {% endif %}
+</div>
+
+<!-- Latest health reports by strategy -->
+<div class="row row-cards mb-4">
+  {% if view.runs %}
+    {% for r in view.runs %}
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-header d-flex align-items-center justify-content-between">
+          <div>
+            <h3 class="card-title m-0">{{ r.strategy_id }}</h3>
+            <div class="text-secondary small">Corte {{ r.cutoff }} (ant.: {{ r.previous_cutoff or 'ninguno' }})</div>
+          </div>
+          <span class="fed-pill fed-pill-{{ r.review_color }}">{{ r.review_status_es }}</span>
+        </div>
+        <div class="card-body">
+          <div class="d-flex justify-content-between small mb-2">
+            <span>Empresas sin dato: <strong class="num">{{ r.companies }}</strong></span>
+            <span>Regresiones: <strong class="num {% if r.regressions_count > 0 %}text-danger{% endif %}">{{ r.regressions_count }}</strong></span>
+          </div>
+          {% if r.categories %}
+          <table class="table table-sm mb-2">
+            <thead>
+              <tr><th>Categoría</th><th class="text-end">Ahora</th><th class="text-end">Antes</th></tr>
+            </thead>
+            <tbody>
+              {% for cat in r.categories %}
+              <tr>
+                <td class="small">{{ cat.label }}</td>
+                <td class="text-end num small fw-semibold">{{ cat.now }}</td>
+                <td class="text-end num small text-secondary">{{ cat.before }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% endif %}
+          {% if r.regressions %}
+          <div class="small text-danger mb-2">
+            Regresiones:
+            {% for reg in r.regressions[:5] %}
+              <span class="badge bg-red-lt text-red me-1">{{ reg.ticker }} ({{ reg.metric }})</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <form hx-post="/jobs/run" hx-target="#settings-job-banner" hx-swap="innerHTML" class="mt-2">
+            <input type="hidden" name="action" value="health_review" />
+            <input type="hidden" name="run_name" value="{{ r.run_name }}" />
+            <input type="hidden" name="inline_banner" value="1" />
+            <button type="submit" class="btn btn-sm btn-outline-primary w-100">Lanzar revisión LLM (health)</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+  <div class="col-12">
+    <div class="card"><div class="card-body text-secondary">Todavía no hay ejecuciones registradas en <code>data_quality_run</code>.</div></div>
+  </div>
+  {% endif %}
+</div>
+
+{% if view.decided_proposals %}
+<details class="q-detail">
+  <summary><span>Historial reciente de propuestas decididas ({{ view.decided_proposals|length }})</span></summary>
+  <div class="detail-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter mb-0">
+        <thead>
+          <tr><th>#</th><th>Ticker</th><th>Categoría</th><th>Tipo / Concepto / Etiqueta</th><th>Estado</th><th>Fecha</th></tr>
+        </thead>
+        <tbody>
+          {% for d in view.decided_proposals %}
+          <tr>
+            <td class="num">{{ d.id }}</td>
+            <td><strong>{{ d.ticker }}</strong></td>
+            <td class="small">{{ d.category_label }}</td>
+            <td class="small font-monospace">{{ d.type }} {{ d.concept }} {{ d.tag }}</td>
+            <td><span class="fed-pill {% if d.status == 'accepted' %}fed-pill-green{% else %}fed-pill-none{% endif %}">{{ 'Aceptada' if d.status == 'accepted' else 'Rechazada' }}</span></td>
+            <td class="num small">{{ d.decided_at[:10] if d.decided_at else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</details>
+{% endif %}
+{% endblock %}

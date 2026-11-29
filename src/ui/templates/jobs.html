@@ -13,6 +13,23 @@
 </div>
 {% endif %}
 
+<div class="card mb-3">
+  <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <strong>Actualización rápida (sin LLM):</strong>
+      <span class="text-secondary small">precios en lote, EUR/USD, splits, dividendos propuestos, rentabilidad esperada hoy y Macro.</span>
+    </div>
+    <form hx-post="/jobs/run" hx-target="#jobs-live-panel" hx-swap="innerHTML" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="action" value="update_fast" />
+      <label class="form-check form-check-sm m-0">
+        <input class="form-check-input" type="checkbox" name="offline" value="1" />
+        <span class="form-check-label small">Offline</span>
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm">Lanzar actualización rápida</button>
+    </form>
+  </div>
+</div>
+
 <div class="row row-cards mb-3">
   <!-- Macro job -->
   <div class="col-md-6 col-lg-3">

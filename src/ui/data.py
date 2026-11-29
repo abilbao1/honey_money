@@ -217,6 +217,19 @@ def list_fast_runs() -> List[Dict[str, Any]]:
     return runs
 
 
+def _strategy_selection_cfg(strategy_id: str) -> Dict[str, Any]:
+    cfg_dir = REPO_ROOT / "config" / "strategies"
+    if cfg_dir.is_dir():
+        for p in cfg_dir.glob("*.json"):
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                if raw.get("strategy_id") == strategy_id:
+                    return raw.get("selection") or {}
+            except Exception:
+                continue
+    return {"min_quality": 70, "auto_threshold": 90, "manual_threshold": 80, "max_auto_companies": 10}
+
+
 def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
     runs = list_fast_runs()
     selected_meta = next((r for r in runs if r["name"] == run_name), runs[0] if runs else None)
@@ -233,20 +246,68 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
 
     rpath = Path(selected_meta["path"])
     csv_path = rpath / "company_scores.csv"
+    sel_cfg = _strategy_selection_cfg(selected_meta["strategy_id"])
+    qmin = float(sel_cfg.get("min_quality", 70))
+    auto_t = float(sel_cfg.get("auto_threshold", 90))
+    manual_t = float(sel_cfg.get("manual_threshold", 80))
+    max_auto = int(sel_cfg.get("max_auto_companies", 10))
+
+    # Optional coverage & CIK map from company_scores.json
+    extra_by_ticker: Dict[str, Dict[str, Any]] = {}
+    json_path = rpath / "company_scores.json"
+    if json_path.is_file():
+        try:
+            payload = json.loads(json_path.read_text(encoding="utf-8"))
+            for rec in payload.get("companies") or []:
+                extra_by_ticker[rec["ticker"]] = {
+                    "cik": str(rec.get("cik") or "").zfill(10),
+                    "covered": bool((rec.get("quality") or {}).get("covered", True)),
+                    "gate": (rec.get("selection") or {}).get("gate"),
+                }
+        except Exception:
+            pass
+
     companies: List[Dict[str, Any]] = []
+    auto_used = 0
     with csv_path.open("r", encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
             selected_flag = str(row.get("selected", "")).strip().lower() in ("true", "1", "yes", "si", "sí")
+            tk = row.get("ticker", "")
+            ex = extra_by_ticker.get(tk) or {}
+            qual = _safe_float(row.get("quality"))
+            comb = _safe_float(row.get("combined"))
+            ten_k = (row.get("ten_k_check") or "").strip()
+            covered = ex.get("covered", True)
+            raw_gate = (row.get("gate") or ex.get("gate") or "").strip().lower()
+            if raw_gate in ("auto", "manual", "blocked"):
+                gate = raw_gate
+            else:
+                if not covered or qual is None or qual < qmin or comb is None or ten_k == "BLOCKED":
+                    gate = "blocked"
+                elif comb >= auto_t:
+                    if auto_used < max_auto:
+                        auto_used += 1
+                        gate = "auto"
+                    else:
+                        gate = "manual"
+                elif comb >= manual_t:
+                    gate = "manual"
+                else:
+                    gate = "blocked"
+
             companies.append({
                 "rank": int(float(row["rank"])) if row.get("rank") else None,
-                "selected": selected_flag,
-                "ticker": row.get("ticker", ""),
+                "selected": selected_flag or gate == "auto",
+                "gate": gate,
+                "cik": ex.get("cik", ""),
+                "covered": covered,
+                "ticker": tk,
                 "name": row.get("name", ""),
-                "quality": _safe_float(row.get("quality")),
+                "quality": qual,
                 "quality_before_penalties": _safe_float(row.get("quality_before_penalties")),
                 "penalty_factor": _safe_float(row.get("penalty_factor")),
                 "valuation": _safe_float(row.get("valuation")),
-                "combined": _safe_float(row.get("combined")),
+                "combined": comb,
                 "pillar_profitability": _safe_float(row.get("pillar_profitability")),
                 "pillar_resilience": _safe_float(row.get("pillar_resilience")),
                 "pillar_shareholder": _safe_float(row.get("pillar_shareholder")),
@@ -256,12 +317,20 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 "industry": row.get("industry", ""),
                 "business_model": row.get("business_model", ""),
                 "life_cycle": row.get("life_cycle_adjusted", ""),
-                "ten_k_check": row.get("ten_k_check", ""),
+                "ten_k_check": ten_k,
                 "reason": row.get("reason", ""),
             })
 
     # Optional funnel summary from filter.json
-    funnel: Dict[str, Any] = {"scored": len(companies), "selected": sum(1 for c in companies if c["selected"])}
+    funnel: Dict[str, Any] = {
+        "scored": len(companies),
+        "selected": sum(1 for c in companies if c["gate"] == "auto"),
+        "manual_eligible": sum(1 for c in companies if c["gate"] == "manual"),
+        "blocked": sum(1 for c in companies if c["gate"] == "blocked"),
+        "auto_threshold": auto_t,
+        "manual_threshold": manual_t,
+        "max_auto_companies": max_auto,
+    }
     filter_path = rpath / "filter.json"
     if filter_path.is_file():
         try:
@@ -281,10 +350,16 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
         except Exception:
             pass
 
-    # Link tickers that already have a finished DEEP analysis
-    deep_by_ticker = _latest_deep_id_by_ticker()
+    # Link tickers with matching (ticker, strategy_id) DEEP analysis, Watchlist and Portfolio status
+    strat_id = selected_meta["strategy_id"]
+    deep_by_pair = _latest_deep_id_by_pair()
+    tracked_wl, tracked_pf = _tracked_sets(strat_id)
     for c in companies:
-        c["deep_id"] = deep_by_ticker.get(c["ticker"])
+        tk_u = c["ticker"].upper()
+        c["deep_id"] = deep_by_pair.get((tk_u, strat_id))
+        c["in_watchlist"] = tk_u in tracked_wl
+        c["in_portfolio"] = tk_u in tracked_pf
+        c["can_send_deep"] = (c["gate"] in ("auto", "manual")) or c["in_watchlist"] or c["in_portfolio"]
 
     bias_md = ""
     bias_path = rpath / "bias_report.md"
@@ -347,21 +422,47 @@ def _fast_for_analysis(conn: sqlite3.Connection, fast_run_id: Optional[int], fal
     return _stub_fast_run(str(rdir), row["strategy_id"], row["strategy_version"], row["data_cutoff"])
 
 
-def _latest_deep_id_by_ticker() -> Dict[str, int]:
+def _latest_deep_id_by_pair() -> Dict[Tuple[str, str], int]:
     conn = _connect_if_exists()
     if not conn:
         return {}
     try:
         rows = conn.execute(
-            "SELECT a.id, c.ticker FROM analysis a JOIN company c ON c.cik=a.cik "
+            "SELECT a.id, UPPER(c.ticker) AS ticker, COALESCE(f.strategy_id, '') AS strategy_id "
+            "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
             "WHERE a.stage='done' ORDER BY a.id ASC"
         ).fetchall()
-        return {r["ticker"]: r["id"] for r in rows}
+        return {(r["ticker"], r["strategy_id"]): r["id"] for r in rows}
     finally:
         conn.close()
 
 
-def _latest_tech_tickers() -> Dict[str, Dict[str, Any]]:
+def _tracked_sets(strategy_id: str) -> Tuple[set, set]:
+    conn = _connect_if_exists()
+    if not conn:
+        return set(), set()
+    try:
+        wl = {
+            str(r["ticker"]).upper()
+            for r in conn.execute(
+                "SELECT ticker FROM watchlist_item WHERE strategy_id=? AND status='active'",
+                (strategy_id,),
+            ).fetchall()
+        }
+        pf = {
+            str(r["ticker"]).upper()
+            for r in conn.execute(
+                "SELECT ticker FROM portfolio_position WHERE status='open'"
+            ).fetchall()
+        }
+        return wl, pf
+    except sqlite3.OperationalError:
+        return set(), set()
+    finally:
+        conn.close()
+
+
+def _latest_tech_by_pair() -> Dict[Tuple[str, str], Dict[str, Any]]:
     conn = _connect_if_exists()
     if not conn:
         return {}
@@ -369,7 +470,11 @@ def _latest_tech_tickers() -> Dict[str, Dict[str, Any]]:
         rows = conn.execute(
             "SELECT * FROM technical_plan ORDER BY cutoff ASC, id ASC"
         ).fetchall()
-        return {r["ticker"]: dict(r) for r in rows}
+        out: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for r in rows:
+            d = dict(r)
+            out[(str(d["ticker"]).upper(), str(d.get("strategy_id") or ""))] = d
+        return out
     except sqlite3.OperationalError:
         return {}
     finally:
@@ -411,7 +516,7 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
                 ordered_rows.append(r)
         selected_rows = list(picked.values()) if latest_only else ordered_rows
 
-        tech_map = _latest_tech_tickers()
+        tech_map = _latest_tech_by_pair()
         fast_cache: Dict[int, Any] = {}
         entries: List[Dict[str, Any]] = []
 
@@ -440,7 +545,8 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
                 for q, (col, _, _) in zip(prof["questions"], ans)
             ]
 
-            tech = tech_map.get(r["ticker"])
+            tk_u = str(r["ticker"]).upper()
+            tech = tech_map.get((tk_u, r["strategy_id"] or "")) or tech_map.get((tk_u, ""))
             entries.append({
                 "id": r["id"],
                 "cik": r["cik"],
@@ -578,9 +684,9 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
                 "text_html": HR._inline(rv["text"]) if rv["text"] else "",
             })
 
-        # Check matching technical plan
-        tech_map = _latest_tech_tickers()
-        tech = tech_map.get(a["ticker"])
+        # Check matching technical plan for (ticker, strategy_id)
+        tech_map = _latest_tech_by_pair()
+        tech = tech_map.get((str(a["ticker"]).upper(), fast.strategy_id or "")) or tech_map.get((str(a["ticker"]).upper(), ""))
 
         # Other analyses for the same ticker (history selector)
         siblings = conn.execute(
@@ -705,22 +811,25 @@ def _build_deep_projection_chart(d: Dict[str, Any]) -> Dict[str, Any]:
 
 def list_technical_plans() -> List[Dict[str, Any]]:
     tdir = settings.DATA_DIR / "technical"
-    latest_by_ticker: Dict[str, Dict[str, Any]] = {}
+    latest_by_pair: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
     if tdir.is_dir():
         for p in sorted(tdir.glob("*.json")):
             stem = p.stem
             if "_" not in stem:
                 continue
-            cutoff, ticker = stem.split("_", 1)
+            cutoff, rest = stem.split("_", 1)
             try:
                 raw = json.loads(p.read_text(encoding="utf-8"))
                 plan = raw.get("plan") or {}
                 prof = raw.get("profile") or {}
                 align = plan.get("price_valuation_alignment") or {}
                 fc = plan.get("fundamental_context") or {}
+                ticker = str(plan.get("ticker") or rest.split("_", 1)[0]).upper()
+                strat_id = str(plan.get("strategy_id") or "")
                 entry = {
                     "ticker": ticker,
+                    "strategy_id": strat_id,
                     "company_name": plan.get("company_name", ticker),
                     "cutoff": cutoff,
                     "analysis_id": plan.get("deep_analysis_id"),
@@ -741,9 +850,10 @@ def list_technical_plans() -> List[Dict[str, Any]]:
                     "allow_pyramiding": plan.get("allow_pyramiding"),
                     "json_path": str(p),
                 }
-                prev = latest_by_ticker.get(ticker)
+                pair = (ticker, strat_id)
+                prev = latest_by_pair.get(pair)
                 if not prev or cutoff >= prev["cutoff"]:
-                    latest_by_ticker[ticker] = entry
+                    latest_by_pair[pair] = entry
             except Exception:
                 continue
 
@@ -757,8 +867,8 @@ def list_technical_plans() -> List[Dict[str, Any]]:
         "NO_VALID_ENTRY": 7,
         "REQUIRE_FUNDAMENTAL_REVIEW": 8,
     }
-    rows = list(latest_by_ticker.values())
-    rows.sort(key=lambda r: (order_priority.get(r["plan_status"], 99), r["ticker"]))
+    rows = list(latest_by_pair.values())
+    rows.sort(key=lambda r: (order_priority.get(r["plan_status"], 99), r["ticker"], r.get("strategy_id", "")))
     return rows
 
 
@@ -906,30 +1016,333 @@ def load_technical_view(ticker: Optional[str] = None) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Dashboard
+# Portfolio, Watchlist, Minimalist Dashboard & Settings (Data Quality Health)
 # ---------------------------------------------------------------------------
 
-def load_dashboard_summary() -> Dict[str, Any]:
-    macro = load_macro_view(years=1)
-    fast_runs = list_fast_runs()
-    deep = list_deep_analyses(latest_only=True)
-    tech_plans = list_technical_plans()
-    for tp in tech_plans:
-        tp["status_color"] = _status_badge_color(tp["plan_status"])
+def _load_portfolio_and_watchlist(as_of: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any], Optional[str]]:
+    """Loads Portfolio + Watchlist deterministically from SQLite + local caches (zero network on page load)."""
+    from src.portfolio.config import load as load_pf_cfg
+    from src.portfolio.market import fetch_eurusd, fetch_market_batch
+    from src.portfolio.metrics import evaluate_portfolio, evaluate_watchlist, latest_fast_quality_map
 
-    deep_rows = deep.get("rows") or []
-    alerts = [r for r in deep_rows if r.get("alert_level") is not None and r["alert_level"] >= 1]
-    ready_to_enter = [t for t in tech_plans if t["plan_status"] in ("ENTER_INITIAL", "ENTER_PARTIAL")]
-    blocked_tech = [t for t in tech_plans if t["plan_status"] == "REQUIRE_FUNDAMENTAL_REVIEW"]
+    cut = as_of or date.today().isoformat()
+    cfg = load_pf_cfg()
+    conn = _connect_if_exists()
+    if conn is None:
+        empty_pf = {
+            "as_of": cut, "fx_eurusd": None,
+            "summary": {
+                "open_count": 0, "closed_count": 0, "total_value_usd": 0.0, "total_value_eur": 0.0,
+                "cost_basis_usd": 0.0, "cost_basis_eur": 0.0, "unrealized_usd": 0.0, "unrealized_eur": 0.0,
+                "realized_usd": 0.0, "realized_eur": 0.0, "dividends_net_usd": 0.0, "dividends_net_eur": 0.0,
+                "total_pl_usd": 0.0, "total_pl_eur": 0.0, "stock_effect_eur": 0.0, "fx_effect_eur": 0.0,
+                "total_return_usd": None, "total_return_eur": None, "twr_usd": None, "twr_eur": None,
+                "spy_twr_usd": None, "spy_twr_eur": None, "excess_vs_spy_eur": None, "excess_vs_spy_usd": None,
+                "mwr_usd": None, "mwr_eur": None, "span_days": 0, "mwr_short_period": False,
+                "weighted_expected_return": None, "deep_coverage_weight": 0.0, "without_deep_weight": 0.0,
+                "weighted_beta": None, "beta_coverage_weight": 0.0, "proposed_dividends_count": 0,
+            },
+            "open_positions": [], "closed_positions": [], "trades": [],
+            "proposed_dividends": [], "confirmed_dividends": [], "splits": [],
+            "by_strategy": [], "by_sector_ff12": [], "by_sector_ff48": [],
+            "correlation": {"tickers": [], "matrix": {}, "alerts": []},
+            "twr_series": [], "alerts": [],
+        }
+        empty_wl = {"as_of": cut, "active": [], "archived": [], "alerts": []}
+        return empty_pf, empty_wl, None
+
+    try:
+        rows = conn.execute(
+            "SELECT ticker FROM portfolio_position UNION SELECT ticker FROM watchlist_item"
+        ).fetchall()
+        bench = cfg["market"]["benchmark_symbol"]
+        symbols = sorted({str(r["ticker"]).upper() for r in rows if r["ticker"]} | {bench})
+        mkt = fetch_market_batch(symbols, cut, online=False, cfg=cfg)
+        fx_df = fetch_eurusd(cut, online=False, cfg=cfg)
+        fq = latest_fast_quality_map()
+        pf = evaluate_portfolio(conn, mkt, fx_df, mkt.get(bench), cut, fast_quality=fq, cfg=cfg)
+        wl = evaluate_watchlist(conn, mkt, fx_df, cut, fast_quality=fq, cfg=cfg)
+        snap_row = conn.execute("SELECT MAX(as_of) AS last_as_of FROM portfolio_snapshot").fetchone()
+        last_update = snap_row["last_as_of"] if snap_row and snap_row["last_as_of"] else None
+        return pf, wl, last_update
+    finally:
+        conn.close()
+
+
+def load_watchlist_view() -> Dict[str, Any]:
+    from src.portfolio.config import load as load_pf_cfg
+
+    _, wl, last_update = _load_portfolio_and_watchlist()
+    macro = load_macro_view(years=1)
+    cfg = load_pf_cfg()
+    return {
+        "watchlist": wl,
+        "macro": macro,
+        "last_update": last_update,
+        "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k != "UNASSIGNED"],
+    }
+
+
+def load_portfolio_view() -> Dict[str, Any]:
+    from src.portfolio.config import load as load_pf_cfg
+    from src.portfolio.metrics import build_opportunity_cost_points
+
+    pf, wl, last_update = _load_portfolio_and_watchlist()
+    opp = build_opportunity_cost_points(pf, wl)
+    cfg = load_pf_cfg()
+    return {
+        "portfolio": pf,
+        "watchlist": wl,
+        "opportunity_cost": opp,
+        "last_update": last_update,
+        "config": cfg,
+        "strategy_choices": list(cfg["strategies"].items()),
+    }
+
+
+def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> List[Dict[str, Any]]:
+    """Upcoming DEEP milestones (`rule.deadline`) and verified SEC dates (`datum.kind='date'`) within 15 days."""
+    if conn is None:
+        return []
+    horizon = (date.fromisoformat(today_iso) + timedelta(days=15)).isoformat()
+    events: List[Dict[str, Any]] = []
+    try:
+        # Active/tracked CIKs first, or all finished DEEP companies
+        ms = conn.execute(
+            "SELECT r.deadline, r.description, c.ticker, f.strategy_id, a.id AS analysis_id "
+            "FROM rule r JOIN analysis a ON a.id=r.analysis_id JOIN company c ON c.cik=a.cik "
+            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "WHERE r.kind='confirm' AND r.deadline IS NOT NULL AND r.deadline >= ? AND r.deadline <= ? "
+            "AND a.id IN (SELECT MAX(a2.id) FROM analysis a2 LEFT JOIN fast_run f2 ON f2.id=a2.fast_run_id "
+            " WHERE a2.stage='done' GROUP BY a2.cik, COALESCE(f2.strategy_id, '')) "
+            "ORDER BY r.deadline ASC",
+            (today_iso, horizon),
+        ).fetchall()
+        for r in ms:
+            events.append({
+                "date": r["deadline"][:10],
+                "ticker": r["ticker"],
+                "kind": "Hito DEEP",
+                "title": r["description"],
+                "url": f"/deep/{r['analysis_id']}",
+            })
+
+        dat_rows = conn.execute(
+            "SELECT x.fields, x.quote, d.form, d.filed_at, c.ticker "
+            "FROM datum x JOIN document d ON d.id=x.document_id JOIN company c ON c.cik=d.cik "
+            "WHERE x.kind='date' AND x.verified=1",
+        ).fetchall()
+        seen = set()
+        for dr in dat_rows:
+            try:
+                fields = json.loads(dr["fields"]) if isinstance(dr["fields"], str) else (dr["fields"] or {})
+                ev_dt = str(fields.get("date") or "")[:10]
+                if len(ev_dt) == 10 and today_iso <= ev_dt <= horizon:
+                    desc = str(fields.get("event") or fields.get("description") or dr["quote"][:100])
+                    key = (ev_dt, dr["ticker"], desc[:40])
+                    if key not in seen:
+                        seen.add(key)
+                        events.append({
+                            "date": ev_dt,
+                            "ticker": dr["ticker"],
+                            "kind": f"SEC {dr['form']}",
+                            "title": desc,
+                            "url": "/deep",
+                        })
+            except Exception:
+                continue
+    except sqlite3.OperationalError:
+        pass
+    events.sort(key=lambda e: (e["date"], e["ticker"]))
+    return events[:12]
+
+
+def load_settings_health_view() -> Dict[str, Any]:
+    """Loads `federales health` reports and pending/recent LLM proposals for Settings · Data Quality."""
+    from src.financials import health
+    from src.financials.config import load_config
+
+    conn = _connect_if_exists()
+    cfg = health.config()
+    labels = {r["id"]: r["label"] for r in cfg["categories"]}
+    fd = json.loads(health.FINANCIAL_DATA.read_text(encoding="utf-8"))
+    concepts = sorted(load_config().concepts.keys())
+    no_model_why = health.no_model()
+
+    if conn is None:
+        return {
+            "available": False,
+            "runs": [],
+            "pending_proposals": [],
+            "decided_proposals": [],
+            "concepts": concepts,
+            "financial_data_version": fd.get("version"),
+            "no_model_why": no_model_why,
+            "category_labels": labels,
+        }
+
+    try:
+        rows = conn.execute(
+            "SELECT run_dir, strategy_id, cutoff, review, recorded_at FROM data_quality_run "
+            "ORDER BY cutoff DESC, recorded_at DESC"
+        ).fetchall()
+        seen_strats = set()
+        reports: List[Dict[str, Any]] = []
+        for r in rows:
+            sid = r["strategy_id"]
+            if sid in seen_strats:
+                continue
+            seen_strats.add(sid)
+            try:
+                rep = health.report(conn, r["run_dir"])
+            except Exception:
+                continue
+            raw_rev = (r["review"] or "").strip()
+            if raw_rev == "done":
+                rev_es, rev_color = "hecha", "green"
+            elif raw_rev == "waiting":
+                rev_es, rev_color = "esperando a la skill", "amber"
+            elif raw_rev.startswith("skipped"):
+                rev_es, rev_color = "omitida sin modelo", "none"
+            elif rep["review_due"]:
+                rev_es, rev_color = "pendiente de revisar", "amber"
+            else:
+                rev_es, rev_color = "no hace falta", "green"
+
+            cat_rows = []
+            for k in sorted(set(rep["categories"]) | set(rep["categories_before"]), key=lambda x: -rep["categories"].get(x, 0)):
+                cat_rows.append({
+                    "id": k,
+                    "label": labels.get(k, k),
+                    "now": rep["categories"].get(k, 0),
+                    "before": rep["categories_before"].get(k, 0),
+                })
+
+            reports.append({
+                "run_dir": r["run_dir"],
+                "run_name": Path(r["run_dir"]).name,
+                "strategy_id": sid,
+                "cutoff": r["cutoff"],
+                "previous_cutoff": rep["previous_cutoff"],
+                "companies": rep["companies"],
+                "categories": cat_rows,
+                "regressions": rep["regressions"],
+                "regressions_count": len({c["cik"] for c in rep["regressions"]}),
+                "review_due": rep["review_due"],
+                "review_reasons": rep["review_reasons"],
+                "review_status_es": rev_es,
+                "review_color": rev_color,
+                "review_raw": raw_rev,
+            })
+
+        pending = health.proposals(conn, status="pending")
+        all_props = health.proposals(conn, status=None)
+        decided = [p for p in all_props if p["status"] != "pending"][:15]
+        for p in pending + decided:
+            p["category_label"] = labels.get(p["category"], p["category"])
+
+        return {
+            "available": True,
+            "runs": reports,
+            "pending_proposals": pending,
+            "decided_proposals": decided,
+            "concepts": concepts,
+            "financial_data_version": fd.get("version"),
+            "no_model_why": no_model_why,
+            "category_labels": labels,
+        }
+    finally:
+        conn.close()
+
+
+def load_dashboard_summary() -> Dict[str, Any]:
+    """Minimalist 4-block homepage payload: (1) Macro 1-line strip + Update trigger,
+    (2) 'Requiere tu atención' inbox, (3) Compact Portfolio pulse, (4) Upcoming 15 days."""
+    today_iso = date.today().isoformat()
+    macro = load_macro_view(years=1)
+    pf, wl, last_update = _load_portfolio_and_watchlist(as_of=today_iso)
+
+    attention: List[Dict[str, Any]] = []
+    m = macro.get("snap") if macro.get("available") else None
+    if m and (m.get("tactical") or {}).get("review_watchlist"):
+        attention.append({
+            "kind": "macro_review_watchlist",
+            "severity": "amber",
+            "title": "Aviso táctico Macro: conviene revisar la Watchlist",
+            "detail": m["tactical"].get("note", "Repunte de volatilidad o diferenciales de crédito."),
+            "url": "/watchlist",
+            "cta": "Revisar Watchlist",
+        })
+
+    # Proposed dividends waiting 1-click confirmation
+    if pf["proposed_dividends"]:
+        n_div = len(pf["proposed_dividends"])
+        tks = ", ".join(sorted({d["ticker"] for d in pf["proposed_dividends"]})[:5])
+        attention.append({
+            "kind": "proposed_dividends",
+            "severity": "green",
+            "title": f"{n_div} dividendo(s) propuesto(s) para confirmar en 1 clic",
+            "detail": f"Empresas: {tks}. Retención 15 % precalculada y editable.",
+            "url": "/portfolio#dividendos",
+            "cta": "Confirmar dividendos",
+        })
+
+    # Watchlist price & DEEP alerts + Portfolio alerts (ceiling, deep check >= 2, concentration, correlation)
+    for al in wl["alerts"] + pf["alerts"]:
+        attention.append({
+            **al,
+            "cta": "Ver detalle",
+        })
+
+    # Also surface any finished DEEP company with alert >= 2 not already listed
+    seen_deep_alerts = {(a.get("ticker"), a.get("kind")) for a in attention}
+    deep = list_deep_analyses(latest_only=True)
+    for r in deep.get("rows") or []:
+        if r.get("alert_level") is not None and r["alert_level"] >= 2 and (r["ticker"], "deep_alert") not in seen_deep_alerts:
+            attention.append({
+                "kind": "deep_alert",
+                "severity": "red" if r["alert_level"] >= 3 else "amber",
+                "ticker": r["ticker"],
+                "title": f"{r['ticker']} (DEEP) — Alerta nivel {r['alert_level']} ({r['alert_label']})",
+                "detail": f"Estrategia {r['strategy_id']} · estado de tesis: {r['review_state']}.",
+                "url": f"/deep/{r['id']}",
+                "cta": "Abrir DEEP",
+            })
+
+    # Pending data-quality proposals (Task 3.6)
+    conn = _connect_if_exists()
+    upcoming: List[Dict[str, Any]] = []
+    try:
+        if conn is not None:
+            upcoming = _upcoming_15_days(conn, today_iso)
+            try:
+                n_prop = conn.execute("SELECT COUNT(*) FROM data_quality_proposal WHERE status='pending'").fetchone()[0]
+                if n_prop > 0:
+                    attention.append({
+                        "kind": "data_quality_proposals",
+                        "severity": "amber",
+                        "title": f"{n_prop} propuesta(s) de calidad de datos pendientes de revisar",
+                        "detail": "Etiquetas XBRL sugeridas por `federales health` listas para aceptar, ajustar o rechazar.",
+                        "url": "/settings",
+                        "cta": "Ir a Ajustes",
+                    })
+            except sqlite3.OperationalError:
+                pass
+    finally:
+        if conn is not None:
+            conn.close()
+
+    # Order inbox by severity: red -> amber -> green
+    sev_ord = {"red": 0, "amber": 1, "green": 2, "none": 3}
+    attention.sort(key=lambda x: (sev_ord.get(x.get("severity", "none"), 9), x.get("title", "")))
 
     return {
         "macro": macro,
-        "fast_runs": fast_runs[:5],
-        "deep_rows": deep_rows,
-        "deep_count": len(deep_rows),
-        "deep_alerts": alerts,
-        "tech_plans": tech_plans,
-        "ready_to_enter": ready_to_enter,
-        "blocked_tech": blocked_tech,
+        "last_update": last_update,
+        "attention": attention,
+        "portfolio": pf["summary"],
+        "watchlist_count": len(wl["active"]),
+        "deep_count": len(deep.get("rows") or []),
+        "upcoming_15d": upcoming,
         "queue": pending_llm_queue(),
     }

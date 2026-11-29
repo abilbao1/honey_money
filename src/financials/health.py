@@ -351,10 +351,12 @@ def proposals(conn: sqlite3.Connection, status: Optional[str] = "pending") -> Li
     return [dict(zip(cols, r)) for r in cur]
 
 
-def decide(conn: sqlite3.Connection, proposal_id: int, accept: bool, path: Path = FINANCIAL_DATA) -> str:
-    """Accepts or rejects one proposal. Accepting an extra standard tag or an own tag pattern writes it into
-    config/financial_data.json (raising its version, so every company is extracted again at the next run); an
-    imputation or leaving the company out is only recorded. Returns what was done."""
+def decide(conn: sqlite3.Connection, proposal_id: int, accept: bool, path: Path = FINANCIAL_DATA,
+           override: Optional[Dict[str, str]] = None) -> str:
+    """Accepts or rejects one proposal (with optional user adjustment of type/concept/tag before accepting).
+    Accepting an extra standard tag or an own tag pattern writes it into config/financial_data.json (raising
+    its version, so every company is extracted again at the next run); an imputation or leaving the company
+    out is only recorded. Returns what was done."""
     _ready(conn)
     cur = conn.execute("SELECT * FROM data_quality_proposal WHERE id = ?", (proposal_id,))
     row = cur.fetchone()
@@ -363,12 +365,18 @@ def decide(conn: sqlite3.Connection, proposal_id: int, accept: bool, path: Path 
     p = dict(zip([d[0] for d in cur.description], row))
     if p["status"] != "pending":
         raise ValueError(f"proposal {proposal_id} is already {p['status']}")
+    if accept and override:
+        for k in ("type", "concept", "tag"):
+            if override.get(k) is not None and str(override[k]).strip() != "":
+                p[k] = str(override[k]).strip()
     done = "rejected"
     if accept:
         done = _apply(p, path) if p["type"] in ("add_tag", "custom_pattern") else f"accepted ({p['type']}: no configuration change)"
     with conn:
-        conn.execute("UPDATE data_quality_proposal SET status = ?, decided_at = ? WHERE id = ?",
-                     ("accepted" if accept else "rejected", _now(), proposal_id))
+        conn.execute(
+            "UPDATE data_quality_proposal SET type = ?, concept = ?, tag = ?, status = ?, decided_at = ? WHERE id = ?",
+            (p["type"], p["concept"], p["tag"], "accepted" if accept else "rejected", _now(), proposal_id),
+        )
     return done
 
 

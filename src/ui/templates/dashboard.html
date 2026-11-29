@@ -2,259 +2,151 @@
 
 {% block content %}
 {% set m = summary.macro.snap if summary.macro.available else None %}
+{% set pf = summary.portfolio %}
 
-{% if m and m.tactical.review_watchlist %}
-<div class="alert alert-warning d-flex align-items-center justify-content-between mb-3" role="alert">
-  <div>
-    <strong>Aviso táctico macro ({{ summary.macro.selected }}):</strong> {{ m.tactical.note }}
-  </div>
-  <a href="/macro" class="btn btn-sm btn-warning ms-3">Ver Macro</a>
-</div>
-{% endif %}
-
-<!-- Top KPI Row -->
-<div class="row row-deck row-cards mb-3">
-  <div class="col-sm-6 col-lg-3">
-    <div class="card">
-      <div class="card-body">
-        <div class="subheader">Clima Macro · Tipos 10A</div>
-        {% if m %}
-          <div class="h1 mb-1 mt-1 num">{{ m.rates.us10y.value|pts(2) }}</div>
-          <div class="text-secondary small">
-            Real 10A: <strong class="num">{{ m.rates.us10y_real.value|pts(2) }}</strong> · Nivel {{ m.rates.level }}
-          </div>
-          <div class="mt-2">
-            <a href="/macro" class="small">Abrir panel macro →</a>
-          </div>
-        {% else %}
-          <div class="text-secondary mt-2">Sin corte macro todavía.</div>
+<!-- BLOCK 1: Primary Update Button + Thin 1-line Macro Strip -->
+<div class="card mb-4">
+  <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <form hx-post="/jobs/run" hx-target="#home-update-banner" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="update_fast" />
+        <input type="hidden" name="inline_banner" value="1" />
+        <button type="submit" class="btn btn-primary px-4">Actualizar</button>
+      </form>
+      <div class="small text-secondary">
+        Rápido, sin LLM · precios, EUR/USD, rentabilidad esperada y Macro
+        {% if summary.last_update %}
+          <div>Última foto: <strong>{{ summary.last_update }}</strong></div>
         {% endif %}
       </div>
     </div>
-  </div>
 
-  <div class="col-sm-6 col-lg-3">
-    <div class="card">
-      <div class="card-body">
-        <div class="subheader">Crédito HY y Volatilidad</div>
-        {% if m %}
-          <div class="h1 mb-1 mt-1 num">VIX {{ m.tactical.vix.value|num(1) }}</div>
-          <div class="text-secondary small">
-            HY OAS: <strong class="num">{{ m.credit.hy_oas.value|pts(2) }}</strong> ({{ m.credit.state }})
-            {% if m.credit.sharp_widening %}<span class="fed-pill fed-pill-amber ms-1">Salto HY</span>{% endif %}
-          </div>
-          <div class="text-secondary small mt-1">
-            SPY 52s: <strong class="num">{{ m.tactical.spy_drawdown_52w|pct(1, true) }}</strong>
-          </div>
-        {% else %}
-          <div class="text-secondary mt-2">Sin datos de mercado.</div>
+    <div class="d-flex flex-wrap align-items-center gap-2 small">
+      {% if m %}
+        <span class="badge bg-secondary-lt text-body num">10A {{ m.rates.us10y.value|pts(2) }}</span>
+        <span class="badge bg-secondary-lt text-body num">HY {{ m.credit.hy_oas.value|pts(2) }}</span>
+        <span class="badge {% if m.tactical.vix.value >= 22 %}bg-amber-lt text-amber{% else %}bg-secondary-lt text-body{% endif %} num">
+          VIX {{ m.tactical.vix.value|num(1) }}
+        </span>
+        <span class="badge bg-secondary-lt text-body num">SPY 52s {{ m.tactical.spy_drawdown_52w|pct(1, true) }}</span>
+        {% if m.tactical.review_watchlist %}
+          <a href="/watchlist" class="fed-pill fed-pill-amber text-decoration-none">Revisar Watchlist</a>
         {% endif %}
-      </div>
-    </div>
-  </div>
-
-  <div class="col-sm-6 col-lg-3">
-    <div class="card">
-      <div class="card-body">
-        <div class="subheader">Empresas DEEP</div>
-        <div class="h1 mb-1 mt-1 num">{{ summary.deep_count }}</div>
-        <div class="text-secondary small">
-          {% if summary.deep_alerts %}
-            <span class="fed-pill fed-pill-amber">{{ summary.deep_alerts|length }} con alerta</span>
-          {% else %}
-            Sin alertas activas de seguimiento
-          {% endif %}
-        </div>
-        <div class="mt-2">
-          <a href="/deep" class="small">Ver ranking DEEP →</a>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-sm-6 col-lg-3">
-    <div class="card">
-      <div class="card-body">
-        <div class="subheader">Planes Técnicos</div>
-        <div class="h1 mb-1 mt-1 num">{{ summary.tech_plans|length }}</div>
-        <div class="text-secondary small">
-          <span class="fed-pill fed-pill-green">{{ summary.ready_to_enter|length }} entrada disponible</span>
-          {% if summary.blocked_tech %}
-            <span class="fed-pill fed-pill-red ms-1">{{ summary.blocked_tech|length }} bloqueado</span>
-          {% endif %}
-        </div>
-        <div class="mt-2">
-          <a href="/technical" class="small">Abrir análisis técnico →</a>
-        </div>
-      </div>
+        <a href="/macro" class="small text-decoration-none ms-1">Macro →</a>
+      {% else %}
+        <span class="text-secondary">Sin corte Macro todavía</span>
+      {% endif %}
     </div>
   </div>
 </div>
 
-<!-- Quick Actions Bar -->
-<div class="card mb-3">
-  <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div class="fw-semibold small text-secondary text-uppercase">Acciones rápidas (segundo plano)</div>
-    <div class="d-flex flex-wrap gap-2">
-      <form hx-post="/jobs/run" hx-target="#dash-jobs-panel" hx-swap="innerHTML" class="d-inline">
-        <input type="hidden" name="action" value="macro" />
-        <button type="submit" class="btn btn-sm btn-outline-primary">Actualizar Macro</button>
-      </form>
-      <form hx-post="/jobs/run" hx-target="#dash-jobs-panel" hx-swap="innerHTML" class="d-inline">
-        <input type="hidden" name="action" value="deep_check" />
-        <button type="submit" class="btn btn-sm btn-outline-primary">Revisar tesis (deep check)</button>
-      </form>
-      <form hx-post="/jobs/run" hx-target="#dash-jobs-panel" hx-swap="innerHTML" class="d-inline">
-        <input type="hidden" name="action" value="technical" />
-        <button type="submit" class="btn btn-sm btn-outline-primary">Recalcular Técnico</button>
-      </form>
-      <a href="/jobs" class="btn btn-sm btn-outline-secondary">Más opciones…</a>
-    </div>
-  </div>
-</div>
+<div id="home-update-banner"></div>
 
-<div class="row row-cards">
-  <!-- DEEP Summary -->
-  <div class="col-lg-7">
-    <div class="card mb-3">
-      <div class="card-header">
-        <h3 class="card-title">Empresas analizadas en DEEP</h3>
-        <div class="card-actions">
-          <a href="/deep" class="btn btn-sm btn-outline-primary">Ver todas</a>
-        </div>
-      </div>
-      {% if summary.deep_rows %}
-      <div class="table-responsive">
-        <table class="table table-vcenter card-table table-hover">
-          <thead>
-            <tr>
-              <th>Empresa</th>
-              <th>Estrategia</th>
-              <th class="text-end">Precio</th>
-              <th class="text-end">Rent. pond.</th>
-              <th>Riesgo</th>
-              <th>Técnico</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for r in summary.deep_rows[:8] %}
-            <tr>
-              <td>
-                <a href="/deep/{{ r.id }}" class="fw-bold text-decoration-none">{{ r.ticker }}</a>
-                <div class="text-secondary small text-truncate" style="max-width: 210px;">{{ r.name }}</div>
-              </td>
-              <td><span class="badge bg-blue-lt text-blue">{{ r.strategy_id }}</span></td>
-              <td class="text-end num">{{ r.price|usd(2) }}</td>
-              <td class="text-end num">
-                <span class="fed-pill fed-pill-{{ r.weighted_return_color or 'none' }}">
-                  {{ r.weighted_return|pct(1) }}
-                </span>
-              </td>
-              <td>
-                <span class="fed-pill fed-pill-{{ r.risk_color }}">{{ r.risk_level }}</span>
-              </td>
-              <td>
-                {% if r.has_technical %}
-                  <a href="/technical?ticker={{ r.ticker }}" class="small text-decoration-none">{{ r.tech_status }}</a>
-                {% else %}
-                  <span class="text-secondary small">—</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-      <div class="card-body text-secondary">Todavía no hay análisis DEEP finalizados en <code>data/federales.db</code>.</div>
-      {% endif %}
-    </div>
-
-    <!-- FAST Runs -->
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Últimos cortes FAST</h3>
-        <div class="card-actions">
-          <a href="/fast" class="btn btn-sm btn-outline-primary">Abrir explorador</a>
-        </div>
-      </div>
-      {% if summary.fast_runs %}
-      <div class="list-group list-group-flush">
-        {% for fr in summary.fast_runs %}
-        <a href="/fast?run={{ fr.name }}" class="list-group-item list-group-item-action d-flex align-items-center justify-content-between">
-          <div>
-            <strong>{{ fr.strategy_id }}</strong>
-            <span class="badge bg-secondary-lt ms-1">v{{ fr.strategy_version }}</span>
-            <div class="text-secondary small">Corte {{ fr.data_cutoff }} · {{ fr.name }}</div>
-          </div>
-          <span class="text-primary small">Explorar →</span>
-        </a>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="card-body text-secondary">No se han encontrado cortes en <code>data/runs/</code>.</div>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- Right Column: Technical + Allocation + Jobs -->
-  <div class="col-lg-5">
-    <div class="card mb-3">
-      <div class="card-header">
-        <h3 class="card-title">Planes técnicos activos</h3>
-        <div class="card-actions"><a href="/technical" class="btn btn-sm btn-outline-primary">Gráficos</a></div>
-      </div>
-      {% if summary.tech_plans %}
-      <div class="list-group list-group-flush">
-        {% for tp in summary.tech_plans %}
-        <a href="/technical?ticker={{ tp.ticker }}" class="list-group-item list-group-item-action">
-          <div class="d-flex justify-content-between align-items-center">
-            <div>
-              <strong>{{ tp.ticker }}</strong>
-              <span class="text-secondary small ms-1">{{ tp.price|usd(2) }} / máx {{ tp.max_price|usd(2) }}</span>
-            </div>
-            <span class="fed-pill fed-pill-{{ tp.status_color }}">{{ tp.plan_status }}</span>
-          </div>
-          <div class="text-secondary small mt-1">{{ tp.plan_status_es }} · {{ tp.regime_es }}</div>
-        </a>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="card-body text-secondary">Aún no hay planes técnicos generados.</div>
-      {% endif %}
-    </div>
-
-    {% if m %}
-    <div class="card mb-3">
-      <div class="card-header"><h3 class="card-title">Orientación para dinero nuevo</h3></div>
-      <div class="card-body">
-        {% for key, weight in m.allocation.suggested_weights.items() %}
-          {% set base_w = m.allocation.base_weights.get(key, 0) %}
-          <div class="mb-2">
-            <div class="d-flex justify-content-between small mb-1">
-              <span>{{ m.allocation.labels.get(key, key) }}</span>
-              <span class="num"><strong>{{ weight|pct(0) }}</strong> <span class="text-secondary">(base {{ base_w|pct(0) }})</span></span>
-            </div>
-            <div class="progress progress-sm">
-              <div class="progress-bar bg-primary" style="width: {{ (weight * 100)|round(1) }}%"></div>
-            </div>
-          </div>
-        {% endfor %}
-        {% for reason in m.allocation.reasons %}
-          <div class="text-secondary small mt-2">{{ reason }}</div>
-        {% endfor %}
-      </div>
-    </div>
+<!-- BLOCK 2: Requiere tu atención -->
+<div class="card mb-4">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Requiere tu atención</h3>
+    {% if summary.attention %}
+      <span class="badge bg-amber-lt text-amber">{{ summary.attention|length }} aviso(s)</span>
+    {% else %}
+      <span class="fed-pill fed-pill-green">Sin urgencias</span>
     {% endif %}
+  </div>
+  {% if summary.attention %}
+  <div class="list-group list-group-flush">
+    {% for item in summary.attention %}
+    <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
+      <div>
+        <span class="fed-pill fed-pill-{{ item.severity or 'none' }} me-2">
+          {% if item.severity == 'red' %}Alta{% elif item.severity == 'amber' %}Atención{% else %}Oportunidad{% endif %}
+        </span>
+        <strong>{{ item.title }}</strong>
+        <div class="text-secondary small mt-1">{{ item.detail }}</div>
+      </div>
+      {% if item.url %}
+        <a href="{{ item.url }}" class="btn btn-sm btn-outline-primary">{{ item.cta or 'Ver' }} →</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card-body py-4 text-secondary">
+    Todo en calma: no hay alertas de precio en Watchlist, techos superados, alertas de tesis (&ge; 2) ni avisos tácticos activos hoy.
+  </div>
+  {% endif %}
+</div>
 
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Actividad reciente</h3>
-        <div class="card-actions"><a href="/jobs" class="small">Centro de tareas</a></div>
+<!-- BLOCK 3 & BLOCK 4: Compact Portfolio Pulse + Upcoming 15 Days -->
+<div class="row row-cards">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Pulso del Portfolio</h3>
+        <div class="d-flex gap-2">
+          <a href="/watchlist" class="btn btn-sm btn-outline-secondary">Watchlist ({{ summary.watchlist_count }})</a>
+          <a href="/portfolio" class="btn btn-sm btn-outline-primary">Abrir Portfolio →</a>
+        </div>
       </div>
-      <div class="card-body" id="dash-jobs-panel" hx-get="/jobs/panel" hx-trigger="every 4s" hx-swap="innerHTML">
-        {% include "partials/jobs_panel.html" %}
+      <div class="card-body">
+        {% if pf.open_count > 0 %}
+        <div class="row g-3">
+          <div class="col-sm-4">
+            <div class="subheader">Valor actual</div>
+            <div class="h2 mb-0 num">{{ pf.total_value_eur|eur(0) }}</div>
+            <div class="text-secondary small num">{{ pf.total_value_usd|usd(0) }} · {{ pf.open_count }} pos.</div>
+          </div>
+          <div class="col-sm-4">
+            <div class="subheader">TWR EUR vs S&amp;P 500</div>
+            <div class="h2 mb-0 num {% if pf.twr_eur is not none and pf.twr_eur >= 0 %}text-success{% elif pf.twr_eur is not none %}text-danger{% endif %}">
+              {{ pf.twr_eur|pct(1, true) }}
+            </div>
+            <div class="text-secondary small num">S&amp;P 500: {{ pf.spy_twr_eur|pct(1, true) }}</div>
+          </div>
+          <div class="col-sm-4">
+            <div class="subheader">Rent. esperada hoy</div>
+            <div class="h2 mb-0 num text-primary">{{ pf.weighted_expected_return|pct(1) }}</div>
+            <div class="text-secondary small num">
+              Beta {{ pf.weighted_beta|num(2) }} · DEEP {{ pf.deep_coverage_weight|pct(0) }}
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="py-2 text-secondary">
+          Todavía no hay posiciones registradas en tu Portfolio.
+          <div class="mt-2 d-flex flex-wrap gap-2">
+            <a href="/portfolio" class="btn btn-sm btn-primary">Registrar primera operación</a>
+            <a href="/deep" class="btn btn-sm btn-outline-secondary">Explorar análisis DEEP ({{ summary.deep_count }})</a>
+          </div>
+        </div>
+        {% endif %}
       </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Próximos 15 días</h3>
+        <span class="badge bg-secondary-lt text-secondary">Calendario Fase 4</span>
+      </div>
+      {% if summary.upcoming_15d %}
+      <div class="list-group list-group-flush">
+        {% for ev in summary.upcoming_15d %}
+        <a href="{{ ev.url }}" class="list-group-item list-group-item-action py-2">
+          <div class="d-flex justify-content-between small">
+            <strong>{{ ev.ticker }} · {{ ev.kind }}</strong>
+            <span class="num text-secondary">{{ ev.date }}</span>
+          </div>
+          <div class="text-secondary small text-truncate">{{ ev.title }}</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body text-secondary small">
+        No hay hitos DEEP ni fechas clave registradas en los próximos 15 días.
+        <div class="mt-2">En la Fase 4 este bloque se completará automáticamente con resultados trimestrales y fechas ex-dividendo.</div>
+      </div>
+      {% endif %}
     </div>
   </div>
 </div>
