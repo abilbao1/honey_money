@@ -1,0 +1,36 @@
+{
+  "version": "1.0.0",
+  "description": "Configuration for Portfolio, Watchlist, fast market updates, dividend withholding defaults and portfolio risk alerts.",
+  "base_currency": "EUR",
+  "market": {
+    "benchmark_symbol": "SPY",
+    "fx_yahoo_symbol": "EURUSD=X",
+    "fx_fred_series": "DEXUSEU",
+    "fx_fred_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}",
+    "cache_max_age_hours": 6,
+    "history_years": 5
+  },
+  "dividends": {
+    "default_withholding_rate": 0.15
+  },
+  "risk": {
+    "position_weight_amber": 0.12,
+    "position_weight_red": 0.15,
+    "sector_weight_alert": 0.35,
+    "strategy_macro_band_deviation": 0.10,
+    "correlation_amber": 0.70,
+    "correlation_red": 0.85,
+    "beta_weeks": 104,
+    "beta_min_observations": 52,
+    "correlation_min_observations": 52
+  },
+  "watchlist": {
+    "near_ceiling_pct": 0.05
+  },
+  "strategies": {
+    "VALUE_INVESTING": "Value Investing",
+    "MID_LARGE_COMPOUNDER": "Growth / Compounders",
+    "SMALL_CAP_ASYMMETRY": "Small Caps",
+    "UNASSIGNED": "Sin tesis DEEP"
+  }
+}

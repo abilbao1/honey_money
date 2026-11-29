@@ -29,12 +29,13 @@ def run(
     online: bool = True,
     explain: bool = False,
     current_position_pct: float = 0.0,
+    strategy: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Runs technical profile + position plan for finished DEEP companies up to `cutoff`."""
+    """Runs technical profile + position plan for finished DEEP `(cik, strategy_id)` pairs up to `cutoff`."""
     c = load()
     cut = cutoff or date.today().isoformat()
     conn = connect()
-    targets = list_deep_targets(conn, cut, only=only)
+    targets = list_deep_targets(conn, cut, only=only, strategy=strategy)
     if not targets:
         return []
 
@@ -95,8 +96,10 @@ def run(
             "llm_commentary": commentary,
         }
 
-        json_path = out_dir / f"{cut}_{ticker}.json"
-        md_path = out_dir / f"{cut}_{ticker}.md"
+        strat_id = deep_ctx.get("strategy_id") or ""
+        strat_slug = strat_id.lower() if strat_id else "default"
+        json_path = out_dir / f"{cut}_{ticker}_{strat_slug}.json"
+        md_path = out_dir / f"{cut}_{ticker}_{strat_slug}.md"
         json_path.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
         md_path.write_text(render_markdown(profile, plan, commentary=commentary), encoding="utf-8")
 
@@ -105,6 +108,7 @@ def run(
             "technical_plan",
             {
                 "cik": deep_ctx["cik"],
+                "strategy_id": strat_id,
                 "ticker": ticker,
                 "analysis_id": deep_ctx["analysis_id"],
                 "cutoff": cut,
@@ -125,12 +129,13 @@ def run(
                 "explain_json": commentary,
                 "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
-            ["cik", "cutoff"],
+            ["cik", "strategy_id", "cutoff"],
         )
         conn.commit()
 
         results.append({
             "ticker": ticker,
+            "strategy_id": strat_id,
             "status": "ok",
             "plan_status": plan["plan_status"],
             "price": profile["current_price"]["close"],

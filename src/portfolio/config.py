@@ -1,0 +1,13 @@
+"""Loader for config/portfolio.json (single source of truth for portfolio & watchlist parameters)."""
+from functools import lru_cache
+import json
+from pathlib import Path
+from typing import Any, Dict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONFIG_FILE = REPO_ROOT / "config" / "portfolio.json"
+
+
+@lru_cache(maxsize=1)
+def load() -> Dict[str, Any]:
+    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))

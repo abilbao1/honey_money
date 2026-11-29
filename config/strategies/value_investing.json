@@ -1,6 +1,6 @@
 {
   "strategy_id": "VALUE_INVESTING",
-  "strategy_version": "2.1.0",
+  "strategy_version": "2.2.0",
   "schema_version": "3",
   "description": "Buscar buenos negocios consolidados comprados baratos frente a un valor prudente sin crecimiento: caja de mantenimiento estable y consistente, ROIC alto y sostenido, balance sólido y buen trato al accionista sin apalancar repartos ni infrainvertir, con valoración que descuenta SBC y reconoce la I+D como inversión.",
   "hygiene": {
@@ -923,10 +923,11 @@
     "ev_floor_to_market_cap": 0.5
   },
   "selection": {
-    "description": "Who goes to DEEP: quality >= 70 combined with valuation (65% quality, 35% valuation), top 15 with 5-rank retention buffer.",
+    "description": "Puerta FAST -> DEEP: calidad >= 70, cobertura completa y contraste 10-K limpio; combined >= 90 pasa automáticamente (tope de seguridad 10), 80 <= combined < 90 elegible manualmente, < 80 bloqueada para DEEP nuevo.",
     "min_quality": 70,
     "quality_exponent": 0.65,
-    "max_companies": 15,
-    "retention_rank": 5
+    "auto_threshold": 90,
+    "manual_threshold": 80,
+    "max_auto_companies": 10
   }
 }

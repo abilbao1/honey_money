@@ -85,7 +85,8 @@ def main(argv=None) -> int:
     p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
     p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "baseline", "base-rates"])
     p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
-    p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs of the selection to analyse.")
+    p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs to analyse (auto, manual 80-90 or Portfolio/Watchlist).")
+    p_deep.add_argument("--strategy", help="check: optional strategy filter (e.g. VALUE_INVESTING).")
     p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
     p_deep.add_argument("--cutoff", help="check / base-rates: facts filed up to this date (default: today).")
 
@@ -96,6 +97,7 @@ def main(argv=None) -> int:
 
     p_tech = sub.add_parser("technical", help="Technical profile and valuation-constrained entry plan (DEEP + macro + OHLCV).")
     p_tech.add_argument("--only", nargs="+", help="Tickers or CIKs of finished DEEP companies (default: all finished DEEP).")
+    p_tech.add_argument("--strategy", help="Optional strategy filter (e.g. VALUE_INVESTING).")
     p_tech.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
     p_tech.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
     p_tech.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM execution guidance (via deep-llm skill or API).")
@@ -108,6 +110,12 @@ def main(argv=None) -> int:
     p_ui.add_argument("--ssl-certfile", help="Optional TLS certificate path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
+
+    p_upd = sub.add_parser("update", help="Update Portfolio, Watchlist, prices, EUR/USD and expected returns.")
+    p_upd.add_argument("--fast", action="store_true", default=True, help="Fast deterministic update without LLM (default).")
+    p_upd.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
+    p_upd.add_argument("--offline", action="store_true", help="Use only local cached series (no network).")
+    p_upd.add_argument("--no-macro", action="store_true", help="Skip refreshing Macro snapshot.")
 
     p_health = sub.add_parser("health", help="Companies left out for missing data: categories, new cases, regressions "
                                              "against the previous run and, past a threshold, an LLM review.")
@@ -152,6 +160,8 @@ def main(argv=None) -> int:
         _technical(args)
     elif args.command == "ui":
         _ui(args, parser)
+    elif args.command == "update":
+        _update(args)
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
@@ -189,7 +199,7 @@ def _deep(args, parser) -> None:
         from src.deep import llm, tracking
 
         names = {"bear": "bajista", "base": "normal", "bull": "alcista"}
-        for a in tracking.check(connect(), args.cutoff or date.today().isoformat(), only=args.only):
+        for a in tracking.check(connect(), args.cutoff or date.today().isoformat(), only=args.only, strategy=args.strategy):
             ass = a["assessment"]
             if a["status"] == "waiting":
                 print(f"{a['ticker']:6s} esperando nota de revisión (estado: {ass['thesis_state']} · "
@@ -254,6 +264,7 @@ def _technical(args) -> None:
         online=not args.offline,
         explain=args.explain,
         current_position_pct=args.position_pct,
+        strategy=args.strategy,
     )
     if not rows:
         print("No se encontraron análisis DEEP terminados para los filtros indicados.")
@@ -305,6 +316,24 @@ def _ui(args, parser) -> None:
         from src.ui.app import create_app
 
         uvicorn.run(create_app(), **kwargs)
+
+
+def _update(args) -> None:
+    from src.portfolio.update import run_fast_update
+
+    res = run_fast_update(
+        cutoff=args.cutoff,
+        online=not args.offline,
+        force_refresh=not args.offline,
+        refresh_macro=not args.no_macro,
+    )
+    ret_s = f"{res['weighted_expected_return'] * 100:.1f} %" if res["weighted_expected_return"] is not None else "n/d"
+    print(
+        f"Actualización rápida ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {res['fx_eurusd']:.4f} | "
+        f"Portfolio: {res['portfolio_positions']} posiciones ({res['portfolio_value_eur']:,.2f} € · rent. esp. {ret_s}) | "
+        f"Watchlist: {res['watchlist_active']} activas | Dividendos propuestos: +{res['dividends_proposed']} | "
+        f"Splits nuevos: +{res['splits_added']} | Alertas: {res['alerts_count']}"
+    )
 
 
 def _health(args) -> None:

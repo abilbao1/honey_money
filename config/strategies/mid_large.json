@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "3.1.1",
+  "strategy_version": "3.2.0",
   "schema_version": "3",
   "description": "Buscar empresas consolidadas capaces de aumentar el valor económico por acción durante muchos años mediante crecimiento sostenible, ventajas competitivas defendibles, reinversión a retornos atractivos y asignación razonable de capital, compradas a un precio que no descuente completamente ese potencial.",
   "hygiene": {
@@ -822,10 +822,11 @@
     }
   },
   "selection": {
-    "description": "Who goes to DEEP; see src/scoring/selection.py.",
+    "description": "Puerta FAST -> DEEP: calidad >= 70, cobertura completa y contraste 10-K limpio; combined >= 90 automático (tope 10), 80-90 manual, < 80 bloqueado para DEEP nuevo.",
     "min_quality": 70,
     "quality_exponent": 0.8,
-    "max_companies": 15,
-    "retention_rank": 5
+    "auto_threshold": 90,
+    "manual_threshold": 80,
+    "max_auto_companies": 10
   }
 }

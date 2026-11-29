@@ -255,7 +255,188 @@ CREATE TABLE data_quality_proposal (             -- what the LLM review proposes
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7]     # applied in order; an applied migration is never edited
+SCHEMA_8 = """
+-- 8: Phase 3 — multi-strategy technical plans, manual FAST->DEEP requests, Watchlist, Portfolio,
+--    corporate splits, dividends and day-1 periodic snapshots (archive, never delete).
+CREATE TABLE technical_plan_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT,
+    strategy_id TEXT NOT NULL DEFAULT '',
+    ticker TEXT,
+    analysis_id INTEGER REFERENCES analysis(id),
+    cutoff TEXT,
+    config_version TEXT,
+    price REAL,
+    max_acceptable_price REAL,
+    plan_status TEXT,
+    regime TEXT,
+    extension TEXT,
+    technical_reliability TEXT,
+    allow_average_down INTEGER,
+    allow_pyramiding INTEGER,
+    thesis_state TEXT,
+    alert_level INTEGER,
+    macro_review_watchlist INTEGER,
+    profile_json TEXT,
+    plan_json TEXT,
+    explain_json TEXT,
+    created_at TEXT,
+    UNIQUE (cik, strategy_id, cutoff)
+);
+INSERT INTO technical_plan_new (
+    id, cik, strategy_id, ticker, analysis_id, cutoff, config_version, price, max_acceptable_price,
+    plan_status, regime, extension, technical_reliability, allow_average_down, allow_pyramiding,
+    thesis_state, alert_level, macro_review_watchlist, profile_json, plan_json, explain_json, created_at
+)
+SELECT
+    tp.id, tp.cik, COALESCE(f.strategy_id, ''), tp.ticker, tp.analysis_id, tp.cutoff, tp.config_version,
+    tp.price, tp.max_acceptable_price, tp.plan_status, tp.regime, tp.extension, tp.technical_reliability,
+    tp.allow_average_down, tp.allow_pyramiding, tp.thesis_state, tp.alert_level, tp.macro_review_watchlist,
+    tp.profile_json, tp.plan_json, tp.explain_json, tp.created_at
+FROM technical_plan tp
+LEFT JOIN analysis a ON a.id = tp.analysis_id
+LEFT JOIN fast_run f ON f.id = a.fast_run_id;
+DROP TABLE technical_plan;
+ALTER TABLE technical_plan_new RENAME TO technical_plan;
+
+CREATE TABLE IF NOT EXISTS deep_manual_request (
+    id INTEGER PRIMARY KEY,
+    run_dir TEXT NOT NULL,
+    strategy_id TEXT NOT NULL,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    combined REAL,
+    ten_k_status TEXT,
+    source TEXT NOT NULL DEFAULT 'manual',
+    requested_at TEXT NOT NULL,
+    UNIQUE (run_dir, cik)
+);
+
+CREATE TABLE IF NOT EXISTS watchlist_item (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    strategy_id TEXT NOT NULL,
+    sic TEXT NOT NULL DEFAULT '',
+    industry_ff12 TEXT NOT NULL DEFAULT '',
+    industry_ff48 TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    target_price REAL,
+    notes TEXT NOT NULL DEFAULT '',
+    added_at TEXT NOT NULL,
+    archived_at TEXT,
+    archive_reason TEXT NOT NULL DEFAULT '',
+    UNIQUE (cik, strategy_id)
+);
+
+CREATE TABLE IF NOT EXISTS portfolio_position (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    strategy_id TEXT NOT NULL,
+    sic TEXT NOT NULL DEFAULT '',
+    industry_ff12 TEXT NOT NULL DEFAULT '',
+    industry_ff48 TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    opened_at TEXT NOT NULL,
+    closed_at TEXT,
+    close_reason TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_portfolio_position_cik_status ON portfolio_position (cik, status);
+
+CREATE TABLE IF NOT EXISTS portfolio_trade (
+    id INTEGER PRIMARY KEY,
+    position_id INTEGER NOT NULL REFERENCES portfolio_position(id),
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    trade_type TEXT NOT NULL,
+    trade_date TEXT NOT NULL,
+    shares REAL NOT NULL,
+    price_usd REAL NOT NULL,
+    fx_eurusd REAL NOT NULL,
+    commission_usd REAL NOT NULL DEFAULT 0.0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    voided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_portfolio_trade_pos ON portfolio_trade (position_id, trade_date);
+
+CREATE TABLE IF NOT EXISTS corporate_split (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    split_date TEXT NOT NULL,
+    ratio REAL NOT NULL,
+    source TEXT NOT NULL DEFAULT 'yahoo',
+    created_at TEXT NOT NULL,
+    UNIQUE (cik, split_date)
+);
+
+CREATE TABLE IF NOT EXISTS portfolio_dividend (
+    id INTEGER PRIMARY KEY,
+    position_id INTEGER NOT NULL REFERENCES portfolio_position(id),
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    ex_date TEXT NOT NULL,
+    pay_date TEXT,
+    shares_at_ex REAL NOT NULL,
+    amount_per_share_usd REAL NOT NULL,
+    gross_usd REAL NOT NULL,
+    withholding_rate REAL NOT NULL DEFAULT 0.15,
+    withholding_usd REAL NOT NULL DEFAULT 0.0,
+    net_usd REAL NOT NULL,
+    fx_eurusd REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'proposed',
+    source TEXT NOT NULL DEFAULT 'yahoo',
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    UNIQUE (position_id, ex_date, source)
+);
+CREATE INDEX IF NOT EXISTS idx_portfolio_div_pos ON portfolio_dividend (position_id, status);
+
+CREATE TABLE IF NOT EXISTS tracking_snapshot (
+    as_of TEXT NOT NULL,
+    cik TEXT NOT NULL,
+    strategy_id TEXT NOT NULL,
+    context TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    price_usd REAL,
+    fx_eurusd REAL,
+    expected_return REAL,
+    max_acceptable_price REAL,
+    thesis_state TEXT,
+    alert_level INTEGER,
+    alert_label TEXT,
+    tech_status TEXT,
+    PRIMARY KEY (as_of, cik, strategy_id, context)
+);
+
+CREATE TABLE IF NOT EXISTS portfolio_snapshot (
+    as_of TEXT PRIMARY KEY,
+    total_value_usd REAL,
+    total_value_eur REAL,
+    cost_basis_usd REAL,
+    cost_basis_eur REAL,
+    dividends_net_usd REAL,
+    dividends_net_eur REAL,
+    twr_usd REAL,
+    twr_eur REAL,
+    spy_twr_usd REAL,
+    spy_twr_eur REAL,
+    mwr_usd REAL,
+    mwr_eur REAL,
+    weighted_expected_return REAL,
+    deep_coverage_weight REAL,
+    weighted_beta REAL,
+    fx_eurusd REAL,
+    positions_count INTEGER
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

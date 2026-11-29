@@ -1,0 +1,613 @@
+"""SQLite persistence for Watchlist, Portfolio positions/trades, corporate splits, dividends and snapshots.
+
+Design guarantees:
+- US SEC-covered companies only (resolved by CIK).
+- Watchlist unit is `(cik, strategy_id)`; Portfolio position unit is `cik` with ONE assigned `strategy_id`.
+- Zero physical deletion: Watchlist items archive (`archived`), closed positions stay (`closed`),
+  trades can only be logically voided (`voided_at`), dividends move `proposed -> confirmed | dismissed`.
+- Splits are stored separately in `corporate_split`; original user trade entries stay intact and are
+  split-adjusted deterministically on read.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+import math
+import sqlite3
+from typing import Any, Dict, List, Optional, Tuple
+
+import pandas as pd
+
+from src.db import upsert
+from src.portfolio.config import load
+from src.portfolio.market import (
+    fetch_eurusd,
+    fetch_market_batch,
+    fx_on_date,
+    latest_close,
+    resolve_us_company,
+    split_factor_between,
+)
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def normalize_strategy_id(raw: Optional[str]) -> str:
+    if not raw or not str(raw).strip():
+        return "UNASSIGNED"
+    s = str(raw).strip().upper().replace("-", "_")
+    aliases = {
+        "VALUE": "VALUE_INVESTING",
+        "VALUE_INVESTING": "VALUE_INVESTING",
+        "MID_LARGE": "MID_LARGE_COMPOUNDER",
+        "GROWTH": "MID_LARGE_COMPOUNDER",
+        "MID_LARGE_COMPOUNDER": "MID_LARGE_COMPOUNDER",
+        "SMALL": "SMALL_CAP_ASYMMETRY",
+        "SMALL_CAP": "SMALL_CAP_ASYMMETRY",
+        "SMALL_CAP_ASYMMETRY": "SMALL_CAP_ASYMMETRY",
+        "UNASSIGNED": "UNASSIGNED",
+        "SIN_TESIS": "UNASSIGNED",
+    }
+    return aliases.get(s, s)
+
+
+# ---------------------------------------------------------------------------
+# Watchlist (unit: cik, strategy_id)
+# ---------------------------------------------------------------------------
+
+def add_to_watchlist(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    strategy_id: Optional[str] = None,
+    target_price: Optional[float] = None,
+    notes: str = "",
+) -> Dict[str, Any]:
+    comp = resolve_us_company(conn, ticker_or_cik)
+    sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
+    if sid == "UNASSIGNED":
+        sid = "VALUE_INVESTING"
+
+    existing = conn.execute(
+        "SELECT * FROM watchlist_item WHERE cik=? AND strategy_id=?",
+        (comp["cik"], sid),
+    ).fetchone()
+    now = _now()
+    if existing:
+        conn.execute(
+            "UPDATE watchlist_item SET ticker=?, name=?, sic=?, industry_ff12=?, industry_ff48=?, "
+            "status='active', target_price=?, notes=?, archived_at=NULL, archive_reason='' WHERE id=?",
+            (
+                comp["ticker"], comp["name"], comp["sic"], comp["industry_ff12"], comp["industry_ff48"],
+                target_price if target_price is not None else existing["target_price"],
+                notes if notes else existing["notes"],
+                existing["id"],
+            ),
+        )
+        item_id = existing["id"]
+    else:
+        cur = conn.execute(
+            "INSERT INTO watchlist_item (cik, ticker, name, strategy_id, sic, industry_ff12, industry_ff48, "
+            "status, target_price, notes, added_at) VALUES (?,?,?,?,?,?,?,'active',?,?,?)",
+            (
+                comp["cik"], comp["ticker"], comp["name"], sid, comp["sic"],
+                comp["industry_ff12"], comp["industry_ff48"], target_price, notes.strip(), now,
+            ),
+        )
+        item_id = cur.lastrowid
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
+
+
+def update_watchlist_item(
+    conn: sqlite3.Connection,
+    item_id: int,
+    target_price: Optional[float] = None,
+    notes: Optional[str] = None,
+) -> Dict[str, Any]:
+    row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
+    conn.execute(
+        "UPDATE watchlist_item SET target_price=?, notes=? WHERE id=?",
+        (target_price, notes if notes is not None else row["notes"], item_id),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
+
+
+def archive_watchlist_item(conn: sqlite3.Connection, item_id: int, reason: str = "") -> Dict[str, Any]:
+    row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
+    conn.execute(
+        "UPDATE watchlist_item SET status='archived', archived_at=?, archive_reason=? WHERE id=?",
+        (_now(), reason.strip(), item_id),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
+
+
+def reactivate_watchlist_item(conn: sqlite3.Connection, item_id: int) -> Dict[str, Any]:
+    row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
+    conn.execute(
+        "UPDATE watchlist_item SET status='active', archived_at=NULL, archive_reason='' WHERE id=?",
+        (item_id,),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
+
+
+def list_watchlist(conn: sqlite3.Connection, status: Optional[str] = "active") -> List[Dict[str, Any]]:
+    if status:
+        rows = conn.execute(
+            "SELECT * FROM watchlist_item WHERE status=? ORDER BY ticker, strategy_id",
+            (status,),
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM watchlist_item ORDER BY status, ticker, strategy_id").fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# Portfolio: autofill, positions, trades, splits, dividends
+# ---------------------------------------------------------------------------
+
+def _default_strategy_for_cik(conn: sqlite3.Connection, cik: str) -> str:
+    """Open position strategy first, else latest finished DEEP analysis strategy, else UNASSIGNED."""
+    pos = conn.execute(
+        "SELECT strategy_id FROM portfolio_position WHERE cik=? AND status='open' ORDER BY id DESC LIMIT 1",
+        (cik,),
+    ).fetchone()
+    if pos and pos["strategy_id"]:
+        return pos["strategy_id"]
+    deep = conn.execute(
+        "SELECT f.strategy_id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
+        (cik,),
+    ).fetchone()
+    if deep and deep["strategy_id"]:
+        return deep["strategy_id"]
+    wl = conn.execute(
+        "SELECT strategy_id FROM watchlist_item WHERE cik=? AND status='active' ORDER BY id DESC LIMIT 1",
+        (cik,),
+    ).fetchone()
+    if wl and wl["strategy_id"]:
+        return wl["strategy_id"]
+    return "UNASSIGNED"
+
+
+def lookup_autofill(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    trade_date: Optional[str] = None,
+    online: bool = False,
+) -> Dict[str, Any]:
+    """Minimal-friction autofill for the trade form: US company check, strategy, EUR/USD and latest price."""
+    tdate = (trade_date or date.today().isoformat())[:10]
+    date.fromisoformat(tdate)
+    comp = resolve_us_company(conn, ticker_or_cik)
+    open_pos = conn.execute(
+        "SELECT id, strategy_id FROM portfolio_position WHERE cik=? AND status='open' ORDER BY id DESC LIMIT 1",
+        (comp["cik"],),
+    ).fetchone()
+    has_deep = conn.execute(
+        "SELECT f.strategy_id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.cik=? AND a.stage='done' GROUP BY f.strategy_id",
+        (comp["cik"],),
+    ).fetchall()
+    deep_strategies = [r["strategy_id"] for r in has_deep if r["strategy_id"]]
+    strategy_id = open_pos["strategy_id"] if open_pos else _default_strategy_for_cik(conn, comp["cik"])
+
+    fx_df = fetch_eurusd(max(tdate, date.today().isoformat()), online=online)
+    fx = fx_on_date(fx_df, tdate)
+    mkt = fetch_market_batch([comp["ticker"]], max(tdate, date.today().isoformat()), online=online).get(comp["ticker"])
+    px, px_date = latest_close(mkt, cutoff=tdate) if mkt is not None else (None, None)
+
+    return {
+        "cik": comp["cik"],
+        "ticker": comp["ticker"],
+        "name": comp["name"],
+        "industry_ff12": comp["industry_ff12"],
+        "industry_ff48": comp["industry_ff48"],
+        "strategy_id": strategy_id,
+        "strategy_locked": bool(open_pos),
+        "deep_strategies": deep_strategies,
+        "has_deep": bool(deep_strategies),
+        "trade_date": tdate,
+        "fx_eurusd": round(fx, 4) if fx is not None else None,
+        "price_usd": round(px, 2) if px is not None else None,
+        "price_date": px_date,
+        "commission_usd": 0.0,
+    }
+
+
+def splits_for_cik(conn: sqlite3.Connection, cik: str) -> List[Tuple[str, float]]:
+    rows = conn.execute(
+        "SELECT split_date, ratio FROM corporate_split WHERE cik=? ORDER BY split_date ASC",
+        (cik,),
+    ).fetchall()
+    return [(r["split_date"], float(r["ratio"])) for r in rows]
+
+
+def position_shares_as_of(
+    conn: sqlite3.Connection,
+    position_id: int,
+    as_of: str,
+    strict_before: bool = False,
+) -> float:
+    """Split-adjusted share count of a position on `as_of` (or strictly before `as_of` for ex-dividend date)."""
+    pos = conn.execute("SELECT cik FROM portfolio_position WHERE id=?", (position_id,)).fetchone()
+    if not pos:
+        return 0.0
+    op = "<" if strict_before else "<="
+    trades = conn.execute(
+        f"SELECT trade_type, trade_date, shares FROM portfolio_trade "
+        f"WHERE position_id=? AND voided_at IS NULL AND trade_date {op} ? ORDER BY trade_date ASC, id ASC",
+        (position_id, as_of),
+    ).fetchall()
+    splits = splits_for_cik(conn, pos["cik"])
+    total = 0.0
+    for tr in trades:
+        fac = split_factor_between(splits, tr["trade_date"], as_of)
+        qty = float(tr["shares"]) * fac
+        total += qty if tr["trade_type"] == "BUY" else -qty
+    return max(0.0, total) if abs(total) < 1e-6 else total
+
+
+def record_trade(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    trade_type: str,
+    trade_date: str,
+    shares: float,
+    price_usd: float,
+    strategy_id: Optional[str] = None,
+    fx_eurusd: Optional[float] = None,
+    commission_usd: float = 0.0,
+    notes: str = "",
+    close_reason: str = "",
+    online: bool = False,
+) -> Dict[str, Any]:
+    """Records a BUY or SELL trade for a US stock (creating/closing its single-strategy position cleanly)."""
+    ttype = str(trade_type or "").strip().upper()
+    if ttype not in ("BUY", "SELL"):
+        raise ValueError("El tipo de operación debe ser BUY (Compra) o SELL (Venta).")
+    tdate = str(trade_date or date.today().isoformat()).strip()[:10]
+    date.fromisoformat(tdate)
+    qty = float(shares)
+    px = float(price_usd)
+    comm = float(commission_usd or 0.0)
+    if not (math.isfinite(qty) and qty > 0):
+        raise ValueError("El número de acciones debe ser mayor que 0.")
+    if not (math.isfinite(px) and px > 0):
+        raise ValueError("El precio en USD debe ser mayor que 0.")
+    if not (math.isfinite(comm) and comm >= 0):
+        raise ValueError("La comisión no puede ser negativa.")
+
+    comp = resolve_us_company(conn, ticker_or_cik)
+
+    if fx_eurusd is None or fx_eurusd <= 0:
+        fx_df = fetch_eurusd(max(tdate, date.today().isoformat()), online=online)
+        fx = fx_on_date(fx_df, tdate)
+        if fx is None:
+            raise ValueError(
+                f"No hay tipo de cambio EUR/USD disponible para {tdate}. Introdúcelo manualmente o pulsa Actualizar."
+            )
+    else:
+        fx = float(fx_eurusd)
+        if not (0.2 < fx < 5.0):
+            raise ValueError("El tipo de cambio EUR/USD debe ser un número razonable (ej. 1,08).")
+
+    open_pos = conn.execute(
+        "SELECT * FROM portfolio_position WHERE cik=? AND status='open' ORDER BY id DESC LIMIT 1",
+        (comp["cik"],),
+    ).fetchone()
+
+    now = _now()
+    if ttype == "BUY":
+        if open_pos is not None:
+            pos_id = int(open_pos["id"])
+            if tdate < open_pos["opened_at"]:
+                conn.execute("UPDATE portfolio_position SET opened_at=? WHERE id=?", (tdate, pos_id))
+        else:
+            sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
+            cur = conn.execute(
+                "INSERT INTO portfolio_position (cik, ticker, name, strategy_id, sic, industry_ff12, industry_ff48, "
+                "status, opened_at, notes) VALUES (?,?,?,?,?,?,?,'open',?,?)",
+                (
+                    comp["cik"], comp["ticker"], comp["name"], sid, comp["sic"],
+                    comp["industry_ff12"], comp["industry_ff48"], tdate, notes.strip(),
+                ),
+            )
+            pos_id = int(cur.lastrowid)
+    else:
+        if open_pos is None:
+            raise ValueError(f"No tienes una posición abierta en {comp['ticker']} para registrar una venta.")
+        pos_id = int(open_pos["id"])
+        held = position_shares_as_of(conn, pos_id, tdate)
+        if qty > held + 1e-6:
+            raise ValueError(
+                f"Intentas vender {qty:g} acciones de {comp['ticker']}, pero a fecha {tdate} solo constan {held:g}."
+            )
+
+    cur = conn.execute(
+        "INSERT INTO portfolio_trade (position_id, cik, ticker, trade_type, trade_date, shares, price_usd, "
+        "fx_eurusd, commission_usd, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (pos_id, comp["cik"], comp["ticker"], ttype, tdate, qty, px, fx, comm, notes.strip(), now),
+    )
+    trade_id = int(cur.lastrowid)
+
+    # Check whether the position is now completely closed
+    rem = position_shares_as_of(conn, pos_id, "9999-12-31")
+    if rem <= 1e-6:
+        last_dt = conn.execute(
+            "SELECT MAX(trade_date) FROM portfolio_trade WHERE position_id=? AND voided_at IS NULL",
+            (pos_id,),
+        ).fetchone()[0] or tdate
+        conn.execute(
+            "UPDATE portfolio_position SET status='closed', closed_at=?, close_reason=? WHERE id=?",
+            (last_dt, close_reason.strip(), pos_id),
+        )
+    conn.commit()
+    return {
+        "trade": dict(conn.execute("SELECT * FROM portfolio_trade WHERE id=?", (trade_id,)).fetchone()),
+        "position": dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone()),
+    }
+
+
+def void_trade(conn: sqlite3.Connection, trade_id: int) -> Dict[str, Any]:
+    """Logically voids a trade (no physical delete) and reconciles open/closed position status."""
+    row = conn.execute("SELECT * FROM portfolio_trade WHERE id=?", (trade_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Operación {trade_id} no encontrada.")
+    if row["voided_at"]:
+        raise ValueError(f"La operación {trade_id} ya estaba anulada.")
+    conn.execute("UPDATE portfolio_trade SET voided_at=? WHERE id=?", (_now(), trade_id))
+    pos_id = int(row["position_id"])
+    rem = position_shares_as_of(conn, pos_id, "9999-12-31")
+    active_cnt = conn.execute(
+        "SELECT COUNT(*) FROM portfolio_trade WHERE position_id=? AND voided_at IS NULL",
+        (pos_id,),
+    ).fetchone()[0]
+    if active_cnt == 0 or rem <= 1e-6:
+        conn.execute(
+            "UPDATE portfolio_position SET status='closed', closed_at=COALESCE(closed_at, ?) WHERE id=?",
+            (date.today().isoformat(), pos_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE portfolio_position SET status='open', closed_at=NULL WHERE id=?",
+            (pos_id,),
+        )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone())
+
+
+def assign_position_strategy(conn: sqlite3.Connection, position_id: int, strategy_id: str) -> Dict[str, Any]:
+    """Assigns a strategy to a legacy UNASSIGNED position (never silently overwrites an assigned thesis)."""
+    pos = conn.execute("SELECT * FROM portfolio_position WHERE id=?", (position_id,)).fetchone()
+    if not pos:
+        raise ValueError(f"Posición {position_id} no encontrada.")
+    sid = normalize_strategy_id(strategy_id)
+    if sid == "UNASSIGNED":
+        raise ValueError("Debes elegir una estrategia válida.")
+    if pos["strategy_id"] not in ("", "UNASSIGNED") and pos["strategy_id"] != sid:
+        raise ValueError(
+            f"La posición de {pos['ticker']} ya tiene asignada la estrategia {pos['strategy_id']}. "
+            "No se cambia la tesis de una posición en curso."
+        )
+    conn.execute("UPDATE portfolio_position SET strategy_id=? WHERE id=?", (sid, position_id))
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (position_id,)).fetchone())
+
+
+def record_split(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    split_date: str,
+    ratio: float,
+    source: str = "manual",
+) -> Dict[str, Any]:
+    sdate = str(split_date).strip()[:10]
+    date.fromisoformat(sdate)
+    r = float(ratio)
+    if not (math.isfinite(r) and r > 0 and r != 1.0):
+        raise ValueError("La relación de split debe ser un número positivo distinto de 1 (ej. 4 para 4:1).")
+    comp = resolve_us_company(conn, ticker_or_cik)
+    upsert(
+        conn,
+        "corporate_split",
+        {
+            "cik": comp["cik"],
+            "ticker": comp["ticker"],
+            "split_date": sdate,
+            "ratio": r,
+            "source": source,
+            "created_at": _now(),
+        },
+        ["cik", "split_date"],
+    )
+    conn.commit()
+    return dict(
+        conn.execute(
+            "SELECT * FROM corporate_split WHERE cik=? AND split_date=?",
+            (comp["cik"], sdate),
+        ).fetchone()
+    )
+
+
+def sync_splits_and_propose_dividends(
+    conn: sqlite3.Connection,
+    market_data: Dict[str, pd.DataFrame],
+    fx_df: pd.DataFrame,
+    cutoff: str,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, int]:
+    """Ingests Yahoo splits and creates 1-click dividend proposals for eligible ex-dates."""
+    c = cfg or load()
+    default_wh = float(c["dividends"]["default_withholding_rate"])
+    positions = conn.execute("SELECT * FROM portfolio_position ORDER BY id").fetchall()
+    splits_added = 0
+    divs_proposed = 0
+    now = _now()
+
+    for pos in positions:
+        df = market_data.get(pos["ticker"].upper())
+        if df is None or df.empty:
+            continue
+        sub = df[df["date"] <= cutoff]
+        if sub.empty:
+            continue
+
+        # 1. Sync splits occurring after position opened (and <= closed_at if closed)
+        end_bound = pos["closed_at"] if pos["status"] == "closed" and pos["closed_at"] else cutoff
+        split_rows = sub[(sub["splits"] > 0) & (sub["splits"] != 1.0) & (sub["date"] > pos["opened_at"]) & (sub["date"] <= end_bound)]
+        for _, srow in split_rows.iterrows():
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO corporate_split (cik, ticker, split_date, ratio, source, created_at) "
+                "VALUES (?,?,?,?, 'yahoo', ?)",
+                (pos["cik"], pos["ticker"], str(srow["date"]), float(srow["splits"]), now),
+            )
+            splits_added += cur.rowcount
+
+        # 2. Propose dividends for ex-dates while position held shares strictly before ex-date
+        div_rows = sub[(sub["dividends"] > 0) & (sub["date"] > pos["opened_at"]) & (sub["date"] <= end_bound)]
+        for _, drow in div_rows.iterrows():
+            ex_dt = str(drow["date"])
+            amt_ps = float(drow["dividends"])
+            shares_ex = position_shares_as_of(conn, int(pos["id"]), ex_dt, strict_before=True)
+            if shares_ex <= 1e-6:
+                continue
+            # Yahoo dividends are already split-adjusted to today; convert to shares-at-ex basis if splits happened after ex_dt
+            post_split = split_factor_between(splits_for_cik(conn, pos["cik"]), ex_dt, cutoff)
+            # shares_ex is already adjusted to ex_dt; total cash = shares_ex * (amt_ps * post_split)
+            eff_amt_ps = amt_ps * post_split
+            gross = round(shares_ex * eff_amt_ps, 4)
+            wh = round(gross * default_wh, 4)
+            net = round(gross - wh, 4)
+            fx = fx_on_date(fx_df, ex_dt) or 1.0
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO portfolio_dividend "
+                "(position_id, cik, ticker, ex_date, pay_date, shares_at_ex, amount_per_share_usd, "
+                "gross_usd, withholding_rate, withholding_usd, net_usd, fx_eurusd, status, source, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'proposed','yahoo',?)",
+                (
+                    int(pos["id"]), pos["cik"], pos["ticker"], ex_dt, None, round(shares_ex, 6),
+                    round(eff_amt_ps, 6), gross, default_wh, wh, net, fx, now,
+                ),
+            )
+            divs_proposed += cur.rowcount
+
+    conn.commit()
+    return {"splits_added": splits_added, "dividends_proposed": divs_proposed}
+
+
+def decide_dividend(
+    conn: sqlite3.Connection,
+    div_id: int,
+    action: str,
+    withholding_rate: Optional[float] = None,
+    amount_per_share_usd: Optional[float] = None,
+    fx_eurusd: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Confirms (with optional edited withholding/amount/FX) or dismisses a proposed dividend."""
+    row = conn.execute("SELECT * FROM portfolio_dividend WHERE id=?", (div_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Dividendo {div_id} no encontrado.")
+    act = str(action).strip().lower()
+    if act not in ("confirm", "confirmed", "dismiss", "dismissed"):
+        raise ValueError("Acción inválida (usa confirm o dismiss).")
+    new_status = "confirmed" if act.startswith("confirm") else "dismissed"
+    amt = float(amount_per_share_usd) if amount_per_share_usd is not None else float(row["amount_per_share_usd"])
+    wh_rate = float(withholding_rate) if withholding_rate is not None else float(row["withholding_rate"])
+    fx = float(fx_eurusd) if fx_eurusd is not None else float(row["fx_eurusd"])
+    if not (0.0 <= wh_rate <= 0.60):
+        raise ValueError("La retención debe estar entre 0 % y 60 %.")
+    gross = round(float(row["shares_at_ex"]) * amt, 4)
+    wh = round(gross * wh_rate, 4)
+    net = round(gross - wh, 4)
+    conn.execute(
+        "UPDATE portfolio_dividend SET amount_per_share_usd=?, gross_usd=?, withholding_rate=?, "
+        "withholding_usd=?, net_usd=?, fx_eurusd=?, status=?, decided_at=? WHERE id=?",
+        (amt, gross, wh_rate, wh, net, fx, new_status, _now(), div_id),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM portfolio_dividend WHERE id=?", (div_id,)).fetchone())
+
+
+def record_manual_dividend(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    ex_date: str,
+    amount_per_share_usd: float,
+    shares_at_ex: Optional[float] = None,
+    withholding_rate: Optional[float] = None,
+    fx_eurusd: Optional[float] = None,
+    pay_date: Optional[str] = None,
+    online: bool = False,
+) -> Dict[str, Any]:
+    ex_dt = str(ex_date).strip()[:10]
+    date.fromisoformat(ex_dt)
+    amt = float(amount_per_share_usd)
+    if amt <= 0:
+        raise ValueError("El dividendo por acción debe ser mayor que 0.")
+    comp = resolve_us_company(conn, ticker_or_cik)
+    pos = conn.execute(
+        "SELECT * FROM portfolio_position WHERE cik=? ORDER BY (status='open') DESC, id DESC LIMIT 1",
+        (comp["cik"],),
+    ).fetchone()
+    if pos is None:
+        raise ValueError(f"No hay posición registrada en {comp['ticker']} para asociar el dividendo.")
+    qty = float(shares_at_ex) if shares_at_ex is not None else position_shares_as_of(conn, int(pos["id"]), ex_dt, strict_before=True)
+    if qty <= 0:
+        qty = position_shares_as_of(conn, int(pos["id"]), ex_dt, strict_before=False)
+    if qty <= 0:
+        raise ValueError(f"No constan acciones de {comp['ticker']} en {ex_dt}; indícalas manualmente si corresponde.")
+
+    wh_rate = float(load()["dividends"]["default_withholding_rate"]) if withholding_rate is None else float(withholding_rate)
+    if not (0.0 <= wh_rate <= 0.60):
+        raise ValueError("La retención debe estar entre 0 % y 60 %.")
+
+    if fx_eurusd is None or fx_eurusd <= 0:
+        fx_df = fetch_eurusd(max(ex_dt, date.today().isoformat()), online=online)
+        fx = fx_on_date(fx_df, ex_dt) or 1.0
+    else:
+        fx = float(fx_eurusd)
+
+    gross = round(qty * amt, 4)
+    wh = round(gross * wh_rate, 4)
+    net = round(gross - wh, 4)
+    now = _now()
+    upsert(
+        conn,
+        "portfolio_dividend",
+        {
+            "position_id": int(pos["id"]),
+            "cik": comp["cik"],
+            "ticker": comp["ticker"],
+            "ex_date": ex_dt,
+            "pay_date": pay_date or ex_dt,
+            "shares_at_ex": round(qty, 6),
+            "amount_per_share_usd": round(amt, 6),
+            "gross_usd": gross,
+            "withholding_rate": wh_rate,
+            "withholding_usd": wh,
+            "net_usd": net,
+            "fx_eurusd": fx,
+            "status": "confirmed",
+            "source": "manual",
+            "created_at": now,
+            "decided_at": now,
+        },
+        ["position_id", "ex_date", "source"],
+    )
+    conn.commit()
+    return dict(
+        conn.execute(
+            "SELECT * FROM portfolio_dividend WHERE position_id=? AND ex_date=? AND source='manual'",
+            (int(pos["id"]), ex_dt),
+        ).fetchone()
+    )

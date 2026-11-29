@@ -15,7 +15,8 @@ from tests.scoring.test_engine import Stub, universe_of
 def _third_strategy(tmp_path):
     s = copy.deepcopy(load("mid-large"))
     s["strategy_id"], s["strategy_version"] = "TEST_THIRD", "0.1.0"
-    s["selection"]["max_companies"], s["selection"]["min_quality"] = 5, 40
+    s["selection"]["max_auto_companies"], s["selection"]["min_quality"] = 5, 40
+    s["selection"]["auto_threshold"], s["selection"]["manual_threshold"] = 50, 40
     s["quality"]["pillars"].pop("shareholder")
     path = tmp_path / "third.json"
     path.write_text(json.dumps(s), encoding="utf-8")

@@ -688,15 +688,116 @@ def _commit() -> Optional[str]:
         return None
 
 
+def _is_tracked(conn: sqlite3.Connection, cik: str, strategy_id: str) -> bool:
+    """True if the company is currently open in Portfolio or active in Watchlist (never blocked for DEEP review)."""
+    p = conn.execute(
+        "SELECT 1 FROM portfolio_position WHERE cik=? AND status='open' LIMIT 1",
+        (cik,),
+    ).fetchone()
+    if p is not None:
+        return True
+    w = conn.execute(
+        "SELECT 1 FROM watchlist_item WHERE cik=? AND strategy_id=? AND status='active' LIMIT 1",
+        (cik, strategy_id),
+    ).fetchone()
+    return w is not None
+
+
+def _resolve_company_for_deep(
+    conn: sqlite3.Connection,
+    fast: FastRun,
+    comp: FastCompanyResult,
+    online: bool,
+) -> Tuple[bool, str, Optional[str]]:
+    """Checks FAST -> DEEP gate for a company. Returns (allowed, source, block_reason).
+    source is 'auto' | 'manual' | 'review'. For 'manual' (80-90), runs on-the-fly 10-K contrast."""
+    if comp.gate == "auto":
+        return True, "auto", None
+
+    if _is_tracked(conn, comp.cik, fast.strategy_id):
+        return True, "review", None
+
+    if comp.gate == "manual":
+        ck = dict(comp.record.get("ten_k_check") or {})
+        if ck.get("status") not in ("MATCH", "MISMATCH", "BLOCKED"):
+            from src.pipeline import contrast_company
+
+            ck = contrast_company(comp.cik, comp.ticker, fast.data_cutoff, fetch=online)
+        status = ck.get("status", "NOT_CHECKED")
+        if status == "BLOCKED":
+            bad = ", ".join(ck.get("blocking") or ck.get("mismatches") or ["cifras clave"])
+            return False, "manual", f"{comp.ticker}: retenida por contraste 10-K ({bad})"
+        upsert(
+            conn,
+            "deep_manual_request",
+            {
+                "run_dir": str(fast.run_dir.resolve()),
+                "strategy_id": fast.strategy_id,
+                "cik": comp.cik,
+                "ticker": comp.ticker,
+                "combined": comp.combined,
+                "ten_k_status": status,
+                "source": "manual",
+                "requested_at": _now(),
+            },
+            ["run_dir", "cik"],
+        )
+        conn.commit()
+        return True, "manual", None
+
+    return False, "blocked", f"{comp.ticker}: bloqueada para DEEP nuevo ({comp.selection_reason})"
+
+
 def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> Dict[str, str]:
     fast = read_fast_run(run_dir)
-    companies = list(fast.deep_selected())
-    if only:
-        wanted = {o.upper() for o in only}
-        companies = [c for c in companies if c.ticker.upper() in wanted or c.cik in wanted]
-        if not companies:
-            raise SystemExit(f"{', '.join(only)} no está en la selección para DEEP de {fast.run_dir.name}")
     conn = connect()
+    companies: List[FastCompanyResult] = []
+    if only:
+        wanted = [o.strip() for o in only if o.strip()]
+        blocked_msgs: List[str] = []
+        for token in wanted:
+            try:
+                comp = fast.get(token)
+            except KeyError:
+                raise SystemExit(f"{token} no figura entre las supervivientes del corte FAST {fast.run_dir.name}")
+            ok, src, reason = _resolve_company_for_deep(conn, fast, comp, online=online)
+            if not ok:
+                blocked_msgs.append(reason or f"{comp.ticker}: bloqueada")
+                continue
+            if src == "review":
+                upsert(
+                    conn,
+                    "deep_manual_request",
+                    {
+                        "run_dir": str(fast.run_dir.resolve()),
+                        "strategy_id": fast.strategy_id,
+                        "cik": comp.cik,
+                        "ticker": comp.ticker,
+                        "combined": comp.combined,
+                        "ten_k_status": (comp.record.get("ten_k_check") or {}).get("status", ""),
+                        "source": "review",
+                        "requested_at": _now(),
+                    },
+                    ["run_dir", "cik"],
+                )
+                conn.commit()
+            companies.append(comp)
+        if blocked_msgs and not companies:
+            raise SystemExit("; ".join(blocked_msgs))
+        for msg in blocked_msgs:
+            logger.warning(msg)
+    else:
+        companies = list(fast.deep_selected())
+        manual_rows = conn.execute(
+            "SELECT cik FROM deep_manual_request WHERE run_dir=?",
+            (str(fast.run_dir.resolve()),),
+        ).fetchall()
+        seen = {c.cik for c in companies}
+        for mr in manual_rows:
+            if mr["cik"] not in seen and mr["cik"] in fast.companies:
+                companies.append(fast.companies[mr["cik"]])
+                seen.add(mr["cik"])
+
     run_id = _register(conn, fast, companies)
     logger.info(f"DEEP: {len(companies)} empresas de {fast.run_dir.name} (corte {fast.data_cutoff}, LLM: {llm.backend()})")
     industry_rows = _industry_rows(fast.run_dir, fast.data_cutoff)

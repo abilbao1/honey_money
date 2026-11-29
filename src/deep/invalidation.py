@@ -41,9 +41,15 @@ def heading(statuses: Dict[str, List[str]]) -> Optional[str]:
 
 
 def current_analyses(conn: sqlite3.Connection) -> List[sqlite3.Row]:
-    """The current analysis of each company: its latest finished one."""
-    return conn.execute("SELECT a.*, c.ticker FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.id IN "
-                        "(SELECT MAX(id) FROM analysis WHERE stage='done' GROUP BY cik) ORDER BY c.ticker").fetchall()
+    """The current analysis of each (company, strategy): its latest finished one."""
+    return conn.execute(
+        "SELECT a.*, c.ticker, f.strategy_id FROM analysis a "
+        "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.id IN ("
+        "  SELECT MAX(a2.id) FROM analysis a2 LEFT JOIN fast_run f2 ON f2.id=a2.fast_run_id "
+        "  WHERE a2.stage='done' GROUP BY a2.cik, COALESCE(f2.strategy_id, '')"
+        ") ORDER BY c.ticker, f.strategy_id"
+    ).fetchall()
 
 
 def check(conn: sqlite3.Connection, cutoff: str) -> List[Dict[str, Any]]:

@@ -37,7 +37,7 @@ KEYS = {
     "penalties": {"description", "floor", "lookback_years", "rules"},
     "valuation": {"description", "yields", "yields_weight", "relative", "ev_floor_to_market_cap"},
     "relative": {"weight", "multiple", "drivers", "industry_dummies", "min_r2", "min_companies"},
-    "selection": {"description", "min_quality", "quality_exponent", "max_companies", "retention_rank"},
+    "selection": {"description", "min_quality", "quality_exponent", "auto_threshold", "manual_threshold", "max_auto_companies"},
 }
 SCORE_KEYS = {"absolute": {"normalization", "curve"}, "peer": {"normalization", "higher_is_better"},
               "blend": {"normalization", "curve", "higher_is_better", "absolute_weight"}}
@@ -163,7 +163,12 @@ def _check(d: Dict[str, Any], where: str) -> None:
         bad = [x for x in rel["drivers"] if x != "quality" and x not in ids]
         if bad:
             raise StrategyError(f"{where}: valuation.relative.drivers must be 'quality' or quality metric ids; unknown {bad}")
-    _keys(d["selection"], KEYS["selection"], f"{where} selection", KEYS["selection"] - {"description"})
+    sel = d["selection"]
+    _keys(sel, KEYS["selection"], f"{where} selection", KEYS["selection"] - {"description"})
+    if not (0 <= sel["manual_threshold"] <= sel["auto_threshold"] <= 100):
+        raise StrategyError(f"{where} selection: require 0 <= manual_threshold <= auto_threshold <= 100")
+    if int(sel["max_auto_companies"]) < 1:
+        raise StrategyError(f"{where} selection: max_auto_companies must be >= 1")
 
 
 @lru_cache(maxsize=None)

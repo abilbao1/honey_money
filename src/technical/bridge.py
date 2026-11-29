@@ -15,8 +15,10 @@ from src.technical.config import load
 
 
 def list_deep_targets(conn: sqlite3.Connection, cutoff: str,
-                      only: Optional[List[str]] = None) -> List[Dict[str, Any]]:
-    """Returns latest finished DEEP analyses up to `cutoff` (one per CIK), optionally filtered by ticker/CIK."""
+                      only: Optional[List[str]] = None,
+                      strategy: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Returns latest finished DEEP analyses up to `cutoff` (one per `(cik, strategy_id)`),
+    optionally filtered by ticker/CIK and/or strategy."""
     rows = conn.execute(
         "SELECT a.id, a.cik, c.ticker, c.name, a.cutoff, a.price, a.deep_config_version, "
         "f.strategy_id, f.strategy_version "
@@ -24,8 +26,11 @@ def list_deep_targets(conn: sqlite3.Connection, cutoff: str,
         "JOIN company c ON c.cik = a.cik "
         "JOIN fast_run f ON f.id = a.fast_run_id "
         "WHERE a.stage = 'done' AND a.cutoff <= ? "
-        "AND a.id IN (SELECT MAX(id) FROM analysis WHERE stage = 'done' AND cutoff <= ? GROUP BY cik) "
-        "ORDER BY c.ticker",
+        "AND a.id IN ("
+        "  SELECT MAX(a2.id) FROM analysis a2 JOIN fast_run f2 ON f2.id = a2.fast_run_id "
+        "  WHERE a2.stage = 'done' AND a2.cutoff <= ? GROUP BY a2.cik, f2.strategy_id"
+        ") "
+        "ORDER BY c.ticker, f.strategy_id",
         (cutoff, cutoff),
     ).fetchall()
     out = [dict(r) for r in rows]
@@ -33,6 +38,9 @@ def list_deep_targets(conn: sqlite3.Connection, cutoff: str,
         wanted = {x.strip().upper() for x in only}
         wanted_ciks = {x.strip().zfill(10) for x in only if x.strip().isdigit()}
         out = [r for r in out if (r["ticker"] or "").upper() in wanted or r["cik"] in wanted_ciks]
+    if strategy:
+        sid = strategy.strip().upper().replace("-", "_")
+        out = [r for r in out if (r.get("strategy_id") or "").upper() == sid]
     return out
 
 

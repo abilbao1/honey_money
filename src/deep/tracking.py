@@ -587,9 +587,10 @@ def _review_narrative(conn: sqlite3.Connection, a: sqlite3.Row, cutoff: str, ass
     return key, tmpl, filled
 
 
-def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = None,
+          strategy: Optional[str] = None) -> List[Dict[str, Any]]:
     """Recomputes rules, milestones, expected vs actual path, latest price, exit alert level and
-    records a review for each current analysis (refreshing Markdown and HTML reports)."""
+    records a review for each current (cik, strategy_id) analysis (refreshing Markdown and HTML reports)."""
     from src.deep import report as R
     from src.deep.fast_reader import read_fast_run
     from src.financials import store
@@ -597,11 +598,17 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
     analyses = conn.execute(
         "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id FROM analysis a "
         "JOIN company c ON c.cik=a.cik JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.id IN (SELECT MAX(id) FROM analysis WHERE stage='done' GROUP BY cik) ORDER BY c.ticker"
+        "WHERE a.id IN ("
+        "  SELECT MAX(a2.id) FROM analysis a2 JOIN fast_run f2 ON f2.id=a2.fast_run_id "
+        "  WHERE a2.stage='done' GROUP BY a2.cik, f2.strategy_id"
+        ") ORDER BY c.ticker, f.strategy_id"
     ).fetchall()
     if only:
         wanted = {o.upper() for o in only}
         analyses = [a for a in analyses if a["ticker"].upper() in wanted or a["cik"] in wanted]
+    if strategy:
+        sid = strategy.strip().upper().replace("-", "_")
+        analyses = [a for a in analyses if (a["strategy_id"] or "").upper() == sid]
 
     out = []
     for a in analyses:

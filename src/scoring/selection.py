@@ -1,16 +1,20 @@
-"""Selection for DEEP: quality and price combined, with a cap and a retention margin.
+"""FAST -> DEEP gate: quality and valuation combined, governed by strategy thresholds.
 
 strategy["selection"]:
-    min_quality        quality (after penalties) needed to be considered
-    quality_exponent   a in S = Q^a × V^(1−a) (geometric: a very dear company is not saved by being excellent,
-                       nor a very cheap one by being cheap; a = 1 is quality only)
-    max_companies      how many go to DEEP (its LLM is free and limited)
-    retention_rank     a company selected in the previous run of the strategy stays while it is eligible and
-                       ranks within max_companies + retention_rank, so the selection does not change by noise
-Eligible: survivor of the filter and of distress, quality coverage complete, quality >= min_quality, a
-valuation score and not held back by the contrast with its 10-K (src/scoring/contrast.py).
+    min_quality         quality (after penalties) needed to pass safety gate
+    quality_exponent    a in S = Q^a * V^(1-a) (geometric: a very expensive company is not saved by
+                        being excellent, nor a weak one by being cheap; a = 1 is quality only)
+    auto_threshold      combined >= auto_threshold passes automatically to DEEP (up to safety cap)
+    manual_threshold    manual_threshold <= combined < auto_threshold is manually eligible in UI/CLI
+    max_auto_companies  safety cap on automatic DEEP passes (e.g. during market crashes; overflow
+                        remains manually eligible)
+
+Safety guarantees (required for both auto and manual): survivor of filter and distress, complete
+quality pillar coverage, quality >= min_quality, valuation score present, and not blocked by the
+10-K contrast (src/scoring/contrast.py). Companies already in Portfolio or Watchlist are never
+blocked from DEEP review (enforced in src/deep/run.py).
 """
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 def combined(q: Optional[float], v: Optional[float], a: float) -> Optional[float]:
@@ -19,16 +23,21 @@ def combined(q: Optional[float], v: Optional[float], a: float) -> Optional[float
     return round((max(q, 0.0) ** a) * (max(v, 0.0) ** (1.0 - a)), 2)
 
 
-def select(companies: List[Dict[str, Any]], sel: Dict[str, Any], previous: Iterable[str] = (),
+def select(companies: List[Dict[str, Any]], sel: Dict[str, Any],
            held: Optional[Dict[str, str]] = None) -> Dict[str, Dict[str, Any]]:
-    """companies: [{"ticker", "quality", "valuation", "covered"}] (survivors); held: {ticker: reason} kept out.
-    Returns {ticker: decision}."""
-    a, n, buf, qmin = sel["quality_exponent"], sel["max_companies"], sel["retention_rank"], sel["min_quality"]
-    previous = set(previous)
-    out, eligible = {}, []
+    """companies: [{"ticker", "quality", "valuation", "covered"}] (survivors); held: {ticker: reason}
+    blocked by 10-K contrast. Returns {ticker: decision} with gate in {'auto', 'manual', 'blocked'}."""
+    a = float(sel["quality_exponent"])
+    qmin = float(sel["min_quality"])
+    auto_t = float(sel["auto_threshold"])
+    manual_t = float(sel["manual_threshold"])
+    max_auto = int(sel["max_auto_companies"])
+
+    out: Dict[str, Dict[str, Any]] = {}
+    eligible: List[tuple] = []
     for c in companies:
         s = combined(c["quality"], c["valuation"], a)
-        why = []
+        why: List[str] = []
         if not c["covered"]:
             why.append("quality coverage incomplete (a pillar without enough data)")
         if c["quality"] is None or c["quality"] < qmin:
@@ -37,26 +46,40 @@ def select(companies: List[Dict[str, Any]], sel: Dict[str, Any], previous: Itera
             why.append("no valuation score")
         if held and c["ticker"] in held:
             why.append(held[c["ticker"]])
-        out[c["ticker"]] = {"combined": s, "rank": None, "selected": False, "previous": c["ticker"] in previous,
-                            "reason": "; ".join(why)}
+        out[c["ticker"]] = {
+            "combined": s,
+            "rank": None,
+            "selected": False,
+            "gate": "blocked",
+            "reason": "; ".join(why),
+        }
         if not why:
             eligible.append((s, c["ticker"]))
+
     eligible.sort(key=lambda x: (-x[0], x[1]))
-    for i, (_, t) in enumerate(eligible, 1):
-        out[t]["rank"] = i
-    kept = [t for _, t in eligible if t in previous and out[t]["rank"] <= n + buf]
-    chosen = kept[:n]
-    for _, t in eligible:
-        if len(chosen) >= n:
-            break
-        if t not in chosen:
-            chosen.append(t)
-    for t in chosen:
+    auto_count = 0
+    for rank, (s, t) in enumerate(eligible, 1):
         d = out[t]
-        d["selected"] = True
-        d["reason"] = (f"rank {d['rank']}, kept from the previous run (within {n} + {buf})" if d["rank"] > n
-                       else f"rank {d['rank']} of {len(eligible)} eligible")
-    for _, t in eligible:
-        if not out[t]["selected"]:
-            out[t]["reason"] = f"rank {out[t]['rank']}: outside the {n} selected"
+        d["rank"] = rank
+        if s >= auto_t:
+            if auto_count < max_auto:
+                auto_count += 1
+                d["selected"] = True
+                d["gate"] = "auto"
+                d["reason"] = f"rank {rank}: auto DEEP (combined {s:.2f} >= {auto_t:g})"
+            else:
+                d["selected"] = False
+                d["gate"] = "manual"
+                d["reason"] = (
+                    f"rank {rank}: combined {s:.2f} >= {auto_t:g}, capped at top {max_auto} auto "
+                    "(eligible manually)"
+                )
+        elif s >= manual_t:
+            d["selected"] = False
+            d["gate"] = "manual"
+            d["reason"] = f"rank {rank}: eligible manually ({manual_t:g} <= {s:.2f} < {auto_t:g})"
+        else:
+            d["selected"] = False
+            d["gate"] = "blocked"
+            d["reason"] = f"rank {rank}: combined {s:.2f} < {manual_t:g} (blocked for new DEEP)"
     return out

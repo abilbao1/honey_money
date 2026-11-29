@@ -212,25 +212,9 @@ def _distress(survivors: List[Dict[str, Any]], data_cutoff: str, output_dir: str
 # score
 # ---------------------------------------------------------------------------
 
-def _previous_selection(run_dir: Path, strategy_id: str, data_cutoff: str) -> Dict[str, Any]:
-    """DEEP selection of the latest earlier run of the same strategy next to this one (retention margin)."""
-    best = None
-    for f in run_dir.parent.glob("*/company_scores.json"):
-        if f.parent.resolve() == run_dir.resolve():
-            continue
-        try:
-            d = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if d.get("strategy_id") == strategy_id and str(d.get("data_cutoff", "")) < data_cutoff:
-            if best is None or d["data_cutoff"] > best[0]:
-                best = (d["data_cutoff"], str(f.parent), d.get("selected", []))
-    return {"data_cutoff": best[0], "run_dir": best[1], "selected": best[2]} if best else {}
-
-
 def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: bool = False) -> Dict[str, Any]:
-    """Quality, valuation and DEEP selection of the survivors of a screened run, and the contrast of the
-    selected companies with their 10-K (fetch_statements: download the statements not cached yet)."""
+    """Quality, valuation and FAST -> DEEP gate of the survivors of a screened run, plus 10-K contrast
+    for automatically selected companies (manual 80-90 companies are contrasted on the fly when sent to DEEP)."""
     from src.fetch.sec_documents import load_documentary_snapshot
     from src.scoring import bias, integrity
     from src.scoring.engine import score_universe, select
@@ -252,18 +236,17 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
         lookback = strat["penalties"]["lookback_years"]
         survivors = [r for r in uni if r["passed"] and r["ticker"] not in blocked]
         signals = {r["ticker"]: integrity.signals(entities.get(r["cik"]), data_cutoff, lookback) for r in survivors}
-        prev = _previous_selection(run_path, strat["strategy_id"], data_cutoff)
-        records, fit = score_universe(uni, strat, [r["ticker"] for r in survivors], signals, prev.get("selected", []))
+        records, fit = score_universe(uni, strat, [r["ticker"] for r in survivors], signals)
     checks: Dict[str, Dict[str, Any]] = {}
     held: Dict[str, str] = {}
-    while True:   # a company held back by its 10-K leaves its place to the next one, which is contrasted in turn
+    while True:   # a company held back by its 10-K leaves its auto slot to the next >= auto_threshold candidate
         new = [x for x in records if x["selection"]["selected"] and x["ticker"] not in checks]
         if not new:
             break
         checks.update(_contrast(new, data_cutoff, fetch_statements))
         held = {t: "10-K contrast: " + ", ".join(f"{k} differs from the 10-K" for k in ck["blocking"]) + " (to review)"
                 for t, ck in checks.items() if ck["status"] == "BLOCKED"}
-        select(records, strat, prev.get("selected", []), held)
+        select(records, strat, held)
     for x in records:
         if x["ticker"] in checks:
             x["ten_k_check"] = checks[x["ticker"]]
@@ -272,14 +255,23 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
     bias_rep = bias.compute(uni, records, strat)
     out = {"data_cutoff": data_cutoff, "strategy_id": strat["strategy_id"], "strategy_version": strat["strategy_version"],
            "code_commit": meta.get("code_commit"), "universe_size": len(uni), "survivors": len(survivors),
-           "distress_blocked": sorted(blocked), "previous_run": prev, "relative_fit": fit,
+           "distress_blocked": sorted(blocked), "relative_fit": fit,
            "bias_report": bias_rep,
-           "selected": [x["ticker"] for x in records if x["selection"]["selected"]], "companies": records}
+           "selected": [x["ticker"] for x in records if x["selection"]["selected"]],
+           "manual_eligible": [x["ticker"] for x in records if x["selection"].get("gate") == "manual"],
+           "companies": records}
     (run_path / "company_scores.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     (run_path / "bias_report.md").write_text(bias.render_markdown(bias_rep, strat, data_cutoff), encoding="utf-8")
     _write_csv(run_path / "company_scores.csv", records, strat)
-    logger.info(f"Scored {len(records)} survivors; DEEP: {', '.join(out['selected']) or 'none'}")
+    logger.info(f"Scored {len(records)} survivors; auto DEEP: {', '.join(out['selected']) or 'none'} "
+                f"(manual eligible: {len(out['manual_eligible'])})")
     return out
+
+
+def contrast_company(cik: str, ticker: str, data_cutoff: str, fetch: bool = True) -> Dict[str, Any]:
+    """On-the-fly 10-K contrast for a single company (e.g. manually promoted from the 80-90 zone)."""
+    res = _contrast([{"cik": str(cik).zfill(10), "ticker": ticker}], data_cutoff, fetch=fetch)
+    return res.get(ticker, {"status": "NOT_CHECKED", "reason": "no facts available", "figures": {}})
 
 
 def _contrast(selected: List[Dict[str, Any]], data_cutoff: str, fetch: bool) -> Dict[str, Dict[str, Any]]:
@@ -321,16 +313,17 @@ def _warn_contrast(records: List[Dict[str, Any]]) -> None:
 
 def _write_csv(path: Path, records: List[Dict[str, Any]], strat: Dict[str, Any]) -> None:
     pillars = list(strat["quality"]["pillars"])
-    cols = (["rank", "selected", "ticker", "name", "quality", "quality_before_penalties", "penalty_factor", "valuation",
-             "combined"] + [f"pillar_{p}" for p in pillars] + ["penalties", "industry", "business_model",
-                                                               "life_cycle_adjusted", "ten_k_check", "reason"])
+    cols = (["rank", "selected", "gate", "ticker", "name", "quality", "quality_before_penalties", "penalty_factor",
+             "valuation", "combined"] + [f"pillar_{p}" for p in pillars] + ["penalties", "industry", "business_model",
+                                                                             "life_cycle_adjusted", "ten_k_check", "reason"])
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(cols)
         for x in records:
             q, s = x["quality"], x["selection"]
             pen = "; ".join(f"{p['id']} -{p['points']}" for p in q["penalties"] if p.get("points"))
-            w.writerow([s["rank"], s["selected"], x["ticker"], x["name"], q["score"], q["quality_before_penalties"],
+            w.writerow([s["rank"], s["selected"], s.get("gate", "auto" if s["selected"] else "blocked"),
+                        x["ticker"], x["name"], q["score"], q["quality_before_penalties"],
                         q["penalty_factor"], x["valuation"]["score"], s["combined"]]
                        + [q["pillars"][p]["score"] for p in pillars]
                        + [pen, x["classification"].get("industry"), x["classification"].get("business_model"),

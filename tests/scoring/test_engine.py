@@ -129,7 +129,7 @@ def universe_of(strat, n=600, seed=7):
     return rows
 
 
-def run_score(strat, base, previous=()):
+def run_score(strat, base):
     """Inputs (as in the workers), quality, valuation and selection of the synthetic universe."""
     sp = specs(strat)
     rec = strat["quality"]["recency"]
@@ -148,7 +148,7 @@ def run_score(strat, base, previous=()):
                     "classification": cls, "inputs": compute_all(c, sp, rec)})
         survivors.append(r["ticker"])
         signals[r["ticker"]] = r["signals"]
-    records, fit = score_universe(uni, strat, survivors, signals, previous)
+    records, fit = score_universe(uni, strat, survivors, signals)
     return {"records": records, "fit": {k: v for k, v in fit.items() if k != "coefficients"}, "filter": decisions}
 
 
@@ -229,7 +229,7 @@ def test_low_margin_high_turnover_is_not_punished_for_its_margin():
     assert _q(q_abs, rows)["COSTCO"]["pillars"]["profitability"]["score"] < out["COSTCO"]["pillars"]["profitability"]["score"] - 30
 
 
-SEL = {"min_quality": 60, "quality_exponent": 0.65, "max_companies": 2, "retention_rank": 1}
+SEL = {"min_quality": 60, "quality_exponent": 0.65, "auto_threshold": 90, "manual_threshold": 80, "max_auto_companies": 2}
 
 
 def _c(t, q, v, covered=True):
@@ -237,34 +237,40 @@ def _c(t, q, v, covered=True):
 
 
 def test_selection_combines_quality_and_price_as_the_strategy_says():
-    cos = [_c("EXCELLENT_DEAR", 92, 15), _c("GOOD_CHEAP", 78, 85), _c("GOOD_FAIR", 80, 50), _c("BAD_CHEAP", 50, 99)]
+    cos = [
+        _c("AUTO_TOP", 92, 92),
+        _c("MANUAL_ZONE", 84, 85),
+        _c("LOW_COMBINED", 75, 70),
+        _c("BAD_CHEAP", 50, 99),
+    ]
     out = selection.select(cos, SEL)
-    assert out["GOOD_CHEAP"]["rank"] == 1 and out["GOOD_CHEAP"]["selected"]
-    assert out["BAD_CHEAP"]["rank"] is None and "quality 50 < 60" in out["BAD_CHEAP"]["reason"]
-    assert out["GOOD_CHEAP"]["combined"] == round(78 ** 0.65 * 85 ** 0.35, 2)
+    assert out["AUTO_TOP"]["rank"] == 1 and out["AUTO_TOP"]["selected"] and out["AUTO_TOP"]["gate"] == "auto"
+    assert out["MANUAL_ZONE"]["rank"] == 2 and not out["MANUAL_ZONE"]["selected"] and out["MANUAL_ZONE"]["gate"] == "manual"
+    assert out["LOW_COMBINED"]["rank"] == 3 and not out["LOW_COMBINED"]["selected"] and out["LOW_COMBINED"]["gate"] == "blocked"
+    assert out["BAD_CHEAP"]["rank"] is None and out["BAD_CHEAP"]["gate"] == "blocked" and "quality 50 < 60" in out["BAD_CHEAP"]["reason"]
+    assert out["MANUAL_ZONE"]["combined"] == round(84 ** 0.65 * 85 ** 0.35, 2)
     # quality only (a = 1): the excellent company comes first whatever its price
-    only_q = selection.select(cos, dict(SEL, quality_exponent=1.0))
-    assert only_q["EXCELLENT_DEAR"]["rank"] == 1
-    # incomplete coverage is never selected
-    assert not selection.select([_c("X", 90, 90, covered=False)], SEL)["X"]["selected"]
+    only_q = selection.select([_c("EXCELLENT_DEAR", 92, 15), _c("GOOD_CHEAP", 78, 85)], dict(SEL, quality_exponent=1.0))
+    assert only_q["EXCELLENT_DEAR"]["rank"] == 1 and only_q["EXCELLENT_DEAR"]["gate"] == "auto"
+    # incomplete coverage is never selected or manual
+    inc = selection.select([_c("X", 95, 95, covered=False)], SEL)["X"]
+    assert not inc["selected"] and inc["gate"] == "blocked"
 
 
-def test_retention_margin_keeps_the_previous_selection():
-    cos = [_c("A", 90, 90), _c("B", 88, 88), _c("C", 87, 87), _c("D", 80, 80)]
-    fresh = selection.select(cos, SEL)
-    assert [t for t, d in fresh.items() if d["selected"]] == ["A", "B"]
-    kept = selection.select(cos, SEL, previous=["C"])        # C ranks 3rd: within 2 + 1
-    assert {t for t, d in kept.items() if d["selected"]} == {"A", "C"}
-    assert "kept from the previous run" in kept["C"]["reason"]
-    gone = selection.select(cos, SEL, previous=["D"])        # D ranks 4th: outside 2 + 1
-    assert {t for t, d in gone.items() if d["selected"]} == {"A", "B"}
+def test_auto_safety_cap_keeps_overflow_manually_eligible():
+    cos = [_c("A", 96, 96), _c("B", 94, 94), _c("C", 92, 92), _c("D", 85, 85)]
+    out = selection.select(cos, SEL)  # max_auto_companies = 2
+    assert {t for t, d in out.items() if d["selected"]} == {"A", "B"}
+    assert out["A"]["gate"] == "auto" and out["B"]["gate"] == "auto"
+    assert out["C"]["gate"] == "manual" and not out["C"]["selected"] and "capped" in out["C"]["reason"]
+    assert out["D"]["gate"] == "manual" and not out["D"]["selected"]
 
 
 def test_a_company_held_back_by_its_10k_leaves_its_place_to_the_next():
-    cos = [_c("A", 90, 90), _c("B", 88, 88), _c("C", 87, 87)]
+    cos = [_c("A", 95, 95), _c("B", 93, 93), _c("C", 91, 91)]
     out = selection.select(cos, SEL, held={"A": "10-K contrast: revenue differs from the 10-K (to review)"})
     assert {t for t, d in out.items() if d["selected"]} == {"B", "C"}
-    assert "revenue differs" in out["A"]["reason"] and out["A"]["rank"] is None
+    assert out["A"]["gate"] == "blocked" and "revenue differs" in out["A"]["reason"] and out["A"]["rank"] is None
 
 
 def test_integrity_signals_respect_the_lookback():
@@ -328,8 +334,11 @@ def _alternatives(path, value):
 
 EXEMPT = {
     # checked by their own tests: the filter rules on real values (tests/screening/test_rules.py), the look-back
-    # of the integrity signals (above) and the size range of the hygiene (test_rules)
+    # of the integrity signals (above), the size range of the hygiene (test_rules), and the auto_threshold safety
+    # cap tested directly in test_auto_safety_cap_keeps_overflow_manually_eligible (random synthetic universes
+    # rarely put >10 companies above 90 simultaneously).
     ("penalties", "lookback_years"),
+    ("selection", "max_auto_companies"),
 }
 
 
@@ -376,8 +385,7 @@ def test_every_filter_parameter_has_an_effect(name):
 def test_every_score_parameter_has_an_effect(name):
     strat = copy.deepcopy(load(name))
     base = universe_of(strat)
-    previous = [r["ticker"] for r in base[::2]]
-    run = lambda s: fingerprint({k: v for k, v in run_score(s, base, previous).items() if k != "filter"})
+    run = lambda s: fingerprint({k: v for k, v in run_score(s, base).items() if k != "filter"})
     no_effect = _without_effect(strat, ("quality", "penalties", "valuation", "selection"), run, run(strat))
     assert not no_effect, f"parameters without effect: {no_effect}"
 
