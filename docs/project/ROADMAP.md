@@ -45,15 +45,15 @@ Detalle: `docs/audits/value_investing.md` (auditoría de cierre) y `docs/strateg
 
 ---
 
-## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ← PRIORIDAD SIGUIENTE
+## Fase 1.5 — Recuperación de empresas perdidas en higiene y calidad de datos  ← PRIORIDAD EN CURSO (con Claude)
 
 Prompt: `docs/project/prompts/fase1_5_higiene.md` (diagnóstico del 2026-11-28: 194 empresas operativas recuperables en siete causas, más 77 vehículos que deben caer en la higiene; decisiones del usuario y propuestas). Incluye las small (no las micro) para la futura estrategia small.
 
 Objetivo: auditar por qué el universo pasa de `5.467` emisores con datos SEC a `937` tras la higiene (`4.313` higiene + `337` `DATA_QUALITY`) y recuperar las empresas estadounidenses válidas que hoy se pierden por etiquetas XBRL faltantes, capitalización multiclase o falta de respaldo anual.
 
-- [ ] 1.5.1 Revisión de etiquetas XBRL en `config/financial_data.json` y respaldo anual de `capex_ttm` en `src/financials/metrics.py` (casos detectados: `WTRG`, `ABNB`, `NEE`/eléctricas, `AA`).
-- [ ] 1.5.2 Revisión de rechazos `DATA_QUALITY` por `market_cap` (clases múltiples y `NOT_POINT_IN_TIME_VERIFIED`) y verificación de filtros de higiene (`4.313` exclusiones).
-- [ ] 1.5.3 Completar descargas documentales de integridad (`391/546` supervivientes sin evidencia en el snapshot offline) y contraste 10-K pendiente (`META`, `UTHR`, `V`, avisos en `INCY`/`SFM`).
+- [~] 1.5.1 Revisión de etiquetas XBRL en `config/financial_data.json` y respaldo anual de `capex_ttm` en `src/financials/metrics.py` (casos detectados: `WTRG`, `ABNB`, `NEE`/eléctricas, `AA`).
+- [~] 1.5.2 Revisión de rechazos `DATA_QUALITY` por `market_cap` (clases múltiples y `NOT_POINT_IN_TIME_VERIFIED`) y verificación de filtros de higiene (`4.313` exclusiones).
+- [~] 1.5.3 Completar descargas documentales de integridad (`391/546` supervivientes sin evidencia en el snapshot offline) y contraste 10-K pendiente (`META`, `UTHR`, `V`, avisos en `INCY`/`SFM`).
 - [ ] 1.5.4 Verificar impacto en la selección de `value_investing` y **auditoría de cierre** (`docs/audits/higiene_datos.md`).
 
 ---
@@ -70,45 +70,69 @@ Detalle: `docs/audits/fase2_macro_tecnico.md`.
 
 ---
 
-## Fase 3 — Interfaz, portfolio, watchlist y diario (herramienta centralizada)
+## Fase 3 — Puerta FAST→DEEP, Portfolio, Watchlist, Actualización rápida y Portada limpia
 
-- [ ] 3.1 Ampliar la base de datos local (`data/federales.db`) con portfolio, watchlist y diario de inversión.
-- [ ] 3.2 Interfaz Streamlit como capa fina sobre la librería (`src/`) para ejecutar FAST/DEEP/macro/técnico, consultar fichas y revisar alertas de `deep check`.
-- [ ] 3.3 Revisión visual de las plantillas HTML (FAST y DEEP): gráficos integrados en su sección, párrafos concisos, detalle desplegable y modo oscuro.
-- [ ] 3.4 Watchlist (entrada desde FAST/DEEP o manual) conectada con alertas de precio objetivo y picos de VIX.
-- [ ] 3.5 Portfolio: posiciones, rentabilidad en EUR y USD, comparación con índice, dividendos, exposición por sector y concentración.
-- [ ] 3.6 Diario de inversión: tesis, entrada, criterios de invalidación, historial de revisiones en dos capas y cambios de estado.
-- [ ] 3.7 **Auditoría de cierre**.
+Prompt: `docs/project/prompts/fase3_cartera_watchlist_portada.md`.
+
+Objetivo: construir el núcleo de seguimiento en la app web HTML (`src/ui/` + `data/federales.db`) para gestionar empresas estadounidenses en cartera y watchlist desde el día 1, con rentabilidad pasada + esperada hoy, riesgos de cartera y una portada limpia orientada a revisión semanal en calma y diaria en picos de VIX.
+
+- [ ] 3.1 **Puerta FAST → DEEP (`config/strategies/*.json` + UI FAST):** `combined ≥ 90` automático (con tope de seguridad), `80 ≤ combined < 90` elegible manualmente por el usuario y `< 80` bloqueado para DEEP nuevo (nunca bloquea empresas ya en Portfolio/Watchlist); garantizar clave `(CIK, estrategia)` en análisis y 1 estrategia asignada por posición en cartera.
+- [ ] 3.2 **Esquema SQLite de seguimiento (`data/federales.db`):** tablas de Watchlist, Portfolio (operaciones con formulario mínimo `nº acciones` y `precio`, `estrategia`/`EUR-USD`/`comisión` autorrellenados, splits y dividendos), instantáneas periódicas desde el día 1 y archivado sin borrado.
+- [ ] 3.3 **Motor de actualización rápida (`federales update --fast`, sin LLM):** descarga de precios y EUR/USD, recálculo determinista de rentabilidad histórica (EUR/USD, TWR frente a S&P 500, MWR/TIR) y **rentabilidad anual esperada ajustada al precio de hoy** (desde los flujos DCF vigentes), alertas de precio en Watchlist y estado Técnico.
+- [ ] 3.4 **Pantallas Portfolio y Watchlist + Riesgos de cartera:** reparto por estrategia (frente a bandas Macro), sector y concentración; **beta ponderada de la cartera y alertas de alta correlación** entre posiciones; **gráfico de Coste de Oportunidad** (Portfolio vs Watchlist).
+- [ ] 3.5 **Rediseño de la Portada (`/`):** vista minimalista con botón principal «Actualizar», franja fina de Macro, bandeja «Requiere tu atención», pulso compacto del Portfolio y hueco para próximos 15 días.
+- [ ] 3.6 **Auditoría de cierre** (`docs/audits/fase3_cartera_watchlist.md`).
 
 ---
 
-## Fase 4 — Nuevas estrategias (`mid_large_compounder` / `growth` y `small_cap`)
+## Fase 4 — Disparadores SEC/Insiders/Noticias, «Revisar DEEP» diferencial y Calendario
 
-Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnica.
+Prompt: `docs/project/prompts/fase4_actualizar_revisar_calendario.md`.
 
-- [ ] 4.0 **Estrategia `mid_large_compounder` (growth):**
-  - FAST: valoración que incorpore el crecimiento previsto (rentabilidad implícita mecánica con caja de mantenimiento) para no castigar el crecimiento; crecimiento reciente y pista de reinversión.
+Objetivo: dotar al botón «Actualizar» de detección objetiva de novedades materiales (sin sesgo de anclaje ni de recencia) para recomendar cuándo toca «Revisar DEEP», mostrar únicamente las diferencias frente a la versión previa, e incorporar un calendario unificado de eventos clave.
+
+- [ ] 4.1 **Motor de disparadores objetivos (`federales update`, determinista en Python):** detección en SEC EDGAR de nuevos `10-K` / `2× 10-Q`, desviación en `10-Q` (capa determinista de `deep check`: alerta ≥ 2 o hito incumplido), `8-K` por ítems críticos (`5.02`, `4.01`, `2.01`, `2.04`, `2.05`, `2.06`, `4.02`), `13D`, ventas discrecionales relevantes de insiders (`Form 4` fuera de `10b5-1`), caída relativa fuerte frente a `SPY` (`≥ 20 %` desde último DEEP o `≥ 15 %` en 30 días) y caducidad (`> 6 meses` en Portfolio / `12` en Watchlist). Umbrales configurables en `config/`.
+- [ ] 4.2 **Flujo «Revisar DEEP» diferencial:** ejecución a ciegas de DEEP + conciliación frente al análisis anterior para presentar al usuario las diferencias concretas (supuestos, valoración, señales críticas, fortalezas, hitos y tesis), evitando que el LLM se ancle a la narrativa antigua.
+- [ ] 4.3 **Noticias como contexto + Bandeja de novedades:** descarga y agrupación de noticias Finnhub para cartera/watchlist como contexto (sin disparar revisión por sí solas), conectadas a la bandeja «Requiere tu atención» y al resumen semanal en la portada.
+- [ ] 4.4 **Calendario unificado (`FullCalendar` local):** vista mensual y agenda de próximos 15/30/60 días con fechas de resultados trimestrales (Finnhub + respaldo Yahoo), fechas ex-dividendo y fechas límite de hitos DEEP (`rule.deadline`), conectado también al bloque de «Próximos 15 días» de la portada.
+- [ ] 4.5 **Auditoría de cierre** (`docs/audits/fase4_actualizar_calendario.md`).
+
+---
+
+## Fase 5 — Diario automático, Asistente de dinero nuevo y Vista 360° por empresa
+
+Prompt: `docs/project/prompts/fase5_diario_dinero_nuevo_360.md`.
+
+Objetivo: cerrar la experiencia completa del usuario unificando toda la información de cada empresa en una sola ficha, automatizando la memoria de decisiones sin fricción y ofreciendo una herramienta honesta para asignar capital nuevo.
+
+- [ ] 5.1 **Diario de inversión automático:** congelación automática de la foto DEEP al registrar una compra (tesis, valoración, hitos), motivo estructurado al vender (`tesis debilitada/rota`, `precio sobre valor`, `mejor alternativa`, `rebalanceo`, `error de análisis`, `liquidez`), notas personales fechadas, historial desde el día 1 y seguimiento post-venta (evaluación de salidas 6–12 meses después).
+- [ ] 5.2 **Asistente de dinero nuevo:** el usuario introduce un importe a asignar; la app muestra el aviso Macro explícito (recordando que mantener liquidez siempre es una opción válida) y cruza bandas Macro + huecos/límites de Portfolio + correlación + rentabilidad esperada actual (DEEP) + estado Técnico para ordenar las mejores opciones (ampliaciones permitidas y entradas de Watchlist).
+- [ ] 5.3 **Vista 360° por empresa (`/company/{ticker}`):** ficha consolidada con pestañas internas (*Mi posición y resumen*, *DEEP — 10 preguntas*, *Técnico y tramos*, *Novedades, SEC e Insiders*, *Diario e Hitos*), con selector de estrategia si la empresa tiene análisis en más de una.
+- [ ] 5.4 **Auditoría de cierre** (`docs/audits/fase5_diario_360.md`).
+
+---
+
+## Fase 6 — Nuevas estrategias (`mid_large_compounder` / `growth` y `small_cap`) y probabilidades
+
+Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnica. Incluye validación histórica y comparativa frente al S&P 500 durante el diseño de cada estrategia.
+
+- [ ] 6.0 **Estrategia `mid_large_compounder` (growth):**
+  - FAST: valoración que incorpore el crecimiento previsto (rentabilidad implícita mecánica con caja de mantenimiento) para no castigar el crecimiento; crecimiento reciente y pista de reinversión; umbrales propios de puerta a DEEP.
   - DEEP: perfil propio en `config/deep_strategies/mid_large.json` centrado en durabilidad del crecimiento, retorno del capital reinvertido (ROIIC), economía unitaria y posición de referencia en su sector, con sus propios casos de control.
-- [ ] 4.1 **Estrategia `small_cap` (asimetría):** rehecha desde cero (FAST + perfil DEEP) tras cerrar `growth`.
-- [ ] 4.2 Probabilidades de los escenarios por empresa (en lugar de 25/50/25 fijas) basadas en resiliencia e historial frente a la guía.
-- [ ] 4.3 **Auditoría de cierre**.
+- [ ] 6.1 **Estrategia `small_cap` (asimetría):** rehecha desde cero (FAST + perfil DEEP + umbrales propios) tras cerrar `growth`.
+- [ ] 6.2 **Probabilidades de los escenarios por empresa** (en lugar de 25/50/25 fijas) basadas en resiliencia e historial frente a la guía.
+- [ ] 6.3 **Auditoría de cierre** (`docs/audits/fase6_estrategias.md`).
 
 ---
 
-## Fase 5 — Noticias, seguimiento y calendario
+## Fase 7 — Cierre del sistema: Registro del motor, verificación histórica y puesta a punto final
 
-- [ ] 5.1 Monitorización periódica de 8-K, Form 4 (insiders), 13D/G, resultados trimestrales (EDGAR) y noticias gratuitas.
-- [ ] 5.2 Filtro de relevancia frente a la tesis activa (no feed completo).
-- [ ] 5.3 Conectar noticias materiales y nuevos resultados con el seguimiento en dos capas (`federales deep check`) y el diario.
-- [ ] 5.4 Resumen semanal y calendario de resultados, dividendos y fechas clave.
-- [ ] 5.5 **Auditoría de cierre**.
+Objetivo: auditar y pulir el sistema completo como producto acabado antes de dejarlo en mantenimiento ordinario.
 
----
-
-## Fase 6 — Registro del motor
-
-- [ ] 6.1 Seguimiento real (sin sesgo de supervivencia) de las empresas puntuadas por FAST y valoradas por DEEP frente a un índice.
-- [ ] 6.2 Comparar los supuestos proyectados por DEEP con los resultados reales publicados (calibración continua).
+- [ ] 7.1 **Registro del motor (sin sesgo de supervivencia):** seguimiento histórico de todas las empresas seleccionadas por FAST y valoradas por DEEP en cada estrategia (`value_investing`, `growth`, `small_cap`) comparadas frente al S&P 500, visible en la pantalla `/track-record` de la app.
+- [ ] 7.2 **Calibración de proyecciones DEEP:** comparar sistemáticamente los supuestos proyectados (ingresos, márgenes, escenarios) contra los resultados reales publicados posteriormente para detectar sesgos de optimismo/pesimismo del motor.
+- [ ] 7.3 **Revisión integral y limpieza final:** coherencia lógica entre estrategias y módulos, limpieza de código muerto y dependencias, optimizaciones de rendimiento (cachés, tiempos de arranque y actualización) y verificación completa de extremo a extremo de la aplicación web local y la suite de tests.
+- [ ] 7.4 **Auditoría final de cierre** (`docs/audits/fase7_cierre_sistema.md`).
 
 ---
 
@@ -118,5 +142,7 @@ Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnic
 - Inspección de los 6-K de emisores extranjeros (solo si se amplía el alcance fuera de EE. UU.).
 - DEEP v2: series sectoriales de FRED, fuentes específicas de sector (FDA, contratos públicos), remuneración de la dirección (DEF 14A).
 - Estrategias específicas para financieras, REIT y biotech clínica.
-- Fiscalidad española básica (FIFO, regla de los dos meses).
+- Fiscalidad española básica (lotes FIFO y aviso de regla de los dos meses).
+- Botón de copia de seguridad / exportación de `data/federales.db` en 1 clic.
+- Importación de operaciones desde CSV de brokers (solo si se resuelve cómo vincular tesis/estrategia).
 - Instalación simplificada para uso compartido con amigos (cada uno con sus claves gratuitas).

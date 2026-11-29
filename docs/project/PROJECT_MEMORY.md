@@ -3,7 +3,7 @@
 > **Solo la edita la sesión central.** Las demás sesiones la leen como contexto, pero no la modifican; si una decisión suya cambia el rumbo, la proponen a la sesión central.
 > Se actualiza cada vez que se toma una decisión que altera el rumbo del proyecto. Las decisiones nuevas se añaden al registro (sección 7); si una invalida otra anterior, se marca la anterior como sustituida.
 
-Última actualización: 2026-11-28
+Última actualización: 2026-11-29
 
 ---
 
@@ -54,31 +54,38 @@ FAST → DEEP (escenarios y `maximum_acceptable_price`) → Técnico (cuándo y 
 - Python calcula el perfil técnico determinista; un agente diseña el plan de entrada por tramos sin superar nunca el `maximum_acceptable_price` que viene de DEEP.
 - Twelve Data con caché local; los indicadores se calculan en local a partir del histórico OHLC.
 
-### Diario de inversión
-- Guarda la tesis, la entrada, qué la debilitaría, el estado de la tesis y un histórico de cambios.
-- Se actualiza con noticias materiales y con cada publicación de resultados.
-- El histórico permite analizar las decisiones después.
+### Diario de inversión y cartera
+- Solo empresas estadounidenses (cubiertas por SEC EDGAR). Sin importación de carteras externas por ahora (carecen de tesis e hitos); las operaciones se registran con un formulario mínimo (`Ticker`, `Fecha`, `Nº acciones`, `Precio USD`, con `Estrategia`, `EUR/USD` y `Comisión=0` autorrellenados, más soporte de splits y dividendos).
+- **Una única estrategia asignada por posición** en cartera (aunque una empresa pueda analizarse en varias estrategias en FAST/DEEP bajo la clave `(CIK, estrategia)`), para evitar doble conteo y cambios silenciosos de tesis.
+- El portfolio combina **pasado** (rentabilidad real en EUR y USD, TWR frente a S&P 500, MWR/TIR, dividendos, reparto por estrategia/sector/peso, beta ponderada y alertas de correlación oculta) con **futuro** (rentabilidad anual esperada ajustada al precio de hoy con los flujos DCF vigentes).
+- Histórico sin fricción guardado **desde el día 1** mientras la empresa esté en cartera o watchlist: foto congelada de la tesis al comprar, motivo estructurado al vender, instantáneas periódicas y archivo sin borrado para analizar decisiones a posteriori.
+- **Actualización en dos niveles sin sesgo de anclaje:** actualización rápida en 1 clic (sin LLM: precios, EUR/USD, rentabilidades esperadas, alertas Watchlist, nuevos documentos SEC y capa determinista de `deep check`) que dispara recomendaciones automáticas de **«Revisar DEEP»** ante hechos objetivos (10-K nuevo, 2× 10-Q, 10-Q con alerta ≥ 2 o hito incumplido, 8-K crítico o 13D, venta insider discrecional relevante, caída relativa fuerte vs SPY o caducidad). «Revisar DEEP» ejecuta el análisis a ciegas y muestra al usuario las diferencias frente a la versión anterior; las noticias de Finnhub son solo contexto y no disparan revisión por sí solas.
 
 ### Interfaz
-- Empezar con **Streamlit**, como capa fina sobre una librería Python y una base de datos local. Si más adelante hace falta algo más profesional, solo se cambia esa capa.
+- Aplicación web local en **HTML** (`FastAPI + Jinja2 + Tabler + HTMX + ECharts + Tabulator + Lightweight Charts + FullCalendar`), como capa fina sobre la librería Python y `data/federales.db`. Sustituye a la idea inicial de Streamlit.
+- Portada minimalista pensada para **revisión semanal en calma y diaria en caídas/VIX alto**: botón principal «Actualizar», franja fina de Macro, bandeja «Requiere tu atención», pulso del Portfolio y próximos 15 días.
+- **Vista 360° por empresa** (ficha unificada por ticker con posición, DEEP, técnico, novedades/insiders y diario/hitos) y **Asistente de dinero nuevo** (con aviso Macro explícito, sin calcular un «% óptimo de liquidez»).
+
+### Puerta FAST → DEEP
+- Configurable por estrategia en `config/strategies/<id>.json`: **`combined ≥ 90`** pasa automáticamente a DEEP (con tope de seguridad en caídas generalizadas); **`80 ≤ combined < 90`** queda elegible manualmente por el usuario; **`< 80`** queda bloqueado para DEEP nuevo porque las preguntas de DEEP asumen encaje con la estrategia. Mantienen siempre las garantías de calidad mínima, cobertura `HIGH` y contraste 10-K limpio. Las empresas ya en Portfolio o Watchlist nunca quedan bloqueadas para «Revisar DEEP».
 
 ### Funcionalidades acordadas para más adelante
-- Resumen semanal (en vez de notificaciones constantes).
-- Calendario de resultados, dividendos y fechas relevantes.
-- Registro de resultados del propio motor frente a un índice.
+- Registro del motor (seguimiento sin sesgo de supervivencia frente al S&P 500 y calibración de proyecciones DEEP frente a resultados reales) integrado con el cierre de estrategias y una revisión integral final del sistema.
+- Control fiscal español (FIFO y regla de los 2 meses) y copia de seguridad en 1 clic: en Backlog por ahora.
 
 ## 5. Principios de desarrollo
 
 Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima durante el trabajo; auditoría profunda solo al cerrar cada fase; limpieza y orden; nada de burocracia (sellos, veredictos, manifiestos).
 
-## 6. Estado actual (2026-11-28)
+## 6. Estado actual (2026-11-29)
 
 - **Fases 0 a 0.9 cerradas:** motor FAST rápido, reproducible y 100 % gobernado por configuración (`config/strategies/*.json`), con extracción única (`src/financials`), controles de plausibilidad y contraste automático con el 10-K.
 - **Fase 1 cerrada (`docs/audits/value_investing.md`):** motor DEEP completo y desacoplado por estrategia (`config/deep_strategies/*.json`), base de datos SQLite local (`data/federales.db`) y estrategia **`value_investing`** terminada de punta a punta (`FAST v2.0.0` + `DEEP 1.3.0`, verificada en `DECK`, `ANF`, `FHI` y casos de control `META 2022/2026`, `V 2026`, `VFC 2022`, `INTC 2022`).
-- **Guía de estrategias publicada:** `docs/strategies/value_investing.md` documenta la metodología, lecciones de casos críticos y plantilla para construir `mid_large_compounder` (growth) y `small_cap` en la Fase 4.
+- **Guía de estrategias publicada:** `docs/strategies/value_investing.md` documenta la metodología, lecciones de casos críticos y plantilla para construir `mid_large_compounder` (growth) y `small_cap` en la Fase 6.
 - **Depuración y optimización cerradas:** eliminadas métricas bancarias/aseguradoras y legadas sin uso en `src/financials/metrics.py`, retirados prompts/planes históricos de `docs/project/`, y añadidas cachés en memoria de universo, mercado y panel SEC en DEEP (`246` tests en verde).
-- **Fase 2 cerrada (`docs/audits/fase2_macro_tecnico.md`):** módulos `src/macro/` (`federales macro [--explain]`, `config/macro.json v1.1.0`) y `src/technical/` (`federales technical [--explain]`, `config/technical.json v1.0.0`, tabla SQLite `technical_plan` `SCHEMA_6`) operativos de punta a punta con cero dependencias nuevas (`255` tests en verde; verificados en real sobre `ANF`, `DECK`, `FHI` y `NVDA`).
-- **Próxima prioridad (Fase 1.5):** recuperar las empresas estadounidenses válidas que hoy se pierden en la higiene y en `DATA_QUALITY` (etiquetas XBRL de `capex`, respaldo anual, capitalización multiclase y cobertura documental de integridad). Ver `docs/project/ROADMAP.md`.
+- **Fase 2 cerrada (`docs/audits/fase2_macro_tecnico.md`):** módulos `src/macro/` (`federales macro [--explain]`, `config/macro.json v1.1.0`) y `src/technical/` (`federales technical [--explain]`, `config/technical.json v1.0.0`, tabla SQLite `technical_plan` `SCHEMA_6`) operativos de punta a punta con cero dependencias nuevas (`255` tests en verde; verificados en real sobre `ANF`, `DECK`, `FHI` y `NVDA`), más la base de la interfaz web HTML local en `src/ui/` (FastAPI + Tabler + HTMX + ECharts + Lightweight Charts).
+- **Prioridad en curso (Fase 1.5, en ejecución con Claude):** recuperar las empresas estadounidenses válidas que hoy se pierden en la higiene y en `DATA_QUALITY` (etiquetas XBRL de `capex`, respaldo anual, capitalización multiclase y cobertura documental de integridad). Ver `docs/project/ROADMAP.md`.
+- **Plan de cierre perfilado (Fases 3 a 7):** experiencia de usuario completa dividida en 3 entregas verticales (Fase 3: puerta FAST→DEEP, Portfolio, Watchlist, actualización rápida y portada limpia; Fase 4: disparadores SEC/Insiders/Noticias, «Revisar DEEP» diferencial y calendario; Fase 5: diario automático, asistente de dinero nuevo y vista 360°), seguida de Fase 6 (estrategias `growth` y `small_cap` + probabilidades por empresa) y Fase 7 (registro del motor, verificación histórica y puesta a punto final).
 
 ## 7. Registro de decisiones
 
@@ -137,3 +144,8 @@ Detallados en `AGENTS.md`. En resumen: desarrollo vertical con revisión mínima
 | 2026-11-28 | Cierre de `src/macro/` (`config/macro.json v1.1.0`): añadida alerta temprana por ensanchamiento trimestral del crédito High Yield (`hy_jump_3m_alert ≥ 1,0` pts, que también activa `review_watchlist`) y capa opcional `--explain` que descarga en 1 sola petición los titulares generales de Finnhub (`/news?category=general`) y genera vía la skill `deep-llm` una lectura en español llano, riesgos citados con `N<k>` y condiciones de cambio de escenario 100 % trazadas a marcadores `{M:...}` de Python (sin modificar pesos ni alertas). |
 | 2026-11-28 | Cierre de Fase 2 — `src/technical/` integrado en `federales` (`config/technical.json v1.0.0`, `SCHEMA_6` tabla `technical_plan`, `docs/audits/fase2_macro_tecnico.md`): corregidos los 7 fallos de `tecnica` con cero dependencias pip nuevas (Twelve Data principal vía HTTP con caché local + respaldo Yahoo Finance). Aprobada Opción A para puentear DEEP (`maximum_acceptable_price = min(base.value_low, weighted_value)` y `attractive_price_range = [bear.value_mid, weighted_value × 0,80]`) y reparto base `40/30/30 %` bajando a `25/37,5/37,5 %` en entorno convulso (`review_watchlist`/alta volatilidad) para empezar a entrar sin agotar liquidez ante caídas adicionales. |
 | 2026-11-28 | Fase 1.5 (higiene y datos): se recuperan también las small, no las micro. Precios: reintento uno a uno. Varias clases de acciones: entran, sumando todas las clases; las que no cotizan, al precio de la que cotiza. Beneficio operativo: se incluyen las etiquetas de reestructuración; si no cuadra, se calcula como antes de impuestos − no operativos + intereses, marcado como calculado. Capex: en cada periodo, la etiqueta que lo informa, más las etiquetas propias de las empresas. Crecimiento con al menos dos años anuales. Caja negativa: `ECONOMIC`. Fuera de la higiene, los vehículos que hoy se escapan. Entran los corredores de seguros y las gestoras cuyos datos sean comparables con el resto. |
+| 2026-11-29 | Interfaz definitiva en HTML local (`FastAPI + Tabler + HTMX + ECharts + Lightweight Charts + FullCalendar`), sustituyendo la decisión inicial de Streamlit (2026-11-19). Portada minimalista diseñada para uso semanal en calma y diario con caídas/VIX alto. |
+| 2026-11-29 | Puerta FAST → DEEP (configurable en `config/strategies/*.json`): `combined ≥ 90` pasa automáticamente a DEEP (con tope de seguridad en caídas), `80 ≤ combined < 90` es elegible manualmente por el usuario y `< 80` queda bloqueado para DEEP nuevo (las preguntas de DEEP asumen encaje con la estrategia). Se mantienen `min_quality`, cobertura `HIGH` y contraste 10-K limpio. Las empresas ya en Portfolio/Watchlist nunca se bloquean para «Revisar DEEP». |
+| 2026-11-29 | Seguimiento en dos niveles sin sesgo de anclaje: (1) actualización rápida en 1 clic sin LLM (precios, EUR/USD, rentabilidad histórica y esperada ajustada a hoy, alertas Watchlist, nuevos documentos SEC y capa determinista de `deep check`); (2) disparadores objetivos (`10-K` nuevo o 2× `10-Q`, `10-Q` con alerta ≥ 2 o hito incumplido, `8-K` crítico o `13D`, venta insider discrecional relevante, caída relativa ≥ 20 % desde el último DEEP o ≥ 15 % en 30 días frente a SPY, o caducidad > 6 meses en Portfolio / 12 en Watchlist) que recomiendan **«Revisar DEEP»** (ejecución a ciegas + conciliación mostrando al usuario las diferencias frente a la versión anterior). Las noticias Finnhub son solo contexto y no disparan revisión por sí solas. |
+| 2026-11-29 | Portfolio, Watchlist y Diario: solo acciones estadounidenses; sin importación externa (por ausencia de tesis); formulario mínimo (`nº acciones` y `precio`, con estrategia, EUR/USD y comisión autorrellenados + splits/dividendos); clave `(CIK, estrategia)` en análisis pero **una única estrategia asignada por posición** en cartera; métricas combinadas de pasado (EUR/USD, TWR vs SPY, MWR/TIR, reparto, beta ponderada y correlación oculta) y futuro (rentabilidad esperada hoy y gráfico de coste de oportunidad); histórico automático desde el día 1 y archivo sin borrado. Se añaden **Asistente de dinero nuevo** (con aviso Macro, sin recomendar % de liquidez), **Vista 360° por empresa** y **Calendario** (`FullCalendar`). Control fiscal español y copia de seguridad quedan en Backlog. |
+| 2026-11-29 | Reestructuración de fases futuras: experiencia de usuario en 3 entregas verticales (Fases 3, 4 y 5), estrategias `growth` y `small_cap` + probabilidades en Fase 6, y cierre integral en Fase 7 (Registro del motor sin sesgo de supervivencia frente al S&P 500, calibración histórica de proyecciones, limpieza de código, optimizaciones y pruebas completas de la aplicación). |
