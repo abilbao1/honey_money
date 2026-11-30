@@ -587,13 +587,151 @@ def _review_narrative(conn: sqlite3.Connection, a: sqlite3.Row, cutoff: str, ass
     return key, tmpl, filled
 
 
+def evaluate_deterministic(
+    conn: sqlite3.Connection,
+    a: sqlite3.Row,
+    cutoff: str,
+    price_override: Optional[float] = None,
+    price_date_override: Optional[str] = None,
+    record_checks: bool = True,
+) -> Dict[str, Any]:
+    """Pure Python Layer 1 + Layer 2 deterministic evaluation for one finished analysis (zero LLM)."""
+    from src.deep.config import strategy_profile
+    from src.financials import store
+
+    cf = store.load(a["cik"], cutoff)
+    ser = S.series(cf) if cf else {}
+    rows, by_scenario = [], {k: [] for k in SCENARIOS}
+    inv_triggered = inv_total = met = missed = pending = 0
+    for r in conn.execute("SELECT * FROM rule WHERE analysis_id=? ORDER BY id", (a["id"],)):
+        rd = dict(r)
+        if r["kind"] == "confirm":
+            status, last = evaluate_milestone(rd, ser, cutoff, a["cutoff"])
+            met += status == "MET"
+            missed += status == "MISSED"
+            pending += status == "PENDING"
+        else:
+            status, last = INV.evaluate(rd, ser.get(r["metric"], []))
+            if r["kind"] == "invalidation":
+                inv_total += 1
+                inv_triggered += status == "TRIGGERED"
+            elif r["kind"] in by_scenario:
+                by_scenario[r["kind"]].append(status)
+        if record_checks:
+            INV.record(conn, r["id"], cutoff, status, last)
+        rows.append({"kind": r["kind"], "source": r["source"], "deadline": r["deadline"],
+                     "rule": f"{r['metric']} {r['operator']} {r['threshold']:g} ({r['periods']} periodos)",
+                     "status": status, "last": last, "description": r["description"]})
+
+    head = INV.heading(by_scenario)
+    num_row = conn.execute("SELECT content FROM result WHERE analysis_id=? AND name='numbers'", (a["id"],)).fetchone()
+    num = json.loads(num_row["content"]) if num_row else {}
+    base_info = num.get("base") or {}
+    proj = {}
+    for pr in conn.execute("SELECT * FROM projection WHERE analysis_id=? ORDER BY scenario, year", (a["id"],)):
+        proj.setdefault(pr["scenario"], []).append(dict(pr))
+    path_info = compare_path(base_info, proj, ser)
+
+    if price_override is not None and price_override > 0:
+        cur_price = float(price_override)
+        price_as_of = price_date_override or cutoff
+        price_src = f"precio de mercado actualizado ({price_as_of})"
+    else:
+        cur_price, price_as_of, price_src = latest_price(a["ticker"], cutoff, a["price"], a["cutoff"])
+    nd_row = conn.execute("SELECT value FROM signal WHERE analysis_id=? AND name='net_debt'", (a["id"],)).fetchone()
+    net_debt = nd_row["value"] if nd_row else None
+    pol_d = num.get("policy") or {}
+    vcfg = load()["valuation"]
+    pol = V.Policy(pol_d.get("discount_rate", 0.09), pol_d.get("terminal_growth", vcfg["terminal_growth"]),
+                   vcfg["explicit_years"], vcfg["fade_years"])
+    w_ret = recalculate_return(base_info, net_debt, num.get("scenarios") or {}, pol, cur_price)
+    if w_ret is None:
+        w_ret = num.get("weighted_return")
+    bull_row = conn.execute("SELECT value_mid FROM scenario WHERE analysis_id=? AND name='bull'", (a["id"],)).fetchone()
+    bull_mid = bull_row["value_mid"] if bull_row else None
+
+    prof = strategy_profile(a["strategy_id"])
+    tests_cfg = (prof.get("checklist") or {}).get("tests") or {}
+    orig_rows = {
+        r["name"]: {"name": r["name"], "value": r["value"], "color": r["color"]}
+        for r in conn.execute("SELECT name, value, color FROM signal WHERE analysis_id=?", (a["id"],))
+    }
+    latest_q = max((pts[0][0] for pts in ser.values() if pts), default=None)
+    base_as_of = base_info.get("as_of") or a["cutoff"]
+    has_new_filings = bool(cf and latest_q and latest_q > base_as_of)
+
+    new_crit_labels: List[str] = []
+    if has_new_filings:
+        fresh_sigs = S.company_signals(cf, cutoff)
+        S.checklist(fresh_sigs, prof)
+        fresh_by = {s.name: s for s in fresh_sigs}
+        chk_colors = []
+        crit_reds_now: List[str] = []
+        for tname, tspec in tests_cfg.items():
+            sname = tspec["signal"]
+            cur_s = fresh_by.get(sname)
+            cur_col = cur_s.color if cur_s else (orig_rows.get(sname) or {}).get("color")
+            orig_col = (orig_rows.get(sname) or {}).get("color")
+            if cur_col:
+                chk_colors.append(cur_col)
+            if tspec.get("severity", "critical") == "critical" and cur_col == "red":
+                lbl = tspec.get("label", tname)
+                crit_reds_now.append(lbl)
+                if orig_col != "red":
+                    new_crit_labels.append(lbl)
+        has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
+        st_now = S.evaluate_strengths({**orig_rows, **fresh_by}, prof)
+        st_orig = S.evaluate_strengths(orig_rows, prof)
+        path_info["strategy_check"] = {
+            "review_mode": "dos_capas",
+            "latest_period": latest_q,
+            "new_critical_reds": new_crit_labels,
+            "critical_reds_now": crit_reds_now,
+            "strengths_now": f"{sum(x['met'] for x in st_now)}/{len(st_now)}" if st_now else None,
+            "strengths_orig": f"{sum(x['met'] for x in st_orig)}/{len(st_orig)}" if st_orig else None,
+        }
+    else:
+        test_sigs = {t["signal"] for t in tests_cfg.values()}
+        chk_colors = [r["color"] for name, r in orig_rows.items() if name in test_sigs]
+        has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
+        path_info["strategy_check"] = {
+            "review_mode": "solo_precio",
+            "latest_period": latest_q,
+            "new_critical_reds": [],
+        }
+
+    assessment = assess_alert(cur_price, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
+                              path_info, head, has_amber_or_red,
+                              new_critical_reds=len(new_crit_labels),
+                              new_critical_red_labels=new_crit_labels)
+    return {
+        "rows": rows,
+        "by_scenario": by_scenario,
+        "heading": head,
+        "path_info": path_info,
+        "cur_price": cur_price,
+        "price_as_of": price_as_of,
+        "price_src": price_src,
+        "w_ret": w_ret,
+        "discount_rate": pol.discount_rate,
+        "bull_mid": bull_mid,
+        "has_new_filings": has_new_filings,
+        "latest_period": latest_q,
+        "new_critical_reds": new_crit_labels,
+        "rules_summary": {
+            "inv_triggered": inv_triggered, "inv_total": inv_total,
+            "met": met, "missed": missed, "pending": pending,
+        },
+        "assessment": assessment,
+    }
+
+
 def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = None,
           strategy: Optional[str] = None) -> List[Dict[str, Any]]:
     """Recomputes rules, milestones, expected vs actual path, latest price, exit alert level and
     records a review for each current (cik, strategy_id) analysis (refreshing Markdown and HTML reports)."""
     from src.deep import report as R
     from src.deep.fast_reader import read_fast_run
-    from src.financials import store
 
     analyses = conn.execute(
         "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id FROM analysis a "
@@ -612,114 +750,23 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
 
     out = []
     for a in analyses:
-        cf = store.load(a["cik"], cutoff)
-        ser = S.series(cf) if cf else {}
-        rows, by_scenario = [], {k: [] for k in SCENARIOS}
-        inv_triggered = inv_total = met = missed = pending = 0
-        for r in conn.execute("SELECT * FROM rule WHERE analysis_id=? ORDER BY id", (a["id"],)):
-            rd = dict(r)
-            if r["kind"] == "confirm":
-                status, last = evaluate_milestone(rd, ser, cutoff, a["cutoff"])
-                met += status == "MET"
-                missed += status == "MISSED"
-                pending += status == "PENDING"
-            else:
-                status, last = INV.evaluate(rd, ser.get(r["metric"], []))
-                if r["kind"] == "invalidation":
-                    inv_total += 1
-                    inv_triggered += status == "TRIGGERED"
-                elif r["kind"] in by_scenario:
-                    by_scenario[r["kind"]].append(status)
-            INV.record(conn, r["id"], cutoff, status, last)
-            rows.append({"kind": r["kind"], "source": r["source"], "deadline": r["deadline"],
-                         "rule": f"{r['metric']} {r['operator']} {r['threshold']:g} ({r['periods']} periodos)",
-                         "status": status, "last": last, "description": r["description"]})
-
-        head = INV.heading(by_scenario)
-        num_row = conn.execute("SELECT content FROM result WHERE analysis_id=? AND name='numbers'", (a["id"],)).fetchone()
-        num = json.loads(num_row["content"]) if num_row else {}
-        base_info = num.get("base") or {}
-        proj = {}
-        for pr in conn.execute("SELECT * FROM projection WHERE analysis_id=? ORDER BY scenario, year", (a["id"],)):
-            proj.setdefault(pr["scenario"], []).append(dict(pr))
-        path_info = compare_path(base_info, proj, ser)
-
-        cur_price, price_as_of, price_src = latest_price(a["ticker"], cutoff, a["price"], a["cutoff"])
-        nd_row = conn.execute("SELECT value FROM signal WHERE analysis_id=? AND name='net_debt'", (a["id"],)).fetchone()
-        net_debt = nd_row["value"] if nd_row else None
-        pol_d = num.get("policy") or {}
-        vcfg = load()["valuation"]
-        pol = V.Policy(pol_d.get("discount_rate", 0.09), pol_d.get("terminal_growth", vcfg["terminal_growth"]),
-                       vcfg["explicit_years"], vcfg["fade_years"])
-        w_ret = recalculate_return(base_info, net_debt, num.get("scenarios") or {}, pol, cur_price)
-        if w_ret is None:
-            w_ret = num.get("weighted_return")
-        bull_row = conn.execute("SELECT value_mid FROM scenario WHERE analysis_id=? AND name='bull'", (a["id"],)).fetchone()
-        bull_mid = bull_row["value_mid"] if bull_row else None
-        from src.deep.config import strategy_profile
-
-        prof = strategy_profile(a["strategy_id"])
-        tests_cfg = (prof.get("checklist") or {}).get("tests") or {}
-        orig_rows = {
-            r["name"]: {"name": r["name"], "value": r["value"], "color": r["color"]}
-            for r in conn.execute("SELECT name, value, color FROM signal WHERE analysis_id=?", (a["id"],))
-        }
-        latest_q = max((pts[0][0] for pts in ser.values() if pts), default=None)
-        base_as_of = base_info.get("as_of") or a["cutoff"]
-        has_new_filings = bool(cf and latest_q and latest_q > base_as_of)
-
-        new_crit_labels: List[str] = []
-        if has_new_filings:
-            # Layer 1 (general strategy safety net + strengths) recomputed on the newly filed quarters
-            fresh_sigs = S.company_signals(cf, cutoff)
-            S.checklist(fresh_sigs, prof)
-            fresh_by = {s.name: s for s in fresh_sigs}
-            chk_colors = []
-            crit_reds_now: List[str] = []
-            for tname, tspec in tests_cfg.items():
-                sname = tspec["signal"]
-                cur_s = fresh_by.get(sname)
-                cur_col = cur_s.color if cur_s else (orig_rows.get(sname) or {}).get("color")
-                orig_col = (orig_rows.get(sname) or {}).get("color")
-                if cur_col:
-                    chk_colors.append(cur_col)
-                if tspec.get("severity", "critical") == "critical" and cur_col == "red":
-                    lbl = tspec.get("label", tname)
-                    crit_reds_now.append(lbl)
-                    if orig_col != "red":
-                        new_crit_labels.append(lbl)
-            has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
-            st_now = S.evaluate_strengths({**orig_rows, **fresh_by}, prof)
-            st_orig = S.evaluate_strengths(orig_rows, prof)
-            path_info["strategy_check"] = {
-                "review_mode": "dos_capas",
-                "latest_period": latest_q,
-                "new_critical_reds": new_crit_labels,
-                "critical_reds_now": crit_reds_now,
-                "strengths_now": f"{sum(x['met'] for x in st_now)}/{len(st_now)}" if st_now else None,
-                "strengths_orig": f"{sum(x['met'] for x in st_orig)}/{len(st_orig)}" if st_orig else None,
-            }
-        else:
-            # Fast price-only update: keep stored baseline checklist when no new financial reports arrived
-            test_sigs = {t["signal"] for t in tests_cfg.values()}
-            chk_colors = [r["color"] for name, r in orig_rows.items() if name in test_sigs]
-            has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
-            path_info["strategy_check"] = {
-                "review_mode": "solo_precio",
-                "latest_period": latest_q,
-                "new_critical_reds": [],
-            }
-
-        assessment = assess_alert(cur_price, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
-                                  path_info, head, has_amber_or_red,
-                                  new_critical_reds=len(new_crit_labels),
-                                  new_critical_red_labels=new_crit_labels)
+        ev = evaluate_deterministic(conn, a, cutoff, record_checks=True)
+        rows = ev["rows"]
+        by_scenario = ev["by_scenario"]
+        head = ev["heading"]
+        path_info = ev["path_info"]
+        cur_price = ev["cur_price"]
+        price_as_of = ev["price_as_of"]
+        price_src = ev["price_src"]
+        w_ret = ev["w_ret"]
+        bull_mid = ev["bull_mid"]
+        assessment = ev["assessment"]
+        rs_sum = ev["rules_summary"]
         path_json = json.dumps(path_info, ensure_ascii=False)
         same_day = conn.execute(
             "SELECT * FROM review WHERE analysis_id=? AND cutoff=? ORDER BY id DESC LIMIT 1",
             (a["id"], cutoff),
         ).fetchone()
-        rs_sum = {"inv_triggered": inv_triggered, "inv_total": inv_total, "met": met, "missed": missed, "pending": pending}
         def _same_path(old_raw: Optional[str], new_info: Dict[str, Any]) -> bool:
             if old_raw == path_json:
                 return True
@@ -746,7 +793,7 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
                 (a["id"], cutoff),
             ).fetchone()
             llm_key, tmpl, filled = _review_narrative(conn, a, cutoff, assessment, path_info, cur_price, price_src,
-                                                      w_ret, pol.discount_rate, bull_mid, rs_sum, prev)
+                                                      w_ret, ev["discount_rate"], bull_mid, rs_sum, prev)
             if tmpl is None:
                 out.append({"ticker": a["ticker"], "analysis_id": a["id"], "status": "waiting",
                             "assessment": assessment, "heading": head, "rules": rows,

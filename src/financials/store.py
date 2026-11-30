@@ -155,16 +155,59 @@ def map_companies(fn: Callable[[Dict[str, Any], CompanyFacts], Any], universe: L
     yield from _run(_map_chunk, tgts, cutoff, (fn,))
 
 
+def fresh_companyfacts_path(cik: str):
+    """Per-company SEC companyfacts JSON downloaded incrementally for Portfolio/Watchlist updates."""
+    return settings.CACHE_DIR / "deep" / "companyfacts" / f"CIK{str(cik).strip().zfill(10)}.json"
+
+
+def fetch_companyfacts_single(cik: str, force: bool = False):
+    """Downloads a single company's SEC XBRL companyfacts JSON (~1-3 MB) without redownloading the 1.5 GB zip."""
+    from datetime import date as _date
+    from src.fetch.sec_http import fetch_sec_bytes
+
+    cik_z = str(cik).strip().zfill(10)
+    dest = fresh_companyfacts_path(cik_z)
+    if not force and dest.is_file() and _date.fromtimestamp(dest.stat().st_mtime) == _date.today():
+        return dest
+    raw = fetch_sec_bytes(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik_z}.json")
+    if raw is None:
+        return dest if dest.is_file() else None
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(raw)
+    return dest
+
+
 def load(cik: str, cutoff: Optional[str]) -> Optional[CompanyFacts]:
-    """Facts of one company (cache, else companyfacts.zip); None if it is not in the zip."""
+    """Facts of one company (fresh per-company SEC JSON if newer than zip, else cache/companyfacts.zip)."""
+    from src.fetch.sec_xbrl import merge
+
     cik = str(cik).strip().zfill(10)
     name = f"CIK{cik}.json"
+    fresh = fresh_companyfacts_path(cik)
+    zip_exists = settings.FACTS_ZIP_PATH.is_file()
+    use_fresh = fresh.is_file() and (
+        not zip_exists or fresh.stat().st_mtime >= settings.FACTS_ZIP_PATH.stat().st_mtime
+    )
+
+    if use_fresh:
+        raw_fresh = fresh.read_bytes()
+        crc = zlib.crc32(raw_fresh) & 0xFFFFFFFF
+        cache = _cache()
+        supp, key = _supplement(cik, crc)
+        facts = cache.get(name, key, cutoff)
+        if facts is None:
+            data = merge(json.loads(raw_fresh), supp)
+            facts = extract(data, cutoff, cik)
+            cache.put(name, key, filed_dates(data), cutoff, facts)
+        return facts
+
+    if not zip_exists:
+        return None
     with zipfile.ZipFile(settings.FACTS_ZIP_PATH, "r") as z:
         try:
             crc = z.getinfo(name).CRC
         except KeyError:
             return None
-    from src.fetch.sec_xbrl import merge
 
     cache = _cache()
     supp, key = _supplement(cik, crc)

@@ -83,7 +83,8 @@
       "smell_test": "deep",
       "news": "fast",
       "write": "deep",
-      "review": "deep"
+      "review": "deep",
+      "reconcile": "deep"
     },
     "max_validation_retries": 1
   },

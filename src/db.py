@@ -436,7 +436,100 @@ CREATE TABLE IF NOT EXISTS portfolio_snapshot (
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8]     # applied in order; an applied migration is never edited
+SCHEMA_9 = """
+-- 9: Phase 4 — incremental SEC/Insiders/News sync watermarks, objective monitoring triggers &
+--    context events, Finnhub context news, unified calendar and blind DEEP reconciliation diffs.
+CREATE TABLE IF NOT EXISTS company_sync_state (
+    cik TEXT PRIMARY KEY,
+    ticker TEXT NOT NULL DEFAULT '',
+    last_sec_filed_at TEXT,
+    last_form4_filed_at TEXT,
+    last_news_date TEXT,
+    last_calendar_sync TEXT,
+    last_updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS monitoring_event (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    strategy_id TEXT NOT NULL DEFAULT '',
+    ticker TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    severity TEXT NOT NULL,              -- trigger | context | positive
+    source TEXT NOT NULL,                -- sec | insiders | deep_check | market | freshness
+    event_date TEXT NOT NULL,
+    detected_at TEXT NOT NULL,
+    dedup_key TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    url TEXT NOT NULL DEFAULT '',
+    recommends_deep INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'unread',  -- unread | read | resolved | dismissed
+    resolved_by_analysis_id INTEGER REFERENCES analysis(id),
+    decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_monitoring_event_status ON monitoring_event (status, recommends_deep, event_date);
+CREATE INDEX IF NOT EXISTS idx_monitoring_event_cik ON monitoring_event (cik, strategy_id, event_date);
+
+CREATE TABLE IF NOT EXISTS company_news (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    published_at TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    headline TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    dedup_key TEXT NOT NULL UNIQUE,
+    fetched_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_company_news_cik_date ON company_news (cik, published_at DESC);
+
+CREATE TABLE IF NOT EXISTS calendar_event (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    strategy_id TEXT NOT NULL DEFAULT '',
+    event_type TEXT NOT NULL,            -- earnings | ex_dividend | dividend_pay | milestone | sec_date
+    event_date TEXT NOT NULL,
+    time_hint TEXT NOT NULL DEFAULT '',  -- bmo | amc | dmh | ''
+    status TEXT NOT NULL DEFAULT 'estimated',  -- confirmed | estimated
+    source TEXT NOT NULL DEFAULT '',     -- finnhub | yahoo | sec_cadence | deep_rule | sec_datum
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    dedup_key TEXT NOT NULL UNIQUE,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_event_date ON calendar_event (event_date, cik);
+
+CREATE TABLE IF NOT EXISTS analysis_reconciliation (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    strategy_id TEXT NOT NULL DEFAULT '',
+    prev_analysis_id INTEGER NOT NULL REFERENCES analysis(id),
+    new_analysis_id INTEGER NOT NULL REFERENCES analysis(id),
+    cutoff TEXT NOT NULL,
+    diff_json TEXT NOT NULL,
+    llm_key TEXT,
+    summary_json TEXT,
+    status TEXT NOT NULL DEFAULT 'python_only',  -- python_only | waiting | done | invalid
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (prev_analysis_id, new_analysis_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reconciliation_new ON analysis_reconciliation (new_analysis_id);
+
+CREATE TABLE IF NOT EXISTS monitoring_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

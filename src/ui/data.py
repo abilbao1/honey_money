@@ -699,6 +699,15 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
         st = d.get("strengths") or []
         s_met = sum(1 for x in st if x["met"])
 
+        # Differential reconciliation against previous DEEP of same (cik, strategy_id)
+        reconciliation = None
+        try:
+            from src.deep import reconcile as REC
+
+            reconciliation = REC.load_reconciliation(conn, analysis_id)
+        except Exception:
+            reconciliation = None
+
         return {
             "id": analysis_id,
             "ticker": a["ticker"],
@@ -733,6 +742,7 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
             "evidence_html": evidence_html,
             "reviews": reviews,
             "latest_review": reviews[0] if reviews else None,
+            "reconciliation": reconciliation,
             "charts": {
                 "scenarios": scenarios_chart,
                 "sensitivity": sensitivity_chart,
@@ -1100,14 +1110,293 @@ def load_portfolio_view() -> Dict[str, Any]:
     }
 
 
+def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """Loads differential view comparing `new_analysis_id` against `prev_analysis_id` (or its immediate predecessor)."""
+    from src.deep import reconcile as REC
+
+    conn = _connect_if_exists()
+    if conn is None:
+        return None
+    try:
+        cur = conn.execute(
+            "SELECT a.id, a.cik, a.cutoff, c.ticker, c.name, COALESCE(f.strategy_id, '') AS strategy_id "
+            "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "WHERE a.id=? AND a.stage='done'",
+            (new_analysis_id,),
+        ).fetchone()
+        if not cur:
+            return None
+        sid = cur["strategy_id"]
+        siblings = conn.execute(
+            "SELECT a.id, a.cutoff, COALESCE(f.strategy_id, '') AS strategy_id FROM analysis a "
+            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "WHERE a.cik=? AND COALESCE(f.strategy_id, '')=? AND a.stage='done' ORDER BY a.id DESC",
+            (cur["cik"], sid),
+        ).fetchall()
+
+        pid = prev_analysis_id or REC.previous_analysis_id(conn, cur["cik"], sid, new_analysis_id)
+        if not pid:
+            return {
+                "available": False,
+                "ticker": cur["ticker"],
+                "name": cur["name"],
+                "strategy_id": sid,
+                "new_id": new_analysis_id,
+                "new_cutoff": cur["cutoff"],
+                "siblings": [dict(s) for s in siblings],
+                "reconciliation": None,
+            }
+        rec = REC.load_reconciliation(conn, new_analysis_id)
+        if rec is None or rec["prev_analysis_id"] != pid:
+            diff = REC.compute_diff(conn, pid, new_analysis_id)
+            rec = {
+                "id": None,
+                "prev_analysis_id": pid,
+                "new_analysis_id": new_analysis_id,
+                "cutoff": cur["cutoff"],
+                "status": "python_only",
+                "llm_key": None,
+                "diff": diff,
+                "summary": None,
+                "updated_at": None,
+            }
+        return {
+            "available": True,
+            "ticker": cur["ticker"],
+            "name": cur["name"],
+            "strategy_id": sid,
+            "new_id": new_analysis_id,
+            "prev_id": pid,
+            "siblings": [dict(s) for s in siblings],
+            "reconciliation": rec,
+        }
+    finally:
+        conn.close()
+
+
+_CAL_COLORS = {
+    "earnings": "#2563eb",
+    "ex_dividend": "#16a34a",
+    "dividend_pay": "#0d9488",
+    "milestone": "#d97706",
+    "sec_date": "#7c3aed",
+}
+
+_CAL_KIND_ES = {
+    "earnings": "Resultados",
+    "ex_dividend": "Ex-dividendo",
+    "dividend_pay": "Pago dividendo",
+    "milestone": "Hito DEEP",
+    "sec_date": "Fecha SEC",
+}
+
+
+def calendar_events_for_fullcalendar(
+    start_iso: str,
+    end_iso: str,
+    scope: str = "all",
+    event_type: str = "all",
+) -> List[Dict[str, Any]]:
+    from src.monitoring.calendar import list_calendar_events
+
+    conn = _connect_if_exists()
+    if conn is None:
+        return []
+    try:
+        rows = list_calendar_events(conn, start_iso[:10], end_iso[:10], scope=scope, event_type=event_type)
+        fc = []
+        for r in rows:
+            col = _CAL_COLORS.get(r["event_type"], "#475569")
+            est = r["status"] != "confirmed"
+            prefix = "~ " if est else ""
+            fc.append({
+                "id": str(r["id"]),
+                "title": f"{prefix}{r['title']}",
+                "start": r["event_date"],
+                "allDay": True,
+                "url": r["url"],
+                "backgroundColor": col,
+                "borderColor": col,
+                "classNames": ["fc-ev-estimated"] if est else [],
+                "extendedProps": {
+                    "ticker": r["ticker"],
+                    "kind_es": _CAL_KIND_ES.get(r["event_type"], r["event_type"]),
+                    "event_type": r["event_type"],
+                    "status": r["status"],
+                    "status_es": "Confirmada" if r["status"] == "confirmed" else "Estimada",
+                    "source": r["source"],
+                    "time_hint": r["time_hint"],
+                    "detail": r["detail"],
+                    "in_portfolio": r["in_portfolio"],
+                    "in_watchlist": r["in_watchlist"],
+                },
+            })
+        return fc
+    finally:
+        conn.close()
+
+
+def _load_weekly_summary(conn: sqlite3.Connection, today_iso: str) -> Dict[str, Any]:
+    from src.monitoring.config import load as load_mon_cfg
+    from src.monitoring.triggers import get_last_weekly_review, tracked_targets
+
+    default_days = int(load_mon_cfg()["weekly_summary"]["default_days"])
+    last_mark = get_last_weekly_review(conn)
+    since_iso = last_mark[:10] if last_mark else (date.fromisoformat(today_iso) - timedelta(days=default_days)).isoformat()
+    label = f"Desde tu última revisión ({since_iso})" if last_mark else f"Últimos {default_days} días (desde {since_iso})"
+
+    rows = conn.execute(
+        "SELECT * FROM monitoring_event WHERE (event_date >= ? OR SUBSTR(detected_at, 1, 10) >= ?) "
+        "ORDER BY recommends_deep DESC, event_date DESC, id DESC",
+        (since_iso, since_iso),
+    ).fetchall()
+    ev_list = [dict(r) for r in rows]
+    triggers = [e for e in ev_list if e["recommends_deep"] and e["status"] in ("unread", "read")]
+    context = [e for e in ev_list if not e["recommends_deep"] and e["status"] != "dismissed"]
+    resolved = [e for e in ev_list if e["status"] == "resolved"]
+
+    tracked = tracked_targets(conn)
+    active_ciks = {e["cik"] for e in triggers + context}
+    quiet = []
+    seen_q = set()
+    for t in tracked:
+        if t["cik"] not in active_ciks and t["cik"] not in seen_q:
+            seen_q.add(t["cik"])
+            quiet.append({"cik": t["cik"], "ticker": t["ticker"], "name": t["name"],
+                          "in_portfolio": t["in_portfolio"], "in_watchlist": t["in_watchlist"]})
+
+    news_count = conn.execute(
+        "SELECT COUNT(*) FROM company_news WHERE published_at >= ?",
+        (since_iso,),
+    ).fetchone()[0]
+    return {
+        "since_iso": since_iso,
+        "last_reviewed_at": last_mark,
+        "label": label,
+        "triggers": triggers,
+        "context": context,
+        "resolved": resolved,
+        "quiet_companies": quiet,
+        "news_count": news_count,
+        "tracked_count": len({t["cik"] for t in tracked}),
+    }
+
+
+def load_news_calendar_view(
+    scope: str = "all",
+    event_type: str = "all",
+    agenda_days: int = 30,
+    show_resolved: bool = False,
+) -> Dict[str, Any]:
+    """Unified view for `/news`: FullCalendar + 15/30/60d agenda + SEC/Insiders tray + weekly summary + grouped news."""
+    from src.monitoring.calendar import list_calendar_events
+    from src.monitoring.config import load as load_mon_cfg
+    from src.monitoring.news import grouped_recent_news
+    from src.monitoring.triggers import tracked_targets
+
+    today_iso = date.today().isoformat()
+    today_d = date.fromisoformat(today_iso)
+    cfg = load_mon_cfg()
+    conn = _connect_if_exists()
+    if conn is None:
+        return {
+            "available": False,
+            "today_iso": today_iso,
+            "scope": scope,
+            "event_type": event_type,
+            "agenda_days": agenda_days,
+            "agenda": [],
+            "fc_events": [],
+            "triggers": [],
+            "context_events": [],
+            "resolved_events": [],
+            "quiet_companies": [],
+            "news_groups": [],
+            "weekly": None,
+            "tracked_count": 0,
+        }
+    try:
+        win_days = agenda_days if agenda_days in (15, 30, 60) else 30
+        agenda_end = (today_d + timedelta(days=win_days)).isoformat()
+        agenda_raw = list_calendar_events(conn, today_iso, agenda_end, scope=scope, event_type=event_type)
+        for ev in agenda_raw:
+            ev["kind_es"] = _CAL_KIND_ES.get(ev["event_type"], ev["event_type"])
+            ev["status_es"] = "Confirmada" if ev["status"] == "confirmed" else "Estimada"
+
+        fc_start = (today_d - timedelta(days=30)).isoformat()
+        fc_end = (today_d + timedelta(days=180)).isoformat()
+        fc_events = calendar_events_for_fullcalendar(fc_start, fc_end, scope=scope, event_type=event_type)
+
+        ev_rows = conn.execute(
+            "SELECT * FROM monitoring_event ORDER BY recommends_deep DESC, event_date DESC, id DESC LIMIT 200"
+        ).fetchall()
+        all_evs = [dict(r) for r in ev_rows]
+        triggers = [e for e in all_evs if e["recommends_deep"] and e["status"] in ("unread", "read")]
+        context_events = [e for e in all_evs if not e["recommends_deep"] and e["status"] in ("unread", "read")]
+        resolved_events = [e for e in all_evs if e["status"] in ("resolved", "dismissed")][:40] if show_resolved else []
+
+        tracked = tracked_targets(conn)
+        busy_ciks = {e["cik"] for e in triggers + context_events}
+        quiet_companies = []
+        seen_q = set()
+        for t in tracked:
+            if t["cik"] not in busy_ciks and t["cik"] not in seen_q:
+                seen_q.add(t["cik"])
+                quiet_companies.append(t)
+
+        news_groups = grouped_recent_news(conn, as_of=today_iso, days=int(cfg["news"]["display_days"]))
+        weekly = _load_weekly_summary(conn, today_iso)
+        return {
+            "available": True,
+            "today_iso": today_iso,
+            "scope": scope,
+            "event_type": event_type,
+            "agenda_days": win_days,
+            "agenda": agenda_raw,
+            "fc_events": fc_events,
+            "triggers": triggers,
+            "context_events": context_events,
+            "resolved_events": resolved_events,
+            "show_resolved": show_resolved,
+            "quiet_companies": quiet_companies,
+            "news_groups": news_groups,
+            "weekly": weekly,
+            "tracked_count": len({t["cik"] for t in tracked}),
+        }
+    finally:
+        conn.close()
+
+
 def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> List[Dict[str, Any]]:
-    """Upcoming DEEP milestones (`rule.deadline`) and verified SEC dates (`datum.kind='date'`) within 15 days."""
+    """Upcoming 15 days for Homepage: reads unified `calendar_event` first, falling back to DEEP rules/SEC dates."""
     if conn is None:
         return []
     horizon = (date.fromisoformat(today_iso) + timedelta(days=15)).isoformat()
+    try:
+        from src.monitoring.calendar import list_calendar_events
+
+        cal_rows = list_calendar_events(conn, today_iso, horizon, scope="all", event_type="all")
+        if cal_rows:
+            return [
+                {
+                    "date": r["event_date"],
+                    "ticker": r["ticker"],
+                    "kind": _CAL_KIND_ES.get(r["event_type"], r["event_type"]),
+                    "event_type": r["event_type"],
+                    "status": r["status"],
+                    "status_es": "Confirmada" if r["status"] == "confirmed" else "Estimada",
+                    "title": r["title"],
+                    "detail": r["detail"],
+                    "url": r["url"],
+                }
+                for r in cal_rows[:12]
+            ]
+    except sqlite3.OperationalError:
+        pass
+
+    # Fallback when `calendar_event` has not been synced yet
     events: List[Dict[str, Any]] = []
     try:
-        # Active/tracked CIKs first, or all finished DEEP companies
         ms = conn.execute(
             "SELECT r.deadline, r.description, c.ticker, f.strategy_id, a.id AS analysis_id "
             "FROM rule r JOIN analysis a ON a.id=r.analysis_id JOIN company c ON c.cik=a.cik "
@@ -1123,6 +1412,9 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
                 "date": r["deadline"][:10],
                 "ticker": r["ticker"],
                 "kind": "Hito DEEP",
+                "event_type": "milestone",
+                "status": "confirmed",
+                "status_es": "Confirmada",
                 "title": r["description"],
                 "url": f"/deep/{r['analysis_id']}",
             })
@@ -1146,6 +1438,9 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
                             "date": ev_dt,
                             "ticker": dr["ticker"],
                             "kind": f"SEC {dr['form']}",
+                            "event_type": "sec_date",
+                            "status": "confirmed",
+                            "status_es": "Confirmada",
                             "title": desc,
                             "url": "/deep",
                         })
@@ -1256,16 +1551,19 @@ def load_settings_health_view() -> Dict[str, Any]:
 
 
 def load_dashboard_summary() -> Dict[str, Any]:
-    """Minimalist 4-block homepage payload: (1) Macro 1-line strip + Update trigger,
-    (2) 'Requiere tu atención' inbox, (3) Compact Portfolio pulse, (4) Upcoming 15 days."""
+    """Minimalist 4-block homepage payload: (1) Macro 1-line strip + full Update button,
+    (2) 3-tier 'Requiere tu atención' inbox + weekly summary, (3) Compact Portfolio pulse,
+    (4) Real Upcoming 15 days from unified calendar."""
     today_iso = date.today().isoformat()
     macro = load_macro_view(years=1)
     pf, wl, last_update = _load_portfolio_and_watchlist(as_of=today_iso)
 
-    attention: List[Dict[str, Any]] = []
+    needs_review: List[Dict[str, Any]] = []
+    context_items: List[Dict[str, Any]] = []
+
     m = macro.get("snap") if macro.get("available") else None
     if m and (m.get("tactical") or {}).get("review_watchlist"):
-        attention.append({
+        context_items.append({
             "kind": "macro_review_watchlist",
             "severity": "amber",
             "title": "Aviso táctico Macro: conviene revisar la Watchlist",
@@ -1278,7 +1576,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
     if pf["proposed_dividends"]:
         n_div = len(pf["proposed_dividends"])
         tks = ", ".join(sorted({d["ticker"] for d in pf["proposed_dividends"]})[:5])
-        attention.append({
+        context_items.append({
             "kind": "proposed_dividends",
             "severity": "green",
             "title": f"{n_div} dividendo(s) propuesto(s) para confirmar en 1 clic",
@@ -1287,38 +1585,58 @@ def load_dashboard_summary() -> Dict[str, Any]:
             "cta": "Confirmar dividendos",
         })
 
-    # Watchlist price & DEEP alerts + Portfolio alerts (ceiling, deep check >= 2, concentration, correlation)
-    for al in wl["alerts"] + pf["alerts"]:
-        attention.append({
-            **al,
-            "cta": "Ver detalle",
-        })
-
-    # Also surface any finished DEEP company with alert >= 2 not already listed
-    seen_deep_alerts = {(a.get("ticker"), a.get("kind")) for a in attention}
-    deep = list_deep_analyses(latest_only=True)
-    for r in deep.get("rows") or []:
-        if r.get("alert_level") is not None and r["alert_level"] >= 2 and (r["ticker"], "deep_alert") not in seen_deep_alerts:
-            attention.append({
-                "kind": "deep_alert",
-                "severity": "red" if r["alert_level"] >= 3 else "amber",
-                "ticker": r["ticker"],
-                "title": f"{r['ticker']} (DEEP) — Alerta nivel {r['alert_level']} ({r['alert_label']})",
-                "detail": f"Estrategia {r['strategy_id']} · estado de tesis: {r['review_state']}.",
-                "url": f"/deep/{r['id']}",
-                "cta": "Abrir DEEP",
-            })
-
-    # Pending data-quality proposals (Task 3.6)
+    # Objective monitoring events (Phase 4 triggers & context)
     conn = _connect_if_exists()
     upcoming: List[Dict[str, Any]] = []
+    weekly: Optional[Dict[str, Any]] = None
+    quiet_companies: List[Dict[str, Any]] = []
+    recent_news_groups: List[Dict[str, Any]] = []
     try:
         if conn is not None:
             upcoming = _upcoming_15_days(conn, today_iso)
             try:
+                from src.monitoring.news import grouped_recent_news
+                from src.monitoring.triggers import tracked_targets
+
+                mon_rows = conn.execute(
+                    "SELECT * FROM monitoring_event WHERE status IN ('unread', 'read') "
+                    "ORDER BY recommends_deep DESC, event_date DESC, id DESC LIMIT 60"
+                ).fetchall()
+                for mr in mon_rows:
+                    item = {
+                        "event_id": mr["id"],
+                        "kind": mr["event_type"],
+                        "ticker": mr["ticker"],
+                        "strategy_id": mr["strategy_id"],
+                        "event_date": mr["event_date"],
+                        "status": mr["status"],
+                        "severity": "red" if mr["recommends_deep"] else ("green" if mr["severity"] == "positive" else "amber"),
+                        "title": mr["title"],
+                        "detail": mr["detail"],
+                        "url": mr["url"] or "/news",
+                        "cta": "Ver fuente" if (mr["url"] or "").startswith("http") else "Ver detalle",
+                        "recommends_deep": bool(mr["recommends_deep"]),
+                    }
+                    if mr["recommends_deep"]:
+                        needs_review.append(item)
+                    else:
+                        context_items.append(item)
+
+                recent_news_groups = grouped_recent_news(conn, as_of=today_iso, max_per_company=3)
+                weekly = _load_weekly_summary(conn, today_iso)
+                busy = {e.get("ticker") for e in needs_review + context_items if e.get("ticker")}
+                seen_q = set()
+                for t in tracked_targets(conn):
+                    if t["ticker"] not in busy and t["ticker"] not in seen_q:
+                        seen_q.add(t["ticker"])
+                        quiet_companies.append(t)
+            except sqlite3.OperationalError:
+                pass
+
+            try:
                 n_prop = conn.execute("SELECT COUNT(*) FROM data_quality_proposal WHERE status='pending'").fetchone()[0]
                 if n_prop > 0:
-                    attention.append({
+                    context_items.append({
                         "kind": "data_quality_proposals",
                         "severity": "amber",
                         "title": f"{n_prop} propuesta(s) de calidad de datos pendientes de revisar",
@@ -1332,14 +1650,45 @@ def load_dashboard_summary() -> Dict[str, Any]:
         if conn is not None:
             conn.close()
 
-    # Order inbox by severity: red -> amber -> green
+    # Portfolio & Watchlist alerts: severe ones to needs_review, opportunities/info to context_items
+    for al in pf["alerts"] + wl["alerts"]:
+        entry = {**al, "cta": "Ver detalle"}
+        if al.get("severity") == "red" or al.get("kind") == "deep_alert":
+            needs_review.append(entry)
+        else:
+            context_items.append(entry)
+
+    # Also surface any finished DEEP company with alert >= 2 not already listed
+    seen_deep_alerts = {(a.get("ticker"), a.get("kind")) for a in needs_review}
+    deep = list_deep_analyses(latest_only=True)
+    for r in deep.get("rows") or []:
+        if r.get("alert_level") is not None and r["alert_level"] >= 2 and (r["ticker"], "deep_alert") not in seen_deep_alerts:
+            needs_review.append({
+                "kind": "deep_alert",
+                "severity": "red" if r["alert_level"] >= 3 else "amber",
+                "ticker": r["ticker"],
+                "strategy_id": r["strategy_id"],
+                "recommends_deep": True,
+                "title": f"{r['ticker']} (DEEP) — Alerta nivel {r['alert_level']} ({r['alert_label']})",
+                "detail": f"Estrategia {r['strategy_id']} · estado de tesis: {r['review_state']}.",
+                "url": f"/deep/{r['id']}",
+                "cta": "Abrir DEEP",
+            })
+
     sev_ord = {"red": 0, "amber": 1, "green": 2, "none": 3}
-    attention.sort(key=lambda x: (sev_ord.get(x.get("severity", "none"), 9), x.get("title", "")))
+    needs_review.sort(key=lambda x: (sev_ord.get(x.get("severity", "none"), 9), x.get("title", "")))
+    context_items.sort(key=lambda x: (sev_ord.get(x.get("severity", "none"), 9), x.get("title", "")))
+    attention = needs_review + context_items
 
     return {
         "macro": macro,
         "last_update": last_update,
         "attention": attention,
+        "needs_review": needs_review,
+        "context_items": context_items,
+        "quiet_companies": quiet_companies,
+        "recent_news_groups": recent_news_groups,
+        "weekly": weekly,
         "portfolio": pf["summary"],
         "watchlist_count": len(wl["active"]),
         "deep_count": len(deep.get("rows") or []),

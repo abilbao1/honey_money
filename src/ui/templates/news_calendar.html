@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Top Controls & Refresh -->
+<div class="card mb-4">
+  <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <form hx-post="/jobs/run" hx-target="#news-update-banner" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="update_full" />
+        <input type="hidden" name="inline_banner" value="1" />
+        <button type="submit" class="btn btn-primary btn-sm px-3">Actualizar novedades y calendario</button>
+      </form>
+      <span class="text-secondary small">
+        Solo empresas activas de Portfolio y Watchlist ({{ view.tracked_count }}) · sin llamadas LLM
+      </span>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 small">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Ámbito">
+        <a href="/news?scope=all&event_type={{ view.event_type }}&agenda_days={{ view.agenda_days }}" class="btn {% if view.scope == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Todas</a>
+        <a href="/news?scope=portfolio&event_type={{ view.event_type }}&agenda_days={{ view.agenda_days }}" class="btn {% if view.scope == 'portfolio' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Portfolio</a>
+        <a href="/news?scope=watchlist&event_type={{ view.event_type }}&agenda_days={{ view.agenda_days }}" class="btn {% if view.scope == 'watchlist' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Watchlist</a>
+      </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Tipo">
+        <a href="/news?scope={{ view.scope }}&event_type=all&agenda_days={{ view.agenda_days }}" class="btn {% if view.event_type == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Todo</a>
+        <a href="/news?scope={{ view.scope }}&event_type=earnings&agenda_days={{ view.agenda_days }}" class="btn {% if view.event_type == 'earnings' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Resultados</a>
+        <a href="/news?scope={{ view.scope }}&event_type=dividend&agenda_days={{ view.agenda_days }}" class="btn {% if view.event_type == 'dividend' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Dividendos</a>
+        <a href="/news?scope={{ view.scope }}&event_type=milestone&agenda_days={{ view.agenda_days }}" class="btn {% if view.event_type == 'milestone' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Hitos DEEP</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="news-update-banner" class="mb-3"></div>
+<div id="news-review-job" class="mb-3"></div>
+
+<!-- Section 1: Unified Calendar (FullCalendar + 15/30/60d Agenda) -->
+<div class="row row-cards mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h3 class="card-title m-0">Calendario unificado</h3>
+        <div class="d-flex flex-wrap gap-2 small">
+          <span class="badge" style="background:#2563eb;color:#fff;">Resultados</span>
+          <span class="badge" style="background:#16a34a;color:#fff;">Ex-dividendo</span>
+          <span class="badge" style="background:#0d9488;color:#fff;">Pago div.</span>
+          <span class="badge" style="background:#d97706;color:#fff;">Hito DEEP</span>
+          <span class="badge bg-secondary-lt text-secondary">Borde discontinuo = Estimada</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="federales-calendar"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Agenda próximos {{ view.agenda_days }} días</h3>
+        <div class="btn-group btn-group-sm">
+          {% for d in [15, 30, 60] %}
+            <a href="/news?scope={{ view.scope }}&event_type={{ view.event_type }}&agenda_days={{ d }}" class="btn {% if view.agenda_days == d %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ d }}d</a>
+          {% endfor %}
+        </div>
+      </div>
+      {% if view.agenda %}
+      <div class="list-group list-group-flush" style="max-height: 540px; overflow-y: auto;">
+        {% for ev in view.agenda %}
+        <a href="{{ ev.url }}" class="list-group-item list-group-item-action py-2">
+          <div class="d-flex justify-content-between align-items-center gap-2 small">
+            <div>
+              <strong>{{ ev.ticker }}</strong> · {{ ev.kind_es }}
+              <span class="badge {% if ev.status == 'confirmed' %}bg-primary-lt text-primary{% else %}bg-secondary-lt text-secondary{% endif %} ms-1">
+                {{ ev.status_es }}
+              </span>
+            </div>
+            <span class="num text-secondary">{{ ev.event_date }}</span>
+          </div>
+          <div class="small text-secondary mt-1">{{ ev.detail or ev.title }}</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body text-secondary small">
+        No hay eventos programados en los próximos {{ view.agenda_days }} días para el filtro seleccionado.
+        {% if view.tracked_count == 0 %}
+          <div class="mt-2">Añade empresas a tu <a href="/portfolio">Portfolio</a> o <a href="/watchlist">Watchlist</a> y pulsa <strong>Actualizar</strong>.</div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Section 2: Resumen semanal / desde tu última revisión -->
+{% if view.weekly %}
+<div class="card mb-4" id="resumen">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <h3 class="card-title m-0">Resumen semanal / desde tu última revisión</h3>
+      <div class="text-secondary small">{{ view.weekly.label }}</div>
+    </div>
+    <form method="post" action="/monitoring/weekly-reviewed" class="d-inline">
+      <input type="hidden" name="return_to" value="/news#resumen" />
+      <button type="submit" class="btn btn-sm btn-outline-primary">Marcar semana como revisada</button>
+    </form>
+  </div>
+  <div class="card-body">
+    <div class="row g-3 text-center">
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+          <div class="subheader">Requieren revisión</div>
+          <div class="h2 mb-0 num {% if view.weekly.triggers %}text-danger{% else %}text-success{% endif %}">{{ view.weekly.triggers|length }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+          <div class="subheader">Contexto SEC/Insiders</div>
+          <div class="h2 mb-0 num">{{ view.weekly.context|length }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+          <div class="subheader">Noticias contexto</div>
+          <div class="h2 mb-0 num">{{ view.weekly.news_count }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+          <div class="subheader">Sin novedades</div>
+          <div class="h2 mb-0 num text-secondary">{{ view.weekly.quiet_companies|length }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Section 3: Bandeja de disparadores objetivos y eventos SEC / Insiders -->
+<div class="card mb-4">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Disparadores objetivos (SEC, Insiders, Resultados y Precio)</h3>
+    <div class="d-flex gap-2 align-items-center">
+      <span class="fed-pill {% if view.triggers %}fed-pill-red{% else %}fed-pill-green{% endif %}">{{ view.triggers|length }} disparador(es)</span>
+      <span class="fed-pill fed-pill-none">{{ view.context_events|length }} contexto</span>
+      {% if view.show_resolved %}
+        <a href="/news?scope={{ view.scope }}&event_type={{ view.event_type }}&agenda_days={{ view.agenda_days }}" class="btn btn-sm btn-outline-secondary">Ocultar historial</a>
+      {% else %}
+        <a href="/news?scope={{ view.scope }}&event_type={{ view.event_type }}&agenda_days={{ view.agenda_days }}&show_resolved=1" class="btn btn-sm btn-outline-secondary">Ver resueltos/descartados</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if view.triggers %}
+  <div class="list-group list-group-flush">
+    {% for ev in view.triggers %}
+    <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
+      <div class="flex-grow-1" style="min-width: 240px;">
+        <span class="fed-pill fed-pill-red me-2">Revisar DEEP</span>
+        <span class="badge bg-secondary-lt text-secondary me-1">{{ ev.source|upper }}</span>
+        <strong>{{ ev.title }}</strong>
+        <span class="text-secondary small ms-2 num">{{ ev.event_date }}</span>
+        <div class="text-secondary small mt-1">{{ ev.detail }}</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <form hx-post="/jobs/run" hx-target="#news-review-job" hx-swap="innerHTML" class="d-inline">
+          <input type="hidden" name="action" value="deep_review" />
+          <input type="hidden" name="ticker" value="{{ ev.ticker }}" />
+          <input type="hidden" name="strategy" value="{{ ev.strategy_id or '' }}" />
+          <input type="hidden" name="inline_banner" value="1" />
+          <button type="submit" class="btn btn-sm btn-danger">Revisar DEEP (a ciegas)</button>
+        </form>
+        {% if ev.url %}
+          <a href="{{ ev.url }}" {% if ev.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm btn-outline-primary">Fuente →</a>
+        {% endif %}
+        <form method="post" action="/monitoring/events/{{ ev.id }}/status" class="d-inline">
+          <input type="hidden" name="status" value="dismissed" />
+          <input type="hidden" name="return_to" value="/news" />
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Descartar</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card-body py-3 text-secondary small">
+    Sin disparadores abiertos que recomienden «Revisar DEEP».
+  </div>
+  {% endif %}
+
+  {% if view.context_events %}
+  <div class="px-3 py-2 border-top border-bottom bg-body-tertiary small fw-bold text-secondary">
+    Contexto SEC e Insiders (compras en mercado abierto, 8-K informativos, ventas menores)
+  </div>
+  <div class="list-group list-group-flush">
+    {% for ev in view.context_events %}
+    <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+      <div class="flex-grow-1">
+        <span class="fed-pill {% if ev.severity == 'positive' %}fed-pill-green{% else %}fed-pill-none{% endif %} me-2">
+          {% if ev.severity == 'positive' %}Positivo{% else %}Contexto{% endif %}
+        </span>
+        <strong>{{ ev.title }}</strong>
+        <span class="text-secondary small ms-2 num">{{ ev.event_date }}</span>
+        <div class="text-secondary small mt-1">{{ ev.detail }}</div>
+      </div>
+      <div class="d-flex gap-2">
+        {% if ev.url %}
+          <a href="{{ ev.url }}" {% if ev.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm btn-outline-secondary">Fuente →</a>
+        {% endif %}
+        <form method="post" action="/monitoring/events/{{ ev.id }}/status" class="d-inline">
+          <input type="hidden" name="status" value="dismissed" />
+          <input type="hidden" name="return_to" value="/news" />
+          <button type="submit" class="btn btn-sm btn-ghost-secondary">Ocultar</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if view.resolved_events %}
+  <div class="px-3 py-2 border-top border-bottom bg-body-tertiary small fw-bold text-secondary">
+    Historial reciente (resueltos / descartados)
+  </div>
+  <div class="list-group list-group-flush">
+    {% for ev in view.resolved_events %}
+    <div class="list-group-item py-2 small text-secondary d-flex justify-content-between gap-2">
+      <div>
+        <span class="badge bg-secondary-lt text-secondary me-1">{{ ev.status }}</span>
+        <strong>{{ ev.ticker }}</strong> — {{ ev.title }}
+        {% if ev.resolved_by_analysis_id %}
+          · <a href="/deep/{{ ev.resolved_by_analysis_id }}/diff">Ver diferencias DEEP #{{ ev.resolved_by_analysis_id }}</a>
+        {% endif %}
+      </div>
+      <span class="num">{{ ev.event_date }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Section 4: Grouped Finnhub Context News (NEVER triggers revision) -->
+<div class="card">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Noticias recientes (solo contexto)</h3>
+    <span class="text-secondary small">Las noticias de Finnhub nunca disparan «Revisar DEEP» ni modifican una tesis por sí solas.</span>
+  </div>
+  {% if view.news_groups %}
+  <div class="card-body">
+    <div class="row row-cards">
+      {% for g in view.news_groups %}
+      <div class="col-md-6">
+        <div class="border rounded p-3 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <strong>{{ g.ticker }}</strong> <span class="text-secondary small">{{ g.name }}</span>
+              {% if g.has_active_trigger %}
+                <span class="fed-pill fed-pill-red ms-1">Acompaña disparador</span>
+              {% endif %}
+            </div>
+            <span class="badge bg-secondary-lt text-secondary">{{ g.total_count }} titular(es)</span>
+          </div>
+          <ul class="list-unstyled mb-0 small">
+            {% for art in g.articles %}
+            <li class="mb-2">
+              <span class="text-secondary num">{{ art.published_at }}</span>
+              {% if art.source %}<span class="text-secondary">· {{ art.source }}</span>{% endif %}
+              <div>
+                {% if art.url %}
+                  <a href="{{ art.url }}" target="_blank" rel="noopener" class="fw-medium">{{ art.headline }}</a>
+                {% else %}
+                  <span class="fw-medium">{{ art.headline }}</span>
+                {% endif %}
+              </div>
+              {% if art.summary %}<div class="text-secondary" style="font-size: 0.78rem;">{{ art.summary }}</div>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card-body text-secondary small">
+    Sin titulares recientes almacenados para tu Portfolio y Watchlist. Pulsa <strong>Actualizar novedades y calendario</strong> (requiere <code>FINNHUB_API_KEY</code> en <code>.env</code>).
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/fullcalendar.min.js"></script>
+<script src="/static/vendor/fullcalendar-es.min.js"></script>
+<script>
+(function() {
+  var el = document.getElementById("federales-calendar");
+  if (!el || typeof FullCalendar === "undefined") return;
+  var INITIAL_EVENTS = {{ view.fc_events|tojson_safe|safe }};
+  var cal = new FullCalendar.Calendar(el, {
+    locale: "es",
+    firstDay: 1,
+    initialView: "dayGridMonth",
+    height: "auto",
+    headerToolbar: {
+      left: "prev,next today",
+      center: "title",
+      right: "dayGridMonth,listMonth"
+    },
+    buttonText: {
+      today: "Hoy",
+      month: "Mes",
+      list: "Agenda"
+    },
+    events: INITIAL_EVENTS,
+    eventDidMount: function(info) {
+      var p = info.event.extendedProps || {};
+      var tip = (p.kind_es || "") + " (" + (p.status_es || "") + ")";
+      if (p.detail) tip += " — " + p.detail;
+      info.el.setAttribute("title", tip);
+    }
+  });
+  cal.render();
+})();
+</script>
+{% endblock %}

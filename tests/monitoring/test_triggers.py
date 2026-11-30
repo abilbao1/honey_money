@@ -1,0 +1,254 @@
+"""Behavior tests for the deterministic Phase 4 monitoring trigger engine (zero network, zero LLM)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from src.db import connect
+from src.monitoring.triggers import (
+    evaluate_triggers,
+    get_last_weekly_review,
+    mark_weekly_reviewed,
+    resolve_triggers_for_analysis,
+    update_event_status,
+)
+
+
+def _seed_tracked(conn, cik="0000910521", ticker="DECK", strategy="VALUE_INVESTING",
+                  deep_cutoff="2026-01-15", in_portfolio=True, in_watchlist=False,
+                  deep_price=100.0):
+    conn.execute(
+        "INSERT OR REPLACE INTO company (cik, ticker, name, sic, industry) VALUES (?,?,?,?,?)",
+        (cik, ticker, f"{ticker} Corp", "3140", "NoDur"),
+    )
+    conn.execute(
+        "INSERT OR IGNORE INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1, 'r1', ?, '2.2.0', ?)",
+        (strategy, deep_cutoff),
+    )
+    conn.execute(
+        "INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) "
+        "VALUES (?, 1, ?, 'done', '3.0.0', ?, ?)",
+        (cik, deep_cutoff, f"k_{cik}_{deep_cutoff}", deep_price),
+    )
+    aid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    conn.execute(
+        "INSERT INTO result (analysis_id, name, content) VALUES (?, 'numbers', ?)",
+        (aid, json.dumps({
+            "base": {"revenue": 1e9, "margin": 0.20, "shares": 1e7, "price": deep_price, "as_of": "2025-12-31"},
+            "policy": {"discount_rate": 0.09, "terminal_growth": 0.025},
+            "scenarios": {
+                "bear": {"revenue_growth": 0.02, "fcf_margin": 0.16, "range": {"mid": 80.0}},
+                "base": {"revenue_growth": 0.08, "fcf_margin": 0.20, "range": {"mid": 120.0}},
+                "bull": {"revenue_growth": 0.14, "fcf_margin": 0.24, "range": {"mid": 160.0}},
+            },
+            "weighted_return": 0.12,
+        })),
+    )
+    conn.execute(
+        "INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high, implied_return) "
+        "VALUES (?, 'bull', 0.25, 140.0, 160.0, 180.0, 0.18)",
+        (aid,),
+    )
+    if in_portfolio:
+        conn.execute(
+            "INSERT INTO portfolio_position (cik, ticker, name, strategy_id, status, opened_at) VALUES (?,?,?,?,'open',?)",
+            (cik, ticker, f"{ticker} Corp", strategy, deep_cutoff),
+        )
+    if in_watchlist:
+        conn.execute(
+            "INSERT INTO watchlist_item (cik, ticker, name, strategy_id, status, added_at) VALUES (?,?,?,?,'active',?)",
+            (cik, ticker, f"{ticker} Corp", strategy, deep_cutoff),
+        )
+    conn.commit()
+    return aid
+
+
+def _mk_series(prices_by_date):
+    rows = [{"date": d, "close": p, "adj_close": p, "dividends": 0.0, "splits": 0.0} for d, p in prices_by_date]
+    return pd.DataFrame(rows)
+
+
+def _form4_xml(owner, title, is_officer, is_director, code, shares, price, post_shares,
+               tx_date="2026-04-10", aff_10b5=False, footnote_10b5=False, tranches=1):
+    fn_xml = '<footnotes><footnote id="F1">Sale pursuant to a Rule 10b5-1 trading plan.</footnote></footnotes>' if footnote_10b5 else ""
+    fn_ref = '<footnoteId id="F1"/>' if footnote_10b5 else ""
+    per_sh = shares / tranches
+    txs = []
+    rem = post_shares + shares
+    for _ in range(tranches):
+        rem -= per_sh
+        txs.append(f"""
+        <nonDerivativeTransaction>
+          <transactionDate><value>{tx_date}</value></transactionDate>
+          <transactionCoding><transactionCode>{code}</transactionCode>{fn_ref}</transactionCoding>
+          <transactionAmounts>
+            <transactionShares><value>{per_sh}</value></transactionShares>
+            <transactionPricePerShare><value>{price}</value></transactionPricePerShare>
+          </transactionAmounts>
+          <postTransactionAmounts>
+            <sharesOwnedFollowingTransaction><value>{rem}</value></sharesOwnedFollowingTransaction>
+          </postTransactionAmounts>
+          <ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature>
+        </nonDerivativeTransaction>""")
+    return f"""<?xml version="1.0"?>
+    <ownershipDocument>
+      <aff10b5One>{'1' if aff_10b5 else '0'}</aff10b5One>
+      <reportingOwner>
+        <reportingOwnerId><rptOwnerCik>000111</rptOwnerCik><rptOwnerName>{owner}</rptOwnerName></reportingOwnerId>
+        <reportingOwnerRelationship>
+          <isDirector>{'1' if is_director else '0'}</isDirector>
+          <isOfficer>{'1' if is_officer else '0'}</isOfficer>
+          <officerTitle>{title}</officerTitle>
+        </reportingOwnerRelationship>
+      </reportingOwner>
+      <nonDerivativeTable>{''.join(txs)}</nonDerivativeTable>
+      {fn_xml}
+    </ownershipDocument>""".encode("utf-8")
+
+
+def test_results_8k_leadership_13d_and_dedup(tmp_path: Path):
+    conn = connect(tmp_path / "t.db")
+    aid = _seed_tracked(conn, deep_cutoff="2026-01-15", in_portfolio=True)
+
+    filings_data = [
+        {"form": "10-K", "filingDate": "2026-03-10", "reportDate": "2025-12-31", "accessionNumber": "0001-26-000010", "primaryDocument": "k.htm", "items": ""},
+        {"form": "8-K", "filingDate": "2026-03-15", "reportDate": "", "accessionNumber": "0001-26-000011", "primaryDocument": "e1.htm", "items": "4.02,9.01"},
+        {"form": "8-K", "filingDate": "2026-03-18", "reportDate": "", "accessionNumber": "0001-26-000012", "primaryDocument": "e2.htm", "items": "5.02"},
+        {"form": "8-K", "filingDate": "2026-03-20", "reportDate": "", "accessionNumber": "0001-26-000013", "primaryDocument": "e3.htm", "items": "5.02"},
+        {"form": "SC 13D", "filingDate": "2026-03-22", "reportDate": "", "accessionNumber": "0001-26-000014", "primaryDocument": "d13.htm", "items": ""},
+    ]
+
+    def fake_body(cik, row, online):
+        if row["accessionNumber"] == "0001-26-000012":
+            return "Item 5.02. The Board accepted the resignation of Jane Doe as Chief Executive Officer effective immediately."
+        return "Item 5.02. The Board appointed John Smith as a non-executive director to replace a retiring director."
+
+    mkt = {
+        "DECK": _mk_series([("2026-01-15", 100.0), ("2026-03-25", 102.0)]),
+        "SPY": _mk_series([("2026-01-15", 500.0), ("2026-03-25", 505.0)]),
+    }
+    res1 = evaluate_triggers(
+        conn, "2026-03-25", mkt, online=False,
+        filings_fetcher=lambda cik, onl, cut: filings_data,
+        body_fetcher=fake_body,
+    )
+    assert res1["new_events"] == 5
+
+    rows = [dict(r) for r in conn.execute("SELECT * FROM monitoring_event ORDER BY event_type, id").fetchall()]
+    by_type = {r["event_type"]: r for r in rows}
+    assert by_type["new_10k"]["recommends_deep"] == 1
+    assert by_type["sec_8k_critical"]["recommends_deep"] == 1
+    assert by_type["sec_8k_leadership"]["recommends_deep"] == 1   # CEO resignation
+    assert by_type["sec_8k_context"]["recommends_deep"] == 0      # routine director appointment -> context only!
+    assert by_type["sec_13d"]["recommends_deep"] == 1
+
+    # Dismiss one event and re-run -> idempotent, must NOT duplicate or un-dismiss
+    update_event_status(conn, by_type["sec_13d"]["id"], "dismissed")
+    res2 = evaluate_triggers(
+        conn, "2026-03-25", mkt, online=False,
+        filings_fetcher=lambda cik, onl, cut: filings_data,
+        body_fetcher=fake_body,
+    )
+    assert res2["new_events"] == 0
+    assert conn.execute("SELECT status FROM monitoring_event WHERE id=?", (by_type["sec_13d"]["id"],)).fetchone()[0] == "dismissed"
+
+    # Resolving triggers after a new DEEP analysis marks remaining active triggers resolved
+    n_res = resolve_triggers_for_analysis(conn, "0000910521", "VALUE_INVESTING", aid, "2026-03-25")
+    assert n_res == 3  # new_10k, sec_8k_critical, sec_8k_leadership (sec_13d was dismissed)
+    conn.close()
+
+
+def test_two_new_10q_and_one_10q_context(tmp_path: Path):
+    conn = connect(tmp_path / "t.db")
+    _seed_tracked(conn, deep_cutoff="2026-01-15", in_portfolio=True)
+    mkt = {"DECK": _mk_series([("2026-01-15", 100.0), ("2026-06-01", 100.0)]),
+           "SPY": _mk_series([("2026-01-15", 500.0), ("2026-06-01", 500.0)])}
+
+    # 1 new 10-Q -> context only (no trigger)
+    q1 = [{"form": "10-Q", "filingDate": "2026-02-20", "reportDate": "2026-01-31", "accessionNumber": "0001-26-000101", "primaryDocument": "q1.htm", "items": ""}]
+    evaluate_triggers(conn, "2026-03-01", mkt, online=False, filings_fetcher=lambda *_: q1)
+    evs = [dict(r) for r in conn.execute("SELECT event_type, recommends_deep FROM monitoring_event").fetchall()]
+    assert evs == [{"event_type": "new_10q_context", "recommends_deep": 0}]
+
+    # 2 new 10-Qs -> recommends_deep = 1
+    q2 = q1 + [{"form": "10-Q", "filingDate": "2026-05-20", "reportDate": "2026-04-30", "accessionNumber": "0001-26-000102", "primaryDocument": "q2.htm", "items": ""}]
+    evaluate_triggers(conn, "2026-06-01", mkt, online=False, filings_fetcher=lambda *_: q2)
+    tr = conn.execute("SELECT event_type, recommends_deep FROM monitoring_event WHERE event_type='two_new_10q'").fetchone()
+    assert tr is not None and tr["recommends_deep"] == 1
+    conn.close()
+
+
+def test_insiders_form4_thresholds_and_10b5_exclusion(tmp_path: Path):
+    conn = connect(tmp_path / "t.db")
+    _seed_tracked(conn, deep_cutoff="2026-01-15", in_portfolio=True)
+    mkt = {"DECK": _mk_series([("2026-01-15", 100.0), ("2026-04-15", 100.0)]),
+           "SPY": _mk_series([("2026-01-15", 500.0), ("2026-04-15", 500.0)])}
+
+    f4_rows = [
+        {"form": "4", "filingDate": "2026-04-10", "accessionNumber": "acc-ceo-big", "primaryDocument": "f1.xml"},
+        {"form": "4", "filingDate": "2026-04-11", "accessionNumber": "acc-cfo-small", "primaryDocument": "f2.xml"},
+        {"form": "4", "filingDate": "2026-04-12", "accessionNumber": "acc-ceo-plan", "primaryDocument": "f3.xml"},
+        {"form": "4", "filingDate": "2026-04-13", "accessionNumber": "acc-dir-big", "primaryDocument": "f4.xml"},
+        {"form": "4", "filingDate": "2026-04-14", "accessionNumber": "acc-dir-buy", "primaryDocument": "f5.xml"},
+    ]
+    xml_map = {
+        # CEO discretionary sale: 20% of stake, $1M across 4 tranches -> TRIGGER!
+        "acc-ceo-big": _form4_xml("Alice CEO", "Chief Executive Officer", True, True, "S", 10000, 100.0, 40000, tx_date="2026-04-10", tranches=4),
+        # CFO discretionary sale: 3% of stake, $300k -> context only (below 10% threshold)
+        "acc-cfo-small": _form4_xml("Bob CFO", "EVP &amp; CFO", True, False, "S", 3000, 100.0, 97000, tx_date="2026-04-11"),
+        # Planned 10b5-1 sale of $10M -> IGNORED!
+        "acc-ceo-plan": _form4_xml("Carol CEO", "CEO", True, True, "S", 100000, 100.0, 100000, tx_date="2026-04-12", aff_10b5=True),
+        # Non-executive Director selling $2M (50%) -> context only!
+        "acc-dir-big": _form4_xml("Dan Director", "Director", False, True, "S", 20000, 100.0, 20000, tx_date="2026-04-13"),
+        # Open-market buy $500k -> positive context!
+        "acc-dir-buy": _form4_xml("Eve Buyer", "Director", False, True, "P", 5000, 100.0, 15000, tx_date="2026-04-14"),
+    }
+    # Give distinct owner CIKs so they don't collapse into one owner_id
+    for idx, k in enumerate(xml_map):
+        xml_map[k] = xml_map[k].replace(b"000111", f"00011{idx}".encode())
+
+    evaluate_triggers(
+        conn, "2026-04-15", mkt, online=False,
+        filings_fetcher=lambda *_: f4_rows,
+        form4_fetcher=lambda cik, r, onl: xml_map.get(r["accessionNumber"]),
+    )
+    rows = [dict(r) for r in conn.execute("SELECT event_type, severity, recommends_deep, title FROM monitoring_event").fetchall()]
+    types = {r["event_type"]: (r["severity"], r["recommends_deep"]) for r in rows}
+    assert types["insider_sale_ceo_cfo"] == ("trigger", 1)
+    assert types["insider_sale_context"] == ("context", 0)
+    assert types["insider_sale_director"] == ("context", 0)
+    assert types["insider_buy"] == ("positive", 0)
+    # 10b5-1 planned sale must NOT appear
+    assert all("Carol" not in r["title"] for r in rows)
+    conn.close()
+
+
+def test_relative_drawdown_vs_spy_and_freshness(tmp_path: Path):
+    conn = connect(tmp_path / "t.db")
+    # Portfolio company with DEEP from 2025-05-01 (> 180d old on 2026-04-15) and -25% vs SPY
+    _seed_tracked(conn, cik="0000910521", ticker="DECK", deep_cutoff="2025-05-01", in_portfolio=True)
+    # Watchlist company with DEEP from 2025-09-01 (226d old: < 365d -> NOT stale!) and tracks SPY closely
+    _seed_tracked(conn, cik="0001056288", ticker="FHI", deep_cutoff="2025-09-01", in_portfolio=False, in_watchlist=True)
+
+    mkt = {
+        "DECK": _mk_series([("2025-05-01", 100.0), ("2026-03-16", 90.0), ("2026-04-15", 72.0)]),
+        "FHI": _mk_series([("2025-09-01", 50.0), ("2026-03-16", 55.0), ("2026-04-15", 52.0)]),
+        "SPY": _mk_series([("2025-05-01", 500.0), ("2025-09-01", 520.0), ("2026-03-16", 550.0), ("2026-04-15", 545.0)]),
+    }
+    evaluate_triggers(conn, "2026-04-15", mkt, online=False, filings_fetcher=lambda *_: [])
+
+    deck_types = {r["event_type"] for r in conn.execute("SELECT event_type FROM monitoring_event WHERE ticker='DECK' AND recommends_deep=1")}
+    fhi_types = {r["event_type"] for r in conn.execute("SELECT event_type FROM monitoring_event WHERE ticker='FHI' AND recommends_deep=1")}
+
+    assert "relative_drop_since_deep" in deck_types
+    assert "relative_drop_30d" in deck_types
+    assert "deep_stale_portfolio" in deck_types
+    assert fhi_types == set()
+
+    # Weekly review mark helper
+    assert get_last_weekly_review(conn) is None
+    ts = mark_weekly_reviewed(conn, "2026-04-15T10:00:00+00:00")
+    assert get_last_weekly_review(conn) == ts
+    conn.close()

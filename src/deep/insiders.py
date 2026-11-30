@@ -49,6 +49,87 @@ def parse_form4(xml: bytes) -> List[Dict[str, Any]]:
     return out
 
 
+def parse_form4_detailed(xml: bytes, filing_date: str = "", accession: str = "") -> List[Dict[str, Any]]:
+    """Aggregated open-market P/S transactions per (owner, code, planned, ownership bucket) in one Form 4.
+
+    Includes officer/director flags, title, shares traded, total USD value, post-transaction shares
+    in that bucket and percentage of pre-transaction bucket holdings sold.
+    """
+    root = ET.fromstring(xml)
+    plan_box = _v(root, "aff10b5One") in ("1", "true")
+    notes = {f.get("id"): f.text or "" for f in root.iter("footnote")}
+    owner_cik = (_v(root, "reportingOwner/reportingOwnerId/rptOwnerCik") or "").strip()
+    owner = (_v(root, "reportingOwner/reportingOwnerId/rptOwnerName") or "").strip()
+    owner_id = owner_cik or owner.upper()
+    rel = root.find("reportingOwner/reportingOwnerRelationship")
+    is_officer = _v(rel, "isOfficer") in ("1", "true")
+    is_director = _v(rel, "isDirector") in ("1", "true")
+    is_ten_pct = _v(rel, "isTenPercentOwner") in ("1", "true")
+    title = (_v(rel, "officerTitle") or ("Director" if is_director else "")).strip()
+
+    grouped: Dict[Tuple[str, bool, str, str], Dict[str, Any]] = {}
+    for t in root.iter("nonDerivativeTransaction"):
+        code = _v(t, "transactionCoding/transactionCode")
+        if code not in ("P", "S"):
+            continue
+        try:
+            shares = float(_v(t, "transactionAmounts/transactionShares/value") or 0)
+            price = float(_v(t, "transactionAmounts/transactionPricePerShare/value") or 0)
+        except ValueError:
+            continue
+        if shares <= 0:
+            continue
+        post_txt = _v(t, "postTransactionAmounts/sharesOwnedFollowingTransaction/value")
+        try:
+            post_shares = float(post_txt) if post_txt is not None else None
+        except ValueError:
+            post_shares = None
+        di = (_v(t, "ownershipNature/directOrIndirectOwnership/value") or "D").upper()
+        nat = (_v(t, "ownershipNature/natureOfOwnership/value") or "").strip().lower()
+        refs = [f.get("id") for f in t.iter("footnoteId")]
+        planned = bool(code == "S" and (plan_box or any(PLAN.search(notes.get(r, "")) for r in refs)))
+        tx_date = _v(t, "transactionDate/value") or filing_date
+        key = (code, planned, di, nat)
+        entry = grouped.setdefault(key, {
+            "accession": accession,
+            "filing_date": filing_date or tx_date,
+            "date": tx_date,
+            "owner_id": owner_id,
+            "owner": owner,
+            "title": title,
+            "is_officer": is_officer,
+            "is_director": is_director,
+            "is_ten_pct": is_ten_pct,
+            "code": code,
+            "planned": planned,
+            "bucket": f"{di}:{nat}" if nat else di,
+            "shares": 0.0,
+            "value": 0.0,
+            "post_shares": None,
+            "tranches": 0,
+        })
+        entry["shares"] += shares
+        entry["value"] += shares * price
+        if post_shares is not None:
+            entry["post_shares"] = max(0.0, post_shares)
+        if tx_date and (not entry["date"] or tx_date > entry["date"]):
+            entry["date"] = tx_date
+        entry["tranches"] += 1
+
+    out: List[Dict[str, Any]] = []
+    for entry in grouped.values():
+        entry["avg_price"] = (entry["value"] / entry["shares"]) if entry["shares"] > 0 else 0.0
+        if entry["code"] == "S" and entry["post_shares"] is not None:
+            pre = entry["post_shares"] + entry["shares"]
+            entry["pre_shares"] = pre
+            entry["pct_sold"] = (entry["shares"] / pre) if pre > 0 else None
+        else:
+            entry["pre_shares"] = None
+            entry["pct_sold"] = None
+        out.append(entry)
+    return out
+
+
 def parse_form4_holdings(xml: bytes, filing_date: str = "") -> List[Dict[str, Any]]:
     """Latest declared post-transaction non-derivative share holdings per ownership bucket for
     officers and directors in one Form 4 (pure 10 % institutional holders excluded)."""

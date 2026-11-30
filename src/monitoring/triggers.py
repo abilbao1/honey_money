@@ -1,0 +1,873 @@
+"""Deterministic monitoring trigger engine for active Portfolio and Watchlist companies (zero LLM).
+
+Detects objective, verifiable material events from SEC EDGAR, Form 4 insiders, deterministic
+`deep check` (Layer 1 + Layer 2), relative drawdown vs SPY and DEEP age, storing idempotent rows
+in `monitoring_event` and recommending «Revisar DEEP» when any configured threshold is met.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+import json
+import logging
+import re
+import sqlite3
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+import xml.etree.ElementTree as ET
+
+import pandas as pd
+
+from src.db import upsert
+from src.deep import documents as D
+from src.deep import fmt as F
+from src.deep import insiders as INS
+from src.deep import signals as S
+from src.deep import tracking as TRK
+from src.deep.collect import ARCHIVES, _get, cache_dir, filings as sec_filings
+from src.financials import store as fin_store
+from src.monitoring.config import load as load_cfg
+
+logger = logging.getLogger(__name__)
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _parse_items(raw: Any) -> List[str]:
+    if isinstance(raw, list):
+        return [str(x).strip() for x in raw if str(x).strip()]
+    if isinstance(raw, str):
+        return [x.strip() for x in raw.split(",") if x.strip()]
+    return []
+
+
+def tracked_targets(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+    """Active Portfolio positions + active Watchlist items, deduplicated by (cik, strategy_id).
+
+    If a `(cik, strategy_id)` is in both Portfolio and Watchlist, `in_portfolio=True` takes precedence
+    for stricter freshness thresholds while preserving `in_watchlist=True`.
+    """
+    by_pair: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for row in conn.execute(
+        "SELECT cik, ticker, name, strategy_id, opened_at FROM portfolio_position WHERE status='open'"
+    ).fetchall():
+        sid = row["strategy_id"] or ""
+        key = (row["cik"], sid)
+        by_pair[key] = {
+            "cik": row["cik"],
+            "ticker": str(row["ticker"]).upper(),
+            "name": row["name"] or row["ticker"],
+            "strategy_id": sid,
+            "in_portfolio": True,
+            "in_watchlist": False,
+            "since": row["opened_at"],
+        }
+    for row in conn.execute(
+        "SELECT cik, ticker, name, strategy_id, added_at FROM watchlist_item WHERE status='active'"
+    ).fetchall():
+        sid = row["strategy_id"] or ""
+        key = (row["cik"], sid)
+        if key in by_pair:
+            by_pair[key]["in_watchlist"] = True
+        else:
+            by_pair[key] = {
+                "cik": row["cik"],
+                "ticker": str(row["ticker"]).upper(),
+                "name": row["name"] or row["ticker"],
+                "strategy_id": sid,
+                "in_portfolio": False,
+                "in_watchlist": True,
+                "since": (row["added_at"] or "")[:10],
+            }
+    return sorted(by_pair.values(), key=lambda x: (not x["in_portfolio"], x["ticker"], x["strategy_id"]))
+
+
+def latest_done_analysis(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+) -> Optional[sqlite3.Row]:
+    if strategy_id and strategy_id != "UNASSIGNED":
+        row = conn.execute(
+            "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id "
+            "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
+            (cik, strategy_id),
+        ).fetchone()
+        if row is not None:
+            return row
+    return conn.execute(
+        "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id "
+        "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
+        (cik,),
+    ).fetchone()
+
+
+def record_event(conn: sqlite3.Connection, ev: Dict[str, Any]) -> bool:
+    """Idempotently inserts or refreshes a monitoring event without overwriting user decisions."""
+    existing = conn.execute(
+        "SELECT id, status FROM monitoring_event WHERE dedup_key=?",
+        (ev["dedup_key"],),
+    ).fetchone()
+    payload = json.dumps(ev.get("payload") or {}, ensure_ascii=False, default=str)
+    if existing is None:
+        conn.execute(
+            "INSERT INTO monitoring_event "
+            "(cik, strategy_id, ticker, event_type, severity, source, event_date, detected_at, dedup_key, "
+            " title, detail, payload_json, url, recommends_deep, status) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                ev["cik"], ev.get("strategy_id", ""), ev["ticker"], ev["event_type"],
+                ev["severity"], ev["source"], ev["event_date"], _now(), ev["dedup_key"],
+                ev["title"], ev.get("detail", ""), payload, ev.get("url", ""),
+                1 if ev.get("recommends_deep") else 0, "unread",
+            ),
+        )
+        return True
+    if existing["status"] == "unread":
+        conn.execute(
+            "UPDATE monitoring_event SET event_date=?, title=?, detail=?, payload_json=?, url=?, "
+            "recommends_deep=? WHERE id=?",
+            (
+                ev["event_date"], ev["title"], ev.get("detail", ""), payload,
+                ev.get("url", ""), 1 if ev.get("recommends_deep") else 0, existing["id"],
+            ),
+        )
+    return False
+
+
+def _sec_filing_url(cik: str, accession: str, primary: str = "") -> str:
+    acc_nodash = accession.replace("-", "")
+    if primary:
+        return f"{ARCHIVES}/{int(cik)}/{acc_nodash}/{primary.split('/')[-1]}"
+    return f"{ARCHIVES}/{int(cik)}/{acc_nodash}/{accession}-index.html"
+
+
+def _fetch_8k_body(cik: str, row: Dict[str, Any], online: bool) -> str:
+    acc = row["accessionNumber"]
+    primary = (row.get("primaryDocument") or "").split("/")[-1]
+    if not primary:
+        return ""
+    folder = cache_dir() / "filings" / acc
+    dest = folder / primary
+    if not dest.is_file() and not online:
+        return ""
+    raw = _get(f"{ARCHIVES}/{int(cik)}/{acc.replace('-', '')}/{primary}", dest)
+    if not raw:
+        return ""
+    return D.html_to_text(raw.decode("utf-8", errors="replace"))
+
+
+def _classify_insider_role(tx: Dict[str, Any], ins_cfg: Dict[str, Any]) -> str:
+    if tx.get("is_officer"):
+        title = tx.get("title") or ""
+        is_sub = bool(re.search(ins_cfg["subsidiary_exclude_pattern"], title, re.I))
+        if not is_sub and (
+            re.search(ins_cfg["ceo_pattern"], title, re.I)
+            or re.search(ins_cfg["cfo_pattern"], title, re.I)
+        ):
+            return "ceo_cfo"
+        return "officer"
+    if tx.get("is_director"):
+        return "director"
+    return "other"
+
+
+def _evaluate_insiders_for_cik(
+    cik: str,
+    ticker: str,
+    rows: Sequence[Dict[str, Any]],
+    cutoff: str,
+    since_cutoff: str,
+    online: bool,
+    cfg: Dict[str, Any],
+    form4_fetcher=None,
+) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """Evaluates Form 4 discretionary sales and open-market buys for one company."""
+    ins_cfg = cfg["triggers"]["insiders"]
+    win_days = int(ins_cfg["aggregation_window_days"])
+    lookback_start = (date.fromisoformat(cutoff) - timedelta(days=int(ins_cfg["initial_lookback_days"]))).isoformat()
+    effective_start = max(since_cutoff, lookback_start) if since_cutoff else lookback_start
+
+    f4_rows = [
+        r for r in rows
+        if r.get("form") == "4" and effective_start <= r.get("filingDate", "") <= cutoff
+    ]
+    latest_f4_date = max((r["filingDate"] for r in f4_rows), default=None)
+
+    txs: List[Dict[str, Any]] = []
+    fetcher = form4_fetcher or INS._form4_raw
+    for r in f4_rows:
+        raw = fetcher(cik, r, online)
+        if not raw:
+            continue
+        try:
+            txs.extend(INS.parse_form4_detailed(raw, filing_date=r["filingDate"], accession=r["accessionNumber"]))
+        except ET.ParseError:
+            logger.warning("Form 4 %s unreadable for %s", r.get("accessionNumber"), ticker)
+
+    if not txs:
+        return [], latest_f4_date
+
+    # Rolling 30-day window ending at cutoff for trigger aggregation
+    win_start = (date.fromisoformat(cutoff) - timedelta(days=win_days)).isoformat()
+    # Consider transactions filed strictly after since_cutoff (when DEEP exists) or inside lookback
+    recent_txs = [t for t in txs if (t["date"] or t["filing_date"]) >= win_start]
+    if not recent_txs:
+        recent_txs = [t for t in txs if t["filing_date"] >= effective_start]
+
+    events: List[Dict[str, Any]] = []
+
+    # 1. Discretionary open-market sales (`code == 'S'` and not 10b5-1) aggregated by owner in 30d window
+    sales_by_owner: Dict[str, Dict[str, Any]] = {}
+    for t in recent_txs:
+        if t["code"] != "S" or t["planned"]:
+            continue
+        role = _classify_insider_role(t, ins_cfg)
+        oid = t["owner_id"] or t["owner"]
+        agg = sales_by_owner.setdefault(oid, {
+            "owner": t["owner"],
+            "title": t["title"],
+            "role": role,
+            "value": 0.0,
+            "shares": 0.0,
+            "latest_date": t["date"] or t["filing_date"],
+            "latest_filing": t["filing_date"],
+            "accessions": [],
+            "buckets": {},
+        })
+        agg["value"] += t["value"]
+        agg["shares"] += t["shares"]
+        if (t["date"] or t["filing_date"]) > agg["latest_date"]:
+            agg["latest_date"] = t["date"] or t["filing_date"]
+        if t["filing_date"] > agg["latest_filing"]:
+            agg["latest_filing"] = t["filing_date"]
+        if t["accession"] and t["accession"] not in agg["accessions"]:
+            agg["accessions"].append(t["accession"])
+        # Track min post_shares per bucket (latest remaining stake) to compute cumulative % sold cleanly
+        bkey = t["bucket"]
+        bcur = agg["buckets"].get(bkey)
+        if bcur is None:
+            agg["buckets"][bkey] = {"sold": t["shares"], "post": t["post_shares"]}
+        else:
+            bcur["sold"] += t["shares"]
+            if t["post_shares"] is not None:
+                bcur["post"] = min(bcur["post"], t["post_shares"]) if bcur["post"] is not None else t["post_shares"]
+
+    ceo_cfg = ins_cfg["ceo_cfo_sale"]
+    off_cfg = ins_cfg["officer_sale"]
+    clu_cfg = ins_cfg["cluster_officer_sale"]
+    dir_min = float(ins_cfg["director_sale_context_min_usd"])
+
+    officers_selling: List[Dict[str, Any]] = []
+    for oid, agg in sales_by_owner.items():
+        # Cumulative % sold across buckets with post_shares reported
+        tot_sold_b = sum(b["sold"] for b in agg["buckets"].values() if b["post"] is not None)
+        tot_post_b = sum(b["post"] for b in agg["buckets"].values() if b["post"] is not None)
+        pct_sold = (tot_sold_b / (tot_sold_b + tot_post_b)) if (tot_sold_b + tot_post_b) > 0 else None
+        agg["pct_sold"] = pct_sold
+        val = agg["value"]
+        role = agg["role"]
+        pct_txt = f" ({pct_sold * 100:.1f} % de su paquete)" if pct_sold is not None else ""
+        win_tag = agg["latest_filing"][:7]
+        url = _sec_filing_url(cik, agg["accessions"][0]) if agg["accessions"] else ""
+
+        if role in ("ceo_cfo", "officer") and val > 0:
+            officers_selling.append(agg)
+
+        if role == "ceo_cfo":
+            hit_pct = pct_sold is not None and pct_sold >= float(ceo_cfg["min_pct_of_holdings"]) and val >= float(ceo_cfg["min_value_usd"])
+            hit_abs = val >= float(ceo_cfg["absolute_value_usd"])
+            if hit_pct or hit_abs:
+                events.append({
+                    "cik": cik, "ticker": ticker, "event_type": "insider_sale_ceo_cfo",
+                    "severity": "trigger", "source": "insiders", "event_date": agg["latest_date"],
+                    "dedup_key": f"ins_ceo_sale:{cik}:{oid}:{win_tag}",
+                    "title": f"{ticker}: venta discrecional relevante de {agg['title']} ({F.usd(val)}{pct_txt})",
+                    "detail": (
+                        f"{agg['owner']} ({agg['title']}) vendió {F.usd(val)} fuera de plan 10b5-1 en los últimos "
+                        f"{win_days} días{pct_txt}. Supera el umbral configurado para CEO/CFO."
+                    ),
+                    "payload": {"owner": agg["owner"], "title": agg["title"], "role": role,
+                                "value_usd": round(val, 2), "pct_sold": round(pct_sold, 4) if pct_sold is not None else None,
+                                "accessions": agg["accessions"]},
+                    "url": url, "recommends_deep": True,
+                })
+            elif val >= float(ceo_cfg["min_value_usd"]):
+                events.append({
+                    "cik": cik, "ticker": ticker, "event_type": "insider_sale_context",
+                    "severity": "context", "source": "insiders", "event_date": agg["latest_date"],
+                    "dedup_key": f"ins_ctx_sale:{cik}:{oid}:{win_tag}",
+                    "title": f"{ticker}: venta discrecional menor de {agg['title']} ({F.usd(val)}{pct_txt})",
+                    "detail": f"{agg['owner']} vendió {F.usd(val)} fuera de 10b5-1{pct_txt} (por debajo del umbral de revisión).",
+                    "payload": {"owner": agg["owner"], "title": agg["title"], "role": role,
+                                "value_usd": round(val, 2), "pct_sold": round(pct_sold, 4) if pct_sold is not None else None},
+                    "url": url, "recommends_deep": False,
+                })
+        elif role == "officer":
+            if pct_sold is not None and pct_sold >= float(off_cfg["min_pct_of_holdings"]) and val >= float(off_cfg["min_value_usd"]):
+                events.append({
+                    "cik": cik, "ticker": ticker, "event_type": "insider_sale_officer",
+                    "severity": "trigger", "source": "insiders", "event_date": agg["latest_date"],
+                    "dedup_key": f"ins_off_sale:{cik}:{oid}:{win_tag}",
+                    "title": f"{ticker}: venta discrecional fuerte de directivo ({agg['title']}: {F.usd(val)}{pct_txt})",
+                    "detail": (
+                        f"{agg['owner']} ({agg['title']}) vendió {F.usd(val)} fuera de plan 10b5-1{pct_txt} "
+                        f"en los últimos {win_days} días."
+                    ),
+                    "payload": {"owner": agg["owner"], "title": agg["title"], "role": role,
+                                "value_usd": round(val, 2), "pct_sold": round(pct_sold, 4)},
+                    "url": url, "recommends_deep": True,
+                })
+        elif role == "director" and val >= dir_min:
+            events.append({
+                "cik": cik, "ticker": ticker, "event_type": "insider_sale_director",
+                "severity": "context", "source": "insiders", "event_date": agg["latest_date"],
+                "dedup_key": f"ins_dir_sale:{cik}:{oid}:{win_tag}",
+                "title": f"{ticker}: venta discrecional de consejero no ejecutivo ({agg['owner']}: {F.usd(val)}{pct_txt})",
+                "detail": (
+                    f"Solo contexto (consejero no ejecutivo): {agg['owner']} vendió {F.usd(val)} fuera de plan 10b5-1{pct_txt}."
+                ),
+                "payload": {"owner": agg["owner"], "title": agg["title"], "role": role,
+                            "value_usd": round(val, 2), "pct_sold": round(pct_sold, 4) if pct_sold is not None else None},
+                "url": url, "recommends_deep": False,
+            })
+
+    # Cluster of >= 2 executive officers selling >= $1M in 30d
+    if len(officers_selling) >= int(clu_cfg["min_officers"]):
+        tot_cluster = sum(x["value"] for x in officers_selling)
+        if tot_cluster >= float(clu_cfg["min_total_value_usd"]):
+            names = ", ".join(f"{x['owner']} ({F.usd(x['value'])})" for x in sorted(officers_selling, key=lambda z: -z["value"])[:4])
+            latest_dt = max(x["latest_date"] for x in officers_selling)
+            events.append({
+                "cik": cik, "ticker": ticker, "event_type": "insider_sale_cluster",
+                "severity": "trigger", "source": "insiders", "event_date": latest_dt,
+                "dedup_key": f"ins_cluster:{cik}:{latest_dt[:7]}",
+                "title": f"{ticker}: {len(officers_selling)} directivos venden discrecionalmente ({F.usd(tot_cluster)})",
+                "detail": f"Ventas fuera de 10b5-1 en los últimos {win_days} días: {names}.",
+                "payload": {"count": len(officers_selling), "total_value_usd": round(tot_cluster, 2),
+                            "owners": [x["owner"] for x in officers_selling]},
+                "url": _sec_filing_url(cik, officers_selling[0]["accessions"][0]) if officers_selling[0]["accessions"] else "",
+                "recommends_deep": True,
+            })
+
+    # 2. Open-market purchases (`code == 'P'`) -> positive context signal (especially useful for Watchlist)
+    buy_min = float(ins_cfg["open_market_buy_min_usd"])
+    buys_by_owner: Dict[str, Dict[str, Any]] = {}
+    for t in recent_txs:
+        if t["code"] != "P" or t["value"] <= 0:
+            continue
+        oid = t["owner_id"] or t["owner"]
+        agg = buys_by_owner.setdefault(oid, {
+            "owner": t["owner"], "title": t["title"], "value": 0.0, "shares": 0.0,
+            "latest_date": t["date"] or t["filing_date"], "latest_filing": t["filing_date"],
+            "accession": t["accession"],
+        })
+        agg["value"] += t["value"]
+        agg["shares"] += t["shares"]
+        if (t["date"] or t["filing_date"]) > agg["latest_date"]:
+            agg["latest_date"] = t["date"] or t["filing_date"]
+    for oid, agg in buys_by_owner.items():
+        if agg["value"] >= buy_min:
+            events.append({
+                "cik": cik, "ticker": ticker, "event_type": "insider_buy",
+                "severity": "positive", "source": "insiders", "event_date": agg["latest_date"],
+                "dedup_key": f"ins_buy:{cik}:{oid}:{agg['latest_filing'][:7]}",
+                "title": f"{ticker}: compra en mercado abierto de {agg['title'] or 'insider'} ({F.usd(agg['value'])})",
+                "detail": f"Señal positiva de contexto: {agg['owner']} ({agg['title']}) compró {agg['shares']:,.0f} acciones ({F.usd(agg['value'])}) en mercado abierto.",
+                "payload": {"owner": agg["owner"], "title": agg["title"], "value_usd": round(agg["value"], 2), "shares": agg["shares"]},
+                "url": _sec_filing_url(cik, agg["accession"]) if agg["accession"] else "",
+                "recommends_deep": False,
+            })
+
+    return events, latest_f4_date
+
+
+def _price_on_or_before(df: Optional[pd.DataFrame], target_date: str) -> Tuple[Optional[float], Optional[str]]:
+    if df is None or df.empty:
+        return None, None
+    sub = df[df["date"] <= target_date]
+    if sub.empty:
+        return None, None
+    col = "adj_close" if "adj_close" in sub.columns else "close"
+    return float(sub[col].iloc[-1]), str(sub["date"].iloc[-1])
+
+
+def _relative_return(
+    stock_df: Optional[pd.DataFrame],
+    spy_df: Optional[pd.DataFrame],
+    start_date: str,
+    end_date: str,
+) -> Optional[Dict[str, float]]:
+    p0, d0 = _price_on_or_before(stock_df, start_date)
+    p1, d1 = _price_on_or_before(stock_df, end_date)
+    s0, _ = _price_on_or_before(spy_df, start_date)
+    s1, _ = _price_on_or_before(spy_df, end_date)
+    if not (p0 and p1 and s0 and s1 and p0 > 0 and s0 > 0 and d0 and d1 and d1 > d0):
+        return None
+    stock_ret = p1 / p0 - 1.0
+    spy_ret = s1 / s0 - 1.0
+    rel = (1.0 + stock_ret) / (1.0 + spy_ret) - 1.0
+    return {
+        "stock_ret": stock_ret,
+        "spy_ret": spy_ret,
+        "relative_ret": rel,
+        "start_date": d0,
+        "end_date": d1,
+    }
+
+
+def evaluate_triggers(
+    conn: sqlite3.Connection,
+    cutoff: str,
+    market_data: Dict[str, pd.DataFrame],
+    online: bool = True,
+    cfg: Optional[Dict[str, Any]] = None,
+    filings_fetcher=None,
+    body_fetcher=None,
+    form4_fetcher=None,
+    companyfacts_fetcher=None,
+) -> Dict[str, Any]:
+    """Runs all 6 objective triggers + context signals across active Portfolio & Watchlist.
+
+    Network calls are deduplicated per CIK and strictly incremental via `company_sync_state`.
+    Zero LLM calls.
+    """
+    c = cfg or load_cfg()
+    tcfg = c["triggers"]
+    sec_cfg = tcfg["sec_events"]
+    res_cfg = tcfg["results"]
+    dc_cfg = tcfg["deep_check"]
+    mkt_cfg = tcfg["market_relative"]
+    fresh_cfg = tcfg["freshness"]
+
+    targets = tracked_targets(conn)
+    if not targets:
+        return {"targets": 0, "ciks_checked": 0, "new_events": 0, "triggers_active": 0}
+
+    bench = mkt_cfg["benchmark_symbol"]
+    spy_df = market_data.get(bench)
+
+    # Group targets by CIK so SEC EDGAR is fetched ONCE per company
+    by_cik: Dict[str, List[Dict[str, Any]]] = {}
+    for t in targets:
+        by_cik.setdefault(t["cik"], []).append(t)
+
+    f_fetch = filings_fetcher or (lambda cik, onl, cut: sec_filings(cik, onl, cutoff=cut))
+    b_fetch = body_fetcher or _fetch_8k_body
+    cf_fetch = companyfacts_fetcher or fin_store.fetch_companyfacts_single
+
+    new_events = 0
+    ciks_checked = 0
+    always_crit = set(sec_cfg["always_critical_8k_items"])
+    lead_item = sec_cfg["leadership_8k_item"]
+    lead_min_pts = float(sec_cfg["leadership_min_points"])
+    info_items = set(sec_cfg["informative_8k_items"])
+    item_labels = sec_cfg.get("item_labels") or {}
+    d13_forms = {f.upper() for f in sec_cfg["activist_13d_forms"]}
+    init_lookback = (date.fromisoformat(cutoff) - timedelta(days=int(sec_cfg["initial_lookback_days"]))).isoformat()
+
+    for cik, cik_targets in by_cik.items():
+        ticker = cik_targets[0]["ticker"]
+        sync_row = conn.execute("SELECT * FROM company_sync_state WHERE cik=?", (cik,)).fetchone()
+        last_sec = sync_row["last_sec_filed_at"] if sync_row else None
+        last_f4 = sync_row["last_form4_filed_at"] if sync_row else None
+
+        rows: List[Dict[str, Any]] = []
+        try:
+            all_rows = f_fetch(cik, online, cutoff) or []
+            rows = [r for r in all_rows if r.get("filingDate", "") <= cutoff]
+            ciks_checked += 1
+        except Exception as exc:
+            logger.warning("No se pudo leer el índice SEC de %s (%s): %s", ticker, cik, exc)
+
+        # Latest SEC filing date for incremental watermark
+        latest_sec_date = max((r.get("filingDate", "") for r in rows), default=last_sec)
+
+        # Earliest active DEEP cutoff among tracked strategies for this CIK (so SEC events after DEEP are checked)
+        analyses_by_strat: Dict[str, Optional[sqlite3.Row]] = {
+            t["strategy_id"]: latest_done_analysis(conn, cik, t["strategy_id"]) for t in cik_targets
+        }
+        deep_cutoffs = [a["cutoff"] for a in analyses_by_strat.values() if a is not None and a["cutoff"]]
+        earliest_deep = min(deep_cutoffs) if deep_cutoffs else None
+
+        # Check if a fresh 10-K or 10-Q arrived after the earliest DEEP -> refresh per-company companyfacts JSON once!
+        tenk_all = [r for r in rows if r.get("form") == "10-K"]
+        tenq_all = [r for r in rows if r.get("form") == "10-Q"]
+        if earliest_deep and online:
+            newest_fin = max(
+                [r["filingDate"] for r in tenk_all + tenq_all if r.get("filingDate", "") > earliest_deep],
+                default=None,
+            )
+            if newest_fin:
+                try:
+                    cf_fetch(cik)
+                except Exception as exc:
+                    logger.warning("No se pudo refrescar companyfacts individual de %s: %s", ticker, exc)
+
+        # --- TRIGGER 3 (company-level): SEC 8-K critical/leadership/context & Schedule 13D ---
+        sec_since = init_lookback
+        if last_sec:
+            # 3-day overlap protects against late-indexed SEC filings; dedup_key avoids duplicates
+            sec_since = max(init_lookback, (date.fromisoformat(last_sec) - timedelta(days=3)).isoformat())
+        if earliest_deep:
+            sec_since = max(sec_since, earliest_deep)
+
+        for r in rows:
+            fdate = r.get("filingDate", "")
+            if fdate <= sec_since or fdate > cutoff:
+                continue
+            form = str(r.get("form") or "").upper().strip()
+            acc = str(r.get("accessionNumber") or "")
+            url = _sec_filing_url(cik, acc, r.get("primaryDocument", ""))
+
+            if form in d13_forms:
+                ev = {
+                    "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_13d",
+                    "severity": "trigger", "source": "sec", "event_date": fdate,
+                    "dedup_key": f"sec_13d:{cik}:{acc}",
+                    "title": f"{ticker}: presentación de {form} (inversor activista > 5 %)",
+                    "detail": f"Presentado el {fdate} ante la SEC ({acc}). Conviene revisar el impacto sobre gobierno y asignación de capital.",
+                    "payload": {"form": form, "accession": acc},
+                    "url": url, "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+                continue
+
+            if form not in ("8-K", "8-K/A"):
+                continue
+            items = _parse_items(r.get("items"))
+            item_set = set(items)
+            crit_hit = sorted(always_crit & item_set)
+            if crit_hit:
+                labels = ", ".join(f"{it} ({item_labels.get(it, it)})" for it in crit_hit)
+                ev = {
+                    "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_critical",
+                    "severity": "trigger", "source": "sec", "event_date": fdate,
+                    "dedup_key": f"sec_8k_crit:{cik}:{acc}",
+                    "title": f"{ticker}: {form} crítico — ítem {', '.join(crit_hit)}",
+                    "detail": f"Presentado el {fdate}: {labels}. Evento corporativo material que recomienda revisar DEEP.",
+                    "payload": {"form": form, "accession": acc, "items": items, "critical_items": crit_hit},
+                    "url": url, "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+            elif lead_item in item_set:
+                body = b_fetch(cik, r, online)
+                lsig = S.leadership_auditor([{"items": items, "filed_at": fdate, "text": body}]) if body else S.Signal("leadership_auditor_events", 0.0, fdate, "")
+                if (lsig.value or 0.0) >= lead_min_pts:
+                    ev = {
+                        "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_leadership",
+                        "severity": "trigger", "source": "sec", "event_date": fdate,
+                        "dedup_key": f"sec_8k_lead:{cik}:{acc}",
+                        "title": f"{ticker}: relevo en alta dirección (CEO/CFO) en {form} 5.02",
+                        "detail": f"Presentado el {fdate}: {lsig.detail}. Recomienda revisar DEEP.",
+                        "payload": {"form": form, "accession": acc, "items": items, "points": lsig.value, "leadership_detail": lsig.detail},
+                        "url": url, "recommends_deep": True,
+                    }
+                else:
+                    ev = {
+                        "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_context",
+                        "severity": "context", "source": "sec", "event_date": fdate,
+                        "dedup_key": f"sec_8k_ctx:{cik}:{acc}",
+                        "title": f"{ticker}: {form} 5.02 informativo (consejero o retribución)",
+                        "detail": f"Presentado el {fdate} (ítems {', '.join(items)}). Sin relevo de CEO ni CFO; no dispara revisión.",
+                        "payload": {"form": form, "accession": acc, "items": items},
+                        "url": url, "recommends_deep": False,
+                    }
+                new_events += int(record_event(conn, ev))
+            elif info_items & item_set:
+                hit_info = sorted(info_items & item_set)
+                labels = ", ".join(item_labels.get(it, it) for it in hit_info)
+                ev = {
+                    "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_context",
+                    "severity": "context", "source": "sec", "event_date": fdate,
+                    "dedup_key": f"sec_8k_ctx:{cik}:{acc}",
+                    "title": f"{ticker}: {form} informativo ({labels})",
+                    "detail": f"Presentado el {fdate} (ítems {', '.join(items)}). Solo contexto.",
+                    "payload": {"form": form, "accession": acc, "items": items},
+                    "url": url, "recommends_deep": False,
+                }
+                new_events += int(record_event(conn, ev))
+
+        # --- TRIGGER 4 (company-level): Form 4 insiders ---
+        ins_events, latest_f4_new = _evaluate_insiders_for_cik(
+            cik, ticker, rows, cutoff, earliest_deep or "", online, c, form4_fetcher=form4_fetcher
+        )
+        for iev in ins_events:
+            iev.setdefault("strategy_id", "")
+            new_events += int(record_event(conn, iev))
+
+        # Update per-company incremental sync watermark
+        upsert(
+            conn,
+            "company_sync_state",
+            {
+                "cik": cik,
+                "ticker": ticker,
+                "last_sec_filed_at": max(filter(None, [last_sec, latest_sec_date]), default=None),
+                "last_form4_filed_at": max(filter(None, [last_f4, latest_f4_new]), default=None),
+                "last_news_date": sync_row["last_news_date"] if sync_row else None,
+                "last_calendar_sync": sync_row["last_calendar_sync"] if sync_row else None,
+                "last_updated_at": _now(),
+            },
+            ["cik"],
+        )
+
+        # --- Strategy-specific triggers: Results, Deep Check, Relative Drawdown vs SPY, Freshness ---
+        stock_df = market_data.get(ticker)
+        cur_price, cur_price_dt = _price_on_or_before(stock_df, cutoff)
+
+        for t in cik_targets:
+            sid = t["strategy_id"]
+            a = analyses_by_strat.get(sid)
+            if a is None:
+                # Company tracked without DEEP yet: check 30d drawdown vs SPY as context only
+                rel30 = _relative_return(
+                    stock_df, spy_df,
+                    (date.fromisoformat(cutoff) - timedelta(days=int(mkt_cfg["short_window_days"]))).isoformat(),
+                    cutoff,
+                )
+                if rel30 and rel30["relative_ret"] <= -float(mkt_cfg["drawdown_30d_pct"]):
+                    ev = {
+                        "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "relative_drop_30d",
+                        "severity": "context", "source": "market", "event_date": rel30["end_date"],
+                        "dedup_key": f"rel30_nodeep:{cik}:{sid}:{cutoff[:7]}",
+                        "title": f"{ticker}: caída relativa de {rel30['relative_ret'] * 100:.1f} % en 30 días frente a SPY",
+                        "detail": (
+                            f"Acción {rel30['stock_ret'] * 100:+.1f} % frente a SPY {rel30['spy_ret'] * 100:+.1f} % "
+                            f"({rel30['start_date']} → {rel30['end_date']}). Aún sin análisis DEEP asignado."
+                        ),
+                        "payload": rel30, "url": "/portfolio" if t["in_portfolio"] else "/watchlist",
+                        "recommends_deep": False,
+                    }
+                    new_events += int(record_event(conn, ev))
+                continue
+
+            deep_cut = a["cutoff"]
+            aid = int(a["id"])
+
+            # --- TRIGGER 1: New 10-K or >= 2 new 10-Q since last DEEP ---
+            new_10ks = [r for r in tenk_all if deep_cut < r.get("filingDate", "") <= cutoff]
+            new_10qs = [r for r in tenq_all if deep_cut < r.get("filingDate", "") <= cutoff]
+            # Deduplicate by reportDate
+            seen_k_rep = {}
+            for r in new_10ks:
+                seen_k_rep.setdefault(r.get("reportDate") or r["accessionNumber"], r)
+            uniq_10ks = sorted(seen_k_rep.values(), key=lambda x: x["filingDate"], reverse=True)
+            seen_q_rep = {}
+            for r in new_10qs:
+                seen_q_rep.setdefault(r.get("reportDate") or r["accessionNumber"], r)
+            uniq_10qs = sorted(seen_q_rep.values(), key=lambda x: x["filingDate"], reverse=True)
+
+            if len(uniq_10ks) >= int(res_cfg["new_10k_count"]):
+                latest_k = uniq_10ks[0]
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "new_10k",
+                    "severity": "trigger", "source": "sec", "event_date": latest_k["filingDate"],
+                    "dedup_key": f"new_10k:{cik}:{sid}:{aid}:{latest_k['accessionNumber']}",
+                    "title": f"{ticker}: nuevo informe anual 10-K publicado ({latest_k['filingDate']})",
+                    "detail": (
+                        f"Nuevo 10-K (cierre {latest_k.get('reportDate') or '?'}) posterior al último DEEP ({deep_cut}). "
+                        "Conviene rehacer DEEP a ciegas con el ejercicio completo."
+                    ),
+                    "payload": {"accession": latest_k["accessionNumber"], "report_date": latest_k.get("reportDate"), "analysis_id": aid},
+                    "url": _sec_filing_url(cik, latest_k["accessionNumber"], latest_k.get("primaryDocument", "")),
+                    "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+            elif len(uniq_10qs) >= int(res_cfg["new_10q_count"]):
+                latest_q = uniq_10qs[0]
+                dates_txt = ", ".join(r["filingDate"] for r in uniq_10qs[:3])
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "two_new_10q",
+                    "severity": "trigger", "source": "sec", "event_date": latest_q["filingDate"],
+                    "dedup_key": f"two_10q:{cik}:{sid}:{aid}:{latest_q['accessionNumber']}",
+                    "title": f"{ticker}: {len(uniq_10qs)} nuevos informes trimestrales 10-Q desde el último DEEP",
+                    "detail": f"Publicados tras el DEEP del {deep_cut}: {dates_txt}. Conviene revisar DEEP a ciegas.",
+                    "payload": {"count": len(uniq_10qs), "dates": [r["filingDate"] for r in uniq_10qs], "analysis_id": aid},
+                    "url": _sec_filing_url(cik, latest_q["accessionNumber"], latest_q.get("primaryDocument", "")),
+                    "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+            elif len(uniq_10qs) == 1:
+                q1 = uniq_10qs[0]
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "new_10q_context",
+                    "severity": "context", "source": "sec", "event_date": q1["filingDate"],
+                    "dedup_key": f"one_10q:{cik}:{sid}:{aid}:{q1['accessionNumber']}",
+                    "title": f"{ticker}: 1 nuevo trimestre 10-Q publicado ({q1['filingDate']})",
+                    "detail": f"Trimestre cerrado {q1.get('reportDate') or '?'} revisado por la capa determinista de seguimiento.",
+                    "payload": {"accession": q1["accessionNumber"], "report_date": q1.get("reportDate"), "analysis_id": aid},
+                    "url": _sec_filing_url(cik, q1["accessionNumber"], q1.get("primaryDocument", "")),
+                    "recommends_deep": False,
+                }
+                new_events += int(record_event(conn, ev))
+
+            # --- TRIGGER 2: Deterministic deep check (Layer 1 + Layer 2, zero LLM) ---
+            try:
+                dc = TRK.evaluate_deterministic(
+                    conn, a, cutoff,
+                    price_override=cur_price, price_date_override=cur_price_dt,
+                    record_checks=True,
+                )
+                ass = dc["assessment"]
+                rs = dc["rules_summary"]
+                path_closest = dc["path_info"].get("closest")
+                has_new_q = bool(dc["has_new_filings"] or uniq_10ks or uniq_10qs)
+                hit_level = ass["thesis_level"] >= int(dc_cfg["min_alert_level"])
+                hit_inv = bool(dc_cfg["trigger_on_invalidation"]) and rs["inv_triggered"] >= 1
+                hit_missed = bool(dc_cfg["trigger_on_missed_milestone"]) and rs["missed"] >= 1
+                hit_bear = bool(dc_cfg["trigger_on_bear_path"]) and (
+                    (dc["path_info"].get("new_quarters", 0) > 0 and path_closest == "bear")
+                    or dc["heading"] == "bear"
+                )
+                if hit_level or hit_inv or hit_missed or hit_bear:
+                    period_key = dc.get("latest_period") or cutoff[:7]
+                    ev = {
+                        "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "deep_check_deviation",
+                        "severity": "trigger", "source": "deep_check", "event_date": cutoff,
+                        "dedup_key": f"deep_dev:{cik}:{sid}:{aid}:{period_key}:{ass['thesis_level']}:{rs['inv_triggered']}:{rs['missed']}",
+                        "title": (
+                            f"{ticker}: desviación fundamental — alerta nivel {ass['alert_level']} "
+                            f"({ass['thesis_state']})"
+                        ),
+                        "detail": (
+                            f"Seguimiento determinista ({'con nuevos trimestres' if has_new_q else 'hitos/reglas'}): "
+                            f"{ass['reason']}. {dc['path_info'].get('note', '')}"
+                        ),
+                        "payload": {
+                            "analysis_id": aid, "thesis_state": ass["thesis_state"],
+                            "alert_level": ass["alert_level"], "thesis_level": ass["thesis_level"],
+                            "inv_triggered": rs["inv_triggered"], "missed": rs["missed"],
+                            "path_closest": path_closest, "new_critical_reds": dc["new_critical_reds"],
+                        },
+                        "url": f"/deep/{aid}",
+                        "recommends_deep": True,
+                    }
+                    new_events += int(record_event(conn, ev))
+            except Exception as exc:
+                logger.warning("Deterministic deep check failed for %s (%s): %s", ticker, sid, exc)
+
+            # --- TRIGGER 5: Strong relative drawdown vs SPY ---
+            rel_deep = _relative_return(stock_df, spy_df, deep_cut, cutoff)
+            if rel_deep and rel_deep["relative_ret"] <= -float(mkt_cfg["drawdown_since_deep_pct"]):
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "relative_drop_since_deep",
+                    "severity": "trigger", "source": "market", "event_date": rel_deep["end_date"],
+                    "dedup_key": f"rel_deep:{cik}:{sid}:{aid}",
+                    "title": f"{ticker}: caída relativa de {rel_deep['relative_ret'] * 100:.1f} % frente a SPY desde el último DEEP",
+                    "detail": (
+                        f"Desde {deep_cut} hasta {rel_deep['end_date']}: {ticker} {rel_deep['stock_ret'] * 100:+.1f} % "
+                        f"frente a SPY {rel_deep['spy_ret'] * 100:+.1f} % (umbral −{mkt_cfg['drawdown_since_deep_pct'] * 100:.0f} %). "
+                        "Conviene revisar si el mercado descuenta algo que cambió en el negocio."
+                    ),
+                    "payload": {**rel_deep, "analysis_id": aid},
+                    "url": f"/deep/{aid}",
+                    "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+
+            short_start = (date.fromisoformat(cutoff) - timedelta(days=int(mkt_cfg["short_window_days"]))).isoformat()
+            rel_30 = _relative_return(stock_df, spy_df, short_start, cutoff)
+            if rel_30 and rel_30["relative_ret"] <= -float(mkt_cfg["drawdown_30d_pct"]):
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "relative_drop_30d",
+                    "severity": "trigger", "source": "market", "event_date": rel_30["end_date"],
+                    "dedup_key": f"rel_30d:{cik}:{sid}:{cutoff[:7]}",
+                    "title": f"{ticker}: caída relativa de {rel_30['relative_ret'] * 100:.1f} % en 30 días frente a SPY",
+                    "detail": (
+                        f"Últimos {mkt_cfg['short_window_days']} días ({rel_30['start_date']} → {rel_30['end_date']}): "
+                        f"{ticker} {rel_30['stock_ret'] * 100:+.1f} % vs SPY {rel_30['spy_ret'] * 100:+.1f} % "
+                        f"(umbral −{mkt_cfg['drawdown_30d_pct'] * 100:.0f} %)."
+                    ),
+                    "payload": {**rel_30, "analysis_id": aid},
+                    "url": f"/deep/{aid}",
+                    "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+
+            # --- TRIGGER 6: Temporal freshness (> 6m Portfolio, > 12m Watchlist) ---
+            age_days = (date.fromisoformat(cutoff) - date.fromisoformat(deep_cut)).days
+            if t["in_portfolio"] and age_days > int(fresh_cfg["portfolio_max_days"]):
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "deep_stale_portfolio",
+                    "severity": "trigger", "source": "freshness", "event_date": cutoff,
+                    "dedup_key": f"stale_pf:{cik}:{sid}:{aid}",
+                    "title": f"{ticker}: análisis DEEP con {age_days} días de antigüedad (Portfolio > {fresh_cfg['portfolio_max_days']} d)",
+                    "detail": f"Último DEEP fechado el {deep_cut}. Al estar en Portfolio conviene refrescar la tesis cada 6 meses.",
+                    "payload": {"age_days": age_days, "deep_cutoff": deep_cut, "analysis_id": aid, "context": "portfolio"},
+                    "url": f"/deep/{aid}",
+                    "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+            elif t["in_watchlist"] and age_days > int(fresh_cfg["watchlist_max_days"]):
+                ev = {
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "deep_stale_watchlist",
+                    "severity": "trigger", "source": "freshness", "event_date": cutoff,
+                    "dedup_key": f"stale_wl:{cik}:{sid}:{aid}",
+                    "title": f"{ticker}: análisis DEEP con {age_days} días de antigüedad (Watchlist > {fresh_cfg['watchlist_max_days']} d)",
+                    "detail": f"Último DEEP fechado el {deep_cut}. En Watchlist conviene revisar la tesis anualmente.",
+                    "payload": {"age_days": age_days, "deep_cutoff": deep_cut, "analysis_id": aid, "context": "watchlist"},
+                    "url": f"/deep/{aid}",
+                    "recommends_deep": True,
+                }
+                new_events += int(record_event(conn, ev))
+
+    conn.commit()
+    triggers_active = conn.execute(
+        "SELECT COUNT(*) FROM monitoring_event WHERE recommends_deep=1 AND status IN ('unread', 'read')"
+    ).fetchone()[0]
+    return {
+        "targets": len(targets),
+        "ciks_checked": ciks_checked,
+        "new_events": new_events,
+        "triggers_active": triggers_active,
+    }
+
+
+def update_event_status(conn: sqlite3.Connection, event_id: int, status: str) -> Dict[str, Any]:
+    """Marks a monitoring event as read, dismissed, unread or resolved."""
+    st = str(status or "").strip().lower()
+    if st not in ("unread", "read", "dismissed", "resolved"):
+        raise ValueError(f"Estado de evento inválido: {status}")
+    row = conn.execute("SELECT * FROM monitoring_event WHERE id=?", (event_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Evento {event_id} no encontrado.")
+    conn.execute(
+        "UPDATE monitoring_event SET status=?, decided_at=? WHERE id=?",
+        (st, _now(), event_id),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM monitoring_event WHERE id=?", (event_id,)).fetchone())
+
+
+def resolve_triggers_for_analysis(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+    new_analysis_id: int,
+    new_cutoff: str,
+) -> int:
+    """Marks open DEEP-review triggers for `(cik, strategy_id)` up to `new_cutoff` as resolved."""
+    cur = conn.execute(
+        "UPDATE monitoring_event SET status='resolved', resolved_by_analysis_id=?, decided_at=? "
+        "WHERE cik=? AND (strategy_id=? OR strategy_id='') AND recommends_deep=1 "
+        "AND status IN ('unread', 'read') AND event_date <= ?",
+        (new_analysis_id, _now(), cik, strategy_id, new_cutoff),
+    )
+    conn.commit()
+    return cur.rowcount
+
+
+def mark_weekly_reviewed(conn: sqlite3.Connection, as_of: Optional[str] = None) -> str:
+    """Stores the timestamp of the user's last weekly review for the 'Resumen desde tu última revisión' view."""
+    ts = as_of or _now()
+    upsert(conn, "monitoring_meta", {"key": "last_weekly_review_at", "value": ts, "updated_at": _now()}, ["key"])
+    conn.commit()
+    return ts
+
+
+def get_last_weekly_review(conn: sqlite3.Connection) -> Optional[str]:
+    row = conn.execute("SELECT value FROM monitoring_meta WHERE key='last_weekly_review_at'").fetchone()
+    return row["value"] if row else None

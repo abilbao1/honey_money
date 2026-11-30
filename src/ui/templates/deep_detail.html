@@ -15,9 +15,18 @@
     {% endif %}
   </div>
   <div class="d-flex flex-wrap gap-2">
+    {% if view.reconciliation %}
+      <a href="/deep/{{ view.id }}/diff" class="btn btn-sm btn-outline-warning">Ver qué ha cambiado (#{{ view.reconciliation.prev_analysis_id }} → #{{ view.id }})</a>
+    {% endif %}
     {% if view.tech %}
       <a href="/technical?ticker={{ view.ticker }}" class="btn btn-sm btn-outline-primary">Ver plan técnico ({{ view.tech.plan_status }})</a>
     {% endif %}
+    <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="action" value="deep_review" />
+      <input type="hidden" name="ticker" value="{{ view.ticker }}" />
+      <input type="hidden" name="strategy" value="{{ view.strategy_id }}" />
+      <button type="submit" class="btn btn-sm btn-outline-danger">Revisar DEEP (a ciegas)</button>
+    </form>
     <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="deep_check" />
       <input type="hidden" name="ticker" value="{{ view.ticker }}" />
@@ -27,6 +36,21 @@
 </div>
 
 <div id="deep-detail-job" class="mb-2"></div>
+
+{% if view.reconciliation %}
+{% set rdiff = view.reconciliation.diff %}
+<div class="alert alert-info mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div class="small">
+    <strong>Revisión diferencial frente al análisis #{{ view.reconciliation.prev_analysis_id }} ({{ rdiff.prev_cutoff }}):</strong>
+    {% if rdiff.material_changes %}
+      {{ rdiff.material_changes|join(' · ') }}
+    {% else %}
+      sin cambios materiales en valoración, supuestos ni colores.
+    {% endif %}
+  </div>
+  <a href="/deep/{{ view.id }}/diff" class="btn btn-sm btn-info">Abrir vista de diferencias →</a>
+</div>
+{% endif %}
 
 <!-- Header & Summary Card -->
 <div class="card mb-3">

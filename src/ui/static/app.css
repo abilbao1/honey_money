@@ -188,3 +188,40 @@ details.q-detail[open] > summary {
   padding: 0.85rem 0;
   margin-top: 2rem;
 }
+
+/* FullCalendar integration with Tabler light & dark themes */
+.fc {
+  --fc-border-color: var(--tblr-border-color);
+  --fc-page-bg-color: var(--tblr-bg-surface);
+  --fc-neutral-bg-color: rgba(148, 163, 184, 0.08);
+  --fc-list-event-hover-bg-color: rgba(var(--tblr-primary-rgb), 0.08);
+  --fc-today-bg-color: rgba(var(--tblr-primary-rgb), 0.10);
+  --fc-button-bg-color: var(--tblr-bg-surface);
+  --fc-button-border-color: var(--tblr-border-color);
+  --fc-button-text-color: var(--tblr-body-color);
+  --fc-button-hover-bg-color: rgba(var(--tblr-primary-rgb), 0.12);
+  --fc-button-hover-border-color: var(--tblr-primary);
+  --fc-button-active-bg-color: var(--tblr-primary);
+  --fc-button-active-border-color: var(--tblr-primary);
+  font-size: 0.85rem;
+}
+.fc .fc-toolbar-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-day-number {
+  color: var(--tblr-body-color);
+  text-decoration: none;
+}
+.fc .fc-event {
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.fc .fc-event.fc-ev-estimated {
+  border-style: dashed !important;
+  opacity: 0.88;
+}

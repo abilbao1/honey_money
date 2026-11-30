@@ -83,12 +83,13 @@ def main(argv=None) -> int:
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
 
     p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
-    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "baseline", "base-rates"])
+    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "review", "baseline", "base-rates"])
     p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
-    p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs to analyse (auto, manual 80-90 or Portfolio/Watchlist).")
-    p_deep.add_argument("--strategy", help="check: optional strategy filter (e.g. VALUE_INVESTING).")
+    p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs to analyse/review (auto, manual 80-90 or Portfolio/Watchlist).")
+    p_deep.add_argument("--strategy", help="check / review: optional strategy filter (e.g. VALUE_INVESTING).")
     p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
-    p_deep.add_argument("--cutoff", help="check / base-rates: facts filed up to this date (default: today).")
+    p_deep.add_argument("--cutoff", help="check / review / base-rates: facts filed up to this date (default: today).")
+    p_deep.add_argument("--force", action="store_true", help="review: force a fresh blind analysis even on the same cutoff.")
 
     p_macro = sub.add_parser("macro", help="Market climate and multi-strategy context (FRED + VIX/SPY + internal FAST/DEEP).")
     p_macro.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
@@ -111,8 +112,8 @@ def main(argv=None) -> int:
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
 
-    p_upd = sub.add_parser("update", help="Update Portfolio, Watchlist, prices, EUR/USD and expected returns.")
-    p_upd.add_argument("--fast", action="store_true", default=True, help="Fast deterministic update without LLM (default).")
+    p_upd = sub.add_parser("update", help="Update Portfolio, Watchlist, SEC/Insiders triggers, context news and calendar (no LLM).")
+    p_upd.add_argument("--fast", action="store_true", default=False, help="Fast market-only update (prices, EUR/USD, Macro; skip SEC/News/Calendar).")
     p_upd.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
     p_upd.add_argument("--offline", action="store_true", help="Use only local cached series (no network).")
     p_upd.add_argument("--no-macro", action="store_true", help="Skip refreshing Macro snapshot.")
@@ -211,6 +212,21 @@ def _deep(args, parser) -> None:
         n = llm.pending()
         if n:
             print(f"{n} petición(es) de revisión esperan respuesta en {llm.queue_dir()} (skill deep-llm); después vuelve a lanzar `deep check`.")
+        return
+    if args.action == "review":
+        if not args.only:
+            parser.error("deep review needs --only TICKER [TICKER ...]")
+        res = deep_run.review(
+            only=args.only,
+            strategy=args.strategy,
+            cutoff=args.cutoff,
+            online=not args.offline,
+            force=bool(args.force),
+        )
+        for tk, info in res.items():
+            rec_s = f" | conciliación: {info['reconciliation_status']}" if info.get("reconciliation_status") else ""
+            tr_s = f" | disparadores resueltos: {info['triggers_resolved']}" if info.get("triggers_resolved") else ""
+            print(f"{tk:6s} {info['stage']:16s} ({info['strategy_id']} · {info['cutoff']}){rec_s}{tr_s}")
         return
     if args.action == "base-rates":
         from src.db import connect
@@ -319,9 +335,27 @@ def _ui(args, parser) -> None:
 
 
 def _update(args) -> None:
-    from src.portfolio.update import run_fast_update
+    if args.fast:
+        from src.portfolio.update import run_fast_update
 
-    res = run_fast_update(
+        res = run_fast_update(
+            cutoff=args.cutoff,
+            online=not args.offline,
+            force_refresh=not args.offline,
+            refresh_macro=not args.no_macro,
+        )
+        ret_s = f"{res['weighted_expected_return'] * 100:.1f} %" if res["weighted_expected_return"] is not None else "n/d"
+        print(
+            f"Actualización rápida ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {res['fx_eurusd']:.4f} | "
+            f"Portfolio: {res['portfolio_positions']} posiciones ({res['portfolio_value_eur']:,.2f} € · rent. esp. {ret_s}) | "
+            f"Watchlist: {res['watchlist_active']} activas | Dividendos propuestos: +{res['dividends_proposed']} | "
+            f"Splits nuevos: +{res['splits_added']} | Alertas: {res['alerts_count']}"
+        )
+        return
+
+    from src.monitoring.update import run_full_update
+
+    res = run_full_update(
         cutoff=args.cutoff,
         online=not args.offline,
         force_refresh=not args.offline,
@@ -329,10 +363,10 @@ def _update(args) -> None:
     )
     ret_s = f"{res['weighted_expected_return'] * 100:.1f} %" if res["weighted_expected_return"] is not None else "n/d"
     print(
-        f"Actualización rápida ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {res['fx_eurusd']:.4f} | "
-        f"Portfolio: {res['portfolio_positions']} posiciones ({res['portfolio_value_eur']:,.2f} € · rent. esp. {ret_s}) | "
-        f"Watchlist: {res['watchlist_active']} activas | Dividendos propuestos: +{res['dividends_proposed']} | "
-        f"Splits nuevos: +{res['splits_added']} | Alertas: {res['alerts_count']}"
+        f"Actualización completa ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {res['fx_eurusd']:.4f} | "
+        f"Portfolio: {res['portfolio_positions']} pos. ({res['portfolio_value_eur']:,.2f} € · rent. esp. {ret_s}) | "
+        f"Watchlist: {res['watchlist_active']} activas | Disparadores activos: {res['triggers_active']} (+{res['new_events']} nuevos) | "
+        f"Noticias contexto: +{res['news_added']} | Calendario: {res['calendar_events']} eventos"
     )
 
 

@@ -1,0 +1,115 @@
+{
+  "version": "1.0.0",
+  "description": "Deterministic monitoring triggers for «Revisar DEEP», incremental SEC/Insiders detection, Finnhub context news and unified calendar settings.",
+  "triggers": {
+    "results": {
+      "new_10k_count": 1,
+      "new_10q_count": 2
+    },
+    "deep_check": {
+      "min_alert_level": 2,
+      "trigger_on_invalidation": true,
+      "trigger_on_missed_milestone": true,
+      "trigger_on_bear_path": true
+    },
+    "sec_events": {
+      "always_critical_8k_items": [
+        "4.01",
+        "2.01",
+        "2.04",
+        "2.05",
+        "2.06",
+        "4.02"
+      ],
+      "leadership_8k_item": "5.02",
+      "leadership_min_points": 1,
+      "informative_8k_items": [
+        "1.01",
+        "1.02",
+        "2.02",
+        "5.02"
+      ],
+      "item_labels": {
+        "1.01": "Acuerdo material",
+        "1.02": "Fin de acuerdo material",
+        "2.01": "Adquisición o desinversión significativa",
+        "2.02": "Resultados financieros",
+        "2.04": "Evento de deuda o vencimiento anticipado",
+        "2.05": "Costes de reestructuración o salida",
+        "2.06": "Deterioro material de activos",
+        "4.01": "Cambio de auditor",
+        "4.02": "Reexpresión contable",
+        "5.02": "Cambio en dirección o consejo"
+      },
+      "activist_13d_forms": [
+        "SC 13D",
+        "SC 13D/A",
+        "SCHEDULE 13D",
+        "SCHEDULE 13D/A"
+      ],
+      "initial_lookback_days": 90
+    },
+    "insiders": {
+      "aggregation_window_days": 30,
+      "initial_lookback_days": 90,
+      "ceo_cfo_sale": {
+        "min_pct_of_holdings": 0.10,
+        "min_value_usd": 250000.0,
+        "absolute_value_usd": 5000000.0
+      },
+      "officer_sale": {
+        "min_pct_of_holdings": 0.25,
+        "min_value_usd": 1000000.0
+      },
+      "cluster_officer_sale": {
+        "min_officers": 2,
+        "min_total_value_usd": 1000000.0
+      },
+      "director_sale_context_min_usd": 1000000.0,
+      "open_market_buy_min_usd": 100000.0,
+      "ceo_pattern": "\\b(?:chief\\s+executive|ceo|principal\\s+executive)\\b",
+      "cfo_pattern": "\\b(?:chief\\s+financial|cfo|principal\\s+financial)\\b",
+      "subsidiary_exclude_pattern": "(?:limited|europe|international|emea|apac|americas|division|segment|brand|hoka|ugg)\\b"
+    },
+    "market_relative": {
+      "benchmark_symbol": "SPY",
+      "drawdown_since_deep_pct": 0.20,
+      "drawdown_30d_pct": 0.15,
+      "short_window_days": 30
+    },
+    "freshness": {
+      "portfolio_max_days": 180,
+      "watchlist_max_days": 365
+    }
+  },
+  "news": {
+    "key_env": "FINNHUB_API_KEY",
+    "default_lookback_days": 14,
+    "cache_max_age_hours": 6,
+    "max_articles_per_company": 25,
+    "summary_chars": 240,
+    "min_request_interval_seconds": 1.1,
+    "display_days": 14
+  },
+  "calendar": {
+    "earnings_horizon_days": 65,
+    "extended_horizon_days": 95,
+    "confirmed_earnings_max_days": 45,
+    "cache_max_age_hours": 24,
+    "dividend_active_lookback_months": 15,
+    "default_dividend_interval_days": 91,
+    "default_dividend_pay_lag_days": 14,
+    "default_earnings_interval_days": 91,
+    "upcoming_home_days": 15,
+    "agenda_windows_days": [15, 30, 60]
+  },
+  "weekly_summary": {
+    "default_days": 7
+  },
+  "reconcile": {
+    "material_value_change_pct": 0.10,
+    "material_return_change_pts": 0.015,
+    "material_growth_change_pts": 0.02,
+    "material_margin_change_pts": 0.015
+  }
+}

@@ -159,7 +159,19 @@ def _market_for_ticker(ticker: str, cutoff: str) -> Dict[str, Any]:
                 _MARKET_DATA_CACHE[(cutoff, sym.upper())] = rec
             _MARKET_DATA_CACHE[(cutoff, "__LOADED__")] = {"loaded": True}
         if key not in _MARKET_DATA_CACHE:
-            _MARKET_DATA_CACHE[key] = YFinanceProvider().get_market_data([ticker], data_cutoff=cutoff).get(ticker, {})
+            rec = YFinanceProvider().get_market_data([ticker], data_cutoff=cutoff).get(ticker, {})
+            if not rec or not rec.get("price"):
+                # Fallback to fresh portfolio market cache (e.g. during blind «Revisar DEEP» on today's date)
+                try:
+                    from src.portfolio.market import fetch_market_batch, latest_close
+
+                    df = fetch_market_batch([ticker], cutoff, online=False).get(ticker.upper())
+                    px, _ = latest_close(df, cutoff=cutoff)
+                    if px and px > 0:
+                        rec = dict(rec or {}, price=px, current_price=px)
+                except Exception:
+                    pass
+            _MARKET_DATA_CACHE[key] = rec
     return _MARKET_DATA_CACHE[key]
 
 
@@ -347,10 +359,19 @@ def _rules(conn, aid: int, cik: str, the, anti, cf, cutoff: str, auto_ms: Option
     conn.commit()
 
 
-def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: bool, industry_rows) -> str:
+def analyse(
+    conn,
+    fast: FastRun,
+    run_id: int,
+    comp: FastCompanyResult,
+    online: bool,
+    industry_rows,
+    cutoff_override: Optional[str] = None,
+    force_new: bool = False,
+) -> str:
     from src.financials import store
 
-    cutoff = fast.data_cutoff
+    cutoff = cutoff_override or fast.data_cutoff
     profile = strategy_profile(fast.strategy_id)
     sc_cfg = profile.get("scenarios") or {}
     wanted = profile_signals(profile)
@@ -358,9 +379,17 @@ def analyse(conn, fast: FastRun, run_id: int, comp: FastCompanyResult, online: b
     doc_ids = collect(conn, comp.cik, cutoff, online)
     key = _inputs_key(conn, run_id, cutoff, doc_ids, profile)
     row = conn.execute("SELECT id, stage FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
-    if row and row["stage"] == "done":
+    if row and row["stage"] == "done" and not force_new:
         report.write(conn, row["id"], fast)
         return "done"
+    if row and row["stage"] == "done" and force_new:
+        # Never overwrite a finished analysis; append a deterministic revision suffix for same-day forced re-runs
+        rev_n = conn.execute(
+            "SELECT COUNT(*) FROM analysis WHERE cik=? AND fast_run_id=? AND cutoff=?",
+            (comp.cik, run_id, cutoff),
+        ).fetchone()[0]
+        key = hashlib.sha256(f"{key}|rev{rev_n}".encode()).hexdigest()[:16]
+        row = conn.execute("SELECT id, stage FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
     if not row:
         conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, created_at, "
                      "updated_at) VALUES (?,?,?,?,?,?,?,?,?)", (comp.cik, run_id, cutoff, "collect", load()["version"], key, _commit(),
@@ -817,3 +846,183 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
     if n:
         logger.info(f"{n} peticiones esperan respuesta en {llm.queue_dir()} (skill deep-llm); después, vuelve a lanzar.")
     return out
+
+
+def _latest_fast_for_strategy(conn: sqlite3.Connection, strategy_id: str) -> Tuple[Optional[FastRun], Optional[int]]:
+    """Finds the most recent FAST run on disk for `strategy_id`, plus its `fast_run.id` in SQLite."""
+    from src.deep.config import default_profile
+    from src.screening.config.settings import settings as _settings
+
+    sid = (strategy_id or default_profile().get("strategy_id") or "").strip().upper().replace("-", "_")
+    row = conn.execute(
+        "SELECT id, run_dir FROM fast_run WHERE UPPER(strategy_id)=? ORDER BY data_cutoff DESC, id DESC LIMIT 1",
+        (sid,),
+    ).fetchone()
+    if row:
+        rdir = Path(row["run_dir"])
+        if not (rdir / "company_scores.json").is_file():
+            alt = _settings.DATA_DIR / "runs" / rdir.name
+            if (alt / "company_scores.json").is_file():
+                rdir = alt
+        if (rdir / "company_scores.json").is_file():
+            return read_fast_run(str(rdir)), int(row["id"])
+
+    # Fallback: scan data/runs for matching strategy
+    rroot = _settings.DATA_DIR / "runs"
+    if rroot.is_dir():
+        cands = []
+        for p in sorted(rroot.iterdir(), reverse=True):
+            if (p / "company_scores.json").is_file():
+                try:
+                    fr = read_fast_run(str(p))
+                    if fr.strategy_id.upper() == sid:
+                        cands.append(fr)
+                except Exception:
+                    continue
+        if cands:
+            cands.sort(key=lambda x: x.data_cutoff, reverse=True)
+            fr = cands[0]
+            rid = _register(conn, fr, [])
+            return fr, rid
+    return None, None
+
+
+def _synthetic_company_result(comp_meta: Dict[str, str], strategy_id: str) -> FastCompanyResult:
+    from types import MappingProxyType
+
+    return FastCompanyResult(
+        cik=comp_meta["cik"],
+        ticker=comp_meta["ticker"],
+        name=comp_meta["name"],
+        quality=None,
+        quality_before_penalties=None,
+        pillars=MappingProxyType({}),
+        penalties=(),
+        valuation=None,
+        combined=None,
+        rank=None,
+        deep_selected=False,
+        gate="manual",
+        selection_reason=f"Revisión DEEP solicitada desde seguimiento ({strategy_id})",
+        classification=MappingProxyType({"industry": comp_meta.get("industry_ff12") or ""}),
+        record=MappingProxyType({"cik": comp_meta["cik"], "ticker": comp_meta["ticker"], "sic": comp_meta.get("sic", "")}),
+    )
+
+
+def review(
+    only: List[str],
+    strategy: Optional[str] = None,
+    cutoff: Optional[str] = None,
+    online: bool = True,
+    force: bool = False,
+    run_reconcile_llm: bool = True,
+) -> Dict[str, Dict[str, Any]]:
+    """Blind «Revisar DEEP» + differential reconciliation for one or more companies.
+
+    1. Refreshes per-company SEC companyfacts JSON & market price when `online=True`.
+    2. Executes `analyse()` completely BLIND on `cutoff` (never passing the previous analysis).
+    3. Once finished (`stage='done'`), runs `reconcile.reconcile()` against the prior finished
+       analysis for `(cik, strategy_id)` and resolves open monitoring triggers up to `cutoff`.
+    """
+    from datetime import date as _date
+    from src.deep import reconcile as REC
+    from src.financials import store as fin_store
+    from src.monitoring.triggers import resolve_triggers_for_analysis
+    from src.portfolio.market import fetch_market_batch, resolve_us_company
+    from src.portfolio.store import _default_strategy_for_cik, normalize_strategy_id
+
+    cut = (cutoff or _date.today().isoformat())[:10]
+    _date.fromisoformat(cut)
+    conn = connect()
+    out: Dict[str, Dict[str, Any]] = {}
+    industry_cache: Dict[str, Dict[str, Any]] = {}
+
+    try:
+        for token in [o.strip() for o in only if o and o.strip()]:
+            comp_meta = resolve_us_company(conn, token)
+            cik = comp_meta["cik"]
+            ticker = comp_meta["ticker"]
+            sid = normalize_strategy_id(strategy) if strategy else _default_strategy_for_cik(conn, cik)
+            if sid == "UNASSIGNED":
+                from src.deep.config import default_profile
+
+                sid = (default_profile().get("strategy_id") or "").strip().upper()
+
+            fast, run_id = _latest_fast_for_strategy(conn, sid)
+            if fast is None or run_id is None:
+                raise SystemExit(f"No existe ningún corte FAST disponible para la estrategia {sid}.")
+
+            try:
+                comp = fast.get(cik)
+            except KeyError:
+                comp = _synthetic_company_result(comp_meta, sid)
+
+            if online:
+                try:
+                    fin_store.fetch_companyfacts_single(cik)
+                except Exception as exc:
+                    logger.warning("No se pudo actualizar companyfacts de %s (%s): %s", ticker, cik, exc)
+                try:
+                    fetch_market_batch([ticker], cut, online=True, force_refresh=False)
+                except Exception as exc:
+                    logger.warning("No se pudo actualizar precio reciente de %s: %s", ticker, exc)
+
+            # Ensure company row is up to date
+            upsert(
+                conn,
+                "company",
+                {"cik": cik, "ticker": ticker, "name": comp.name, "sic": comp.record.get("sic") or comp_meta.get("sic"),
+                 "industry": comp.classification.get("industry") or comp_meta.get("industry_ff12")},
+                ["cik"],
+            )
+            conn.commit()
+
+            rdir_key = str(fast.run_dir)
+            if rdir_key not in industry_cache:
+                industry_cache[rdir_key] = _industry_rows(fast.run_dir, fast.data_cutoff)
+
+            logger.info("Revisar DEEP a ciegas: %s (%s) a corte %s...", ticker, sid, cut)
+            try:
+                stage_res = analyse(
+                    conn, fast, run_id, comp, online, industry_cache[rdir_key],
+                    cutoff_override=cut, force_new=force,
+                )
+            except llm.QuotaExhausted as e:
+                logger.warning("Cupo diario del LLM agotado (%s).", e)
+                out[ticker] = {"stage": "quota", "strategy_id": sid, "cutoff": cut}
+                break
+            except llm.Unavailable as e:
+                logger.warning("  %s: proveedor LLM no disponible (%s).", ticker, str(e)[:200])
+                out[ticker] = {"stage": "llm-unavailable", "strategy_id": sid, "cutoff": cut}
+                continue
+
+            rec_info = None
+            new_aid = None
+            resolved_cnt = 0
+            if stage_res == "done":
+                arow = conn.execute(
+                    "SELECT a.id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+                    "WHERE a.cik=? AND UPPER(f.strategy_id)=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
+                    (cik, sid),
+                ).fetchone()
+                if arow:
+                    new_aid = int(arow["id"])
+                    rec_info = REC.reconcile(conn, new_aid, run_llm=run_reconcile_llm)
+                    resolved_cnt = resolve_triggers_for_analysis(conn, cik, sid, new_aid, cut)
+
+            out[ticker] = {
+                "stage": stage_res,
+                "strategy_id": sid,
+                "cutoff": cut,
+                "analysis_id": new_aid,
+                "reconciliation_status": rec_info["status"] if rec_info else None,
+                "prev_analysis_id": rec_info["prev_analysis_id"] if rec_info else None,
+                "triggers_resolved": resolved_cnt,
+            }
+
+        n = llm.pending()
+        if n:
+            logger.info(f"{n} peticiones esperan respuesta en {llm.queue_dir()} (skill deep-llm); después, vuelve a lanzar.")
+        return out
+    finally:
+        conn.close()

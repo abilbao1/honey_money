@@ -82,17 +82,15 @@ Detalle: `docs/audits/fase3_cartera_watchlist.md` (`SCHEMA_8`, `config/portfolio
 
 ---
 
-## Fase 4 — Disparadores SEC/Insiders/Noticias, «Revisar DEEP» diferencial y Calendario
+## Fase 4 — Disparadores SEC/Insiders/Noticias, «Revisar DEEP» diferencial y Calendario  ✔ CERRADA (2026-11-30)
 
-Prompt: `docs/project/prompts/fase4_actualizar_revisar_calendario.md`.
+Detalle: `docs/audits/fase4_actualizar_calendario.md` (`SCHEMA_9`, `config/monitoring.json v1.0.0`, `src/monitoring/`, `src/deep/reconcile.py`, `FullCalendar 6.1.15` local, `315` tests en verde).
 
-Objetivo: dotar al botón «Actualizar» de detección objetiva de novedades materiales (sin sesgo de anclaje ni de recencia) para recomendar cuándo toca «Revisar DEEP», mostrar únicamente las diferencias frente a la versión previa, e incorporar un calendario unificado de eventos clave.
-
-- [ ] 4.1 **Motor de disparadores objetivos (`federales update`, determinista en Python):** detección en SEC EDGAR de nuevos `10-K` / `2× 10-Q`, desviación en `10-Q` (capa determinista de `deep check`: alerta ≥ 2 o hito incumplido), `8-K` por ítems críticos (`5.02`, `4.01`, `2.01`, `2.04`, `2.05`, `2.06`, `4.02`), `13D`, ventas discrecionales relevantes de insiders (`Form 4` fuera de `10b5-1`), caída relativa fuerte frente a `SPY` (`≥ 20 %` desde último DEEP o `≥ 15 %` en 30 días) y caducidad (`> 6 meses` en Portfolio / `12` en Watchlist). Umbrales configurables en `config/`.
-- [ ] 4.2 **Flujo «Revisar DEEP» diferencial:** ejecución a ciegas de DEEP + conciliación frente al análisis anterior para presentar al usuario las diferencias concretas (supuestos, valoración, señales críticas, fortalezas, hitos y tesis), evitando que el LLM se ancle a la narrativa antigua.
-- [ ] 4.3 **Noticias como contexto + Bandeja de novedades:** descarga y agrupación de noticias Finnhub para cartera/watchlist como contexto (sin disparar revisión por sí solas), conectadas a la bandeja «Requiere tu atención» y al resumen semanal en la portada.
-- [ ] 4.4 **Calendario unificado (`FullCalendar` local):** vista mensual y agenda de próximos 15/30/60 días con fechas de resultados trimestrales (Finnhub + respaldo Yahoo), fechas ex-dividendo y fechas límite de hitos DEEP (`rule.deadline`), conectado también al bloque de «Próximos 15 días» de la portada.
-- [ ] 4.5 **Auditoría de cierre** (`docs/audits/fase4_actualizar_calendario.md`).
+- [x] 4.1 **Motor de disparadores objetivos (`federales update`, determinista en Python):** detección incremental en SEC EDGAR (con descarga XBRL individual cuando entra un 10-K/10-Q nuevo) de nuevos `10-K` / `2× 10-Q`, desviación en `10-Q` (capa determinista de `deep check`: alerta ≥ 2, invalidación, hito vencido o camino bajista), `8-K` críticos (`4.01`, `2.01`, `2.04`, `2.05`, `2.06`, `4.02` + `5.02` filtrado a relevos de CEO/CFO vía `leadership_auditor`), `13D`, ventas discrecionales relevantes de insiders (`Form 4` fuera de `10b5-1` con umbrales por rol y compras `code P` como contexto positivo), caída relativa fuerte frente a `SPY` (`≥ 20 %` desde último DEEP o `≥ 15 %` en 30 días) y caducidad (`> 6 meses` en Portfolio / `12` en Watchlist). Umbrales en `config/monitoring.json` (`v1.0.0`).
+- [x] 4.2 **Flujo «Revisar DEEP» diferencial (`federales deep review` + `/deep/{id}/diff`):** ejecución a ciegas de DEEP con `cutoff` actualizado y datos XBRL frescos + conciliación Python inmediata y etapa `reconcile:` (compatible con `deep-llm` y API) mostrando diferencias en valoración, supuestos, peligros, fortalezas, hitos y 10 preguntas sin sobrescribir análisis previos.
+- [x] 4.3 **Noticias como contexto + Bandeja de novedades y Resumen semanal:** descarga incremental y agrupación por empresa de noticias Finnhub para Portfolio/Watchlist como contexto (nunca disparan revisión por sí solas), bandeja «Requiere tu atención» en 3 niveles en la Portada (`/`) con botón «Actualizar» completo y marca de «Resumen desde tu última revisión / Resumen semanal».
+- [x] 4.4 **Calendario unificado (`FullCalendar 6.1.15` local en `/news`):** vista mensual + agenda 15/30/60 días con resultados trimestrales (Finnhub global en 1 llamada → Yahoo → cadencia SEC, etiquetados *Confirmada* vs *Estimada*), ex-dividendo y pago estimado solo para pagadoras activas (< 15 meses) e hitos DEEP (`rule.deadline`), conectado al bloque «Próximos 15 días» de la Portada.
+- [x] 4.5 **Auditoría de cierre** (`docs/audits/fase4_actualizar_calendario.md`).
 
 ---
 

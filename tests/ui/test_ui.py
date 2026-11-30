@@ -22,9 +22,10 @@ def test_registry_blocks_and_planned_modules():
     assert len(MODULES) == 11
     ready = [m for m in MODULES if m.status == "ready"]
     planned = [m for m in MODULES if m.status == "planned"]
-    assert {m.slug for m in ready} == {"dashboard", "macro", "fast", "deep", "technical", "watchlist", "portfolio", "settings"}
-    assert {m.slug for m in planned} == {"journal", "news", "track-record"}
+    assert {m.slug for m in ready} == {"dashboard", "macro", "fast", "deep", "technical", "watchlist", "portfolio", "news", "settings"}
+    assert {m.slug for m in planned} == {"journal", "track-record"}
     assert get_module("watchlist") is not None
+    assert get_module("news") is not None
     assert get_module("settings") is not None
     assert get_module("nonexistent") is None
 
@@ -41,16 +42,26 @@ def test_empty_data_dir_renders_all_pages_cleanly(tmp_path: Path, monkeypatch):
         "/technical",
         "/watchlist",
         "/portfolio",
+        "/news",
         "/settings",
         "/jobs",
         "/jobs/panel",
         "/jobs/badge",
         "/upcoming/journal",
-        "/upcoming/news",
         "/upcoming/track-record",
     ):
         resp = client.get(url)
         assert resp.status_code == 200, f"{url} failed with {resp.status_code}"
+
+    # Legacy /upcoming/news redirects cleanly to /news
+    redir = client.get("/upcoming/news", follow_redirects=False)
+    assert redir.status_code == 303
+    assert redir.headers["location"] == "/news"
+
+    # FullCalendar API returns JSON list cleanly in empty DB
+    cal_api = client.get("/api/calendar/events")
+    assert cal_api.status_code == 200
+    assert cal_api.json() == []
 
     # Verify minimalist 4-block homepage & non-advice disclaimer
     home = client.get("/").text
@@ -252,3 +263,80 @@ def test_real_local_data_screens_render_completely():
     assert len(tech_view["chart"]["candles"]) > 200
     assert len(tech_view["chart"]["sma200"]) > 50
     assert any(pl["title"] == "Máx. aceptable DEEP" for pl in tech_view["chart"]["price_lines"])
+
+    # Phase 4 routes on real DB
+    r_news = client.get("/news")
+    assert r_news.status_code == 200
+    assert "federales-calendar" in r_news.text
+    assert "fullcalendar.min.js" in r_news.text
+
+    r_diff = client.get(f"/deep/{row['id']}/diff")
+    assert r_diff.status_code == 200
+
+
+def test_phase4_monitoring_calendar_and_diff_ui_flows(tmp_path: Path, monkeypatch):
+    from datetime import date, timedelta
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+
+    conn = connect(tmp_path / "federales.db")
+    today = date.today().isoformat()
+    in_5d = (date.today() + timedelta(days=5)).isoformat()
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521', 'DECK', 'Deckers Outdoor', '3140', 'NoDur')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001056288', 'FHI', 'Federated Hermes', '6282', 'Money')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1, 'r1', 'VALUE_INVESTING', '2.2.0', '2026-01-15')")
+    conn.execute("INSERT INTO portfolio_position (cik, ticker, name, strategy_id, status, opened_at) VALUES ('0000910521', 'DECK', 'Deckers Outdoor', 'VALUE_INVESTING', 'open', '2026-01-15')")
+    conn.execute("INSERT INTO watchlist_item (cik, ticker, name, strategy_id, status, added_at) VALUES ('0001056288', 'FHI', 'Federated Hermes', 'VALUE_INVESTING', 'active', '2026-01-15')")
+
+    # Insert one trigger event, one positive insider buy context, one news item and one upcoming calendar event
+    conn.execute(
+        "INSERT INTO monitoring_event (cik, strategy_id, ticker, event_type, severity, source, event_date, detected_at, dedup_key, title, detail, recommends_deep, status) "
+        "VALUES ('0000910521', 'VALUE_INVESTING', 'DECK', 'new_10k', 'trigger', 'sec', ?, ?, 'k1', 'DECK: nuevo 10-K', 'Detalle 10-K', 1, 'unread')",
+        (today, today),
+    )
+    ev_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    conn.execute(
+        "INSERT INTO monitoring_event (cik, strategy_id, ticker, event_type, severity, source, event_date, detected_at, dedup_key, title, detail, recommends_deep, status) "
+        "VALUES ('0000910521', '', 'DECK', 'insider_buy', 'positive', 'insiders', ?, ?, 'k2', 'DECK: compra insider', 'Detalle compra', 0, 'unread')",
+        (today, today),
+    )
+    conn.execute(
+        "INSERT INTO company_news (cik, ticker, published_at, source, headline, summary, url, dedup_key, fetched_at) "
+        "VALUES ('0000910521', 'DECK', ?, 'Reuters', 'Deckers launches new Hoka line', 'Resumen', 'https://ex.com', 'nk1', ?)",
+        (today, today),
+    )
+    conn.execute(
+        "INSERT INTO calendar_event (cik, ticker, strategy_id, event_type, event_date, time_hint, status, source, title, detail, dedup_key, updated_at) "
+        "VALUES ('0000910521', 'DECK', '', 'earnings', ?, 'amc', 'confirmed', 'finnhub', 'DECK: resultados T3', 'Confirmada', 'ck1', ?)",
+        (in_5d, today),
+    )
+    conn.commit()
+    conn.close()
+
+    client = _client()
+    home = client.get("/").text
+    assert "DECK: nuevo 10-K" in home
+    assert "Revisar DEEP" in home
+    assert "DECK: compra insider" in home
+    assert "Sin novedades" in home  # FHI has no events
+    assert "DECK: resultados T3" in home
+
+    news = client.get("/news").text
+    assert "DECK: nuevo 10-K" in news
+    assert "Deckers launches new Hoka line" in news
+    assert "nunca disparan" in news
+
+    cal_json = client.get("/api/calendar/events").json()
+    assert len(cal_json) == 1
+    assert cal_json[0]["extendedProps"]["status_es"] == "Confirmada"
+
+    # Dismiss trigger event + mark weekly reviewed
+    r_dis = client.post(f"/monitoring/events/{ev_id}/status", data={"status": "dismissed", "return_to": "/"}, follow_redirects=False)
+    assert r_dis.status_code == 303
+    r_wk = client.post("/monitoring/weekly-reviewed", data={"return_to": "/news"}, follow_redirects=False)
+    assert r_wk.status_code == 303
+
+    home2 = client.get("/").text
+    assert "DECK: nuevo 10-K" not in home2
+

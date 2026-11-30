@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <a href="/deep/{{ view.new_id }}" class="btn btn-sm btn-outline-secondary">← Volver a {{ view.ticker }} DEEP #{{ view.new_id }}</a>
+    {% if view.siblings|length > 1 %}
+      <form method="get" action="/deep/{{ view.new_id }}/diff" class="d-inline-flex align-items-center gap-2">
+        <label class="small text-secondary m-0">Comparar contra:</label>
+        <select name="prev" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+          {% for sib in view.siblings %}
+            {% if sib.id != view.new_id %}
+              <option value="{{ sib.id }}" {% if sib.id == view.prev_id %}selected{% endif %}>
+                Análisis #{{ sib.id }} ({{ sib.cutoff }})
+              </option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </form>
+    {% endif %}
+  </div>
+  {% if view.available %}
+  <form method="post" action="/deep/{{ view.new_id }}/reconcile" class="d-inline">
+    <input type="hidden" name="prev" value="{{ view.prev_id }}" />
+    <button type="submit" class="btn btn-sm btn-outline-primary">
+      {% if view.reconciliation.status == 'done' %}Revalidar explicación LLM{% elif view.reconciliation.status == 'waiting' %}Recoger explicación deep-llm{% else %}Generar explicación LLM (reconcile){% endif %}
+    </button>
+  </form>
+  {% endif %}
+</div>
+
+{% if not view.available %}
+<div class="card">
+  <div class="card-body py-4 text-secondary">
+    <strong>{{ view.ticker }} ({{ view.strategy_id }})</strong> solo tiene un análisis DEEP terminado (#{{ view.new_id }}, {{ view.new_cutoff }}). Cuando ejecutes <strong>Revisar DEEP</strong> más adelante, aquí verás exactamente qué ha cambiado frente a esta versión.
+  </div>
+</div>
+{% else %}
+{% set rec = view.reconciliation %}
+{% set d = rec.diff %}
+{% set v = d.valuation %}
+
+<!-- Header summary -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <h2 class="mb-1">{{ d.ticker }} — Qué ha cambiado ({{ d.strategy_id }})</h2>
+        <div class="text-secondary small">
+          Análisis anterior <strong>#{{ d.prev_analysis_id }} ({{ d.prev_cutoff }})</strong> →
+          Análisis nuevo a ciegas <strong>#{{ d.new_analysis_id }} ({{ d.new_cutoff }})</strong>
+        </div>
+      </div>
+      <div>
+        {% if rec.status == 'done' and rec.summary %}
+          {% set vd = rec.summary.verdict %}
+          <span class="fed-pill {% if vd == 'mejora' %}fed-pill-green{% elif vd == 'deterioro' %}fed-pill-red{% elif vd == 'cambio_de_criterio' %}fed-pill-amber{% else %}fed-pill-none{% endif %}">
+            Veredicto: {{ vd|replace('_', ' ') }}
+          </span>
+        {% elif rec.status == 'waiting' %}
+          <span class="fed-pill fed-pill-amber">Esperando explicación en cola deep-llm</span>
+        {% else %}
+          <span class="fed-pill fed-pill-none">Comparación determinista (Python)</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if d.material_changes %}
+    <div class="mt-3">
+      <div class="subheader mb-1">Cambios materiales detectados por Python</div>
+      <ul class="mb-0 small">
+        {% for mc in d.material_changes %}
+          <li>{{ mc }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <div class="alert alert-success py-2 px-3 small mt-3 mb-0">
+      Sin cambios materiales en valoración, supuestos, peligros, fortalezas ni colores de las 10 preguntas.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Grounded LLM Reconciliation (if available) -->
+{% if rec.status == 'done' and rec.summary %}
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title m-0">Síntesis de conciliación (citada a documentos nuevos)</h3></div>
+  <div class="card-body">
+    <div class="deep-thesis-box mb-3">{{ rec.summary.headline_shift }}</div>
+    {% if rec.summary.changes %}
+    <div class="list-group list-group-flush">
+      {% for ch in rec.summary.changes %}
+      <div class="list-group-item px-0 py-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <span class="badge bg-secondary-lt text-secondary">{{ ch.area }}</span>
+          <strong>{{ ch.change }}</strong>
+          {% if not ch.grounded_in_new_evidence %}
+            <span class="fed-pill fed-pill-amber">Sin hecho nuevo (cambio de criterio)</span>
+          {% endif %}
+        </div>
+        <div class="small text-secondary">
+          {{ ch.cause }}
+          {% if ch.evidence %}<code>[{{ ch.evidence|join(', ') }}]</code>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if rec.summary.unexplained_shifts %}
+    <div class="alert alert-warning mt-3 mb-0 small">
+      <strong>Cambios sin causa en documentos nuevos:</strong>
+      <ul class="mb-0 mt-1">
+        {% for u in rec.summary.unexplained_shifts %}<li>{{ u }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Valuation & Return KPIs -->
+<div class="row row-cards mb-3">
+  <div class="col-md-3">
+    <div class="card"><div class="card-body py-3">
+      <div class="subheader">Precio</div>
+      <div class="h3 mb-0 num">{{ v.price_prev|usd(2) }} → {{ v.price_new|usd(2) }}</div>
+      <div class="small text-secondary num">{{ v.price_change_pct|pct(1, true) }}</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card"><div class="card-body py-3">
+      <div class="subheader">Valor ponderado</div>
+      <div class="h3 mb-0 num">{{ v.weighted_value_prev|usd(0) }} → {{ v.weighted_value_new|usd(0) }}</div>
+      <div class="small num {% if v.weighted_value_change_pct is not none and v.weighted_value_change_pct >= 0 %}text-success{% elif v.weighted_value_change_pct is not none %}text-danger{% endif %}">
+        {{ v.weighted_value_change_pct|pct(1, true) }}
+      </div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card"><div class="card-body py-3">
+      <div class="subheader">Rent. esperada ponderada</div>
+      <div class="h3 mb-0 num">{{ v.weighted_return_prev|pct(1) }} → {{ v.weighted_return_new|pct(1) }}</div>
+      <div class="small text-secondary num">Δ {{ v.weighted_return_delta_pts|pct(1, true) }}</div>
+    </div></div>
+  </div>
+  <div class="col-md-3">
+    <div class="card"><div class="card-body py-3">
+      <div class="subheader">Peligros y fortalezas</div>
+      <div class="h3 mb-0">{{ d.checklist.risk_level_prev }} → {{ d.checklist.risk_level_new }}</div>
+      <div class="small text-secondary">Fortalezas {{ d.strengths.prev_met }}/{{ d.strengths.prev_total }} → {{ d.strengths.new_met }}/{{ d.strengths.new_total }}</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- Scenarios & Assumptions Table -->
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title m-0">Escenarios y supuestos (anterior → nuevo)</h3></div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table small">
+      <thead>
+        <tr>
+          <th>Escenario</th>
+          <th>Valor medio</th>
+          <th>Rent. implícita</th>
+          <th>Crecimiento 5a</th>
+          <th>Año 1 / Vida media</th>
+          <th>Margen FCF−SBC</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for k in ['bear', 'base', 'bull'] %}
+        {% set s = d.scenarios[k] %}
+        <tr>
+          <td class="fw-bold">{{ s.label }}</td>
+          <td class="num">
+            {{ s.value_mid_prev|usd(0) }} → <strong>{{ s.value_mid_new|usd(0) }}</strong>
+            <span class="text-secondary">({{ s.value_change_pct|pct(1, true) }})</span>
+          </td>
+          <td class="num">{{ s.implied_return_prev|pct(1) }} → <strong>{{ s.implied_return_new|pct(1) }}</strong></td>
+          <td class="num">{{ s.revenue_growth_prev|pct(1) }} → <strong>{{ s.revenue_growth_new|pct(1) }}</strong></td>
+          <td class="num">
+            {% if s.year1_growth_new is not none %}
+              A1 {{ s.year1_growth_prev|pct(1) }}→{{ s.year1_growth_new|pct(1) }} · VM {{ s.half_life_prev|num(1) }}→{{ s.half_life_new|num(1) }}a
+            {% else %}—{% endif %}
+          </td>
+          <td class="num">{{ s.fcf_margin_prev|pct(1) }} → <strong>{{ s.fcf_margin_new|pct(1) }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Checklist, Strengths & Milestones -->
+<div class="row row-cards mb-3">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title m-0">Señales críticas y fortalezas</h3></div>
+      <div class="card-body small">
+        <p class="mb-2">
+          <strong>Críticas rojas nuevas:</strong>
+          {% if d.checklist.added_critical_reds %}<span class="text-danger">{{ d.checklist.added_critical_reds|join(', ') }}</span>{% else %}ninguna{% endif %}
+        </p>
+        <p class="mb-2">
+          <strong>Críticas rojas resueltas:</strong>
+          {% if d.checklist.resolved_critical_reds %}<span class="text-success">{{ d.checklist.resolved_critical_reds|join(', ') }}</span>{% else %}ninguna{% endif %}
+        </p>
+        <p class="mb-2">
+          <strong>Fortalezas ganadas:</strong>
+          {% if d.strengths.gained %}<span class="text-success">{{ d.strengths.gained|join(', ') }}</span>{% else %}ninguna{% endif %}
+        </p>
+        <p class="mb-0">
+          <strong>Fortalezas perdidas:</strong>
+          {% if d.strengths.lost %}<span class="text-danger">{{ d.strengths.lost|join(', ') }}</span>{% else %}ninguna{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title m-0">Hitos, alertas y documentos nuevos</h3></div>
+      <div class="card-body small">
+        <p class="mb-2">
+          <strong>Hitos de confirmación:</strong> {{ d.tracking.milestones_prev_count }} → {{ d.tracking.milestones_new_count }} ·
+          <strong>Reglas de invalidación:</strong> {{ d.tracking.invalidation_prev_count }} → {{ d.tracking.invalidation_new_count }}
+        </p>
+        {% if d.tracking.alert_prev or d.tracking.alert_new %}
+        <p class="mb-2">
+          <strong>Nivel de alerta:</strong>
+          {% if d.tracking.alert_prev %}Nivel {{ d.tracking.alert_prev.level }} ({{ d.tracking.alert_prev.state }}){% else %}—{% endif %} →
+          {% if d.tracking.alert_new %}Nivel {{ d.tracking.alert_new.level }} ({{ d.tracking.alert_new.state }}){% else %}sin revisión posterior aún{% endif %}
+        </p>
+        {% endif %}
+        <p class="mb-1"><strong>Documentos SEC nuevos ({{ d.new_documents|length }}):</strong></p>
+        {% if d.new_documents %}
+        <ul class="mb-0">
+          {% for doc in d.new_documents[:6] %}
+            <li>{{ doc.filed_at }} · <strong>{{ doc.form }}</strong> ({{ doc.section }}){% if doc.items %} · ítems {{ doc.items }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <span class="text-secondary">Sin documentos SEC nuevos en el intervalo.</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 10 Questions Comparison -->
+<div class="card">
+  <div class="card-header"><h3 class="card-title m-0">Las 10 preguntas (cambios de color y tesis)</h3></div>
+  <div class="card-body">
+    <div class="mb-3 small">
+      <div><strong>Tesis anterior:</strong> {{ d.headline_prev }}</div>
+      <div class="mt-1"><strong>Tesis nueva (ciega):</strong> {{ d.headline_new }}</div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter small mb-0">
+        <thead>
+          <tr><th>#</th><th>Pregunta</th><th>Color</th><th>Cambio</th></tr>
+        </thead>
+        <tbody>
+          {% for q in d.questions %}
+          <tr {% if q.color_changed %}class="table-warning"{% endif %}>
+            <td>{{ q.num }}</td>
+            <td class="fw-medium">{{ q.title }}</td>
+            <td>
+              <span class="fed-pill fed-pill-{{ q.color_prev or 'none' }}">{{ q.color_prev or '—' }}</span>
+              →
+              <span class="fed-pill fed-pill-{{ q.color_new or 'none' }}">{{ q.color_new or '—' }}</span>
+            </td>
+            <td>{% if q.color_changed %}<strong>Cambió</strong>{% else %}<span class="text-secondary">Igual</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

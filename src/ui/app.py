@@ -194,6 +194,40 @@ def create_app() -> FastAPI:
             _ctx(request, "deep", f"{view['ticker']} — DEEP ({view['cutoff']})", view=view),
         )
 
+    @app.get("/deep/{analysis_id}/diff", response_class=HTMLResponse)
+    def deep_diff_page(request: Request, analysis_id: int, prev: Optional[int] = None):
+        view = D.load_deep_diff_view(analysis_id, prev_analysis_id=prev)
+        if not view:
+            raise HTTPException(status_code=404, detail="Análisis DEEP no encontrado")
+        return templates.TemplateResponse(
+            request,
+            "deep_diff.html",
+            _ctx(request, "deep", f"{view['ticker']} — Diferencias DEEP", view=view),
+        )
+
+    @app.post("/deep/{analysis_id}/reconcile")
+    def deep_reconcile_trigger(analysis_id: int, prev: Optional[int] = Form(None)):
+        from src.deep import reconcile as REC
+
+        conn = connect()
+        try:
+            res = REC.reconcile(conn, analysis_id, prev_analysis_id=prev, run_llm=True)
+            if not res:
+                return _redirect_msg(f"/deep/{analysis_id}", err="No existe un análisis anterior de la misma estrategia para conciliar.")
+            st = res["status"]
+            if st == "waiting":
+                msg = "Petición de conciliación enviada a la cola de deep-llm. Contéstala y recarga esta página."
+            elif st == "done":
+                msg = "Conciliación completada y validada."
+            else:
+                msg = f"Conciliación actualizada (estado: {st})."
+            dest = f"/deep/{analysis_id}/diff" + (f"?prev={prev}" if prev else "")
+            return _redirect_msg(dest, msg=msg)
+        except Exception as exc:
+            return _redirect_msg(f"/deep/{analysis_id}/diff", err=str(exc))
+        finally:
+            conn.close()
+
     # --- Technical ---
     @app.get("/technical", response_class=HTMLResponse)
     def technical_page(request: Request, ticker: Optional[str] = None):
@@ -483,9 +517,83 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    # --- News, Events & Unified Calendar (Phase 4) ---
+    @app.get("/news", response_class=HTMLResponse)
+    def news_calendar_page(
+        request: Request,
+        scope: str = "all",
+        event_type: str = "all",
+        agenda_days: int = 30,
+        show_resolved: bool = False,
+    ):
+        clean_scope = scope if scope in ("all", "portfolio", "watchlist") else "all"
+        clean_type = event_type if event_type in ("all", "earnings", "dividend", "milestone") else "all"
+        view = D.load_news_calendar_view(
+            scope=clean_scope,
+            event_type=clean_type,
+            agenda_days=agenda_days,
+            show_resolved=show_resolved,
+        )
+        return templates.TemplateResponse(
+            request,
+            "news_calendar.html",
+            _ctx(request, "news", "Noticias, eventos y calendario", view=view),
+        )
+
+    @app.get("/api/calendar/events")
+    def api_calendar_events(
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+        scope: str = "all",
+        event_type: str = "all",
+    ):
+        from datetime import timedelta
+
+        today = date.today()
+        s = (start or (today - timedelta(days=30)).isoformat())[:10]
+        e = (end or (today + timedelta(days=180)).isoformat())[:10]
+        clean_scope = scope if scope in ("all", "portfolio", "watchlist") else "all"
+        clean_type = event_type if event_type in ("all", "earnings", "dividend", "milestone") else "all"
+        return JSONResponse(D.calendar_events_for_fullcalendar(s, e, scope=clean_scope, event_type=clean_type))
+
+    @app.post("/monitoring/events/{event_id}/status")
+    def monitoring_event_status(
+        event_id: int,
+        status: str = Form(...),
+        return_to: str = Form("/"),
+    ):
+        from src.monitoring.triggers import update_event_status
+
+        dest = return_to if return_to.startswith("/") else "/"
+        conn = connect()
+        try:
+            ev = update_event_status(conn, event_id, status)
+            lbl = {"read": "marcado como leído", "dismissed": "descartado", "unread": "reabierto", "resolved": "resuelto"}.get(ev["status"], ev["status"])
+            return _redirect_msg(dest, msg=f"Aviso de {ev['ticker']} {lbl}.")
+        except Exception as exc:
+            return _redirect_msg(dest, err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/monitoring/weekly-reviewed")
+    def monitoring_weekly_reviewed(return_to: str = Form("/")):
+        from src.monitoring.triggers import mark_weekly_reviewed
+
+        dest = return_to if return_to.startswith("/") else "/"
+        conn = connect()
+        try:
+            mark_weekly_reviewed(conn)
+            return _redirect_msg(dest, msg="Revisión semanal registrada. El próximo resumen partirá desde hoy.")
+        except Exception as exc:
+            return _redirect_msg(dest, err=str(exc))
+        finally:
+            conn.close()
+
     # --- Upcoming planned modules ---
     @app.get("/upcoming/{slug}", response_class=HTMLResponse)
     def upcoming_module(request: Request, slug: str):
+        if slug == "news":
+            return RedirectResponse("/news", status_code=303)
         mod = get_module(slug)
         if not mod:
             raise HTTPException(status_code=404, detail="Módulo no encontrado")
@@ -570,13 +678,31 @@ def create_app() -> FastAPI:
 
         cli_args: List[str]
         label: str
-        if action == "update_fast":
+        if action == "update_full":
+            cli_args = ["update"]
+            if clean_cutoff:
+                cli_args += ["--cutoff", clean_cutoff]
+            if is_offline:
+                cli_args.append("--offline")
+            label = "Actualización completa (precios, Macro, SEC/Insiders, noticias y calendario)"
+        elif action == "update_fast":
             cli_args = ["update", "--fast"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
             label = "Actualización rápida (precios, EUR/USD, rent. esperada y Macro)"
+        elif action == "deep_review":
+            if not clean_tickers:
+                raise HTTPException(status_code=400, detail="Indica un ticker para «Revisar DEEP»")
+            cli_args = ["deep", "review", "--only", *clean_tickers]
+            if strategy and _SAFE_TOKEN.match(strategy):
+                cli_args += ["--strategy", strategy]
+            if clean_cutoff:
+                cli_args += ["--cutoff", clean_cutoff]
+            if is_offline:
+                cli_args.append("--offline")
+            label = f"Revisar DEEP a ciegas ({', '.join(clean_tickers)})"
         elif action == "macro":
             cli_args = ["macro"]
             if clean_cutoff:
