@@ -44,3 +44,6 @@ data/federales.db
 
 data/macro/
 data/technical/
+
+# Historical studies (panels and reports, rebuilt by `federales study`)
+data/studies/

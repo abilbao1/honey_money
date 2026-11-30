@@ -35,6 +35,10 @@
         plus optional grounded LLM commentary with Finnhub general headlines (`--explain`).
     federales technical [--only DECK ...] [--cutoff D] [--offline] [--explain] [--position-pct 0.0]
         Deterministic technical profile and valuation-constrained entry/position plan (connected to DEEP and macro).
+    federales study growth-persistence [--rebuild]
+        Historical study over companyfacts.zip (living and gone companies): which variables, known at each
+        date, separate the companies that kept growing with a sound ROIC (config/studies/*.json). Writes
+        data/studies/<id>/panel.parquet and report.md.
     federales ui [--host 127.0.0.1] [--port 8000] [--no-open] [--ssl-certfile CERT --ssl-keyfile KEY]
         Launches the local web interface (FastAPI + HTMX + Tabler) over HTTP or optional HTTPS.
 
@@ -112,6 +116,10 @@ def main(argv=None) -> int:
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
 
+    p_study = sub.add_parser("study", help="Historical study of a config/studies/*.json (panel + report).")
+    p_study.add_argument("study", help="Study id or path (e.g. growth-persistence).")
+    p_study.add_argument("--rebuild", action="store_true", help="Rebuild the panel (else the saved one is reused).")
+
     p_upd = sub.add_parser("update", help="Update Portfolio, Watchlist, SEC/Insiders triggers, context news and calendar (no LLM).")
     p_upd.add_argument("--fast", action="store_true", default=False, help="Fast market-only update (prices, EUR/USD, Macro; skip SEC/News/Calendar).")
     p_upd.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
@@ -163,6 +171,8 @@ def main(argv=None) -> int:
         _ui(args, parser)
     elif args.command == "update":
         _update(args)
+    elif args.command == "study":
+        _study(args)
     elif args.command == "screen":
         pipeline.screen(args.strategy, args.cutoff, args.run_dir, limit=args.limit)
     elif args.command == "score":
@@ -177,6 +187,16 @@ def main(argv=None) -> int:
         run_dir = args.run_dir or _default_run_dir(cutoff, args.strategy)
         pipeline.run(args.strategy, cutoff, run_dir, online=not args.offline, limit=args.limit)
     return 0
+
+
+def _study(args) -> None:
+    from src.study import analysis, panel
+
+    cfg = panel.load_config(args.study)
+    df = panel.build(cfg, rebuild=args.rebuild)
+    out = panel.out_dir(cfg)
+    analysis.run(cfg, df, out)
+    print(f"Study {cfg['study_id']}: {len(df)} universe observations; report: {out / 'report.md'}")
 
 
 def _use_facts_zip(path: str) -> None:
