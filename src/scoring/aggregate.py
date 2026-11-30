@@ -122,6 +122,17 @@ def mean_change(series: Series, rec: Dict, **_) -> Result:
     return sum(w * v for w, v in pairs) / total, f"{len(pairs)} changes"
 
 
+def change_std(series: Series, rec: Dict, min_transitions: int = 3, **_) -> Result:
+    """Standard deviation of the year-on-year relative changes (volatility of growth); years with a missing or
+    non-positive value are left out."""
+    vals = [v for _, v in _chrono(series)]
+    ch = [b / a - 1.0 for a, b in zip(vals, vals[1:]) if a is not None and b is not None and a > 0 and b > 0]
+    if len(ch) < min_transitions:
+        return None, f"fewer than {min_transitions} year-on-year changes"
+    m = sum(ch) / len(ch)
+    return math.sqrt(sum((x - m) ** 2 for x in ch) / len(ch)), f"{len(ch)} changes"
+
+
 def decayed_drawdown(series: Series, rec: Dict, **_) -> Result:
     """Largest fall from the running peak, each weighted by its age (1 for the latest year, minus
     drawdown_decay_per_year per year, never below drawdown_min_factor). 0 = never fell."""
@@ -166,6 +177,6 @@ def incremental(series: Series, rec: Dict, base: Series = (), transitions: int =
 
 AGGREGATES: Dict[str, Callable[..., Result]] = {
     "latest": latest, "recency_mean": recency_mean, "recency_cv": recency_cv, "recency_slope": recency_slope,
-    "cagr_blend": cagr_blend, "growth_share": growth_share, "mean_change": mean_change,
+    "cagr_blend": cagr_blend, "growth_share": growth_share, "mean_change": mean_change, "change_std": change_std,
     "decayed_drawdown": decayed_drawdown, "incremental": incremental,
 }

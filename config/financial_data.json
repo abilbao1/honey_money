@@ -1,5 +1,5 @@
 {
-  "version": "6",
+  "version": "7",
   "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'custom_patterns': regular expressions on the local name of a company's own tags (read from the XBRL of its reports, src/fetch/sec_xbrl.py); a matching tag counts as a total after the standard ones, unless it matches 'custom_exclude'; with 'custom_sum' several matching tags of one report are added (a company that splits the concept in lines, as NEE its capex). 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up), per_share_instant (amount per share at a date).",
   "parameters": {
     "staleness_tolerance_days": 100,
@@ -47,9 +47,15 @@
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio"
     ],
     "roic": {
-      "description": "Base of the score's ROIC (src/financials/annual_series.py): cash up to operating_cash_to_revenue of revenue is operating, not excess; the ROIC of a year is not computed when its average invested capital is below min_invested_capital_to_revenue of revenue.",
+      "description": "Base of the score's ROIC (src/financials/annual_series.py): cash up to operating_cash_to_revenue of revenue is operating, not excess; the ROIC of a year is not computed when its average invested capital is below min_invested_capital_to_revenue of revenue. fallback_tax_rate: US statutory rate that gives a NOPAT to the loss years and the years without a tax rate of their own in the *_with_losses_annual series (the score's ROIC leaves them empty).",
       "operating_cash_to_revenue": 0.02,
-      "min_invested_capital_to_revenue": 0.01
+      "min_invested_capital_to_revenue": 0.01,
+      "fallback_tax_rate": 0.21
+    },
+    "net_debt_to_operating_income_or_loss": {
+      "description": "Value of net_debt_to_operating_income_or_loss with an operating loss: a company with net cash counts as net_cash_value (like the least levered) and one with net debt as net_debt_value (beyond the worst point of any curve).",
+      "net_cash_value": -1.0,
+      "net_debt_value": 10.0
     },
     "ten_k_contrast": {
       "description": "Contrast of the key figures of the companies that go to DEEP with the statements of their latest 10-K (src/scoring/contrast.py): a figure matches within half a unit of the statement's scale or `tolerance`; a gap up to `close` is reported as CLOSE (a definition difference), beyond it as MISMATCH. A MISMATCH in one of `block_figures` keeps the company out of DEEP until it is reviewed; in another figure it goes with a warning.",

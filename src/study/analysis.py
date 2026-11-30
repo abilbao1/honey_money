@@ -358,5 +358,11 @@ def run(cfg: Dict[str, Any], panel: pd.DataFrame, out) -> Dict[str, Any]:
         sens[name] = dict(zip(t["variable"], t["auc_same_growth"]))
     examples = _examples(gr, y, ew[-1]["score"] if ew else np.full(len(gr), np.nan), cfg)
     write_report(out / "report.md", cfg, info, panel, gr, {"primary": y, "fade": fade}, table, rho, steps, ew, sens, examples)
+    if "portfolio_test" in cfg and "ret_1y" in panel:
+        from src.study import returns
+
+        extra = returns.section(cfg, panel, gr) + returns.gate_section(cfg, panel, add_percentiles)
+        with open(out / "report.md", "a", encoding="utf-8") as f:
+            f.write("\n".join(extra) + "\n")
     table.drop(columns=["rate_by_quantile"]).to_csv(out / "variables.csv", index=False)
     return {"table": table, "steps": steps, "equal_weight": ew, "growers": len(gr)}

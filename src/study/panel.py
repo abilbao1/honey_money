@@ -170,10 +170,9 @@ def _active(c, cutoff: str, max_days: int) -> bool:
 
 
 def _roic_recent(c) -> Optional[float]:
-    """ROIC of the last two fiscal years (loss years included: src/study/variables.roic_with_losses)."""
-    from src.study.variables import roic_with_losses
-
-    vals = [x for _, _, x in roic_with_losses(c)[:2] if x is not None]
+    """ROIC of the last two fiscal years (loss years included: catalog roic_with_losses_annual)."""
+    v = c.get("roic_with_losses_annual")
+    vals = [x for _, _, x in v.value[:2] if x is not None] if v.ok else []
     return sum(vals) / len(vals) if vals else None
 
 
@@ -257,9 +256,15 @@ def _extract_one(t: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[Dict[str,
             continue
         row = {"cik": t["cik"], "t0": t0, "name": t["name"], "sic": t["sic"], "profile": profile,
                "public_float": size[0], "size_threshold": size[1], "revenue": rev}
+        px = t.get("prices", {}).get(t0)
+        if px:                                    # market data of the date: price yields and implied return
+            from src.financials.catalog import Company
+            c = Company(c.facts, {"price": px[1], "price_effective_at": px[0], "classes_included": [t["ticker"]]},
+                        t["ticker"], t0)
+            row["market_cap"], row["enterprise_value"] = c.value("market_cap"), c.value("enterprise_value")
         row.update(_variables(c, cfg))
         for h in cfg["cohorts"]["horizons_years"]:
-            row.update(_outcome(data, t["cik"], c, t0, h, cfg, memo))
+            row.update(_outcome(data, t["cik"], memo[t0], t0, h, cfg, memo))
         full.append(row)
     return light, full
 
@@ -323,6 +328,48 @@ def add_analog_base_rate(df: pd.DataFrame, cfg: Dict[str, Any]) -> pd.DataFrame:
     return df
 
 
+def add_returns(df: pd.DataFrame, px, cfg: Dict[str, Any]) -> pd.DataFrame:
+    """Annualized total return of the share and of the SPY, and the difference, at each return horizon
+    (only companies with a price history: they still trade today)."""
+    from src.study.prices import BENCHMARK, total_return
+
+    last = px.last_date()
+    df = df.copy()
+    for h in cfg["returns"]["horizons_years"]:
+        r, ex = [], []
+        for row in df.itertuples(index=False):
+            end = _add_years(row.t0, h)
+            tr = total_return(px, row.ticker, row.t0, end) if (row.ticker and end <= last) else None
+            spy = total_return(px, BENCHMARK, row.t0, end) if end <= last else None
+            if tr is None or spy is None or tr <= -1:
+                r.append(None)
+                ex.append(None)
+                continue
+            a, b = (1 + tr) ** (1 / h) - 1, (1 + spy) ** (1 / h) - 1
+            r.append(a)
+            ex.append(a - b)
+        df[f"ret_{h}y"], df[f"excess_{h}y"] = r, ex
+    return df
+
+
+def price_history(cfg: Dict[str, Any], tickers):
+    from src.study import prices
+
+    return prices.load(cfg["study_id"].lower(), tickers, until=cfg["population"]["reference_date"])
+
+
+def universe_tickers() -> Dict[str, str]:
+    """{cik: ticker} of today's universe (companies that still trade)."""
+    snaps = sorted((settings.DATA_DIR / "universe").glob("universe_snapshot_*.json"))
+    tick: Dict[str, str] = {}
+    if snaps:
+        for u in json.loads(snaps[-1].read_text(encoding="utf-8")).get("canonical_issuers", []):
+            cik, sym = str(u.get("cik", "")).zfill(10), u.get("symbol") or ""
+            if sym and cik not in tick:
+                tick[cik] = sym
+    return tick
+
+
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
@@ -341,7 +388,9 @@ def build(cfg: Dict[str, Any], rebuild: bool = False) -> pd.DataFrame:
         light.to_parquet(raw_light, index=False)
     full = add_sector_variables(full, light, cfg)
     full = add_analog_base_rate(full, cfg)
-    full = _attach_tickers(full)
+    tick = universe_tickers()
+    full["ticker"] = full["cik"].map(lambda c: tick.get(c, ""))
+    full = add_returns(full, price_history(cfg, set(full["ticker"])), cfg)
     full.to_parquet(panel_path, index=False)
     (d / "panel_info.json").write_text(json.dumps({
         "study": cfg["study_id"], "version": cfg["version"], "companyfacts": zp.name,
@@ -381,8 +430,18 @@ def _extract_all(cfg: Dict[str, Any], zp: Path) -> Tuple[pd.DataFrame, pd.DataFr
                 f"or of mid/large size; {len(eligible)} reach the size at some cohort.")
     sic = update_sic_codes(eligible.keys())             # the universe needs its SIC (hygiene)
     sic_known = load_sic_codes() or sic
+    from src.study.prices import traded_price
+
+    tick = universe_tickers()
+    px = price_history(cfg, {tick[c] for c in eligible if c in tick})
+
+    def prices_of(cik: str) -> Dict[str, Tuple[str, float]]:
+        sym = tick.get(cik)
+        return {t0: p for t0 in eligible.get(cik, {}) if sym for p in [traded_price(px, sym, t0)] if p}
+
     tasks = [{"cik": r.cik, "name": r.name, "sic": (sic_known.get(r.cik) or {}).get("sic", ""),
-              "eligible": eligible.get(r.cik, {})} for r in wanted.itertuples(index=False)]
+              "eligible": eligible.get(r.cik, {}), "ticker": tick.get(r.cik, ""), "prices": prices_of(r.cik)}
+             for r in wanted.itertuples(index=False)]
     light_rows, full_rows = [], []
     done = 0
     for res in parallel_map(_extract_chunk, [(c, cfg, data_end) for c in chunked(tasks, max_chunk=25)],
@@ -400,19 +459,3 @@ def _extract_all(cfg: Dict[str, Any], zp: Path) -> Tuple[pd.DataFrame, pd.DataFr
     full["ff48"] = full["sic"].map(lambda s: ff48_of(s) if s else "")
     full["ff12"] = full["sic"].map(lambda s: industry_of(s) if s else "")
     return full, light
-
-
-def _attach_tickers(df: pd.DataFrame) -> pd.DataFrame:
-    """Ticker of today's universe (if the company still trades), only to read the report."""
-    snaps = sorted((settings.DATA_DIR / "universe").glob("universe_snapshot_*.json"))
-    tick: Dict[str, str] = {}
-    if snaps:
-        uni = json.loads(snaps[-1].read_text(encoding="utf-8"))
-        for u in uni.get("canonical_issuers", []):
-            cik = str(u.get("cik", "")).zfill(10)
-            sym = u.get("symbol") or u.get("ticker") or ""
-            if cik and sym and cik not in tick:
-                tick[cik] = sym
-    df = df.copy()
-    df["ticker"] = df["cik"].map(lambda c: tick.get(c, ""))
-    return df

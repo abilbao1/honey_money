@@ -3,6 +3,7 @@
 strategy["quality"]:
     recency            weights of the recent years (src/scoring/aggregate.py)
     peers              {"group_by": "industry" | "business_model" | "profile" | "none", "min_group_size": N}
+                       (only with peer or blend normalizations)
     business_model     thresholds of the business model classification (see business_model())
     min_pillar_coverage  share of a pillar's weight that must have data for the company to be covered
     pillars            {pillar: {"weight": w, "metrics": {metric: {"weight", "input", "score", "missing"}}}}
@@ -67,8 +68,9 @@ class PeerTable:
     """Sorted values of every metric, by comparison group and for the whole universe of the strategy."""
 
     def __init__(self, rows: List[Dict[str, Any]], quality: Dict[str, Any]):
-        self.group_by = quality["peers"]["group_by"]
-        self.min_size = quality["peers"]["min_group_size"]
+        peers = quality.get("peers") or {"group_by": "none", "min_group_size": 0}   # only absolute curves
+        self.group_by = peers["group_by"]
+        self.min_size = peers["min_group_size"]
         self.by_group: Dict[str, Dict[str, List[float]]] = {}
         self.universe: Dict[str, List[float]] = {}
         for pillar in quality["pillars"].values():

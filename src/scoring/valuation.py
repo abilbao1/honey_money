@@ -2,6 +2,11 @@
 
 strategy["valuation"]:
     yields            {id: {"metric": "<catalog yield on enterprise value>", "weight": w}}
+                      or an implied return: {"metric": "<catalog cash flow, e.g. owner_earnings_ttm>", "weight": w,
+                       "implied_return": {"growth": "<catalog growth>", "terminal_growth", "fade_years", "max_growth"}}
+                      the annual return that makes the present value of the cash flow (growing at the growth of the
+                      company, capped, fading linearly to terminal_growth by fade_years, then constant) equal to the
+                      enterprise value (it needs ev_floor_to_market_cap)
                       each yield is a percentile against the whole universe of the strategy (after hygiene); a
                       negative yield (losses, cash burn) is simply low. The yields part is their weighted mean,
                       with the weight of a missing yield given to the others.
@@ -24,12 +29,46 @@ import numpy as np
 from src.scoring.quality import percentile
 
 
+def implied_return(cash: float, ev: float, growth: float, terminal_growth: float, fade_years: int,
+                   max_growth: float) -> Optional[float]:
+    """Annual return r with PV(cash flows) = ev: year 1 grows at `growth` (between 0 and max_growth), the growth
+    fades linearly to `terminal_growth` by `fade_years` and stays there (Gordon). None without positive cash or
+    value; capped at 100 %."""
+    if cash <= 0 or ev <= 0:
+        return None
+    g1 = max(0.0, min(max_growth, growth))
+    flows, cf = [], cash
+    for t in range(1, fade_years + 1):
+        cf *= 1.0 + g1 + (terminal_growth - g1) * (t - 1) / max(fade_years - 1, 1)
+        flows.append(cf)
+
+    def pv(rate: float) -> float:
+        disc = [(1.0 + rate) ** -t for t in range(1, fade_years + 1)]
+        return sum(f * d for f, d in zip(flows, disc)) + flows[-1] * (1.0 + terminal_growth) / (rate - terminal_growth) * disc[-1]
+
+    lo, hi = terminal_growth + 1e-4, 1.0
+    if pv(hi) > ev:
+        return hi
+    for _ in range(80):
+        mid = (lo + hi) / 2.0
+        lo, hi = (mid, hi) if pv(mid) > ev else (lo, mid)
+    return (lo + hi) / 2.0
+
+
 def _yield(r: Dict[str, Any], yid: str, spec: Dict[str, Any], floor: Optional[float]) -> Optional[float]:
     """The yield of the catalog, on an enterprise value of at least floor × market cap.
-    When `required_return` is configured, returns yield / required_return (e.g. no-growth value / EV)."""
+    When `required_return` is configured, returns yield / required_return (e.g. no-growth value / EV);
+    with `implied_return`, the implied annual return of the cash flow at that enterprise value."""
     x = r["inputs"][f"yield:{yid}"][0]
     if x is None:
         return None
+    imp = spec.get("implied_return")
+    if imp:
+        g = r["inputs"][f"yield:{yid}:growth"][0]
+        ev, mc = r["inputs"]["valuation:enterprise_value"][0], r["inputs"]["valuation:market_cap"][0]
+        if g is None or ev is None or mc is None:
+            return None
+        return implied_return(x, max(ev, floor * mc), g, imp["terminal_growth"], int(imp["fade_years"]), imp["max_growth"])
     if floor is not None:
         ev, mc = r["inputs"]["valuation:enterprise_value"][0], r["inputs"]["valuation:market_cap"][0]
         if ev is not None and mc is not None and 0 < ev < floor * mc:

@@ -91,6 +91,8 @@ def synthetic_company(i, names, rnd):
             vals[n] = math.exp(1.0 + 2.5 * latent + rnd.gauss(0, 0.25))
         elif n.endswith("_to_ev"):
             vals[n] = rnd.uniform(-0.05, 0.12) * (1.2 - latent)
+        elif n == "net_debt_to_operating_income_or_loss":
+            vals[n] = rnd.choice([-1.0, 10.0]) if rnd.random() < 0.15 else rnd.uniform(-5, 9)
         elif n in ("net_debt_to_operating_income", "net_debt_to_ebitda"):
             vals[n] = rnd.uniform(-1.5, 8) if rnd.random() < 0.9 else None
         elif n == "interest_coverage":
@@ -105,6 +107,8 @@ def synthetic_company(i, names, rnd):
             vals[n] = -0.05 + 0.4 * latent + rnd.gauss(0, 0.08) if rnd.random() < 0.9 else None
     vals["market_cap"] = 10 ** rnd.uniform(8, 11.5)
     vals["enterprise_value"] = vals["market_cap"] * rnd.uniform(0.2, 1.5)
+    if "owner_earnings_ttm" in names:          # a cash flow in dollars, on the scale of the company's value
+        vals["owner_earnings_ttm"] = vals["market_cap"] * rnd.uniform(-0.02, 0.10) if rnd.random() < 0.9 else None
     vals["revenue_ttm"] = 10 ** rnd.uniform(6, 10)
     vals["cash_burning"] = rnd.random() < (0.8 if (vals.get("ebitda_ttm") or 0) <= 0 else 0.1)
     if vals["cash_burning"]:
@@ -328,7 +332,7 @@ def _alternatives(path, value):
     options = {"normalization": ["absolute", "peer", "blend"], "group_by": ["industry", "business_model", "none"],
                "aggregate": ["latest", "recency_mean", "cagr_blend"], "op": ["GT", "LT", "EQ"],
                "multiple": ["fcf_after_sbc_to_ev"], "if_missing": ["insufficient", "pass", "fail"],
-               "if_non_positive": ["insufficient", "fail"]}
+               "if_non_positive": ["insufficient", "fail"], "growth": ["revenue_cagr_3y"]}
     return [o for o in options.get(path[-1], []) if o != value]
 
 

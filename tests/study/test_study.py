@@ -8,7 +8,6 @@ from src.financials.facts import extract
 from src.study import stats as S
 from src.study.analysis import label
 from src.study.panel import float_at, size_threshold
-from src.study.variables import roic_with_losses
 from tests.financials.test_extraction_and_catalog import Facts
 
 
@@ -84,16 +83,81 @@ def _instant(f, tag, vals, start_year=2021):
         f.add(tag, v, f"{y}-12-31", form="10-K", filed=f"{y + 1}-02-20")
 
 
-def test_roic_with_losses_gives_a_rising_trend_from_losses():
+def _company(f, cutoff="2025-06-30"):
+    return Company(extract(f.root, cutoff, "0000000001"), {}, "TST", cutoff)
+
+
+def _growing_from_losses():
     f = Facts()
     _annual(f, "Revenues", [100.0, 150.0, 220.0, 300.0])
     _annual(f, "OperatingIncomeLoss", [-20.0, -5.0, 10.0, 40.0])
     _annual(f, "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", [-20.0, -5.0, 10.0, 40.0])
     _instant(f, "Assets", [200.0, 220.0, 240.0, 260.0])
     _instant(f, "LiabilitiesCurrent", [20.0, 20.0, 20.0, 20.0])
-    c = Company(extract(f.root, "2025-06-30", "0000000001"), {}, "TST", "2025-06-30")
-    s = [v for _, _, v in roic_with_losses(c)]
-    assert s[0] is not None and s[-1] is None             # the first year has no previous capital
+    return f
+
+
+def test_roic_with_losses_gives_a_rising_trend_from_losses():
+    c = _company(_growing_from_losses())
+    s = [v for _, _, v in c.get("roic_with_losses_annual").value]
+    assert s[-1] is None                                   # the first year has no previous capital
     vals = [v for v in s if v is not None]
     assert vals[-1] < 0 < vals[0]                          # from losses (oldest) to profit (latest)
     assert vals == sorted(vals, reverse=True)
+    assert c.get("nopat_with_losses_annual").value[-1][2] == pytest.approx(-20.0 * 0.79)
+
+
+def test_leverage_with_losses_and_acquisitions():
+    f = _growing_from_losses()
+    _annual(f, "PaymentsToAcquireBusinessesNetOfCashAcquired", [0.0, 30.0, 0.0, 15.0])
+    c = _company(f)
+    assert c.value("acquisitions_to_revenue_3y") == pytest.approx(45.0 / 300.0)
+    _instant(f, "LongTermDebtNoncurrent", [60.0, 70.0, 80.0, 80.0])
+    _instant(f, "CashAndCashEquivalentsAtCarryingValue", [0.0, 0.0, 0.0, 0.0])
+    assert _company(f).value("net_debt_to_operating_income_or_loss") == pytest.approx(80.0 / 40.0)   # profitable: the ratio
+    g = Facts()
+    _annual(g, "Revenues", [100.0, 120.0])
+    _annual(g, "OperatingIncomeLoss", [-10.0, -5.0])
+    _instant(g, "Assets", [200.0, 210.0])
+    _instant(g, "LongTermDebtNoncurrent", [80.0, 90.0])
+    assert _company(g).value("net_debt_to_operating_income_or_loss") == 10.0       # debt and losses: the worst
+    h = Facts()
+    _annual(h, "Revenues", [100.0, 120.0])
+    _annual(h, "OperatingIncomeLoss", [-10.0, -5.0])
+    _instant(h, "Assets", [200.0, 210.0])
+    _instant(h, "CashAndCashEquivalentsAtCarryingValue", [50.0, 60.0])
+    assert _company(h).value("net_debt_to_operating_income_or_loss") == -1.0       # losses but net cash
+
+
+def test_growth_volatility_aggregate():
+    from src.scoring.aggregate import change_std
+
+    steady = [(2025, "2025-12-31", 121.0), (2024, "2024-12-31", 110.0), (2023, "2023-12-31", 100.0), (2022, "2022-12-31", 100.0 / 1.1)]
+    assert change_std(steady, {})[0] == pytest.approx(0.0, abs=1e-9)
+    bumpy = [(2025, "", 150.0), (2024, "", 100.0), (2023, "", 110.0), (2022, "", 100.0)]
+    assert change_std(bumpy, {})[0] > 0.2
+    assert change_std(bumpy[:3], {})[0] is None            # fewer than 3 changes
+
+
+def test_implied_return_rises_with_growth_and_falls_with_price():
+    from src.scoring.valuation import implied_return
+
+    base = implied_return(5.0, 100.0, 0.0, 0.025, 10, 0.25)
+    assert 0.06 < base < 0.08
+    assert implied_return(5.0, 100.0, 0.15, 0.025, 10, 0.25) > base
+    assert implied_return(5.0, 200.0, 0.0, 0.025, 10, 0.25) < base
+    assert implied_return(5.0, 100.0, 0.60, 0.025, 10, 0.25) == implied_return(5.0, 100.0, 0.25, 0.025, 10, 0.25)
+    assert implied_return(-1.0, 100.0, 0.1, 0.025, 10, 0.25) is None
+
+
+def test_traded_price_undoes_later_splits_and_total_return_uses_adjusted_close():
+    from src.study.prices import Prices, total_return, traded_price
+
+    long = pd.DataFrame({"date": pd.to_datetime(["2020-06-30", "2021-06-30", "2021-07-20", "2022-06-30"]),
+                         "ticker": "X", "close": [25.0, 50.0, 52.0, 60.0], "adj": [24.0, 48.0, 50.0, 60.0],
+                         "split": [0.0, 0.0, 4.0, 0.0]})
+    px = Prices(long)
+    assert traded_price(px, "X", "2021-06-30") == ("2021-06-30", 200.0)          # before the 4:1 split
+    assert traded_price(px, "X", "2022-06-30") == ("2022-06-30", 60.0)
+    assert traded_price(px, "X", "2023-06-30") is None                           # no recent close
+    assert total_return(px, "X", "2020-06-30", "2022-06-30") == pytest.approx(1.5)

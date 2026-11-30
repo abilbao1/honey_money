@@ -1,29 +1,95 @@
 {
   "study_id": "GROWTH_PERSISTENCE",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Qué variables, medidas con lo que se sabía en cada fecha, distinguen a las empresas medianas y grandes que mantienen el crecimiento con una rentabilidad del capital sana o creciente (compounders) de las que se frenan. Panel de companyfacts.zip (incluye empresas que dejaron de presentar informes: sin sesgo de supervivencia), cohortes anuales en regímenes de mercado distintos, variables con las mismas definiciones que FAST (catálogo + agregados del score). Lo ejecuta `federales study growth-persistence`.",
   "cohorts": {
-    "dates": ["2011-06-30", "2012-06-30", "2013-06-30", "2014-06-30", "2015-06-30", "2016-06-30",
-              "2017-06-30", "2018-06-30", "2019-06-30", "2020-06-30", "2021-06-30", "2022-06-30", "2023-06-30"],
-    "horizons_years": [3, 5],
+    "dates": [
+      "2011-06-30",
+      "2012-06-30",
+      "2013-06-30",
+      "2014-06-30",
+      "2015-06-30",
+      "2016-06-30",
+      "2017-06-30",
+      "2018-06-30",
+      "2019-06-30",
+      "2020-06-30",
+      "2021-06-30",
+      "2022-06-30",
+      "2023-06-30",
+      "2024-06-30",
+      "2025-06-30"
+    ],
+    "horizons_years": [
+      3,
+      5
+    ],
     "primary_horizon_years": 5,
     "regimes": {
-      "2011-2013 recuperación tras la crisis": ["2011-06-30", "2012-06-30", "2013-06-30"],
-      "2014-2016 petróleo, dólar fuerte y frenazo industrial": ["2014-06-30", "2015-06-30", "2016-06-30"],
-      "2017-2019 final de ciclo (ventanas con la covid)": ["2017-06-30", "2018-06-30", "2019-06-30"],
-      "2020-2023 covid, estímulos y subida de tipos de 2022": ["2020-06-30", "2021-06-30", "2022-06-30", "2023-06-30"]
+      "2011-2013 recuperación tras la crisis": [
+        "2011-06-30",
+        "2012-06-30",
+        "2013-06-30"
+      ],
+      "2014-2016 petróleo, dólar fuerte y frenazo industrial": [
+        "2014-06-30",
+        "2015-06-30",
+        "2016-06-30"
+      ],
+      "2017-2019 final de ciclo (ventanas con la covid)": [
+        "2017-06-30",
+        "2018-06-30",
+        "2019-06-30"
+      ],
+      "2020-2025 covid, estímulos, subida de tipos de 2022 e IA": [
+        "2020-06-30",
+        "2021-06-30",
+        "2022-06-30",
+        "2023-06-30",
+        "2024-06-30",
+        "2025-06-30"
+      ]
     },
-    "train": ["2011-06-30", "2012-06-30", "2013-06-30", "2014-06-30", "2015-06-30", "2016-06-30"],
-    "test": ["2017-06-30", "2018-06-30", "2019-06-30", "2020-06-30", "2021-06-30", "2022-06-30", "2023-06-30"]
+    "train": [
+      "2011-06-30",
+      "2012-06-30",
+      "2013-06-30",
+      "2014-06-30",
+      "2015-06-30",
+      "2016-06-30"
+    ],
+    "test": [
+      "2017-06-30",
+      "2018-06-30",
+      "2019-06-30",
+      "2020-06-30",
+      "2021-06-30",
+      "2022-06-30",
+      "2023-06-30",
+      "2024-06-30",
+      "2025-06-30"
+    ]
   },
   "population": {
     "description": "Universo de cada cohorte con la higiene de mid_large: mismos perfiles excluidos, sin emisores extranjeros, empresa activa (último periodo a menos de active_max_days de la fecha) y tamaño: capitalización flotante del último 10-K (dei:EntityPublicFloat, medida como mucho max_float_age_days antes) >= min_market_cap_usd deflactado por el nivel del SPY (sin dividendos) entre la fecha del flotante y reference_date. Dentro de ese universo, las 'que ya crecen' (growers) son la población principal del estudio.",
-    "exclude_profiles": ["REIT", "SPAC", "FUND", "NO_COMMON", "BANK", "INSURANCE", "COMMODITY", "BIOTECH"],
+    "exclude_profiles": [
+      "REIT",
+      "SPAC",
+      "FUND",
+      "NO_COMMON",
+      "BANK",
+      "INSURANCE",
+      "COMMODITY",
+      "BIOTECH"
+    ],
     "min_market_cap_usd": 3600000000,
     "reference_date": "2026-11-20",
     "max_float_age_days": 550,
     "active_max_days": 200,
-    "growers": {"metric": "revenue_cagr_3y_or_annual", "min": 0.08},
+    "growers": {
+      "metric": "revenue_cagr_3y_or_annual",
+      "min": 0.08
+    },
     "scan_min_revenue_usd": 50000000
   },
   "outcomes": {
@@ -31,90 +97,546 @@
     "labels": {
       "compounder": {
         "label": "Compounder: ventas >= 10 % anual y ROIC final >= 12 % sin caer más de 2 puntos (niveles topados al 50 % para medir la caída)",
-        "rev_cagr_min": 0.10, "roic_end_min": 0.12, "roic_change_min": -0.02, "roic_cap_for_change": 0.5
+        "rev_cagr_min": 0.1,
+        "roic_end_min": 0.12,
+        "roic_change_min": -0.02,
+        "roic_cap_for_change": 0.5
       },
       "compounder_rising": {
         "label": "Compounder con ROIC creciente: ventas >= 10 % anual, ROIC final >= 12 % y por encima del inicial",
-        "rev_cagr_min": 0.10, "roic_end_min": 0.12, "roic_change_min": 0.0, "roic_cap_for_change": 0.5
+        "rev_cagr_min": 0.1,
+        "roic_end_min": 0.12,
+        "roic_change_min": 0.0,
+        "roic_cap_for_change": 0.5
       },
       "sustained_growth": {
         "label": "Crecimiento sostenido: ventas >= 10 % anual (sin mirar la rentabilidad)",
-        "rev_cagr_min": 0.10
+        "rev_cagr_min": 0.1
       },
       "fade": {
         "label": "Frenazo o deterioro: ventas < 3 % anual o ROIC final < 5 %",
-        "rev_cagr_below": 0.03, "roic_end_below": 0.05
+        "rev_cagr_below": 0.03,
+        "roic_end_below": 0.05
       }
     },
     "primary_label": "compounder"
   },
+  "returns": {
+    "description": "Rentabilidad total anualizada de la acción (dividendos reinvertidos) y del SPY desde t0, a cada horizonte; solo empresas que siguen cotizando hoy (sesgo de supervivencia, ver src/study/prices.py).",
+    "horizons_years": [
+      1,
+      3,
+      5
+    ]
+  },
   "recency": {
-    "period_weights": [0.35, 0.25, 0.2, 0.12, 0.08],
-    "transition_weights": [0.4, 0.3, 0.2, 0.1],
-    "cagr_span_weights": [[3, 0.5], [4, 0.3], [5, 0.2]],
+    "period_weights": [
+      0.35,
+      0.25,
+      0.2,
+      0.12,
+      0.08
+    ],
+    "transition_weights": [
+      0.4,
+      0.3,
+      0.2,
+      0.1
+    ],
+    "cagr_span_weights": [
+      [
+        3,
+        0.5
+      ],
+      [
+        4,
+        0.3
+      ],
+      [
+        5,
+        0.2
+      ]
+    ],
     "drawdown_decay_per_year": 0.1,
     "drawdown_min_factor": 0.5
   },
   "variables": {
     "description": "Variables candidatas en t0. 'spec' usa el formato de los inputs del score (src/scoring/inputs.py), así una variable que gane pasa tal cual a config/strategies/mid_large.json; 'study' son variables nuevas del estudio (src/study/variables.py) que se llevarían al catálogo solo si ganan; 'sector' se calculan sobre todo el panel de la cohorte (todas las empresas con SIC, también pequeñas y desaparecidas). 'hypothesis' es el signo esperado (+ más es mejor), solo para leer el informe.",
     "items": {
-      "rev_cagr_3y":            {"group": "Crecimiento", "label": "Ventas: crecimiento anual 3 años", "spec": {"metric": "revenue_cagr_3y_or_annual"}, "hypothesis": "+"},
-      "rev_growth_ttm":         {"group": "Crecimiento", "label": "Ventas: crecimiento último año", "spec": {"metric": "revenue_growth_ttm_yoy"}, "hypothesis": "+"},
-      "rev_acceleration":       {"group": "Crecimiento", "label": "Aceleración de ventas (último año frente al anterior)", "spec": {"metric": "revenue_growth_acceleration"}, "hypothesis": "+"},
-      "rev_cagr_blend":         {"group": "Crecimiento", "label": "Ventas: crecimiento mezclado 3-5 años", "spec": {"series": "revenue_annual", "aggregate": "cagr_blend"}, "hypothesis": "+"},
-      "rev_growth_consistency": {"group": "Crecimiento", "label": "Consistencia: años con ventas al alza", "spec": {"series": "revenue_annual", "aggregate": "growth_share", "params": {"min_transitions": 2}}, "hypothesis": "+"},
-      "rev_growth_volatility":  {"group": "Crecimiento", "label": "Volatilidad del crecimiento anual de ventas", "study": "revenue_growth_volatility", "hypothesis": "-"},
-      "rev_drawdown":           {"group": "Crecimiento", "label": "Caída máxima de ventas (5 años)", "spec": {"series": "revenue_annual", "aggregate": "decayed_drawdown"}, "hypothesis": "-"},
-      "gp_cagr_3y":             {"group": "Crecimiento", "label": "Beneficio bruto: crecimiento anual 3 años", "spec": {"metric": "gross_profit_cagr_3y"}, "hypothesis": "+"},
-      "rev_per_share_cagr_3y":  {"group": "Crecimiento", "label": "Ventas por acción: crecimiento anual 3 años", "spec": {"metric": "revenue_per_share_cagr_3y"}, "hypothesis": "+"},
-      "size_log_revenue":       {"group": "Crecimiento", "label": "Tamaño: log10 de las ventas", "study": "log_revenue", "hypothesis": "-"},
-
-      "acquisitions_to_revenue_3y": {"group": "Orgánico o comprado", "label": "Adquisiciones pagadas 3 años / ventas", "study": "acquisitions_to_revenue_3y", "hypothesis": "-"},
-      "goodwill_to_assets":     {"group": "Orgánico o comprado", "label": "Fondo de comercio / activos", "study": "goodwill_to_assets", "hypothesis": "-"},
-      "goodwill_share_of_asset_growth": {"group": "Orgánico o comprado", "label": "Parte del aumento de activos (3 años) que es fondo de comercio", "study": "goodwill_share_of_asset_growth", "hypothesis": "-"},
-
-      "roic_latest":            {"group": "Rentabilidad y reinversión", "label": "ROIC último ejercicio (con años de pérdidas)", "study": "roic_wl_latest", "hypothesis": "+"},
-      "roic_mean":              {"group": "Rentabilidad y reinversión", "label": "ROIC medio ponderado 5 años (con años de pérdidas)", "study": "roic_wl_mean", "hypothesis": "+"},
-      "roic_trend":             {"group": "Rentabilidad y reinversión", "label": "Tendencia del ROIC (puntos por año, con años de pérdidas)", "study": "roic_wl_trend", "hypothesis": "+"},
-      "roic_stability":         {"group": "Rentabilidad y reinversión", "label": "Variabilidad del ROIC del catálogo (coef. de variación, solo años con beneficio)", "spec": {"series": "roic_annual", "aggregate": "recency_cv"}, "hypothesis": "-"},
-      "roiic":                  {"group": "Rentabilidad y reinversión", "label": "ROIIC: NOPAT ganado por capital invertido nuevo (3 años)", "study": "roiic_wl", "hypothesis": "+"},
-      "reinvestment_rate":      {"group": "Rentabilidad y reinversión", "label": "Tasa de reinversión: aumento del capital invertido / NOPAT (3 años)", "study": "reinvestment_rate_3y", "hypothesis": "+"},
-      "incremental_operating_margin": {"group": "Rentabilidad y reinversión", "label": "Margen operativo incremental (Δ beneficio / Δ ventas)", "spec": {"series": "operating_income_annual", "aggregate": "incremental", "base": "revenue_annual", "params": {"transitions": 3, "min_transitions": 2, "min_base_growth": 0.02}}, "hypothesis": "+"},
-      "operating_margin":       {"group": "Rentabilidad y reinversión", "label": "Margen operativo medio 5 años", "spec": {"series": "operating_margin_annual", "aggregate": "recency_mean"}, "hypothesis": "+"},
-      "operating_margin_trend": {"group": "Rentabilidad y reinversión", "label": "Tendencia del margen operativo (puntos por año)", "spec": {"series": "operating_margin_annual", "aggregate": "recency_slope", "params": {"scale": 100}}, "hypothesis": "+"},
-      "operating_leverage":     {"group": "Rentabilidad y reinversión", "label": "Apalancamiento operativo: crecimiento del beneficio operativo − de las ventas (3 años)", "study": "operating_leverage_3y", "hypothesis": "+"},
-
-      "gross_margin":           {"group": "Ventaja", "label": "Margen bruto medio 5 años", "spec": {"series": "gross_margin_annual", "aggregate": "recency_mean"}, "hypothesis": "+"},
-      "gross_margin_trend":     {"group": "Ventaja", "label": "Tendencia del margen bruto (puntos por año)", "spec": {"series": "gross_margin_annual", "aggregate": "recency_slope", "params": {"scale": 100}}, "hypothesis": "+"},
-      "gross_margin_stability": {"group": "Ventaja", "label": "Variabilidad del margen bruto (coef. de variación)", "spec": {"series": "gross_margin_annual", "aggregate": "recency_cv"}, "hypothesis": "-"},
-      "gross_profit_to_assets": {"group": "Ventaja", "label": "Beneficio bruto / activos", "spec": {"series": "gross_profit_to_assets_annual", "aggregate": "recency_mean"}, "hypothesis": "+"},
-      "rnd_intensity":          {"group": "Ventaja", "label": "I+D / ventas", "spec": {"metric": "rnd_intensity_ttm"}, "hypothesis": "+"},
-      "asset_turnover":         {"group": "Ventaja", "label": "Rotación de activos", "spec": {"metric": "asset_turnover"}, "hypothesis": "+"},
-
-      "fcf_margin":             {"group": "Caja y financiación", "label": "Margen de FCF (12 meses)", "spec": {"metric": "fcf_margin"}, "hypothesis": "+"},
-      "maintenance_fcf_margin": {"group": "Caja y financiación", "label": "Margen de caja de mantenimiento − SBC (12 meses)", "spec": {"metric": "maintenance_fcf_margin"}, "hypothesis": "+"},
-      "fcf_positive_years":     {"group": "Caja y financiación", "label": "Años con FCF positivo (5 años)", "spec": {"metric": "fcf_positive_years_share"}, "hypothesis": "+"},
-      "cash_conversion":        {"group": "Caja y financiación", "label": "FCF − SBC / EBITDA medio", "spec": {"series": "fcf_after_sbc_to_ebitda_annual", "aggregate": "recency_mean"}, "hypothesis": "+"},
-      "capex_intensity":        {"group": "Caja y financiación", "label": "Capex / ventas", "spec": {"metric": "capex_intensity_ttm"}, "hypothesis": "-"},
-      "sbc_to_revenue":         {"group": "Caja y financiación", "label": "Remuneración en acciones / ventas", "spec": {"series": "sbc_to_revenue_annual", "aggregate": "latest"}, "hypothesis": "-"},
-      "dilution":               {"group": "Caja y financiación", "label": "Dilución media anual", "spec": {"series": "shares_diluted_weighted_avg_annual", "aggregate": "mean_change"}, "hypothesis": "-"},
-      "net_debt_to_operating_income": {"group": "Caja y financiación", "label": "Deuda neta / beneficio operativo", "spec": {"metric": "net_debt_to_operating_income"}, "hypothesis": "-"},
-
-      "accruals_to_assets":     {"group": "Señales adelantadas y calidad del beneficio", "label": "Devengos / activos", "spec": {"metric": "accruals_to_assets"}, "hypothesis": "-"},
-      "asset_growth":           {"group": "Señales adelantadas y calidad del beneficio", "label": "Crecimiento medio de los activos", "spec": {"series": "total_assets_annual", "aggregate": "mean_change"}, "hypothesis": "-"},
-      "deferred_revenue_vs_revenue": {"group": "Señales adelantadas y calidad del beneficio", "label": "Ingresos diferidos: crecimiento − crecimiento de ventas (1 año)", "study": "deferred_revenue_vs_revenue", "hypothesis": "+"},
-      "working_capital_vs_revenue": {"group": "Señales adelantadas y calidad del beneficio", "label": "Cobros + inventario: crecimiento − crecimiento de ventas (1 año)", "study": "working_capital_vs_revenue", "hypothesis": "-"},
-      "piotroski":              {"group": "Señales adelantadas y calidad del beneficio", "label": "Piotroski F-score", "spec": {"metric": "piotroski_f_score"}, "hypothesis": "+"},
-
-      "sector_growth_3y":       {"group": "Pista y sector", "label": "Crecimiento de las ventas de su sector FF48 (3 años, mismas empresas)", "sector": "sector_growth_3y", "hypothesis": "+"},
-      "sector_share":           {"group": "Pista y sector", "label": "Cuota de la empresa en las ventas de su sector FF48", "sector": "sector_share", "hypothesis": "-"},
-      "growth_vs_sector":       {"group": "Pista y sector", "label": "Crecimiento 3 años − crecimiento de su sector", "sector": "growth_vs_sector", "hypothesis": "+"},
-      "analog_base_rate":       {"group": "Pista y sector", "label": "Tasa base: crecimiento posterior (3 años) de análogos con desenlace ya conocido", "sector": "analog_base_rate", "hypothesis": "+"}
+      "rev_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Ventas: crecimiento anual 3 años",
+        "spec": {
+          "metric": "revenue_cagr_3y_or_annual"
+        },
+        "hypothesis": "+"
+      },
+      "rev_growth_ttm": {
+        "group": "Crecimiento",
+        "label": "Ventas: crecimiento último año",
+        "spec": {
+          "metric": "revenue_growth_ttm_yoy"
+        },
+        "hypothesis": "+"
+      },
+      "rev_acceleration": {
+        "group": "Crecimiento",
+        "label": "Aceleración de ventas (último año frente al anterior)",
+        "spec": {
+          "metric": "revenue_growth_acceleration"
+        },
+        "hypothesis": "+"
+      },
+      "rev_cagr_blend": {
+        "group": "Crecimiento",
+        "label": "Ventas: crecimiento mezclado 3-5 años",
+        "spec": {
+          "series": "revenue_annual",
+          "aggregate": "cagr_blend"
+        },
+        "hypothesis": "+"
+      },
+      "rev_growth_consistency": {
+        "group": "Crecimiento",
+        "label": "Consistencia: años con ventas al alza",
+        "spec": {
+          "series": "revenue_annual",
+          "aggregate": "growth_share",
+          "params": {
+            "min_transitions": 2
+          }
+        },
+        "hypothesis": "+"
+      },
+      "rev_growth_volatility": {
+        "group": "Crecimiento",
+        "label": "Volatilidad del crecimiento anual de ventas",
+        "hypothesis": "-",
+        "spec": {
+          "series": "revenue_annual",
+          "aggregate": "change_std",
+          "params": {
+            "min_transitions": 3
+          }
+        }
+      },
+      "rev_drawdown": {
+        "group": "Crecimiento",
+        "label": "Caída máxima de ventas (5 años)",
+        "spec": {
+          "series": "revenue_annual",
+          "aggregate": "decayed_drawdown"
+        },
+        "hypothesis": "-"
+      },
+      "gp_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Beneficio bruto: crecimiento anual 3 años",
+        "spec": {
+          "metric": "gross_profit_cagr_3y"
+        },
+        "hypothesis": "+"
+      },
+      "rev_per_share_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Ventas por acción: crecimiento anual 3 años (o 2-3 ejercicios)",
+        "spec": {
+          "metric": "revenue_per_share_cagr_3y_or_annual"
+        },
+        "hypothesis": "+"
+      },
+      "size_log_revenue": {
+        "group": "Crecimiento",
+        "label": "Tamaño: log10 de las ventas",
+        "study": "log_revenue",
+        "hypothesis": "-"
+      },
+      "acquisitions_to_revenue_3y": {
+        "group": "Orgánico o comprado",
+        "label": "Adquisiciones pagadas 3 años / ventas",
+        "hypothesis": "-",
+        "spec": {
+          "metric": "acquisitions_to_revenue_3y"
+        }
+      },
+      "goodwill_to_assets": {
+        "group": "Orgánico o comprado",
+        "label": "Fondo de comercio / activos",
+        "study": "goodwill_to_assets",
+        "hypothesis": "-"
+      },
+      "goodwill_share_of_asset_growth": {
+        "group": "Orgánico o comprado",
+        "label": "Parte del aumento de activos (3 años) que es fondo de comercio",
+        "hypothesis": "-",
+        "spec": {
+          "metric": "goodwill_share_of_asset_growth_3y"
+        }
+      },
+      "roic_latest": {
+        "group": "Rentabilidad y reinversión",
+        "label": "ROIC último ejercicio (con años de pérdidas)",
+        "hypothesis": "+",
+        "spec": {
+          "series": "roic_with_losses_annual",
+          "aggregate": "latest"
+        }
+      },
+      "roic_mean": {
+        "group": "Rentabilidad y reinversión",
+        "label": "ROIC medio ponderado 5 años (con años de pérdidas)",
+        "hypothesis": "+",
+        "spec": {
+          "series": "roic_with_losses_annual",
+          "aggregate": "recency_mean"
+        }
+      },
+      "roic_trend": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Tendencia del ROIC (puntos por año, con años de pérdidas)",
+        "hypothesis": "+",
+        "spec": {
+          "series": "roic_with_losses_annual",
+          "aggregate": "recency_slope",
+          "params": {
+            "scale": 100
+          }
+        }
+      },
+      "roic_stability": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Variabilidad del ROIC del catálogo (coef. de variación, solo años con beneficio)",
+        "spec": {
+          "series": "roic_annual",
+          "aggregate": "recency_cv"
+        },
+        "hypothesis": "-"
+      },
+      "roiic": {
+        "group": "Rentabilidad y reinversión",
+        "label": "ROIIC: NOPAT ganado por capital invertido nuevo (3 años)",
+        "hypothesis": "+",
+        "spec": {
+          "series": "nopat_with_losses_annual",
+          "aggregate": "incremental",
+          "base": "operating_invested_capital_annual",
+          "params": {
+            "transitions": 3,
+            "min_transitions": 2,
+            "min_base_growth": 0.02
+          }
+        }
+      },
+      "reinvestment_rate": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Tasa de reinversión: aumento del capital invertido / NOPAT (3 años)",
+        "study": "reinvestment_rate_3y",
+        "hypothesis": "+"
+      },
+      "incremental_operating_margin": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Margen operativo incremental (Δ beneficio / Δ ventas)",
+        "spec": {
+          "series": "operating_income_annual",
+          "aggregate": "incremental",
+          "base": "revenue_annual",
+          "params": {
+            "transitions": 3,
+            "min_transitions": 2,
+            "min_base_growth": 0.02
+          }
+        },
+        "hypothesis": "+"
+      },
+      "operating_margin": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Margen operativo medio 5 años",
+        "spec": {
+          "series": "operating_margin_annual",
+          "aggregate": "recency_mean"
+        },
+        "hypothesis": "+"
+      },
+      "operating_margin_trend": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Tendencia del margen operativo (puntos por año)",
+        "spec": {
+          "series": "operating_margin_annual",
+          "aggregate": "recency_slope",
+          "params": {
+            "scale": 100
+          }
+        },
+        "hypothesis": "+"
+      },
+      "operating_leverage": {
+        "group": "Rentabilidad y reinversión",
+        "label": "Apalancamiento operativo: crecimiento del beneficio operativo − de las ventas (3 años)",
+        "study": "operating_leverage_3y",
+        "hypothesis": "+"
+      },
+      "gross_margin": {
+        "group": "Ventaja",
+        "label": "Margen bruto medio 5 años",
+        "spec": {
+          "series": "gross_margin_annual",
+          "aggregate": "recency_mean"
+        },
+        "hypothesis": "+"
+      },
+      "gross_margin_trend": {
+        "group": "Ventaja",
+        "label": "Tendencia del margen bruto (puntos por año)",
+        "spec": {
+          "series": "gross_margin_annual",
+          "aggregate": "recency_slope",
+          "params": {
+            "scale": 100
+          }
+        },
+        "hypothesis": "+"
+      },
+      "gross_margin_stability": {
+        "group": "Ventaja",
+        "label": "Variabilidad del margen bruto (coef. de variación)",
+        "spec": {
+          "series": "gross_margin_annual",
+          "aggregate": "recency_cv"
+        },
+        "hypothesis": "-"
+      },
+      "gross_profit_to_assets": {
+        "group": "Ventaja",
+        "label": "Beneficio bruto / activos",
+        "spec": {
+          "series": "gross_profit_to_assets_annual",
+          "aggregate": "recency_mean"
+        },
+        "hypothesis": "+"
+      },
+      "rnd_intensity": {
+        "group": "Ventaja",
+        "label": "I+D / ventas",
+        "spec": {
+          "metric": "rnd_intensity_ttm"
+        },
+        "hypothesis": "+"
+      },
+      "asset_turnover": {
+        "group": "Ventaja",
+        "label": "Rotación de activos",
+        "spec": {
+          "metric": "asset_turnover"
+        },
+        "hypothesis": "+"
+      },
+      "fcf_margin": {
+        "group": "Caja y financiación",
+        "label": "Margen de FCF (12 meses)",
+        "spec": {
+          "metric": "fcf_margin"
+        },
+        "hypothesis": "+"
+      },
+      "maintenance_fcf_margin": {
+        "group": "Caja y financiación",
+        "label": "Margen de caja de mantenimiento − SBC (12 meses)",
+        "spec": {
+          "metric": "maintenance_fcf_margin"
+        },
+        "hypothesis": "+"
+      },
+      "fcf_positive_years": {
+        "group": "Caja y financiación",
+        "label": "Años con FCF positivo (5 años)",
+        "spec": {
+          "metric": "fcf_positive_years_share"
+        },
+        "hypothesis": "+"
+      },
+      "cash_conversion": {
+        "group": "Caja y financiación",
+        "label": "FCF − SBC / EBITDA medio",
+        "spec": {
+          "series": "fcf_after_sbc_to_ebitda_annual",
+          "aggregate": "recency_mean"
+        },
+        "hypothesis": "+"
+      },
+      "capex_intensity": {
+        "group": "Caja y financiación",
+        "label": "Capex / ventas",
+        "spec": {
+          "metric": "capex_intensity_ttm"
+        },
+        "hypothesis": "-"
+      },
+      "sbc_to_revenue": {
+        "group": "Caja y financiación",
+        "label": "Remuneración en acciones / ventas",
+        "spec": {
+          "series": "sbc_to_revenue_annual",
+          "aggregate": "latest"
+        },
+        "hypothesis": "-"
+      },
+      "dilution": {
+        "group": "Caja y financiación",
+        "label": "Dilución media anual",
+        "spec": {
+          "series": "shares_diluted_weighted_avg_annual",
+          "aggregate": "mean_change"
+        },
+        "hypothesis": "-"
+      },
+      "net_debt_to_operating_income": {
+        "group": "Caja y financiación",
+        "label": "Deuda neta / beneficio operativo",
+        "spec": {
+          "metric": "net_debt_to_operating_income"
+        },
+        "hypothesis": "-"
+      },
+      "net_debt_to_operating_income_or_loss": {
+        "group": "Caja y financiación",
+        "label": "Deuda neta / beneficio operativo; con pérdidas, caja neta = −1 y deuda neta = 10 (lo peor)",
+        "spec": {
+          "metric": "net_debt_to_operating_income_or_loss"
+        },
+        "hypothesis": "-"
+      },
+      "accruals_to_assets": {
+        "group": "Señales adelantadas y calidad del beneficio",
+        "label": "Devengos / activos",
+        "spec": {
+          "metric": "accruals_to_assets"
+        },
+        "hypothesis": "-"
+      },
+      "asset_growth": {
+        "group": "Señales adelantadas y calidad del beneficio",
+        "label": "Crecimiento medio de los activos",
+        "spec": {
+          "series": "total_assets_annual",
+          "aggregate": "mean_change"
+        },
+        "hypothesis": "-"
+      },
+      "deferred_revenue_vs_revenue": {
+        "group": "Señales adelantadas y calidad del beneficio",
+        "label": "Ingresos diferidos: crecimiento − crecimiento de ventas (1 año)",
+        "study": "deferred_revenue_vs_revenue",
+        "hypothesis": "+"
+      },
+      "working_capital_vs_revenue": {
+        "group": "Señales adelantadas y calidad del beneficio",
+        "label": "Cobros + inventario: crecimiento − crecimiento de ventas (1 año)",
+        "study": "working_capital_vs_revenue",
+        "hypothesis": "-"
+      },
+      "piotroski": {
+        "group": "Señales adelantadas y calidad del beneficio",
+        "label": "Piotroski F-score",
+        "spec": {
+          "metric": "piotroski_f_score"
+        },
+        "hypothesis": "+"
+      },
+      "sector_growth_3y": {
+        "group": "Pista y sector",
+        "label": "Crecimiento de las ventas de su sector FF48 (3 años, mismas empresas)",
+        "sector": "sector_growth_3y",
+        "hypothesis": "+"
+      },
+      "sector_share": {
+        "group": "Pista y sector",
+        "label": "Cuota de la empresa en las ventas de su sector FF48",
+        "sector": "sector_share",
+        "hypothesis": "-"
+      },
+      "growth_vs_sector": {
+        "group": "Pista y sector",
+        "label": "Crecimiento 3 años − crecimiento de su sector",
+        "sector": "growth_vs_sector",
+        "hypothesis": "+"
+      },
+      "implied_return_full_growth": {
+        "group": "Precio",
+        "label": "Rentabilidad implícita mecánica: caja del accionista con todo su crecimiento por acción (3 años) que se frena hasta el 2,5 % en 10 años",
+        "study": "implied_return_full_growth",
+        "hypothesis": "+"
+      },
+      "implied_return_half_growth": {
+        "group": "Precio",
+        "label": "Rentabilidad implícita mecánica con la mitad del crecimiento",
+        "study": "implied_return_half_growth",
+        "hypothesis": "+"
+      },
+      "implied_return_no_growth": {
+        "group": "Precio",
+        "label": "Rentabilidad implícita mecánica sin crecimiento propio",
+        "study": "implied_return_no_growth",
+        "hypothesis": "+"
+      },
+      "owner_yield": {
+        "group": "Precio",
+        "label": "Caja normal de mantenimiento − SBC + 50 % I+D / valor de empresa (la de value)",
+        "spec": {
+          "metric": "normalized_maintenance_fcf_rnd_to_ev"
+        },
+        "hypothesis": "+"
+      },
+      "fcf_sbc_yield": {
+        "group": "Precio",
+        "label": "FCF − SBC / valor de empresa",
+        "spec": {
+          "metric": "fcf_after_sbc_to_ev"
+        },
+        "hypothesis": "+"
+      },
+      "operating_income_yield": {
+        "group": "Precio",
+        "label": "Beneficio operativo normalizado + 50 % I+D / valor de empresa",
+        "spec": {
+          "metric": "normalized_operating_income_rnd_to_ev"
+        },
+        "hypothesis": "+"
+      },
+      "gross_profit_yield": {
+        "group": "Precio",
+        "label": "Beneficio bruto / valor de empresa",
+        "spec": {
+          "metric": "gross_profit_to_ev"
+        },
+        "hypothesis": "+"
+      },
+      "sales_yield": {
+        "group": "Precio",
+        "label": "Ventas / valor de empresa",
+        "study": "sales_to_ev",
+        "hypothesis": "+"
+      },
+      "growth_adjusted_sales_yield": {
+        "group": "Precio",
+        "label": "Ventas ajustadas por crecimiento / valor de empresa",
+        "spec": {
+          "metric": "growth_adjusted_sales_to_ev"
+        },
+        "hypothesis": "+"
+      },
+      "analog_base_rate": {
+        "group": "Pista y sector",
+        "label": "Tasa base: crecimiento posterior (3 años) de análogos con desenlace ya conocido",
+        "sector": "analog_base_rate",
+        "hypothesis": "+"
+      }
     }
   },
   "analog": {
     "description": "Tasa base de cada observación (vía 3 de la triangulación de DEEP en versión mecánica): mediana del crecimiento de ventas a horizon_years de las observaciones de cohortes anteriores cuyo desenlace ya se conocía en t0 (t0' + horizonte <= t0), del mismo sector FF48 (FF12 si hay menos de min_analogs) y con crecimiento de partida a menos de growth_band.",
-    "horizon_years": 3, "growth_band": 0.05, "min_analogs": 15
+    "horizon_years": 3,
+    "growth_band": 0.05,
+    "min_analogs": 15
   },
   "analysis": {
     "quantiles": 5,
@@ -122,5 +644,268 @@
     "logistic_l2": 1.0,
     "max_model_variables": 8,
     "redundancy_rho": 0.7
+  },
+  "portfolio_test": {
+    "description": "Carteras simuladas (src/study/returns.py): top_n por la nota de cada propuesta en cada cohorte, igual peso, un año y rebalanceo. Las propuestas de calidad son pilares de variables (+ más es mejor, - menos es mejor) puntuadas por su percentil en la cohorte, como un pilar de FAST.",
+    "top_n": 15,
+    "quality_proposals": {
+      "4_pilares": {
+        "label": "rentabilidad del capital, ventaja, calidad del crecimiento y balance, 25 % cada uno",
+        "pillars": {
+          "capital": {
+            "weight": 0.25,
+            "variables": {
+              "roic_latest": "+",
+              "roiic": "+",
+              "maintenance_fcf_margin": "+"
+            }
+          },
+          "ventaja": {
+            "weight": 0.25,
+            "variables": {
+              "gross_margin": "+",
+              "gross_margin_stability": "-",
+              "gross_profit_to_assets": "+"
+            }
+          },
+          "crecimiento": {
+            "weight": 0.25,
+            "variables": {
+              "rev_per_share_cagr_3y": "+",
+              "rev_growth_volatility": "-",
+              "acquisitions_to_revenue_3y": "-",
+              "goodwill_share_of_asset_growth": "-"
+            }
+          },
+          "balance": {
+            "weight": 0.25,
+            "variables": {
+              "net_debt_to_operating_income_or_loss": "-"
+            }
+          }
+        }
+      },
+      "4_pilares_balance_40": {
+        "label": "los mismos con el balance al 40 % y el resto al 20 %",
+        "pillars": {
+          "capital": {
+            "weight": 0.2,
+            "variables": {
+              "roic_latest": "+",
+              "roiic": "+",
+              "maintenance_fcf_margin": "+"
+            }
+          },
+          "ventaja": {
+            "weight": 0.2,
+            "variables": {
+              "gross_margin": "+",
+              "gross_margin_stability": "-",
+              "gross_profit_to_assets": "+"
+            }
+          },
+          "crecimiento": {
+            "weight": 0.2,
+            "variables": {
+              "rev_per_share_cagr_3y": "+",
+              "rev_growth_volatility": "-",
+              "acquisitions_to_revenue_3y": "-",
+              "goodwill_share_of_asset_growth": "-"
+            }
+          },
+          "balance": {
+            "weight": 0.4,
+            "variables": {
+              "net_debt_to_operating_income_or_loss": "-"
+            }
+          }
+        }
+      },
+      "3_pilares_sin_balance": {
+        "label": "sin el pilar de balance",
+        "pillars": {
+          "capital": {
+            "weight": 0.3333333333333333,
+            "variables": {
+              "roic_latest": "+",
+              "roiic": "+",
+              "maintenance_fcf_margin": "+"
+            }
+          },
+          "ventaja": {
+            "weight": 0.3333333333333333,
+            "variables": {
+              "gross_margin": "+",
+              "gross_margin_stability": "-",
+              "gross_profit_to_assets": "+"
+            }
+          },
+          "crecimiento": {
+            "weight": 0.3333333333333333,
+            "variables": {
+              "rev_per_share_cagr_3y": "+",
+              "rev_growth_volatility": "-",
+              "acquisitions_to_revenue_3y": "-",
+              "goodwill_share_of_asset_growth": "-"
+            }
+          }
+        }
+      },
+      "4_variables_logistica": {
+        "label": "las 4 de la regresión: deuda, margen bruto, ventas por acción y ROIIC",
+        "pillars": {
+          "a": {
+            "weight": 0.25,
+            "variables": {
+              "net_debt_to_operating_income_or_loss": "-"
+            }
+          },
+          "b": {
+            "weight": 0.25,
+            "variables": {
+              "gross_margin": "+"
+            }
+          },
+          "c": {
+            "weight": 0.25,
+            "variables": {
+              "rev_per_share_cagr_3y": "+"
+            }
+          },
+          "d": {
+            "weight": 0.25,
+            "variables": {
+              "roiic": "+"
+            }
+          }
+        }
+      },
+      "4_pilares_con_tendencias": {
+        "label": "4 pilares + tendencia del ROIC, I+D y crecimiento del sector (hipótesis débiles)",
+        "pillars": {
+          "capital": {
+            "weight": 0.25,
+            "variables": {
+              "roic_latest": "+",
+              "roiic": "+",
+              "maintenance_fcf_margin": "+",
+              "roic_trend": "+"
+            }
+          },
+          "ventaja": {
+            "weight": 0.25,
+            "variables": {
+              "gross_margin": "+",
+              "gross_margin_stability": "-",
+              "gross_profit_to_assets": "+",
+              "rnd_intensity": "+"
+            }
+          },
+          "crecimiento": {
+            "weight": 0.25,
+            "variables": {
+              "rev_per_share_cagr_3y": "+",
+              "rev_growth_volatility": "-",
+              "acquisitions_to_revenue_3y": "-",
+              "goodwill_share_of_asset_growth": "-",
+              "sector_growth_3y": "+"
+            }
+          },
+          "balance": {
+            "weight": 0.25,
+            "variables": {
+              "net_debt_to_operating_income_or_loss": "-"
+            }
+          }
+        }
+      },
+      "solo_roic": {
+        "label": "solo el ROIC (referencia)",
+        "pillars": {
+          "a": {
+            "weight": 1.0,
+            "variables": {
+              "roic_latest": "+"
+            }
+          }
+        }
+      },
+      "solo_crecimiento": {
+        "label": "solo el crecimiento de ventas a 3 años (referencia ingenua)",
+        "pillars": {
+          "a": {
+            "weight": 1.0,
+            "variables": {
+              "rev_cagr_3y": "+"
+            }
+          }
+        }
+      }
+    },
+    "base_proposal": "4_pilares",
+    "valuations": [
+      "implied_return_full_growth",
+      "implied_return_half_growth",
+      "implied_return_no_growth",
+      "owner_yield",
+      "fcf_sbc_yield",
+      "gross_profit_yield",
+      "sales_yield",
+      "growth_adjusted_sales_yield"
+    ],
+    "quality_exponents": [
+      0.8,
+      0.65,
+      0.5
+    ],
+    "base_valuation": {
+      "variable": "implied_return_half_growth",
+      "exponent": 0.65
+    },
+    "gates": {
+      "universo sin filtro de crecimiento": null,
+      "ventas 3a >= 5 %": {
+        "variable": "rev_cagr_3y",
+        "min": 0.05
+      },
+      "ventas 3a >= 8 %": {
+        "variable": "rev_cagr_3y",
+        "min": 0.08
+      },
+      "ventas 3a >= 10 %": {
+        "variable": "rev_cagr_3y",
+        "min": 0.1
+      },
+      "ventas 3a >= 15 %": {
+        "variable": "rev_cagr_3y",
+        "min": 0.15
+      },
+      "ventas por acción 3a >= 8 %": {
+        "variable": "rev_per_share_cagr_3y",
+        "min": 0.08
+      }
+    }
+  },
+  "backtest": {
+    "description": "Prueba histórica con el motor real de FAST (src/study/backtest.py): en cada fecha, las empresas que alcanzan candidate_min_market_cap_usd de capitalización flotante (deflactada por el SPY) y siguen cotizando hoy pasan por la higiene, el mandato y el score de cada estrategia; top_n por nota combinada, un año, rebalanceo.",
+    "cohorts": [
+      "2011-06-30",
+      "2012-06-30",
+      "2013-06-30",
+      "2014-06-30",
+      "2015-06-30",
+      "2016-06-30",
+      "2017-06-30",
+      "2018-06-30",
+      "2019-06-30",
+      "2020-06-30",
+      "2021-06-30",
+      "2022-06-30",
+      "2023-06-30",
+      "2024-06-30",
+      "2025-06-30"
+    ],
+    "candidate_min_market_cap_usd": 1500000000,
+    "top_n": 15
   }
 }

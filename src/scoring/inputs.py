@@ -27,6 +27,8 @@ def specs(strategy: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     val = strategy["valuation"]
     for yid, y in val["yields"].items():
         out[f"yield:{yid}"] = {"metric": y["metric"]}
+        if "implied_return" in y:
+            out[f"yield:{yid}:growth"] = {"metric": y["implied_return"]["growth"]}
     if "ev_floor_to_market_cap" in val:
         out["valuation:enterprise_value"] = {"metric": "enterprise_value"}
         out["valuation:market_cap"] = {"metric": "market_cap"}

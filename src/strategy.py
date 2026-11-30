@@ -102,18 +102,23 @@ def _check(d: Dict[str, Any], where: str) -> None:
     except rules.RuleError as e:
         raise StrategyError(f"{where}: {e}") from None
     q = d["quality"]
-    _keys(q, KEYS["quality"], f"{where} quality", KEYS["quality"] - {"description"})
-    uses_drawdown = any(m["input"].get("aggregate") == "decayed_drawdown" for p in q["pillars"].values()
-                        for m in p["metrics"].values()) or any(
-        r.get("input", {}).get("aggregate") == "decayed_drawdown" for r in d["penalties"]["rules"])
-    needed = {"period_weights", "transition_weights", "cagr_span_weights"} | (
-        {"drawdown_decay_per_year", "drawdown_min_factor"} if uses_drawdown else set())
-    _keys(q["recency"], needed, f"{where} quality.recency (the drawdown weights only with the decayed_drawdown aggregate)",
-          needed)
-    _keys(q["peers"], KEYS["peers"], f"{where} quality.peers", KEYS["peers"])
+    _keys(q, KEYS["quality"], f"{where} quality", KEYS["quality"] - {"description", "peers"})
+    inputs = [m["input"] for p in q["pillars"].values() for m in p["metrics"].values()] + [
+        r["input"] for r in d["penalties"]["rules"] if "input" in r]
+    aggregates = {i.get("aggregate") for i in inputs}
+    needed = {"period_weights", "transition_weights"} | (
+        {"cagr_span_weights"} if "cagr_blend" in aggregates else set()) | (
+        {"drawdown_decay_per_year", "drawdown_min_factor"} if "decayed_drawdown" in aggregates else set())
+    _keys(q["recency"], needed, f"{where} quality.recency (cagr_span_weights only with the cagr_blend aggregate, the "
+                                f"drawdown weights only with decayed_drawdown)", needed)
+    relative = any(m["score"].get("normalization") in ("peer", "blend") for p in q["pillars"].values() for m in p["metrics"].values())
+    if relative or "peers" in q:
+        if not relative:
+            raise StrategyError(f"{where}: quality.peers is only used by peer or blend normalizations; remove it")
+        _keys(q.get("peers"), KEYS["peers"], f"{where} quality.peers", KEYS["peers"])
+        if q["peers"]["group_by"] not in GROUPS:
+            raise StrategyError(f"{where}: quality.peers.group_by must be one of {GROUPS}")
     _keys(q["business_model"], KEYS["business_model"], f"{where} quality.business_model", KEYS["business_model"])
-    if q["peers"]["group_by"] not in GROUPS:
-        raise StrategyError(f"{where}: quality.peers.group_by must be one of {GROUPS}")
     ids = set()
     for pid, p in q["pillars"].items():
         _keys(p, KEYS["pillar"], f"{where} pillar {pid}", KEYS["pillar"])
@@ -154,7 +159,12 @@ def _check(d: Dict[str, Any], where: str) -> None:
     req_val = {"yields", "yields_weight"} if "relative" in val else {"yields"}
     _keys(val, KEYS["valuation"], f"{where} valuation", req_val)
     for yid, y in val["yields"].items():
-        _keys(y, {"metric", "weight", "required_return"}, f"{where} yield {yid}", {"metric", "weight"})
+        _keys(y, {"metric", "weight", "required_return", "implied_return"}, f"{where} yield {yid}", {"metric", "weight"})
+        if "implied_return" in y:
+            keys = {"growth", "terminal_growth", "fade_years", "max_growth"}
+            _keys(y["implied_return"], keys, f"{where} yield {yid}.implied_return", keys)
+            if "ev_floor_to_market_cap" not in val:
+                raise StrategyError(f"{where} yield {yid}: implied_return needs valuation.ev_floor_to_market_cap")
         if "required_return" in y and (not isinstance(y["required_return"], (int, float)) or y["required_return"] <= 0):
             raise StrategyError(f"{where} yield {yid}: required_return must be a positive number")
     if "relative" in val:

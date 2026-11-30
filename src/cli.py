@@ -37,8 +37,11 @@
         Deterministic technical profile and valuation-constrained entry/position plan (connected to DEEP and macro).
     federales study growth-persistence [--rebuild]
         Historical study over companyfacts.zip (living and gone companies): which variables, known at each
-        date, separate the companies that kept growing with a sound ROIC (config/studies/*.json). Writes
-        data/studies/<id>/panel.parquet and report.md.
+        date, separate the companies that kept growing with a sound ROIC, and the price checks of the
+        proposals (config/studies/*.json). Writes data/studies/<id>/panel.parquet and report.md.
+    federales study growth-persistence --backtest mid-large value-investing [--top 15]
+        The strategies with the real FAST engine at every cohort date (point-in-time facts and prices), top N
+        held one year against the SPY: data/studies/<id>/backtest.md.
     federales ui [--host 127.0.0.1] [--port 8000] [--no-open] [--ssl-certfile CERT --ssl-keyfile KEY]
         Launches the local web interface (FastAPI + HTMX + Tabler) over HTTP or optional HTTPS.
 
@@ -119,6 +122,9 @@ def main(argv=None) -> int:
     p_study = sub.add_parser("study", help="Historical study of a config/studies/*.json (panel + report).")
     p_study.add_argument("study", help="Study id or path (e.g. growth-persistence).")
     p_study.add_argument("--rebuild", action="store_true", help="Rebuild the panel (else the saved one is reused).")
+    p_study.add_argument("--backtest", nargs="+", metavar="STRATEGY",
+                         help="Backtest these strategies with the real FAST engine over the study's cohorts instead.")
+    p_study.add_argument("--top", type=int, help="Portfolio size of the backtest (default: the study's top_n).")
 
     p_upd = sub.add_parser("update", help="Update Portfolio, Watchlist, SEC/Insiders triggers, context news and calendar (no LLM).")
     p_upd.add_argument("--fast", action="store_true", default=False, help="Fast market-only update (prices, EUR/USD, Macro; skip SEC/News/Calendar).")
@@ -193,6 +199,12 @@ def _study(args) -> None:
     from src.study import analysis, panel
 
     cfg = panel.load_config(args.study)
+    if args.backtest:
+        from src.study import backtest
+
+        path = backtest.main(args.study, args.backtest, args.top or cfg["backtest"]["top_n"])
+        print(f"Backtest of {', '.join(args.backtest)}: {path}")
+        return
     df = panel.build(cfg, rebuild=args.rebuild)
     out = panel.out_dir(cfg)
     analysis.run(cfg, df, out)

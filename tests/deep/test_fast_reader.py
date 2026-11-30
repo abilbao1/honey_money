@@ -17,7 +17,7 @@ def _third_strategy(tmp_path):
     s["strategy_id"], s["strategy_version"] = "TEST_THIRD", "0.1.0"
     s["selection"]["max_auto_companies"], s["selection"]["min_quality"] = 5, 40
     s["selection"]["auto_threshold"], s["selection"]["manual_threshold"] = 50, 40
-    s["quality"]["pillars"].pop("shareholder")
+    s["quality"]["pillars"].pop(list(s["quality"]["pillars"])[-1])   # any pillar: a variant defined only by its file
     path = tmp_path / "third.json"
     path.write_text(json.dumps(s), encoding="utf-8")
     return path, s
@@ -41,6 +41,11 @@ def run_dir(tmp_path):
     return d
 
 
+def strat_pillars(run_dir):
+    meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    return json.loads(open(meta["strategy"], encoding="utf-8").read())["quality"]["pillars"]
+
+
 def test_reads_every_company_unchanged(run_dir):
     run = read_fast_run(str(run_dir))
     payload = json.loads((run_dir / "company_scores.json").read_text(encoding="utf-8"))
@@ -50,7 +55,7 @@ def test_reads_every_company_unchanged(run_dir):
     for rec in payload["companies"]:
         res = run.get(rec["cik"])
         assert res.quality == rec["quality"]["score"] and res.valuation == rec["valuation"]["score"]
-        assert set(res.pillars) == {"profitability", "growth", "resilience", "reinvestment"}
+        assert set(res.pillars) == set(rec["quality"]["pillars"]) == set(strat_pillars(run_dir))
     sel = run.deep_selected()
     assert len(sel) == 5 and [r.rank for r in sel] == sorted(r.rank for r in sel)
     assert run.get(sel[0].ticker.lower()) is sel[0]

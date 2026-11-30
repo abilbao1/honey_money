@@ -1504,3 +1504,114 @@ def _rev_cagr_3y_or_annual(c: Company) -> Value:
                    "puede calcular por historia corta, entre el último ejercicio y el de 3 años antes (2 si no hay tercero).")
 def _fcfps_cagr_3y_or_annual(c: Company) -> Value:
     return _cagr_3y_or_annual(c, "fcf_share_cagr_3y", lambda c, end: _fcfps_s(c, end, None))
+
+
+# ---------------------------------------------------------------------------
+# Compounders: ROIC with the loss years, quality of growth, leverage with losses, owner earnings
+# (chosen by the historical study config/studies/growth_persistence.json)
+# ---------------------------------------------------------------------------
+
+def _with_losses_rows(c: Company):
+    """[(fiscal year, end, operating invested capital, NOPAT)] of the score's ROIC, where a year without NOPAT (an
+    operating loss, or no tax rate of its own yet) takes operating income × (1 − roic.fallback_tax_rate)."""
+    from src.financials.annual_series import invested_capital_and_nopat
+
+    key = "_with_losses_rows"
+    if key not in c._values:
+        rate = param("roic")["fallback_tax_rate"]
+        rows = []
+        for fy, end, oic, nopat in invested_capital_and_nopat(c):
+            if nopat is None:
+                ebit = annual_value(c, "operating_income", end)
+                nopat = ebit * (1.0 - rate) if ebit is not None else None
+            rows.append((fy, end, oic, nopat))
+        c._values[key] = Value(rows, OK)
+    return c._values[key].value
+
+
+def _series_value(s, label: str) -> Value:
+    if not s:
+        return missing(NOT_REPORTED, "no annual report")
+    return Value(s, OK, s[0][1]) if s[0][2] is not None else missing(NOT_COMPUTABLE, f"{label} of the latest fiscal year", s[0][1])
+
+
+@metric("nopat_with_losses_annual", window="ANNUAL_SERIES", unit="SERIES",
+        definition="NOPAT del score por ejercicio; en un ejercicio con pérdida operativa o sin tipo impositivo propio, "
+                   "beneficio operativo × (1 − tipo legal de respaldo, roic.fallback_tax_rate).")
+def _nopat_wl(c: Company) -> Value:
+    return _series_value([(fy, end, n) for fy, end, _, n in _with_losses_rows(c)], "NOPAT")
+
+
+@metric("roic_with_losses_annual", window="ANNUAL_SERIES", unit="SERIES",
+        definition="ROIC del score por ejercicio (mismo capital invertido medio y NOPAT) que también existe en los años de "
+                   "pérdidas o sin tipo propio (NOPAT con el tipo legal): permite ver un ROIC que sube desde negativo.")
+def _roic_wl(c: Company) -> Value:
+    rows = _with_losses_rows(c)
+    min_ic = param("roic")["min_invested_capital_to_revenue"]
+    out = []
+    for i, (fy, end, oic, nopat) in enumerate(rows):
+        prev = rows[i + 1] if i + 1 < len(rows) else None
+        val = None
+        if prev is not None and nopat is not None and oic is not None and prev[2] is not None:
+            avg = (oic + prev[2]) / 2.0
+            rev = annual_value(c, "revenue", end)
+            if avg > 0 and not (rev and abs(avg) / rev < min_ic):
+                val = nopat / avg
+        out.append((fy, end, val))
+    return _series_value(out, "ROIC")
+
+
+@metric("revenue_per_share_cagr_3y_or_annual", window="3Y", unit="RATIO",
+        definition="Crecimiento anual compuesto de los ingresos por acción diluida en 3 años (últimos doce meses); si no se "
+                   "puede calcular, entre el último ejercicio y el de 3 años antes (2 si no hay tercero).")
+def _rps_cagr_3y_or_annual(c: Company) -> Value:
+    return _cagr_3y_or_annual(c, "revenue_per_share_cagr_3y", lambda c, end: _rps_s(c, end, None))
+
+
+@_latest_fy_metric("acquisitions_to_revenue_3y", "Pagos por adquisiciones (netos de la caja adquirida) de los últimos 3 "
+                   "ejercicios / ingresos del último ejercicio; un ejercicio sin el concepto cuenta como cero (solo se declara al comprar).")
+def _acq_rev(c, fys):
+    rev = annual_value(c, "revenue", fys[0][2])
+    if not rev or rev <= 0:
+        return None
+    return sum(abs(annual_value(c, "acquisitions_net_of_cash", end) or 0.0) for _, _, end in c.fiscal_years(3)) / rev
+
+
+@_latest_fy_metric("goodwill_share_of_asset_growth_3y", "Parte del aumento de los activos en 3 ejercicios que es fondo de "
+                   "comercio (entre −1 y 2); sin valor si los activos crecieron menos del 5 %.")
+def _gw_share(c, fys):
+    f4 = c.fiscal_years(4)
+    if len(f4) < 4:
+        return None
+    e0, e3 = f4[0][2], f4[3][2]
+    a0, a3 = annual_value(c, "total_assets", e0), annual_value(c, "total_assets", e3)
+    if a0 is None or a3 is None or a0 - a3 <= 0.05 * a3:
+        return None
+    g0, g3 = annual_value(c, "goodwill", e0) or 0.0, annual_value(c, "goodwill", e3) or 0.0
+    return max(-1.0, min(2.0, (g0 - g3) / (a0 - a3)))
+
+
+@_latest_fy_metric("net_debt_to_operating_income_or_loss", "Deuda neta / beneficio operativo del último ejercicio; con "
+                   "pérdida operativa, net_cash_value si tiene caja neta y net_debt_value (lo peor) si tiene deuda neta.")
+def _nd_oi_loss(c, fys):
+    oi = annual_value(c, "operating_income", fys[0][2])
+    nd = c.get("net_debt_annual")
+    if oi is None or not nd.ok or nd.value[0][2] is None:
+        return None
+    n = nd.value[0][2]
+    if oi > 0:
+        return n / oi
+    p = param("net_debt_to_operating_income_or_loss")
+    return p["net_cash_value"] if n <= 0 else p["net_debt_value"]
+
+
+@metric("owner_earnings_ttm", window="TTM", unit="USD",
+        definition="Caja del accionista TTM: caja de mantenimiento tras SBC (flujo operativo − min(capex, amortización) − SBC) "
+                   "+ 50 % de la I+D (la I+D no declarada cuenta como cero).")
+def _owner_earnings(c: Company) -> Value:
+    mf = c.get("maintenance_fcf_ttm")
+    if not mf.ok:
+        return mf
+    rnd = c.get("research_and_development_ttm")
+    return Value(mf.value + 0.5 * (rnd.value if rnd.ok else 0.0), OK, mf.as_of)
+
