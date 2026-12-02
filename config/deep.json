@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -131,7 +131,12 @@
       "sic4",
       "ff48",
       "ff12"
-    ]
+    ],
+    "structural_slowdown": {
+      "description": "Señal derivada structural_slowdown (src/deep/signals.py): frenazo si el crecimiento del último trimestre cae `deceleration` o más, o si el de 12 meses es menor que `share_of_3y_growth` del de 3 años; estructural si viene con crecimiento por debajo de su industria y cartera de pedidos por detrás de las ventas.",
+      "deceleration": -0.03,
+      "share_of_3y_growth": 0.5
+    }
   },
   "news": {
     "key_env": "FINNHUB_API_KEY",
@@ -554,6 +559,30 @@
     "reverse_dcf_maintenance_growth": {
       "role": "crecimiento anual de 5 años que descuenta el precio usando el margen de caja de mantenimiento",
       "unit": "pct"
+    },
+    "roic_with_losses_annual": {
+      "role": "rentabilidad del capital del último ejercicio, también con pérdidas (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "net_debt_to_operating_income_or_loss": {
+      "role": "deuda neta frente al beneficio operativo; con pérdidas, −1 con caja neta y 10 con deuda (catálogo de FAST)",
+      "unit": "ratio"
+    },
+    "acquisitions_to_revenue_3y": {
+      "role": "crecimiento comprado: adquisiciones de 3 años frente a las ventas (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "revenue_per_share_cagr_3y_or_annual": {
+      "role": "crecimiento de las ventas por acción en 3 años (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "structural_slowdown": {
+      "role": "frenazo estructural: 0 sin frenazo, 1 parcial, 2 estructural",
+      "unit": "count"
+    },
+    "expectations_percentile": {
+      "role": "percentil del crecimiento que descuenta el precio entre las empresas comparables de la historia",
+      "unit": "percentile"
     }
   },
   "capital": {

@@ -273,11 +273,10 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     mid = C.strategy_profile("MID_LARGE_COMPOUNDER")
     sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
 
-    # Strategy isolation: mid_large and small_cap remain untouched
-    assert not mid.get("strengths") and not sml.get("strengths")
-    assert not (mid.get("scenarios") or {}).get("growth_triangulation")
-    assert not (mid.get("scenarios") or {}).get("terminal_growth_bounds")
-    assert all("max_reds" in lv for lv in mid["checklist"]["risk_levels"])
+    # Strategy isolation: each profile keeps its own strengths, triangulation and risk levels
+    assert not sml.get("strengths") and all("max_reds" in lv for lv in sml["checklist"]["risk_levels"])
+    assert {s["id"] for s in mid["strengths"]}.isdisjoint({s["id"] for s in val["strengths"]})
+    assert mid["scenarios"]["discount_rate"] == 0.10 and val["scenarios"]["discount_rate"] == 0.09
 
     # Value investing has severity tiers, 5 strengths, growth triangulation, and numeric terminal growth bounds
     assert any("max_critical_score" in lv for lv in val["checklist"]["risk_levels"])
@@ -341,7 +340,7 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     st = S.evaluate_strengths(sig_map, val)
     assert sum(x["met"] for x in st) == 4
     assert next(x for x in st if x["id"] == "clean_cash")["met"] is False
-    assert S.evaluate_strengths(sig_map, mid) == []
+    assert len(S.evaluate_strengths(sig_map, mid)) == 5 and not any(x["met"] for x in S.evaluate_strengths(sig_map, mid))
 
     # Conditional required_thesis_fields: reinvestment_quality only activates when growth_capex_to_revenue >= 4% or reinvestment_to_ocf >= 50%
     from src.deep import argue
@@ -382,3 +381,37 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     th["value_focus"]["product_concentration"] = "media"
     assert validate.check_thesis(th, pack, [], {"revenue_yoy": 10, "gross_margin": 10},
                                  has_slowdown=False, required_fields=req, terminal_growth_bounds=tg_bounds) == []
+
+
+def test_compounder_checklist_conditional_red_slowdown_and_expectations():
+    mid = C.strategy_profile("MID_LARGE_COMPOUNDER")
+    base = [Signal("roic_with_losses_annual", 0.37, None, ""), Signal("reinvestment_to_ocf", 0.6, None, ""),
+            Signal("roiic_3y", 0.02, None, ""), Signal("revenue_ttm_yoy", 0.12, None, "")]
+    S.checklist(base, mid)
+    assert base[2].color == "amber"                       # investing with a high ROIC: not wear yet
+    low = [Signal("roic_with_losses_annual", 0.08, None, "")] + base[1:]
+    S.checklist(low, mid)
+    assert low[2].color == "red"                          # the whole capital earns little too
+    calm = [Signal("roic_with_losses_annual", 0.08, None, ""), Signal("reinvestment_to_ocf", 0.1, None, ""),
+            Signal("roiic_3y", 0.02, None, "")]
+    S.checklist(calm, mid)
+    assert calm[2].color == "amber"                       # little reinvestment: no red
+
+    slow = S.structural_slowdown([Signal("revenue_yoy_acceleration", -0.06, None, ""), Signal("revenue_ttm_yoy", 0.05, None, ""),
+                                  Signal("revenue_cagr_3y", 0.20, None, ""), Signal("revenue_growth_vs_industry", -0.02, None, ""),
+                                  Signal("forward_book_vs_revenue", -0.05, None, "")])
+    assert slow.value == 2.0
+    collapse = S.structural_slowdown([Signal("revenue_ttm_yoy", 0.12, None, ""), Signal("revenue_cagr_3y", 1.5, None, ""),
+                                      Signal("revenue_growth_vs_industry", 0.05, None, ""), Signal("forward_book_vs_revenue", -0.2, None, "")])
+    assert collapse.value == 2.0                          # 300 % -> 12 %, still above its industry (Zoom 2022)
+    temporary = S.structural_slowdown([Signal("revenue_yoy_acceleration", -0.06, None, ""), Signal("revenue_ttm_yoy", 0.15, None, ""),
+                                       Signal("revenue_cagr_3y", 0.18, None, ""), Signal("revenue_growth_vs_industry", 0.04, None, ""),
+                                       Signal("forward_book_vs_revenue", 0.03, None, "")])
+    assert temporary.value == 0.0
+
+    dist = {"values": [i / 100 for i in range(-10, 30)], "bucket": "x"}
+    exp = S.expectations_percentile([Signal("reverse_dcf_growth", 0.28, None, "")], dist)
+    assert exp.value > 0.9
+    exp2 = S.expectations_percentile([Signal("reverse_dcf_growth", 0.28, None, ""), Signal("reverse_dcf_maintenance_growth", 0.05, None, "")], dist)
+    assert exp2.value < 0.5                               # the maintenance-capex variant wins when there is one
+

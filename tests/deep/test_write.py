@@ -32,7 +32,10 @@ def test_rewritten_risk_factors_are_at_most_amber():
 
 
 def test_value_trap_risk_levels():
-    assert [S.risk_level(n) for n in (0, 1, 2, 3, 4, 7)] == ["bajo", "bajo", "moderado", "moderado", "alto", "alto"]
+    from src.deep.config import strategy_profile
+
+    small = strategy_profile("SMALL_CAP_ASYMMETRY")             # a profile with uniform levels (max_reds)
+    assert [S.risk_level(n, small) for n in (0, 1, 2, 3, 4, 7)] == ["bajo", "bajo", "moderado", "moderado", "alto", "alto"]
 
 
 def test_buyback_above_the_base_value_is_one_flag():
@@ -88,17 +91,20 @@ def test_a_text_with_markers_only_passes():
 
 
 def test_slowdown_diagnosis_rules_in_header_and_q5():
+    from src.deep.config import strategy_profile
+
+    val = strategy_profile("VALUE_INVESTING")                   # its slowdown question is the 5th
     colors = {i: "amber" for i in range(1, 11)}
     bad_head = _answer(headline="Diagnóstico del frenazo: incierto por logística {F1}.")
-    assert any("headline:" in e for e in W.check(bad_head, VALS, {"F1"}, colors, slowdown=True, verdict="incierto"))
+    assert any("headline:" in e for e in W.check(bad_head, VALS, {"F1"}, colors, slowdown=True, verdict="incierto", profile=val))
     # With slowdown=True, q5 must include the verdict
-    errs = W.check(_answer(), VALS, {"F1"}, colors, slowdown=True, verdict="incierto")
+    errs = W.check(_answer(), VALS, {"F1"}, colors, slowdown=True, verdict="incierto", profile=val)
     assert any("q5:" in e and "incierto" in e for e in errs)
     ok_slow = _answer()
     ok_slow["questions"]["5"] = {"text": "Diagnóstico del frenazo: incierto por la logística {F1}. Los márgenes aguantan.", "tone": "mixto"}
-    assert W.check(ok_slow, VALS, {"F1"}, colors, slowdown=True, verdict="incierto") == []
+    assert W.check(ok_slow, VALS, {"F1"}, colors, slowdown=True, verdict="incierto", profile=val) == []
     # Without slowdown, q5 must NOT mention «diagnóstico del frenazo»
-    assert any("q5:" in e for e in W.check(ok_slow, VALS, {"F1"}, colors, slowdown=False))
+    assert any("q5:" in e for e in W.check(ok_slow, VALS, {"F1"}, colors, slowdown=False, profile=val))
 
 
 def test_numbers_written_by_hand_and_unknown_markers_are_rejected():

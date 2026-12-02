@@ -217,6 +217,11 @@ def _signals(conn, cik: str, ticker: str, cf, doc_ids: List[str], industry_rows,
     sigs += capital.signals(cik, cf, cutoff, online, market["price"] if market else None)
     if market and (wanted & _VALUE_SIGNALS):
         sigs += capital.value_signals(cf, market, ticker, cutoff, discount_rate)
+    sigs += catalog_signals(cf, ticker, cutoff, profile)
+    if "structural_slowdown" in wanted:
+        slow = S.structural_slowdown(sigs)
+        if slow is not None:
+            sigs.append(slow)
     tp = load()["signals"]["text_percentile"]
     for d in docs:
         if d["form"] == "10-K" and d["section"] in load()["signals"]["text_sections"]:
@@ -227,6 +232,26 @@ def _signals(conn, cik: str, ticker: str, cf, doc_ids: List[str], industry_rows,
             else:
                 sigs += S.text_change(d["changed_share"], "mdna_changed_share", d["filed_at"])
     return sigs
+
+
+def catalog_signals(cf, ticker: str, cutoff: str, profile: Dict[str, Any]) -> List[S.Signal]:
+    """The catalog metrics the profile lists in `catalog_signals` (src/financials: the same definitions as FAST);
+    an annual series gives its latest value."""
+    from src.financials.catalog import Company, catalog
+
+    names = profile.get("catalog_signals") or []
+    if not names:
+        return []
+    c = Company(cf, {}, ticker, cutoff)
+    out = []
+    for n in names:
+        v = c.get(n)
+        if not v.ok:
+            continue
+        val, as_of = (v.value[0][2], v.value[0][1]) if isinstance(v.value, list) else (v.value, v.as_of)
+        if val is not None:
+            out.append(S.Signal(n, float(val), as_of, catalog()[n].definition))
+    return out
 
 
 def _store_signals(conn, aid: int, sigs: List[S.Signal], profile: Dict[str, Any]) -> None:
@@ -494,6 +519,12 @@ def analyse(
     margin_ref = max(b.margin, maint_m) if heavy_capex else (b.margin if b else None)
     margin_now = margin_ref
     lim = base_rates.limits(conn, cutoff, growth_now, margin_now, revenue_now=b.revenue if b else None)
+    if "expectations_percentile" in wanted:
+        exp = S.expectations_percentile(sigs, lim.get("growth"))
+        if exp is not None:
+            sigs.append(exp)
+            _store_signals(conn, aid, sigs, profile)
+            by[exp.name] = exp.value
     prev = next((v for e, v in S.yoy(S.ttm_series(S.quarters(cf, "revenue"))) if (S._d(b.as_of) - S._d(e)).days >= 350), None) if b else None
     cfgb = load()["base_rates"]
     react = (base_rates.lookup(conn, cutoff, "reacceleration", f"{base_rates.bucket(prev, cfgb['growth_buckets'])} → "

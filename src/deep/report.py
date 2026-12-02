@@ -348,6 +348,19 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
                     f"{vf.get('summary', '')}{_ev(vf.get('evidence', []))}",
                 ]
 
+        elif blk.startswith("thesis_field:"):
+            key = blk.split(":", 1)[1]
+            spec = next((f for f in framing.get("required_thesis_fields") or [] if f["key"] == key), None)
+            val = (the or {}).get(key) or {}
+            if spec and isinstance(val, dict) and (val.get(spec.get("text_field", "summary")) or val.get(spec.get("enum_field", ""))):
+                tags = []
+                if spec.get("enum_field") and val.get(spec["enum_field"]):
+                    tags.append(f"**{val[spec['enum_field']]}**")
+                tags += [f"{W.readable(sf)} **{val.get(sf, '?')}**" for sf in (spec.get("subfields") or {})]
+                short_parts.append(f"{spec['label'].lower()}: " + ", ".join(t.replace("**", "") for t in tags))
+                lines += ["", f"**{spec['label']}** ({' · '.join(tags)}): {val.get(spec.get('text_field', 'summary'), '')}"
+                              f"{_ev(val.get('evidence', []))}"]
+
         elif blk == "fast_valuation":
             sel, ev, cap = d["sel"], sig.get("enterprise_value"), sig.get("market_cap")
             nb = num.get("base") or {}

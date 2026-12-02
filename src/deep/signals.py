@@ -619,7 +619,9 @@ def color(sig: Signal, test: Dict[str, Any], periods: Optional[float] = None,
     """Thresholds: red_below/amber_below (<), red_above/amber_above (>) or red_from/amber_from (>=).
     `max_color: amber` caps a test that is a warning, not evidence; `amber_only_below_periods` caps a
     test measured on fewer periods than that (their number is the value of `periods_signal`);
-    `min_relative_drop` (with `level_signal`) prevents a modest relative dip on a very high margin from turning red."""
+    `min_relative_drop` (with `level_signal`) prevents a modest relative dip on a very high margin from turning red;
+    `red_requires` (conditions on other signals, as in the strengths) keeps a red that does not meet them amber
+    (e.g. a low return on new capital is only red when the return on all the capital is already low)."""
     v = sig.value
     if "red_below" in test:
         c = "red" if v < test["red_below"] else "amber" if v < test["amber_below"] else "green"
@@ -646,6 +648,7 @@ def checklist(signals: List[Signal], profile: Optional[Dict[str, Any]] = None) -
     prof = profile or default_profile()
     tests = (prof.get("checklist") or {}).get("tests") or {}
     by = {s.name: s for s in signals}
+    vals = {s.name: s.value for s in signals}
     rows, reds = [], 0
     for test, spec in tests.items():
         s = by.get(spec["signal"])
@@ -653,6 +656,8 @@ def checklist(signals: List[Signal], profile: Optional[Dict[str, Any]] = None) -
             p = by.get(spec["periods_signal"]) if "periods_signal" in spec else None
             lv = by.get(spec["level_signal"]) if "level_signal" in spec else None
             s.color = color(s, spec, p.value if p else None, lv.value if lv else None)
+            if s.color == "red" and "red_requires" in spec and not all(_cond_ok(c, vals) for c in spec["red_requires"]):
+                s.color = "amber"
             reds += s.color == "red"
         rows.append((test, s))
     return rows, reds
@@ -717,3 +722,55 @@ def evaluate_strengths(sig_map: Dict[str, Any], profile: Optional[Dict[str, Any]
         met = all(_cond_ok(c, vals) for c in (sp.get("conditions") or []))
         out.append({"id": sp["id"], "label": sp["label"], "met": met, "detail": sp.get("detail", "")})
     return out
+
+
+# ---------------------------------------------------------------------------
+# Derived signals (computed from other signals; the profile asks for them by name)
+# ---------------------------------------------------------------------------
+
+def structural_slowdown(signals: List[Signal]) -> Optional[Signal]:
+    """2 = structural slowdown, 1 = partial, 0 = none (config/deep.json signals.structural_slowdown).
+    Slowing: the last quarter's growth decelerates by `deceleration` or more, or the last twelve months grow less
+    than `share_of_3y_growth` of the 3-year rate. Structural when it comes with growth below the industry and a
+    forward book (RPO, deferred revenue) that grows less than sales (or no book to tell), or when the growth
+    collapses against its own 3 years with the book behind; never structural while the last quarter re-accelerates."""
+    from src.deep.config import load as deep_cfg
+
+    p = deep_cfg()["signals"]["structural_slowdown"]
+    by = {s.name: s.value for s in signals}
+    acc, ttm, cagr = by.get("revenue_yoy_acceleration"), by.get("revenue_ttm_yoy"), by.get("revenue_cagr_3y")
+    vs_ind, book = by.get("revenue_growth_vs_industry"), by.get("forward_book_vs_revenue")
+    if ttm is None and acc is None:
+        return None
+    decel = acc is not None and acc <= p["deceleration"]
+    collapse = ttm is not None and cagr is not None and cagr > 0 and ttm < p["share_of_3y_growth"] * cagr
+    below = vs_ind is not None and vs_ind < 0
+    lagging = book is not None and book < 0
+    why = [w for w, ok in (("se frena el último trimestre", decel), ("crece menos de la mitad que en 3 años", collapse),
+                           ("crece menos que su industria", below), ("la cartera de pedidos crece menos que las ventas", lagging)) if ok]
+    if ((decel or collapse) and below and (lagging or book is None)) or (collapse and lagging):
+        v = 2.0
+    elif (decel or collapse) and (below or lagging):
+        v = 1.0
+    else:
+        v = 0.0
+    if v == 2.0 and acc is not None and acc > 0:
+        v, why = 1.0, why + ["pero el último trimestre vuelve a acelerar"]
+    return Signal("structural_slowdown", v, None, "; ".join(why) or "sin frenazo")
+
+
+def expectations_percentile(signals: List[Signal], growth_dist: Optional[Dict[str, Any]]) -> Optional[Signal]:
+    """Percentile of the growth the price discounts (reverse DCF; the maintenance-capex variant when there is one)
+    among the later growth of comparable companies (base rates of the company's size and growth)."""
+    by = {s.name: s.value for s in signals}
+    g = by.get("reverse_dcf_maintenance_growth")
+    g = g if g is not None else by.get("reverse_dcf_growth")
+    if g is None or not growth_dist or not growth_dist.get("values"):
+        return None
+    vals = growth_dist["values"]
+    import bisect
+    pct = bisect.bisect_left(vals, g) / len(vals)
+    return Signal("expectations_percentile", pct, None,
+                  f"el precio descuenta un crecimiento de {g:.1%} anual a 5 años, más que el {pct:.0%} de las empresas "
+                  f"comparables en la historia ({growth_dist.get('bucket', '')})")
+

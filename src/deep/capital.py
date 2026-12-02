@@ -275,7 +275,7 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
     ocf, capex = annual(facts, "NetCashProvidedByUsedInOperatingActivities", cutoff), dict(annual(facts, "PaymentsToAcquirePropertyPlantAndEquipment", cutoff))
     fcf = [(e, v - capex.get(e, 0.0)) for e, v in ocf]
     a, f = _sum_years(acq, n) if acq else 0.0, _sum_years(fcf, n)
-    if f and f > 0:
+    if a is not None and f and f > 0:     # a is None: acquisitions reported in fewer than n years
         out.append(Signal("acquisitions_to_fcf", a / f, fcf[0][0], f"compras de empresas de {n} años ({a / 1e6:,.0f} M$) "
                           f"frente al flujo de caja libre ({f / 1e6:,.0f} M$)" + ("" if acq else "; no declara compras")))
 
