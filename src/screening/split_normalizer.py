@@ -6,7 +6,7 @@ and point-in-time outstanding) across corporate split events to a consistent pos
 Enforces zero company-specific rules (company_specific_rules == 0).
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional, Tuple
 
 
@@ -187,52 +187,91 @@ def discover_split_events(
         }
         canonical_events.append(event_dict)
 
-    # Fallback: if no split tags found, check if comparative restatements prove an un-tagged split
-    if not canonical_events and share_facts:
-        by_period = {}
-        for sf in share_facts:
-            s_end = str(sf.get("end") or "")[:10]
-            s_start = str(sf.get("start") or "")[:10] if sf.get("start") else None
-            sf_filed = str(sf.get("filed") or "")[:10]
-            if norm_cutoff and sf_filed and sf_filed > norm_cutoff:
-                continue
-            if s_end:
-                pkey = (s_start, s_end)
-                by_period.setdefault(pkey, []).append(sf)
-
-        inferred_jumps: List[Tuple[float, str, str]] = []
-        for pkey, obs_list in by_period.items():
-            if len(obs_list) >= 2:
-                obs_list.sort(key=lambda x: str(x.get("filed") or "")[:10])
-                v0 = float(obs_list[0].get("val") or 0.0)
-                vn = float(obs_list[-1].get("val") or 0.0)
-                f0 = str(obs_list[0].get("filed") or "")[:10]
-                fn = str(obs_list[-1].get("filed") or "")[:10]
-                if v0 > 0 and vn > 0 and fn > f0:
-                    jump_ratio = vn / v0
-                    # Only accept clean round corporate split ratios (e.g. 2.0, 3.0, 4.0, 5.0, 10.0, 0.5, 0.2)
-                    for target_r in (2.0, 3.0, 4.0, 5.0, 10.0, 0.5, 0.2):
-                        if abs((jump_ratio / target_r) - 1.0) <= 0.03:
-                            inferred_jumps.append((target_r, pkey[1], fn))
-                            break
-
-        if len(inferred_jumps) >= 2:
-            ratios = [j[0] for j in inferred_jumps]
-            if len(set(ratios)) == 1:
-                common_ratio = ratios[0]
-                common_eff = max(j[1] for j in inferred_jumps)
-                common_first_filed = min(j[2] for j in inferred_jumps)
-                canonical_events.append({
-                    "split_ratio": common_ratio,
-                    "effective_date": common_eff,
-                    "first_filed_date": common_first_filed,
-                    "first_post_split_filing_date": common_first_filed,
-                    "comparative_verified": True,
-                    "source_facts": [{"inferred_from_comparative_share_restatement": True}],
-                })
+    # Splits without the ratio tag (common before ~2020): inferred from the comparative restatements, one event
+    # per change of basis, and added to the tagged ones unless one of them already explains it.
+    if share_facts:
+        tagged = list(canonical_events)
+        for ev in _inferred_events(share_facts, norm_cutoff):
+            near = [c for c in tagged if abs((_parse_iso_date(c["effective_date"]) - _parse_iso_date(ev["effective_date"])).days) <= 400]
+            if not near:
+                canonical_events.append(ev)
+            # The tag often carries the announcement date; the reports show when the basis really changed.
+            for c in near:
+                lag = (_parse_iso_date(ev["effective_date"]) - _parse_iso_date(c["effective_date"])).days
+                if abs(float(c["split_ratio"]) / ev["split_ratio"] - 1.0) < 1e-3 and 0 < lag <= 120:
+                    c["effective_date"] = ev["effective_date"]
+                    c["first_filed_date"] = max(str(c.get("first_filed_date") or ""), ev["first_filed_date"])
+                    c["first_post_split_filing_date"] = ev["first_post_split_filing_date"]
 
     canonical_events.sort(key=lambda x: x["effective_date"])
     return _without_repeated_disclosures(canonical_events, share_facts or [], norm_cutoff)
+
+
+SPLIT_RATIOS = (2.0, 3.0, 4.0, 5.0, 10.0, 1.5, 0.5, 0.2, 0.1)
+
+
+def _inferred_events(share_facts: List[dict], cutoff: str, min_jumps: int = 2,
+                     window_days: int = 200) -> List[Dict[str, Any]]:
+    """Splits that only show in the restatements: a period reported again, in a later filing, with its share count
+    multiplied by a round split ratio. Each change of basis is one event: the restating filings of the same ratio
+    within `window_days` of each other. Its effective date is the day after the last filing that still used the
+    old basis: the earlier of the last pair of consecutive filings (up to the first restating one) whose latest
+    periods jump by the ratio, else the filing right before the first restating one (a period ending by then and
+    reported before the change is pre-split). The event needs `min_jumps` restated periods, or one when such a
+    jump between consecutive filings confirms it."""
+    by_period: Dict[Tuple[Optional[str], str], List[dict]] = {}
+    filed_all: List[str] = []
+    for sf in share_facts:
+        end, filed = str(sf.get("end") or "")[:10], str(sf.get("filed") or "")[:10]
+        if not end or not filed or (cutoff and filed > cutoff) or not sf.get("val"):
+            continue
+        filed_all.append(filed)
+        by_period.setdefault((str(sf.get("start") or "")[:10] or None, end), []).append(sf)
+    jumps: List[Tuple[float, str, str]] = []          # (ratio, period end, filing that restated it)
+    for (_, end), obs in by_period.items():
+        obs.sort(key=lambda x: str(x.get("filed") or "")[:10])
+        for a, b in zip(obs, obs[1:]):
+            fa, fb = str(a["filed"])[:10], str(b["filed"])[:10]
+            va, vb = float(a.get("shares_raw", a["val"])), float(b.get("shares_raw", b["val"]))
+            if fb <= fa or va <= 0 or vb <= 0:
+                continue
+            r = next((t for t in SPLIT_RATIOS if abs(vb / va / t - 1.0) <= 0.03), None)
+            if r is not None:
+                jumps.append((r, end, fb))
+    clusters: List[List[Tuple[float, str, str]]] = []
+    for j in sorted(jumps, key=lambda x: x[2]):
+        for cl in clusters:
+            if cl[0][0] == j[0] and (_parse_iso_date(j[2]) - _parse_iso_date(cl[0][2])).days <= window_days:
+                cl.append(j)
+                break
+        else:
+            clusters.append([j])
+    # The latest period each filing reports: a basis change also shows as a jump between consecutive filings.
+    latest_of: Dict[str, Tuple[str, float]] = {}
+    for (start, end), obs in by_period.items():
+        for o in obs:
+            fd = str(o["filed"])[:10]
+            if start and fd not in latest_of or (start and end > latest_of[fd][0]):
+                latest_of[fd] = (end, float(o.get("shares_raw", o["val"])))
+    filings = sorted(latest_of)
+    events = []
+    for cl in clusters:
+        ratio, first_new = cl[0][0], min(j[2] for j in cl)
+        before = [f for f in filings if f < first_new]
+        # The change of basis: the last pair of consecutive filings up to the first restating one whose latest
+        # periods jump by the ratio (else the filing right before the first restating one).
+        pairs = [(a, b) for a, b in zip(filings, filings[1:]) if b <= first_new and latest_of[a][1] > 0
+                 and abs(latest_of[b][1] / latest_of[a][1] / ratio - 1.0) <= 0.05]
+        last_old = pairs[-1][0] if pairs else (before[-1] if before else first_new)
+        if len(cl) < min_jumps and not pairs:
+            continue
+        eff = (_parse_iso_date(last_old) + timedelta(days=1)).strftime("%Y-%m-%d")
+        events.append({
+            "split_ratio": cl[0][0], "effective_date": eff, "first_filed_date": first_new,
+            "first_post_split_filing_date": first_new, "comparative_verified": True,
+            "source_facts": [{"inferred_from_comparative_share_restatement": True, "restated_periods": sorted({j[1] for j in cl})}],
+        })
+    return events
 
 
 def _restated_across(ev: Dict[str, Any], share_facts: List[dict], cutoff: str, since: str) -> bool:

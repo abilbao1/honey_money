@@ -1,5 +1,5 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -175,6 +175,10 @@
       "fcf_margin": [
         -0.2,
         0.6
+      ],
+      "recovery_growth": [
+        -0.3,
+        0.8
       ]
     },
     "reverse_dcf_growth_bounds": [

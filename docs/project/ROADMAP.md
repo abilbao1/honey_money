@@ -111,9 +111,12 @@ Objetivo: cerrar la experiencia completa del usuario unificando toda la informac
 
 Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnica. Incluye validación histórica y comparativa frente al S&P 500 durante el diseño de cada estrategia.
 
-- [ ] 6.0 **Estrategia `mid_large_compounder` (growth):**
-  - FAST: valoración que incorpore el crecimiento previsto (rentabilidad implícita mecánica con caja de mantenimiento) para no castigar el crecimiento; crecimiento reciente y pista de reinversión; umbrales propios de puerta a DEEP.
-  - DEEP: perfil propio en `config/deep_strategies/mid_large.json` centrado en durabilidad del crecimiento, retorno del capital reinvertido (ROIIC), economía unitaria y posición de referencia en su sector, con sus propios casos de control.
+- [x] 6.0 **Estrategia `mid_large_compounder` (compounders)** — detalle en `docs/strategies/mid_large_compounder.md`:
+  - [x] Estudio histórico reproducible antes del diseño (`federales study growth-persistence`, `config/studies/growth_persistence.json`): panel point-in-time de `companyfacts.zip` con empresas desaparecidas, 15 cohortes 2011–2025, etiquetas validadas con precios (compounders +6,4 % anual frente al SPY a 5 años), variables, carteras simuladas y prueba con el motor real (`--backtest`).
+  - [x] FAST `MID_LARGE_COMPOUNDER 4.0.0`: mandato de ventas por acción ≥ 8 % (sin exigir beneficio), 4 pilares al 25 % (rentabilidad del capital, ventaja, calidad del crecimiento, balance) con curvas calibradas por percentiles históricos, valoración 60 % caja del accionista / VE + 40 % rentabilidad implícita mecánica, exponente 0,85 y calidad mínima 60. Prueba con el motor real 2011–2025: +8,7 % anual frente al SPY (value +7,5 %, versión 3.2 −1,1 %).
+  - [x] DEEP `2.1.0` (tasa 10 %): «el motor que se gasta», 10 preguntas nuevas, 7 señales críticas (reinversión sin retorno condicionada al ROIC, margen bruto a la baja creciendo, deuda con pérdidas, crecimiento comprado, dilución con causa, frenazo estructural, expectativas frente a tasas base), 5 fortalezas, escenarios con recuperación y extremos plausibles; casos de control (13 en capa determinista; DEEP completo en META 2022 y ZM 2021).
+  - [x] Correcciones comunes: desdoblamientos sin etiqueta en la extracción (`config/financial_data.json` v8), `capital.signals`, importación en `src/deep/run.py`, cabecera de fichas en seguimiento, skill `deep-llm` genérica en la pregunta del frenazo.
+  - [ ] Pendiente: decidir si la recuperación de escenarios se activa también en `value_investing`; rehacer las fichas `mid_large` del corte actual con el perfil 2.1.0.
 - [ ] 6.1 **Estrategia `small_cap` (asimetría):** rehecha desde cero (FAST + perfil DEEP + umbrales propios) tras cerrar `growth`.
 - [ ] 6.2 **Probabilidades de los escenarios por empresa** (en lugar de 25/50/25 fijas) basadas en resiliencia e historial frente a la guía.
 - [ ] 6.3 **Auditoría de cierre** (`docs/audits/fase6_estrategias.md`).

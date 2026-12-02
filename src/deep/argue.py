@@ -105,17 +105,27 @@ def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
                 "acciones del año 5, como fracción)." + tg_rule)
         return schema, rule, ""
     hl_lo, hl_hi = cfg["half_life_bounds"]
+    rec_field = ', "recovery_growth": null' if sc_cfg.get("recovery") else ""
     schema = (
-        f'   "bear": {{"year1_growth": 0.0, "half_life_years": 3.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
-        f'   "base": {{"year1_growth": 0.0, "half_life_years": 4.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
-        f'   "bull": {{"year1_growth": 0.0, "half_life_years": 5.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}}'
+        f'   "bear": {{"year1_growth": 0.0{rec_field}, "half_life_years": 3.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
+        f'   "base": {{"year1_growth": 0.0{rec_field}, "half_life_years": 4.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
+        f'   "bull": {{"year1_growth": 0.0{rec_field}, "half_life_years": 5.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}}'
     )
     target_txt = "el crecimiento terminal anclado en datos (`terminal_growth`)" if tg_b else f"el terminal del {F.pct(cfg['terminal_growth'])}"
     rule = (f"**Forma de los escenarios:** cada escenario propone `year1_growth` (crecimiento de ingresos del año 1 "
             f"sobre los últimos 12 meses, como fracción: 0.05 = 5 %), `half_life_years` (entre {F.num(hl_lo, 1)} y "
             f"{F.num(hl_hi, 0)} años: años que tarda en reducirse a la mitad la brecha hacia {target_txt}) y "
             f"`fcf_margin` (margen FCF − remuneración en acciones del año 5, como fracción). El año 1 se estima a "
-            f"partir del ritmo actual, la guía en vigor y la cartera; Python proyectará los años 1–5 con esa curva." + tg_rule)
+            f"partir del ritmo actual, la guía en vigor y la cartera; Python proyectará los años 1–5 con esa curva." + tg_rule
+            + (f" **Recuperación:** si el año 1 es atípico (un bache pasajero o un pico que no se repetirá), pon en "
+               f"`recovery_growth` el ritmo al que vuelve a crecer el negocio desde el año 2 (entre "
+               f"{F.pct(cfg['assumption_bounds']['recovery_growth'][0], 0)} y {F.pct(cfg['assumption_bounds']['recovery_growth'][1], 0)}); "
+               f"desde ahí la brecha hacia el terminal se reduce con `half_life_years`. Déjalo en null si el año 1 ya es el "
+               f"ritmo normal. **Extremos:** el bajista y el alcista no son pequeñas variaciones del normal, sino los casos "
+               f"extremos que la evidencia hace plausibles (aproximadamente uno de cada diez): el bajista, un declive o "
+               f"frenazo prolongado con el margen y el múltiplo a la baja; el alcista, la recuperación completa del motor "
+               f"(vuelta al crecimiento histórico con su margen) cuando la evidencia la sostiene."
+               if sc_cfg.get("recovery") else ""))
     return schema, rule, "; además, `year1_growth` debe ser no decreciente (`bear <= base <= bull`)"
 
 
@@ -221,7 +231,8 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         adj_schema = f'{{"revenue_growth": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
         adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `revenue_growth`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
     else:
-        adj_schema = f'{{"year1_growth": null, "half_life_years": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
+        rec_adj = ', "recovery_growth": null' if (profile.get("scenarios") or {}).get("recovery") else ""
+        adj_schema = f'{{"year1_growth": null{rec_adj}, "half_life_years": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
         adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`, la `half_life_years`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
     user = prompt("antithesis.md", profile).format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,

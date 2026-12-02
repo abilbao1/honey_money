@@ -208,7 +208,10 @@ def _eval_color(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile: Di
         return {"alto": "red", "moderado": "amber"}.get(d["risk_level"], "amber" if reds or ambers else "green")
     if rule == "worst_checklist":
         q_sigs = set(q_spec.get("signals") or [])
-        return _worst([s["color"] for _, s in _checklist(d, profile) if s and s["name"] in q_sigs])
+        tests = (profile.get("checklist") or {}).get("tests") or {}
+        critical_only = q_spec.get("critical_only", False)     # warnings are context: they do not color the question
+        return _worst([s["color"] for n, s in _checklist(d, profile) if s and s["name"] in q_sigs
+                       and not (critical_only and (tests.get(n) or {}).get("severity") == "warning")])
     if rule == "bear_balance":
         sig, num = d["sig"], d["res"].get("numbers") or {}
         bb = num.get("bear_balance") or {}
@@ -265,7 +268,8 @@ def _scenario_table(d) -> List[str]:
         rev5 = F.usd(r[4]["revenue"]) if len(r) >= 5 else "?"
         eps1 = F.price(r[0]["eps"], 2) if r and r[0]["eps"] is not None else "sin dato"
         pe = (f"{F.num(x['pe_today'], 1)} / {F.num(x['pe_justified'], 1)}" if x.get("pe_today") else "—")
-        g_cell = (f"{F.pct(x['revenue_growth'])} (A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)"
+        rec_txt = f", vuelve a {F.pct(x['recovery_growth'])}" if x.get("recovery_growth") is not None else ""
+        g_cell = (f"{F.pct(x['revenue_growth'])} (A1 {F.pct(x['year1_growth'])}{rec_txt}, VM {F.num(x['half_life_years'], 1)}a)"
                   if x.get("half_life_years") is not None else F.pct(x["revenue_growth"]))
         pol_tg = (num.get("policy") or {}).get("terminal_growth")
         if x.get("terminal_growth") is not None and pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6:
@@ -932,7 +936,9 @@ def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     framing = prof.get("framing") or {}
     st_line = _strengths_line(d)
     L = [f"# {a['ticker']} — {a['name']}",
-         f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · puesto {sel['rank']} en FAST · precio {F.price(a['price'])}\n",
+         f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · "
+         + (f"puesto {sel['rank']} en FAST" if sel["rank"] else "fuera de la selección de FAST (en seguimiento)")
+         + f" · precio {F.price(a['price'])}\n",
          f"**Tesis:** {_headline_of(d, text)}  ",
          f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({_risk_detail(d, prof)})."
          + (f"  \n{st_line}\n" if st_line else "\n")]

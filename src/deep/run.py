@@ -29,6 +29,7 @@ from src.deep.collect import collect, text_of
 from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load, profile_files, profile_signals, strategy_profile
 from src.deep.fast_reader import FastCompanyResult, FastRun, read_fast_run
 from src.deep.invalidation import evaluate, record
+from src.screening.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -583,12 +584,13 @@ def analyse(
         _result(conn, aid, "growth_triangulation", tri)
         tri_text = G.prompt_text(tri)
 
-    def _coherence_checks(base_g: float, base_m: float, base_hl: Optional[float] = None, base_tg: Optional[float] = None):
+    def _coherence_checks(base_g: float, base_m: float, base_hl: Optional[float] = None, base_tg: Optional[float] = None,
+                          rec: Optional[float] = None):
         issues = []
         cc = load()["coherence"]
         p_b = replace(pol, terminal_growth=base_tg) if base_tg is not None else pol
         if b is not None:
-            rows = V.project(b, base_g, base_m, p_b, half_life=base_hl)
+            rows = V.project(b, base_g, base_m, p_b, half_life=base_hl, recovery=rec)
             r1 = rows[0]
             if run_rate_rev is not None and r1["revenue"] < run_rate_rev * (1 - cc.get("run_rate_max_below", 0.0)) - 1e-6:
                 issues.append(("run_rate", f"los ingresos del año 1 normal ({F.usd(r1['revenue'])}) quedan por debajo del ritmo actual ({F.usd(run_rate_rev)})"))
@@ -607,9 +609,10 @@ def analyse(
                 issues.append(("history", f"el crecimiento normal ({F.pct(c5)}) supera el doble del histórico de 3 años ({F.pct(hist_cagr)}) o cambia de signo"))
         return issues
 
-    def _above_price(g: float, m: float, hl: Optional[float] = None, tg: Optional[float] = None) -> bool:
+    def _above_price(g: float, m: float, hl: Optional[float] = None, tg: Optional[float] = None,
+                     rec: Optional[float] = None) -> bool:
         p_s = replace(pol, terminal_growth=tg) if tg is not None else pol
-        return V.value_per_share(b, g, m, p_s, half_life=hl) > b.price
+        return V.value_per_share(b, g, m, p_s, half_life=hl, recovery=rec) > b.price
 
     def _margin_delta_for_base_rates(target_margin: float) -> float:
         # Moving from a capex-depressed FCF margin back toward already-proven maintenance FCF margin is normalization, not miraculous expansion.

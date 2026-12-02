@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from src import db
 from src.deep import config as C, html_report, numbers as N, read, report as R, signals as S, validate, valuation as V, write as W
 from src.deep.signals import Signal
@@ -414,4 +416,18 @@ def test_compounder_checklist_conditional_red_slowdown_and_expectations():
     assert exp.value > 0.9
     exp2 = S.expectations_percentile([Signal("reverse_dcf_growth", 0.28, None, ""), Signal("reverse_dcf_maintenance_growth", 0.05, None, "")], dist)
     assert exp2.value < 0.5                               # the maintenance-capex variant wins when there is one
+
+
+def test_scenario_recovery_lets_a_dip_be_followed_by_a_rebound():
+    from src.deep import valuation as V
+
+    b = V.Base(revenue=100.0, margin=0.2, net_debt=0.0, shares=1.0, price=250.0)
+    p = V.Policy(0.10, 0.025)
+    plain = V.project(b, -0.05, 0.2, p, half_life=2.0)
+    rebound = V.project(b, -0.05, 0.2, p, half_life=2.0, recovery=0.15)
+    assert plain[0]["growth"] == pytest.approx(-0.05) and rebound[0]["growth"] == pytest.approx(-0.05)
+    assert plain[1]["growth"] < 0 < rebound[1]["growth"] and rebound[1]["growth"] == pytest.approx(0.15)   # year 2 restarts
+    assert rebound[3]["growth"] == pytest.approx(0.025 + (0.15 - 0.025) * 0.5)   # then fades with the half life
+    assert V.value_per_share(b, -0.05, 0.2, p, half_life=2.0, recovery=0.15) > V.value_per_share(b, -0.05, 0.2, p, half_life=2.0)
+    assert V.implied_return(b, {"x": (-0.05, 0.2, 2.0, 0.025, 0.15)}, p) > V.implied_return(b, {"x": (-0.05, 0.2, 2.0, 0.025)}, p)
 

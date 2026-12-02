@@ -14,7 +14,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
-from src.deep import valuation as V
+from src.deep import numbers as N, valuation as V
 from src.deep.config import load
 
 PCT = re.compile(r"(-?\d+(?:[.,]\d+)?)\s?%")
@@ -161,7 +161,7 @@ def _scenario_spec(s: Dict[str, Any], pol: V.Policy) -> Tuple[float, float, Opti
     if s.get("year1_growth") is not None and s.get("half_life_years") is not None:
         g1, hl = float(s["year1_growth"]), float(s["half_life_years"])
         dummy = V.Base(revenue=100.0, margin=0.1, net_debt=0.0, shares=1.0, price=1.0)
-        rows = V.project(dummy, g1, m, p_s, half_life=hl)
+        rows = V.project(dummy, g1, m, p_s, half_life=hl, recovery=N.scenario_recovery(s))
         c5 = V.cagr_5y(rows, 100.0, p_s.explicit_years)
         c25 = V.cagr_years_2_to_5(rows, p_s.explicit_years)
         return g1, m, hl, (c5 if c5 is not None else g1), (c25 if c25 is not None else g1), tg
@@ -294,9 +294,13 @@ def check_skeleton(sc: Dict[str, Any], inv_rules: List[Dict[str, Any]], sp: Dict
     return errors
 
 
-def _call_maybe_hl(fn: Callable, g: float, m: float, hl: Optional[float], tg: Optional[float] = None):
+def _call_maybe_hl(fn: Callable, g: float, m: float, hl: Optional[float], tg: Optional[float] = None,
+                   rec: Optional[float] = None):
     import inspect
-    n = len(inspect.signature(fn).parameters)
+    params = inspect.signature(fn).parameters
+    n = len(params)
+    if "rec" in params:
+        return fn(g, m, hl, tg, rec=rec)
     if n >= 4:
         return fn(g, m, hl, tg)
     return fn(g, m, hl) if (hl is not None and n >= 3) else fn(g, m)
@@ -383,17 +387,20 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
             errors.append("scenarios: el crecimiento terminal debe ser no decreciente (bajista <= normal <= alcista)")
         if uses_hl and not (g_in[0] <= g_in[1] <= g_in[2]):
             errors.append("scenarios: el crecimiento del año 1 debe ser no decreciente (bajista <= normal <= alcista)")
+        recs = [N.scenario_recovery(sc[k]) for k in ("bear", "base", "bull")]
         if uses_hl:
             lo_g1, hi_g1 = bounds["year1_growth"]
             lo_hl, hi_hl = bounds["half_life_years"]
-            if any(not lo_g1 <= x <= hi_g1 for x in g_in) or any(not lo_hl <= x <= hi_hl for x in hl) or any(not lo_m <= x <= hi_m for x in m):
+            lo_r, hi_r = bounds["recovery_growth"]
+            if any(not lo_g1 <= x <= hi_g1 for x in g_in) or any(not lo_hl <= x <= hi_hl for x in hl) or any(not lo_m <= x <= hi_m for x in m) \
+                    or any(r is not None and not lo_r <= r <= hi_r for r in recs):
                 errors.append("scenarios: supuesto fuera de los límites de config/deep.json")
         else:
             lo_g, hi_g = bounds["revenue_growth"]
             if any(not lo_g <= x <= hi_g for x in g_in) or any(not lo_m <= x <= hi_m for x in m):
                 errors.append("scenarios: supuesto fuera de los límites de config/deep.json")
         bvp = t.get("bear_vs_price") or {}
-        if above_price is not None and _call_maybe_hl(above_price, g_in[0], m[0], hl[0], tgs[0]) and not (bvp.get("text") and bvp.get("evidence")):
+        if above_price is not None and _call_maybe_hl(above_price, g_in[0], m[0], hl[0], tgs[0], recs[0]) and not (bvp.get("text") and bvp.get("evidence")):
             errors.append("bear_vs_price: el escenario bajista vale más que el precio (es más optimista que lo que "
                           "descuenta el mercado); explica por qué, con evidencia")
         just = t.get("base_rate_justification") or {}
@@ -407,7 +414,7 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
                                   f"justifícalo con evidencia")
         if coherence_checks is not None:
             cj = t.get("coherence_justification") or {}
-            for key, msg in _call_maybe_hl(coherence_checks, g_in[1], m[1], hl[1], tgs[1]):
+            for key, msg in _call_maybe_hl(coherence_checks, g_in[1], m[1], hl[1], tgs[1], recs[1]):
                 item = cj.get(key) or {}
                 if not (item.get("text") and item.get("evidence")):
                     errors.append(f"coherence_justification.{key}: {msg}; justifícalo con evidencia")
@@ -449,8 +456,10 @@ def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, avai
         cm = float(adj["fcf_margin"]) if adj.get("fcf_margin") is not None else bm
         ctg = float(adj["terminal_growth"]) if adj.get("terminal_growth") is not None else btg
         dummy = V.Base(revenue=100.0, margin=max(0.05, bm), net_debt=0.0, shares=1.0, price=1.0)
-        if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth")):
-            if V.value_per_share(dummy, cg, cm, replace(p, terminal_growth=ctg), half_life=chl) > V.value_per_share(dummy, bg, bm, replace(p, terminal_growth=btg), half_life=bhl) + 1e-9:
+        brec = N.scenario_recovery(bear)
+        crec = float(adj["recovery_growth"]) if adj.get("recovery_growth") is not None and bhl is not None else brec
+        if any(adj.get(k) is not None for k in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth", "recovery_growth")):
+            if V.value_per_share(dummy, cg, cm, replace(p, terminal_growth=ctg), half_life=chl, recovery=crec) > V.value_per_share(dummy, bg, bm, replace(p, terminal_growth=btg), half_life=bhl, recovery=brec) + 1e-9:
                 errors.append("bear_adjustment: el ajuste es más optimista que el escenario bajista de la tesis")
     except (KeyError, TypeError, ValueError):
         pass
@@ -463,7 +472,7 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
                      pol: Optional[V.Policy] = None,
                      terminal_growth_bounds: Optional[Tuple[float, float]] = None) -> List[str]:
     """Validates the one-shot smell test (keep: true|false, optional cited adjustments keeping order and bounds)."""
-    from src.deep import numbers as N
+
 
     p = pol or _default_policy()
     to_check = {k: v for k, v in ans.items() if k != "adjustments"} if ans.get("keep") is True else ans

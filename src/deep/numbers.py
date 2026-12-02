@@ -84,6 +84,13 @@ def scenario_params(s: Dict[str, Any]) -> Tuple[float, float, Optional[float]]:
     return float(s["revenue_growth"]), m, None
 
 
+def scenario_recovery(s: Dict[str, Any]) -> Optional[float]:
+    """Growth the business returns to from year 2 (profiles with scenarios.recovery), else None."""
+    if s.get("recovery_growth") is not None and s.get("half_life_years") is not None:
+        return float(s["recovery_growth"])
+    return None
+
+
 def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, pol: V.Policy,
               run_rate_growth: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
     """{name: {...}} with the bear adjusted by the antithesis (the more prudent of the two)
@@ -100,11 +107,15 @@ def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, po
     cand_hl = float(adj["half_life_years"]) if adj.get("half_life_years") is not None and cur_hl is not None else cur_hl
     cand_m = float(adj["fcf_margin"]) if adj.get("fcf_margin") is not None else cur_m
     cand_tg = float(adj["terminal_growth"]) if adj.get("terminal_growth") is not None else cur_tg
-    changed = (cand_g != cur_g) or (cand_hl != cur_hl) or (cand_m != cur_m) or (cand_tg != cur_tg)
-    if changed and V.value_per_share(b, cand_g, cand_m, replace(pol, terminal_growth=cand_tg), half_life=cand_hl) < V.value_per_share(b, cur_g, cur_m, replace(pol, terminal_growth=cur_tg), half_life=cur_hl):
+    cur_rec = scenario_recovery(bear)
+    cand_rec = float(adj["recovery_growth"]) if adj.get("recovery_growth") is not None and cur_hl is not None else cur_rec
+    changed = (cand_g != cur_g) or (cand_hl != cur_hl) or (cand_m != cur_m) or (cand_tg != cur_tg) or (cand_rec != cur_rec)
+    if changed and V.value_per_share(b, cand_g, cand_m, replace(pol, terminal_growth=cand_tg), half_life=cand_hl, recovery=cand_rec) < V.value_per_share(b, cur_g, cur_m, replace(pol, terminal_growth=cur_tg), half_life=cur_hl, recovery=cur_rec):
         if cur_hl is not None:
             bear["year1_growth"] = cand_g
             bear["half_life_years"] = cand_hl
+            if cand_rec is not None:
+                bear["recovery_growth"] = cand_rec
         else:
             bear["revenue_growth"] = cand_g
         bear["fcf_margin"] = cand_m
@@ -143,8 +154,8 @@ def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, An
         if not isinstance(a, dict):
             continue
         changed = False
-        for field in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth"):
-            if a.get(field) is not None and (field in out[k] or field in ("year1_growth", "half_life_years", "fcf_margin", "terminal_growth")):
+        for field in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth", "recovery_growth"):
+            if a.get(field) is not None and (field in out[k] or field in ("year1_growth", "half_life_years", "fcf_margin", "terminal_growth", "recovery_growth")):
                 out[k][field] = float(a[field])
                 changed = True
         if changed:
@@ -165,24 +176,25 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
     out: Dict[str, Any] = {"scenarios": {}, "policy": {"discount_rate": pol.discount_rate, "terminal_growth": pol.terminal_growth}}
     for name, s in sc.items():
         g_in, m, hl = scenario_params(s)
+        rec = scenario_recovery(s)
         tg = scenario_terminal_growth(s, pol) if name != "price" else pol.terminal_growth
         p_s = replace(pol, terminal_growth=tg)
-        rows = V.project(b, g_in, m, p_s, half_life=hl)
+        rows = V.project(b, g_in, m, p_s, half_life=hl, recovery=rec)
         c5 = V.cagr_5y(rows, b.revenue, p_s.explicit_years) if hl is not None else g_in
         c25 = V.cagr_years_2_to_5(rows, p_s.explicit_years)
         g5 = rows[p_s.explicit_years - 1]["growth"] if len(rows) >= p_s.explicit_years else g_in
-        rng = V.scenario_range(b, g_in, m, p_s, step, half_life=hl)
+        rng = V.scenario_range(b, g_in, m, p_s, step, half_life=hl, recovery=rec)
         eps1 = rows[0].get("eps")
-        spec = (g_in, m, hl, tg)
+        spec = (g_in, m, hl, tg, rec)
         x = {
-            "revenue_growth": c5, "year1_growth": rows[0]["growth"], "half_life_years": hl,
+            "revenue_growth": c5, "year1_growth": rows[0]["growth"], "half_life_years": hl, "recovery_growth": rec,
             "year5_growth": g5, "year2_5_cagr": c25, "fcf_margin": m,
             "terminal_growth": tg,
             "probability": probs.get(name), "range": rng, "rows": rows,
             "implied_return": V.implied_return(b, {name: spec}, p_s),
             "pe_today": b.price / eps1 if eps1 and eps1 > 0 else None,
             "pe_justified": rng["mid"] / eps1 if eps1 and eps1 > 0 else None,
-            "sales_to_capital": V.implied_sales_to_capital(b, g_in, m, p_s, half_life=hl),
+            "sales_to_capital": V.implied_sales_to_capital(b, g_in, m, p_s, half_life=hl, recovery=rec),
             "reverse_mode": s.get("reverse_mode"),
         }
         out["scenarios"][name] = x
@@ -190,7 +202,7 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
     for k in ("bear", "base", "bull"):
         g_in, m, hl = scenario_params(sc[k])
         tg = scenario_terminal_growth(sc[k], pol)
-        three[k] = (g_in, m, hl, tg)
+        three[k] = (g_in, m, hl, tg, scenario_recovery(sc[k]))
     out["weighted_return"] = V.implied_return(b, three, pol, probs)
     if run_rate_growth is not None:
         by_hl = V.reverse_dcf_half_life_by_rate(
@@ -207,7 +219,8 @@ def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
         out["reverse_by_rate"] = V.reverse_dcf_by_rate(b, pol, step, *v["reverse_dcf_growth_bounds"])
     base_g, base_m, base_hl = scenario_params(sc["base"])
     base_tg = scenario_terminal_growth(sc["base"], pol)
-    out["sensitivity"] = V.sensitivity(b, base_g, base_m, replace(pol, terminal_growth=base_tg), v["sensitivity_steps"], half_life=base_hl)
+    out["sensitivity"] = V.sensitivity(b, base_g, base_m, replace(pol, terminal_growth=base_tg), v["sensitivity_steps"], half_life=base_hl,
+                                       recovery=scenario_recovery(sc["base"]))
     out["coherence"] = coherence(b, out["scenarios"])
     comp = V.comparison({k: out["scenarios"][k]["range"]["mid"] for k in ("bear", "base", "bull")}, b.price, probs)
     out["comparison"] = comp
