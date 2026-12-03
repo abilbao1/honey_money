@@ -137,7 +137,8 @@ Ningún fracaso combina riesgo bajo con ≥ 3 fortalezas, y FAST deja fuera a to
   se ejecuta siempre y, cuando coincide con uno etiquetado, corrige su fecha si la etiqueta lleva el día del anuncio
   (MNST 2026). Afectaba a la dilución, las acciones por clase y la capitalización (CPRT, UAA, MNST, CRVL…).
   `config/financial_data.json` → versión 8. En value cambian 6 de 636 empresas (CRVL, calidad 52 → 83) y el top 15 no
-  cambia.
+  cambia. Es un **arreglo provisional**: el problema, sus límites y el arreglo definitivo (con las decisiones pendientes) están
+  en `docs/financials/desdoblamientos.md` (roadmap 6.0c).
 - `capital.signals` fallaba con menos años de adquisiciones que su ventana; `run.py` usaba `settings` sin importarlo
   (DEEP no podía leer la instantánea de mercado de una ejecución FAST); la cabecera de la ficha mostraba «puesto None»
   para empresas en seguimiento; la skill `deep-llm` fijaba la pregunta del frenazo en la 5.
@@ -154,6 +155,7 @@ expectativas); recuperación en los escenarios y extremos plausibles.
 
 ## 8. Pendiente
 
-- Activar la recuperación de escenarios también en value (hoy solo en `mid_large`): decisión del usuario.
-- Rehacer las fichas de `mid_large` del corte actual con el perfil 2.1.0 cuando se use la estrategia.
+- Activar la recuperación de escenarios también en value (roadmap 6.0b).
+- Arreglo definitivo de los desdoblamientos (roadmap 6.0c).
+- Rehacer las fichas de `mid_large` del corte actual con el perfil 2.1.0 (las del perfil 1.0 se han borrado de la base de datos y de `data/deep/`).
 - Auditoría de cierre de la Fase 6 junto con `small_cap` y las probabilidades por empresa.
