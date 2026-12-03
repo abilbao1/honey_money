@@ -668,6 +668,7 @@ def analyse(
                 return _stop(stage("smell_test"), comp.ticker, "la prueba de olfato", errors)
             before_summary = {
                 k: {"year1_growth": res["scenarios"][k]["year1_growth"],
+                    "recovery_growth": res["scenarios"][k].get("recovery_growth"),
                     "half_life_years": res["scenarios"][k]["half_life_years"],
                     "revenue_growth": res["scenarios"][k]["revenue_growth"],
                     "terminal_growth": res["scenarios"][k].get("terminal_growth"),

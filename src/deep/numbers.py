@@ -274,6 +274,8 @@ def store(conn: sqlite3.Connection, aid: int, sc: Dict[str, Dict[str, Any]], res
         if x.get("half_life_years") is not None:
             assums += [("year1_growth", (1, 1), x["year1_growth"]),
                        ("half_life_years", (1, pol.explicit_years), x["half_life_years"])]
+        if x.get("recovery_growth") is not None:
+            assums.append(("recovery_growth", (2, pol.explicit_years), x["recovery_growth"]))
         if x.get("terminal_growth") is not None and abs(x["terminal_growth"] - pol.terminal_growth) > 1e-9:
             assums.append(("terminal_growth", (pol.explicit_years + pol.fade_years, pol.explicit_years + pol.fade_years), x["terminal_growth"]))
         for var, years, val in assums:

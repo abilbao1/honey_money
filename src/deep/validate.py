@@ -447,6 +447,10 @@ def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, avai
         lo_tg, hi_tg = float(terminal_growth_bounds[0]), min(float(terminal_growth_bounds[1]), p.discount_rate - 0.02)
         if not isinstance(adj["terminal_growth"], (int, float)) or not (lo_tg - 1e-9 <= float(adj["terminal_growth"]) <= hi_tg + 1e-9):
             errors.append(f"bear_adjustment.terminal_growth: debe ser null o una fracción entre {lo_tg:.3f} y {hi_tg:.3f}")
+    if adj.get("recovery_growth") is not None:
+        lo_r, hi_r = load()["valuation"]["assumption_bounds"]["recovery_growth"]
+        if not isinstance(adj["recovery_growth"], (int, float)) or not (lo_r - 1e-9 <= float(adj["recovery_growth"]) <= hi_r + 1e-9):
+            errors.append(f"bear_adjustment.recovery_growth: debe ser null o una fracción entre {lo_r:.3f} y {hi_r:.3f}")
     try:
         bg, bm, bhl, _, _, btg = _scenario_spec(bear, p)
         cg = float(adj["year1_growth"]) if adj.get("year1_growth") is not None else (
@@ -494,7 +498,7 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
                 lo_tg, hi_tg = float(terminal_growth_bounds[0]), min(float(terminal_growth_bounds[1]), p.discount_rate - 0.02)
                 if not isinstance(a["terminal_growth"], (int, float)) or not (lo_tg - 1e-9 <= float(a["terminal_growth"]) <= hi_tg + 1e-9):
                     errors.append(f"adjustments.{k}.terminal_growth: debe ser null o una fracción entre {lo_tg:.3f} y {hi_tg:.3f}")
-            if any(a.get(f) is not None for f in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth")):
+            if any(a.get(f) is not None for f in ("year1_growth", "recovery_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth")):
                 any_change = True
                 if not str(a.get("why") or "").strip():
                     errors.append(f"adjustments.{k}.why: falta justificar el cambio")
@@ -503,10 +507,10 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
         if not any_change:
             errors.append("adjustments: keep es false pero no hay ningún ajuste numérico")
         else:
-            sc_after = N.apply_smell_test(sc_before, ans)
             bounds = load()["valuation"]["assumption_bounds"]
             lo_m, hi_m = bounds["fcf_margin"]
             try:
+                sc_after = N.apply_smell_test(sc_before, ans)
                 specs = [_scenario_spec(sc_after[k], p) for k in ("bear", "base", "bull")]
                 g_in, m, hl, c5, tgs = [sp[0] for sp in specs], [sp[1] for sp in specs], [sp[2] for sp in specs], [sp[3] for sp in specs], [sp[5] for sp in specs]
                 uses_hl = all(h is not None for h in hl)
@@ -517,9 +521,13 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
                 if uses_hl:
                     lo_g1, hi_g1 = bounds["year1_growth"]
                     lo_hl, hi_hl = bounds["half_life_years"]
+                    lo_r, hi_r = bounds["recovery_growth"]
+                    recs = [N.scenario_recovery(sc_after[k]) for k in ("bear", "base", "bull")]
                     if not (g_in[0] <= g_in[1] <= g_in[2]):
                         errors.append("adjustments: el año 1 debe quedar no decreciente (bajista <= normal <= alcista)")
-                    if any(not lo_g1 <= x <= hi_g1 for x in g_in) or any(not lo_hl <= x <= hi_hl for x in hl) or any(not lo_m <= x <= hi_m for x in m):
+                    if (any(not lo_g1 <= x <= hi_g1 for x in g_in) or any(not lo_hl <= x <= hi_hl for x in hl)
+                            or any(not lo_m <= x <= hi_m for x in m)
+                            or any(r is not None and not lo_r <= r <= hi_r for r in recs)):
                         errors.append("adjustments: supuesto ajustado fuera de los límites de config/deep.json")
             except (KeyError, TypeError, ValueError):
                 errors.append("adjustments: supuestos ajustados no válidos")

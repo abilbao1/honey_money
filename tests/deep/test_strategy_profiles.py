@@ -431,3 +431,31 @@ def test_scenario_recovery_lets_a_dip_be_followed_by_a_rebound():
     assert V.value_per_share(b, -0.05, 0.2, p, half_life=2.0, recovery=0.15) > V.value_per_share(b, -0.05, 0.2, p, half_life=2.0)
     assert V.implied_return(b, {"x": (-0.05, 0.2, 2.0, 0.025, 0.15)}, p) > V.implied_return(b, {"x": (-0.05, 0.2, 2.0, 0.025)}, p)
 
+
+def test_value_and_mid_large_scenario_prompts_decouple_recovery_and_extremes():
+    from src.deep import argue
+
+    val = C.strategy_profile("VALUE_INVESTING")
+    mid = C.strategy_profile("MID_LARGE_COMPOUNDER")
+    syn = _synthetic_growth_profile()
+
+    assert val["scenarios"]["recovery"] is True
+    assert mid["scenarios"]["recovery"] is True
+    assert val["scenarios"]["extremes_rule"] != mid["scenarios"]["extremes_rule"]
+
+    val_schema, val_rule, _ = argue._scenario_prompt_parts(val)
+    mid_schema, mid_rule, _ = argue._scenario_prompt_parts(mid)
+    syn_schema, syn_rule, _ = argue._scenario_prompt_parts(syn)
+
+    assert '"recovery_growth": null' in val_schema
+    assert '"recovery_growth": null' in mid_schema
+    assert "recovery_growth" not in syn_schema
+
+    # Both use generic recovery rule; each injects its own decoupled extremes_rule
+    assert "bache temporal o pico irrepetible" in val_rule
+    assert "sin euforia" in val_rule
+    assert "múltiplo a la baja" not in val_rule
+    assert "múltiplo a la baja" in mid_rule
+    assert "Extremos:" not in syn_rule
+
+

@@ -174,6 +174,8 @@ def compute_diff(conn: sqlite3.Connection, prev_id: int, new_id: int) -> Dict[st
             "revenue_growth_delta": _safe_delta(sp.get("revenue_growth"), sn.get("revenue_growth")),
             "year1_growth_prev": sp.get("year1_growth"),
             "year1_growth_new": sn.get("year1_growth"),
+            "recovery_growth_prev": sp.get("recovery_growth"),
+            "recovery_growth_new": sn.get("recovery_growth"),
             "half_life_prev": sp.get("half_life_years"),
             "half_life_new": sn.get("half_life_years"),
             "fcf_margin_prev": sp.get("fcf_margin"),

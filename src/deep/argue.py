@@ -94,6 +94,7 @@ def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
         tg_rule = (f" Además, cada escenario propone un `terminal_growth` numérico anclado en los datos "
                    f"(entre {F.pct(tg_b[0])} y {F.pct(tg_b[1])}, con orden bajista <= normal <= alcista), "
                    f"justificado por la curva S del sector y el año 5 de los análogos históricos — sin suponer un 2,5 % automático.")
+    ext_rule = sc_cfg.get("extremes_rule")
     if mode == "constant":
         schema = (
             f'   "bear": {{"revenue_growth": 0.0, "fcf_margin": 0.0{tg_field}, "narrative": "...", "evidence": ["..."]}},\n'
@@ -102,7 +103,8 @@ def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
         )
         rule = ("**Forma de los escenarios:** cada escenario propone `revenue_growth` (crecimiento anual constante de "
                 "ingresos en los años 1–5, como fracción: 0.05 = 5 %) y `fcf_margin` (margen FCF − remuneración en "
-                "acciones del año 5, como fracción)." + tg_rule)
+                "acciones del año 5, como fracción)." + tg_rule
+                + (f" **Extremos:** {ext_rule}" if ext_rule else ""))
         return schema, rule, ""
     hl_lo, hl_hi = cfg["half_life_bounds"]
     rec_field = ', "recovery_growth": null' if sc_cfg.get("recovery") else ""
@@ -120,12 +122,11 @@ def _scenario_prompt_parts(profile: Dict[str, Any]) -> Tuple[str, str, str]:
             + (f" **Recuperación:** si el año 1 es atípico (un bache pasajero o un pico que no se repetirá), pon en "
                f"`recovery_growth` el ritmo al que vuelve a crecer el negocio desde el año 2 (entre "
                f"{F.pct(cfg['assumption_bounds']['recovery_growth'][0], 0)} y {F.pct(cfg['assumption_bounds']['recovery_growth'][1], 0)}); "
-               f"desde ahí la brecha hacia el terminal se reduce con `half_life_years`. Déjalo en null si el año 1 ya es el "
-               f"ritmo normal. **Extremos:** el bajista y el alcista no son pequeñas variaciones del normal, sino los casos "
-               f"extremos que la evidencia hace plausibles (aproximadamente uno de cada diez): el bajista, un declive o "
-               f"frenazo prolongado con el margen y el múltiplo a la baja; el alcista, la recuperación completa del motor "
-               f"(vuelta al crecimiento histórico con su margen) cuando la evidencia la sostiene."
-               if sc_cfg.get("recovery") else ""))
+               f"desde ahí la brecha hacia el terminal se reduce con `half_life_years`. Déjalo en null por defecto si "
+               f"el año 1 ya refleja el ritmo normal del negocio; úsalo solo con causa documentada de bache temporal o "
+               f"pico irrepetible."
+               if sc_cfg.get("recovery") else "")
+            + (f" **Extremos:** {ext_rule}" if ext_rule else ""))
     return schema, rule, "; además, `year1_growth` debe ser no decreciente (`bear <= base <= bull`)"
 
 
@@ -231,9 +232,11 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         adj_schema = f'{{"revenue_growth": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
         adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `revenue_growth`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
     else:
-        rec_adj = ', "recovery_growth": null' if (profile.get("scenarios") or {}).get("recovery") else ""
+        rec_enabled = bool(sc_cfg.get("recovery"))
+        rec_adj = ', "recovery_growth": null' if rec_enabled else ""
+        rec_note = ", el `recovery_growth`" if rec_enabled else ""
         adj_schema = f'{{"year1_growth": null{rec_adj}, "half_life_years": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
-        adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`, la `half_life_years`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
+        adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`{rec_note}, la `half_life_years`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
     user = prompt("antithesis.md", profile).format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
         antithesis_role=framing.get("antithesis_role", ""),
@@ -268,9 +271,10 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
         r = x["rows"]
         y1_r, y5_r = F.usd(r[0]["revenue"]), F.usd(r[4]["revenue"])
         pe = f"{F.num(x['pe_today'], 1)} / {F.num(x['pe_justified'], 1)}" if x.get("pe_today") else "sin dato"
+        rec_txt = f", vuelve a {F.pct(x['recovery_growth'])}" if x.get("recovery_growth") is not None else ""
         hl_txt = f", vida media {F.num(x['half_life_years'], 1)} años" if x.get("half_life_years") is not None else ""
         lines.append(
-            f"- **{lbl}**: año 1 {F.pct(x['year1_growth'])}{hl_txt} → año 5 {F.pct(x['year5_growth'])} "
+            f"- **{lbl}**: año 1 {F.pct(x['year1_growth'])}{rec_txt}{hl_txt} → año 5 {F.pct(x['year5_growth'])} "
             f"(CAGR 5a {F.pct(x['revenue_growth'])}, CAGR años 2–5 {F.pct(x.get('year2_5_cagr'))}); "
             f"ingresos año 1 {y1_r} → año 5 {y5_r}; margen año 5 {F.pct(x['fcf_margin'])}; "
             f"valor {F.price(x['range']['mid'])} (rango {F.price(x['range']['low'], 0)}–{F.price(x['range']['high'], 0)}); "
@@ -288,11 +292,16 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
         f"margen de seguridad vs valor sin crecimiento: {F.pct(mos.get('no_growth')) or 'sin dato'}; "
         f"vs bajista: {F.pct(mos.get('bear')) or 'sin dato'}."
     )
+    sc_cfg = profile.get("scenarios") or {}
+    rec_enabled = bool(sc_cfg.get("recovery"))
+    rec_field = ' "recovery_growth": null,' if rec_enabled else ""
+    rec_note = "; usa `recovery_growth` solo para corregir el ritmo de vuelta desde el año 2 tras un año 1 atípico" if rec_enabled else ""
     user = prompt("smell_test.md", profile).format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"],
         base=ctx["base_text"], coherence_context=ctx.get("coherence_context") or "(sin datos adicionales)",
         computed_table="\n".join(lines), computed_summary=summary_line,
         signals=ctx["evidence"]["signals"], facts=ctx["evidence"]["facts"], data=ctx["evidence"]["data"],
+        rec_field=rec_field, rec_note=rec_note,
     )
     tg_b = (profile.get("scenarios") or {}).get("terminal_growth_bounds")
     tg_bounds = (float(tg_b[0]), float(tg_b[1])) if tg_b else None

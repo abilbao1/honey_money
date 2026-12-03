@@ -351,3 +351,100 @@ def test_per_scenario_data_driven_terminal_growth_enables_progressive_contractio
     sc_after = N.apply_smell_test(sc, smell)
     assert sc_after["base"]["terminal_growth"] == pytest.approx(0.015)
 
+
+def test_recovery_growth_in_smell_test_antithesis_and_assumption_table(tmp_path):
+    from src.deep import argue, config as C
+
+    pack = validate.Pack({"F1": ("Bache temporal en ventas del 5%", "Temporary 5% sales dip")}, {"S:revenue_run_rate": 1000e6})
+    sc = {
+        "bear": {"year1_growth": -0.06, "recovery_growth": -0.02, "half_life_years": 3.0, "fcf_margin": 0.12, "terminal_growth": 0.005},
+        "base": {"year1_growth": -0.02, "recovery_growth": 0.06, "half_life_years": 4.0, "fcf_margin": 0.17, "terminal_growth": 0.02},
+        "bull": {"year1_growth": 0.02, "recovery_growth": 0.10, "half_life_years": 5.0, "fcf_margin": 0.20, "terminal_growth": 0.028},
+    }
+
+    # 1. Smell test accepts recovery_growth-only adjustment and rejects out-of-bounds or inverted recovery_growth
+    ok_rec = {
+        "keep": False, "assessment": "La recuperación del normal queda corta frente a la guía.",
+        "adjustments": {"base": {"recovery_growth": 0.08, "why": "Vuelta tras bache temporal", "evidence": ["F1"]}},
+        "evidence": ["F1"],
+    }
+    assert validate.check_smell_test(ok_rec, sc, pack, POL) == []
+    sc_after = N.apply_smell_test(sc, ok_rec)
+    assert sc_after["base"]["recovery_growth"] == pytest.approx(0.08)
+
+    oob_rec = {
+        "keep": False, "assessment": "Demasiado alto.",
+        "adjustments": {"bull": {"recovery_growth": 0.95, "why": "Fuera de rango", "evidence": ["F1"]}},
+        "evidence": ["F1"],
+    }
+    assert any("límites" in e for e in validate.check_smell_test(oob_rec, sc, pack, POL))
+
+    inv_rec = {
+        "keep": False, "assessment": "Invierte orden.",
+        "adjustments": {"base": {"recovery_growth": 0.15, "why": "Supera alcista", "evidence": ["F1"]}},
+        "evidence": ["F1"],
+    }
+    assert any("bajista < normal < alcista" in e for e in validate.check_smell_test(inv_rec, sc, pack, POL))
+
+    # 2. Antithesis validates bear_adjustment.recovery_growth bounds and prudence
+    thesis = {"scenarios": sc, "invalidation": []}
+    bad_anti_oob = {
+        "premortem": "Cae.", "value_trap_case": {"argument": "Deterioro", "evidence": ["F1"]},
+        "objections": [{"objection": "o", "material": True, "resolution": "bajista", "response": "r", "evidence": ["F1"]}],
+        "bear_adjustment": {"recovery_growth": -0.50, "why": "Demasiado bajo", "evidence": ["F1"]},
+        "extra_invalidation": [],
+    }
+    assert any("recovery_growth" in e for e in validate.check_antithesis(bad_anti_oob, thesis, pack, {}, pol=POL))
+
+    bad_anti_opt = json.loads(json.dumps(bad_anti_oob))
+    bad_anti_opt["bear_adjustment"]["recovery_growth"] = 0.05
+    assert any("más optimista" in e for e in validate.check_antithesis(bad_anti_opt, thesis, pack, {}, pol=POL))
+
+    ok_anti = json.loads(json.dumps(bad_anti_oob))
+    ok_anti["bear_adjustment"]["recovery_growth"] = -0.05
+    assert validate.check_antithesis(ok_anti, thesis, pack, {}, pol=POL) == []
+
+    # 3. SQLite assumption table persists recovery_growth (years 2..5) only when present
+    conn = db.connect(tmp_path / "rec.db")
+    b = V.Base(revenue=1000.0, margin=0.16, net_debt=-100.0, shares=10.0, price=150.0, as_of="2026-09-30")
+    sc_mix = {
+        "bear": {"year1_growth": -0.06, "recovery_growth": None, "half_life_years": 3.0, "fcf_margin": 0.12},
+        "base": {"year1_growth": -0.02, "recovery_growth": 0.08, "half_life_years": 4.0, "fcf_margin": 0.17},
+        "bull": {"year1_growth": 0.02, "recovery_growth": 0.12, "half_life_years": 5.0, "fcf_margin": 0.20},
+    }
+    res = N.compute(sc_mix, b, POL)
+    N.store(conn, 1, sc_mix, res, POL)
+    rows = {(r["scenario"], r["variable"]): (r["year_from"], r["year_to"], r["value"])
+            for r in conn.execute("SELECT scenario, variable, year_from, year_to, value FROM assumption WHERE analysis_id=1")}
+    assert ("bear", "recovery_growth") not in rows
+    assert rows[("base", "recovery_growth")] == (2, 5, pytest.approx(0.08))
+    assert rows[("bull", "recovery_growth")] == (2, 5, pytest.approx(0.12))
+
+    # 4. Smell test & antithesis prompts include recovery_growth instructions when recovery is enabled
+    val_prof = C.strategy_profile("VALUE_INVESTING")
+    captured = {}
+
+    def _capture_ask(conn_, stage_, system_, user_):
+        captured[stage_] = user_
+        return "k", None
+
+    orig_ask = argue.llm.ask
+    try:
+        argue.llm.ask = _capture_ask
+        ctx = {
+            "analysis_id": 1, "name": "TEST CO", "ticker": "TST", "cutoff": "2026-11-22",
+            "profile": val_prof, "base_text": "base", "reverse_text": "rev", "coherence_context": "coh",
+            "evidence": {"signals": "", "facts": "", "data": "", "pack": pack}, "policy": POL,
+        }
+        argue.antithesis(conn, ctx, thesis, {})
+        argue.smell_test(conn, ctx, sc_mix, res)
+    finally:
+        argue.llm.ask = orig_ask
+
+    assert "`recovery_growth`" in captured["antithesis:TST"]
+    assert '"recovery_growth": null' in captured["antithesis:TST"]
+    assert "vuelve a 8,0 %" in captured["smell_test:TST"]
+    assert '"recovery_growth": null' in captured["smell_test:TST"]
+    assert "usa `recovery_growth`" in captured["smell_test:TST"]
+
+

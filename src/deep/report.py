@@ -693,7 +693,7 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
                 if not st.get("keep", True):
                     for k in ("bear", "base", "bull"):
                         adj = (st.get("adjustments") or {}).get(k) or {}
-                        if any(adj.get(f) is not None for f in ("year1_growth", "half_life_years", "revenue_growth", "fcf_margin")):
+                        if any(adj.get(f) is not None for f in ("year1_growth", "recovery_growth", "half_life_years", "revenue_growth", "fcf_margin", "terminal_growth")):
                             lines.append(f"- Ajuste {SCEN[k].lower()}: {adj.get('why', '')}{_ev(adj.get('evidence', []))}")
 
         elif blk == "future_dates":

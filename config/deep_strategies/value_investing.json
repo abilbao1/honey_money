@@ -1,8 +1,8 @@
 {
   "strategy_id": "VALUE_INVESTING",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "prompts_dir": "value_investing",
-  "description": "DEEP profile for value_investing: good business cheap against prudent/no-growth value, 3-way blind growth triangulation (bottom-up Y1-2, SEC listed-sector S-curve, FF48+phase historical analogs) with data-anchored terminal growth, severity-tiered critical/warning checklist, calibrated value strengths, 3 qualitative focus checks, dividends & insider ownership, prudent buybacks, smell test, margin of safety + weighted return.",
+  "description": "DEEP profile for value_investing: good business cheap against prudent/no-growth value, 3-way blind growth triangulation (bottom-up Y1-2, SEC listed-sector S-curve, FF48+phase historical analogs) with data-anchored terminal growth, recovery scenarios for atypical year 1 with conservative asymmetric extremes, severity-tiered critical/warning checklist, calibrated value strengths, 3 qualitative focus checks, dividends & insider ownership, prudent buybacks, smell test, margin of safety + weighted return.",
   "framing": {
     "intro": "FAST la ha seleccionado con la estrategia value investing porque combina buena calidad del negocio, caja consistente y un precio atractivo frente a un valor prudente. La pregunta es si el negocio seguirá siendo bueno (con ventaja y poder de fijación de precios) y ofrece un margen de seguridad real, o si es una trampa de valor (barata con buena historia, pero perdiendo fuerza sin capacidad de revertirlo).",
     "danger_name": "trampa de valor",
@@ -281,6 +281,8 @@
   "scenarios": {
     "discount_rate": 0.09,
     "mode": "half_life",
+    "recovery": true,
+    "extremes_rule": "el bajista no es una pequeña variación del normal, sino un escenario de estrés realista sustentado en la evidencia (aproximadamente uno de cada diez): erosión de volumen o poder de precios, margen volviendo a mínimos históricos o del sector y estancamiento o contracción prolongada sin recuperación (si el negocio es muy defendible, la propia evidencia acota la caída). El alcista es favorable pero contenido —sin euforia ni extrapolación de años pico—: ejecución limpia de un catalizador interno o normalización de un bache documentado hacia niveles ya probados, para no inflar el valor ponderado con escenarios optimistas.",
     "buyback_benchmark": "prudent",
     "smell_test": true,
     "show_no_growth_bar": true,

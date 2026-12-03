@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "prompts_dir": "mid_large",
   "description": "DEEP profile for mid_large (compounders): whether the compounding engine (runway × return on reinvested capital × advantage) keeps working, what could wear it out (runway, competition and prices, unproductive reinvestment, bought or financed growth) and whether the price already discounts it; 10% required return, 3-way blind growth triangulation, severity-tiered checklist with conditional reds, 5 calibrated strengths, control cases.",
   "framing": {
@@ -429,6 +429,7 @@
     "discount_rate": 0.1,
     "mode": "half_life",
     "recovery": true,
+    "extremes_rule": "el bajista y el alcista no son pequeñas variaciones del normal, sino los casos extremos que la evidencia hace plausibles (aproximadamente uno de cada diez): el bajista, un declive o frenazo prolongado con el margen y el múltiplo a la baja; el alcista, la recuperación completa del motor (vuelta al crecimiento histórico con su margen) cuando la evidencia la sostiene.",
     "buyback_benchmark": "base",
     "smell_test": true,
     "show_no_growth_bar": false,
