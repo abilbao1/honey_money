@@ -47,3 +47,6 @@ data/technical/
 
 # Historical studies (panels and reports, rebuilt by `federales study`)
 data/studies/
+
+# Unified corporate splits registry (rebuilt by `federales fetch splits`)
+data/corporate_actions/

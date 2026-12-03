@@ -41,6 +41,11 @@ def run(strategy: str, data_cutoff: str, run_dir: str, online: bool = True, limi
         else:
             sec_universe.run(data_cutoff)
         companyfacts.run()
+        from src.fetch import splits as fetch_splits
+        from src.financials import splits as splits_reg
+
+        if not splits_reg.registry_path().is_file() or (splits_reg.load_registry().get("cutoff") or "") < data_cutoff:
+            fetch_splits.run(cutoff=data_cutoff, online=True)
         market_file = settings.DATA_DIR / "market_data" / f"preliminary_market_data_snapshot_{data_cutoff}.parquet"
         if market_file.is_file():
             logger.info(f"Market data of {data_cutoff} already downloaded: {market_file}")

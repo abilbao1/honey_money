@@ -141,7 +141,56 @@ def report(conn: sqlite3.Connection, run_dir: str) -> Dict[str, Any]:
     return {"run_dir": run_dir, "strategy_id": strategy_id, "cutoff": cutoff, "previous": prev[0] if prev else None,
             "previous_cutoff": prev[1] if prev else None, "companies": len({c["cik"] for c in now}),
             "categories": cats_now, "categories_before": cats_before, "cases": now, "new": new, "regressions": regressions,
-            "review_due": bool(reasons), "review_reasons": reasons}
+            "review_due": bool(reasons), "review_reasons": reasons,
+            "splits": splits_report(ciks=set(json.loads(
+                conn.execute("SELECT measured FROM data_quality_run WHERE run_dir = ?", (run_dir,)).fetchone()[0]
+            )) | {c["cik"] for c in now})}
+
+
+def splits_report(ciks: Optional[set] = None) -> Dict[str, Any]:
+    """Summary of corporate split discrepancies from the unified splits registry (no automatic blocking)."""
+    from src.financials import splits
+
+    reg = splits.load_registry()
+    items = splits.all_discrepancies(ciks=sorted(ciks) if ciks is not None else None)
+    by_kind: Dict[str, int] = {}
+    for d in items:
+        k = str(d.get("kind") or "other")
+        by_kind[k] = by_kind.get(k, 0) + 1
+    return {
+        "registry_present": splits.registry_path().is_file(),
+        "updated_at": reg.get("updated_at"),
+        "stats": reg.get("stats") or {},
+        "discrepancy_count": len(items),
+        "by_kind": by_kind,
+        "items": items,
+    }
+
+
+def render_splits(sp_rep: Dict[str, Any], limit: int = 40) -> str:
+    if not sp_rep.get("registry_present"):
+        return "## Desdoblamientos\n\nRegistro de desdoblamientos no encontrado (`federales fetch splits`).\n"
+    st = sp_rep.get("stats") or {}
+    lines = [
+        "## Desdoblamientos (registro único)",
+        "",
+        f"Actualizado: {sp_rep.get('updated_at') or 'n/d'} · Eventos SEC: {st.get('sec_events', 0)} · "
+        f"Escisiones excluidas: {st.get('excluded_spinoffs', 0)} · IPOs: {st.get('ipos_detected', 0)} · "
+        f"Discrepancias en alcance: {sp_rep.get('discrepancy_count', 0)}.",
+    ]
+    if sp_rep.get("by_kind"):
+        lines += ["", "| Tipo de discrepancia | Casos |", "|---|---:|"]
+        for k, n in sorted(sp_rep["by_kind"].items(), key=lambda kv: -kv[1]):
+            lines.append(f"| {k} | {n} |")
+    items = sp_rep.get("items") or []
+    if items:
+        lines.append("")
+        for d in items[:limit]:
+            who = d.get("ticker") or d.get("cik") or "?"
+            lines.append(f"- **{who}** ({d.get('date', '')}) [{d.get('kind', '')}]: {d.get('detail', '')}")
+        if len(items) > limit:
+            lines.append(f"- … y {len(items) - limit} discrepancias más.")
+    return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------------------
@@ -256,6 +305,8 @@ def render(rep: Dict[str, Any], review: Optional[Dict[str, Any]] = None) -> str:
                          f"→ {p.get('type', '')} {p.get('concept', '')} {p.get('tag', '')}".rstrip())
         for g in review.get("patterns", []):
             lines.append(f"- Patrón común: {g}")
+    if rep.get("splits"):
+        lines += ["", render_splits(rep["splits"]).rstrip()]
     return "\n".join(lines) + "\n"
 
 

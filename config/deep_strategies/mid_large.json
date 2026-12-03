@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "prompts_dir": "mid_large",
   "description": "DEEP profile for mid_large (compounders): whether the compounding engine (runway × return on reinvested capital × advantage) keeps working, what could wear it out (runway, competition and prices, unproductive reinvestment, bought or financed growth) and whether the price already discounts it; 10% required return, 3-way blind growth triangulation, severity-tiered checklist with conditional reds, 5 calibrated strengths, control cases.",
   "framing": {
@@ -223,24 +223,10 @@
       },
       "dilution": {
         "signal": "share_count_change",
-        "label": "Dilución con causa: más acciones (anual, 3 años) por remuneración en acciones o compras",
+        "label": "Dilución elevada: más acciones (anual, 3 años)",
         "severity": "critical",
         "red_above": 0.03,
-        "amber_above": 0.015,
-        "red_requires": [
-          {
-            "any_of": [
-              {
-                "signal": "sbc_to_fcf_ttm",
-                "min": 0.25
-              },
-              {
-                "signal": "acquisitions_to_revenue_3y",
-                "min": 0.1
-              }
-            ]
-          }
-        ]
+        "amber_above": 0.015
       },
       "structural_slowdown": {
         "signal": "structural_slowdown",

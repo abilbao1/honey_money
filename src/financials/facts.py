@@ -71,6 +71,7 @@ class CompanyFacts:
     equivalent_tags: Dict[str, set] = field(default_factory=dict)  # tag pairs reported with the same value
     instants: Dict[str, Dict[str, Fact]] = field(default_factory=dict)
     split_events: List[Dict[str, Any]] = field(default_factory=list)
+    ipo_date: Optional[str] = None
     rejected: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
     cover_classes: List[Dict[str, Any]] = field(default_factory=list)   # shares by class on the latest cover
 
@@ -499,7 +500,7 @@ def _match_end(target: str, ends, tolerance: int = 7) -> Optional[str]:
 # ---------------------------------------------------------------------------
 
 def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> CompanyFacts:
-    from src.screening.split_normalizer import discover_split_events, normalize_share_facts
+    from src.financials.splits import normalize_share_facts, resolve_company_splits
 
     cfg = load_config()
     cutoff = (cutoff or "9999-12-31")[:10]
@@ -548,18 +549,19 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
             if c.is_shares:
                 share_raw_all[c.name] = [f for v in by_tag.values() for f in v]
 
-    split_events = discover_split_events(
-        split_raw, share_facts=[f for v in share_raw_all.values() for f in v], data_cutoff=cutoff)
+    split_events, ipo_date = resolve_company_splits(
+        cik, split_raw, share_facts=[f for v in share_raw_all.values() for f in v], data_cutoff=cutoff)
     basis = {"shares_diluted_weighted_avg": "DILUTED_WEIGHTED_AVG", "shares_basic_weighted_avg": "BASIC_WEIGHTED_AVG",
              "shares_outstanding_point_in_time": "POINT_IN_TIME_OUTSTANDING"}
     for name, by_tag in raw_by_concept.items():
         if cfg.concepts[name].is_shares:
-            for raw in by_tag.values():
-                normalize_share_facts(raw, split_events, share_basis=basis.get(name, "DILUTED_WEIGHTED_AVG"),
-                                      data_cutoff=cutoff)
+            for tag in list(by_tag):
+                by_tag[tag] = normalize_share_facts(
+                    by_tag[tag], split_events, share_basis=basis.get(name, "DILUTED_WEIGHTED_AVG"),
+                    data_cutoff=cutoff, ipo_date=None)
 
     out = CompanyFacts(cik=cik, standard=standard, currency=currency, filer_category=filer,
-                       latest_period_end=None, fiscal_years=[], split_events=split_events)
+                       latest_period_end=None, fiscal_years=[], split_events=split_events, ipo_date=ipo_date)
     a_lo, a_hi = param("annual_period_days")
     assets_raw = [f for v in raw_by_concept.get("total_assets", {}).values() for f in v]
     assets = max(assets_raw, key=lambda f: (f["end"], f["filed"]))["val"] if assets_raw else 0.0
@@ -596,18 +598,30 @@ def extract(data: Dict[str, Any], cutoff: Optional[str], cik: str = "") -> Compa
                             "start": q.start, "end": q.end, "val": q.val, "tag": q.tag,
                             "reason": "negative quarter deduced from two year-to-date periods"})
                     qs = [q for q in qs if q.val >= 0 or abs(q.val) < floor]
-                out.quarters[name] = qs
+                out.quarters[name] = [q for q in qs if not (c.is_shares and ipo_date and q.start and q.start < ipo_date)]
                 out.equivalent_tags[name] = eq
                 q_hi = param("quarter_period_days")[1]
-                out.periods[name] = sorted((f for f in periods if f.days > q_hi), key=lambda f: (f.end, f.days), reverse=True)
-            yearly = {k: f for k, f in sel_annual.items() if f.start and a_lo <= f.days <= a_hi}
+                out.periods[name] = [
+                    p for p in sorted((f for f in periods if f.days > q_hi), key=lambda f: (f.end, f.days), reverse=True)
+                    if not (c.is_shares and ipo_date and p.start and p.start < ipo_date)
+                ]
+            yearly = {
+                k: f for k, f in sel_annual.items()
+                if f.start and a_lo <= f.days <= a_hi and not (c.is_shares and ipo_date and f.start < ipo_date)
+            }
             if yearly:
                 annual_flows[name] = yearly
         else:
-            inst = {f.end: f for k, f in sel_all.items() if not f.start}
+            inst = {
+                f.end: f for k, f in sel_all.items()
+                if not f.start and not (c.is_shares and ipo_date and f.end < ipo_date)
+            }
             if inst:
                 out.instants[name] = inst
-            yearly_inst = {f.end: f for k, f in sel_annual.items() if not f.start}
+            yearly_inst = {
+                f.end: f for k, f in sel_annual.items()
+                if not f.start and not (c.is_shares and ipo_date and f.end < ipo_date)
+            }
             if yearly_inst:
                 annual_instants[name] = yearly_inst
 

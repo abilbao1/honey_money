@@ -64,14 +64,25 @@ def _worker_init(zip_path: str) -> None:
 
 def _supplement(cik: str, crc: int) -> Tuple[Optional[Dict[str, Any]], int]:
     """Facts of the company's reports not in companyfacts (src/fetch/sec_xbrl.py) and the cache key that
-    covers both sources."""
+    covers companyfacts, XBRL supplements, and the company's entry in the unified splits registry."""
     from src.fetch import sec_xbrl
+    from src.financials import splits
 
+    sp_crc = splits.entry_crc(cik)
+    key = (zlib.crc32(str(sp_crc).encode("ascii"), crc) & 0xFFFFFFFF) if sp_crc else crc
     p = sec_xbrl.company_path(cik)
     if not p.is_file():
-        return None, crc
+        return None, key
     raw = p.read_bytes()
-    return json.loads(raw), zlib.crc32(raw, crc)
+    return json.loads(raw), zlib.crc32(raw, key) & 0xFFFFFFFF
+
+
+def _change_dates(data: Dict[str, Any], cik: str) -> List[str]:
+    from src.financials import splits
+
+    extra = splits.event_dates(cik)
+    base = filed_dates(data)
+    return sorted(set(base) | set(extra)) if extra else base
 
 
 def _facts(t: Dict[str, Any], cutoff: Optional[str]) -> Tuple[CompanyFacts, bool]:
@@ -88,7 +99,7 @@ def _facts(t: Dict[str, Any], cutoff: Optional[str]) -> Tuple[CompanyFacts, bool
     with _WORKER["zip"].open(t["filename"]) as f:
         data = merge(json.load(f), supp)
     facts = extract(data, cutoff, t["cik"])
-    cache.put(t["filename"], key, filed_dates(data), cutoff, facts)
+    cache.put(t["filename"], key, _change_dates(data, t["cik"]), cutoff, facts)
     return facts, True
 
 
@@ -198,7 +209,7 @@ def load(cik: str, cutoff: Optional[str]) -> Optional[CompanyFacts]:
         if facts is None:
             data = merge(json.loads(raw_fresh), supp)
             facts = extract(data, cutoff, cik)
-            cache.put(name, key, filed_dates(data), cutoff, facts)
+            cache.put(name, key, _change_dates(data, cik), cutoff, facts)
         return facts
 
     if not zip_exists:
@@ -218,5 +229,5 @@ def load(cik: str, cutoff: Optional[str]) -> Optional[CompanyFacts]:
             return None
         data = merge(data, supp)
         facts = extract(data, cutoff, cik)
-        cache.put(name, key, filed_dates(data), cutoff, facts)
+        cache.put(name, key, _change_dates(data, cik), cutoff, facts)
     return facts

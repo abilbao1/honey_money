@@ -1,5 +1,5 @@
 {
-  "version": "8",
+  "version": "9",
   "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'custom_patterns': regular expressions on the local name of a company's own tags (read from the XBRL of its reports, src/fetch/sec_xbrl.py); a matching tag counts as a total after the standard ones, unless it matches 'custom_exclude'; with 'custom_sum' several matching tags of one report are added (a company that splits the concept in lines, as NEE its capex). 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up), per_share_instant (amount per share at a date).",
   "parameters": {
     "staleness_tolerance_days": 100,
@@ -46,6 +46,21 @@
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio1",
       "us-gaap:StockholdersEquityNoteStockSplitConversionRatio"
     ],
+    "splits": {
+      "description": "Unified corporate splits registry (data/corporate_actions/splits.json, produced by `federales fetch splits`). Yahoo provides ex-dates and base events for listed issuers, filtered/confirmed against SEC XBRL tags and comparative share restatements; spin-offs (non-exact Yahoo price factors without SEC share restatement) are excluded; delisted companies fall back to XBRL + comparative restatements. Share facts are normalized by all SEC events with effective_date in (filed, cutoff] and pre-IPO periods starting before ipo_date are excluded.",
+      "price_window_start": "2010-01-01",
+      "xbrl_match_window_days": 150,
+      "xbrl_cluster_window_days": 270,
+      "sibling_class_window_days": 45,
+      "ratio_match_tolerance": 0.05,
+      "exact_ratio_tolerance": 0.001,
+      "discrepancy_ratio_tolerance": 0.05,
+      "ipo_window_margin_days": 15,
+      "ipo_prior_filing_grace_days": 180,
+      "ipo_min_jump_ratio": 1.15,
+      "delisted_ipo_min_date": "2012-06-01",
+      "residual_jump_factor": 1.8
+    },
     "roic": {
       "description": "Base of the score's ROIC (src/financials/annual_series.py): cash up to operating_cash_to_revenue of revenue is operating, not excess; the ROIC of a year is not computed when its average invested capital is below min_invested_capital_to_revenue of revenue. fallback_tax_rate: US statutory rate that gives a NOPAT to the loss years and the years without a tax rate of their own in the *_with_losses_annual series (the score's ROIC leaves them empty).",
       "operating_cash_to_revenue": 0.02,

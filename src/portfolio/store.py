@@ -225,11 +225,22 @@ def lookup_autofill(
 
 
 def splits_for_cik(conn: sqlite3.Connection, cik: str) -> List[Tuple[str, float]]:
+    """Same-class splits for one CIK: unified registry merged with SQLite corporate_split (manual rows win)."""
+    from src.financials import splits as splits_reg
+
+    by_date: Dict[str, float] = {
+        str(ev["effective_date"])[:10]: float(ev["ratio"])
+        for ev in splits_reg.portfolio_events(cik)
+    }
     rows = conn.execute(
-        "SELECT split_date, ratio FROM corporate_split WHERE cik=? ORDER BY split_date ASC",
+        "SELECT split_date, ratio, source FROM corporate_split WHERE cik=? ORDER BY split_date ASC",
         (cik,),
     ).fetchall()
-    return [(r["split_date"], float(r["ratio"])) for r in rows]
+    for r in rows:
+        dt = str(r["split_date"])[:10]
+        if r["source"] == "manual" or dt not in by_date:
+            by_date[dt] = float(r["ratio"])
+    return sorted(by_date.items())
 
 
 def position_shares_as_of(
@@ -462,16 +473,32 @@ def sync_splits_and_propose_dividends(
         if sub.empty:
             continue
 
-        # 1. Sync splits occurring after position opened (and <= closed_at if closed)
+        # 1. Sync same-class splits from the unified registry (excludes spin-offs and other-class dividends);
+        #    falls back to exact Yahoo ratios only when the CIK is not yet in the registry.
+        from src.financials import splits as splits_reg
+
         end_bound = pos["closed_at"] if pos["status"] == "closed" and pos["closed_at"] else cutoff
-        split_rows = sub[(sub["splits"] > 0) & (sub["splits"] != 1.0) & (sub["date"] > pos["opened_at"]) & (sub["date"] <= end_bound)]
-        for _, srow in split_rows.iterrows():
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO corporate_split (cik, ticker, split_date, ratio, source, created_at) "
-                "VALUES (?,?,?,?, 'yahoo', ?)",
-                (pos["cik"], pos["ticker"], str(srow["date"]), float(srow["splits"]), now),
-            )
-            splits_added += cur.rowcount
+        if splits_reg.entry_for(pos["cik"]) is not None:
+            for ev in splits_reg.portfolio_events(pos["cik"], after=pos["opened_at"], up_to=end_bound):
+                cur = conn.execute(
+                    "INSERT OR IGNORE INTO corporate_split (cik, ticker, split_date, ratio, source, created_at) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (pos["cik"], pos["ticker"], str(ev["effective_date"])[:10], float(ev["ratio"]),
+                     str(ev.get("source") or "registry"), now),
+                )
+                splits_added += cur.rowcount
+        else:
+            split_rows = sub[(sub["splits"] > 0) & (sub["splits"] != 1.0) & (sub["date"] > pos["opened_at"]) & (sub["date"] <= end_bound)]
+            for _, srow in split_rows.iterrows():
+                kind, clean_r = splits_reg.classify_ratio(float(srow["splits"]))
+                if kind == "non_exact":
+                    continue
+                cur = conn.execute(
+                    "INSERT OR IGNORE INTO corporate_split (cik, ticker, split_date, ratio, source, created_at) "
+                    "VALUES (?,?,?,?, 'yahoo', ?)",
+                    (pos["cik"], pos["ticker"], str(srow["date"]), float(clean_r), now),
+                )
+                splits_added += cur.rowcount
 
         # 2. Propose dividends for ex-dates while position held shares strictly before ex-date
         div_rows = sub[(sub["dividends"] > 0) & (sub["date"] > pos["opened_at"]) & (sub["date"] <= end_bound)]

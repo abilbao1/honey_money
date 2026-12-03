@@ -133,8 +133,9 @@ def main(argv=None) -> int:
     p_upd.add_argument("--no-macro", action="store_true", help="Skip refreshing Macro snapshot.")
 
     p_health = sub.add_parser("health", help="Companies left out for missing data: categories, new cases, regressions "
-                                             "against the previous run and, past a threshold, an LLM review.")
+                                             "against the previous run, split discrepancies and, past a threshold, an LLM review.")
     p_health.add_argument("--run-dir", help="Screened run to record and compare (without it: the pending proposals).")
+    p_health.add_argument("--splits", action="store_true", help="Show corporate split discrepancies from the unified splits registry.")
     p_health.add_argument("--review", action="store_true", help="Ask for the LLM review even below the thresholds.")
     p_health.add_argument("--proposals", action="store_true", help="List the pending proposals of the LLM reviews.")
     p_health.add_argument("--accept", type=int, metavar="ID", help="Accept a proposal (a tag is written into financial_data.json).")
@@ -144,6 +145,10 @@ def main(argv=None) -> int:
     fetch_sub = p_fetch.add_subparsers(dest="what", required=True)
     fetch_sub.add_parser("universe", help="Universe and SIC codes for today.")
     fetch_sub.add_parser("facts", help="companyfacts.zip, if the SEC has a newer copy.")
+    p_splits = fetch_sub.add_parser("splits", help="Unified corporate splits registry (Yahoo + XBRL + SEC restatements).")
+    p_splits.add_argument("--cutoff", default="", help="Optional cutoff YYYY-MM-DD (default: latest universe).")
+    p_splits.add_argument("--offline", action="store_true", help="Rebuild registry from local caches and companyfacts.zip without network.")
+    p_splits.add_argument("--refresh", action="store_true", help="Re-query Yahoo split history for all universe tickers.")
     p_market = fetch_sub.add_parser("market", help="Market data snapshot (yfinance + SEC shares).")
     p_market.add_argument("--cutoff", required=True)
     p_docs = fetch_sub.add_parser("documents", help="SEC documentary evidence for a screened run.")
@@ -410,6 +415,9 @@ def _health(args) -> None:
     if args.accept or args.reject:
         print(health.decide(conn, args.accept or args.reject, accept=bool(args.accept)))
         return
+    if args.splits and not args.run_dir:
+        print(health.render_splits(health.splits_report()))
+        return
     if args.proposals or not args.run_dir:
         rows = health.proposals(conn)
         print(f"{len(rows)} pending proposals" + ("" if rows else " (none)"))
@@ -436,6 +444,9 @@ def _fetch(args) -> None:
     elif args.what == "facts":
         from src.fetch import companyfacts
         companyfacts.run()
+    elif args.what == "splits":
+        from src.fetch import splits as fetch_splits
+        fetch_splits.run(cutoff=args.cutoff, online=not args.offline, refresh=args.refresh)
     elif args.what == "market":
         from src.fetch import market_data
         market_data.run(args.cutoff)

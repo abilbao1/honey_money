@@ -720,9 +720,14 @@ def evaluate_portfolio(
     for dv in all_divs:
         divs_by_pos.setdefault(int(dv["position_id"]), []).append(dv)
 
+    from src.financials import splits as splits_reg
+    from src.portfolio.store import splits_for_cik
+
     splits_by_cik: Dict[str, List[Tuple[str, float]]] = {}
-    for sp in all_splits:
-        splits_by_cik.setdefault(sp["cik"], []).append((sp["split_date"], float(sp["ratio"])))
+    for pos in positions:
+        c_cik = pos["cik"]
+        if c_cik not in splits_by_cik:
+            splits_by_cik[c_cik] = splits_for_cik(conn, c_cik)
 
     open_positions: List[Dict[str, Any]] = []
     closed_positions: List[Dict[str, Any]] = []
@@ -937,6 +942,16 @@ def evaluate_portfolio(
                 "title": f"{p['ticker']} — Alerta de tesis nivel {p['alert_level']} ({p['alert_label']})",
                 "detail": f"Estado de tesis: {p['thesis_state']}.",
                 "url": f"/deep/{p['analysis_id']}" if p["analysis_id"] else "/portfolio",
+            })
+        for notice in splits_reg.portfolio_notices(p["cik"], after=p["opened_at"], up_to=as_of):
+            ev_kind = "dividendo en acciones de otra clase" if notice["event_type"] == "other_class_dividend" else "escisión"
+            alerts.append({
+                "kind": "corporate_action_notice",
+                "severity": "amber",
+                "ticker": p["ticker"],
+                "title": f"{p['ticker']} — Evento corporativo ({ev_kind}) el {notice['effective_date']}",
+                "detail": f"No se multiplican las acciones de {p['ticker']} automáticamente; revisa si recibiste un ticker nuevo.",
+                "url": "/portfolio",
             })
 
         sid = p["strategy_id"] or "UNASSIGNED"

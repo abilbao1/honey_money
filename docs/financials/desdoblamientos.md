@@ -1,8 +1,8 @@
 # Desdoblamientos de acciones en la extracción: problema, arreglo provisional y arreglo definitivo
 
-Estado: **arreglo provisional en producción** (`src/screening/split_normalizer.py`, `config/financial_data.json` v8,
-commit `708e86f`). Este documento describe el problema, lo que se hizo y lo que hay que decidir para arreglarlo de
-forma definitiva.
+Estado: **arreglo definitivo implementado** (`src/financials/splits.py`, `src/fetch/splits.py`,
+`data/corporate_actions/splits.json`, `config/financial_data.json` v9; `src/screening/split_normalizer.py` eliminado).
+Este documento describe el problema, el parche provisional anterior, las decisiones aprobadas y la solución definitiva.
 
 ---
 
@@ -158,3 +158,17 @@ detectar si un dato «ya está reexpresado».
 
 Dónde encaja: es un cambio de la extracción común (afecta a todas las estrategias), así que debería ir en una tarea propia
 del roadmap con su auditoría, no dentro de una estrategia.
+
+---
+
+## 4. Decisiones aprobadas y solución definitiva implementada
+
+Aprobado por el usuario (2026-12-03):
+
+1. **Fuente de verdad y discrepancias:** Yahoo aporta fecha efectiva y listado base en empresas cotizadas, filtrado y confirmado frente a etiquetas XBRL y reexpresiones comparativas SEC (gana la proporción exacta de SEC/XBRL en dividendos de otra clase como `GOOGL` `2,0` frente a `1,998`). Las empresas desaparecidas sin historial en Yahoo usan XBRL y reexpresiones comparativas. Las discrepancias no bloquean en `DATA_QUALITY`: se registran en `federales health` (`federales health --splits`).
+2. **Registro único y cartera:** `federales fetch splits` produce `data/corporate_actions/splits.json` (`src/fetch/splits.py`, leído por `src/financials/splits.py`). La cartera (`src/portfolio/store.py`, `src/portfolio/metrics.py`) lee el mismo registro aplicando solo eventos de la misma clase y emitiendo aviso en dividendos de otra clase o escisiones (respetando correcciones manuales en `corporate_split`).
+3. **Qué cuenta como desdoblamiento:** splits, contrasplits y dividendos en acciones pequeños (confirmados) aplican en SEC y Cartera; dividendos en acciones de otra clase (`other_class_dividend`) aplican en SEC y generan aviso en Cartera; escisiones (`spinoff`) se excluyen del ajuste de acciones en ambos.
+4. **Punto en el tiempo:** fecha efectiva (ex-date), con la regla simple de multiplicar cada dato presentado el día `F` por los desdoblamientos SEC con fecha efectiva en `(F, corte]`.
+5. **Salidas a bolsa:** se excluyen de las series de acciones todos los periodos cuyo inicio es anterior a `ipo_date` (incluidos el trimestre y ejercicio parciales de la IPO), preservando el Q4 derivado del año de salida y las escisiones con acciones homogéneas.
+6. **DEEP `mid_large`:** retirada la condición `red_requires` de la señal `dilution` en `config/deep_strategies/mid_large.json` (`v2.1.1`).
+7. **Sin legado:** eliminado `src/screening/split_normalizer.py` y subida `config/financial_data.json` a v9 (invalidación automática por CIK en `FactsCache`).
