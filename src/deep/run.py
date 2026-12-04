@@ -3,7 +3,7 @@ news → thesis → antithesis → numbers → [smell_test] → rules → text o
 
 Every strategy-specific decision (questions, danger checklist, framing, extra reading questions,
 scenario method, discount rate, buyback benchmark, smell test, primary metrics) comes from
-config/deep_strategies/<strategy>.json and config/deep_prompts/<strategy>/. This engine never
+config/deep_strategies/<strategy>.json (prompts in config/deep_prompts/ are common). This engine never
 branches on a strategy name.
 
 Resumable: every step stores its result and a new run only does what is missing (an answer still

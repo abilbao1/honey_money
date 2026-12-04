@@ -7,7 +7,8 @@ Rejects:
 - scenarios out of order, out of bounds or above the base rates without a cited justification;
 - unexplained red/amber signals, objections without a resolution, an advantage outside the closed list,
   missing pricing_power when required by strategy, and invalidation rules or scenario signposts Python
-  cannot compute.
+  cannot compute;
+- advice words from config/deep.json writing.forbidden_words anywhere in the text.
 """
 import re
 from dataclasses import replace
@@ -64,6 +65,27 @@ class Pack:
             return nums
         v = self.signals.get(ref)
         return ([v * 100, v] if v is not None else []) + [_num(x) for x in NUM.findall(self.details.get(ref, ""))]
+
+
+def _strings(node: Any, path: str = "") -> Iterator[Tuple[str, str]]:
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from _strings(v, f"{path}.{k}" if path else k)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from _strings(v, f"{path}[{i}]")
+    elif isinstance(node, str):
+        yield path, node
+
+
+def check_forbidden(content: Any) -> List[str]:
+    """Advice words (writing.forbidden_words) in any text of an LLM answer."""
+    words = load()["writing"]["forbidden_words"]
+    errors = []
+    for path, text in _strings(content):
+        low = text.lower()
+        errors += [f"{path}: no se usa la palabra «{w}»" for w in words if re.search(rf"\b{re.escape(w)}\b", low)]
+    return errors
 
 
 def _pct_ok(p: float, allowed: List[float]) -> bool:
@@ -320,7 +342,7 @@ def check_thesis(t: Dict[str, Any], pack: Pack, flagged: List[str], available: D
                  terminal_growth_bounds: Optional[Tuple[float, float]] = None) -> List[str]:
     cfg = load()
     p = pol or _default_policy()
-    errors = check_claims(t, pack)
+    errors = check_claims(t, pack) + check_forbidden(t)
     explained = {e.get("signal") for e in t.get("signal_explanations", [])}
     for s in flagged:
         if s not in explained:
@@ -436,7 +458,7 @@ def check_antithesis(a: Dict[str, Any], thesis: Dict[str, Any], pack: Pack, avai
                      pol: Optional[V.Policy] = None,
                      terminal_growth_bounds: Optional[Tuple[float, float]] = None) -> List[str]:
     p = pol or _default_policy()
-    errors = check_claims(a, pack)
+    errors = check_claims(a, pack) + check_forbidden(a)
     for i, o in enumerate(a.get("objections", [])):
         if o.get("material") and o.get("resolution") not in ("respondida", "riesgo", "bajista"):
             errors.append(f"objections[{i}]: objeción material sin resolución válida")
@@ -480,7 +502,7 @@ def check_smell_test(ans: Dict[str, Any], sc_before: Dict[str, Dict[str, Any]], 
 
     p = pol or _default_policy()
     to_check = {k: v for k, v in ans.items() if k != "adjustments"} if ans.get("keep") is True else ans
-    errors = check_claims(to_check, pack)
+    errors = check_claims(to_check, pack) + check_forbidden(to_check)
     if not isinstance(ans.get("keep"), bool):
         errors.append("keep: debe ser true o false")
     if not str(ans.get("assessment") or "").strip():

@@ -30,7 +30,7 @@ Responde con este JSON:
 Condiciones:
 - "headline": una sola frase clara con la tesis principal. No hay resumen aparte. Nunca uses la etiqueta «Diagnóstico del frenazo» aquí.
 - "intro": es la **pregunta 1** («1. {intro_title}»), de {intro_sentences} frases y sin color. Explica qué vende y cómo gana dinero con nombres legibles de marcas, productos, canales y regiones, usando como mucho las 2 o 3 cifras grandes que sitúan el tamaño y el peso principal (no recites cada subsegmento ni ceros). Un cliente sin nombre se escribe «un cliente». No repitas aquí la tesis, por qué cumple los criterios, el precio ni el riesgo principal.
-- Preguntas 2 a {n_questions}: de {q_sentences} frases cada una. Prioriza **hilar la idea y explicar qué significa** sobre soltar cifras: usa como mucho **1 o 2 marcadores clave por pregunta** y remite mentalmente el detalle fino al documento extenso (`detalle/`). Evita jerga técnica («vida media de frenada», «desviación típica», «percentil 97», «menos -X de deuda neta») y no repitas en la pregunta 8 los números de la tabla de escenarios que aparece justo debajo.
+- Preguntas 2 a {n_questions}: de {q_sentences} frases cada una. Prioriza **hilar la idea y explicar qué significa** sobre soltar cifras: usa como mucho **1 o 2 marcadores clave por pregunta** y remite mentalmente el detalle fino al documento extenso (`detalle/`). Evita jerga técnica («vida media de frenada», «desviación típica», «percentil 97», «menos -X de deuda neta»){scenario_rule}.
 {question_instructions}
 - "tone" de cada pregunta (2 a {n_questions}) según el color de Python: {tones}.
 - Sin cifras escritas a mano: las pocas cifras que incluyas van siempre como marcadores de la lista de datos.

@@ -112,16 +112,18 @@
   var DATA = {{ view.companies|tojson_safe|safe }};
   var RUN_NAME = {{ view.selected.name|tojson_safe|safe }};
   var STRAT_ID = {{ view.selected.strategy_id|tojson_safe|safe }};
+  var AUTO_T = {{ view.summary.auto_threshold|tojson_safe|safe }};
+  var MANUAL_T = {{ view.summary.manual_threshold|tojson_safe|safe }};
 
   function scorePill(val) {
     if (val === null || val === undefined) return "—";
-    var cls = val >= 90 ? "fed-pill-green" : val >= 80 ? "fed-pill-amber" : "fed-pill-none";
+    var cls = val >= AUTO_T ? "fed-pill-green" : val >= MANUAL_T ? "fed-pill-amber" : "fed-pill-none";
     return '<span class="fed-pill ' + cls + ' num">' + val.toFixed(1) + '</span>';
   }
 
   function gateBadge(row) {
-    if (row.gate === "auto") return '<span class="fed-pill fed-pill-green">Auto ≥90</span>';
-    if (row.gate === "manual") return '<span class="fed-pill fed-pill-amber">Manual 80–90</span>';
+    if (row.gate === "auto") return '<span class="fed-pill fed-pill-green">Auto ≥' + AUTO_T + '</span>';
+    if (row.gate === "manual") return '<span class="fed-pill fed-pill-amber">Manual ' + MANUAL_T + '–' + AUTO_T + '</span>';
     if (row.in_portfolio || row.in_watchlist) return '<span class="fed-pill fed-pill-none">Seguimiento</span>';
     return '<span class="text-secondary small">Bloqueada</span>';
   }

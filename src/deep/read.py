@@ -86,7 +86,7 @@ def read_document(conn: sqlite3.Connection, doc_id: str, company: str,
     doc = conn.execute("SELECT * FROM document WHERE id=?", (doc_id,)).fetchone()
     chunks, scope = plan(conn, doc, profile=profile)
     max_facts = cfg["max_facts_per_chunk"][llm.backend()]
-    system = prompt("read_system.md", profile).replace("{max_facts}", str(max_facts))
+    system = prompt("read_system.md").replace("{max_facts}", str(max_facts))
     extra_q = (((profile or {}).get("reading") or {}).get("extra_questions") or {}).get(doc_kind(doc)) or []
     done = waiting = 0
     for i, chunk in enumerate(chunks):
@@ -96,7 +96,7 @@ def read_document(conn: sqlite3.Connection, doc_id: str, company: str,
             done += 1
             continue
         note = f"Fragmento {i + 1} de {len(chunks)}. {scope}".strip()
-        tmpl = _inject_extra_questions(prompt(questionnaire(doc), profile), extra_q)
+        tmpl = _inject_extra_questions(prompt(questionnaire(doc)), extra_q)
         user = tmpl.format(section=doc["section"], company=company, filed=doc["filed_at"],
                            period=doc["period_end"], items=doc["items"], scope=note, text=chunk)
         key, answer = llm.ask(conn, f"reading:{doc_id}:{i}", system, user)

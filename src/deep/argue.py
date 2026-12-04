@@ -53,9 +53,9 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
             "pack": validate.Pack(facts, signals, sources, details, {h["id"] for h in news})}
 
 
-def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_system.md",
-              profile: Optional[Dict[str, Any]] = None) -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
-    system = prompt(system_prompt, profile)
+def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_system.md"
+              ) -> Tuple[Optional[str], Optional[Dict[str, Any]], List[str]]:
+    system = prompt(system_prompt)
     key, answer = llm.ask(conn, stage, system, user)
     if answer is None:
         return key, None, []
@@ -178,7 +178,8 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
     extra_rules = "".join(f"- {f['prompt_rule']}\n" for f in req_fields if f.get("prompt_rule"))
     sc_schema, sc_rule, y1_order = _scenario_prompt_parts(profile)
     hl_lo, hl_hi = cfg["valuation"]["half_life_bounds"]
-    user = prompt("thesis.md", profile).format(
+    user = prompt("thesis.md").format(
+        **framing["thesis_prompt"],
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"],
         framing_intro=framing.get("intro", ""),
         danger_name=framing.get("danger_name", "peligro principal"),
@@ -209,7 +210,6 @@ def thesis(conn, ctx: Dict[str, Any], flagged: List[str], available: Dict[str, i
             coherence_checks=ctx.get("coherence_checks"), pol=ctx.get("policy"),
             required_fields=req_fields, terminal_growth_bounds=tg_bounds,
         ),
-        profile=profile,
     )
     if answer is None:
         return None, []
@@ -238,7 +238,7 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         rec_note = ", el `recovery_growth`" if rec_enabled else ""
         adj_schema = f'{{"year1_growth": null{rec_adj}, "half_life_years": null, "fcf_margin": null{tg_adj}, "why": "...", "evidence": ["..."]}}'
         adj_rule = f'Si alguna pasa al escenario bajista, pon en "bear_adjustment" el `year1_growth`{rec_note}, la `half_life_years`, el `fcf_margin`{tg_note} que debería tener (deja null los que no cambien). Si el bajista no cambia, déjalos en null.'
-    user = prompt("antithesis.md", profile).format(
+    user = prompt("antithesis.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"], premortem_year=date.fromisoformat(ctx["cutoff"]).year + 3,
         antithesis_role=framing.get("antithesis_role", ""),
         danger_name=framing.get("danger_name", "peligro principal"),
@@ -250,8 +250,7 @@ def antithesis(conn, ctx: Dict[str, Any], the: Dict[str, Any], available: Dict[s
         room=inv["max_rules"] - len(the.get("invalidation") or []), groups=_groups())
     key, answer, errors = ask_valid(conn, f"antithesis:{ctx['ticker']}", user,
                                     lambda a: validate.check_antithesis(a, the, ctx["evidence"]["pack"], available,
-                                                                        pol=ctx.get("policy"), terminal_growth_bounds=tg_bounds),
-                                    profile=profile)
+                                                                        pol=ctx.get("policy"), terminal_growth_bounds=tg_bounds))
     if answer is None:
         return None, []
     _store(conn, ctx["analysis_id"], "antithesis", key, answer, errors)
@@ -297,7 +296,7 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
     rec_enabled = bool(sc_cfg.get("recovery"))
     rec_field = ' "recovery_growth": null,' if rec_enabled else ""
     rec_note = "; usa `recovery_growth` solo para corregir el ritmo de vuelta desde el año 2 tras un año 1 atípico" if rec_enabled else ""
-    user = prompt("smell_test.md", profile).format(
+    user = prompt("smell_test.md").format(
         company=ctx["name"], ticker=ctx["ticker"], cutoff=ctx["cutoff"],
         base=ctx["base_text"], coherence_context=ctx.get("coherence_context") or "(sin datos adicionales)",
         computed_table="\n".join(lines), computed_summary=summary_line,
@@ -309,7 +308,6 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
     key, answer, errors = ask_valid(
         conn, f"smell_test:{ctx['ticker']}", user,
         lambda a: validate.check_smell_test(a, sc, ctx["evidence"]["pack"], pol=ctx.get("policy"), terminal_growth_bounds=tg_bounds),
-        profile=profile,
     )
     if answer is None:
         return None, []

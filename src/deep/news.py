@@ -18,6 +18,7 @@ import requests
 
 from src.db import upsert
 from src.deep import llm
+from src.deep.validate import check_forbidden
 from src.deep.collect import cache_dir
 from src.deep.config import load, prompt
 
@@ -84,7 +85,7 @@ def check(answer: Dict[str, Any], ids: set) -> List[str]:
         bad = [h for h in t.get("headlines") or [] if h not in ids]
         if not t.get("headlines") or bad:
             errors.append(f"themes[{i}]: titulares inexistentes o vacíos {bad}")
-    return errors
+    return errors + check_forbidden(answer)
 
 
 def tone(conn: sqlite3.Connection, aid: int, company: str, ticker: str, cutoff: str, online: bool) -> str:

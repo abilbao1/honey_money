@@ -1,9 +1,25 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
   "version": "2.2.0",
-  "prompts_dir": "mid_large",
   "description": "DEEP profile for mid_large (compounders): whether the compounding engine (runway × return on reinvested capital × advantage) keeps working, what could wear it out (runway, competition and prices, unproductive reinvestment, bought or financed growth) and whether the price already discounts it; 10% required return, 3-way blind growth triangulation, severity-tiered checklist with conditional reds, 5 calibrated strengths, control cases.",
   "framing": {
+    "thesis_prompt": {
+      "thesis_kind": "de compounder",
+      "strategy_focus": "En esta estrategia buscamos compounders: empresas que pueden seguir creciendo durante años sin que baje la rentabilidad de lo que reinvierten. El valor lo crea un motor de tres piezas: pista para crecer, retorno alto de lo reinvertido (por encima del 10 % que exigimos) y una ventaja que protege ese retorno de la competencia; y dos condiciones: financiarlo sin destruir valor por acción (deuda, dilución, compras caras) y no pagar ya en el precio todo ese futuro. Evalúa explícitamente de dónde sale el crecimiento, si lo que reinvierte rinde, si puede defender precios y márgenes, cuánta pista queda, cuál de las cuatro formas de desgaste (fin de la pista, competencia y precios, reinversión que no rinde, crecimiento comprado o financiado) aparece o amenaza, y las fragilidades estructurales que los números solos no muestran (concentración de producto/patentes y vencimientos, ciclo de moda o mix de outlets/descuentos, dependencia de regulación o financiación pública, modelo comercial MLM/venta directa y picos puntuales de demanda o margen). Si en las referencias de coherencia aparece un aviso de «margen en pico», no ancles los escenarios en el margen máximo sin evidencia estructural. El riesgo típico de un compounder no es la quiebra sino que el crecimiento baje de lo que descuenta el precio: el escenario bajista combina frenazo y desinflado del múltiplo.",
+      "summary_hint": "tesis en 4-6 frases",
+      "market_view_belief": "qué cree el mercado, a partir del DCF inverso, los titulares y lo leído",
+      "market_view_evidence": "\"S:reverse_dcf_growth\", \"N...\", \"F...\"",
+      "moat_why": "en qué se ve y si se está erosionando",
+      "disruption_vector": "qué podría desplazar a la empresa (tecnología, competidor, regulación, cliente)",
+      "reverse_dcf_text": "qué crecimiento descuenta el precio frente a la pista estimada y a lo que lograron empresas comparables (S:expectations_percentile)",
+      "reverse_dcf_evidence": "\"S:reverse_dcf_growth\", \"...\"",
+      "verdict_headline": "la tesis en una frase de 30 palabras como máximo: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar",
+      "bear_vs_price_evidence": "\"S:reverse_dcf_growth\", \"...\"",
+      "milestone_description": "descripción clara del hito",
+      "no_crisis_market_view": "qué infravalora el precio: duración del crecimiento o normalización de la inversión",
+      "bear_rule": "no elijas el bajista para que su valor coincida con lo que descuenta el precio.",
+      "extra_conditions": ""
+    },
     "intro": "FAST la ha seleccionado como compounder: crece por acción, con rentabilidad del capital, ventaja visible, crecimiento propio y balance sano, a un precio que no parece descontarlo todo. La pregunta es si el motor de compounding (pista para crecer, retorno alto de lo que reinvierte y una ventaja que protege ese retorno) seguirá funcionando durante años, qué podría gastarlo y si el precio deja ganar con ello.",
     "danger_name": "motor que se gasta",
     "danger_title": "Riesgo de que el motor se gaste",

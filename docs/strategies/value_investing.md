@@ -18,15 +18,14 @@ Tanto FAST como DEEP operan con un **único motor genérico**. El código Python
 2. **Catálogo común de métricas** (`src/financials/metrics.py` + `config/financial_data.json`):
    - Solo se añade una métrica al catálogo cuando responde a una necesidad real de una estrategia. Si una versión nueva sustituye a una anterior, la métrica obsoleta se borra en la misma tarea.
 3. **Perfil DEEP** (`config/deep_strategies/<estrategia>.json`):
-   - `framing`: encuadre del análisis, peligro principal (en `value_investing`, la trampa de valor; en `growth`, el agotamiento del crecimiento o inversión improductiva) y bloques obligatorios/condicionales de la tesis.
+   - `framing`: encuadre del análisis, peligro principal (en `value_investing`, la trampa de valor; en `growth`, el agotamiento del crecimiento o inversión improductiva), bloques obligatorios/condicionales de la tesis y, en `thesis_prompt`, los textos propios de la estrategia que se insertan en el prompt común de la tesis (enfoque, matices de los campos y condiciones extra).
    - `checklist`: señales de peligro separadas por gravedad (`critical` vs `warning`) y reglas de riesgo (`max_critical_score` o `max_reds`).
    - `strengths`: lista declarativa de fortalezas calibradas.
    - `reading`: preguntas extra inyectadas a la lectura de 10-K, 10-Q y 8-K.
    - `scenarios`: tasa de descuento, modo de proyección (`half_life`), referencia para juzgar recompras, activación de triangulación de crecimiento en 3 vías y banda del crecimiento terminal.
    - `questions`: las diez preguntas en orden, sus señales, bloques de detalle, regla de color y guion narrativo (`write_hint`).
    - `control_cases`: casos históricos de trampa y oportunidad para validar la estrategia.
-4. **Prompts específicos opcionales** (`config/deep_prompts/<estrategia>/`):
-   - Solo se sobrescriben los prompts que necesiten un esquema propio (en `value_investing`, únicamente `thesis.md`); el resto se hereda de `config/deep_prompts/`.
+4. **Prompts** (`config/deep_prompts/`): son comunes a todas las estrategias. Lo que cambia de una a otra (preguntas, peligro, enfoque de la tesis) se escribe en el perfil DEEP, no en copias del prompt.
 
 ---
 

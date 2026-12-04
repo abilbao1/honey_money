@@ -1,7 +1,7 @@
 # Estrategia `small_cap` (asimetría): diseño, decisiones y diferencias con `value_investing` y `mid_large`
 
-Estado: FAST `SMALL_CAP_ASYMMETRY 4.0.0` (`config/strategies/small_cap.json`) y DEEP `2.0.0`
-(`config/deep_strategies/small_cap.json`, prompt de tesis en `config/deep_prompts/small_cap/thesis.md`). La guía
+Estado: FAST `SMALL_CAP_ASYMMETRY 4.2.0` (`config/strategies/small_cap.json`) y DEEP `2.1.0`
+(`config/deep_strategies/small_cap.json`; los prompts son comunes, en `config/deep_prompts/`). La guía
 metodológica general sigue siendo `docs/strategies/value_investing.md` y el flujo de estudio histórico previo sigue el
 patrón de `docs/strategies/mid_large_compounder.md`.
 
@@ -63,8 +63,8 @@ patrón de `docs/strategies/mid_large_compounder.md`.
 - **Valoración (`Q^0,75 × V^0,25`):** `50 %` `pre_rnd_maintenance_fcf_to_ev` + `50 %` `implied_return` sobre
   `pre_rnd_maintenance_fcf_ttm` (100 % I+D reconocido, −SBC; `fade_years: 7`, `max_growth: 0,30`,
   `terminal_growth: 0,025`).
-- **Puerta FAST → DEEP:** se mantienen provisionalmente los umbrales `90` automático / `80` manual hasta calibrar las
-  tres estrategias en conjunto (Fase 7).
+- **Puerta FAST → DEEP:** `≥ 80` automático / `75–80` manual / `< 75` bloqueada desde FAST `4.2.0`, con el umbral de
+  entrada aprobado en el estudio comparativo (`config/studies/strategy_comparison.json`, `combined ≥ 80`).
 - **Métricas nuevas añadidas al catálogo común (`src/financials/metrics.py`):** `pre_rnd_operating_margin_ttm`,
   `pre_rnd_maintenance_fcf_ttm`, `pre_rnd_maintenance_fcf_to_ev`, `sbc_to_gross_profit_ttm`, `net_cash_to_assets`,
   `revenue_growth_volatility`.
@@ -150,7 +150,9 @@ Los 8 casos históricos reales extraídos del panel (`companyfacts.zip` *point-i
 
 - Ejecutar análisis DEEP completos con LLM (`deep-llm`) sobre 2 casos de control (`APPS 2018` / `IESC 2022` y
   `UPLD 2021` / `PRTS 2021`) y las candidatas elegidas del corte actual (`HRMY`, `CODA`, `TWFG`, `CERS`/`NXDR`).
-- Calibrar umbrales `90 / 80` y validar las tres estrategias conjuntamente en la Fase 7 (`federales study compare`),
-  incluyendo la regla de salida con media móvil de 40 semanas.
+- Umbral de entrada calibrado en el estudio comparativo de la Fase 7 (`combined ≥ 80`, ya en FAST `4.2.0`). La regla
+  de salida aprobada en el estudio (calidad/mandato + valoración `vProf < 50` y cierre bajo la media de 40 semanas) y el
+  veto de entrada con 0 rojas en `bought_growth`, `gross_margin_falling` y `structural_slowdown` aún no se aplican en
+  la cadena diaria (seguimiento, técnico y cartera).
 - Auditoría de cierre de la Fase 6 (`docs/audits/fase6_estrategias.md`) tras completar las probabilidades por empresa
   (6.2).

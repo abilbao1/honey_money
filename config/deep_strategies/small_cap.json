@@ -1,9 +1,25 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
   "version": "2.1.0",
-  "prompts_dir": "small_cap",
   "description": "DEEP profile for small_cap (asymmetry, 50–4.400 M$ including micro caps and pre-profitable scalers): evaluates whether rapid growth rests on scalable unit economics (including pre-R&D margins) and concrete 1–3y catalysts with attractive bull-vs-bear asymmetry, or fragile growth / illusion of scale (one-off spike, customer concentration, dilution, runway risk, priced-in perfection). 11% required return, recovery scenarios with honest asymmetric extremes, pre-profitable implied-margin reverse DCF, severity-tiered checklist, 5 calibrated strengths, 10 questions, 8 historical control cases.",
   "framing": {
+    "thesis_prompt": {
+      "thesis_kind": "de asimetría small/micro cap",
+      "strategy_focus": "En esta estrategia asumimos mayor riesgo que en `value_investing` o `mid_large`, y NO exigimos que la empresa sea ya madura ni plenamente rentable hoy: buscamos **asimetría real riesgo/beneficio a 2–4 años**. El valor surge cuando coinciden tres piezas: (1) crecimiento repetible (no un pico puntual ni comprado a golpe de deuda/acciones), (2) economía unitaria que escala al ganar tamaño (mira el margen bruto y el margen operativo **antes de I+D**, `S:pre_rnd_operating_margin_ttm`, para juzgar si las pérdidas actuales son inversión reversible o un negocio malo), y (3) un balance con colchón o pista de caja suficiente sin dilución abusiva ni SBC desproporcionada sobre el beneficio bruto (`S:sbc_to_gross_profit_ttm`).\nPresta especial atención a las **fragilidades de empresa pequeña** (clientes ≥ 10 %, dependencia de 1–2 productos o proveedores, covenants, warrants/convertibles/ATM) y a los **catalizadores concretos a 1–3 años**.\n**Regla clave de escenarios:** la asimetría solo es útil si el escenario **bajista** es honesto (que la escala no cuaje: frenazo brusco, margen estancado o negativo y compresión de múltiplo; nunca un −10 % tímido) y el **alcista** está anclado en evidencia (economía unitaria, margen pre-I+D y comparables sectoriales, nunca fantasía). Si en las referencias de coherencia aparece un aviso de «margen en pico», no ancles los escenarios normal ni bajista en ese máximo sin evidencia de cambio estructural. Si el margen FCF−SBC de partida es `≤ 0`, usa `S:reverse_dcf_implied_margin` (el margen año 5 que descuenta el precio) para leer qué exige hoy el mercado.",
+      "summary_hint": "tesis en 4-6 frases centrada en la asimetría alcista frente al riesgo bajista y en el catalizador",
+      "market_view_belief": "qué cree el mercado, a partir del DCF inverso (o margen implícito si es prerrentable), los titulares y lo leído",
+      "market_view_evidence": "\"N...\", \"F...\"",
+      "moat_why": "en qué se ve (en small caps suele ser incipiente o nicho; sé honesto si es «ninguna»)",
+      "disruption_vector": "qué podría desplazar o ahogar a la empresa (competidor mayor, tecnología, cliente, regulación)",
+      "reverse_dcf_text": "qué exige hoy el precio: crecimiento implícito (S:reverse_dcf_growth y S:expectations_percentile) o, si el margen FCF−SBC actual es ≤ 0, margen año 5 implícito (S:reverse_dcf_implied_margin) frente al margen antes de I+D y la industria",
+      "reverse_dcf_evidence": "\"S:...\", \"F...\"",
+      "verdict_headline": "la tesis en una frase de 30 palabras como máximo: por qué existe asimetría (o por qué no) y qué catalizador decide el desenlace",
+      "bear_vs_price_evidence": "\"S:...\", \"F...\"",
+      "milestone_description": "descripción clara del hito de confirmación (12-24 meses)",
+      "no_crisis_market_view": "por qué el mercado infravalora la escala o la asimetría",
+      "bear_rule": "no suavices el bajista ni lo ajustes para que coincida con el precio.",
+      "extra_conditions": "\n- Recuerda: jamás uses «comprar» ni «vender»; usa «cumple los criterios de la estrategia» o «rango de valor estimado»."
+    },
     "intro": "FAST la ha seleccionado como small/micro cap de asimetría: crece con disciplina de dilución y economía unitaria que apunta a ganar escala (incluidas empresas prerrentables con fuerte I+D cerca del punto de equilibrio), a un precio razonable frente a su potencial. La pregunta central es si el crecimiento se apoya en economía unitaria que de verdad mejora al escalar —y un catalizador visible a 1–3 años— con una asimetría alcista/bajista que compense el riesgo, o si es un crecimiento frágil o ilusión de escala.",
     "danger_name": "crecimiento frágil",
     "danger_title": "Riesgo de crecimiento frágil",

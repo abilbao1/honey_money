@@ -1,9 +1,25 @@
 {
   "strategy_id": "VALUE_INVESTING",
   "version": "1.5.0",
-  "prompts_dir": "value_investing",
   "description": "DEEP profile for value_investing: good business cheap against prudent/no-growth value, 3-way blind growth triangulation (bottom-up Y1-2, SEC listed-sector S-curve, FF48+phase historical analogs) with data-anchored terminal growth, recovery scenarios for atypical year 1 with conservative asymmetric extremes, severity-tiered critical/warning checklist, calibrated value strengths, 3 qualitative focus checks, dividends & insider ownership, prudent buybacks, smell test, margin of safety + weighted return.",
   "framing": {
+    "thesis_prompt": {
+      "thesis_kind": "value investing",
+      "strategy_focus": "En esta estrategia buscamos negocios de calidad comprados con margen de seguridad frente a un valor prudente (incluyendo el valor sin crecimiento): el crecimiento no se exige, pero un negocio que se deteriora de forma estructural es inaceptable. Evalúa explícitamente el poder de fijación de precios, los tres focos cualitativos (concentración de producto/ciclo, volumen frente a precio y catalizador interno), la estabilidad de la caja y si el precio protege al accionista incluso cuando el escenario bajista entra en estancamiento o declive progresivo. Si en las referencias de coherencia aparece un aviso de «margen en pico», no ancles los escenarios en el margen máximo sin evidencia de cambio estructural y usa la mediana y el mínimo de 5 años como referencia prudente.",
+      "summary_hint": "tesis en 4-6 frases",
+      "market_view_belief": "qué cree el mercado, a partir del DCF inverso, los titulares y lo leído",
+      "market_view_evidence": "\"S:reverse_dcf_growth\", \"N...\", \"F...\"",
+      "moat_why": "en qué se ve y si se está erosionando",
+      "disruption_vector": "qué podría desplazar a la empresa (tecnología, competidor, regulación, cliente)",
+      "reverse_dcf_text": "qué descuenta el precio (y cómo compara con el valor sin crecimiento) frente a lo que muestran las señales",
+      "reverse_dcf_evidence": "\"S:reverse_dcf_growth\", \"...\"",
+      "verdict_headline": "la tesis en una frase de 30 palabras como máximo: por qué el precio y el negocio no cuadran (o sí cuadran) y qué tiene que pasar",
+      "bear_vs_price_evidence": "\"S:reverse_dcf_growth\", \"...\"",
+      "milestone_description": "descripción clara del hito",
+      "no_crisis_market_view": "qué infravalora el precio: duración del crecimiento o normalización de la inversión",
+      "bear_rule": "no elijas el bajista para que su valor coincida con lo que descuenta el precio.",
+      "extra_conditions": ""
+    },
     "intro": "FAST la ha seleccionado con la estrategia value investing porque combina buena calidad del negocio, caja consistente y un precio atractivo frente a un valor prudente. La pregunta es si el negocio seguirá siendo bueno (con ventaja y poder de fijación de precios) y ofrece un margen de seguridad real, o si es una trampa de valor (barata con buena historia, pero perdiendo fuerza sin capacidad de revertirlo).",
     "danger_name": "trampa de valor",
     "danger_title": "Riesgo de trampa de valor",

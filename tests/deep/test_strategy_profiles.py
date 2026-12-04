@@ -27,17 +27,47 @@ def test_src_deep_has_no_hardcoded_strategy_names_or_show_switches():
             assert tok not in src, f"{py.name} still references hardcoded token {tok!r}"
 
 
-def test_profiles_load_and_prompt_overrides_resolve():
+def _render_thesis(profile):
+    """The common thesis prompt with the strategy's own wording and a placeholder for everything else."""
+    import string
+
+    tpl = C.prompt("thesis.md")
+    names = {f for _, f, _, _ in string.Formatter().parse(tpl) if f}
+    own = profile["framing"]["thesis_prompt"]
+    return tpl.format(**{n: f"<{n}>" for n in names if n not in own}, **own)
+
+
+def test_profiles_load_and_common_thesis_prompt_takes_strategy_wording():
     profs = C.all_profiles()
     assert {"VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"} <= set(profs)
 
-    val_p = C.strategy_profile("VALUE_INVESTING")
-    mid_p = C.strategy_profile("MID_LARGE_COMPOUNDER")
-    assert "value investing" in C.prompt("thesis.md", val_p).lower()
-    assert "value investing" not in C.prompt("thesis.md", mid_p).lower()
-    # Both fall back cleanly to common prompts when no strategy override exists
-    assert "antítesis" in C.prompt("antithesis.md", val_p).lower()
-    assert "antítesis" in C.prompt("antithesis.md", mid_p).lower()
+    val = _render_thesis(C.strategy_profile("VALUE_INVESTING")).lower()
+    mid = _render_thesis(C.strategy_profile("MID_LARGE_COMPOUNDER")).lower()
+    sml = _render_thesis(C.strategy_profile("SMALL_CAP_ASYMMETRY")).lower()
+    assert val.startswith("tarea: tesis value investing sobre")
+    assert mid.startswith("tarea: tesis de compounder sobre") and "value investing sobre" not in mid
+    assert "asimetría real riesgo/beneficio" in sml and "compounders:" not in sml
+    # No strategy-specific copies of the prompts remain
+    assert not [p for p in C.PROMPTS_DIR.iterdir() if p.is_dir()]
+
+
+def test_write_prompt_names_the_scenario_question_of_each_strategy():
+    rule = {sid: W.scenario_rule(C.strategy_profile(sid)["questions"])
+            for sid in ("VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY")}
+    assert "pregunta 8 " in rule["VALUE_INVESTING"]
+    assert "pregunta 9 " in rule["MID_LARGE_COMPOUNDER"]
+    assert "pregunta 9 " in rule["SMALL_CAP_ASYMMETRY"]
+    assert W.scenario_rule([{"id": "business"}, {"id": "tracking"}]) == ""
+
+
+def test_thesis_antithesis_smell_test_and_news_reject_advice_words():
+    from src.deep import news
+
+    assert validate.check_forbidden({"summary": "Tras adquirir el 80 % de FCP, recompras moderadas."}) == []
+    errs = validate.check_forbidden({"verdict": {"headline": "Conviene comprar antes de resultados"}})
+    assert errs == ["verdict.headline: no se usa la palabra «comprar»"]
+    assert any("vender" in e for e in news.check({"themes": [{"tone": "neutro", "headlines": ["N1"],
+                                                               "summary": "Momento de vender"}]}, {"N1"}))
 
 
 def test_extra_reading_questions_injected_only_when_configured():
@@ -54,7 +84,6 @@ def _synthetic_growth_profile():
     return {
         "strategy_id": "SYNTHETIC_GROWTH",
         "version": "1.0.0",
-        "prompts_dir": "synthetic_growth",
         "framing": {
             "intro": "Estrategia sintética de crecimiento.",
             "danger_name": "agotamiento del crecimiento",
@@ -515,10 +544,10 @@ def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering
     assert sml["primary_metrics"] == ["weighted_return", "asymmetry"]
     assert len(sml["questions"]) == 10
     assert len(sml["control_cases"]) == 8
-    assert "asimetría" in C.prompt("thesis.md", sml).lower()
+    assert "asimetría" in _render_thesis(sml).lower()
 
-    # Format check: all placeholders in small_cap/thesis.md resolve without KeyError
-    tpl = C.prompt("thesis.md", sml)
+    # Format check: all placeholders of the common thesis prompt resolve without KeyError
+    tpl = C.prompt("thesis.md")
     sample_keys = {
         "company": "Test", "ticker": "TST", "cutoff": "2026-11-22", "framing_intro": "intro",
         "danger_name": "crecimiento frágil", "slowdown_note": "ok", "base": "b", "reverse": "r",
@@ -531,7 +560,7 @@ def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering
         "milestone_metrics": "revenue_yoy", "scenario_metrics": "revenue_yoy",
         "signposts_min": 2, "signposts_max": 3, "metrics": "revenue_yoy", "min_rules": 2, "max_rules": 5, "groups": "",
     }
-    assert "Test (TST)" in tpl.format(**sample_keys)
+    assert "Test (TST)" in tpl.format(**sample_keys, **sml["framing"]["thesis_prompt"])
 
     # Pre-profitable high-R&D scaler with net cash, long runway and insider alignment -> low risk, 5/5 strengths
     scaler = [

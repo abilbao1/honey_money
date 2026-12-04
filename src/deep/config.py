@@ -2,7 +2,7 @@
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Set
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_FILE = ROOT / "config" / "deep.json"
@@ -51,11 +51,6 @@ def profile_files(profile: Dict[str, Any]) -> List[Path]:
     sid = profile.get("strategy_id")
     if sid and sid in _profiles_index():
         files.append(_profiles_index()[sid][0])
-    pdir = profile.get("prompts_dir")
-    if pdir:
-        d = PROMPTS_DIR / pdir
-        if d.is_dir():
-            files += sorted(d.glob("*.md"))
     return files
 
 
@@ -86,12 +81,6 @@ def profile_signals(profile: Dict[str, Any]) -> Set[str]:
     return sigs
 
 
-def prompt(name: str, profile: Optional[Dict[str, Any]] = None) -> str:
-    """Strategy-specific prompt in config/deep_prompts/<prompts_dir>/<name> if present, else common prompt."""
-    if profile:
-        pdir = profile.get("prompts_dir")
-        if pdir:
-            override = PROMPTS_DIR / pdir / name
-            if override.is_file():
-                return override.read_text(encoding="utf-8")
+def prompt(name: str) -> str:
+    """Common prompt template; strategy-specific wording comes from the profile's `framing`."""
     return (PROMPTS_DIR / name).read_text(encoding="utf-8")

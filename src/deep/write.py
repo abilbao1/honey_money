@@ -416,6 +416,12 @@ def package(d, vals: Dict[str, str], answers: List[Tuple[Optional[str], str, Lis
     return "\n".join(L)
 
 
+def scenario_rule(qs: List[Dict[str, Any]]) -> str:
+    """Tells the writer not to repeat the scenario table in the question that shows it (its number depends on the strategy)."""
+    pos = next((p for p, q in enumerate(qs, start=1) if "scenarios_table" in (q.get("blocks") or [])), None)
+    return f" y no repitas en la pregunta {pos} los números de la tabla de escenarios, que la ficha ya muestra" if pos else ""
+
+
 def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[str, Any], facts: str,
             profile: Optional[Dict[str, Any]] = None) -> str:
     prof = _resolve_profile(d, profile)
@@ -447,7 +453,7 @@ def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[st
 
     danger_title = framing.get("danger_title", "Riesgo principal")
     intro_q = qs[0]
-    return prompt("write.md", prof).format(
+    return prompt("write.md").format(
         company=d["a"]["name"], ticker=d["a"]["ticker"], cutoff=d["a"]["cutoff"],
         n_questions=len(qs),
         danger_name=framing.get("danger_name", "peligro principal"),
@@ -462,6 +468,7 @@ def request(d, vals: Dict[str, str], answers, the: Dict[str, Any], anti: Dict[st
         q_sentences=q_sentences,
         question_keys_schema=", ".join(q_keys),
         question_instructions="\n".join(instr_lines),
+        scenario_rule=scenario_rule(qs),
         tones=json.dumps(cfg["tones"], ensure_ascii=False))
 
 
@@ -591,7 +598,7 @@ def write(conn: sqlite3.Connection, aid: int, d, vals: Dict[str, str], answers, 
     user = request(d, vals, answers, the, anti, facts, profile=prof)
     key, answer, errors = ask_valid(conn, f"write:{d['a']['ticker']}", user,
                                     lambda a: check(a, vals, cites, colors, slowdown=slow, verdict=verdict, profile=prof),
-                                    "write_system.md", profile=prof)
+                                    "write_system.md")
     if answer is not None:
         store(conn, aid, answer, key, not errors, profile=prof)
     return answer, errors

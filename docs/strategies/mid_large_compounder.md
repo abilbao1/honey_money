@@ -1,7 +1,7 @@
 # Estrategia `mid_large` (compounders): diseño, decisiones y diferencias con `value_investing`
 
-Estado: FAST `MID_LARGE_COMPOUNDER 4.0.0` (`config/strategies/mid_large.json`) y DEEP `2.1.0`
-(`config/deep_strategies/mid_large.json`, prompts en `config/deep_prompts/mid_large/`). La guía general de cómo se
+Estado: FAST `MID_LARGE_COMPOUNDER 4.1.0` (`config/strategies/mid_large.json`) y DEEP `2.2.0`
+(`config/deep_strategies/mid_large.json`; los prompts son comunes, en `config/deep_prompts/`). La guía general de cómo se
 construye una estrategia sigue siendo `docs/strategies/value_investing.md`; este documento explica qué se hizo distinto
 aquí y por qué.
 
@@ -59,7 +59,7 @@ estudio va **antes** del diseño y es reproducible:
 | Curvas | Fijadas a mano y desaturadas en la auditoría | Calibradas con los percentiles 5/20/40/60/80/95 de la población histórica de la estrategia (0–100 puntos); todas absolutas, sin `peers` |
 | Penalizaciones | Integridad, apalancamiento extremo, dilución, F-score, pérdida operativa, reparto con deuda, infrainversión | Integridad y dilución extrema (el apalancamiento ya es un pilar; sin castigo a las pérdidas) |
 | Valoración | Valor sin crecer al 9 %, beneficio operativo normalizado y caja económica (+50 % I+D, −SBC) | 60 % caja normal del accionista / VE (la de value) + 40 % **rentabilidad implícita mecánica** (la caja del accionista crece al ritmo de las ventas por acción, con tope del 25 %, y se frena al 2,5 % en 10 años). La implícita sola premia demasiado a quien más crece, que revierte |
-| Selección | Exponente 0,65, calidad ≥ 70 | Exponente 0,85, calidad ≥ 60; umbrales 90 automático / 80–90 manual (se mantienen: en la práctica la selección es manual) |
+| Selección | Exponente 0,65, calidad ≥ 70 | Exponente 0,85, calidad ≥ 60; `≥ 80` automático / `75–80` manual / `< 75` bloqueada (FAST 4.1.0, con el umbral de entrada aprobado en el estudio comparativo) |
 
 Métricas nuevas en el catálogo común (`src/financials/metrics.py`): `roic_with_losses_annual`, `nopat_with_losses_annual`
 (el ROIC del score deja vacíos los años de pérdidas o sin tipo propio; aquí se usa el tipo legal del 21 %),
@@ -148,7 +148,7 @@ Ningún fracaso combina riesgo bajo con ≥ 3 fortalezas, y FAST deja fuera a to
 ## 7. Decisiones del usuario (registro)
 
 Tamaño ≥ 3.600 M$; no exigir autofinanciación, buscar ROIC alto y sostenido; los compradores en serie pueden entrar
-(se penaliza el crecimiento comprado en la calidad y en DEEP); umbrales 90/80 y selección manual entre 80 y 90; calidad
+(se penaliza el crecimiento comprado en la calidad y en DEEP); umbrales 90/80 y selección manual entre 80 y 90 (sustituidos en FAST 4.1.0 por 80 automático / 75 manual, según el estudio comparativo); calidad
 mínima 60; tasa de descuento de DEEP del 10 %; las 10 preguntas; frenazo crítico solo si es estructural; las cuatro
 correcciones de la capa determinista (C1 condicionada al ROIC, dilución con causa, segunda vía del frenazo, señal de
 expectativas); recuperación en los escenarios y extremos plausibles.

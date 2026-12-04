@@ -673,12 +673,12 @@ def ask_bottom_up(conn, cik: str, name: str, ticker: str, cutoff: str, doc_ids: 
         "revenue_run_rate_growth", "forward_book_yoy", "forward_book_vs_revenue",
     ) or s.name.startswith("segment:")}
     pack = Pack({**fdict, **ddict}, bu_sigs)
-    user = prompt("growth_bottom_up.md", profile).format(
+    user = prompt("growth_bottom_up.md").format(
         company=name, ticker=ticker, cutoff=cutoff,
         bottom_up_numbers=_format_bottom_up_block(bu),
         facts=facts_txt, data=data_txt,
     )
-    _, ans, errs = ask_valid(conn, f"growth_bu:{ticker}", user, lambda a: check_bottom_up(a, pack), profile=profile)
+    _, ans, errs = ask_valid(conn, f"growth_bu:{ticker}", user, lambda a: check_bottom_up(a, pack))
     return ans, errs
 
 
@@ -687,12 +687,12 @@ def ask_top_down(conn, cik: str, name: str, ticker: str, cutoff: str, doc_ids: L
     """Blind LLM call #2: Top-Down SEC listed sector + S-curve using ONLY sector size/share/growth & competition/moat facts."""
     facts_txt, fdict = _filter_facts(conn, cik, cutoff, doc_ids, {"competencia", "negocio", "riesgo", "inversion"}, profile=profile)
     pack = Pack(fdict, {})
-    user = prompt("growth_top_down.md", profile).format(
+    user = prompt("growth_top_down.md").format(
         company=name, ticker=ticker, cutoff=cutoff,
         top_down_numbers=_format_top_down_block(td),
         facts=facts_txt,
     )
-    _, ans, errs = ask_valid(conn, f"growth_td:{ticker}", user, lambda a: check_top_down(a, pack), profile=profile)
+    _, ans, errs = ask_valid(conn, f"growth_td:{ticker}", user, lambda a: check_top_down(a, pack))
     return ans, errs
 
 
