@@ -19,12 +19,17 @@ def _client() -> TestClient:
 def test_registry_blocks_and_planned_modules():
     blocks = nav_blocks()
     assert [b["name"] for b in blocks] == list(BLOCK_ORDER)
-    assert len(MODULES) == 11
+    assert len(MODULES) == 12
     ready = [m for m in MODULES if m.status == "ready"]
     planned = [m for m in MODULES if m.status == "planned"]
-    assert {m.slug for m in ready} == {"dashboard", "macro", "fast", "deep", "technical", "watchlist", "portfolio", "news", "settings"}
-    assert {m.slug for m in planned} == {"journal", "track-record"}
+    assert {m.slug for m in ready} == {
+        "dashboard", "macro", "fast", "deep", "technical",
+        "watchlist", "portfolio", "allocate", "journal", "news", "settings",
+    }
+    assert {m.slug for m in planned} == {"track-record"}
     assert get_module("watchlist") is not None
+    assert get_module("allocate") is not None
+    assert get_module("journal") is not None
     assert get_module("news") is not None
     assert get_module("settings") is not None
     assert get_module("nonexistent") is None
@@ -42,21 +47,23 @@ def test_empty_data_dir_renders_all_pages_cleanly(tmp_path: Path, monkeypatch):
         "/technical",
         "/watchlist",
         "/portfolio",
+        "/allocate",
+        "/journal",
         "/news",
         "/settings",
         "/jobs",
         "/jobs/panel",
         "/jobs/badge",
-        "/upcoming/journal",
         "/upcoming/track-record",
     ):
         resp = client.get(url)
         assert resp.status_code == 200, f"{url} failed with {resp.status_code}"
 
-    # Legacy /upcoming/news redirects cleanly to /news
-    redir = client.get("/upcoming/news", follow_redirects=False)
-    assert redir.status_code == 303
-    assert redir.headers["location"] == "/news"
+    # Legacy /upcoming/news and /upcoming/journal redirect cleanly
+    for old_u, new_u in (("/upcoming/news", "/news"), ("/upcoming/journal", "/journal")):
+        redir = client.get(old_u, follow_redirects=False)
+        assert redir.status_code == 303
+        assert redir.headers["location"] == new_u
 
     # FullCalendar API returns JSON list cleanly in empty DB
     cal_api = client.get("/api/calendar/events")
@@ -272,6 +279,127 @@ def test_real_local_data_screens_render_completely():
 
     r_diff = client.get(f"/deep/{row['id']}/diff")
     assert r_diff.status_code == 200
+
+    # Phase 5 routes on real DB
+    for u5, tok5 in (
+        ("/journal", "Diario de inversión"),
+        ("/allocate?amount=2500&currency=EUR", "porcentaje óptimo de liquidez"),
+        ("/company/DECK", "Vista 360°"),
+        ("/company/DECK?tab=deep", "chart-deep-scenarios"),
+        ("/company/DECK?tab=tecnico", "tv-chart"),
+        ("/company/DECK?tab=novedades", "Noticias de contexto"),
+        ("/company/DECK?tab=diario", "Semáforo de hitos"),
+    ):
+        r5 = client.get(u5)
+        assert r5.status_code == 200, f"{u5} failed with {r5.status_code}"
+        assert tok5 in r5.text
+        assert "No es asesoramiento financiero" in r5.text
+
+
+def test_phase5_journal_allocate_and_company_360_ui_flows(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+
+    conn = connect(tmp_path / "federales.db")
+    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1,'r1','VALUE_INVESTING','2.2.0','2026-01-10')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (2,'r2','MID_LARGE_COMPOUNDER','3.2.0','2026-01-10')")
+    for aid, frid, wval in ((1, 1, 125.0), (2, 2, 132.0)):
+        conn.execute(
+            "INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) "
+            "VALUES (?,'0000910521',?,'2026-01-10','done','3.0.0',?,95.0)",
+            (aid, frid, f"k{aid}"),
+        )
+        conn.execute("INSERT INTO signal VALUES (?,'net_debt',-100.0,'2026-01-10','nd',NULL)", (aid,))
+        conn.execute("INSERT INTO scenario VALUES (?,'bear',0.25,'fixed',78.0,84.0,90.0,0.08)", (aid,))
+        conn.execute("INSERT INTO scenario VALUES (?,'base',0.50,'fixed',118.0,128.0,138.0,0.14)", (aid,))
+        conn.execute("INSERT INTO scenario VALUES (?,'bull',0.25,'fixed',150.0,160.0,170.0,0.18)", (aid,))
+        conn.execute("INSERT INTO narrative VALUES (?,'headline','Tesis DECK congelada','Tesis DECK congelada','positivo','k',1)", (aid,))
+        conn.execute(
+            "INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at, deadline, source) "
+            "VALUES (?,'0000910521','confirm','revenue_ttm','>=',5e9,1,'Hito ventas DECK','2026-01-10','2027-06-30','python')",
+            (aid,),
+        )
+        conn.execute("INSERT INTO result VALUES (?,'numbers',?)", (aid, json.dumps({
+            "base": {"revenue": 1000.0, "margin": 0.15, "shares": 10.0, "as_of": "2025-12-31", "price": 95.0},
+            "policy": {"discount_rate": 0.09, "terminal_growth": 0.025},
+            "scenarios": {
+                "bear": {"probability": 0.25, "revenue_growth": 0.02, "fcf_margin": 0.13},
+                "base": {"probability": 0.50, "revenue_growth": 0.08, "fcf_margin": 0.16},
+                "bull": {"probability": 0.25, "revenue_growth": 0.14, "fcf_margin": 0.19},
+            },
+            "comparison": {"weighted_value": wval},
+            "weighted_return": 0.14,
+        })))
+    conn.commit()
+    conn.close()
+
+    cdir = tmp_path / "cache" / "portfolio"
+    cdir.mkdir(parents=True)
+    pd.DataFrame([
+        ("2026-01-10", 95.0, 95.0, 0.0, 0.0),
+        ("2026-02-01", 102.0, 102.0, 0.0, 0.0),
+        ("2026-11-30", 98.0, 98.0, 0.0, 0.0),
+    ], columns=["date", "close", "adj_close", "dividends", "splits"]).to_csv(cdir / "DECK_market.csv", index=False)
+    pd.DataFrame([
+        ("2026-01-10", 500.0, 500.0, 0.0, 0.0),
+        ("2026-02-01", 510.0, 510.0, 0.0, 0.0),
+        ("2026-11-30", 540.0, 540.0, 0.0, 0.0),
+    ], columns=["date", "close", "adj_close", "dividends", "splits"]).to_csv(cdir / "SPY_market.csv", index=False)
+    pd.DataFrame([("2026-01-10", 1.08), ("2026-11-30", 1.10)], columns=["date", "rate"]).to_csv(cdir / "fx_EURUSD.csv", index=False)
+
+    client = _client()
+    # 1. Watchlist + Allocate evaluates DECK in BOTH strategies before opening
+    client.post("/watchlist/add", data={"ticker": "DECK", "strategy_id": "VALUE_INVESTING"})
+    client.post("/watchlist/add", data={"ticker": "DECK", "strategy_id": "MID_LARGE_COMPOUNDER"})
+    alloc_html = client.get("/allocate?amount=3000&currency=EUR").text
+    assert "DECK" in alloc_html
+    assert "porcentaje óptimo de liquidez" in alloc_html
+
+    # 2. Buy DECK -> freezes snapshot & opens position
+    r_buy = client.post("/portfolio/trade", data={
+        "ticker": "DECK", "trade_type": "BUY", "trade_date": "2026-01-15",
+        "shares": "10", "price_usd": "95.0", "strategy_id": "VALUE_INVESTING",
+        "fx_eurusd": "1.08", "target_weight_pct": "18",
+        "return_to": "/company/DECK?tab=diario",
+    }, follow_redirects=False)
+    assert r_buy.status_code == 303
+    assert "Foto%20de%20tesis%20congelada" in r_buy.headers["location"]
+
+    # 3. 360° view shows strategy selector (2 strategies, VALUE marked as Tu posición), frozen snapshot & custom target weight
+    c360 = client.get("/company/DECK?tab=resumen").text.replace("\u00a0", " ")
+    assert "Tu posición" in c360
+    assert "18,0 %" in c360
+    c360_j = client.get("/company/DECK?tab=diario").text
+    assert "Tesis DECK congelada" in c360_j
+    assert "Hito ventas DECK" in c360_j
+
+    # 4. Update target weight & add dated personal note
+    r_tw = client.post("/company/DECK/target-weight", data={"target_weight_pct": "20", "strategy_id": "VALUE_INVESTING"}, follow_redirects=False)
+    assert r_tw.status_code == 303
+    r_note = client.post("/journal/note", data={"ticker": "DECK", "note_date": "2026-01-20", "tag": "tesis", "content": "Seguimiento inicial limpio."}, follow_redirects=False)
+    assert r_note.status_code == 303
+
+    # 5. SELL without exit_reason rejected with error redirect; with exit_reason succeeds and appears in /journal
+    r_bad_sell = client.post("/portfolio/trade", data={
+        "ticker": "DECK", "trade_type": "SELL", "trade_date": "2026-02-01",
+        "shares": "10", "price_usd": "102.0", "fx_eurusd": "1.08", "exit_reason": "",
+    }, follow_redirects=False)
+    assert r_bad_sell.status_code == 303
+    assert "err=" in r_bad_sell.headers["location"]
+
+    r_sell = client.post("/portfolio/trade", data={
+        "ticker": "DECK", "trade_type": "SELL", "trade_date": "2026-02-01",
+        "shares": "10", "price_usd": "102.0", "fx_eurusd": "1.08", "exit_reason": "precio_sobre_valor",
+    }, follow_redirects=False)
+    assert r_sell.status_code == 303
+    assert "msg=" in r_sell.headers["location"]
+
+    j_html = client.get("/journal").text
+    assert "Precio por encima de valor" in j_html
+    assert "Seguimiento inicial limpio." in j_html
+    assert "Tesis DECK congelada" in j_html
+
 
 
 def test_phase4_monitoring_calendar_and_diff_ui_flows(tmp_path: Path, monkeypatch):

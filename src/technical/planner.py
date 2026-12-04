@@ -44,6 +44,8 @@ def build_position_plan(
     macro_contract: Dict[str, Any],
     current_position_pct: float = 0.0,
     cfg: Optional[Dict[str, Any]] = None,
+    portfolio_weight: Optional[float] = None,
+    target_position_weight: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Builds the complete deterministic entry & position-management plan."""
     c = cfg or load()
@@ -62,26 +64,44 @@ def build_position_plan(
     rev = deep_ctx["review"]
     thesis_state = str(rev.get("thesis_state") or "intacta").lower()
     alert_level = int(rev.get("alert_level") or 0)
+    alert_cause = str(rev.get("alert_cause") or "").lower()
+    pending_review = bool(rev.get("pending_deep_review"))
+    pending_triggers = list(rev.get("pending_review_triggers") or [])
     block_from = int(pcfg["block_entry_alert_level_from"])
 
     vix_state = macro_contract.get("vix_state", "normal")
     review_wl = bool(macro_contract.get("review_watchlist"))
     hy_wide = bool(macro_contract.get("hy_sharp_widening"))
 
-    pos_pct = max(0.0, min(1.0, float(current_position_pct)))
+    raw_pos_pct = float(current_position_pct)
+    if (
+        raw_pos_pct == 0.0
+        and portfolio_weight is not None
+        and target_position_weight is not None
+        and target_position_weight > 0
+    ):
+        raw_pos_pct = float(portfolio_weight) / float(target_position_weight)
+    pos_pct = round(max(0.0, min(1.0, raw_pos_pct)), 4)
     rem_cap = round(max(0.0, 1.0 - pos_pct), 4)
 
     warnings: List[str] = []
     required_reviews: List[str] = []
 
     # 1. Fundamental gate & position-management permissions
-    fundamental_blocked = (alert_level >= block_from) or (thesis_state in ("debilitada", "rota"))
+    # Block on: (a) active unresolved DEEP review trigger, (b) weakened/broken thesis, or
+    # (c) alert_level >= 2 caused by thesis deterioration (pure price alerts are governed by price <= max_p).
+    thesis_alert_blocked = (thesis_state in ("debilitada", "rota")) or (
+        alert_level >= block_from and alert_cause != "precio"
+    )
+    fundamental_blocked = pending_review or thesis_alert_blocked
     fundamental_caution = (alert_level == int(pcfg["caution_alert_level"])) and not fundamental_blocked
 
-    allow_average_down = (alert_level == 0) and (thesis_state in ("intacta", "reforzada"))
+    # Approved rule: prohibit averaging down starting at alert_level >= 2 (or weakened/broken/pending review).
+    # Level 1 (amber checklist signal with intact/reinforced thesis) is allowed under stressed 25/37.5/37.5 caution mode.
+    allow_average_down = (not fundamental_blocked) and (thesis_state in ("intacta", "reforzada"))
 
     # 2. Check all 3 pyramiding conditions explicitly
-    py_fund_ok = (thesis_state in pcfg["pyramid_requires_thesis_states"]) and (alert_level == 0)
+    py_fund_ok = (thesis_state in pcfg["pyramid_requires_thesis_states"]) and (alert_level == 0) and (not fundamental_blocked)
     py_tech_ok = (regime in pcfg["pyramid_allowed_regimes"]) and (ext_status != "HIGHLY_EXTENDED")
     valid_resistances = [
         z for z in (profile.get("nearest_resistance_zones") or [])
@@ -107,7 +127,7 @@ def build_position_plan(
     # 3. Volatility / macro regime -> tranche sizing (40/30/30 normal vs 25/37.5/37.5 convulsed)
     stressed_reasons: List[str] = []
     if review_wl:
-        stressed_reasons.append("aviso táctico macro activo (`review_watchlist`)")
+        stressed_reasons.append("aviso táctico macro activo (revisar Watchlist)")
     if vix_state == "panico":
         stressed_reasons.append("VIX en zona de pánico")
     if hy_wide:
@@ -159,17 +179,26 @@ def build_position_plan(
     tranches: List[Dict[str, Any]] = []
     if fundamental_blocked:
         plan_status = "REQUIRE_FUNDAMENTAL_REVIEW"
-        preferred_strategy = "BLOCKED_FUNDAMENTAL_ALERT"
-        required_reviews.append(
-            f"Tesis en estado '{thesis_state}' con alerta nivel {alert_level} ({rev.get('alert_label')}): "
-            "prohibido abrir tramos nuevos o promediar a la baja hasta revisar en DEEP."
-        )
+        preferred_strategy = "AWAITING_DEEP_REVIEW" if pending_review else "BLOCKED_FUNDAMENTAL_ALERT"
+        if pending_review:
+            trig_txt = "; ".join(pending_triggers[:3]) if pending_triggers else "disparador activo de seguimiento"
+            required_reviews.append(
+                f"A la espera de revisión DEEP ({trig_txt}): "
+                "no se abren tramos nuevos ni se promedia a la baja hasta completar «Revisar DEEP» y confirmar la tesis."
+            )
+        if thesis_alert_blocked:
+            required_reviews.append(
+                f"Tesis en estado '{thesis_state}' con alerta nivel {alert_level} ({rev.get('alert_label')}): "
+                "prohibido abrir tramos nuevos o promediar a la baja hasta revisar en DEEP."
+            )
         tranches.append({
             "id": "TRANCHE_BLOCKED",
             "type": "INITIAL",
             "allocation_pct_of_target": 0.0,
             "zone": None,
-            "conditions": [f"Bloqueado por alerta fundamental nivel {alert_level} ({thesis_state})"],
+            "conditions": [
+                "A la espera de revisión DEEP" if pending_review else f"Bloqueado por alerta fundamental nivel {alert_level} ({thesis_state})"
+            ],
             "status": "BLOCKED",
         })
     elif rem_cap <= 0.0:
@@ -305,7 +334,7 @@ def build_position_plan(
                 "conditions": (
                     [
                         f"Llegada a zona de soporte {sup['lower_bound']:.2f}–{sup['upper_bound']:.2f} $ ({sup.get('strength')})",
-                        "Confirmar en `deep check` que la tesis sigue intacta (alerta 0)",
+                        "Confirmar en el seguimiento DEEP que la tesis sigue intacta (alerta < 2)",
                     ]
                     if allow_average_down
                     else ["Promediación bloqueada mientras persista alerta fundamental"]
@@ -399,12 +428,12 @@ def build_position_plan(
     scenarios.append({
         "name": "Superación del techo de valoración",
         "trigger": f"Precio supera el máximo aceptable de {max_p:.2f} $ sin revisión al alza en DEEP.",
-        "action": "Detener nuevas entradas y pasar a seguimiento de posición (`MONITOR_ONLY`).",
+        "action": "Detener nuevas entradas y pasar a seguimiento de posición (solo seguimiento).",
         "invalidation": "Nuevo análisis DEEP con resultados que eleve el rango de valor.",
     })
     scenarios.append({
         "name": "Deterioro fundamental en resultados",
-        "trigger": "Nueva revisión de `federales deep check` sube la alerta a nivel ≥ 2 (tesis debilitada o rota).",
+        "trigger": "Nueva revisión de seguimiento DEEP sube la alerta a nivel ≥ 2 (tesis debilitada o rota).",
         "action": "Cancelar todos los tramos pendientes, bloquear promediación a la baja y revisar la tesis.",
         "invalidation": "Recuperación verificada de métricas en trimestres posteriores.",
     })
@@ -438,6 +467,10 @@ def build_position_plan(
         "plan_reliability": plan_rel,
         "current_position_pct": pos_pct,
         "remaining_capacity_pct": rem_cap,
+        "portfolio_weight": round(float(portfolio_weight), 4) if portfolio_weight is not None else None,
+        "target_position_weight": round(float(target_position_weight), 4) if target_position_weight is not None else None,
+        "pending_deep_review": pending_review,
+        "pending_review_triggers": pending_triggers,
         "stressed_regime": is_stressed,
         "stressed_reasons": stressed_reasons,
         "allow_average_down": allow_average_down,
@@ -451,7 +484,10 @@ def build_position_plan(
             "thesis_state": thesis_state,
             "alert_level": alert_level,
             "alert_label": rev.get("alert_label"),
+            "alert_cause": alert_cause,
             "path_closest": rev.get("path_closest"),
+            "pending_deep_review": pending_review,
+            "pending_review_triggers": pending_triggers,
         },
         "macro_context": {
             "vix": macro_contract.get("vix"),

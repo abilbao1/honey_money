@@ -1,0 +1,169 @@
+{# Reusable DEEP 10-question panel + scenarios + ECharts + deep check + evidence.
+   Expects context variable `deep` (from `D.load_deep_company_view`). #}
+{% if deep.reconciliation %}
+{% set rdiff = deep.reconciliation.diff %}
+<div class="alert alert-info mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div class="small">
+    <strong>Revisión diferencial frente al análisis #{{ deep.reconciliation.prev_analysis_id }} ({{ rdiff.prev_cutoff }}):</strong>
+    {% if rdiff.material_changes %}
+      {{ rdiff.material_changes|join(' · ') }}
+    {% else %}
+      sin cambios materiales en valoración, supuestos ni colores.
+    {% endif %}
+  </div>
+  <a href="/deep/{{ deep.id }}/diff" class="btn btn-sm btn-info">Abrir vista de diferencias →</a>
+</div>
+{% endif %}
+
+<!-- Header & Summary Card -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-2">
+      <div>
+        <h2 class="mb-1">{{ deep.ticker }} — {{ deep.name }}</h2>
+        <div class="text-secondary small d-flex flex-wrap gap-3">
+          <span>CIK <code>{{ deep.cik }}</code></span>
+          <span>Corte {{ deep.cutoff }}</span>
+          <span>{{ deep.strategy_id }} {{ deep.strategy_version }}</span>
+          {% if deep.fast_rank %}<span>Puesto {{ deep.fast_rank }} en FAST</span>{% endif %}
+          <span>Análisis #{{ deep.id }} · config {{ deep.config_version }}</span>
+        </div>
+      </div>
+      <div class="text-end">
+        <div class="text-secondary small">Precio en corte</div>
+        <div class="h2 mb-0 num">{{ deep.price|usd(2) }}</div>
+      </div>
+    </div>
+
+    {% for w in deep.warnings %}
+      <div class="alert alert-warning py-2 px-3 small my-2">{{ w }}</div>
+    {% endfor %}
+
+    <div class="deep-thesis-box my-3">
+      <strong>Tesis:</strong> {{ deep.headline_html|safe }}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="fed-pill fed-pill-{{ deep.risk_color }}">{{ deep.risk_label }}: {{ deep.risk_level }} ({{ deep.risk_detail }})</span>
+      {% if deep.strengths %}
+        <span class="fed-pill fed-pill-{{ deep.strengths_color }}">Fortalezas: {{ deep.strengths_met }}/{{ deep.strengths|length }}</span>
+      {% endif %}
+      {% if deep.weighted_return is not none %}
+        <span class="fed-pill fed-pill-{{ deep.weighted_return_color or 'none' }}">Rent. implícita ponderada: {{ deep.weighted_return|pct(1) }}</span>
+      {% endif %}
+      {% if deep.show_mos and deep.mos.get('weighted') is not none %}
+        <span class="fed-pill fed-pill-{{ deep.weighted_return_color or 'none' }}">
+          Margen seg.: {{ deep.mos.weighted|pct(0, true) }}
+          {% if deep.mos.get('no_growth') is not none %} · sin crec.: {{ deep.mos.no_growth|pct(0, true) }}{% endif %}
+        </span>
+      {% endif %}
+      {% if deep.rank and deep.rank[0] %}
+        <span class="fed-pill fed-pill-none">Puesto {{ deep.rank[0] }}.º de {{ deep.rank[1] }}</span>
+      {% endif %}
+    </div>
+
+    <!-- 10 Questions Grid -->
+    <div class="row row-cards">
+      {% for q in deep.questions %}
+      <div class="col-md-6">
+        <div class="q-item {% if q.color %}c-{{ q.color }}{% endif %} h-100">
+          <div class="d-flex align-items-center gap-2 fw-bold mb-1">
+            <span class="fed-dot fed-pill-{{ q.color or 'none' }}">{{ q.num }}</span>
+            <span>{{ q.title }}</span>
+          </div>
+          <div class="small">{{ q.body_html|safe }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Scenarios Table + ECharts -->
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Escenarios, sensibilidad y proyección a 5 años</h3></div>
+  <div class="card-body">
+    <div class="table-responsive mb-3">
+      {{ deep.scenario_table_html|safe }}
+    </div>
+    <div class="row row-cards">
+      <div class="col-lg-6">
+        <div class="border rounded p-3 h-100">
+          <div class="fw-bold small mb-1">Escenarios frente al precio</div>
+          <div class="text-secondary small mb-2">Rango por tasa ±1 punto y valor medio</div>
+          <div id="chart-deep-scenarios" class="echart-box"></div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="border rounded p-3 h-100">
+          <div class="fw-bold small mb-1">Sensibilidad del escenario normal</div>
+          <div class="text-secondary small mb-2">Impacto en valor al mover cada supuesto</div>
+          <div id="chart-deep-sensitivity" class="echart-box"></div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="border rounded p-3">
+          <div class="fw-bold small mb-1">Proyección de ingresos a 5 años</div>
+          <div class="text-secondary small mb-2">Evolución en millones de dólares (M$) por escenario</div>
+          <div id="chart-deep-projection" class="echart-box-sm"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tracking / Reviews History -->
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title">Seguimiento (<code>federales deep check</code>)</h3></div>
+  <div class="card-body">
+    {% if deep.reviews %}
+      <div class="d-flex flex-column gap-3">
+        {% for rv in deep.reviews %}
+        <div class="border rounded p-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div class="d-flex flex-wrap gap-2">
+              <span class="fed-pill fed-pill-{{ rv.state_color }}">Estado: {{ rv.thesis_state }}</span>
+              <span class="fed-pill fed-pill-{{ rv.alert_color }}">Nivel {{ rv.alert_level }} · {{ rv.alert_label }} ({{ rv.alert_cause }})</span>
+            </div>
+            <div class="text-secondary small num">
+              Corte {{ rv.cutoff }} · Precio {{ rv.price|usd(2) }} · Rent. implícita {{ rv.implied_return|pct(1) }}
+            </div>
+          </div>
+          <div class="small"><strong>Camino frente a escenarios:</strong> {{ rv.path_note }}.</div>
+          {% if rv.text_html %}<div class="small mt-2">{{ rv.text_html|safe }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-secondary small">Sin revisiones posteriores todavía.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Detailed Evidence Collapsibles -->
+<h3 class="mb-2">Detalle por pregunta y evidencia verificada</h3>
+{% for q in deep.questions %}
+<details class="q-detail">
+  <summary>
+    <span class="fed-dot fed-pill-{{ q.color or 'none' }}">{{ q.num }}</span>
+    <span>{{ q.title }}</span>
+  </summary>
+  <div class="detail-body">
+    <p>{{ q.body_html|safe }}</p>
+    <p class="small"><strong>Datos (Python):</strong> {{ q.short_html|safe }}</p>
+    {{ q.detail_html|safe }}
+  </div>
+</details>
+{% endfor %}
+
+{% if deep.one_offs_html %}
+<details class="q-detail">
+  <summary><span>Extraordinarios quitados del margen de partida</span></summary>
+  <div class="detail-body">{{ deep.one_offs_html|safe }}</div>
+</details>
+{% endif %}
+
+<details class="q-detail">
+  <summary><span>Evidencia documental citada (SEC EDGAR / noticias)</span></summary>
+  <div class="detail-body">{{ deep.evidence_html|safe }}</div>
+</details>

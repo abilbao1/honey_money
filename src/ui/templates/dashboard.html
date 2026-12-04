@@ -172,9 +172,9 @@
       </summary>
       <div class="d-flex flex-wrap gap-2 mt-2">
         {% for qc in summary.quiet_companies %}
-          <span class="badge bg-secondary-lt text-body">
+          <a href="/company/{{ qc.ticker }}" class="badge bg-secondary-lt text-body text-decoration-none">
             {{ qc.ticker }} · {% if qc.in_portfolio %}Portfolio{% else %}Watchlist{% endif %}
-          </span>
+          </a>
         {% endfor %}
       </div>
     </details>
@@ -189,6 +189,7 @@
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Pulso del Portfolio</h3>
         <div class="d-flex gap-2">
+          <a href="/allocate" class="btn btn-sm btn-outline-success">Dinero nuevo</a>
           <a href="/watchlist" class="btn btn-sm btn-outline-secondary">Watchlist ({{ summary.watchlist_count }})</a>
           <a href="/portfolio" class="btn btn-sm btn-outline-primary">Abrir Portfolio →</a>
         </div>

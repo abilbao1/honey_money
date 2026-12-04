@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set ce = view.closed_eval %}
+
+<!-- Top Filters + Quick Note -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <form method="get" action="/journal" class="d-flex flex-wrap align-items-center gap-2">
+    <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
+           class="form-control form-control-sm text-uppercase" style="width: 135px;" placeholder="Filtrar ticker…" />
+    <datalist id="journal-tickers">
+      {% for tk in view.known_tickers %}<option value="{{ tk }}"></option>{% endfor %}
+    </datalist>
+    <select name="strategy" class="form-select form-select-sm" style="width: auto;">
+      <option value="">Todas las estrategias</option>
+      {% for sid, lbl in view.strategy_choices %}
+        <option value="{{ sid }}" {% if sid == view.strategy_filter %}selected{% endif %}>{{ lbl }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm btn-outline-primary">Filtrar</button>
+    {% if view.ticker_filter or view.strategy_filter %}
+      <a href="/journal" class="btn btn-sm btn-ghost-secondary">Limpiar</a>
+    {% endif %}
+  </form>
+  <div class="text-secondary small">
+    Memoria automática desde el día 1 · Foto DEEP congelada al entrar · Post-venta vs S&amp;P 500
+  </div>
+</div>
+
+<!-- 1. Deterministic Lessons Summary (By Exit Reason & By Strategy) -->
+<div class="row row-cards mb-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title m-0">Lecciones deterministas · por motivo de salida</h3></div>
+      {% if ce.by_reason %}
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table small">
+          <thead>
+            <tr>
+              <th>Motivo</th>
+              <th class="text-end">Salidas</th>
+              <th class="text-end">Acierto</th>
+              <th class="text-end">Rent. EUR</th>
+              <th class="text-end">Post-venta (vs SPY)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in ce.by_reason %}
+            <tr>
+              <td><strong>{{ r.label }}</strong></td>
+              <td class="text-end num">{{ r.count }}</td>
+              <td class="text-end num">{{ r.win_rate|pct(0) }}</td>
+              <td class="text-end num {% if r.avg_return_eur is not none and r.avg_return_eur >= 0 %}text-success{% elif r.avg_return_eur is not none %}text-danger{% endif %}">
+                {{ r.avg_return_eur|pct(1, true) }}
+              </td>
+              <td class="text-end num">
+                {{ r.avg_post_now|pct(1, true) }}
+                <span class="text-secondary">({{ r.avg_excess_now|pct(1, true) }})</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">
+        Aún no tienes posiciones cerradas. Cuando cierres una posición eligiendo su motivo, aquí verás las estadísticas objetivas por motivo de salida.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h3 class="card-title m-0">Lecciones deterministas · por estrategia</h3></div>
+      {% if ce.by_strategy %}
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table small">
+          <thead>
+            <tr>
+              <th>Estrategia</th>
+              <th class="text-end">Salidas</th>
+              <th class="text-end">Acierto</th>
+              <th class="text-end">Rent. EUR</th>
+              <th class="text-end">P&amp;L EUR</th>
+              <th class="text-end">Acert. / Prem.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in ce.by_strategy %}
+            <tr>
+              <td><strong>{{ r.label }}</strong></td>
+              <td class="text-end num">{{ r.count }}</td>
+              <td class="text-end num">{{ r.win_rate|pct(0) }}</td>
+              <td class="text-end num">{{ r.avg_return_eur|pct(1, true) }}</td>
+              <td class="text-end num">{{ r.total_pl_eur|eur(0, true) }}</td>
+              <td class="text-end num">{{ r.timely_count }} / {{ r.early_count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">
+        El resumen por estrategia se calcula automáticamente con cada posición cerrada, sin texto inventado.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 2. Closed Positions & Post-Sale Evaluation (6m / 12m / Today vs S&P 500) -->
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Evaluación de posiciones cerradas y seguimiento post-venta ({{ ce.positions|length }})</h3>
+    <span class="text-secondary small">Evolución tras salir frente al S&amp;P 500 (6 m / 12 m / hoy)</span>
+  </div>
+  {% if ce.positions %}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-sm small">
+      <thead>
+        <tr>
+          <th>Empresa</th>
+          <th>Periodo y motivo</th>
+          <th class="text-end">Realizada EUR / USD</th>
+          <th class="text-end">+6 meses (vs SPY)</th>
+          <th class="text-end">+12 meses (vs SPY)</th>
+          <th class="text-end">Desde salida hoy (vs SPY)</th>
+          <th>Lectura objetiva</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cp in ce.positions %}
+        <tr>
+          <td>
+            <a href="/company/{{ cp.ticker }}?strategy={{ cp.strategy_id }}&tab=diario" class="fw-bold text-decoration-none">{{ cp.ticker }}</a>
+            <div class="text-secondary" style="font-size: 0.74rem;">{{ cp.strategy_label }}</div>
+          </td>
+          <td>
+            <div class="num">{{ cp.opened_at }} → {{ cp.closed_at }} <span class="text-secondary">({{ cp.holding_days }} d)</span></div>
+            <div><span class="badge bg-secondary-lt text-body">{{ cp.exit_reason_label }}</span></div>
+          </td>
+          <td class="text-end num">
+            <div class="fw-semibold {% if cp.return_eur is not none and cp.return_eur >= 0 %}text-success{% else %}text-danger{% endif %}">
+              {{ cp.return_eur|pct(1, true) }} EUR ({{ cp.total_pl_eur|eur(0, true) }})
+            </div>
+            <div class="text-secondary">{{ cp.return_usd|pct(1, true) }} USD</div>
+          </td>
+          <td class="text-end num">
+            {% if cp.post_6m.ready %}
+              <div>{{ cp.post_6m.stock_return|pct(1, true) }}</div>
+              <div class="text-secondary">vs SPY {{ cp.post_6m.excess_vs_spy|pct(1, true) }}</div>
+            {% else %}
+              <span class="text-secondary">Faltan {{ cp.post_6m.days_remaining }} d</span>
+            {% endif %}
+          </td>
+          <td class="text-end num">
+            {% if cp.post_12m.ready %}
+              <div>{{ cp.post_12m.stock_return|pct(1, true) }}</div>
+              <div class="text-secondary">vs SPY {{ cp.post_12m.excess_vs_spy|pct(1, true) }}</div>
+            {% else %}
+              <span class="text-secondary">Faltan {{ cp.post_12m.days_remaining }} d</span>
+            {% endif %}
+          </td>
+          <td class="text-end num">
+            <div><strong>{{ cp.post_now.stock_return|pct(1, true) }}</strong></div>
+            <div class="text-secondary">SPY {{ cp.post_now.spy_return|pct(1, true) }} · exc. {{ cp.post_now.excess_vs_spy|pct(1, true) }}</div>
+          </td>
+          <td><span class="fed-pill fed-pill-{{ cp.outcome.color }}">{{ cp.outcome.label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body small text-secondary">
+    No hay posiciones cerradas todavía. Cuando vendas completamente una posición, aquí se medirá qué ocurrió 6 y 12 meses después frente al S&amp;P 500.
+  </div>
+  {% endif %}
+</div>
+
+<!-- 3. Frozen Buy Snapshots + Personal Dated Notes -->
+<div class="row row-cards align-items-start">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Fotos congeladas al entrar ({{ view.snapshots|length }})</h3>
+        <span class="text-secondary small">Inmutables desde el día de cada compra</span>
+      </div>
+      {% if view.snapshots %}
+      <div class="list-group list-group-flush">
+        {% for sn in view.snapshots %}
+        <div class="list-group-item py-3 small">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+            <div>
+              <a href="/company/{{ sn.ticker }}?strategy={{ sn.strategy_id }}&tab=diario" class="fw-bold text-decoration-none">{{ sn.ticker }}</a>
+              <span class="badge bg-blue-lt text-blue ms-1">{{ sn.strategy_label }}</span>
+              <span class="num text-secondary ms-1">{{ sn.shares|num(2) }} acc. @ {{ sn.entry_price_usd|usd(2) }}</span>
+            </div>
+            <span class="num text-secondary">{{ sn.trade_date }}</span>
+          </div>
+          {% if sn.has_deep %}
+            {% if sn.thesis_headline %}<div class="mb-1">{{ sn.thesis_headline }}</div>{% endif %}
+            <div class="num text-secondary">
+              Valor est.: <strong>{{ sn.weighted_value_usd|usd(2) }}</strong> ·
+              Techo: {{ sn.max_acceptable_price_usd|usd(2) }} ·
+              Rent. esp. entrada: <strong>{{ sn.expected_return_at_entry|pct(1) }}</strong> ·
+              Hitos congelados: {{ sn.milestones|length }}
+            </div>
+          {% else %}
+            <div class="text-secondary">Compra registrada sin tesis DEEP activa en esa fecha.</div>
+          {% endif %}
+          {% if sn.trade_notes %}<div class="fst-italic text-secondary mt-1">«{{ sn.trade_notes }}»</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">
+        Cada compra registrada en <a href="/portfolio">Portfolio</a> congela automáticamente aquí la tesis, valoración e hitos vigentes ese día.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title m-0">Añadir nota personal fechada</h3></div>
+      <div class="card-body">
+        <form method="post" action="/journal/note" class="row g-2">
+          <input type="hidden" name="return_to" value="/journal" />
+          <div class="col-4">
+            <label class="form-label small mb-1">Ticker</label>
+            <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
+                   class="form-control form-control-sm text-uppercase" placeholder="DECK" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label small mb-1">Fecha</label>
+            <input type="date" name="note_date" value="{{ today_iso }}" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label small mb-1">Etiqueta</label>
+            <select name="tag" class="form-select form-select-sm">
+              {% for nt in view.note_tags %}
+                <option value="{{ nt.id }}">{{ nt.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <textarea name="content" rows="2" class="form-control form-control-sm" placeholder="Nota personal fechada sobre esta empresa…" required></textarea>
+          </div>
+          <div class="col-12 text-end">
+            <button type="submit" class="btn btn-sm btn-primary">Guardar nota</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3 class="card-title m-0">Notas personales ({{ view.notes|length }})</h3></div>
+      {% if view.notes %}
+      <div class="list-group list-group-flush small">
+        {% for n in view.notes %}
+        <div class="list-group-item py-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <div>
+              <a href="/company/{{ n.ticker }}?tab=diario" class="fw-bold text-decoration-none">{{ n.ticker }}</a>
+              <span class="badge bg-secondary-lt text-secondary ms-1">{{ n.tag_label }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="num text-secondary">{{ n.note_date }}</span>
+              <form method="post" action="/journal/note/{{ n.id }}/archive" class="d-inline">
+                <input type="hidden" name="return_to" value="/journal" />
+                <button type="submit" class="btn btn-sm py-0 px-1 btn-ghost-secondary">Archivar</button>
+              </form>
+            </div>
+          </div>
+          <div>{{ n.content }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">Sin notas personales registradas todavía.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

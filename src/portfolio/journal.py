@@ -1,0 +1,841 @@
+"""Automatic Investment Journal: frozen purchase snapshots, structured exit reasons,
+dated personal notes, unified company timeline, milestone traffic lights and deterministic
+post-sale evaluation (6m / 12m / today vs S&P 500).
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+import json
+import math
+import sqlite3
+from typing import Any, Dict, List, Optional, Tuple
+
+import pandas as pd
+
+from src.deep import report as deep_report
+from src.deep import tracking as deep_tracking
+from src.deep import valuation as deep_val
+from src.deep.config import default_profile, load as load_deep_cfg, strategy_profile
+from src.portfolio.config import load as load_portfolio_cfg
+from src.portfolio.market import resolve_us_company, split_factor_between
+from src.screening.config.settings import settings
+from src.technical import bridge as tech_bridge
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# ---------------------------------------------------------------------------
+# Config helpers (single source of truth in config/portfolio.json)
+# ---------------------------------------------------------------------------
+
+def exit_reasons(cfg: Optional[Dict[str, Any]] = None) -> List[Dict[str, str]]:
+    c = cfg or load_portfolio_cfg()
+    return list((c.get("journal") or {}).get("exit_reasons") or [])
+
+
+def exit_reason_map(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    return {r["id"]: r["label"] for r in exit_reasons(cfg)}
+
+
+def exit_reason_label(reason_id: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> str:
+    if not reason_id or not str(reason_id).strip():
+        return "Sin especificar"
+    key = str(reason_id).strip()
+    return exit_reason_map(cfg).get(key, key)
+
+
+def validate_exit_reason(reason_id: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> str:
+    key = str(reason_id or "").strip()
+    valid = exit_reason_map(cfg)
+    if not key or key not in valid:
+        opts = ", ".join(valid.values())
+        raise ValueError(f"Debes indicar un motivo de salida válido ({opts}).")
+    return key
+
+
+def note_tags(cfg: Optional[Dict[str, Any]] = None) -> List[Dict[str, str]]:
+    c = cfg or load_portfolio_cfg()
+    return list((c.get("journal") or {}).get("note_tags") or [])
+
+
+def note_tag_label(tag_id: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> str:
+    if not tag_id:
+        return "Reflexión"
+    m = {t["id"]: t["label"] for t in note_tags(cfg)}
+    return m.get(tag_id, tag_id)
+
+
+def _latest_macro_context_line() -> str:
+    mdir = settings.DATA_DIR / "macro"
+    if not mdir.is_dir():
+        return ""
+    files = sorted(mdir.glob("*.json"))
+    if not files:
+        return ""
+    try:
+        snap = json.loads(files[-1].read_text(encoding="utf-8"))
+        return str(snap.get("deep_context_line") or "")
+    except Exception:
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# 1. Freeze active DEEP thesis snapshot automatically on BUY
+# ---------------------------------------------------------------------------
+
+def freeze_buy_snapshot(
+    conn: sqlite3.Connection,
+    trade: Dict[str, Any],
+    position: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Freezes an immutable snapshot of the active DEEP analysis for `(cik, strategy_id)` at the
+    moment a BUY trade is recorded. Works cleanly even for positions without DEEP (`has_deep=0`)."""
+    cik = str(position["cik"])
+    ticker = str(position["ticker"]).upper()
+    strategy_id = str(position.get("strategy_id") or "UNASSIGNED")
+    tdate = str(trade["trade_date"])[:10]
+    entry_px = float(trade["price_usd"])
+    fx = float(trade["fx_eurusd"])
+    now = _now()
+    macro_line = _latest_macro_context_line()
+
+    snap_row: Dict[str, Any] = {
+        "trade_id": int(trade["id"]),
+        "position_id": int(position["id"]),
+        "cik": cik,
+        "ticker": ticker,
+        "strategy_id": strategy_id,
+        "trade_date": tdate,
+        "entry_price_usd": round(entry_px, 4),
+        "fx_eurusd": round(fx, 6),
+        "has_deep": 0,
+        "analysis_id": None,
+        "deep_cutoff": None,
+        "deep_config_version": None,
+        "strategy_version": None,
+        "thesis_headline": "",
+        "weighted_value_usd": None,
+        "bear_mid_usd": None,
+        "base_low_usd": None,
+        "base_mid_usd": None,
+        "base_high_usd": None,
+        "bull_mid_usd": None,
+        "max_acceptable_price_usd": None,
+        "expected_return_at_entry": None,
+        "margin_of_safety_at_entry": None,
+        "discount_rate": None,
+        "risk_level": "",
+        "strengths_summary": "",
+        "thesis_state_at_entry": "",
+        "alert_level_at_entry": None,
+        "alert_label_at_entry": "",
+        "milestones_json": "[]",
+        "macro_context_line": macro_line,
+        "created_at": now,
+    }
+
+    if strategy_id and strategy_id != "UNASSIGNED":
+        arow = conn.execute(
+            "SELECT a.id, a.cutoff, a.deep_config_version, f.strategy_id, f.strategy_version "
+            "FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+            "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' "
+            "ORDER BY (a.cutoff <= ?) DESC, a.id DESC LIMIT 1",
+            (cik, strategy_id, tdate),
+        ).fetchone()
+        if arow is not None:
+            aid = int(arow["id"])
+            eval_cutoff = max(tdate, str(arow["cutoff"]))
+            ctx = tech_bridge.load_deep_context(conn, aid, eval_cutoff)
+            val = ctx["valuation"]
+            rev = ctx["review"]
+
+            prof = strategy_profile(strategy_id) if strategy_id else default_profile()
+            d_loaded = deep_report._load(conn, aid, profile=prof)
+            text_map = {k: (nr["text"] or "") for k, nr in (d_loaded.get("narrative") or {}).items()}
+            headline = deep_report._headline_of(d_loaded, text_map)
+            strengths = d_loaded.get("strengths") or []
+            s_met = sum(1 for x in strengths if x.get("met"))
+            strengths_summary = f"{s_met}/{len(strengths)}" if strengths else ""
+
+            num_row = conn.execute(
+                "SELECT content FROM result WHERE analysis_id=? AND name='numbers'",
+                (aid,),
+            ).fetchone()
+            num = json.loads(num_row["content"]) if num_row and num_row["content"] else {}
+            nd_row = conn.execute(
+                "SELECT value FROM signal WHERE analysis_id=? AND name='net_debt'",
+                (aid,),
+            ).fetchone()
+            net_debt = nd_row["value"] if nd_row else None
+
+            vcfg = load_deep_cfg()["valuation"]
+            pol_d = num.get("policy") or {}
+            disc = float(pol_d.get("discount_rate", 0.09))
+            pol = deep_val.Policy(
+                disc,
+                float(pol_d.get("terminal_growth", vcfg["terminal_growth"])),
+                int(vcfg["explicit_years"]),
+                int(vcfg["fade_years"]),
+            )
+
+            # Split factor between DEEP cutoff and trade date (if any split happened in between)
+            sp_rows = conn.execute(
+                "SELECT split_date, ratio FROM corporate_split WHERE cik=? ORDER BY split_date ASC",
+                (cik,),
+            ).fetchall()
+            splits = [(str(r["split_date"]), float(r["ratio"])) for r in sp_rows]
+            post_split = split_factor_between(splits, str(arow["cutoff"]), tdate)
+
+            px_for_recalc = entry_px * post_split
+            exp_ret = deep_tracking.recalculate_return(
+                num.get("base") or {},
+                net_debt,
+                num.get("scenarios") or {},
+                pol,
+                px_for_recalc,
+            )
+            if exp_ret is None:
+                exp_ret = num.get("weighted_return")
+
+            w_val = val.get("weighted_value")
+            mos = round((w_val - entry_px) / w_val, 4) if (w_val is not None and w_val > 0) else None
+
+            # Freeze every active confirmation milestone and invalidation rule + status at entry
+            r_rows = conn.execute(
+                "SELECT r.id, r.kind, r.source, r.metric, r.operator, r.threshold, r.periods, "
+                "r.deadline, r.description, "
+                "(SELECT rc.status FROM rule_check rc WHERE rc.rule_id=r.id AND rc.cutoff <= ? "
+                " ORDER BY rc.cutoff DESC, rc.checked_at DESC LIMIT 1) AS status "
+                "FROM rule r WHERE r.analysis_id=? AND r.kind IN ('confirm', 'invalidation') "
+                "ORDER BY r.kind, r.deadline, r.id",
+                (eval_cutoff, aid),
+            ).fetchall()
+            frozen_rules = [
+                {
+                    "id": int(rr["id"]),
+                    "kind": rr["kind"],
+                    "source": rr["source"] or "",
+                    "metric": rr["metric"] or "",
+                    "operator": rr["operator"] or "",
+                    "threshold": rr["threshold"],
+                    "periods": rr["periods"],
+                    "deadline": rr["deadline"],
+                    "description": rr["description"] or "",
+                    "status_at_entry": rr["status"] or ("PENDING" if rr["kind"] == "confirm" else "OK"),
+                }
+                for rr in r_rows
+            ]
+
+            snap_row.update({
+                "has_deep": 1,
+                "analysis_id": aid,
+                "deep_cutoff": str(arow["cutoff"]),
+                "deep_config_version": str(arow["deep_config_version"] or ""),
+                "strategy_version": str(arow["strategy_version"] or ""),
+                "thesis_headline": headline,
+                "weighted_value_usd": w_val,
+                "bear_mid_usd": val.get("bear_mid"),
+                "base_low_usd": val.get("base_low"),
+                "base_mid_usd": val.get("base_mid"),
+                "base_high_usd": val.get("base_high"),
+                "bull_mid_usd": val.get("bull_mid"),
+                "max_acceptable_price_usd": val.get("maximum_acceptable_price"),
+                "expected_return_at_entry": round(float(exp_ret), 6) if exp_ret is not None else None,
+                "margin_of_safety_at_entry": mos,
+                "discount_rate": disc,
+                "risk_level": str(d_loaded.get("risk_level") or ""),
+                "strengths_summary": strengths_summary,
+                "thesis_state_at_entry": str(rev.get("thesis_state") or "intacta"),
+                "alert_level_at_entry": int(rev.get("alert_level") or 0),
+                "alert_label_at_entry": str(rev.get("alert_label") or ""),
+                "milestones_json": json.dumps(frozen_rules, ensure_ascii=False),
+            })
+
+    cols = ", ".join(snap_row.keys())
+    marks = ", ".join("?" for _ in snap_row)
+    conn.execute(f"INSERT OR REPLACE INTO journal_trade_snapshot ({cols}) VALUES ({marks})", tuple(snap_row.values()))
+    row = conn.execute("SELECT * FROM journal_trade_snapshot WHERE trade_id=?", (int(trade["id"]),)).fetchone()
+    return _hydrate_snapshot(dict(row))
+
+
+def _hydrate_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(row)
+    try:
+        out["milestones"] = json.loads(out.get("milestones_json") or "[]")
+    except Exception:
+        out["milestones"] = []
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 2. Dated personal notes (never physically deleted)
+# ---------------------------------------------------------------------------
+
+def add_note(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    content: str,
+    note_date: Optional[str] = None,
+    tag: str = "reflexion",
+    strategy_id: str = "",
+    position_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    body = str(content or "").strip()
+    if not body:
+        raise ValueError("La nota no puede estar vacía.")
+    ndate = str(note_date or date.today().isoformat()).strip()[:10]
+    date.fromisoformat(ndate)
+    comp = resolve_us_company(conn, ticker_or_cik)
+    valid_tags = {t["id"] for t in note_tags()}
+    clean_tag = tag if tag in valid_tags else "reflexion"
+    cur = conn.execute(
+        "INSERT INTO journal_note (cik, ticker, strategy_id, position_id, note_date, tag, content, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?)",
+        (comp["cik"], comp["ticker"], str(strategy_id or ""), position_id, ndate, clean_tag, body, _now()),
+    )
+    conn.commit()
+    row = dict(conn.execute("SELECT * FROM journal_note WHERE id=?", (cur.lastrowid,)).fetchone())
+    row["tag_label"] = note_tag_label(row["tag"])
+    return row
+
+
+def archive_note(conn: sqlite3.Connection, note_id: int) -> Dict[str, Any]:
+    row = conn.execute("SELECT * FROM journal_note WHERE id=?", (note_id,)).fetchone()
+    if not row:
+        raise ValueError(f"Nota {note_id} no encontrada.")
+    conn.execute("UPDATE journal_note SET archived_at=? WHERE id=?", (_now(), note_id))
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM journal_note WHERE id=?", (note_id,)).fetchone())
+
+
+def list_notes(
+    conn: sqlite3.Connection,
+    cik: Optional[str] = None,
+    strategy_id: Optional[str] = None,
+    include_archived: bool = False,
+) -> List[Dict[str, Any]]:
+    clauses: List[str] = []
+    params: List[Any] = []
+    if cik:
+        clauses.append("cik=?")
+        params.append(cik)
+    if strategy_id:
+        clauses.append("(strategy_id=? OR strategy_id='')")
+        params.append(strategy_id)
+    if not include_archived:
+        clauses.append("archived_at IS NULL")
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    rows = conn.execute(
+        f"SELECT * FROM journal_note {where} ORDER BY note_date DESC, id DESC",
+        params,
+    ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["tag_label"] = note_tag_label(d["tag"])
+        out.append(d)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 3. Milestones traffic light & unified company timeline (Day 1 -> today)
+# ---------------------------------------------------------------------------
+
+def load_company_milestones(conn: sqlite3.Connection, analysis_id: Optional[int]) -> Dict[str, Any]:
+    """Returns confirmation milestones & invalidation rules with their latest traffic-light status."""
+    empty = {
+        "confirm": [],
+        "invalidation": [],
+        "counts": {"met": 0, "pending": 0, "missed": 0, "inv_ok": 0, "inv_triggered": 0},
+    }
+    if not analysis_id:
+        return empty
+
+    rows = conn.execute(
+        "SELECT r.id, r.kind, r.source, r.metric, r.operator, r.threshold, r.periods, "
+        "r.deadline, r.description, r.rationale, "
+        "(SELECT rc.status FROM rule_check rc WHERE rc.rule_id=r.id ORDER BY rc.cutoff DESC, rc.checked_at DESC LIMIT 1) AS status, "
+        "(SELECT rc.cutoff FROM rule_check rc WHERE rc.rule_id=r.id ORDER BY rc.cutoff DESC, rc.checked_at DESC LIMIT 1) AS checked_cutoff, "
+        "(SELECT rc.last_values FROM rule_check rc WHERE rc.rule_id=r.id ORDER BY rc.cutoff DESC, rc.checked_at DESC LIMIT 1) AS last_values "
+        "FROM rule r WHERE r.analysis_id=? AND r.kind IN ('confirm', 'invalidation') "
+        "ORDER BY r.kind, r.deadline, r.id",
+        (analysis_id,),
+    ).fetchall()
+
+    confirm: List[Dict[str, Any]] = []
+    invalidation: List[Dict[str, Any]] = []
+    counts = {"met": 0, "pending": 0, "missed": 0, "inv_ok": 0, "inv_triggered": 0}
+
+    for r in rows:
+        d = dict(r)
+        st = (d.get("status") or "").upper()
+        if d["kind"] == "confirm":
+            if st in ("MET", "CONFIRMED", "OK"):
+                d["color"], d["status_es"] = "green", "Cumplido"
+                counts["met"] += 1
+            elif st in ("MISSED", "FAILED"):
+                d["color"], d["status_es"] = "red", "Vencido"
+                counts["missed"] += 1
+            else:
+                d["color"], d["status_es"] = "amber", "Pendiente"
+                counts["pending"] += 1
+            confirm.append(d)
+        else:
+            if st == "TRIGGERED":
+                d["color"], d["status_es"] = "red", "Activada"
+                counts["inv_triggered"] += 1
+            else:
+                d["color"], d["status_es"] = "green", "Sin activar"
+                counts["inv_ok"] += 1
+            invalidation.append(d)
+
+    return {"confirm": confirm, "invalidation": invalidation, "counts": counts}
+
+
+def build_company_timeline(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: Optional[str] = None,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Unified chronological timeline from day 1: DEEP analyses & reconciliations, trades with
+    frozen buy snapshots and structured exit reasons, `deep check` reviews, material monitoring
+    events and personal dated notes."""
+    c = cfg or load_portfolio_cfg()
+    strat_labels = c.get("strategies") or {}
+    events: List[Dict[str, Any]] = []
+
+    # 1. DEEP finished analyses (+ differential reconciliation if available)
+    a_rows = conn.execute(
+        "SELECT a.id, a.cutoff, a.price, a.created_at, COALESCE(f.strategy_id, '') AS strategy_id, "
+        "ar.prev_analysis_id, ar.diff_json, r.content AS numbers_json "
+        "FROM analysis a "
+        "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+        "LEFT JOIN analysis_reconciliation ar ON ar.new_analysis_id=a.id "
+        "LEFT JOIN result r ON r.analysis_id=a.id AND r.name='numbers' "
+        "WHERE a.cik=? AND a.stage='done' ORDER BY a.cutoff DESC, a.id DESC",
+        (cik,),
+    ).fetchall()
+    for ar in a_rows:
+        sid = ar["strategy_id"] or ""
+        if strategy_id and sid and sid != strategy_id:
+            continue
+        num = json.loads(ar["numbers_json"]) if ar["numbers_json"] else {}
+        w_ret = num.get("weighted_return")
+        w_val = (num.get("comparison") or {}).get("weighted_value")
+        is_review = ar["prev_analysis_id"] is not None
+        mat_changes = []
+        if ar["diff_json"]:
+            try:
+                mat_changes = (json.loads(ar["diff_json"]) or {}).get("material_changes") or []
+            except Exception:
+                pass
+        detail_bits = []
+        if ar["price"] is not None:
+            detail_bits.append(f"Precio corte {ar['price']:.2f} $")
+        if w_val is not None:
+            detail_bits.append(f"Valor pond. {w_val:.2f} $")
+        if w_ret is not None:
+            detail_bits.append(f"Rent. esperada {w_ret*100:.1f} %")
+        if mat_changes:
+            detail_bits.append("Cambios: " + " · ".join(mat_changes[:3]))
+        events.append({
+            "date": str(ar["cutoff"])[:10],
+            "sort_ts": str(ar["created_at"] or ar["cutoff"]),
+            "kind": "deep_review" if is_review else "deep_analysis",
+            "badge": "Revisión DEEP" if is_review else "Análisis DEEP",
+            "color": "blue" if not is_review else "amber",
+            "strategy_id": sid,
+            "strategy_label": strat_labels.get(sid, sid),
+            "title": (
+                f"Revisión diferencial DEEP #{ar['id']} (vs #{ar['prev_analysis_id']})"
+                if is_review else f"Análisis DEEP #{ar['id']}"
+            ),
+            "detail": " · ".join(detail_bits),
+            "url": f"/deep/{ar['id']}/diff" if is_review else f"/deep/{ar['id']}",
+            "snapshot": None,
+        })
+
+    # 2. Portfolio trades (BUY with frozen snapshot, SELL with exit_reason)
+    tr_rows = conn.execute(
+        "SELECT t.*, p.strategy_id AS pos_strategy_id "
+        "FROM portfolio_trade t JOIN portfolio_position p ON p.id=t.position_id "
+        "WHERE t.cik=? AND t.voided_at IS NULL ORDER BY t.trade_date DESC, t.id DESC",
+        (cik,),
+    ).fetchall()
+    snaps_by_trade: Dict[int, Dict[str, Any]] = {}
+    for sr in conn.execute("SELECT * FROM journal_trade_snapshot WHERE cik=?", (cik,)).fetchall():
+        snaps_by_trade[int(sr["trade_id"])] = _hydrate_snapshot(dict(sr))
+
+    for tr in tr_rows:
+        sid = tr["pos_strategy_id"] or ""
+        if strategy_id and sid and sid != strategy_id:
+            continue
+        is_buy = tr["trade_type"] == "BUY"
+        snap = snaps_by_trade.get(int(tr["id"])) if is_buy else None
+        amt_usd = float(tr["shares"]) * float(tr["price_usd"])
+        reason_lbl = exit_reason_label(tr["exit_reason"], c) if (not is_buy and tr["exit_reason"]) else ""
+        detail_bits = [f"{float(tr['shares']):g} acc. a {float(tr['price_usd']):.2f} $ ({amt_usd:,.2f} $, EUR/USD {float(tr['fx_eurusd']):.4f})"]
+        if reason_lbl:
+            detail_bits.append(f"Motivo: {reason_lbl}")
+        if tr["notes"]:
+            detail_bits.append(f"Nota: {tr['notes']}")
+        events.append({
+            "date": str(tr["trade_date"])[:10],
+            "sort_ts": str(tr["created_at"] or tr["trade_date"]),
+            "kind": "trade_buy" if is_buy else "trade_sell",
+            "badge": "Compra" if is_buy else "Venta",
+            "color": "green" if is_buy else "amber",
+            "strategy_id": sid,
+            "strategy_label": strat_labels.get(sid, sid),
+            "title": (
+                f"Entrada / ampliación ({float(tr['shares']):g} acc. @ {float(tr['price_usd']):.2f} $)"
+                if is_buy
+                else f"Salida ({float(tr['shares']):g} acc. @ {float(tr['price_usd']):.2f} $)" + (f" · {reason_lbl}" if reason_lbl else "")
+            ),
+            "detail": " · ".join(detail_bits),
+            "exit_reason": tr["exit_reason"] or "",
+            "exit_reason_label": reason_lbl,
+            "snapshot": snap,
+            "trade_id": int(tr["id"]),
+        })
+
+    # 3. `deep check` reviews (thesis state & alert 0-4)
+    rv_rows = conn.execute(
+        "SELECT rv.*, COALESCE(f.strategy_id, '') AS strategy_id "
+        "FROM review rv JOIN analysis a ON a.id=rv.analysis_id LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE rv.cik=? ORDER BY rv.cutoff DESC, rv.id DESC",
+        (cik,),
+    ).fetchall()
+    for rv in rv_rows:
+        sid = rv["strategy_id"] or ""
+        if strategy_id and sid and sid != strategy_id:
+            continue
+        lvl = int(rv["alert_level"] or 0)
+        col = "red" if lvl >= 3 else "amber" if lvl >= 1 else "green"
+        ret_txt = f" · Rent. implícita {rv['implied_return']*100:.1f} %" if rv["implied_return"] is not None else ""
+        events.append({
+            "date": str(rv["cutoff"])[:10],
+            "sort_ts": str(rv["reviewed_at"] or rv["cutoff"]),
+            "kind": "deep_check",
+            "badge": f"Seguimiento N{lvl}",
+            "color": col,
+            "strategy_id": sid,
+            "strategy_label": strat_labels.get(sid, sid),
+            "title": f"Tesis {rv['thesis_state']} — Nivel {lvl} ({rv['alert_label']})",
+            "detail": (rv["reason"] or "") + ret_txt,
+            "extra_text": rv["text"] or "",
+            "snapshot": None,
+        })
+
+    # 4. Material monitoring events (triggers or positive insider buys)
+    try:
+        m_rows = conn.execute(
+            "SELECT * FROM monitoring_event WHERE cik=? AND (recommends_deep=1 OR severity='positive') "
+            "ORDER BY event_date DESC, id DESC LIMIT 40",
+            (cik,),
+        ).fetchall()
+        for mr in m_rows:
+            sid = mr["strategy_id"] or ""
+            if strategy_id and sid and sid != strategy_id:
+                continue
+            events.append({
+                "date": str(mr["event_date"])[:10],
+                "sort_ts": str(mr["detected_at"] or mr["event_date"]),
+                "kind": "monitoring_event",
+                "badge": "Disparador" if mr["recommends_deep"] else "Insider +",
+                "color": "red" if mr["recommends_deep"] else "green",
+                "strategy_id": sid,
+                "strategy_label": strat_labels.get(sid, sid) if sid else "",
+                "title": mr["title"],
+                "detail": mr["detail"] or "",
+                "url": mr["url"] or "",
+                "status": mr["status"],
+                "snapshot": None,
+            })
+    except sqlite3.OperationalError:
+        pass
+
+    # 5. Dated personal notes
+    for n in list_notes(conn, cik=cik, strategy_id=strategy_id):
+        events.append({
+            "date": str(n["note_date"])[:10],
+            "sort_ts": str(n["created_at"] or n["note_date"]),
+            "kind": "note",
+            "badge": f"Nota · {n['tag_label']}",
+            "color": "none",
+            "strategy_id": n["strategy_id"] or "",
+            "strategy_label": strat_labels.get(n["strategy_id"], n["strategy_id"]) if n["strategy_id"] else "",
+            "title": f"Nota personal ({n['tag_label']})",
+            "detail": n["content"],
+            "note_id": int(n["id"]),
+            "snapshot": None,
+        })
+
+    events.sort(key=lambda e: (e["date"], e.get("sort_ts") or ""), reverse=True)
+    return events
+
+
+# ---------------------------------------------------------------------------
+# 4. Post-sale evaluation (6m / 12m / today vs S&P 500) & deterministic lessons
+# ---------------------------------------------------------------------------
+
+def _series_price_on_or_after(df: Optional[pd.DataFrame], target_date: str, col: str = "close") -> Tuple[Optional[float], Optional[str]]:
+    """First available market price on or after `target_date` (or None if market hasn't reached it)."""
+    if df is None or df.empty or col not in df.columns:
+        return None, None
+    sub = df[df["date"] >= target_date]
+    if sub.empty:
+        return None, None
+    val = sub[col].iloc[0]
+    if pd.isna(val) or float(val) <= 0:
+        return None, None
+    return float(val), str(sub["date"].iloc[0])
+
+
+def _series_price_on_or_before(df: Optional[pd.DataFrame], target_date: str, col: str = "close") -> Tuple[Optional[float], Optional[str]]:
+    if df is None or df.empty or col not in df.columns:
+        return None, None
+    sub = df[df["date"] <= target_date]
+    if sub.empty:
+        return None, None
+    val = sub[col].iloc[-1]
+    if pd.isna(val) or float(val) <= 0:
+        return None, None
+    return float(val), str(sub["date"].iloc[-1])
+
+
+def _post_sale_window(
+    stock_df: Optional[pd.DataFrame],
+    spy_df: Optional[pd.DataFrame],
+    close_date: str,
+    exit_price_adj: Optional[float],
+    as_of: str,
+    horizon_days: Optional[int],
+) -> Dict[str, Any]:
+    """Computes stock return, SPY total return and excess vs SPY over `[close_date, target]`."""
+    c_dt = date.fromisoformat(close_date)
+    as_dt = date.fromisoformat(as_of)
+    elapsed = (as_dt - c_dt).days
+
+    if horizon_days is not None:
+        if elapsed < horizon_days:
+            return {
+                "ready": False,
+                "days_remaining": horizon_days - elapsed,
+                "target_date": (c_dt + timedelta(days=horizon_days)).isoformat(),
+                "stock_return": None,
+                "spy_return": None,
+                "excess_vs_spy": None,
+            }
+        target_iso = (c_dt + timedelta(days=horizon_days)).isoformat()
+        px_end, dt_end = _series_price_on_or_after(stock_df, target_iso, "close")
+        if px_end is None:
+            px_end, dt_end = _series_price_on_or_before(stock_df, as_of, "close")
+        spy_end, _ = _series_price_on_or_after(spy_df, target_iso, "adj_close")
+        if spy_end is None:
+            spy_end, _ = _series_price_on_or_before(spy_df, as_of, "adj_close")
+    else:
+        target_iso = as_of
+        px_end, dt_end = _series_price_on_or_before(stock_df, as_of, "close")
+        spy_end, _ = _series_price_on_or_before(spy_df, as_of, "adj_close")
+
+    px_start = exit_price_adj
+    if px_start is None:
+        px_start, _ = _series_price_on_or_before(stock_df, close_date, "close")
+    spy_start, _ = _series_price_on_or_before(spy_df, close_date, "adj_close")
+
+    s_ret = round(px_end / px_start - 1.0, 4) if (px_end and px_start and px_start > 0) else None
+    m_ret = round(spy_end / spy_start - 1.0, 4) if (spy_end and spy_start and spy_start > 0) else None
+    exc = round(s_ret - m_ret, 4) if (s_ret is not None and m_ret is not None) else None
+
+    return {
+        "ready": True,
+        "target_date": dt_end or target_iso,
+        "end_price_usd": round(px_end, 2) if px_end is not None else None,
+        "stock_return": s_ret,
+        "spy_return": m_ret,
+        "excess_vs_spy": exc,
+    }
+
+
+def _classify_exit_outcome(w6: Dict[str, Any], w12: Dict[str, Any], wnow: Dict[str, Any]) -> Dict[str, str]:
+    """Pure deterministic label evaluating post-sale evolution (stock + excess vs S&P 500)."""
+    ref = w12 if (w12.get("ready") and w12.get("stock_return") is not None) else (
+        w6 if (w6.get("ready") and w6.get("stock_return") is not None) else wnow
+    )
+    is_partial = not (w6.get("ready") or w12.get("ready"))
+    s_ret = ref.get("stock_return")
+    exc = ref.get("excess_vs_spy")
+    if s_ret is None:
+        return {"code": "no_data", "label": "Sin datos post-venta todavía", "color": "none"}
+
+    suffix = " (parcial < 6 m)" if is_partial else (" (12 m)" if ref is w12 else " (6 m)")
+    if (exc is not None and exc <= -0.05) or s_ret <= -0.10:
+        return {"code": "timely", "label": f"Salida acertada{suffix}", "color": "green"}
+    if (exc is not None and exc >= 0.10 and s_ret >= 0.05) or (exc is None and s_ret >= 0.20):
+        return {"code": "early", "label": f"Salida prematura{suffix}", "color": "amber"}
+    return {"code": "neutral", "label": f"En línea con el mercado{suffix}", "color": "none"}
+
+
+def evaluate_closed_positions(
+    conn: sqlite3.Connection,
+    portfolio_view: Dict[str, Any],
+    market_data: Dict[str, pd.DataFrame],
+    spy_df: Optional[pd.DataFrame],
+    as_of: str,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Evaluates closed positions with realized EUR/USD returns, post-sale performance vs S&P 500
+    (6m, 12m, today) and deterministic summary tables by exit reason and strategy."""
+    c = cfg or load_portfolio_cfg()
+    horizons = list((c.get("journal") or {}).get("post_sale_horizons_days") or [182, 365])
+    h6 = int(horizons[0]) if len(horizons) >= 1 else 182
+    h12 = int(horizons[1]) if len(horizons) >= 2 else 365
+
+    closed_raw = list(portfolio_view.get("closed_positions") or [])
+    if not closed_raw:
+        return {"positions": [], "by_reason": [], "by_strategy": [], "totals": {"count": 0}}
+
+    splits_rows = conn.execute("SELECT cik, split_date, ratio FROM corporate_split ORDER BY split_date ASC").fetchall()
+    splits_by_cik: Dict[str, List[Tuple[str, float]]] = {}
+    for sr in splits_rows:
+        splits_by_cik.setdefault(sr["cik"], []).append((str(sr["split_date"]), float(sr["ratio"])))
+
+    evaluated: List[Dict[str, Any]] = []
+    for cp in closed_raw:
+        pid = int(cp["id"])
+        cik = cp["cik"]
+        tk = cp["ticker"].upper()
+        splits = splits_by_cik.get(cik, [])
+
+        trades = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM portfolio_trade WHERE position_id=? AND voided_at IS NULL ORDER BY trade_date ASC, id ASC",
+                (pid,),
+            ).fetchall()
+        ]
+        sells = [t for t in trades if t["trade_type"] == "SELL"]
+        buys = [t for t in trades if t["trade_type"] == "BUY"]
+        if not sells:
+            continue
+
+        close_dt = str(cp.get("closed_at") or sells[-1]["trade_date"])[:10]
+        open_dt = str(cp.get("opened_at") or (buys[0]["trade_date"] if buys else close_dt))[:10]
+        holding_days = max(0, (date.fromisoformat(close_dt) - date.fromisoformat(open_dt)).days)
+        days_since_close = max(0, (date.fromisoformat(as_of) - date.fromisoformat(close_dt)).days)
+
+        # Split-adjusted weighted exit price (on `as_of` share basis to match Yahoo Close)
+        sell_sh_adj = 0.0
+        sell_proc_usd = 0.0
+        for s in sells:
+            fac = split_factor_between(splits, str(s["trade_date"]), as_of)
+            sell_sh_adj += float(s["shares"]) * fac
+            sell_proc_usd += float(s["shares"]) * float(s["price_usd"])
+        exit_px_adj = (sell_proc_usd / sell_sh_adj) if sell_sh_adj > 1e-9 else None
+
+        # Exit reason: latest sell trade's exit_reason -> fallback position.close_reason
+        reason_id = ""
+        for s in reversed(sells):
+            if s.get("exit_reason"):
+                reason_id = str(s["exit_reason"])
+                break
+        if not reason_id:
+            reason_id = str(cp.get("close_reason") or "")
+        reason_lbl = exit_reason_label(reason_id, c)
+
+        # Entry frozen snapshot (first BUY)
+        first_snap = None
+        if buys:
+            srow = conn.execute(
+                "SELECT * FROM journal_trade_snapshot WHERE trade_id=?",
+                (int(buys[0]["id"]),),
+            ).fetchone()
+            if srow:
+                first_snap = _hydrate_snapshot(dict(srow))
+
+        stock_df = market_data.get(tk)
+        w6 = _post_sale_window(stock_df, spy_df, close_dt, exit_px_adj, as_of, h6)
+        w12 = _post_sale_window(stock_df, spy_df, close_dt, exit_px_adj, as_of, h12)
+        wnow = _post_sale_window(stock_df, spy_df, close_dt, exit_px_adj, as_of, None)
+        outcome = _classify_exit_outcome(w6, w12, wnow)
+
+        evaluated.append({
+            **cp,
+            "opened_at": open_dt,
+            "closed_at": close_dt,
+            "holding_days": holding_days,
+            "days_since_close": days_since_close,
+            "exit_price_adj_usd": round(exit_px_adj, 2) if exit_px_adj is not None else None,
+            "exit_reason_id": reason_id or "sin_especificar",
+            "exit_reason_label": reason_lbl,
+            "entry_snapshot": first_snap,
+            "post_6m": w6,
+            "post_12m": w12,
+            "post_now": wnow,
+            "outcome": outcome,
+        })
+
+    evaluated.sort(key=lambda x: (x["closed_at"], x["ticker"]), reverse=True)
+
+    def _aggregate(group_key: str, label_key: str) -> List[Dict[str, Any]]:
+        buckets: Dict[str, List[Dict[str, Any]]] = {}
+        labels: Dict[str, str] = {}
+        for item in evaluated:
+            k = str(item[group_key])
+            buckets.setdefault(k, []).append(item)
+            labels[k] = str(item[label_key])
+
+        rows: List[Dict[str, Any]] = []
+        for k, items in buckets.items():
+            rets_eur = [x["return_eur"] for x in items if x.get("return_eur") is not None]
+            rets_usd = [x["return_usd"] for x in items if x.get("return_usd") is not None]
+            wins = sum(1 for r in rets_eur if r >= 0)
+            p6 = [x["post_6m"]["stock_return"] for x in items if x["post_6m"].get("ready") and x["post_6m"].get("stock_return") is not None]
+            e6 = [x["post_6m"]["excess_vs_spy"] for x in items if x["post_6m"].get("ready") and x["post_6m"].get("excess_vs_spy") is not None]
+            p12 = [x["post_12m"]["stock_return"] for x in items if x["post_12m"].get("ready") and x["post_12m"].get("stock_return") is not None]
+            e12 = [x["post_12m"]["excess_vs_spy"] for x in items if x["post_12m"].get("ready") and x["post_12m"].get("excess_vs_spy") is not None]
+            pnow = [x["post_now"]["stock_return"] for x in items if x["post_now"].get("stock_return") is not None]
+            enow = [x["post_now"]["excess_vs_spy"] for x in items if x["post_now"].get("excess_vs_spy") is not None]
+
+            def _avg(vals: List[float]) -> Optional[float]:
+                return round(sum(vals) / len(vals), 4) if vals else None
+
+            rows.append({
+                "key": k,
+                "label": labels[k],
+                "count": len(items),
+                "win_rate": round(wins / len(rets_eur), 4) if rets_eur else None,
+                "avg_return_eur": _avg(rets_eur),
+                "avg_return_usd": _avg(rets_usd),
+                "total_pl_eur": round(sum(float(x.get("total_pl_eur") or 0.0) for x in items), 2),
+                "avg_post_6m": _avg(p6),
+                "avg_excess_6m": _avg(e6),
+                "avg_post_12m": _avg(p12),
+                "avg_excess_12m": _avg(e12),
+                "avg_post_now": _avg(pnow),
+                "avg_excess_now": _avg(enow),
+                "timely_count": sum(1 for x in items if x["outcome"]["code"] == "timely"),
+                "early_count": sum(1 for x in items if x["outcome"]["code"] == "early"),
+            })
+        rows.sort(key=lambda r: (-r["count"], r["label"]))
+        return rows
+
+    all_eur = [x["return_eur"] for x in evaluated if x.get("return_eur") is not None]
+    totals = {
+        "count": len(evaluated),
+        "win_rate": round(sum(1 for r in all_eur if r >= 0) / len(all_eur), 4) if all_eur else None,
+        "avg_return_eur": round(sum(all_eur) / len(all_eur), 4) if all_eur else None,
+        "total_pl_eur": round(sum(float(x.get("total_pl_eur") or 0.0) for x in evaluated), 2),
+        "timely_count": sum(1 for x in evaluated if x["outcome"]["code"] == "timely"),
+        "early_count": sum(1 for x in evaluated if x["outcome"]["code"] == "early"),
+    }
+
+    return {
+        "positions": evaluated,
+        "by_reason": _aggregate("exit_reason_id", "exit_reason_label"),
+        "by_strategy": _aggregate("strategy_id", "strategy_label"),
+        "totals": totals,
+    }

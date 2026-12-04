@@ -836,7 +836,7 @@ def list_technical_plans() -> List[Dict[str, Any]]:
                 align = plan.get("price_valuation_alignment") or {}
                 fc = plan.get("fundamental_context") or {}
                 ticker = str(plan.get("ticker") or rest.split("_", 1)[0]).upper()
-                strat_id = str(plan.get("strategy_id") or "")
+                strat_id = str(fc.get("strategy_id") or plan.get("strategy_id") or "")
                 entry = {
                     "ticker": ticker,
                     "strategy_id": strat_id,
@@ -943,21 +943,15 @@ def load_technical_chart_data(ticker: str, cutoff: Optional[str] = None, bars: i
     return {"candles": candles, "volume": volume, "sma20": sma20, "sma50": sma50, "sma200": sma200}
 
 
-def load_technical_view(ticker: Optional[str] = None) -> Dict[str, Any]:
-    plans = list_technical_plans()
-    for p in plans:
-        p["status_color"] = _status_badge_color(p["plan_status"])
-
-    selected = next((p for p in plans if ticker and p["ticker"].upper() == ticker.upper()), plans[0] if plans else None)
-    if not selected:
-        return {"available": False, "plans": [], "selected": None, "bundle": None, "chart": {}, "labels": {}}
-
-    bundle = json.loads(Path(selected["json_path"]).read_text(encoding="utf-8"))
-    plan = bundle["plan"]
-    profile = bundle["profile"]
-    chart = load_technical_chart_data(selected["ticker"], cutoff=selected["cutoff"])
-
-    # Price lines for TradingView Lightweight Charts
+def _build_technical_panel_payload(
+    ticker: str,
+    cutoff: Optional[str],
+    profile: Dict[str, Any],
+    plan: Dict[str, Any],
+    explain: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Shared payload builder for `partials/technical_panel.html` (used by `/technical` and `/company/{ticker}`)."""
+    chart = load_technical_chart_data(ticker, cutoff=cutoff)
     align = plan["price_valuation_alignment"]
     inv = plan.get("technical_invalidation") or {}
     price_lines: List[Dict[str, Any]] = []
@@ -1012,16 +1006,47 @@ def load_technical_view(ticker: Optional[str] = None) -> Dict[str, Any]:
         "regime": TR.REGIME_ES.get(profile["regime"]["value"], profile["regime"]["value"]),
         "extension": TR.EXT_ES.get(profile["extension"]["extension_status"], profile["extension"]["extension_status"]),
     }
-
     return {
         "available": True,
+        "profile": profile,
+        "plan": plan,
+        "explain": explain,
+        "chart": chart,
+        "labels": labels,
+    }
+
+
+def load_technical_view(ticker: Optional[str] = None, strategy_id: Optional[str] = None) -> Dict[str, Any]:
+    plans = list_technical_plans()
+    for p in plans:
+        p["status_color"] = _status_badge_color(p["plan_status"])
+
+    selected = None
+    if ticker and strategy_id:
+        selected = next(
+            (p for p in plans if p["ticker"].upper() == ticker.upper() and (p.get("strategy_id") or "") == strategy_id),
+            None,
+        )
+    if selected is None and ticker:
+        selected = next((p for p in plans if p["ticker"].upper() == ticker.upper()), None)
+    if selected is None and plans:
+        selected = plans[0]
+
+    if not selected:
+        return {"available": False, "plans": [], "selected": None, "bundle": None, "chart": {}, "labels": {}}
+
+    bundle = json.loads(Path(selected["json_path"]).read_text(encoding="utf-8"))
+    plan = bundle["plan"]
+    profile = bundle["profile"]
+    explain = bundle.get("llm_commentary")
+    payload = _build_technical_panel_payload(
+        selected["ticker"], selected["cutoff"], profile, plan, explain=explain
+    )
+    return {
+        **payload,
         "plans": plans,
         "selected": selected,
         "bundle": bundle,
-        "profile": profile,
-        "plan": plan,
-        "chart": chart,
-        "labels": labels,
     }
 
 
@@ -1094,12 +1119,17 @@ def load_watchlist_view() -> Dict[str, Any]:
 
 
 def load_portfolio_view() -> Dict[str, Any]:
+    from src.portfolio import journal as pf_journal
     from src.portfolio.config import load as load_pf_cfg
     from src.portfolio.metrics import build_opportunity_cost_points
 
     pf, wl, last_update = _load_portfolio_and_watchlist()
     opp = build_opportunity_cost_points(pf, wl)
     cfg = load_pf_cfg()
+    for tr in pf.get("trades") or []:
+        tr["exit_reason_label"] = pf_journal.exit_reason_label(tr.get("exit_reason"), cfg) if tr.get("exit_reason") else ""
+    for cp in pf.get("closed_positions") or []:
+        cp["close_reason_label"] = pf_journal.exit_reason_label(cp.get("close_reason"), cfg) if cp.get("close_reason") else "—"
     return {
         "portfolio": pf,
         "watchlist": wl,
@@ -1107,7 +1137,409 @@ def load_portfolio_view() -> Dict[str, Any]:
         "last_update": last_update,
         "config": cfg,
         "strategy_choices": list(cfg["strategies"].items()),
+        "exit_reasons": pf_journal.exit_reasons(cfg),
+        "default_target_weight_pct": round(float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12)) * 100.0, 1),
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase 5: Investment Journal, New Money Assistant & 360° Company View
+# ---------------------------------------------------------------------------
+
+def load_journal_view(ticker_filter: Optional[str] = None, strategy_filter: Optional[str] = None) -> Dict[str, Any]:
+    """Loads the automatic Investment Journal: lessons by exit reason/strategy, closed post-sale
+    evaluation vs S&P 500, frozen buy snapshots and dated personal notes."""
+    from src.portfolio import journal as pf_journal
+    from src.portfolio.config import load as load_pf_cfg
+    from src.portfolio.market import fetch_market_batch
+
+    today_iso = date.today().isoformat()
+    cfg = load_pf_cfg()
+    pf, _, last_update = _load_portfolio_and_watchlist(as_of=today_iso)
+    conn = _connect_if_exists()
+    if conn is None:
+        return {
+            "available": False,
+            "closed_eval": {"positions": [], "by_reason": [], "by_strategy": [], "totals": {"count": 0}},
+            "snapshots": [],
+            "notes": [],
+            "open_positions": [],
+            "exit_reasons": pf_journal.exit_reasons(cfg),
+            "note_tags": pf_journal.note_tags(cfg),
+            "strategy_choices": list(cfg["strategies"].items()),
+            "ticker_filter": "",
+            "strategy_filter": "",
+            "last_update": None,
+        }
+
+    try:
+        bench = cfg["market"]["benchmark_symbol"]
+        closed_tks = [cp["ticker"] for cp in pf.get("closed_positions") or []]
+        mkt = fetch_market_batch(sorted(set(closed_tks) | {bench}), today_iso, online=False, cfg=cfg)
+        closed_eval = pf_journal.evaluate_closed_positions(conn, pf, mkt, mkt.get(bench), today_iso, cfg=cfg)
+
+        tk_f = (ticker_filter or "").strip().upper()
+        st_f = (strategy_filter or "").strip()
+
+        if tk_f or st_f:
+            closed_eval["positions"] = [
+                p for p in closed_eval["positions"]
+                if (not tk_f or p["ticker"].upper() == tk_f) and (not st_f or p["strategy_id"] == st_f)
+            ]
+
+        snap_rows = conn.execute(
+            "SELECT s.*, t.shares, t.commission_usd, t.notes AS trade_notes, t.voided_at "
+            "FROM journal_trade_snapshot s JOIN portfolio_trade t ON t.id=s.trade_id "
+            "WHERE t.voided_at IS NULL ORDER BY s.trade_date DESC, s.id DESC LIMIT 100"
+        ).fetchall()
+        snapshots: List[Dict[str, Any]] = []
+        for sr in snap_rows:
+            d = pf_journal._hydrate_snapshot(dict(sr))
+            if tk_f and d["ticker"].upper() != tk_f:
+                continue
+            if st_f and d["strategy_id"] != st_f:
+                continue
+            d["strategy_label"] = cfg["strategies"].get(d["strategy_id"], d["strategy_id"])
+            snapshots.append(d)
+
+        notes = pf_journal.list_notes(conn)
+        if tk_f:
+            notes = [n for n in notes if n["ticker"].upper() == tk_f]
+        if st_f:
+            notes = [n for n in notes if not n["strategy_id"] or n["strategy_id"] == st_f]
+
+        # Known tickers for filter & quick-note datalist
+        known_rows = conn.execute(
+            "SELECT ticker FROM portfolio_position UNION SELECT ticker FROM watchlist_item "
+            "UNION SELECT ticker FROM journal_note WHERE archived_at IS NULL "
+            "UNION SELECT DISTINCT c.ticker FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.stage='done'"
+        ).fetchall()
+        known_tickers = sorted({str(r["ticker"]).upper() for r in known_rows if r["ticker"]})
+
+        return {
+            "available": True,
+            "closed_eval": closed_eval,
+            "snapshots": snapshots,
+            "notes": notes,
+            "open_positions": pf.get("open_positions") or [],
+            "known_tickers": known_tickers,
+            "exit_reasons": pf_journal.exit_reasons(cfg),
+            "note_tags": pf_journal.note_tags(cfg),
+            "strategy_choices": list(cfg["strategies"].items()),
+            "ticker_filter": tk_f,
+            "strategy_filter": st_f,
+            "last_update": last_update,
+        }
+    finally:
+        conn.close()
+
+
+def load_allocate_view(
+    amount: float = 0.0,
+    currency: str = "EUR",
+    strategy_filter: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Loads the deterministic New Money Assistant crossing Macro, Portfolio, Watchlist, DEEP & Technical."""
+    from src.portfolio import allocator as pf_alloc
+    from src.portfolio.config import load as load_pf_cfg
+    from src.portfolio.market import fetch_market_batch
+
+    today_iso = date.today().isoformat()
+    cfg = load_pf_cfg()
+    pf, wl, last_update = _load_portfolio_and_watchlist(as_of=today_iso)
+    macro_view = load_macro_view(years=1)
+    macro_snap = macro_view.get("snap") if macro_view.get("available") else None
+
+    conn = _connect_if_exists()
+    if conn is None:
+        return {
+            "available": False,
+            "result": None,
+            "last_update": None,
+            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k != "UNASSIGNED"],
+        }
+    try:
+        bench = cfg["market"]["benchmark_symbol"]
+        syms = {bench}
+        for p in pf.get("open_positions") or []:
+            syms.add(p["ticker"].upper())
+        for w in wl.get("active") or []:
+            syms.add(w["ticker"].upper())
+        mkt = fetch_market_batch(sorted(syms), today_iso, online=False, cfg=cfg)
+        res = pf_alloc.evaluate_new_money(
+            conn=conn,
+            amount=amount,
+            currency=currency,
+            portfolio_view=pf,
+            watchlist_view=wl,
+            market_data=mkt,
+            macro_snap=macro_snap,
+            as_of=today_iso,
+            strategy_filter=strategy_filter or None,
+            cfg=cfg,
+        )
+        return {
+            "available": True,
+            "result": res,
+            "last_update": last_update,
+            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k != "UNASSIGNED"],
+        }
+    finally:
+        conn.close()
+
+
+def load_company_360_view(
+    ticker_or_cik: str,
+    strategy_id: Optional[str] = None,
+    analysis_id: Optional[int] = None,
+    active_tab: str = "resumen",
+) -> Optional[Dict[str, Any]]:
+    """Unified 360° Company View across 5 internal tabs:
+    1. Resumen y mi posición · 2. DEEP (10 preguntas) · 3. Técnico y plan de entrada ·
+    4. Novedades, SEC e Insiders · 5. Diario e Hitos.
+    Strictly multi-strategy safe under `(cik, strategy_id)`."""
+    from src.monitoring.calendar import list_calendar_events
+    from src.portfolio import allocator as pf_alloc
+    from src.portfolio import journal as pf_journal
+    from src.portfolio.config import load as load_pf_cfg
+    from src.portfolio.market import fetch_eurusd, fetch_market_batch, latest_close, resolve_us_company
+    from src.portfolio.metrics import deep_snapshot_for_pair, evaluate_portfolio, evaluate_watchlist, latest_fast_quality_map
+    from src.portfolio.store import normalize_strategy_id
+
+    today_iso = date.today().isoformat()
+    cfg = load_pf_cfg()
+    conn = _connect_if_exists()
+    if conn is None:
+        return None
+
+    try:
+        try:
+            comp = resolve_us_company(conn, ticker_or_cik)
+        except ValueError:
+            return None
+
+        cik = comp["cik"]
+        ticker = comp["ticker"].upper()
+
+        # Gather all strategies where this company exists (Portfolio, Watchlist, DEEP, Technical)
+        open_pos_row = conn.execute(
+            "SELECT * FROM portfolio_position WHERE cik=? AND status='open' ORDER BY id DESC LIMIT 1",
+            (cik,),
+        ).fetchone()
+        pf_strat = open_pos_row["strategy_id"] if open_pos_row else None
+
+        wl_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM watchlist_item WHERE cik=? ORDER BY (status='active') DESC, strategy_id",
+                (cik,),
+            ).fetchall()
+        ]
+        deep_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT a.id, a.cutoff, a.price, COALESCE(f.strategy_id, '') AS strategy_id "
+                "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+                "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC",
+                (cik,),
+            ).fetchall()
+        ]
+        tp_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT DISTINCT strategy_id FROM technical_plan WHERE cik=? AND strategy_id != ''",
+                (cik,),
+            ).fetchall()
+        ]
+
+        strat_set: List[str] = []
+        for s in (
+            ([pf_strat] if pf_strat else [])
+            + [r["strategy_id"] for r in wl_rows if r.get("status") == "active"]
+            + [r["strategy_id"] for r in deep_rows if r.get("strategy_id")]
+            + [r["strategy_id"] for r in tp_rows if r.get("strategy_id")]
+        ):
+            if s and s not in strat_set:
+                strat_set.append(s)
+
+        # Resolve selected strategy cleanly
+        sel_strat = normalize_strategy_id(strategy_id) if strategy_id else ""
+        if analysis_id:
+            ar_match = next((r for r in deep_rows if int(r["id"]) == int(analysis_id)), None)
+            if ar_match and ar_match["strategy_id"] and not sel_strat:
+                sel_strat = ar_match["strategy_id"]
+        if not sel_strat or (strat_set and sel_strat not in strat_set):
+            if pf_strat:
+                sel_strat = pf_strat
+            elif strat_set:
+                sel_strat = strat_set[0]
+            else:
+                sel_strat = "UNASSIGNED"
+
+        available_strategies = []
+        for sid in strat_set:
+            has_d = any(r["strategy_id"] == sid for r in deep_rows)
+            in_wl = any(r["strategy_id"] == sid and r["status"] == "active" for r in wl_rows)
+            available_strategies.append({
+                "strategy_id": sid,
+                "label": cfg["strategies"].get(sid, sid),
+                "is_selected": sid == sel_strat,
+                "is_portfolio_strategy": sid == pf_strat,
+                "has_deep": has_d,
+                "in_watchlist": in_wl,
+            })
+
+        # Evaluate full portfolio + watchlist (needed for accurate real weight, correlation & closed post-sale)
+        bench = cfg["market"]["benchmark_symbol"]
+        all_tks_rows = conn.execute(
+            "SELECT ticker FROM portfolio_position UNION SELECT ticker FROM watchlist_item"
+        ).fetchall()
+        syms = sorted({str(r["ticker"]).upper() for r in all_tks_rows if r["ticker"]} | {ticker, bench})
+        mkt = fetch_market_batch(syms, today_iso, online=False, cfg=cfg)
+        fx_df = fetch_eurusd(today_iso, online=False, cfg=cfg)
+        fq = latest_fast_quality_map()
+        pf = evaluate_portfolio(conn, mkt, fx_df, mkt.get(bench), today_iso, fast_quality=fq, cfg=cfg)
+        wl = evaluate_watchlist(conn, mkt, fx_df, today_iso, fast_quality=fq, cfg=cfg)
+
+        open_position = next((p for p in pf["open_positions"] if p["cik"] == cik), None)
+        wl_for_strat = next((w for w in wl["active"] if w["cik"] == cik and w["strategy_id"] == sel_strat), None)
+        wl_any = [w for w in wl["active"] if w["cik"] == cik]
+
+        cur_px, px_date = latest_close(mkt.get(ticker), cutoff=today_iso)
+        if cur_px is None and open_position:
+            cur_px = open_position.get("price_usd")
+            px_date = open_position.get("price_date")
+
+        # DEEP analysis for selected strategy (allow picking specific older analysis_id in that strategy)
+        strat_analyses = [r for r in deep_rows if r["strategy_id"] == sel_strat]
+        sel_aid = None
+        if analysis_id and any(int(r["id"]) == int(analysis_id) for r in strat_analyses):
+            sel_aid = int(analysis_id)
+        elif strat_analyses:
+            sel_aid = int(strat_analyses[0]["id"])
+
+        deep_view = load_deep_company_view(sel_aid) if sel_aid else None
+        deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso) if sel_strat != "UNASSIGNED" else {"has_deep": False}
+
+        # Live Technical plan adjusted to REAL portfolio weight & user's target position weight
+        default_tw = float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12))
+        if open_position is not None:
+            real_weight = float(open_position["weight"])
+            eff_target_w = float(open_position["effective_target_weight"])
+            is_custom_tw = bool(open_position["is_custom_target_weight"])
+            fill_pct = float(open_position["position_fill_pct"])
+        elif wl_for_strat is not None:
+            real_weight = 0.0
+            eff_target_w = float(wl_for_strat["effective_target_weight"])
+            is_custom_tw = bool(wl_for_strat["is_custom_target_weight"])
+            fill_pct = 0.0
+        else:
+            real_weight = 0.0
+            eff_target_w = default_tw
+            is_custom_tw = False
+            fill_pct = 0.0
+
+        macro_view = load_macro_view(years=1)
+        macro_contract = (macro_view.get("snap") or {}).get("technical_contract") if macro_view.get("available") else None
+        live_tech_raw = pf_alloc.recompute_live_technical_plan(
+            conn=conn,
+            cik=cik,
+            strategy_id=sel_strat,
+            as_of=today_iso,
+            current_price_usd=cur_px,
+            portfolio_weight=real_weight if open_position and open_position["strategy_id"] == sel_strat else 0.0,
+            target_position_weight=eff_target_w,
+            macro_contract=macro_contract,
+        )
+        if live_tech_raw["available"]:
+            tech_panel = _build_technical_panel_payload(
+                ticker=ticker,
+                cutoff=today_iso,
+                profile=live_tech_raw["profile"],
+                plan=live_tech_raw["plan"],
+                explain=live_tech_raw.get("explain"),
+            )
+            tech_panel["plan_cutoff"] = live_tech_raw["plan_cutoff"]
+            tech_panel["analysis_id"] = live_tech_raw["analysis_id"]
+        else:
+            tech_panel = {"available": False, "reason": live_tech_raw.get("reason", "Sin plan técnico")}
+
+        # Monitoring events, Finnhub context news & upcoming calendar for this company
+        mon_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM monitoring_event WHERE cik=? ORDER BY recommends_deep DESC, event_date DESC, id DESC LIMIT 60",
+                (cik,),
+            ).fetchall()
+        ]
+        pending_triggers = [e for e in mon_rows if e["recommends_deep"] and e["status"] in ("unread", "read")]
+        context_events = [e for e in mon_rows if not e["recommends_deep"] and e["status"] in ("unread", "read")]
+        history_events = [e for e in mon_rows if e["status"] in ("resolved", "dismissed")][:20]
+
+        news_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM company_news WHERE cik=? ORDER BY published_at DESC, id DESC LIMIT 25",
+                (cik,),
+            ).fetchall()
+        ]
+        cal_end = (date.fromisoformat(today_iso) + timedelta(days=180)).isoformat()
+        cal_rows = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM calendar_event WHERE cik=? AND event_date >= ? AND event_date <= ? ORDER BY event_date ASC",
+                (cik, today_iso, cal_end),
+            ).fetchall()
+        ]
+        for cr in cal_rows:
+            cr["kind_es"] = _CAL_KIND_ES.get(cr["event_type"], cr["event_type"])
+            cr["status_es"] = "Confirmada" if cr["status"] == "confirmed" else "Estimada"
+
+        # Milestones traffic light & unified Day-1 timeline & closed positions for this company
+        milestones = pf_journal.load_company_milestones(conn, sel_aid)
+        timeline = pf_journal.build_company_timeline(conn, cik, strategy_id=None, cfg=cfg)
+        closed_eval_all = pf_journal.evaluate_closed_positions(conn, pf, mkt, mkt.get(bench), today_iso, cfg=cfg)
+        company_closed = [p for p in closed_eval_all["positions"] if p["cik"] == cik]
+
+        valid_tabs = ("resumen", "deep", "tecnico", "novedades", "diario")
+        tab = active_tab if active_tab in valid_tabs else "resumen"
+
+        return {
+            "company": comp,
+            "ticker": ticker,
+            "cik": cik,
+            "active_tab": tab,
+            "today_iso": today_iso,
+            "fx_eurusd": pf["fx_eurusd"],
+            "price_usd": round(cur_px, 2) if cur_px is not None else None,
+            "price_date": px_date,
+            "selected_strategy": sel_strat,
+            "selected_strategy_label": cfg["strategies"].get(sel_strat, sel_strat),
+            "available_strategies": available_strategies,
+            "portfolio_strategy": pf_strat,
+            "open_position": open_position,
+            "watchlist_item": wl_for_strat,
+            "watchlist_all": wl_any,
+            "position_sizing": {
+                "portfolio_weight": real_weight,
+                "target_weight": eff_target_w,
+                "is_custom_target_weight": is_custom_tw,
+                "default_target_weight": default_tw,
+                "fill_pct": fill_pct,
+            },
+            "deep_live": deep_live,
+            "deep_view": deep_view,
+            "strat_analyses": strat_analyses,
+            "selected_analysis_id": sel_aid,
+            "tech_panel": tech_panel,
+            "pending_triggers": pending_triggers,
+            "context_events": context_events,
+            "history_events": history_events,
+            "news": news_rows,
+            "calendar": cal_rows,
+            "milestones": milestones,
+            "timeline": timeline,
+            "company_closed": company_closed,
+            "exit_reasons": pf_journal.exit_reasons(cfg),
+            "note_tags": pf_journal.note_tags(cfg),
+            "strategy_choices": list(cfg["strategies"].items()),
+        }
+    finally:
+        conn.close()
 
 
 def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
@@ -1671,8 +2103,8 @@ def load_dashboard_summary() -> Dict[str, Any]:
                 "recommends_deep": True,
                 "title": f"{r['ticker']} (DEEP) — Alerta nivel {r['alert_level']} ({r['alert_label']})",
                 "detail": f"Estrategia {r['strategy_id']} · estado de tesis: {r['review_state']}.",
-                "url": f"/deep/{r['id']}",
-                "cta": "Abrir DEEP",
+                "url": f"/company/{r['ticker']}?strategy={r['strategy_id']}&tab=deep",
+                "cta": "Abrir 360°",
             })
 
     sev_ord = {"red": 0, "amber": 1, "green": 2, "none": 3}

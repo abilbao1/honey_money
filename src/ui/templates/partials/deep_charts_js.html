@@ -1,0 +1,112 @@
+<script>
+(function() {
+  var CHARTS = {{ deep.charts|tojson_safe|safe }};
+  var instances = [];
+
+  function tc() {
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    return { text: dark ? "#cbd5e1" : "#334155", grid: dark ? "#1e293b" : "#e2e8f0", price: dark ? "#f8fafc" : "#0f172a" };
+  }
+
+  function render() {
+    instances.forEach(function(c) { c.dispose(); });
+    instances = [];
+    var c = tc();
+
+    var el1 = document.getElementById("chart-deep-scenarios");
+    var sc = CHARTS.scenarios;
+    if (el1 && sc && sc.items && sc.items.length) {
+      var ch1 = echarts.init(el1);
+      var labels = sc.items.map(function(x) { return x.label; });
+      ch1.setOption({
+        tooltip: {
+          trigger: "axis", axisPointer: { type: "shadow" },
+          formatter: function(params) {
+            var idx = params[0].dataIndex;
+            var it = sc.items[idx];
+            return "<strong>" + it.label + "</strong><br/>Rango: " + it.low + " $ – " + it.high + " $<br/>Medio: <strong>" + it.mid + " $</strong>"
+              + (sc.price ? "<br/>Precio corte: " + sc.price + " $" : "");
+          }
+        },
+        grid: { left: 12, right: 24, top: 36, bottom: 26, containLabel: true },
+        xAxis: { type: "value", splitNumber: 4, axisLabel: { color: c.text, formatter: "{value} $" }, splitLine: { lineStyle: { color: c.grid } } },
+        yAxis: { type: "category", inverse: true, data: labels, axisLabel: { color: c.text } },
+        series: [
+          { name: "Base", type: "bar", stack: "rng", silent: true, itemStyle: { color: "transparent" }, data: sc.items.map(function(x) { return x.low; }) },
+          { name: "Rango", type: "bar", stack: "rng", barWidth: 14, data: sc.items.map(function(x) { return { value: Math.max(x.high - x.low, 0.5), itemStyle: { color: x.color, opacity: 0.35, borderRadius: 4 } }; }) },
+          {
+            name: "Valor medio", type: "scatter", symbolSize: 10, z: 5,
+            data: sc.items.map(function(x) { return { value: x.mid, itemStyle: { color: x.color } }; }),
+            markLine: sc.price ? {
+              symbol: "none", silent: true,
+              lineStyle: { color: c.price, type: "dashed", width: 2 },
+              label: { formatter: "Precio " + sc.price + " $", color: c.price, position: "start", distance: 8, fontWeight: 600 },
+              data: [{ xAxis: sc.price }]
+            } : undefined
+          }
+        ]
+      });
+      instances.push(ch1);
+    }
+
+    var el2 = document.getElementById("chart-deep-sensitivity");
+    var se = CHARTS.sensitivity;
+    if (el2 && se && se.items && se.items.length) {
+      var ch2 = echarts.init(el2);
+      ch2.setOption({
+        tooltip: {
+          trigger: "axis", axisPointer: { type: "shadow" },
+          formatter: function(params) {
+            var it = se.items[params[0].dataIndex];
+            return "<strong>" + it.label + "</strong><br/>Baja: " + it.down + " $<br/>Normal: " + se.mid + " $<br/>Sube: " + it.up + " $ (±" + it.effect_pct + " %)";
+          }
+        },
+        grid: { left: 12, right: 24, top: 36, bottom: 26, containLabel: true },
+        xAxis: { type: "value", scale: true, splitNumber: 3, axisLabel: { color: c.text, formatter: "{value} $" }, splitLine: { lineStyle: { color: c.grid } } },
+        yAxis: { type: "category", inverse: true, data: se.items.map(function(x) { return x.label; }), axisLabel: { color: c.text, fontSize: 11 } },
+        series: [
+          { name: "Offset", type: "bar", stack: "t", silent: true, itemStyle: { color: "transparent" }, data: se.items.map(function(x) { return Math.min(x.down, x.up); }) },
+          {
+            name: "Efecto", type: "bar", stack: "t", barWidth: 14,
+            data: se.items.map(function(x) { return { value: Math.abs(x.up - x.down), itemStyle: { color: x.is_driver ? "#2563eb" : "#94a3b8", borderRadius: 4 } }; }),
+            markLine: {
+              symbol: "none", silent: true,
+              lineStyle: { color: c.price, type: "dashed" },
+              label: { formatter: "Normal " + se.mid + " $", color: c.price, position: "start", distance: 8, fontWeight: 600 },
+              data: [{ xAxis: se.mid }]
+            }
+          }
+        ]
+      });
+      instances.push(ch2);
+    }
+
+    var el3 = document.getElementById("chart-deep-projection");
+    var pr = CHARTS.projection;
+    if (el3 && pr && pr.years && pr.years.length) {
+      var ch3 = echarts.init(el3);
+      var palette = { bear: "#dc2626", base: "#2563eb", bull: "#16a34a" };
+      var names = { bear: "Bajista", base: "Normal", bull: "Alcista" };
+      var sers = [];
+      ["bear", "base", "bull"].forEach(function(k) {
+        if (pr.revenue_m && pr.revenue_m[k]) {
+          sers.push({ name: names[k], type: "line", smooth: false, data: pr.revenue_m[k], itemStyle: { color: palette[k] }, lineStyle: { width: 2.5, color: palette[k] } });
+        }
+      });
+      ch3.setOption({
+        tooltip: { trigger: "axis" },
+        legend: { top: 0, textStyle: { color: c.text } },
+        grid: { left: 12, right: 20, top: 38, bottom: 26, containLabel: true },
+        xAxis: { type: "category", data: pr.years, axisLabel: { color: c.text } },
+        yAxis: { type: "value", scale: true, splitNumber: 4, axisLabel: { color: c.text, formatter: "{value} M$" }, splitLine: { lineStyle: { color: c.grid } } },
+        series: sers
+      });
+      instances.push(ch3);
+    }
+  }
+
+  render();
+  window.addEventListener("resize", function() { instances.forEach(function(c) { c.resize(); }); });
+  window.addEventListener("federales:theme", render);
+})();
+</script>

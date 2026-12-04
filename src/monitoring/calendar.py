@@ -568,7 +568,9 @@ def list_calendar_events(
             payload = json.loads(r["payload_json"]) if r["payload_json"] else {}
         except Exception:
             pass
-        url = f"/deep/{payload['analysis_id']}" if payload.get("analysis_id") else ("/portfolio" if in_pf else "/watchlist")
+        tab = "diario" if et == "milestone" else "novedades"
+        strat_q = f"&strategy={r['strategy_id']}" if r["strategy_id"] else ""
+        url = f"/company/{r['ticker']}?tab={tab}{strat_q}"
         out.append({
             "id": r["id"],
             "cik": cik,

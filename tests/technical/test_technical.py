@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.db import connect
 from src.technical import bridge, config as tech_cfg, explain, planner, profile as tech_profile, report
@@ -252,3 +253,125 @@ def test_explain_validator_and_sqlite_bridge(tmp_path):
     assert "cifras escritas a mano" in errs
     assert "no existe" in errs
     assert "2 a 4 pasos" in errs
+
+
+def test_phase5_alert_level1_caution_price_alert_pending_review_and_target_weight():
+    cfg = tech_cfg.load()
+    spy = _synth_ohlcv(n=350, seed=5)
+    stock = _synth_ohlcv(n=350, start_price=80.0, drift=0.0003, seed=6, vol_scale=0.01)
+    prof = tech_profile.build_technical_profile("TEST", stock, spy, "2026-11-27", cfg=cfg)
+    price = prof["current_price"]["close"]
+    prof["extension"]["extension_status"] = "NORMAL"
+    prof["regime"]["value"] = "UPTREND"
+    prof["nearest_support_zones"] = [
+        {"lower_bound": round(price * 0.88, 2), "upper_bound": round(price * 0.92, 2), "strength": "STRONG"},
+    ]
+
+    # 1. Level 1 amber alert (intact thesis, like DECK): allows averaging down in caution mode (25% first tranche)
+    ctx_l1 = _deep_ctx(price=price, base_low=price * 1.3, weighted=price * 1.4, thesis_state="intacta", alert_level=1, alert_label="Signos de debilidad")
+    ctx_l1["review"]["alert_cause"] = "tesis"
+    p_l1 = planner.build_position_plan(ctx_l1, prof, _macro(), portfolio_weight=0.06, target_position_weight=0.12, cfg=cfg)
+    assert p_l1["plan_status"] == "ENTER_PARTIAL"
+    assert p_l1["allow_average_down"] is True
+    assert p_l1["stressed_regime"] is True
+    assert p_l1["current_position_pct"] == pytest.approx(0.50)
+    assert p_l1["remaining_capacity_pct"] == pytest.approx(0.50)
+    assert p_l1["tranches"][0]["allocation_pct_of_target"] == pytest.approx(0.125)  # 25% of 50% remaining
+
+    # 2. Pure price alert (alert_cause='precio', intact thesis) does NOT block when price is now below max_p
+    ctx_px = _deep_ctx(price=price, base_low=price * 1.3, weighted=price * 1.4, thesis_state="intacta", alert_level=2, alert_label="Salida posible")
+    ctx_px["review"]["alert_cause"] = "precio"
+    p_px = planner.build_position_plan(ctx_px, prof, _macro(), cfg=cfg)
+    assert p_px["plan_status"] == "ENTER_INITIAL"
+    assert p_px["allow_average_down"] is True
+
+    # 3. Unresolved monitoring trigger ("A la espera de revisión DEEP") MUST block cleanly
+    ctx_pend = _deep_ctx(price=price, base_low=price * 1.3, weighted=price * 1.4, thesis_state="intacta", alert_level=0)
+    ctx_pend["review"]["pending_deep_review"] = True
+    ctx_pend["review"]["pending_review_triggers"] = ["NVDA: dimisión del CEO (8-K 5.02)"]
+    p_pend = planner.build_position_plan(ctx_pend, prof, _macro(), cfg=cfg)
+    assert p_pend["plan_status"] == "REQUIRE_FUNDAMENTAL_REVIEW"
+    assert p_pend["pending_deep_review"] is True
+    assert p_pend["allow_average_down"] is False
+    assert any("A la espera de revisión DEEP" in r for r in p_pend["required_reviews"])
+
+
+def test_bridge_load_deep_context_uses_unified_split_registry(tmp_path, monkeypatch):
+    from src import db as fdb
+    from src.financials import splits as fin_splits
+    from src.technical import bridge
+
+    reg_path = tmp_path / "splits.json"
+    reg_path.write_text(
+        json.dumps({
+            "version": 1,
+            "complete": True,
+            "by_cik": {
+                "0009990042": {
+                    "events": [
+                        {"effective_date": "2026-06-15", "ratio": 2.0, "event_type": "split", "source": "yahoo"},
+                    ],
+                    "ipo_date": None,
+                    "discrepancies": [],
+                }
+            },
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FEDERALES_SPLITS_PATH", str(reg_path))
+    fin_splits.clear_cache()
+
+    conn = fdb.connect(tmp_path / "test.db")
+    try:
+        conn.execute("INSERT INTO company (cik, ticker, name) VALUES (?, ?, ?)", ("0009990042", "SPLT", "Split Co"))
+        cur = conn.execute(
+            "INSERT INTO fast_run (data_cutoff, strategy_id, strategy_version, run_dir) VALUES (?, ?, ?, ?)",
+            ("2026-01-15", "VALUE_INVESTING", "3.0.0", str(tmp_path)),
+        )
+        fr_id = cur.lastrowid
+        cur = conn.execute(
+            "INSERT INTO analysis (cik, fast_run_id, cutoff, price, stage, deep_config_version) VALUES (?, ?, ?, ?, 'done', '1.4.0')",
+            ("0009990042", fr_id, "2026-01-15", 100.0),
+        )
+        aid = cur.lastrowid
+        conn.execute(
+            "INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high) VALUES (?, 'bear', 0.25, 70.0, 80.0, 90.0)",
+            (aid,),
+        )
+        conn.execute(
+            "INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high) VALUES (?, 'base', 0.50, 110.0, 120.0, 140.0)",
+            (aid,),
+        )
+        conn.execute(
+            "INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high) VALUES (?, 'bull', 0.25, 150.0, 160.0, 180.0)",
+            (aid,),
+        )
+        conn.execute(
+            "INSERT INTO result (analysis_id, name, content) VALUES (?, 'numbers', ?)",
+            (aid, json.dumps({"comparison": {"weighted_value": 120.0}, "weighted_return": 0.14})),
+        )
+        conn.commit()
+
+        # Registry-only 2:1 split on 2026-06-15 halves all per-share DEEP values at cutoff 2026-11-27
+        ctx = bridge.load_deep_context(conn, aid, "2026-11-27")
+        assert ctx["deep_price_at_analysis"] == pytest.approx(50.0)
+        assert ctx["valuation"]["bear_mid"] == pytest.approx(40.0)
+        assert ctx["valuation"]["base_low"] == pytest.approx(55.0)
+        assert ctx["valuation"]["base_mid"] == pytest.approx(60.0)
+        assert ctx["valuation"]["bull_mid"] == pytest.approx(80.0)
+        assert ctx["valuation"]["weighted_value"] == pytest.approx(60.0)
+        assert ctx["valuation"]["maximum_acceptable_price"] == pytest.approx(55.0)
+
+        # Manual override in corporate_split wins over registry on the same date
+        conn.execute(
+            "INSERT INTO corporate_split (cik, ticker, split_date, ratio, source, created_at) VALUES (?, ?, ?, ?, 'manual', '2026-07-01')",
+            ("0009990042", "SPLT", "2026-06-15", 4.0),
+        )
+        conn.commit()
+        ctx_override = bridge.load_deep_context(conn, aid, "2026-11-27")
+        assert ctx_override["valuation"]["base_mid"] == pytest.approx(30.0)
+        assert ctx_override["valuation"]["maximum_acceptable_price"] == pytest.approx(27.5)
+    finally:
+        conn.close()
+        fin_splits.clear_cache()
+

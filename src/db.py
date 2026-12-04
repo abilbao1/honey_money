@@ -529,7 +529,67 @@ CREATE TABLE IF NOT EXISTS monitoring_meta (
 );
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9]     # applied in order; an applied migration is never edited
+SCHEMA_10 = """
+-- 10: Phase 5 — automatic investment journal (frozen purchase snapshots, structured exit reasons,
+--     dated personal notes) and optional user-defined target position weights per company.
+ALTER TABLE portfolio_position ADD COLUMN target_weight REAL;
+ALTER TABLE watchlist_item ADD COLUMN target_weight REAL;
+ALTER TABLE portfolio_trade ADD COLUMN exit_reason TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS journal_trade_snapshot (
+    id INTEGER PRIMARY KEY,
+    trade_id INTEGER NOT NULL UNIQUE REFERENCES portfolio_trade(id),
+    position_id INTEGER NOT NULL REFERENCES portfolio_position(id),
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    strategy_id TEXT NOT NULL DEFAULT '',
+    trade_date TEXT NOT NULL,
+    entry_price_usd REAL NOT NULL,
+    fx_eurusd REAL NOT NULL,
+    has_deep INTEGER NOT NULL DEFAULT 0,
+    analysis_id INTEGER REFERENCES analysis(id),
+    deep_cutoff TEXT,
+    deep_config_version TEXT,
+    strategy_version TEXT,
+    thesis_headline TEXT NOT NULL DEFAULT '',
+    weighted_value_usd REAL,
+    bear_mid_usd REAL,
+    base_low_usd REAL,
+    base_mid_usd REAL,
+    base_high_usd REAL,
+    bull_mid_usd REAL,
+    max_acceptable_price_usd REAL,
+    expected_return_at_entry REAL,
+    margin_of_safety_at_entry REAL,
+    discount_rate REAL,
+    risk_level TEXT NOT NULL DEFAULT '',
+    strengths_summary TEXT NOT NULL DEFAULT '',
+    thesis_state_at_entry TEXT NOT NULL DEFAULT '',
+    alert_level_at_entry INTEGER,
+    alert_label_at_entry TEXT NOT NULL DEFAULT '',
+    milestones_json TEXT NOT NULL DEFAULT '[]',
+    macro_context_line TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_journal_snap_cik ON journal_trade_snapshot (cik, strategy_id, trade_date);
+CREATE INDEX IF NOT EXISTS idx_journal_snap_pos ON journal_trade_snapshot (position_id, trade_date);
+
+CREATE TABLE IF NOT EXISTS journal_note (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    strategy_id TEXT NOT NULL DEFAULT '',
+    position_id INTEGER REFERENCES portfolio_position(id),
+    note_date TEXT NOT NULL,
+    tag TEXT NOT NULL DEFAULT 'reflexion',
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    archived_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_journal_note_cik ON journal_note (cik, note_date DESC);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

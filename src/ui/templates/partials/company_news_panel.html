@@ -1,0 +1,148 @@
+{# Reusable Tab 4: Novedades, SEC, Insiders, Noticias y Calendario de una empresa. #}
+<div class="row row-cards mb-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Disparadores SEC, Insiders y seguimiento</h3>
+        <span class="fed-pill {% if view.pending_triggers %}fed-pill-red{% else %}fed-pill-green{% endif %}">
+          {{ view.pending_triggers|length }} activo(s)
+        </span>
+      </div>
+      {% if view.pending_triggers %}
+      <div class="list-group list-group-flush">
+        {% for ev in view.pending_triggers %}
+        <div class="list-group-item py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div class="flex-grow-1">
+            <span class="fed-pill fed-pill-red me-2">Revisar DEEP</span>
+            <span class="badge bg-secondary-lt text-secondary me-1">{{ ev.source|upper }}</span>
+            <strong>{{ ev.title }}</strong>
+            <span class="text-secondary small ms-2 num">{{ ev.event_date }}</span>
+            <div class="text-secondary small mt-1">{{ ev.detail }}</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            {% if ev.url %}
+              <a href="{{ ev.url }}" {% if ev.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm btn-outline-primary">Fuente →</a>
+            {% endif %}
+            <form method="post" action="/monitoring/events/{{ ev.id }}/status" class="d-inline">
+              <input type="hidden" name="status" value="dismissed" />
+              <input type="hidden" name="return_to" value="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=novedades" />
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Descartar</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">
+        Sin disparadores abiertos que recomienden «Revisar DEEP» para {{ view.ticker }}.
+      </div>
+      {% endif %}
+
+      {% if view.context_events %}
+      <div class="px-3 py-2 border-top border-bottom bg-body-tertiary small fw-bold text-secondary">
+        Contexto SEC e Insiders (compras open-market, 8-K informativos, ventas menores)
+      </div>
+      <div class="list-group list-group-flush">
+        {% for ev in view.context_events %}
+        <div class="list-group-item py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <span class="fed-pill {% if ev.severity == 'positive' %}fed-pill-green{% else %}fed-pill-none{% endif %} me-2">
+              {{ 'Positivo' if ev.severity == 'positive' else 'Contexto' }}
+            </span>
+            <strong>{{ ev.title }}</strong>
+            <span class="text-secondary small ms-2 num">{{ ev.event_date }}</span>
+            <div class="text-secondary small mt-1">{{ ev.detail }}</div>
+          </div>
+          {% if ev.url %}
+            <a href="{{ ev.url }}" {% if ev.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm btn-outline-secondary">Fuente →</a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Context News (Finnhub) -->
+    <div class="card">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Noticias de contexto ({{ view.news|length }})</h3>
+        <span class="text-secondary small">Solo contexto · nunca disparan revisión por sí solas</span>
+      </div>
+      {% if view.news %}
+      <div class="list-group list-group-flush">
+        {% for art in view.news %}
+        <div class="list-group-item py-2 small">
+          <div class="text-secondary num">{{ art.published_at }}{% if art.source %} · {{ art.source }}{% endif %}</div>
+          <div class="fw-medium">
+            {% if art.url %}
+              <a href="{{ art.url }}" target="_blank" rel="noopener">{{ art.headline }}</a>
+            {% else %}
+              {{ art.headline }}
+            {% endif %}
+          </div>
+          {% if art.summary %}<div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ art.summary }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">
+        Sin titulares recientes guardados para {{ view.ticker }}. Pulsa <strong>Actualizar</strong> en la Portada o en <a href="/news">Noticias y calendario</a>.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <!-- Upcoming calendar events for this company -->
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Próximas fechas ({{ view.calendar|length }})</h3>
+        <a href="/news" class="btn btn-sm btn-outline-secondary">Calendario global →</a>
+      </div>
+      {% if view.calendar %}
+      <div class="list-group list-group-flush">
+        {% for ev in view.calendar %}
+        <div class="list-group-item py-2 small">
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <strong>{{ ev.kind_es }}</strong>
+              <span class="badge {% if ev.status == 'confirmed' %}bg-primary-lt text-primary{% else %}bg-secondary-lt text-secondary{% endif %} ms-1">
+                {{ ev.status_es }}
+              </span>
+            </div>
+            <span class="num text-secondary">{{ ev.event_date }}</span>
+          </div>
+          <div class="text-secondary mt-1">{{ ev.detail or ev.title }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body small text-secondary">
+        Sin fechas próximas registradas en calendario para {{ view.ticker }}.
+      </div>
+      {% endif %}
+    </div>
+
+    {% if view.history_events %}
+    <details class="q-detail">
+      <summary><span>Historial de eventos resueltos/descartados ({{ view.history_events|length }})</span></summary>
+      <div class="detail-body p-0">
+        <div class="list-group list-group-flush small">
+          {% for ev in view.history_events %}
+          <div class="list-group-item py-2 text-secondary">
+            <div class="d-flex justify-content-between">
+              <span class="badge bg-secondary-lt text-secondary">{{ ev.status }}</span>
+              <span class="num">{{ ev.event_date }}</span>
+            </div>
+            <div class="mt-1">{{ ev.title }}</div>
+            {% if ev.resolved_by_analysis_id %}
+              <a href="/deep/{{ ev.resolved_by_analysis_id }}/diff">Ver revisión DEEP #{{ ev.resolved_by_analysis_id }} →</a>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</div>

@@ -39,7 +39,7 @@ def _fmt_pct(v: Any, dec: int = 1, signed: bool = False) -> str:
     except (TypeError, ValueError):
         return "—"
     s = f"{f:+.{dec}f}" if signed else f"{f:.{dec}f}"
-    return s.replace(".", ",") + " %"
+    return s.replace(".", ",") + "\u00a0%"
 
 
 def _fmt_pts(v: Any, dec: int = 2, signed: bool = False) -> str:
@@ -50,7 +50,7 @@ def _fmt_pts(v: Any, dec: int = 2, signed: bool = False) -> str:
     except (TypeError, ValueError):
         return "—"
     s = f"{f:+.{dec}f}" if signed else f"{f:.{dec}f}"
-    return s.replace(".", ",") + " %"
+    return s.replace(".", ",") + "\u00a0%"
 
 
 def _fmt_usd(v: Any, dec: int = 2, signed: bool = False) -> str:
@@ -62,7 +62,7 @@ def _fmt_usd(v: Any, dec: int = 2, signed: bool = False) -> str:
         return "—"
     fmt = f"{f:+,.{dec}f}" if signed else f"{f:,.{dec}f}"
     s = fmt.replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{s} $"
+    return f"{s}\u00a0$"
 
 
 def _fmt_eur(v: Any, dec: int = 2, signed: bool = False) -> str:
@@ -74,7 +74,7 @@ def _fmt_eur(v: Any, dec: int = 2, signed: bool = False) -> str:
         return "—"
     fmt = f"{f:+,.{dec}f}" if signed else f"{f:,.{dec}f}"
     s = fmt.replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{s} €"
+    return f"{s}\u00a0€"
 
 
 def _fmt_num(v: Any, dec: int = 2, signed: bool = False) -> str:
@@ -230,8 +230,8 @@ def create_app() -> FastAPI:
 
     # --- Technical ---
     @app.get("/technical", response_class=HTMLResponse)
-    def technical_page(request: Request, ticker: Optional[str] = None):
-        view = D.load_technical_view(ticker=ticker)
+    def technical_page(request: Request, ticker: Optional[str] = None, strategy: Optional[str] = None):
+        view = D.load_technical_view(ticker=ticker, strategy_id=strategy)
         return templates.TemplateResponse(
             request,
             "technical.html",
@@ -356,9 +356,16 @@ def create_app() -> FastAPI:
         commission_usd: str = Form("0"),
         notes: str = Form(""),
         close_reason: str = Form(""),
+        exit_reason: str = Form(""),
+        target_weight_pct: str = Form(""),
+        return_to: str = Form("/portfolio"),
     ):
+        dest = return_to if return_to.startswith("/") else "/portfolio"
         conn = connect()
         try:
+            tw_raw = _opt_float(target_weight_pct)
+            tw = (tw_raw / 100.0) if tw_raw is not None else None
+            is_sell = str(trade_type or "").strip().upper() == "SELL"
             res = pf_store.record_trade(
                 conn,
                 ticker_or_cik=ticker,
@@ -371,16 +378,22 @@ def create_app() -> FastAPI:
                 commission_usd=_opt_float(commission_usd) or 0.0,
                 notes=notes,
                 close_reason=close_reason,
+                exit_reason=exit_reason,
+                target_weight=tw,
+                require_exit_reason=is_sell,
                 online=False,
             )
             tr = res["trade"]
             kind_es = "Compra" if tr["trade_type"] == "BUY" else "Venta"
+            snap_msg = ""
+            if tr["trade_type"] == "BUY" and res.get("snapshot"):
+                snap_msg = " Foto de tesis congelada en el Diario." if res["snapshot"].get("has_deep") else " Registrada en el Diario (sin tesis DEEP)."
             return _redirect_msg(
-                "/portfolio",
-                msg=f"{kind_es} registrada: {tr['shares']:g} acc. de {tr['ticker']} a {tr['price_usd']:.2f} $.",
+                dest,
+                msg=f"{kind_es} registrada: {tr['shares']:g} acc. de {tr['ticker']} a {tr['price_usd']:.2f} $.{snap_msg}",
             )
         except Exception as exc:
-            return _redirect_msg("/portfolio", err=str(exc))
+            return _redirect_msg(dest, err=str(exc))
         finally:
             conn.close()
 
@@ -589,11 +602,138 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    # --- Phase 5: Investment Journal, New Money Assistant & 360° Company View ---
+    @app.get("/journal", response_class=HTMLResponse)
+    def journal_page(
+        request: Request,
+        ticker: Optional[str] = None,
+        strategy: Optional[str] = None,
+    ):
+        view = D.load_journal_view(ticker_filter=ticker, strategy_filter=strategy)
+        return templates.TemplateResponse(
+            request,
+            "journal.html",
+            _ctx(request, "journal", "Diario de inversión", view=view),
+        )
+
+    @app.post("/journal/note")
+    def journal_note_add(
+        ticker: str = Form(...),
+        content: str = Form(...),
+        note_date: str = Form(""),
+        tag: str = Form("reflexion"),
+        strategy_id: str = Form(""),
+        position_id: str = Form(""),
+        return_to: str = Form("/journal"),
+    ):
+        from src.portfolio import journal as pf_journal
+
+        dest = return_to if return_to.startswith("/") else "/journal"
+        conn = connect()
+        try:
+            pid = int(position_id) if position_id.strip().isdigit() else None
+            n = pf_journal.add_note(
+                conn,
+                ticker_or_cik=ticker,
+                content=content,
+                note_date=note_date or date.today().isoformat(),
+                tag=tag,
+                strategy_id=strategy_id,
+                position_id=pid,
+            )
+            return _redirect_msg(dest, msg=f"Nota guardada para {n['ticker']} ({n['note_date']}).")
+        except Exception as exc:
+            return _redirect_msg(dest, err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/journal/note/{note_id}/archive")
+    def journal_note_archive(note_id: int, return_to: str = Form("/journal")):
+        from src.portfolio import journal as pf_journal
+
+        dest = return_to if return_to.startswith("/") else "/journal"
+        conn = connect()
+        try:
+            n = pf_journal.archive_note(conn, note_id)
+            return _redirect_msg(dest, msg=f"Nota de {n['ticker']} archivada (conservada en base de datos).")
+        except Exception as exc:
+            return _redirect_msg(dest, err=str(exc))
+        finally:
+            conn.close()
+
+    @app.get("/allocate", response_class=HTMLResponse)
+    def allocate_page(
+        request: Request,
+        amount: float = 1000.0,
+        currency: str = "EUR",
+        strategy: Optional[str] = None,
+    ):
+        view = D.load_allocate_view(amount=amount, currency=currency, strategy_filter=strategy or None)
+        return templates.TemplateResponse(
+            request,
+            "allocate.html",
+            _ctx(request, "allocate", "Asistente de dinero nuevo", view=view),
+        )
+
+    @app.get("/company/search")
+    def company_search(q: str = ""):
+        tok = q.strip().upper()
+        if not tok or not _SAFE_TICKER.match(tok):
+            return _redirect_msg("/", err="Introduce un ticker o CIK estadounidense válido (ej. DECK).")
+        return RedirectResponse(f"/company/{quote(tok)}", status_code=303)
+
+    @app.get("/company/{ticker_or_cik}", response_class=HTMLResponse)
+    def company_360_page(
+        request: Request,
+        ticker_or_cik: str,
+        strategy: Optional[str] = None,
+        tab: str = "resumen",
+        analysis_id: Optional[int] = None,
+    ):
+        tok = ticker_or_cik.strip()
+        if not tok or not _SAFE_TICKER.match(tok):
+            raise HTTPException(status_code=400, detail="Ticker o CIK inválido")
+        view = D.load_company_360_view(
+            ticker_or_cik=tok,
+            strategy_id=strategy or None,
+            analysis_id=analysis_id,
+            active_tab=tab,
+        )
+        if not view:
+            raise HTTPException(status_code=404, detail=f"Empresa «{tok}» no encontrada en el universo estadounidense.")
+        return templates.TemplateResponse(
+            request,
+            "company_360.html",
+            _ctx(request, "portfolio", f"{view['ticker']} — Vista 360°", view=view),
+        )
+
+    @app.post("/company/{ticker_or_cik}/target-weight")
+    def company_target_weight(
+        ticker_or_cik: str,
+        target_weight_pct: str = Form(""),
+        strategy_id: str = Form(""),
+        return_to: str = Form(""),
+    ):
+        dest = return_to if return_to.startswith("/") else f"/company/{ticker_or_cik.strip().upper()}"
+        conn = connect()
+        try:
+            raw = _opt_float(target_weight_pct)
+            tw = (raw / 100.0) if raw is not None else None
+            res = pf_store.set_company_target_weight(conn, ticker_or_cik, tw, strategy_id=strategy_id or None)
+            lbl = f"{res['target_weight']*100:.1f} %" if res["target_weight"] is not None else "recomendación por defecto"
+            return _redirect_msg(dest, msg=f"Peso objetivo de {res['ticker']} actualizado a {lbl}.")
+        except Exception as exc:
+            return _redirect_msg(dest, err=str(exc))
+        finally:
+            conn.close()
+
     # --- Upcoming planned modules ---
     @app.get("/upcoming/{slug}", response_class=HTMLResponse)
     def upcoming_module(request: Request, slug: str):
         if slug == "news":
             return RedirectResponse("/news", status_code=303)
+        if slug == "journal":
+            return RedirectResponse("/journal", status_code=303)
         mod = get_module(slug)
         if not mod:
             raise HTTPException(status_code=404, detail="Módulo no encontrado")

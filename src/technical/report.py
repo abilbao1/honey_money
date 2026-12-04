@@ -9,7 +9,7 @@ STATUS_ES = {
     "MONITOR_ONLY": "Solo seguimiento",
     "NO_VALID_ENTRY": "Sin entrada válida bajo el techo de valoración",
     "PAUSE_FOR_EVENT": "Pausa por evento próximo",
-    "REQUIRE_FUNDAMENTAL_REVIEW": "BLOQUEADO — Revisar tesis en DEEP",
+    "REQUIRE_FUNDAMENTAL_REVIEW": "A la espera de revisión DEEP",
 }
 
 ALIGN_ES = {

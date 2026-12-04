@@ -1,0 +1,633 @@
+"""Deterministic New Money Assistant & live technical-plan evaluator.
+
+Crosses Macro (`src/macro/`), Portfolio (`src/portfolio/`), Watchlist, DEEP (`data/federales.db`)
+and Technical (`src/technical/`) with zero LLM calls and strict non-advice language:
+- Never invents an 'optimal cash %'; explicitly reminds the user that holding cash is always valid.
+- Orders eligible candidates strictly by expected annual return adjusted to today's price.
+- Respects both user-chosen target position weight and advisory concentration/sector/correlation limits.
+- Handles edge cases transparently: empty portfolio, single active strategy, all candidates above ceiling,
+  and multi-strategy companies (`(CIK, strategy_id)`).
+"""
+from __future__ import annotations
+
+from datetime import date
+import json
+import math
+import sqlite3
+from typing import Any, Dict, List, Optional, Tuple
+
+import pandas as pd
+
+from src.portfolio.config import load as load_portfolio_cfg
+from src.portfolio.metrics import weekly_returns
+from src.technical import bridge as tech_bridge
+from src.technical import config as tech_cfg
+from src.technical import planner as tech_planner
+from src.technical import report as tech_report
+
+
+# ---------------------------------------------------------------------------
+# Live technical plan recomputation (shared by 360° View & New Money Assistant)
+# ---------------------------------------------------------------------------
+
+def recompute_live_technical_plan(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+    as_of: str,
+    current_price_usd: Optional[float] = None,
+    portfolio_weight: Optional[float] = None,
+    target_position_weight: Optional[float] = None,
+    macro_contract: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Rebuilds `build_position_plan` in milliseconds from stored `technical_plan.profile_json`
+    + fresh DEEP context + live Macro contract + real portfolio weight & user target weight."""
+    if not strategy_id or strategy_id == "UNASSIGNED":
+        return {"available": False, "plan": None, "profile": None, "reason": "Sin estrategia DEEP asignada"}
+
+    tp = conn.execute(
+        "SELECT * FROM technical_plan WHERE cik=? AND (strategy_id=? OR strategy_id='') "
+        "ORDER BY (strategy_id=?) DESC, cutoff DESC, id DESC LIMIT 1",
+        (cik, strategy_id, strategy_id),
+    ).fetchone()
+    if tp is None or not tp["profile_json"]:
+        return {"available": False, "plan": None, "profile": None, "reason": "Sin plan técnico calculado aún"}
+
+    arow = conn.execute(
+        "SELECT a.id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
+        (cik, strategy_id),
+    ).fetchone()
+    if arow is None:
+        return {"available": False, "plan": None, "profile": None, "reason": "Sin análisis DEEP finalizado"}
+
+    tcfg = tech_cfg.load()
+    profile = json.loads(tp["profile_json"])
+    if current_price_usd is not None and current_price_usd > 0:
+        profile.setdefault("current_price", {})["close"] = round(float(current_price_usd), 2)
+
+    deep_ctx = tech_bridge.load_deep_context(conn, int(arow["id"]), as_of, cfg=tcfg)
+    mc = macro_contract if macro_contract is not None else tech_bridge.load_macro_contract(as_of, online=False)
+
+    plan = tech_planner.build_position_plan(
+        deep_ctx=deep_ctx,
+        profile=profile,
+        macro_contract=mc,
+        current_position_pct=0.0,
+        cfg=tcfg,
+        portfolio_weight=portfolio_weight,
+        target_position_weight=target_position_weight,
+    )
+    explain = json.loads(tp["explain_json"]) if tp["explain_json"] else None
+    return {
+        "available": True,
+        "plan": plan,
+        "profile": profile,
+        "explain": explain,
+        "plan_cutoff": tp["cutoff"],
+        "analysis_id": int(arow["id"]),
+        "plan_status_es": tech_report.STATUS_ES.get(plan["plan_status"], plan["plan_status"]),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Correlation vs current open positions
+# ---------------------------------------------------------------------------
+
+def _correlated_open_positions(
+    candidate_ticker: str,
+    open_tickers: List[str],
+    market_data: Dict[str, pd.DataFrame],
+    as_of: str,
+    weeks: int,
+    min_obs: int,
+    amber_thr: float,
+    red_thr: float,
+) -> List[Dict[str, Any]]:
+    tk_u = candidate_ticker.upper()
+    s_cand = weekly_returns(market_data.get(tk_u), as_of, weeks=weeks)
+    if len(s_cand) < min_obs:
+        return []
+    hits: List[Dict[str, Any]] = []
+    for ot in sorted({t.upper() for t in open_tickers if t and t.upper() != tk_u}):
+        s_o = weekly_returns(market_data.get(ot), as_of, weeks=weeks)
+        aligned = pd.concat([s_cand, s_o], axis=1, join="inner").dropna()
+        if len(aligned) < min_obs:
+            continue
+        val = float(aligned.iloc[:, 0].corr(aligned.iloc[:, 1]))
+        if math.isfinite(val) and val >= amber_thr:
+            hits.append({
+                "ticker": ot,
+                "correlation": round(val, 2),
+                "level": "red" if val >= red_thr else "amber",
+                "observations": int(len(aligned)),
+            })
+    hits.sort(key=lambda x: (-x["correlation"], x["ticker"]))
+    return hits
+
+
+def _max_amount_for_target_weight(current_val_eur: float, total_val_eur: float, target_weight: float) -> Optional[float]:
+    """Max additional EUR `x` such that `(current_val + x) / (total_val + x) <= target_weight`."""
+    if total_val_eur <= 1e-6:
+        return None
+    if not (0.0 < target_weight < 1.0):
+        return None
+    x = (target_weight * total_val_eur - current_val_eur) / (1.0 - target_weight)
+    return round(max(0.0, x), 2)
+
+
+# ---------------------------------------------------------------------------
+# Main New Money Assistant evaluator
+# ---------------------------------------------------------------------------
+
+def evaluate_new_money(
+    conn: sqlite3.Connection,
+    amount: float,
+    currency: str,
+    portfolio_view: Dict[str, Any],
+    watchlist_view: Dict[str, Any],
+    market_data: Dict[str, pd.DataFrame],
+    macro_snap: Optional[Dict[str, Any]] = None,
+    as_of: Optional[str] = None,
+    strategy_filter: Optional[str] = None,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Evaluates how a new capital contribution fits across Portfolio add-ons and Watchlist entries."""
+    c = cfg or load_portfolio_cfg()
+    rcfg = c["risk"]
+    nmcfg = c.get("new_money") or {}
+    tcfg = tech_cfg.load()
+    cut = (as_of or date.today().isoformat())[:10]
+
+    ccy = str(currency or "EUR").strip().upper()
+    if ccy not in ("EUR", "USD"):
+        ccy = "EUR"
+    amt = float(amount) if (amount is not None and math.isfinite(float(amount)) and float(amount) > 0) else 0.0
+    fx = float(portfolio_view.get("fx_eurusd") or 1.0)
+    if fx <= 0:
+        fx = 1.0
+    amount_eur = round(amt if ccy == "EUR" else amt / fx, 2)
+    amount_usd = round(amt * fx if ccy == "EUR" else amt, 2)
+
+    # 1. Macro context block (honest, never prescribes an optimal cash %)
+    m = macro_snap or {}
+    tac = m.get("tactical") or {}
+    cred = m.get("credit") or {}
+    rates = m.get("rates") or {}
+    alloc_m = m.get("allocation") or {}
+    macro_contract = m.get("technical_contract") or {
+        "vix": (tac.get("vix") or {}).get("value"),
+        "vix_state": tac.get("vix_state", "normal"),
+        "vix_backwardation": bool(tac.get("vix_backwardation")),
+        "spy_above_sma200": tac.get("spy_above_sma200"),
+        "spy_drawdown_52w": tac.get("spy_drawdown_52w"),
+        "credit_state": cred.get("state", "normal"),
+        "hy_sharp_widening": bool(cred.get("sharp_widening")),
+        "review_watchlist": bool(tac.get("review_watchlist")),
+    }
+    review_wl = bool(macro_contract.get("review_watchlist"))
+    vix_state = str(macro_contract.get("vix_state") or "normal")
+    spy_state = str(tac.get("spy_state") or "normal")
+    is_macro_stressed = bool(review_wl or vix_state == "panico" or macro_contract.get("hy_sharp_widening"))
+    is_macro_complacent = bool(vix_state == "complacencia" and spy_state == "alcista")
+
+    default_tranches = list(tcfg["planning"]["default_tranches_pct"])
+    stressed_tranches = list(tcfg["planning"]["stressed_tranches_pct"])
+    active_tranche_scheme = stressed_tranches if is_macro_stressed else default_tranches
+
+    macro_warnings: List[str] = []
+    if review_wl:
+        macro_warnings.append(
+            "Aviso táctico Macro activo (revisar Watchlist): posible volatilidad o caídas adicionales. "
+            "El módulo técnico reduce el tramo inicial al 25 % (reparto 25 / 37,5 / 37,5 %) para reservar liquidez ante soportes más profundos."
+        )
+    elif is_macro_complacent:
+        macro_warnings.append(
+            "Mercado en complacencia (VIX bajo y S&P 500 alcista): mayor riesgo de pagar múltiplos exigentes; "
+            "conviene respetar estrictamente el margen de seguridad y evitar perseguir precios extendidos."
+        )
+    if rates.get("level") == "altos":
+        macro_warnings.append(
+            "Tipos reales altos: exigen mayor disciplina de valoración y favorecen negocios con caja presente y poca deuda."
+        )
+
+    macro_block = {
+        "available": bool(m),
+        "cutoff": m.get("cutoff"),
+        "vix": (tac.get("vix") or {}).get("value"),
+        "vix_state": vix_state,
+        "spy_state": spy_state,
+        "spy_drawdown_52w": tac.get("spy_drawdown_52w"),
+        "credit_state": cred.get("state", "sin_dato"),
+        "hy_oas": (cred.get("hy_oas") or {}).get("value"),
+        "us10y": (rates.get("us10y") or {}).get("value"),
+        "us10y_real": (rates.get("us10y_real") or {}).get("value"),
+        "review_watchlist": review_wl,
+        "is_stressed": is_macro_stressed,
+        "is_complacent": is_macro_complacent,
+        "tranche_scheme_pct": active_tranche_scheme,
+        "tranche_scheme_label": "25 / 37,5 / 37,5 % (prudente)" if is_macro_stressed else "40 / 30 / 30 % (habitual)",
+        "tactical_note": tac.get("note") or "Sin corte Macro cargado; ejecuta «Actualizar» para refrescar el clima de mercado.",
+        "warnings": macro_warnings,
+        "reasons": list(alloc_m.get("reasons") or []),
+        "cash_honesty_note": (
+            "Esta herramienta no calcula un «porcentaje óptimo de liquidez». "
+            "Mantener liquidez siempre es una opción válida cuando ninguna empresa cumple tus criterios de tesis y margen de seguridad."
+        ),
+    }
+
+    # 2. Current Portfolio state & strategy bands comparison
+    pf_summary = portfolio_view.get("summary") or {}
+    cur_total_eur = float(pf_summary.get("total_value_eur") or 0.0)
+    is_empty_portfolio = cur_total_eur <= 1e-6
+    new_total_eur = cur_total_eur + amount_eur
+
+    open_positions = list(portfolio_view.get("open_positions") or [])
+    wl_active = list(watchlist_view.get("active") or [])
+    open_by_cik = {p["cik"]: p for p in open_positions}
+    open_tickers = [p["ticker"] for p in open_positions]
+    sector_val_eur: Dict[str, float] = {}
+    for p in open_positions:
+        s12 = p.get("industry_ff12") or "Other"
+        sector_val_eur[s12] = sector_val_eur.get(s12, 0.0) + float(p.get("market_value_eur") or 0.0)
+
+    # Identify which strategies have any active candidate in Portfolio or Watchlist (with DEEP)
+    strats_with_deep = set()
+    for p in open_positions:
+        if p.get("has_deep") and p.get("strategy_id") and p["strategy_id"] != "UNASSIGNED":
+            strats_with_deep.add(p["strategy_id"])
+    for w in wl_active:
+        if w.get("has_deep") and w.get("strategy_id") and w["strategy_id"] != "UNASSIGNED":
+            strats_with_deep.add(w["strategy_id"])
+
+    suggested_weights = dict(alloc_m.get("suggested_weights") or {})
+    by_strat_map = {r["strategy_id"]: r for r in (portfolio_view.get("by_strategy") or [])}
+    band_dev = float(rcfg["strategy_macro_band_deviation"])
+    all_strat_ids = list(dict.fromkeys(list(suggested_weights.keys()) + list(by_strat_map.keys()) + sorted(strats_with_deep)))
+
+    strategy_bands: List[Dict[str, Any]] = []
+    macro_fit_by_strat: Dict[str, Dict[str, Any]] = {}
+    for sid in all_strat_ids:
+        cur = by_strat_map.get(sid) or {"value_eur": 0.0, "weight": 0.0, "count": 0}
+        target = suggested_weights.get(sid)
+        cur_w = float(cur.get("weight") or 0.0)
+        diff = round(cur_w - target, 4) if target is not None else None
+        has_cands = sid in strats_with_deep
+
+        if not has_cands and sid != "UNASSIGNED":
+            fit_code, fit_label, fit_color = "no_candidates", "Sin candidatas DEEP activas", "none"
+        elif is_empty_portfolio or target is None:
+            fit_code, fit_label, fit_color = "neutral", "Cartera en construcción", "none"
+        elif len(strats_with_deep) <= 1:
+            fit_code, fit_label, fit_color = "single_strategy", "Única estrategia con candidatas activas", "blue"
+        elif diff is not None and diff <= -band_dev:
+            fit_code, fit_label, fit_color = "underweight", f"Bajo banda Macro ({diff*100:+.0f} pts)", "green"
+        elif diff is not None and diff >= band_dev:
+            fit_code, fit_label, fit_color = "overweight", f"Sobre banda Macro ({diff*100:+.0f} pts)", "amber"
+        else:
+            fit_code, fit_label, fit_color = "in_band", "En banda Macro", "none"
+
+        row_b = {
+            "strategy_id": sid,
+            "label": c["strategies"].get(sid, sid),
+            "current_value_eur": round(float(cur.get("value_eur") or 0.0), 2),
+            "current_weight": round(cur_w, 4),
+            "macro_target": round(float(target), 4) if target is not None else None,
+            "diff": diff,
+            "positions_count": int(cur.get("count") or 0),
+            "has_candidates": has_cands,
+            "fit_code": fit_code,
+            "fit_label": fit_label,
+            "fit_color": fit_color,
+        }
+        strategy_bands.append(row_b)
+        macro_fit_by_strat[sid] = row_b
+
+    # 3. Evaluate every candidate from Portfolio (add-on) and Watchlist (new entry)
+    w_amber = float(rcfg["position_weight_amber"])
+    w_red = float(rcfg["position_weight_red"])
+    sec_alert = float(rcfg["sector_weight_alert"])
+    default_tw = float(nmcfg.get("default_target_position_weight", w_amber))
+    max_alert_ok = int(nmcfg.get("max_thesis_alert_level", 1))
+    near_full = float(nmcfg.get("near_full_position_pct", 0.95))
+
+    eligible: List[Dict[str, Any]] = []
+    excluded: List[Dict[str, Any]] = []
+
+    # Track Watchlist multi-strategy tickers (not in Portfolio) to add a transparent reminder
+    wl_strats_by_cik: Dict[str, List[str]] = {}
+    for w in wl_active:
+        if w["cik"] not in open_by_cik and w.get("has_deep"):
+            wl_strats_by_cik.setdefault(w["cik"], []).append(w["strategy_id"])
+
+    def _eval_candidate(rec: Dict[str, Any], source: str) -> None:
+        cik = rec["cik"]
+        tk = rec["ticker"].upper()
+        sid = rec.get("strategy_id") or "UNASSIGNED"
+        if strategy_filter and sid != strategy_filter:
+            return
+
+        strat_lbl = c["strategies"].get(sid, sid)
+        px = rec.get("price_usd")
+        exp_ret = rec.get("expected_return")
+        has_deep = bool(rec.get("has_deep"))
+        max_p = rec.get("max_acceptable_price")
+        eff_ceil = max_p
+        if source == "watchlist" and rec.get("target_price") is not None and max_p is not None:
+            eff_ceil = min(float(rec["target_price"]), float(max_p))
+        elif source == "watchlist" and rec.get("effective_ceiling") is not None:
+            eff_ceil = float(rec["effective_ceiling"])
+
+        cur_val_eur = float(rec.get("market_value_eur") or 0.0) if source == "portfolio" else 0.0
+        cur_w = float(rec.get("weight") or 0.0) if source == "portfolio" else 0.0
+        target_w = float(rec.get("effective_target_weight") or default_tw)
+        is_custom_tw = bool(rec.get("is_custom_target_weight"))
+        cur_fill = round(cur_w / target_w, 4) if (source == "portfolio" and target_w > 0) else 0.0
+
+        def _reject(reason: str, tech_status: Optional[str] = None) -> None:
+            excluded.append({
+                "source": source,
+                "source_label": "Portfolio" if source == "portfolio" else "Watchlist",
+                "cik": cik,
+                "ticker": tk,
+                "name": rec.get("name", tk),
+                "strategy_id": sid,
+                "strategy_label": strat_lbl,
+                "price_usd": px,
+                "max_acceptable_price": eff_ceil,
+                "expected_return": exp_ret,
+                "thesis_state": rec.get("thesis_state"),
+                "alert_level": rec.get("alert_level"),
+                "tech_status": tech_status or rec.get("tech_status"),
+                "reason": reason,
+            })
+
+        # Single-strategy-per-position guard when a Watchlist company is already open under another strategy
+        if source == "watchlist" and cik in open_by_cik:
+            open_sid = open_by_cik[cik]["strategy_id"]
+            if open_sid == sid:
+                return  # Already evaluated as a Portfolio add-on
+            _reject(
+                f"Ya está abierta en Portfolio bajo {c['strategies'].get(open_sid, open_sid)} "
+                "(una única estrategia asignada por posición para evitar doble conteo)."
+            )
+            return
+
+        if not has_deep or exp_ret is None or max_p is None:
+            _reject("Sin tesis DEEP finalizada para esta estrategia.")
+            return
+
+        if px is None or px <= 0:
+            _reject("Sin precio de mercado reciente en caché (pulsa Actualizar).")
+            return
+
+        # Check fresh DEEP context (including pending monitoring triggers & alert cause)
+        aid = rec.get("analysis_id")
+        deep_ctx = tech_bridge.load_deep_context(conn, int(aid), cut) if aid else None
+        rev = (deep_ctx or {}).get("review") or {}
+        thesis_state = str(rev.get("thesis_state") or rec.get("thesis_state") or "intacta").lower()
+        alert_level = int(rev.get("alert_level") if rev.get("alert_level") is not None else (rec.get("alert_level") or 0))
+        alert_cause = str(rev.get("alert_cause") or "").lower()
+        pending_rev = bool(rev.get("pending_deep_review"))
+        pending_trigs = list(rev.get("pending_review_triggers") or [])
+
+        if pending_rev:
+            t_txt = "; ".join(pending_trigs[:2]) if pending_trigs else "disparador activo"
+            _reject(f"A la espera de revisión DEEP ({t_txt}).")
+            return
+
+        thesis_blocked = (thesis_state in ("debilitada", "rota")) or (alert_level > max_alert_ok and alert_cause != "precio")
+        if thesis_blocked:
+            _reject(f"Tesis en estado «{thesis_state}» (alerta nivel {alert_level}): no cumple criterios de entrada/ampliación.")
+            return
+
+        if eff_ceil is not None and px > eff_ceil:
+            dist = (px / eff_ceil - 1.0) * 100.0
+            _reject(f"Precio actual ({px:.2f} $) por encima del techo ({eff_ceil:.2f} $, {dist:+.1f} %).")
+            return
+
+        if source == "portfolio" and not is_empty_portfolio and cur_fill >= near_full:
+            _reject(
+                f"Posición ya al {cur_fill*100:.0f} % de tu peso objetivo ({target_w*100:.1f} % de cartera; peso actual {cur_w*100:.1f} %)."
+            )
+            return
+
+        # Recompute live technical plan using real portfolio weight & user target position weight
+        live_tech = recompute_live_technical_plan(
+            conn=conn,
+            cik=cik,
+            strategy_id=sid,
+            as_of=cut,
+            current_price_usd=px,
+            portfolio_weight=cur_w if source == "portfolio" else 0.0,
+            target_position_weight=target_w,
+            macro_contract=macro_contract,
+        )
+        t_plan = live_tech.get("plan")
+        t_status = t_plan["plan_status"] if t_plan else None
+        t_status_es = live_tech.get("plan_status_es") if live_tech["available"] else "Sin plan técnico calculado"
+
+        if t_plan is not None:
+            if t_status in ("REQUIRE_FUNDAMENTAL_REVIEW", "NO_VALID_ENTRY", "MONITOR_ONLY"):
+                why = "; ".join(t_plan.get("required_reviews") or t_plan.get("material_warnings") or [t_status_es])
+                _reject(f"Plan técnico ({t_status_es}): {why}", tech_status=t_status)
+                return
+            if source == "portfolio" and not t_plan.get("allow_average_down") and not t_plan.get("allow_pyramiding"):
+                _reject("El plan técnico no habilita promediación ni piramidación en el estado actual.", tech_status=t_status)
+                return
+
+        # Projected weights, limits and risk warnings
+        proj_w = round((cur_val_eur + amount_eur) / new_total_eur, 4) if new_total_eur > 0 else 0.0
+        proj_fill = round(proj_w / target_w, 4) if target_w > 0 else 0.0
+        max_fit_target_eur = _max_amount_for_target_weight(cur_val_eur, cur_total_eur, target_w) if not is_empty_portfolio else None
+        max_fit_red_eur = _max_amount_for_target_weight(cur_val_eur, cur_total_eur, w_red) if not is_empty_portfolio else None
+
+        s12 = rec.get("industry_ff12") or "Other"
+        cur_sec_eur = sector_val_eur.get(s12, 0.0)
+        proj_sec_w = round((cur_sec_eur + amount_eur) / new_total_eur, 4) if new_total_eur > 0 else 0.0
+
+        corr_hits = _correlated_open_positions(
+            candidate_ticker=tk,
+            open_tickers=open_tickers,
+            market_data=market_data,
+            as_of=cut,
+            weeks=int(rcfg["beta_weeks"]),
+            min_obs=int(rcfg["correlation_min_observations"]),
+            amber_thr=float(rcfg["correlation_amber"]),
+            red_thr=float(rcfg["correlation_red"]),
+        )
+
+        risk_warnings: List[Dict[str, str]] = []
+        if alert_level == 1:
+            risk_warnings.append({
+                "level": "amber",
+                "text": "Alerta nivel 1 (aviso ámbar en lista de la trampa): se aplica modo cautela (tramo inicial 25 %).",
+            })
+        if is_empty_portfolio:
+            risk_warnings.append({
+                "level": "info",
+                "text": "Cartera inicial en construcción: la primera operación será el 100 % hasta incorporar más empresas.",
+            })
+        else:
+            if proj_w > target_w + 1e-4:
+                fit_txt = f" (encajan hasta {max_fit_target_eur:,.0f} € para quedarte en tu objetivo)" if max_fit_target_eur is not None else ""
+                risk_warnings.append({
+                    "level": "amber",
+                    "text": f"Asignar el importe completo llevaría {tk} al {proj_w*100:.1f} % de cartera, por encima de tu peso objetivo ({target_w*100:.1f} %){fit_txt}.",
+                })
+            if proj_w >= w_red:
+                risk_warnings.append({
+                    "level": "red",
+                    "text": f"Referencia de diversificación: superaría el umbral orientativo rojo del {w_red*100:.0f} % por empresa ({proj_w*100:.1f} %).",
+                })
+            elif proj_w >= w_amber and proj_w <= target_w + 1e-4:
+                risk_warnings.append({
+                    "level": "amber",
+                    "text": f"Referencia de diversificación: supera el umbral orientativo ámbar del {w_amber*100:.0f} % ({proj_w*100:.1f} %).",
+                })
+            if proj_sec_w >= sec_alert:
+                risk_warnings.append({
+                    "level": "amber",
+                    "text": f"Concentración sectorial: el sector {s12} pasaría al {proj_sec_w*100:.1f} % (umbral orientativo {sec_alert*100:.0f} %).",
+                })
+        if corr_hits:
+            pairs_txt = ", ".join(f"{h['ticker']} ({h['correlation']:.2f})" for h in corr_hits[:3])
+            worst = "red" if any(h["level"] == "red" for h in corr_hits) else "amber"
+            risk_warnings.append({
+                "level": worst,
+                "text": f"Alta correlación semanal con posiciones ya en cartera: {pairs_txt}.",
+            })
+
+        other_wl_strats = [s for s in (wl_strats_by_cik.get(cik) or []) if s != sid]
+        if other_wl_strats:
+            names = ", ".join(c["strategies"].get(s, s) for s in other_wl_strats)
+            risk_warnings.append({
+                "level": "info",
+                "text": f"También vigilada en {names}: al abrir posición en cartera se asigna una única estrategia.",
+            })
+
+        # Indicative tranche sizing for the entered amount (capped to remaining room if non-empty portfolio)
+        if not is_empty_portfolio and max_fit_target_eur is not None:
+            suggested_cap_eur = min(amount_eur, max_fit_target_eur)
+        else:
+            suggested_cap_eur = amount_eur
+        suggested_cap_usd = round(suggested_cap_eur * fx, 2)
+
+        is_caution_stock = bool(is_macro_stressed or alert_level == 1 or (t_plan and t_plan.get("stressed_regime")))
+        raw_split = stressed_tranches if is_caution_stock else default_tranches
+
+        if t_plan is not None:
+            readiness = "ready" if t_status in ("ENTER_INITIAL", "ENTER_PARTIAL") else "wait_technical"
+            if readiness == "ready":
+                # First tranche fraction relative to remaining capacity
+                rem = float(t_plan.get("remaining_capacity_pct") or 1.0)
+                t0_alloc = float((t_plan.get("tranches") or [{}])[0].get("allocation_pct_of_target") or 0.0)
+                first_frac = min(1.0, (t0_alloc / rem)) if rem > 1e-6 else raw_split[0]
+                immediate_eur = round(suggested_cap_eur * first_frac, 2)
+                reserve_eur = round(max(0.0, suggested_cap_eur - immediate_eur), 2)
+                readiness_label = "Tramo disponible hoy"
+                readiness_color = "green"
+            else:
+                immediate_eur = 0.0
+                reserve_eur = round(suggested_cap_eur, 2)
+                readiness_label = t_status_es
+                readiness_color = "amber"
+            supports = [
+                z for z in ((live_tech.get("profile") or {}).get("nearest_support_zones") or [])
+                if float(z["upper_bound"]) <= float(max_p)
+            ][:2]
+        else:
+            readiness = "no_technical"
+            readiness_label = "Sin plan técnico (calcular en Técnico)"
+            readiness_color = "none"
+            immediate_eur = round(suggested_cap_eur * raw_split[0], 2)
+            reserve_eur = round(max(0.0, suggested_cap_eur - immediate_eur), 2)
+            supports = []
+
+        est_shares_immediate = round((immediate_eur * fx) / px, 2) if (immediate_eur > 0 and px > 0) else 0.0
+        est_shares_total = round(suggested_cap_usd / px, 2) if (suggested_cap_usd > 0 and px > 0) else 0.0
+
+        eligible.append({
+            "source": source,
+            "source_label": "Ampliar en Portfolio" if source == "portfolio" else "Nueva entrada (Watchlist)",
+            "cik": cik,
+            "ticker": tk,
+            "name": rec.get("name", tk),
+            "industry_ff12": s12,
+            "strategy_id": sid,
+            "strategy_label": strat_lbl,
+            "macro_fit": macro_fit_by_strat.get(sid) or {"fit_code": "neutral", "fit_label": "—", "fit_color": "none"},
+            "analysis_id": aid,
+            "price_usd": round(float(px), 2),
+            "max_acceptable_price": round(float(eff_ceil), 2) if eff_ceil is not None else None,
+            "distance_to_max_pct": round(float(px) / float(eff_ceil) - 1.0, 4) if (eff_ceil and eff_ceil > 0) else None,
+            "expected_return": round(float(exp_ret), 6),
+            "thesis_state": thesis_state,
+            "alert_level": alert_level,
+            "risk_level": rec.get("risk_level") or "bajo",
+            "current_portfolio_weight": round(cur_w, 4),
+            "projected_portfolio_weight": proj_w,
+            "target_position_weight": round(target_w, 4),
+            "is_custom_target_weight": is_custom_tw,
+            "current_fill_pct": cur_fill,
+            "projected_fill_pct": proj_fill,
+            "max_fit_target_eur": max_fit_target_eur,
+            "max_fit_red_eur": max_fit_red_eur,
+            "projected_sector_weight": proj_sec_w,
+            "correlations": corr_hits,
+            "risk_warnings": risk_warnings,
+            "has_technical": live_tech["available"],
+            "tech_status": t_status,
+            "tech_status_es": t_status_es,
+            "readiness": readiness,
+            "readiness_label": readiness_label,
+            "readiness_color": readiness_color,
+            "tranche_scheme_pct": raw_split,
+            "suggested_cap_eur": round(suggested_cap_eur, 2),
+            "suggested_cap_usd": suggested_cap_usd,
+            "immediate_tranche_eur": immediate_eur,
+            "immediate_tranche_usd": round(immediate_eur * fx, 2),
+            "reserve_supports_eur": reserve_eur,
+            "est_shares_immediate": est_shares_immediate,
+            "est_shares_total": est_shares_total,
+            "supports": supports,
+            "allow_pyramiding": bool(t_plan.get("allow_pyramiding")) if t_plan else False,
+            "allow_average_down": bool(t_plan.get("allow_average_down")) if t_plan else True,
+        })
+
+    for p in open_positions:
+        _eval_candidate(p, "portfolio")
+    for w in wl_active:
+        _eval_candidate(w, "watchlist")
+
+    # Strict ordering by expected annual return adjusted to today's price (approved by user)
+    eligible.sort(key=lambda x: (-x["expected_return"], x["ticker"], x["strategy_id"]))
+    excluded.sort(key=lambda x: (-(x["expected_return"] if x["expected_return"] is not None else -999.0), x["ticker"]))
+
+    ready_now = [e for e in eligible if e["readiness"] == "ready"]
+    return {
+        "as_of": cut,
+        "input": {
+            "amount": round(amt, 2),
+            "currency": ccy,
+            "amount_eur": amount_eur,
+            "amount_usd": amount_usd,
+            "fx_eurusd": round(fx, 4),
+            "strategy_filter": strategy_filter or "",
+        },
+        "portfolio_context": {
+            "is_empty": is_empty_portfolio,
+            "current_total_eur": round(cur_total_eur, 2),
+            "projected_total_eur": round(new_total_eur, 2),
+            "open_count": len(open_positions),
+            "watchlist_count": len(wl_active),
+            "single_active_strategy_mode": len(strats_with_deep) <= 1,
+            "active_strategies": sorted(strats_with_deep),
+        },
+        "macro": macro_block,
+        "strategy_bands": strategy_bands,
+        "eligible": eligible,
+        "ready_now_count": len(ready_now),
+        "excluded": excluded,
+        "no_opportunities_today": len(eligible) == 0,
+    }

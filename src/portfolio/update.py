@@ -10,7 +10,7 @@ Runs in seconds:
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 import logging
 import sqlite3
 from typing import Any, Dict, List, Optional
@@ -25,11 +25,17 @@ from src.portfolio.store import sync_splits_and_propose_dividends
 logger = logging.getLogger(__name__)
 
 
-def _tracked_tickers(conn: sqlite3.Connection) -> List[str]:
+def _tracked_tickers(conn: sqlite3.Connection, cutoff: Optional[str] = None, cfg: Optional[Dict[str, Any]] = None) -> List[str]:
+    c = cfg or load_cfg()
+    cut_d = date.fromisoformat((cutoff or date.today().isoformat())[:10])
+    closed_days = int((c.get("journal") or {}).get("closed_price_tracking_days", 400))
+    closed_since = (cut_d - timedelta(days=closed_days)).isoformat()
     rows = conn.execute(
         "SELECT ticker FROM portfolio_position WHERE status='open' "
+        "UNION SELECT ticker FROM portfolio_position WHERE status='closed' AND closed_at >= ? "
         "UNION SELECT ticker FROM watchlist_item WHERE status='active' "
-        "UNION SELECT DISTINCT c.ticker FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.stage='done'"
+        "UNION SELECT DISTINCT c.ticker FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.stage='done'",
+        (closed_since,),
     ).fetchall()
     return sorted({str(r["ticker"]).upper() for r in rows if r["ticker"]})
 
@@ -59,7 +65,7 @@ def run_fast_update(
             except Exception as exc:
                 logger.warning("Macro fast update skipped (%s)", exc)
 
-        tickers = _tracked_tickers(db)
+        tickers = _tracked_tickers(db, cutoff=cut, cfg=cfg)
         bench = cfg["market"]["benchmark_symbol"]
         batch_symbols = sorted(set(tickers) | {bench})
         logger.info("Actualización rápida (%s): %d tickers + %s + EUR/USD...", cut, len(tickers), bench)

@@ -56,14 +56,64 @@ def normalize_strategy_id(raw: Optional[str]) -> str:
 # Watchlist (unit: cik, strategy_id)
 # ---------------------------------------------------------------------------
 
+def _validate_target_weight(target_weight: Optional[float]) -> Optional[float]:
+    if target_weight is None:
+        return None
+    w = float(target_weight)
+    nm = load().get("new_money") or {}
+    lo = float(nm.get("min_target_position_weight", 0.01))
+    hi = float(nm.get("max_target_position_weight", 0.50))
+    if not (math.isfinite(w) and lo <= w <= hi):
+        raise ValueError(
+            f"El peso objetivo por empresa debe estar entre {lo*100:.0f} % y {hi*100:.0f} %."
+        )
+    return round(w, 4)
+
+
+def set_company_target_weight(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    target_weight: Optional[float],
+    strategy_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Sets (or resets to default if None) the user-chosen target portfolio weight for a company."""
+    tw = _validate_target_weight(target_weight)
+    comp = resolve_us_company(conn, ticker_or_cik)
+    updated_pos = conn.execute(
+        "UPDATE portfolio_position SET target_weight=? WHERE cik=? AND status='open'",
+        (tw, comp["cik"]),
+    ).rowcount
+    if strategy_id:
+        sid = normalize_strategy_id(strategy_id)
+        updated_wl = conn.execute(
+            "UPDATE watchlist_item SET target_weight=? WHERE cik=? AND strategy_id=? AND status='active'",
+            (tw, comp["cik"], sid),
+        ).rowcount
+    else:
+        updated_wl = conn.execute(
+            "UPDATE watchlist_item SET target_weight=? WHERE cik=? AND status='active'",
+            (tw, comp["cik"]),
+        ).rowcount
+    conn.commit()
+    return {
+        "cik": comp["cik"],
+        "ticker": comp["ticker"],
+        "target_weight": tw,
+        "updated_positions": updated_pos,
+        "updated_watchlist": updated_wl,
+    }
+
+
 def add_to_watchlist(
     conn: sqlite3.Connection,
     ticker_or_cik: str,
     strategy_id: Optional[str] = None,
     target_price: Optional[float] = None,
     notes: str = "",
+    target_weight: Optional[float] = None,
 ) -> Dict[str, Any]:
     comp = resolve_us_company(conn, ticker_or_cik)
+    tw = _validate_target_weight(target_weight)
     sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
     if sid == "UNASSIGNED":
         sid = "VALUE_INVESTING"
@@ -76,10 +126,11 @@ def add_to_watchlist(
     if existing:
         conn.execute(
             "UPDATE watchlist_item SET ticker=?, name=?, sic=?, industry_ff12=?, industry_ff48=?, "
-            "status='active', target_price=?, notes=?, archived_at=NULL, archive_reason='' WHERE id=?",
+            "status='active', target_price=?, target_weight=?, notes=?, archived_at=NULL, archive_reason='' WHERE id=?",
             (
                 comp["ticker"], comp["name"], comp["sic"], comp["industry_ff12"], comp["industry_ff48"],
                 target_price if target_price is not None else existing["target_price"],
+                tw if tw is not None else existing["target_weight"],
                 notes if notes else existing["notes"],
                 existing["id"],
             ),
@@ -88,10 +139,10 @@ def add_to_watchlist(
     else:
         cur = conn.execute(
             "INSERT INTO watchlist_item (cik, ticker, name, strategy_id, sic, industry_ff12, industry_ff48, "
-            "status, target_price, notes, added_at) VALUES (?,?,?,?,?,?,?,'active',?,?,?)",
+            "status, target_price, target_weight, notes, added_at) VALUES (?,?,?,?,?,?,?,'active',?,?,?,?)",
             (
                 comp["cik"], comp["ticker"], comp["name"], sid, comp["sic"],
-                comp["industry_ff12"], comp["industry_ff48"], target_price, notes.strip(), now,
+                comp["industry_ff12"], comp["industry_ff48"], target_price, tw, notes.strip(), now,
             ),
         )
         item_id = cur.lastrowid
@@ -104,13 +155,15 @@ def update_watchlist_item(
     item_id: int,
     target_price: Optional[float] = None,
     notes: Optional[str] = None,
+    target_weight: Optional[float] = None,
 ) -> Dict[str, Any]:
     row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
     if not row:
         raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
+    tw = _validate_target_weight(target_weight) if target_weight is not None else row["target_weight"]
     conn.execute(
-        "UPDATE watchlist_item SET target_price=?, notes=? WHERE id=?",
-        (target_price, notes if notes is not None else row["notes"], item_id),
+        "UPDATE watchlist_item SET target_price=?, target_weight=?, notes=? WHERE id=?",
+        (target_price, tw, notes if notes is not None else row["notes"], item_id),
     )
     conn.commit()
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
@@ -280,9 +333,16 @@ def record_trade(
     commission_usd: float = 0.0,
     notes: str = "",
     close_reason: str = "",
+    exit_reason: str = "",
+    target_weight: Optional[float] = None,
+    require_exit_reason: bool = False,
     online: bool = False,
 ) -> Dict[str, Any]:
-    """Records a BUY or SELL trade for a US stock (creating/closing its single-strategy position cleanly)."""
+    """Records a BUY or SELL trade for a US stock (creating/closing its single-strategy position cleanly).
+    On BUY, automatically freezes a snapshot of the active DEEP thesis into `journal_trade_snapshot`.
+    On SELL, records the structured `exit_reason` tag (required when `require_exit_reason=True`)."""
+    from src.portfolio import journal as pf_journal
+
     ttype = str(trade_type or "").strip().upper()
     if ttype not in ("BUY", "SELL"):
         raise ValueError("El tipo de operación debe ser BUY (Compra) o SELL (Venta).")
@@ -297,6 +357,16 @@ def record_trade(
         raise ValueError("El precio en USD debe ser mayor que 0.")
     if not (math.isfinite(comm) and comm >= 0):
         raise ValueError("La comisión no puede ser negativa.")
+
+    tw = _validate_target_weight(target_weight)
+    clean_exit = ""
+    if ttype == "SELL":
+        raw_exit = (exit_reason or close_reason or "").strip()
+        if require_exit_reason:
+            clean_exit = pf_journal.validate_exit_reason(raw_exit)
+        elif raw_exit:
+            # Accept structured reason id cleanly, or preserve custom legacy text
+            clean_exit = raw_exit
 
     comp = resolve_us_company(conn, ticker_or_cik)
 
@@ -323,14 +393,24 @@ def record_trade(
             pos_id = int(open_pos["id"])
             if tdate < open_pos["opened_at"]:
                 conn.execute("UPDATE portfolio_position SET opened_at=? WHERE id=?", (tdate, pos_id))
+            if tw is not None:
+                conn.execute("UPDATE portfolio_position SET target_weight=? WHERE id=?", (tw, pos_id))
         else:
             sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
+            # Inherit user's target_weight from Watchlist if not passed explicitly
+            if tw is None:
+                wl_tw = conn.execute(
+                    "SELECT target_weight FROM watchlist_item WHERE cik=? AND strategy_id=? AND target_weight IS NOT NULL LIMIT 1",
+                    (comp["cik"], sid),
+                ).fetchone()
+                if wl_tw:
+                    tw = wl_tw["target_weight"]
             cur = conn.execute(
                 "INSERT INTO portfolio_position (cik, ticker, name, strategy_id, sic, industry_ff12, industry_ff48, "
-                "status, opened_at, notes) VALUES (?,?,?,?,?,?,?,'open',?,?)",
+                "status, opened_at, notes, target_weight) VALUES (?,?,?,?,?,?,?,'open',?,?,?)",
                 (
                     comp["cik"], comp["ticker"], comp["name"], sid, comp["sic"],
-                    comp["industry_ff12"], comp["industry_ff48"], tdate, notes.strip(),
+                    comp["industry_ff12"], comp["industry_ff48"], tdate, notes.strip(), tw,
                 ),
             )
             pos_id = int(cur.lastrowid)
@@ -346,8 +426,8 @@ def record_trade(
 
     cur = conn.execute(
         "INSERT INTO portfolio_trade (position_id, cik, ticker, trade_type, trade_date, shares, price_usd, "
-        "fx_eurusd, commission_usd, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        (pos_id, comp["cik"], comp["ticker"], ttype, tdate, qty, px, fx, comm, notes.strip(), now),
+        "fx_eurusd, commission_usd, notes, exit_reason, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (pos_id, comp["cik"], comp["ticker"], ttype, tdate, qty, px, fx, comm, notes.strip(), clean_exit, now),
     )
     trade_id = int(cur.lastrowid)
 
@@ -358,14 +438,24 @@ def record_trade(
             "SELECT MAX(trade_date) FROM portfolio_trade WHERE position_id=? AND voided_at IS NULL",
             (pos_id,),
         ).fetchone()[0] or tdate
+        final_reason = clean_exit or close_reason.strip()
         conn.execute(
             "UPDATE portfolio_position SET status='closed', closed_at=?, close_reason=? WHERE id=?",
-            (last_dt, close_reason.strip(), pos_id),
+            (last_dt, final_reason, pos_id),
         )
+
+    trade_dict = dict(conn.execute("SELECT * FROM portfolio_trade WHERE id=?", (trade_id,)).fetchone())
+    pos_dict = dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone())
+
+    snapshot = None
+    if ttype == "BUY":
+        snapshot = pf_journal.freeze_buy_snapshot(conn, trade_dict, pos_dict)
+
     conn.commit()
     return {
-        "trade": dict(conn.execute("SELECT * FROM portfolio_trade WHERE id=?", (trade_id,)).fetchone()),
-        "position": dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone()),
+        "trade": trade_dict,
+        "position": pos_dict,
+        "snapshot": snapshot,
     }
 
 

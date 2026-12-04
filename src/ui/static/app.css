@@ -25,7 +25,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Sidebar grouping */
+/* Prevent horizontal overflow and keep wide layouts breathable */
+.page-wrapper {
+  min-width: 0;
+  overflow-x: clip;
+}
+.fed-container {
+  max-width: 1560px;
+}
+
+/* Fix Tabler 1.x flex-alert breaking inline <strong> text nodes into columns */
+.alert:not(.d-flex) {
+  display: block !important;
+}
+
+/* Fix double-arrow / height mismatch on styled <select> in Chromium */
+select.form-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.65rem center !important;
+  padding-right: 2rem !important;
+  line-height: 1.4 !important;
+}
+select.form-select::picker-icon {
+  display: none;
+}
+select.form-select-sm,
+input.form-control-sm {
+  height: 31px;
+  min-height: 31px;
+}
+
+/* Sidebar grouping & non-clipping badges */
 .sidebar-block-label {
   font-size: 0.68rem;
   font-weight: 700;
@@ -33,6 +66,27 @@
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.45);
   padding: 0.85rem 1rem 0.25rem;
+}
+.navbar-vertical .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+}
+.navbar-vertical .nav-link-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.navbar-vertical .nav-link .badge {
+  position: static !important;
+  transform: none !important;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.65rem;
+  padding: 0.15rem 0.4rem;
 }
 
 .navbar-vertical .nav-link.is-planned {
@@ -42,21 +96,34 @@
   opacity: 0.95;
 }
 
-/* Traffic light badges matching DEEP */
+/* Card headers: never collide with right-side buttons or notes */
+.card-header {
+  gap: 0.5rem 0.75rem;
+  flex-wrap: wrap;
+}
+.card-header .card-title {
+  min-width: 0;
+}
+
+/* Traffic light badges matching DEEP (safe wrapping inside narrow cards) */
 .fed-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
+  line-height: 1.25;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .fed-pill-green { background: var(--fed-green-bg); color: var(--fed-green); }
 .fed-pill-amber { background: var(--fed-amber-bg); color: var(--fed-amber); }
 .fed-pill-red   { background: var(--fed-red-bg); color: var(--fed-red); }
+.fed-pill-blue  { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+[data-bs-theme="dark"] .fed-pill-blue { background: rgba(59, 130, 246, 0.22); color: #60a5fa; }
 .fed-pill-none  { background: var(--fed-muted-bg); color: var(--fed-muted-fg); }
 
 .fed-dot {

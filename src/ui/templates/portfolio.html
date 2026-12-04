@@ -11,6 +11,7 @@
     {% if view.last_update %} · Última actualización: <strong>{{ view.last_update }}</strong>{% endif %}
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a href="/allocate" class="btn btn-outline-primary btn-sm">Asignar dinero nuevo →</a>
     <form hx-post="/jobs/run" hx-target="#pf-update-banner" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="update_fast" />
       <input type="hidden" name="inline_banner" value="1" />
@@ -139,30 +140,30 @@
   </div>
   <div class="card-body py-3">
     <form method="post" action="/portfolio/trade" id="trade-form" class="row g-2 align-items-end">
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Ticker EE. UU.</label>
         <input type="text" name="ticker" id="tf-ticker" value="{{ prefill_ticker }}" class="form-control form-control-sm text-uppercase" placeholder="Ej. DECK" required />
       </div>
-      <div class="col-6 col-md-1">
+      <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Tipo</label>
         <select name="trade_type" id="tf-type" class="form-select form-select-sm">
           <option value="BUY">Compra</option>
           <option value="SELL">Venta</option>
         </select>
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Fecha</label>
         <input type="date" name="trade_date" id="tf-date" value="{{ today_iso }}" class="form-control form-control-sm" required />
       </div>
-      <div class="col-6 col-md-1">
+      <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Acciones</label>
         <input type="number" step="any" min="0.0001" name="shares" class="form-control form-control-sm num" placeholder="10" required />
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Precio USD</label>
         <input type="number" step="0.01" min="0.01" name="price_usd" id="tf-price" class="form-control form-control-sm num" placeholder="0.00" required />
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Estrategia <span id="tf-strat-hint" class="text-secondary"></span></label>
         <select name="strategy_id" id="tf-strategy" class="form-select form-select-sm">
           {% for sid, lbl in view.strategy_choices %}
@@ -170,20 +171,36 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-4 col-md-1">
+      <div class="col-6 col-sm-3 col-lg-2">
         <label class="form-label small mb-1">EUR/USD</label>
         <input type="number" step="0.0001" name="fx_eurusd" id="tf-fx" value="{{ '%.4f'|format(pf.fx_eurusd) if pf.fx_eurusd else '' }}" class="form-control form-control-sm num" placeholder="Auto" />
       </div>
-      <div class="col-4 col-md-1">
-        <label class="form-label small mb-1">Com. $</label>
+      <div class="col-6 col-sm-3 col-lg-2">
+        <label class="form-label small mb-1">Comisión $</label>
         <input type="number" step="0.01" min="0" name="commission_usd" value="0" class="form-control form-control-sm num" />
       </div>
-      <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
-        <div class="d-flex flex-wrap gap-2 flex-grow-1">
-          <input type="text" name="notes" class="form-control form-control-sm" style="max-width: 320px;" placeholder="Nota opcional (o motivo de salida si es venta)…" />
-          <span id="tf-autofill-msg" class="small text-secondary align-self-center"></span>
-        </div>
-        <button type="submit" class="btn btn-sm btn-primary px-3">Guardar operación</button>
+      <div class="col-12 col-sm-6 col-lg-3" id="tf-exit-reason-wrap" style="display: none;">
+        <label class="form-label small mb-1 text-danger">Motivo de salida (obligatorio)</label>
+        <select name="exit_reason" id="tf-exit-reason" class="form-select form-select-sm">
+          <option value="">Selecciona motivo de salida…</option>
+          {% for r in view.exit_reasons %}
+            <option value="{{ r.id }}">{{ r.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-sm-6 col-lg-2" id="tf-target-weight-wrap">
+        <label class="form-label small mb-1">Objetivo % (opc.)</label>
+        <input type="number" step="0.5" min="1" max="50" name="target_weight_pct" class="form-control form-control-sm num" placeholder="Rec. {{ view.default_target_weight_pct }}%" />
+      </div>
+      <div class="col-12 col-lg-4">
+        <label class="form-label small mb-1">Nota breve (opcional)</label>
+        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Nota opcional para el diario…" />
+      </div>
+      <div class="col-12 col-lg-2 d-flex align-items-end">
+        <button type="submit" class="btn btn-sm btn-primary w-100">Guardar operación</button>
+      </div>
+      <div class="col-12">
+        <span id="tf-autofill-msg" class="small text-secondary"></span>
       </div>
     </form>
 
@@ -240,11 +257,7 @@
         <tr>
           <td>
             <div class="fw-bold">
-              {% if p.analysis_id %}
-                <a href="/deep/{{ p.analysis_id }}" class="text-decoration-none">{{ p.ticker }}</a>
-              {% else %}
-                {{ p.ticker }}
-              {% endif %}
+              <a href="/company/{{ p.ticker }}?strategy={{ p.strategy_id }}" class="text-decoration-none">{{ p.ticker }}</a>
             </div>
             <div class="text-secondary small text-truncate" style="max-width: 175px;">{{ p.name }}</div>
             <div class="text-secondary" style="font-size: 0.72rem;">{{ p.industry_ff12 }} · {{ p.industry_ff48 }}</div>
@@ -279,7 +292,10 @@
             <div class="text-secondary small">{{ p.market_value_usd|usd(0) }}</div>
           </td>
           <td class="text-end num">
-            <span class="fed-pill fed-pill-{{ p.concentration_level }}">{{ p.weight|pct(1) }}</span>
+            <div><span class="fed-pill fed-pill-{{ p.concentration_level }}">{{ p.weight|pct(1) }}</span></div>
+            <div class="text-secondary" style="font-size: 0.72rem;" title="Porcentaje cubierto respecto a tu peso objetivo por empresa">
+              {{ p.position_fill_pct|pct(0) }} de {{ p.effective_target_weight|pct(0) }}{% if not p.is_custom_target_weight %} rec.{% endif %}
+            </div>
           </td>
           <td class="text-end num">
             <div class="fw-semibold {% if p.return_eur is not none and p.return_eur >= 0 %}text-success{% elif p.return_eur is not none %}text-danger{% endif %}">
@@ -491,12 +507,12 @@
         <tbody>
           {% for cp in pf.closed_positions %}
           <tr>
-            <td><strong>{{ cp.ticker }}</strong> <span class="text-secondary small">{{ cp.name }}</span></td>
+            <td><a href="/company/{{ cp.ticker }}?strategy={{ cp.strategy_id }}&tab=diario" class="fw-bold text-decoration-none">{{ cp.ticker }}</a> <span class="text-secondary small">{{ cp.name }}</span></td>
             <td><span class="badge bg-secondary-lt">{{ cp.strategy_label }}</span></td>
             <td class="num small">{{ cp.opened_at }} → {{ cp.closed_at or '—' }}</td>
             <td class="text-end num">{{ cp.total_pl_eur|eur(2, true) }}</td>
             <td class="text-end num">{{ cp.dividends_net_eur|eur(2) }}</td>
-            <td class="small text-secondary">{{ cp.close_reason or '—' }}</td>
+            <td class="small text-secondary">{{ cp.close_reason_label or cp.close_reason or '—' }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -550,6 +566,22 @@
   var stSelect = document.getElementById("tf-strategy");
   var hintEl = document.getElementById("tf-strat-hint");
   var msgEl = document.getElementById("tf-autofill-msg");
+  var typeSel = document.getElementById("tf-type");
+  var exitWrap = document.getElementById("tf-exit-reason-wrap");
+  var exitSel = document.getElementById("tf-exit-reason");
+  var twWrap = document.getElementById("tf-target-weight-wrap");
+
+  function syncTradeType() {
+    if (!typeSel || !exitWrap) return;
+    var isSell = typeSel.value === "SELL";
+    exitWrap.style.display = isSell ? "" : "none";
+    if (exitSel) exitSel.required = isSell;
+    if (twWrap) twWrap.style.display = isSell ? "none" : "";
+  }
+  if (typeSel) {
+    typeSel.addEventListener("change", syncTradeType);
+    syncTradeType();
+  }
 
   function runAutofill() {
     var tk = (tkInput.value || "").trim().toUpperCase();

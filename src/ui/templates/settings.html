@@ -78,11 +78,11 @@
 <div class="row row-cards mb-4">
   {% if view.runs %}
     {% for r in view.runs %}
-    <div class="col-lg-4">
+    <div class="col-md-6 col-xl-4">
       <div class="card h-100">
-        <div class="card-header d-flex align-items-center justify-content-between">
-          <div>
-            <h3 class="card-title m-0">{{ r.strategy_id }}</h3>
+        <div class="card-header d-flex flex-wrap align-items-start justify-content-between gap-2">
+          <div class="min-w-0">
+            <h3 class="card-title m-0 text-break" style="font-size: 0.98rem;">{{ r.strategy_id }}</h3>
             <div class="text-secondary small">Corte {{ r.cutoff }} (ant.: {{ r.previous_cutoff or 'ninguno' }})</div>
           </div>
           <span class="fed-pill fed-pill-{{ r.review_color }}">{{ r.review_status_es }}</span>

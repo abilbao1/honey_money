@@ -96,7 +96,8 @@
         title: "Empresa y tesis", field: "ticker", minWidth: 270,
         formatter: function(cell) {
           var r = cell.getRow().getData();
-          return '<div><a href="/deep/' + r.id + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
+          var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
+          return '<div><a href="' + u360 + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
             + '<span class="text-secondary small">' + r.name + '</span>'
             + ' <span class="badge bg-blue-lt text-blue ms-1">' + r.strategy_id + '</span></div>'
             + '<div class="text-secondary small text-truncate" style="max-width:420px;">' + (r.headline || "") + '</div>';
@@ -151,12 +152,13 @@
         }
       },
       {
-        title: "Acciones", field: "id", width: 135, headerSort: false,
+        title: "Acciones", field: "id", width: 145, headerSort: false,
         formatter: function(cell) {
           var r = cell.getRow().getData();
-          var html = '<a href="/deep/' + r.id + '" class="btn btn-sm btn-outline-primary py-0 px-2">Ficha</a>';
+          var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
+          var html = '<a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">360°</a>';
           if (r.has_technical) {
-            html += ' <a href="/technical?ticker=' + r.ticker + '" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
+            html += ' <a href="/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=tecnico" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
           }
           return html;
         }

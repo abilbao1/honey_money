@@ -253,7 +253,8 @@ def deep_snapshot_for_pair(
         int(vcfg["fade_years"]),
     )
 
-    # Adjust for any corporate splits occurring after the DEEP analysis cutoff
+    # `load_deep_context` already split-adjusts per-share valuation ranges up to `as_of`;
+    # `recalculate_return` still needs `px_for_recalc` on the DEEP-cutoff share basis.
     sp_list = splits if splits is not None else splits_for_cik(conn, cik)
     post_split = split_factor_between(sp_list, str(row["cutoff"]), as_of)
 
@@ -261,12 +262,6 @@ def deep_snapshot_for_pair(
     att_lo = ctx["valuation"]["attractive_price_range"]["low"]
     att_hi = ctx["valuation"]["attractive_price_range"]["high"]
     w_val = ctx["valuation"]["weighted_value"]
-
-    if post_split != 1.0:
-        max_price = round(max_price / post_split, 2) if max_price is not None else None
-        att_lo = round(att_lo / post_split, 2) if att_lo is not None else None
-        att_hi = round(att_hi / post_split, 2) if att_hi is not None else None
-        w_val = round(w_val / post_split, 2) if w_val is not None else None
 
     px_for_recalc = (current_price_usd * post_split) if current_price_usd is not None else row["price"]
     exp_ret = deep_tracking.recalculate_return(
@@ -579,6 +574,7 @@ def evaluate_watchlist(
     valuation alerts and Technical status."""
     c = cfg or load_portfolio_cfg()
     near_pct = float(c["watchlist"]["near_ceiling_pct"])
+    default_tw = float((c.get("new_money") or {}).get("default_target_position_weight", 0.12))
     fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map()
     fx_now = fx_on_date(fx_df, as_of)
 
@@ -617,8 +613,12 @@ def evaluate_watchlist(
             zone, zone_color, zone_label = "no_price", "none", "Sin precio reciente"
 
         dist_eff = round(px / eff_ceiling - 1.0, 4) if (px is not None and eff_ceiling and eff_ceiling > 0) else None
+        raw_tw = it.get("target_weight")
+        eff_tw = float(raw_tw) if (raw_tw is not None and float(raw_tw) > 0) else default_tw
         enriched = {
             **it,
+            "effective_target_weight": round(eff_tw, 4),
+            "is_custom_target_weight": bool(raw_tw is not None and float(raw_tw) > 0),
             "strategy_label": c["strategies"].get(sid, sid),
             "price_usd": round(px, 2) if px is not None else None,
             "price_date": px_date,
@@ -656,7 +656,7 @@ def evaluate_watchlist(
                         f"Cotiza a {px:.2f} $ frente a techo {eff_ceiling:.2f} $ "
                         + (f"(rentabilidad esperada hoy {deep['expected_return']*100:.1f} %)." if deep.get("expected_return") is not None else ".")
                     ),
-                    "url": "/watchlist",
+                    "url": f"/company/{tk}?strategy={sid}",
                 })
             if deep.get("alert_level") is not None and deep["alert_level"] >= 2:
                 alerts.append({
@@ -666,7 +666,7 @@ def evaluate_watchlist(
                     "strategy_id": sid,
                     "title": f"{tk} (Watchlist) — Alerta DEEP nivel {deep['alert_level']} ({deep['alert_label']})",
                     "detail": f"Estado de tesis: {deep['thesis_state']}.",
-                    "url": f"/deep/{deep['analysis_id']}" if deep.get("analysis_id") else "/watchlist",
+                    "url": f"/company/{tk}?strategy={sid}&tab=deep",
                 })
         else:
             archived_items.append(enriched)
@@ -708,10 +708,6 @@ def evaluate_portfolio(
             "SELECT * FROM portfolio_dividend ORDER BY ex_date DESC, id DESC"
         ).fetchall()
     ]
-    all_splits = [
-        dict(r) for r in conn.execute("SELECT * FROM corporate_split ORDER BY split_date ASC").fetchall()
-    ]
-
     trades_by_pos: Dict[int, List[Dict[str, Any]]] = {}
     for tr in all_trades:
         trades_by_pos.setdefault(int(tr["position_id"]), []).append(tr)
@@ -720,6 +716,9 @@ def evaluate_portfolio(
     for dv in all_divs:
         divs_by_pos.setdefault(int(dv["position_id"]), []).append(dv)
 
+    all_splits = [
+        dict(r) for r in conn.execute("SELECT * FROM corporate_split ORDER BY split_date ASC").fetchall()
+    ]
     from src.financials import splits as splits_reg
     from src.portfolio.store import splits_for_cik
 
@@ -902,10 +901,16 @@ def evaluate_portfolio(
     w_amber = float(rcfg["position_weight_amber"])
     w_red = float(rcfg["position_weight_red"])
     sec_alert = float(rcfg["sector_weight_alert"])
+    default_tw = float((c.get("new_money") or {}).get("default_target_position_weight", w_amber))
 
     for p in open_positions:
         w = (p["market_value_usd"] / total_value_usd) if total_value_usd > 1e-6 else 0.0
         p["weight"] = round(w, 4)
+        raw_tw = p.get("target_weight")
+        eff_tw = float(raw_tw) if (raw_tw is not None and float(raw_tw) > 0) else default_tw
+        p["effective_target_weight"] = round(eff_tw, 4)
+        p["is_custom_target_weight"] = bool(raw_tw is not None and float(raw_tw) > 0)
+        p["position_fill_pct"] = round(w / eff_tw, 4) if eff_tw > 0 else 0.0
         p["concentration_level"] = "red" if w >= w_red else "amber" if w >= w_amber else "none"
 
         if p["concentration_level"] in ("amber", "red"):
@@ -915,7 +920,7 @@ def evaluate_portfolio(
                 "ticker": p["ticker"],
                 "title": f"{p['ticker']} concentra el {w*100:.1f} % de la cartera",
                 "detail": f"Supera el umbral de vigilancia ({w_red*100:.0f} % rojo / {w_amber*100:.0f} % ámbar).",
-                "url": "/portfolio",
+                "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}",
             })
 
         if p["has_deep"] and p["expected_return"] is not None:
@@ -932,7 +937,7 @@ def evaluate_portfolio(
                 "ticker": p["ticker"],
                 "title": f"{p['ticker']} cotiza por encima de su techo de valoración DEEP",
                 "detail": f"Precio actual {p['price_usd']:.2f} $ frente a techo {p['max_acceptable_price']:.2f} $ ({p['distance_to_max_pct']*100:+.1f} %).",
-                "url": f"/deep/{p['analysis_id']}" if p["analysis_id"] else "/portfolio",
+                "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}&tab=deep",
             })
         if p["alert_level"] is not None and p["alert_level"] >= 2:
             alerts.append({
@@ -941,7 +946,7 @@ def evaluate_portfolio(
                 "ticker": p["ticker"],
                 "title": f"{p['ticker']} — Alerta de tesis nivel {p['alert_level']} ({p['alert_label']})",
                 "detail": f"Estado de tesis: {p['thesis_state']}.",
-                "url": f"/deep/{p['analysis_id']}" if p["analysis_id"] else "/portfolio",
+                "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}&tab=deep",
             })
         for notice in splits_reg.portfolio_notices(p["cik"], after=p["opened_at"], up_to=as_of):
             ev_kind = "dividendo en acciones de otra clase" if notice["event_type"] == "other_class_dividend" else "escisión"

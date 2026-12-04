@@ -102,11 +102,50 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     fair_lo = round(base_low, 2) if base_low is not None else max_price
     fair_hi = round(base_high, 2) if base_high is not None else round(base_mid or max_price, 2)
 
+    # Adjust DEEP per-share figures for any corporate splits occurring after DEEP cutoff
+    from src.portfolio.market import split_factor_between
+    from src.portfolio.store import splits_for_cik
+
+    post_split = 1.0
+    try:
+        post_split = split_factor_between(splits_for_cik(conn, a["cik"]), str(a["cutoff"]), cutoff)
+    except sqlite3.OperationalError:
+        pass
+
+    def _adj(v: Optional[float]) -> Optional[float]:
+        return round(float(v) / post_split, 2) if v is not None else None
+
+    if post_split != 1.0:
+        bear_mid = _adj(bear_mid)
+        base_low = _adj(base_low)
+        base_mid = _adj(base_mid)
+        base_high = _adj(base_high)
+        weighted_val = _adj(weighted_val)
+        max_price = _adj(max_price)
+        att_lo = _adj(att_lo)
+        att_hi = _adj(att_hi)
+        fair_lo = _adj(fair_lo)
+        fair_hi = _adj(fair_hi)
+
     # Latest `deep check` review up to cutoff
     rev_row = conn.execute(
         "SELECT * FROM review WHERE analysis_id = ? AND cutoff <= ? ORDER BY cutoff DESC, id DESC LIMIT 1",
         (analysis_id, cutoff),
     ).fetchone()
+
+    # Active unresolved triggers recommending "Revisar DEEP" (Phase 4 monitoring_event)
+    pending_triggers: List[str] = []
+    try:
+        tr_rows = conn.execute(
+            "SELECT title FROM monitoring_event "
+            "WHERE cik = ? AND (strategy_id = ? OR strategy_id = '') "
+            "AND recommends_deep = 1 AND status IN ('unread', 'read') "
+            "ORDER BY event_date DESC, id DESC",
+            (a["cik"], a["strategy_id"] or ""),
+        ).fetchall()
+        pending_triggers = [str(r["title"]) for r in tr_rows if r["title"]]
+    except sqlite3.OperationalError:
+        pending_triggers = []
 
     # Invalidation rules and confirmation milestones + latest status
     rule_rows = conn.execute(
@@ -137,8 +176,9 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
         review_cutoff = a["cutoff"]
         path_closest = None
 
-    # Upcoming dates extracted by DEEP from SEC filings (`datum` kind='date')
+    # Upcoming dates extracted by DEEP from SEC filings (`datum` kind='date') + Phase 4 `calendar_event`
     upcoming_events: List[Dict[str, Any]] = []
+    seen_ev_keys = set()
     cut_d = date.fromisoformat(cutoff)
     horizon_d = cut_d + timedelta(days=int(c["planning"]["event_pause_sessions"]) * 3 + 7)
     dat_rows = conn.execute(
@@ -153,14 +193,40 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
             if len(ev_dt_s) == 10:
                 ev_d = date.fromisoformat(ev_dt_s)
                 if cut_d <= ev_d <= horizon_d:
-                    upcoming_events.append({
-                        "date": ev_dt_s,
-                        "days_away": (ev_d - cut_d).days,
-                        "description": fields.get("event") or fields.get("description") or dr["quote"][:120],
-                        "source": f"{dr['form']} {dr['filed_at']}",
-                    })
+                    desc = str(fields.get("event") or fields.get("description") or dr["quote"][:120])
+                    key = (ev_dt_s, desc[:40].lower())
+                    if key not in seen_ev_keys:
+                        seen_ev_keys.add(key)
+                        upcoming_events.append({
+                            "date": ev_dt_s,
+                            "days_away": (ev_d - cut_d).days,
+                            "description": desc,
+                            "source": f"{dr['form']} {dr['filed_at']}",
+                        })
         except Exception:
             continue
+    try:
+        cal_rows = conn.execute(
+            "SELECT event_date, event_type, title, source FROM calendar_event "
+            "WHERE cik = ? AND event_type IN ('earnings', 'sec_date') AND event_date >= ? AND event_date <= ? "
+            "ORDER BY event_date ASC",
+            (a["cik"], cutoff, horizon_d.isoformat()),
+        ).fetchall()
+        for cr in cal_rows:
+            ev_dt_s = str(cr["event_date"])[:10]
+            desc = str(cr["title"] or cr["event_type"])
+            key = (ev_dt_s, desc[:40].lower())
+            if key not in seen_ev_keys:
+                seen_ev_keys.add(key)
+                ev_d = date.fromisoformat(ev_dt_s)
+                upcoming_events.append({
+                    "date": ev_dt_s,
+                    "days_away": (ev_d - cut_d).days,
+                    "description": desc,
+                    "source": f"calendario ({cr['source']})",
+                })
+    except sqlite3.OperationalError:
+        pass
     upcoming_events.sort(key=lambda x: x["date"])
 
     return {
@@ -171,13 +237,13 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
         "strategy_id": a["strategy_id"],
         "strategy_version": a["strategy_version"],
         "deep_cutoff": a["cutoff"],
-        "deep_price_at_analysis": round(float(a["price"]), 2) if a["price"] is not None else None,
+        "deep_price_at_analysis": _adj(a["price"]) if a["price"] is not None else None,
         "valuation": {
             "bear_mid": round(bear_mid, 2) if bear_mid is not None else None,
             "base_low": round(base_low, 2) if base_low is not None else None,
             "base_mid": round(base_mid, 2) if base_mid is not None else None,
             "base_high": round(base_high, 2) if base_high is not None else None,
-            "bull_mid": round(bull["value_mid"], 2) if bull.get("value_mid") is not None else None,
+            "bull_mid": _adj(bull["value_mid"]) if bull.get("value_mid") is not None else None,
             "weighted_value": round(weighted_val, 2) if weighted_val is not None else None,
             "weighted_return": round(weighted_ret, 4) if weighted_ret is not None else None,
             "current_fair_value_range": {"low": fair_lo, "high": fair_hi},
@@ -194,6 +260,8 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
             "triggered_invalidations": triggered_inv,
             "milestones_total": len(milestones),
             "milestones_met": met_milestones,
+            "pending_deep_review": bool(pending_triggers),
+            "pending_review_triggers": pending_triggers,
         },
         "invalidation_conditions": invalidation_rules,
         "upcoming_events": upcoming_events,

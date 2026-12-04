@@ -253,7 +253,7 @@
         <div class="border rounded p-3 h-100">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
-              <strong>{{ g.ticker }}</strong> <span class="text-secondary small">{{ g.name }}</span>
+              <a href="/company/{{ g.ticker }}?tab=novedades" class="fw-bold text-decoration-none">{{ g.ticker }}</a> <span class="text-secondary small">{{ g.name }}</span>
               {% if g.has_active_trigger %}
                 <span class="fed-pill fed-pill-red ms-1">Acompaña disparador</span>
               {% endif %}

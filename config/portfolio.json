@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "description": "Configuration for Portfolio, Watchlist, fast market updates, dividend withholding defaults and portfolio risk alerts.",
+  "version": "1.1.0",
+  "description": "Configuration for Portfolio, Watchlist, Investment Journal, New Money Assistant, fast market updates, dividend withholding defaults and portfolio risk alerts.",
   "base_currency": "EUR",
   "market": {
     "benchmark_symbol": "SPY",
@@ -26,6 +26,32 @@
   },
   "watchlist": {
     "near_ceiling_pct": 0.05
+  },
+  "journal": {
+    "exit_reasons": [
+      {"id": "tesis_debilitada_rota", "label": "Tesis debilitada / rota"},
+      {"id": "precio_sobre_valor", "label": "Precio por encima de valor"},
+      {"id": "mejor_alternativa", "label": "Mejor alternativa"},
+      {"id": "rebalanceo_peso", "label": "Rebalanceo por peso"},
+      {"id": "error_analisis", "label": "Error de análisis"},
+      {"id": "liquidez", "label": "Liquidez"}
+    ],
+    "note_tags": [
+      {"id": "reflexion", "label": "Reflexión"},
+      {"id": "tesis", "label": "Tesis"},
+      {"id": "resultados", "label": "Resultados"},
+      {"id": "riesgo", "label": "Riesgo"},
+      {"id": "entrada_salida", "label": "Entrada / salida"}
+    ],
+    "post_sale_horizons_days": [182, 365],
+    "closed_price_tracking_days": 400
+  },
+  "new_money": {
+    "default_target_position_weight": 0.12,
+    "min_target_position_weight": 0.01,
+    "max_target_position_weight": 0.50,
+    "max_thesis_alert_level": 1,
+    "near_full_position_pct": 0.95
   },
   "strategies": {
     "VALUE_INVESTING": "Value Investing",
