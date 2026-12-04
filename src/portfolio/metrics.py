@@ -22,12 +22,13 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from src.deep import fmt as F
 from src.deep import report as deep_report
 from src.deep import tracking as deep_tracking
 from src.deep import valuation as deep_val
 from src.deep.config import load as load_deep_cfg
 from src.portfolio.config import load as load_portfolio_cfg
-from src.portfolio.market import fx_on_date, latest_close, split_factor_between
+from src.portfolio.market import fx_on_date, latest_close, sector_label, split_factor_between
 from src.portfolio.store import splits_for_cik
 from src.screening.config.settings import settings
 from src.technical import bridge as tech_bridge
@@ -666,8 +667,8 @@ def evaluate_watchlist(
                     "strategy_id": sid,
                     "title": f"{tk} ({c['strategies'].get(sid, sid)}) — {zone_label}",
                     "detail": (
-                        f"Cotiza a {px:.2f} $ frente a techo {eff_ceiling:.2f} $ "
-                        + (f"(rentabilidad esperada hoy {deep['expected_return']*100:.1f} %)." if deep.get("expected_return") is not None else ".")
+                        f"Cotiza a {F.price(px)} frente a techo {F.price(eff_ceiling)} "
+                        + (f"(rentabilidad esperada hoy {F.pct(deep['expected_return'])})." if deep.get("expected_return") is not None else ".")
                     ),
                     "url": f"/company/{tk}?strategy={sid}",
                 })
@@ -701,11 +702,19 @@ def evaluate_portfolio(
     as_of: str,
     fast_quality: Optional[Dict[Tuple[str, str], Dict[str, Any]]] = None,
     cfg: Optional[Dict[str, Any]] = None,
+    cash_eur: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Full deterministic portfolio evaluation: past (EUR/USD, TWR vs SPY, MWR), future (DEEP
     expected return today), structure (strategy vs Macro bands, FF12/FF48, concentration) and risks
-    (weighted beta vs SPY, high-correlation alerts)."""
+    (weighted beta vs SPY, high-correlation alerts).
+
+    Position and sector weights (and their concentration alerts) are measured on the total capital:
+    shares plus the cash the user declares in Ajustes (`cash_eur`). The strategy mix, the expected
+    return and the beta are weighted over the shares only."""
+    from src import user_settings
+
     c = cfg or load_portfolio_cfg()
+    cash_eur = float(user_settings.value("cash_eur") if cash_eur is None else cash_eur)
     rcfg = c["risk"]
     fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map()
     fx_now = fx_on_date(fx_df, as_of) or 1.0
@@ -915,10 +924,14 @@ def evaluate_portfolio(
     w_red = float(rcfg["position_weight_red"])
     sec_alert = float(rcfg["sector_weight_alert"])
     default_tw = float((c.get("new_money") or {}).get("default_target_position_weight", w_amber))
+    cash_usd = cash_eur * fx_now
+    capital_usd = total_value_usd + cash_usd
 
     for p in open_positions:
-        w = (p["market_value_usd"] / total_value_usd) if total_value_usd > 1e-6 else 0.0
+        w = (p["market_value_usd"] / capital_usd) if capital_usd > 1e-6 else 0.0
+        w_stock = (p["market_value_usd"] / total_value_usd) if total_value_usd > 1e-6 else 0.0
         p["weight"] = round(w, 4)
+        p["weight_in_shares"] = round(w_stock, 4)
         raw_tw = p.get("target_weight")
         eff_tw = float(raw_tw) if (raw_tw is not None and float(raw_tw) > 0) else default_tw
         p["effective_target_weight"] = round(eff_tw, 4)
@@ -931,17 +944,17 @@ def evaluate_portfolio(
                 "kind": "concentration_position",
                 "severity": p["concentration_level"],
                 "ticker": p["ticker"],
-                "title": f"{p['ticker']} concentra el {w*100:.1f} % de la cartera",
-                "detail": f"Supera el umbral de vigilancia ({w_red*100:.0f} % rojo / {w_amber*100:.0f} % ámbar).",
+                "title": f"{p['ticker']} pesa el {F.pct(w)} de tu capital",
+                "detail": f"Supera el umbral de vigilancia ({F.pct(w_red, 0)} rojo / {F.pct(w_amber, 0)} ámbar) sobre acciones + liquidez.",
                 "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}",
             })
 
         if p["has_deep"] and p["expected_return"] is not None:
-            deep_w_sum += w
-            deep_ret_num += w * p["expected_return"]
+            deep_w_sum += w_stock
+            deep_ret_num += w_stock * p["expected_return"]
         if p["beta"] is not None:
-            beta_w_sum += w
-            beta_num += w * p["beta"]
+            beta_w_sum += w_stock
+            beta_num += w_stock * p["beta"]
 
         if p["has_deep"] and p["max_acceptable_price"] and p["price_usd"] and p["price_usd"] > p["max_acceptable_price"]:
             alerts.append({
@@ -949,7 +962,7 @@ def evaluate_portfolio(
                 "severity": "amber",
                 "ticker": p["ticker"],
                 "title": f"{p['ticker']} cotiza por encima de su techo de valoración DEEP",
-                "detail": f"Precio actual {p['price_usd']:.2f} $ frente a techo {p['max_acceptable_price']:.2f} $ ({p['distance_to_max_pct']*100:+.1f} %).",
+                "detail": f"Precio actual {F.price(p['price_usd'])} frente a techo {F.price(p['max_acceptable_price'])} ({F.pct(p['distance_to_max_pct'], 1, True)}).",
                 "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}&tab=deep",
             })
         if p["alert_level"] is not None and p["alert_level"] >= 2:
@@ -975,7 +988,7 @@ def evaluate_portfolio(
         sid = p["strategy_id"] or "UNASSIGNED"
         st_b = by_strategy.setdefault(sid, {"strategy_id": sid, "label": c["strategies"].get(sid, sid), "value_eur": 0.0, "weight": 0.0, "count": 0})
         st_b["value_eur"] += p["market_value_eur"]
-        st_b["weight"] += w
+        st_b["weight"] += w_stock
         st_b["count"] += 1
 
         s12 = p.get("industry_ff12") or "Other"
@@ -1023,8 +1036,8 @@ def evaluate_portfolio(
                 "kind": "concentration_sector",
                 "severity": "amber",
                 "ticker": r["sector"],
-                "title": f"Sector {r['sector']} concentra el {r['weight']*100:.1f} % de la cartera",
-                "detail": f"Supera el umbral sectorial del {sec_alert*100:.0f} % ({r['count']} posiciones).",
+                "title": f"El sector {sector_label(r['sector'])} pesa el {F.pct(r['weight'])} de tu capital",
+                "detail": f"Supera el umbral sectorial del {F.pct(sec_alert, 0)} sobre acciones + liquidez ({r['count']} posiciones).",
                 "url": "/portfolio",
             })
 
@@ -1048,7 +1061,7 @@ def evaluate_portfolio(
             "kind": "correlation",
             "severity": ca["level"],
             "ticker": f"{ca['ticker_a']}/{ca['ticker_b']}",
-            "title": f"{ca['label']}: {ca['ticker_a']} y {ca['ticker_b']} ({ca['correlation']:.2f})",
+            "title": f"{ca['label']}: {ca['ticker_a']} y {ca['ticker_b']} ({F.num(ca['correlation'], 2)})",
             "detail": f"Correlación semanal de 2 años sobre {ca['observations']} semanas; riesgo de exposición duplicada.",
             "url": "/portfolio",
         })
@@ -1080,6 +1093,9 @@ def evaluate_portfolio(
             "closed_count": len(closed_positions),
             "total_value_usd": round(total_value_usd, 2),
             "total_value_eur": round(total_value_eur, 2),
+            "cash_eur": round(cash_eur, 2),
+            "capital_eur": round(total_value_eur + cash_eur, 2),
+            "cash_weight": round(cash_usd / capital_usd, 4) if capital_usd > 1e-6 else None,
             "cost_basis_usd": round(total_cost_open_usd, 2),
             "cost_basis_eur": round(total_cost_open_eur, 2),
             "unrealized_usd": round(total_unreal_usd, 2),

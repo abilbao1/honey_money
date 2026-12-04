@@ -632,6 +632,21 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     return conn
 
 
+def backup_bytes() -> bytes:
+    """A consistent copy of data/federales.db (SQLite online backup, safe while other processes write)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        dest_path = Path(tmp) / "federales.db"
+        src, dest = connect(), sqlite3.connect(dest_path)
+        try:
+            src.backup(dest)
+        finally:
+            dest.close()
+            src.close()
+        return dest_path.read_bytes()
+
+
 def upsert(conn: sqlite3.Connection, table: str, row: Dict[str, Any], keys: Iterable[str]) -> None:
     """Insert or replace one row (keys: the columns that identify it)."""
     row = {k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v) for k, v in row.items()}

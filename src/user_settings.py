@@ -85,13 +85,8 @@ def stored() -> Dict[str, Any]:
 
 def value(key: str) -> Any:
     """The user's saved value, or the default (config/ or the setting's own)."""
-    spec = _BY_KEY[key]
     saved = stored()
-    if key in saved:
-        return saved[key]
-    if spec.get("file"):
-        return _get_path(_load_default(spec["file"]), key)
-    return spec.get("default")
+    return saved[key] if key in saved else _default(_BY_KEY[key])
 
 
 def apply(file: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -141,9 +136,7 @@ def save(conn: sqlite3.Connection, values: Dict[str, Any]) -> List[str]:
     default removes the override. Returns the keys changed."""
     changed = []
     for key, val in values.items():
-        spec = _BY_KEY[key]
-        default = _get_path(_load_default(spec["file"]), key) if spec.get("file") else spec.get("default")
-        if val == default:
+        if val == _default(_BY_KEY[key]):
             cur = conn.execute("DELETE FROM user_setting WHERE key=?", (key,))
         else:
             cur = conn.execute(
@@ -170,10 +163,7 @@ def rows() -> List[Dict[str, Any]]:
     saved = stored()
     out = []
     for spec in SETTINGS:
-        default = _get_path(_load_default(spec["file"]), spec["key"]) if spec.get("file") else spec.get("default")
-        if spec["key"] == "deep_llm_mode":
-            from src.deep.llm import env_or_config_backend
-            default = env_or_config_backend()
+        default = _default(spec)
         out.append({**spec, "value": saved.get(spec["key"], default), "default": default,
                     "overridden": spec["key"] in saved})
     return out
@@ -186,6 +176,20 @@ def clear_caches() -> None:
     from src.technical import config as tech
     for loader in (mon.load, pf.load, tech.load):
         loader.cache_clear()
+
+
+def default(key: str) -> Any:
+    return _default(_BY_KEY[key])
+
+
+def _default(spec: Dict[str, Any]) -> Any:
+    """The value without any user choice: config/ for most settings."""
+    if spec["key"] == "deep_llm_mode":
+        from src.deep.llm import env_or_config_backend
+        return env_or_config_backend()
+    if spec.get("file"):
+        return _get_path(_load_default(spec["file"]), spec["key"])
+    return spec.get("default")
 
 
 def _load_default(file: str) -> Dict[str, Any]:

@@ -152,14 +152,14 @@ MODULES: Tuple[NavModule, ...] = (
     ),
     NavModule(
         slug="settings",
-        title="Ajustes · Calidad de datos",
+        title="Ajustes",
         short_title="Ajustes",
         block="Evolución y control",
         url="/settings",
         icon="settings",
         status="ready",
         phase="Fase 3",
-        summary="Mantenimiento de la extracción SEC (`federales health`): informe de categorías y regresiones, y aprobación o ajuste de propuestas de etiquetas XBRL.",
+        summary="Tus preferencias (liquidez, modo de análisis, pesos, tramos, dividendos y avisos), copia de seguridad y, como apartado avanzado, la calidad de los datos SEC.",
     ),
 )
 

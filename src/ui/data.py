@@ -1068,6 +1068,7 @@ def _load_portfolio_and_watchlist(as_of: Optional[str] = None) -> Tuple[Dict[str
             "as_of": cut, "fx_eurusd": None,
             "summary": {
                 "open_count": 0, "closed_count": 0, "total_value_usd": 0.0, "total_value_eur": 0.0,
+                "cash_eur": 0.0, "capital_eur": 0.0, "cash_weight": None,
                 "cost_basis_usd": 0.0, "cost_basis_eur": 0.0, "unrealized_usd": 0.0, "unrealized_eur": 0.0,
                 "realized_usd": 0.0, "realized_eur": 0.0, "dividends_net_usd": 0.0, "dividends_net_eur": 0.0,
                 "total_pl_usd": 0.0, "total_pl_eur": 0.0, "stock_effect_eur": 0.0, "fx_effect_eur": 0.0,
@@ -1853,6 +1854,32 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
         pass
     events.sort(key=lambda e: (e["date"], e["ticker"]))
     return events[:12]
+
+
+def load_user_settings_view() -> Dict[str, Any]:
+    """The user's adjustable settings grouped for the Ajustes form, with values written as typed."""
+    from src import user_settings
+
+    def shown(kind: str, v: Any) -> str:
+        if v is None:
+            return ""
+        if kind == "pct":
+            return F.num(v * 100, 1).removesuffix(",0")
+        if kind == "tranches":
+            return " / ".join(F.num(x * 100, 1).removesuffix(",0") for x in v)
+        if kind == "money":
+            return F.num(v, 2).removesuffix(",00")
+        if kind == "days":
+            return str(int(v))
+        return str(v)
+
+    groups: Dict[str, List[Dict[str, Any]]] = {}
+    for r in user_settings.rows():
+        groups.setdefault(r["group"], []).append({
+            **r, "shown": shown(r["kind"], r["value"]), "default_shown": shown(r["kind"], r["default"]),
+            "unit": {"pct": "%", "money": "€", "days": "días"}.get(r["kind"], ""),
+        })
+    return {"groups": groups, "any_overridden": any(r["overridden"] for g in groups.values() for r in g)}
 
 
 def load_settings_health_view() -> Dict[str, Any]:

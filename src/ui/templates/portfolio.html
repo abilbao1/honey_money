@@ -76,6 +76,10 @@
       <div class="subheader">Valor de cartera</div>
       <div class="h2 mb-1 num">{{ s.total_value_eur|eur(2) }}</div>
       <div class="small text-secondary num">{{ s.total_value_usd|usd(2) }} · Coste {{ s.cost_basis_eur|eur(2) }}</div>
+      <div class="small text-secondary num">
+        Liquidez {{ s.cash_eur|eur(0) }} · Capital {{ s.capital_eur|eur(0) }}
+        {% if not s.cash_eur %}(<a href="/settings">indícala en Ajustes</a>){% endif %}
+      </div>
       <div class="small mt-1 num">
         Resultado EUR:
         <strong class="{% if s.total_pl_eur >= 0 %}text-success{% else %}text-danger{% endif %}">{{ s.total_pl_eur|eur(2, true) }}</strong>
@@ -261,7 +265,7 @@
               <a href="/company/{{ p.ticker }}?strategy={{ p.strategy_id }}" class="text-decoration-none">{{ p.ticker }}</a>
             </div>
             <div class="text-secondary small text-truncate" style="max-width: 175px;">{{ p.name }}</div>
-            <div class="text-secondary" style="font-size: 0.72rem;">{{ p.industry_ff12 }} · {{ p.industry_ff48 }}</div>
+            <div class="text-secondary" style="font-size: 0.72rem;">{{ p.industry_ff12|sector }} · {{ p.industry_ff48 }}</div>
           </td>
           <td>
             {% if p.has_deep %}
@@ -435,7 +439,7 @@
           {% for sec in pf.by_sector_ff12 %}
             <div class="mb-2">
               <div class="d-flex justify-content-between small mb-1">
-                <span><strong>{{ sec.sector }}</strong> ({{ sec.count }})</span>
+                <span><strong>{{ sec.sector|sector }}</strong> ({{ sec.count }})</span>
                 <span class="num">
                   {{ sec.weight|pct(1) }}
                   {% if sec.alert %}<span class="fed-pill fed-pill-amber ms-1">&ge;35 %</span>{% endif %}
@@ -595,7 +599,7 @@
       })
       .then(function(info) {
         msgEl.className = "small text-success align-self-center";
-        msgEl.textContent = info.name + " (" + info.industry_ff12 + ")" + (info.has_deep ? " · DEEP disponible" : " · Sin tesis DEEP todavía");
+        msgEl.textContent = info.name + " (" + info.industry_label + ")" + (info.has_deep ? " · DEEP disponible" : " · Sin tesis DEEP todavía");
         if (info.strategy_id && stSelect) {
           stSelect.value = info.strategy_id;
           hintEl.textContent = info.strategy_locked ? "(fija)" : "(auto)";

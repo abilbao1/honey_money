@@ -332,3 +332,12 @@ def test_new_money_assistant_edge_cases_multistrategy_and_stressed_macro(tmp_pat
     assert any(ex["ticker"] == "FHI" and "A la espera de revisión DEEP" in ex["reason"] for ex in res1["excluded"])
     # MSFT excluded cleanly for lacking DEEP thesis
     assert any(ex["ticker"] == "MSFT" and "Sin tesis DEEP" in ex["reason"] for ex in res1["excluded"])
+
+
+def test_target_weight_room_counts_the_declared_cash():
+    # 10.000 € in shares (1.000 € in the company) and 10.000 € cash: 12 % of 20.000 € = 2.400 € -> 1.400 € more
+    assert allocator._max_amount_for_target_weight(1000.0, 10000.0, 10000.0, 0.12) == 1400.0
+    # Without cash the new money makes the capital grow: (1.000 + x) / (10.000 + x) = 12 %
+    assert allocator._max_amount_for_target_weight(1000.0, 10000.0, 0.0, 0.12) == pytest.approx(227.27, abs=0.01)
+    assert allocator._capital_after(10000.0, 10000.0, 3000.0) == 20000.0      # paid from the cash
+    assert allocator._capital_after(10000.0, 1000.0, 3000.0) == 13000.0       # 2.000 € of new money

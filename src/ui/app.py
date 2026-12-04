@@ -7,12 +7,13 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from src.db import connect
 from src.portfolio import store as pf_store
+from src.portfolio.market import sector_label
 from src.screening.config.settings import settings
 from src.ui import data as D
 from src.ui.jobs import job_manager
@@ -113,6 +114,7 @@ def create_app() -> FastAPI:
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["pct"] = _fmt_pct
+    templates.env.filters["sector"] = sector_label
     templates.env.filters["pts"] = _fmt_pts
     templates.env.filters["usd"] = _fmt_usd
     templates.env.filters["eur"] = _fmt_eur
@@ -513,7 +515,47 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(
             request,
             "settings.html",
-            _ctx(request, "settings", "Ajustes · Calidad de datos", view=view),
+            _ctx(request, "settings", "Ajustes", view=view, user=D.load_user_settings_view()),
+        )
+
+    @app.post("/settings/user")
+    async def settings_user_save(request: Request):
+        from src import user_settings
+
+        form = await request.form()
+        conn = connect()
+        try:
+            # An emptied field goes back to its default.
+            values = {}
+            for k in (s["key"] for s in user_settings.SETTINGS if s["key"] in form):
+                raw = str(form[k]).strip()
+                values[k] = user_settings.validate(k, raw) if raw else user_settings.default(k)
+            changed = user_settings.save(conn, values)
+            return _redirect_msg("/settings", msg=f"Ajustes guardados ({len(changed)} cambiados)." if changed else "Sin cambios.")
+        except ValueError as exc:
+            return _redirect_msg("/settings", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/settings/user/reset")
+    def settings_user_reset():
+        from src import user_settings
+
+        conn = connect()
+        try:
+            user_settings.reset(conn)
+            return _redirect_msg("/settings", msg="Ajustes restablecidos a los valores por defecto.")
+        finally:
+            conn.close()
+
+    @app.get("/settings/backup")
+    def settings_backup():
+        from src.db import backup_bytes
+
+        return Response(
+            content=backup_bytes(),
+            media_type="application/vnd.sqlite3",
+            headers={"Content-Disposition": f'attachment; filename="federales_{date.today().isoformat()}.db"'},
         )
 
     @app.post("/settings/health/proposal/{proposal_id}/decide")

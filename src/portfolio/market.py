@@ -56,6 +56,18 @@ def _ff48_cfg() -> Dict[str, Any]:
     return json.loads((REPO_ROOT / "config" / "industries_ff48.json").read_text(encoding="utf-8"))
 
 
+FF12_LABELS = {
+    "NoDur": "Consumo no duradero", "Durbl": "Consumo duradero", "Manuf": "Industria", "Enrgy": "Energía",
+    "Chems": "Química", "BusEq": "Tecnología", "Telcm": "Telecomunicaciones", "Utils": "Servicios públicos",
+    "Shops": "Comercio y servicios", "Hlth": "Salud", "Money": "Finanzas", "Other": "Otros",
+}
+
+
+def sector_label(ff12: Optional[str]) -> str:
+    """Spanish name of a Fama-French 12 industry code (the code itself when unknown)."""
+    return FF12_LABELS.get(str(ff12 or "Other"), str(ff12))
+
+
 def classify_sic(sic: Optional[str]) -> Tuple[str, str]:
     """Returns (ff12_code, ff48_label) for a 4-digit SEC SIC code."""
     ff12 = _ff12_cfg()

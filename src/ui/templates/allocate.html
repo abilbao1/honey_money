@@ -80,8 +80,10 @@
       {% if r.portfolio_context.is_empty %}
         Cartera vacía (aportación inicial)
       {% else %}
-        Cartera actual: <strong class="num">{{ r.portfolio_context.current_total_eur|eur(0) }}</strong>
+        Capital: <strong class="num">{{ r.portfolio_context.current_capital_eur|eur(0) }}</strong>
+        (acciones {{ r.portfolio_context.current_total_eur|eur(0) }} + liquidez {{ r.portfolio_context.cash_eur|eur(0) }})
         → con aportación: <strong class="num">{{ r.portfolio_context.projected_total_eur|eur(0) }}</strong>
+        {% if not r.portfolio_context.cash_eur %}· <a href="/settings">indica tu liquidez en Ajustes</a>{% endif %}
       {% endif %}
     </span>
   </div>
@@ -89,7 +91,7 @@
     {% if r.portfolio_context.single_active_strategy_mode %}
       <div class="alert alert-secondary py-2 px-3 small mb-3">
         Actualmente solo hay candidatas DEEP activas en <strong>{{ r.portfolio_context.active_strategies|join(', ') or 'ninguna estrategia' }}</strong>.
-        Las bandas de Growth y Small Caps son orientativas para cuando se completen en la Fase 6 y no penalizan a tus candidatas vigentes.
+        Las bandas de las demás estrategias son solo orientativas y no penalizan a tus candidatas vigentes.
       </div>
     {% endif %}
     <div class="row g-3">
@@ -137,7 +139,7 @@
             <span class="badge bg-blue-lt text-blue">{{ c.strategy_label }}</span>
             <span class="badge {% if c.source == 'portfolio' %}bg-green-lt text-green{% else %}bg-azure-lt text-azure{% endif %}">{{ c.source_label }}</span>
           </div>
-          <div class="text-secondary small">{{ c.name }} · {{ c.industry_ff12 }}</div>
+          <div class="text-secondary small">{{ c.name }} · {{ c.industry_ff12|sector }}</div>
           <div class="d-flex flex-wrap gap-1 mt-2">
             <span class="fed-pill fed-pill-{{ c.readiness_color }}">{{ c.readiness_label }}</span>
             <span class="fed-pill fed-pill-{{ c.macro_fit.fit_color }}">{{ c.macro_fit.fit_label }}</span>

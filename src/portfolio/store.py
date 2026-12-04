@@ -25,6 +25,7 @@ from src.portfolio.market import (
     fx_on_date,
     latest_close,
     resolve_us_company,
+    sector_label,
     split_factor_between,
 )
 
@@ -264,6 +265,7 @@ def lookup_autofill(
         "ticker": comp["ticker"],
         "name": comp["name"],
         "industry_ff12": comp["industry_ff12"],
+        "industry_label": sector_label(comp["industry_ff12"]),
         "industry_ff48": comp["industry_ff48"],
         "strategy_id": strategy_id,
         "strategy_locked": bool(open_pos),

@@ -25,7 +25,7 @@
         </div>
         <div class="text-secondary small d-flex flex-wrap gap-3">
           <span>CIK <code>{{ view.cik }}</code></span>
-          <span>{{ comp.industry_ff12 }} · {{ comp.industry_ff48 }}</span>
+          <span>{{ comp.industry_ff12|sector }} · {{ comp.industry_ff48 }}</span>
           {% if view.price_usd is not none %}
             <span class="num">Precio hoy: <strong>{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
           {% endif %}
