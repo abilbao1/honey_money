@@ -334,18 +334,24 @@ def _evaluate_insiders_for_cik(
                 "url": url, "recommends_deep": False,
             })
 
-    # Cluster of >= 2 executive officers selling >= $1M in 30d
+    # Cluster of >= 2 executive officers selling >= $1M in 30d. The same sales must not raise one alert
+    # per person and another for the group: the individual alerts of its members fold into the cluster.
     if len(officers_selling) >= int(clu_cfg["min_officers"]):
         tot_cluster = sum(x["value"] for x in officers_selling)
         if tot_cluster >= float(clu_cfg["min_total_value_usd"]):
             names = ", ".join(f"{x['owner']} ({F.usd(x['value'])})" for x in sorted(officers_selling, key=lambda z: -z["value"])[:4])
             latest_dt = max(x["latest_date"] for x in officers_selling)
+            members = {x["owner"] for x in officers_selling}
+            folded = [e for e in events if e["event_type"] in _INDIVIDUAL_SALES and e["payload"]["owner"] in members]
+            events[:] = [e for e in events if e not in folded]
+            above = [f"{e['payload']['owner']} ({e['payload']['title']})" for e in folded if e["severity"] == "trigger"]
+            above_txt = f" Supera por sí sola el umbral individual la venta de {', '.join(above)}." if above else ""
             events.append({
                 "cik": cik, "ticker": ticker, "event_type": "insider_sale_cluster",
                 "severity": "trigger", "source": "insiders", "event_date": latest_dt,
                 "dedup_key": f"ins_cluster:{cik}:{latest_dt[:7]}",
                 "title": f"{ticker}: {len(officers_selling)} directivos venden discrecionalmente ({F.usd(tot_cluster)})",
-                "detail": f"Ventas fuera de 10b5-1 en los últimos {win_days} días: {names}.",
+                "detail": f"Ventas fuera de 10b5-1 en los últimos {win_days} días: {names}.{above_txt}",
                 "payload": {"count": len(officers_selling), "total_value_usd": round(tot_cluster, 2),
                             "owners": [x["owner"] for x in officers_selling]},
                 "url": _sec_filing_url(cik, officers_selling[0]["accessions"][0]) if officers_selling[0]["accessions"] else "",
@@ -382,6 +388,9 @@ def _evaluate_insiders_for_cik(
             })
 
     return events, latest_f4_date
+
+
+_INDIVIDUAL_SALES = ("insider_sale_ceo_cfo", "insider_sale_officer", "insider_sale_context")
 
 
 def _price_on_or_before(df: Optional[pd.DataFrame], target_date: str) -> Tuple[Optional[float], Optional[str]]:
@@ -564,6 +573,16 @@ def evaluate_triggers(
                         "detail": f"Presentado el {fdate}: {lsig.detail}. Recomienda revisar DEEP.",
                         "payload": {"form": form, "accession": acc, "items": items, "points": lsig.value, "leadership_detail": lsig.detail},
                         "url": url, "recommends_deep": True,
+                    }
+                elif (lsig.value or 0.0) > 0:
+                    ev = {
+                        "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_context",
+                        "severity": "context", "source": "sec", "event_date": fdate,
+                        "dedup_key": f"sec_8k_ctx:{cik}:{acc}",
+                        "title": f"{ticker}: relevo ordenado en la dirección ({form} 5.02)",
+                        "detail": f"Presentado el {fdate}: {lsig.detail}. Un relevo planificado es contexto; no dispara revisión.",
+                        "payload": {"form": form, "accession": acc, "items": items, "points": lsig.value, "leadership_detail": lsig.detail},
+                        "url": url, "recommends_deep": False,
                     }
                 else:
                     ev = {

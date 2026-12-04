@@ -194,8 +194,8 @@ def test_insiders_form4_thresholds_and_10b5_exclusion(tmp_path: Path):
         {"form": "4", "filingDate": "2026-04-14", "accessionNumber": "acc-dir-buy", "primaryDocument": "f5.xml"},
     ]
     xml_map = {
-        # CEO discretionary sale: 20% of stake, $1M across 4 tranches -> TRIGGER!
-        "acc-ceo-big": _form4_xml("Alice CEO", "Chief Executive Officer", True, True, "S", 10000, 100.0, 40000, tx_date="2026-04-10", tranches=4),
+        # CEO discretionary sale: 20% of stake, $500k across 4 tranches -> TRIGGER!
+        "acc-ceo-big": _form4_xml("Alice CEO", "Chief Executive Officer", True, True, "S", 5000, 100.0, 20000, tx_date="2026-04-10", tranches=4),
         # CFO discretionary sale: 3% of stake, $300k -> context only (below 10% threshold)
         "acc-cfo-small": _form4_xml("Bob CFO", "EVP &amp; CFO", True, False, "S", 3000, 100.0, 97000, tx_date="2026-04-11"),
         # Planned 10b5-1 sale of $10M -> IGNORED!
@@ -222,6 +222,49 @@ def test_insiders_form4_thresholds_and_10b5_exclusion(tmp_path: Path):
     assert types["insider_buy"] == ("positive", 0)
     # 10b5-1 planned sale must NOT appear
     assert all("Carol" not in r["title"] for r in rows)
+    assert "insider_sale_cluster" not in types        # CEO + CFO sold $800k together: below the group threshold
+    conn.close()
+
+
+def test_insider_cluster_folds_the_individual_alerts_of_its_members(tmp_path: Path):
+    conn = connect(tmp_path / "t.db")
+    _seed_tracked(conn, deep_cutoff="2026-01-15", in_portfolio=True)
+    mkt = {"DECK": _mk_series([("2026-01-15", 100.0), ("2026-04-15", 100.0)]),
+           "SPY": _mk_series([("2026-01-15", 500.0), ("2026-04-15", 500.0)])}
+    f4_rows = [
+        {"form": "4", "filingDate": "2026-04-10", "accessionNumber": "acc-ceo", "primaryDocument": "f1.xml"},
+        {"form": "4", "filingDate": "2026-04-11", "accessionNumber": "acc-cfo", "primaryDocument": "f2.xml"},
+    ]
+    xml_map = {
+        # CEO sells $1M (20 % of the stake: above the individual threshold), CFO $300k: $1.3M as a group
+        "acc-ceo": _form4_xml("Alice CEO", "Chief Executive Officer", True, True, "S", 10000, 100.0, 40000, tx_date="2026-04-10"),
+        "acc-cfo": _form4_xml("Bob CFO", "EVP &amp; CFO", True, False, "S", 3000, 100.0, 97000, tx_date="2026-04-11"),
+    }
+    for idx, k in enumerate(xml_map):
+        xml_map[k] = xml_map[k].replace(b"000111", f"00011{idx}".encode())
+    evaluate_triggers(conn, "2026-04-15", mkt, online=False, filings_fetcher=lambda *_: f4_rows,
+                      form4_fetcher=lambda cik, r, onl: xml_map.get(r["accessionNumber"]))
+    rows = [dict(r) for r in conn.execute("SELECT event_type, recommends_deep, detail FROM monitoring_event").fetchall()]
+    assert [r["event_type"] for r in rows] == ["insider_sale_cluster"]    # one alert for the same sales
+    assert rows[0]["recommends_deep"] == 1
+    assert "Alice CEO" in rows[0]["detail"] and "umbral individual" in rows[0]["detail"]
+    conn.close()
+
+
+def test_orderly_leadership_handover_is_context_only(tmp_path: Path):
+    conn = connect(tmp_path / "t.db")
+    _seed_tracked(conn, deep_cutoff="2026-01-15", in_portfolio=True)
+    mkt = {"DECK": _mk_series([("2026-01-15", 100.0), ("2026-03-25", 100.0)]),
+           "SPY": _mk_series([("2026-01-15", 500.0), ("2026-03-25", 500.0)])}
+    rows = [{"form": "8-K", "filingDate": "2026-03-18", "reportDate": "", "accessionNumber": "0001-26-000012",
+             "primaryDocument": "e2.htm", "items": "5.02"}]
+    body = ("Item 5.02. Jane Doe will retire as Chief Executive Officer and will remain as executive chair "
+            "during a transition period under the succession plan; John Smith will succeed her.")
+    evaluate_triggers(conn, "2026-03-25", mkt, online=False, filings_fetcher=lambda *_: rows,
+                      body_fetcher=lambda *_: body)
+    ev = dict(conn.execute("SELECT event_type, recommends_deep, title FROM monitoring_event").fetchone())
+    assert ev["event_type"] == "sec_8k_context" and ev["recommends_deep"] == 0
+    assert "relevo ordenado" in ev["title"]
     conn.close()
 
 
