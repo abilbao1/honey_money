@@ -134,6 +134,8 @@
       {% if dl.has_deep %}
         <div class="small num text-secondary">Techo DEEP: <strong>{{ dl.max_acceptable_price|usd(2) }}</strong> ({{ dl.distance_to_max_pct|pct(1, true) }})</div>
         <div class="small num text-secondary">Valor ponderado: {{ dl.weighted_value|usd(2) }}</div>
+      {% elif dl.basic %}
+        <div class="small text-secondary">Solo ficha básica sin LLM ({{ dl.basic.cutoff }}): sin techo de precio</div>
       {% else %}
         <div class="small text-secondary">Sin análisis DEEP para esta estrategia</div>
       {% endif %}
@@ -148,6 +150,9 @@
       {% if dl.has_deep %}
         <div class="small text-secondary">Tesis: <strong>{{ dl.thesis_state }}</strong> (alerta {{ dl.alert_level }})</div>
         <div class="small text-secondary">Riesgo trampa: {{ dl.risk_level }}</div>
+      {% elif dl.basic %}
+        <div class="small text-secondary">La ficha sin LLM no estima escenarios ni rentabilidad.</div>
+        <div class="small text-secondary">Riesgo trampa: {{ dl.basic.risk_level }} · fortalezas {{ dl.basic.strengths_met }}/{{ dl.basic.strengths|length }}</div>
       {% else %}
         <div class="small text-secondary">Ejecuta DEEP para estimar escenarios</div>
       {% endif %}
@@ -381,6 +386,9 @@
     </div>
     {% set deep = view.deep_view %}
     {% include "partials/deep_panel.html" %}
+  {% elif dl.basic %}
+    {% set b = dl.basic %}
+    {% include "partials/deep_basic.html" %}
   {% else %}
     <div class="card"><div class="card-body text-secondary">
       No hay análisis DEEP finalizado para <strong>{{ view.ticker }}</strong> en <strong>{{ view.selected_strategy_label }}</strong>.

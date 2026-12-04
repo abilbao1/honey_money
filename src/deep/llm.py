@@ -8,6 +8,7 @@ Backends (chosen in Ajustes; else environment variable DEEP_LLM_BACKEND; else co
          run continues where it left off.
 - skill: the prompt is written to data/deep/queue/<key>.request.json and the run goes on with what
          it can; the project skill `deep-llm` writes <key>.response.json; the next run picks it up.
+- none:  no LLM at all. DEEP stops after the Python figures with a basic sheet (src/deep/run.basic_sheet).
 """
 import hashlib
 import json
@@ -80,6 +81,8 @@ def ask(conn: sqlite3.Connection, stage: str, system: str, user: str) -> tuple:
     hit = cached(conn, key)
     if hit is not None:
         return key, hit
+    if backend() == "none":
+        raise Unavailable("modo sin LLM elegido en Ajustes")
     cpt = load()["reading"]["chars_per_token"]
     if backend() == "skill":
         q = queue_dir()

@@ -213,13 +213,29 @@ _NO_DEEP_KEYS = (
     "analysis_id", "deep_cutoff", "discount_rate", "expected_return", "expected_return_at_analysis",
     "weighted_value", "max_acceptable_price", "attractive_low", "attractive_high", "distance_to_max_pct",
     "thesis_state", "alert_level", "alert_label", "risk_level", "fast_quality_fallback", "tech_status",
-    "tech_status_es",
+    "tech_status_es", "basic",
 )
 
 
 def no_deep_snapshot() -> Dict[str, Any]:
     """Same keys as a DEEP snapshot, all empty: screens can read them without special cases."""
     return {"has_deep": False, **{k: None for k in _NO_DEEP_KEYS}}
+
+
+def latest_basic_sheet(conn: sqlite3.Connection, cik: str, strategy_id: str) -> Optional[Dict[str, Any]]:
+    """The basic sheet of DEEP without LLM (src/deep/run.basic_sheet) when it is the newest analysis
+    of `(cik, strategy_id)`; None when there is none or a full analysis is newer."""
+    row = conn.execute(
+        "SELECT a.id, a.cutoff, a.stage FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.cik=? AND f.strategy_id=? AND a.stage IN ('done', 'basic') ORDER BY a.id DESC LIMIT 1",
+        (cik, strategy_id),
+    ).fetchone()
+    if not row or row["stage"] != "basic":
+        return None
+    res = conn.execute("SELECT content FROM result WHERE analysis_id=? AND name='basic'", (row["id"],)).fetchone()
+    if not res:
+        return None
+    return {**json.loads(res["content"]), "analysis_id": int(row["id"]), "cutoff": row["cutoff"]}
 
 
 def deep_snapshot_for_pair(
@@ -243,7 +259,7 @@ def deep_snapshot_for_pair(
         (cik, strategy_id),
     ).fetchone()
     if not row:
-        return no_deep_snapshot()
+        return {**no_deep_snapshot(), "basic": latest_basic_sheet(conn, cik, strategy_id)}
 
     aid = int(row["id"])
     ctx = tech_bridge.load_deep_context(conn, aid, as_of)
@@ -327,6 +343,7 @@ def deep_snapshot_for_pair(
         "fast_quality_fallback": fast_q,
         "tech_status": tp["plan_status"] if tp else None,
         "tech_status_es": tech_report.STATUS_ES.get(tp["plan_status"], tp["plan_status"]) if tp else None,
+        "basic": None,
     }
 
 
@@ -625,6 +642,8 @@ def evaluate_watchlist(
                 zone, zone_color, zone_label = "above_ceiling", "red", "Sobre precio máximo"
         elif deep.get("has_deep"):
             zone, zone_color, zone_label = "no_price", "none", "Sin precio reciente"
+        elif deep.get("basic"):
+            zone, zone_color, zone_label = "basic_only", "none", "Ficha básica sin LLM: sin techo"
 
         dist_eff = round(px / eff_ceiling - 1.0, 4) if (px is not None and eff_ceiling and eff_ceiling > 0) else None
         raw_tw = it.get("target_weight")
@@ -652,6 +671,7 @@ def evaluate_watchlist(
             "risk_level": deep.get("risk_level"),
             "tech_status": deep.get("tech_status"),
             "tech_status_es": deep.get("tech_status_es"),
+            "basic": deep.get("basic"),
             "fast_quality": quality_score,
             "zone": zone,
             "zone_color": zone_color,
@@ -886,6 +906,7 @@ def evaluate_portfolio(
             "risk_level": deep.get("risk_level"),
             "tech_status": deep.get("tech_status"),
             "tech_status_es": deep.get("tech_status_es"),
+            "basic": deep.get("basic"),
             "fast_quality": quality_score,
             "beta": beta,
             "trades_count": len(p_trades),

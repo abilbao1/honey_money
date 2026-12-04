@@ -10,6 +10,9 @@ Resumable: every step stores its result and a new run only does what is missing 
 waiting for the LLM leaves the company at that stage). A finished analysis is never rewritten: its
 `inputs_key` is the fingerprint of the documents, the configuration, the strategy profile, the
 prompts and the cutoff, and any change creates a new analysis; the latest finished one is current.
+
+Without an LLM (mode «sin LLM» in Ajustes) the analysis stops after the Python figures at stage
+`basic` with a basic sheet (`basic_sheet`): dangers, strengths, value without growth and reverse DCF.
 """
 import hashlib
 import json
@@ -348,8 +351,11 @@ def _base_rates_text(lim: Dict[str, Any], react: Optional[Dict[str, Any]], growt
     return "\n".join(out) or "(sin tasas base para esta fecha de corte: `federales deep base-rates`)"
 
 
-def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str], profile: Dict[str, Any]) -> str:
+def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str], profile: Dict[str, Any],
+                no_llm: bool = False) -> str:
     h = hashlib.sha256()
+    if no_llm:            # a basic sheet must never stand for the full analysis of the same inputs
+        h.update(b"no_llm|")
     files = [CONFIG_FILE, ROOT / "config" / "industries_ff48.json"] + sorted(PROMPTS_DIR.glob("*.md")) + profile_files(profile)
     for f in files:
         h.update(str(f.relative_to(ROOT)).encode() + f.read_bytes())
@@ -470,13 +476,16 @@ def analyse(
     sc_cfg = profile.get("scenarios") or {}
     wanted = profile_signals(profile)
     use_hl = sc_cfg.get("mode", "half_life") == "half_life"
+    no_llm = llm.backend() == "none"
     doc_ids = collect(conn, comp.cik, cutoff, online)
-    key = _inputs_key(conn, run_id, cutoff, doc_ids, profile)
+    key = _inputs_key(conn, run_id, cutoff, doc_ids, profile, no_llm)
     row = conn.execute("SELECT id, stage FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
     if row and row["stage"] == "done" and not force_new:
         report.write(conn, row["id"], fast)
         return "done"
-    if row and row["stage"] == "done" and force_new:
+    if row and row["stage"] == "basic" and not force_new:
+        return "basic"
+    if row and row["stage"] in ("done", "basic") and force_new:
         # Never overwrite a finished analysis; append a deterministic revision suffix for same-day forced re-runs
         rev_n = conn.execute(
             "SELECT COUNT(*) FROM analysis WHERE cik=? AND fast_run_id=? AND cutoff=?",
@@ -508,7 +517,7 @@ def analyse(
             logger.warning(f"  {comp.ticker}: no se pudieron descargar titulares de Finnhub ({exc})")
     _store_signals(conn, aid, sigs, profile)
     stage("reading")
-    waiting = sum(read.read_document(conn, d, comp.name, profile=profile)[1] for d in doc_ids)
+    waiting = 0 if no_llm else sum(read.read_document(conn, d, comp.name, profile=profile)[1] for d in doc_ids)
     if waiting:
         logger.info(f"  {comp.ticker}: {waiting} fragmentos esperan al LLM")
         return "reading"
@@ -593,6 +602,10 @@ def analyse(
     _store_signals(conn, aid, sigs, profile)
     _result(conn, aid, "guidance", checks)
     _result(conn, aid, "dates", stated.future_dates(conn, doc_ids, cutoff, profile=profile))
+    if no_llm:
+        _result(conn, aid, "basic", basic_sheet(sigs, profile, b))
+        logger.info(f"  {comp.ticker}: ficha básica sin LLM (peligros, fortalezas, valor sin crecimiento y DCF inverso)")
+        return stage("basic")
 
     if news.tone(conn, aid, comp.name, comp.ticker, cutoff, online) == "waiting":
         return stage("news")
@@ -831,6 +844,40 @@ def analyse(
     return "done"
 
 
+def basic_sheet(sigs: List[S.Signal], profile: Dict[str, Any], b: Optional[V.Base]) -> Dict[str, Any]:
+    """What DEEP can say without an LLM, all computed in Python: the strategy's danger checklist and
+    strengths, the value without growth and the growth the price discounts (reverse DCF). No thesis,
+    no scenarios: so no ceiling price and no expected return."""
+    rows, reds = S.checklist(sigs, profile)
+    tests = (profile.get("checklist") or {}).get("tests") or {}
+    by = {s.name: s for s in sigs}
+    dangers = [
+        {"test": t, "label": tests[t].get("label", t), "color": s.color,
+         "severity": tests[t].get("severity", "critical"), "detail": s.detail}
+        for t, s in rows if s is not None and s.color in ("red", "amber")
+    ]
+    dangers.sort(key=lambda d: (d["color"] != "red", d["severity"] != "critical"))
+    strengths = S.evaluate_strengths(by, profile)
+    price = b.price if b else None
+    ngv = by["no_growth_value_per_share"].value if "no_growth_value_per_share" in by else None
+    rdcf = by.get("reverse_dcf_growth")
+    return {
+        "risk_level": S.risk_level(reds, profile, rows),
+        "reds": reds,
+        "tests_total": len(rows),
+        "tests_missing": sum(1 for _, s in rows if s is None or s.color is None),
+        "dangers": dangers,
+        "strengths": strengths,
+        "strengths_met": sum(1 for x in strengths if x["met"]),
+        "price": price,
+        "no_growth_value_per_share": ngv,
+        "no_growth_margin_of_safety": (ngv / price - 1.0) if (ngv is not None and price) else None,
+        "reverse_dcf_growth": rdcf.value if rdcf else None,
+        "reverse_dcf_detail": rdcf.detail if rdcf else "",
+        "revenue_growth_ttm": by["revenue_ttm_yoy"].value if "revenue_ttm_yoy" in by else None,
+    }
+
+
 def _stop(stage_name: str, ticker: str, what: str, errors: List[str]) -> str:
     logger.warning(f"  {ticker}: {what} no pasa el validador tras los reintentos; el análisis se para aquí:\n    - "
                    + "\n    - ".join(errors))
@@ -970,7 +1017,7 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
         except llm.Unavailable as e:
             logger.warning(f"  {comp.ticker}: ningún proveedor del LLM responde ahora ({str(e)[:200]}). Sigue con la siguiente.")
             out[comp.ticker] = "llm-unavailable"
-    n = llm.pending()
+    n = llm.pending() if llm.backend() == "skill" else 0
     if n:
         logger.info(f"{n} peticiones esperan respuesta en {llm.queue_dir()} (skill deep-llm); después, vuelve a lanzar.")
     return out
@@ -1148,7 +1195,7 @@ def review(
                 "triggers_resolved": resolved_cnt,
             }
 
-        n = llm.pending()
+        n = llm.pending() if llm.backend() == "skill" else 0
         if n:
             logger.info(f"{n} peticiones esperan respuesta en {llm.queue_dir()} (skill deep-llm); después, vuelve a lanzar.")
         return out

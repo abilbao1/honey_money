@@ -392,6 +392,9 @@ def evaluate_new_money(
             )
             return
 
+        if not has_deep and rec.get("basic"):
+            _reject("Solo tiene la ficha básica de DEEP sin LLM: sin escenarios no hay techo de precio ni rentabilidad esperada.")
+            return
         if not has_deep or exp_ret is None or max_p is None:
             _reject("Sin tesis DEEP finalizada para esta estrategia.")
             return
