@@ -71,6 +71,10 @@ def markers(snap: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[
             out[f"M:{k}"] = v
 
     # Rates
+    us2y = r.get("us2y") or {}
+    put("us2y", _fmt_pct(us2y.get("value")))
+    put("us2y_chg_3m", _fmt_pts(us2y.get("change_3m"), 2, True))
+    put("us2y_pctl", _fmt_pctl(us2y.get("percentile_hist")))
     put("us10y", _fmt_pct(r["us10y"].get("value")))
     put("us10y_chg_3m", _fmt_pts(r["us10y"].get("change_3m"), 2, True))
     put("us10y_pctl", _fmt_pctl(r["us10y"].get("percentile_hist")))
@@ -88,6 +92,12 @@ def markers(snap: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[
     put("bbb_oas", _fmt_pct(cr["bbb_oas"].get("value")))
     put("bbb_chg_3m", _fmt_pts(cr["bbb_oas"].get("change_3m"), 2, True))
     put("bbb_pctl", _fmt_pctl(cr["bbb_oas"].get("percentile_hist")))
+    ccc = cr.get("ccc_oas") or {}
+    put("ccc_oas", _fmt_pct(ccc.get("value")))
+    put("ccc_chg_3m", _fmt_pts(ccc.get("change_3m"), 2, True))
+    nfci = cr.get("nfci") or {}
+    put("nfci", _fmt_num(nfci.get("value"), 2, True))
+    put("nfci_chg_3m", _fmt_num(nfci.get("change_3m"), 2, True))
 
     # Curve
     put("curve", _fmt_pct(cv["curve_10y_2y"].get("value"), 2, True))
@@ -105,6 +115,18 @@ def markers(snap: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[
     put("spy_chg_3m", (_fmt_num(t["spy"].get("change_3m"), 2, True) + " $") if t["spy"].get("change_3m") is not None else None)
     if t.get("spy_drawdown_52w") is not None:
         put("spy_dd_52w", _fmt_pct(t["spy_drawdown_52w"] * 100.0, 1, True))
+    qqq = t.get("qqq") or {}
+    put("qqq", (_fmt_num(qqq.get("value"), 2) + " $") if qqq.get("value") is not None else None)
+    put("qqq_sma200", (_fmt_num(t.get("qqq_sma200"), 2) + " $") if t.get("qqq_sma200") is not None else None)
+    if t.get("qqq_drawdown_52w") is not None:
+        put("qqq_dd_52w", _fmt_pct(t["qqq_drawdown_52w"] * 100.0, 1, True))
+    iwm = t.get("iwm") or {}
+    put("iwm", (_fmt_num(iwm.get("value"), 2) + " $") if iwm.get("value") is not None else None)
+    put("iwm_sma200", (_fmt_num(t.get("iwm_sma200"), 2) + " $") if t.get("iwm_sma200") is not None else None)
+    if t.get("iwm_drawdown_52w") is not None:
+        put("iwm_dd_52w", _fmt_pct(t["iwm_drawdown_52w"] * 100.0, 1, True))
+    if t.get("iwm_to_spy_3m") is not None:
+        put("iwm_to_spy_3m", _fmt_pct(t["iwm_to_spy_3m"] * 100.0, 1, True))
 
     # Suggested & base allocation weights
     sw = alloc.get("suggested_weights") or {}

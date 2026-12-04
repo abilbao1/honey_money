@@ -187,3 +187,138 @@ def test_explain_validator_and_filler_enforce_grounding_and_citations():
     assert "comprar" in joined
     assert "N99" in joined
     assert "entre 2 y 4" in joined
+
+
+def test_credit_direction_short_rates_iwm_qqq_pullback_and_internal_thermometer():
+    cfg = macro_cfg.load()
+    n = 260
+    # 1. Tense HY easing (-1.0 pt over 3m) + 2Y falling + IWM -14% pullback (SPY flat) -> Small Caps boosted & review_watchlist
+    hy_easing = [6.2] * (n - 64) + [6.2 - 1.0 * i / 63 for i in range(64)]  # ends at 5.2% (tenso, estrechandose)
+    us2y_falling = [4.5] * (n - 64) + [4.5 - 0.7 * i / 63 for i in range(64)]
+    iwm_pull = [220.0] * (n - 30) + [220.0 - 31.0 * i / 29 for i in range(30)]  # -14.1% drawdown
+    qqq_pull = [500.0] * (n - 30) + [500.0 - 85.0 * i / 29 for i in range(30)]  # -17.0% drawdown
+    series = {
+        "us2y": _make_series(us2y_falling),
+        "us10y": _make_series([4.0] * n),
+        "us10y_real": _make_series([1.4] * n),
+        "curve_10y_2y": _make_series([0.2] * n),
+        "hy_oas": _make_series(hy_easing),
+        "bbb_oas": _make_series([1.5] * n),
+        "ccc_oas": _make_series([10.5] * (n - 64) + [10.5 - 1.2 * i / 63 for i in range(64)]),
+        "nfci": _make_series([-0.2] * n),
+        "vix": _make_series([19.0] * n),
+        "vix3m": _make_series([21.0] * n),
+        "spy": _make_series([500.0] * n),
+        "qqq": _make_series(qqq_pull),
+        "iwm": _make_series(iwm_pull),
+    }
+    snap = engine.evaluate(series, "2026-11-27", internal={}, cfg=cfg)
+    assert snap["rates"]["us2y_trend_3m"] == "bajando"
+    assert snap["credit"]["state"] == "tenso"
+    assert snap["credit"]["direction"] == "estrechandose"
+    assert snap["tactical"]["spy_state"] == "alcista"
+    assert snap["tactical"]["iwm_state"] == "correccion"
+    assert snap["tactical"]["qqq_state"] == "correccion"
+    assert snap["tactical"]["review_watchlist"] is True
+    assert snap["allocation"]["suggested_weights"]["SMALL_CAP_ASYMMETRY"] > cfg["allocation"]["base_weights"]["SMALL_CAP_ASYMMETRY"]
+
+    # 2. Internal thermometer: attractive DEEP return in Small (+16% vs 11% hurdle) & stretched Value (+7.5% vs 9%)
+    neutral_series = {
+        "us2y": _make_series([3.5] * n),
+        "us10y": _make_series([4.0] * n),
+        "us10y_real": _make_series([1.4] * n),
+        "curve_10y_2y": _make_series([0.5] * n),
+        "hy_oas": _make_series([4.0] * n),
+        "bbb_oas": _make_series([1.3] * n),
+        "ccc_oas": _make_series([8.0] * n),
+        "nfci": _make_series([-0.3] * n),
+        "vix": _make_series([17.0] * n),
+        "vix3m": _make_series([19.0] * n),
+        "spy": _make_series([500.0] * n),
+        "qqq": _make_series([500.0] * n),
+        "iwm": _make_series([220.0] * n),
+    }
+    internal = {
+        "VALUE_INVESTING": {"strategy_version": "2.2.0", "data_cutoff": "2026-11-22", "survivors": 600,
+                            "selected_count": 2, "manual_eligible_count": 5, "deep_analysed": 3, "deep_weighted_return_median": 0.075},
+        "MID_LARGE_COMPOUNDER": {"strategy_version": "4.0.0", "data_cutoff": "2026-11-22", "survivors": 300,
+                                 "selected_count": 0, "manual_eligible_count": 0, "deep_analysed": 0, "deep_weighted_return_median": None},
+        "SMALL_CAP_ASYMMETRY": {"strategy_version": "4.0.0", "data_cutoff": "2026-11-22", "survivors": 145,
+                                "selected_count": 1, "manual_eligible_count": 4, "deep_analysed": 2, "deep_weighted_return_median": 0.16,
+                                "deep_asymmetry_median": 0.55},
+    }
+    snap_int = engine.evaluate(neutral_series, "2026-11-27", internal=internal, cfg=cfg)
+    w_int = snap_int["allocation"]["suggested_weights"]
+    assert w_int["SMALL_CAP_ASYMMETRY"] > cfg["allocation"]["base_weights"]["SMALL_CAP_ASYMMETRY"]
+    assert w_int["VALUE_INVESTING"] < cfg["allocation"]["base_weights"]["VALUE_INVESTING"]
+    assert any("Termómetro interno" in r for r in snap_int["allocation"]["reasons"])
+    md = report.render_markdown(snap_int)
+    assert "+55 %" in md and "Bono EE. UU. 2 años" in md and "Russell 2000 (IWM" in md
+
+
+def test_fetch_csv_merge_preserves_history_and_short_history_is_flagged(tmp_path):
+    from src.macro import fetch
+
+    p = tmp_path / "fred_BAMLH0A0HYM2.csv"
+    fetch._write_csv(p, [("2021-06-30", 3.10), ("2022-06-30", 5.87), ("2024-01-02", 3.40)])
+    # Vendor returns only rolling 3y window (missing 2021/2022), with updated 2024 value
+    fetch._write_csv(p, [("2024-01-02", 3.45), ("2026-12-02", 3.50)])
+    pts = fetch._parse_csv(p, "2026-12-04")
+    by_d = dict(pts)
+    assert by_d["2021-06-30"] == 3.10 and by_d["2022-06-30"] == 5.87
+    assert by_d["2024-01-02"] == 3.45 and by_d["2026-12-02"] == 3.50
+
+    # Short history (<5y) gets marked with (3a*) in report so rolling vendor percentiles never mislead
+    short_hy = _make_series([3.0 + (i % 10) * 0.05 for i in range(400)], end_date="2026-11-27")
+    snap = engine.evaluate({"hy_oas": short_hy}, "2026-11-27", internal={})
+    assert snap["credit"]["hy_oas"]["short_history"] is True
+    assert "a*)" in report.render_markdown(snap)
+
+
+def test_mid_large_compounders_no_high_real_rate_penalty_but_react_to_rate_velocity_qqq_and_fast_valuation():
+    cfg = macro_cfg.load()
+    n = 260
+    base_neutral = {
+        "us2y": _make_series([4.0] * n),
+        "us10y": _make_series([4.6] * n),
+        "us10y_real": _make_series([2.3] * n),   # high real rates, stable (no fast jump)
+        "curve_10y_2y": _make_series([0.6] * n),
+        "hy_oas": _make_series([4.0] * n),
+        "bbb_oas": _make_series([1.3] * n),
+        "ccc_oas": _make_series([8.0] * n),
+        "nfci": _make_series([-0.3] * n),
+        "vix": _make_series([17.0] * n),
+        "vix3m": _make_series([19.0] * n),
+        "spy": _make_series([500.0] * n),
+        "qqq": _make_series([500.0] * n),
+        "iwm": _make_series([220.0] * n),
+    }
+    # 1. Stable high real rates do NOT penalize MID_LARGE_COMPOUNDER
+    snap_hi = engine.evaluate(base_neutral, "2026-11-27", internal={}, cfg=cfg)
+    assert snap_hi["rates"]["level"] == "altos"
+    assert snap_hi["rates"]["real_trend_3m"] == "estables"
+    assert snap_hi["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] == cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
+
+    # 2. Fast-rising real rates (+0.60 pts in 3m) DO pressure compounders & small caps
+    fast_real = dict(base_neutral)
+    fast_real["us10y_real"] = _make_series([1.7] * (n - 64) + [1.7 + 0.6 * i / 63 for i in range(64)])
+    snap_vel = engine.evaluate(fast_real, "2026-11-27", internal={}, cfg=cfg)
+    assert snap_vel["rates"]["real_trend_3m"] == "subiendo"
+    assert snap_vel["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] < cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
+
+    # 3. QQQ -18% pullback + attractive FAST Top-15 valuation (>=85) boosts compounders; stretched FAST (<55) trims them
+    qqq_dip = dict(base_neutral)
+    qqq_dip["us10y_real"] = _make_series([1.2] * n)
+    qqq_dip["qqq"] = _make_series([500.0] * (n - 30) + [500.0 - 90.0 * i / 29 for i in range(30)])
+    int_att = {"MID_LARGE_COMPOUNDER": {"strategy_version": "4.0.0", "data_cutoff": "2026-11-22", "survivors": 300,
+                                        "selected_count": 2, "manual_eligible_count": 10, "selected_valuation_median": 88.0,
+                                        "deep_analysed": 0, "deep_weighted_return_median": None}}
+    snap_dip = engine.evaluate(qqq_dip, "2026-11-27", internal=int_att, cfg=cfg)
+    assert snap_dip["tactical"]["qqq_state"] == "correccion"
+    assert snap_dip["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] >= 0.48
+
+    int_str = {"MID_LARGE_COMPOUNDER": {"strategy_version": "4.0.0", "data_cutoff": "2026-11-22", "survivors": 300,
+                                        "selected_count": 0, "manual_eligible_count": 5, "selected_valuation_median": 48.0,
+                                        "deep_analysed": 0, "deep_weighted_return_median": None}}
+    snap_str = engine.evaluate({**base_neutral, "us10y_real": _make_series([1.2] * n)}, "2026-11-27", internal=int_str, cfg=cfg)
+    assert snap_str["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] < cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]

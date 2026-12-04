@@ -1,8 +1,9 @@
 {
-  "version": "1.1.0",
-  "description": "Deterministic market-climate and multi-strategy context (zero lagging macro prints; daily market prices + internal FAST/DEEP comparison).",
+  "version": "2.0.0",
+  "description": "Deterministic market-climate and multi-strategy context for Value, Mid/Large Compounders and Small/Micro Caps (daily/weekly market prices + credit direction/CCC/NFCI + short-term 2Y rates + IWM/QQQ/SPY + internal FAST/DEEP thermometer).",
   "cache_max_age_hours": 12,
   "history_years": 10,
+  "min_percentile_years": 5.0,
   "windows_trading_days": {
     "1m": 21,
     "3m": 63,
@@ -12,27 +13,39 @@
   "fred": {
     "base_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}",
     "series": {
+      "us2y": {"id": "DGS2", "label": "Bono EE. UU. 2 años (ciclo Fed)", "unit": "pct"},
       "us10y": {"id": "DGS10", "label": "Bono EE. UU. 10 años", "unit": "pct"},
       "us10y_real": {"id": "DFII10", "label": "Tipo real EE. UU. 10 años (TIPS)", "unit": "pct"},
       "curve_10y_2y": {"id": "T10Y2Y", "label": "Pendiente curva 10A − 2A", "unit": "pct"},
       "hy_oas": {"id": "BAMLH0A0HYM2", "label": "Diferencial de crédito High Yield (OAS)", "unit": "pct"},
-      "bbb_oas": {"id": "BAMLC0A4CBBB", "label": "Diferencial de crédito BBB (OAS)", "unit": "pct"}
+      "bbb_oas": {"id": "BAMLC0A4CBBB", "label": "Diferencial de crédito BBB (OAS)", "unit": "pct"},
+      "ccc_oas": {"id": "BAMLH0A3HYC", "label": "Diferencial crédito CCC y peor (tramo débil)", "unit": "pct"},
+      "nfci": {"id": "NFCI", "label": "Condiciones financieras Fed Chicago (NFCI)", "unit": "index"}
     }
   },
   "yahoo": {
     "series": {
       "vix": {"symbol": "^VIX", "label": "VIX (volatilidad implícita 30d)", "unit": "level"},
       "vix3m": {"symbol": "^VIX3M", "label": "VIX3M (volatilidad implícita 3m)", "unit": "level"},
-      "spy": {"symbol": "SPY", "label": "S&P 500 (SPY)", "unit": "price"}
+      "spy": {"symbol": "SPY", "label": "S&P 500 (SPY)", "unit": "price"},
+      "qqq": {"symbol": "QQQ", "label": "Nasdaq-100 Growth (QQQ)", "unit": "price"},
+      "iwm": {"symbol": "IWM", "label": "Russell 2000 Small Caps (IWM)", "unit": "price"}
     }
   },
   "thresholds": {
     "equity_hurdle_rate_pct": 9.0,
+    "strategy_hurdle_rates_pct": {
+      "VALUE_INVESTING": 9.0,
+      "MID_LARGE_COMPOUNDER": 10.0,
+      "SMALL_CAP_ASYMMETRY": 11.0
+    },
     "rates": {
       "real_high": 2.0,
       "real_low": 0.5,
       "nominal_high": 4.5,
       "nominal_low": 2.5,
+      "short_high": 4.25,
+      "short_low": 2.0,
       "trend_3m_change_pts": 0.40
     },
     "credit": {
@@ -41,8 +54,15 @@
       "hy_stress": 6.0,
       "hy_jump_1m_alert": 1.0,
       "hy_jump_3m_alert": 1.0,
+      "hy_direction_3m_pts": 0.50,
+      "hy_direction_1m_pts": 0.40,
       "bbb_tense": 1.65,
-      "bbb_stress": 2.25
+      "bbb_stress": 2.25,
+      "ccc_tense": 9.5,
+      "ccc_stress": 12.0,
+      "ccc_jump_3m_alert": 1.5,
+      "nfci_tight": 0.0,
+      "nfci_stress": 0.5
     },
     "curve": {
       "inverted_below": 0.0,
@@ -58,6 +78,16 @@
       "sma_window": 200,
       "pullback_drawdown": -0.10,
       "bear_drawdown": -0.20
+    },
+    "qqq": {
+      "sma_window": 200,
+      "pullback_drawdown": -0.15,
+      "bear_drawdown": -0.25
+    },
+    "iwm": {
+      "sma_window": 200,
+      "pullback_drawdown": -0.10,
+      "bear_drawdown": -0.20
     }
   },
   "allocation": {
@@ -69,19 +99,35 @@
     },
     "strategy_labels": {
       "VALUE_INVESTING": "Value Investing (calidad barata)",
-      "MID_LARGE_COMPOUNDER": "Growth / Compounders (futura Fase 4)",
-      "SMALL_CAP_ASYMMETRY": "Small Caps (futura Fase 4)"
+      "MID_LARGE_COMPOUNDER": "Mid/Large Compounders (crecimiento rentable)",
+      "SMALL_CAP_ASYMMETRY": "Small & Micro Caps (asimetría)"
     },
     "min_weight": 0.10,
     "max_weight": 0.65,
     "tilts": {
-      "high_real_rates": {"VALUE_INVESTING": 0.08, "MID_LARGE_COMPOUNDER": -0.05, "SMALL_CAP_ASYMMETRY": -0.03},
-      "low_real_rates": {"VALUE_INVESTING": -0.05, "MID_LARGE_COMPOUNDER": 0.05, "SMALL_CAP_ASYMMETRY": 0.00},
-      "rates_falling_fast": {"VALUE_INVESTING": -0.04, "MID_LARGE_COMPOUNDER": 0.04, "SMALL_CAP_ASYMMETRY": 0.00},
-      "credit_stress": {"VALUE_INVESTING": 0.07, "MID_LARGE_COMPOUNDER": 0.03, "SMALL_CAP_ASYMMETRY": -0.10},
-      "credit_tense": {"VALUE_INVESTING": 0.04, "MID_LARGE_COMPOUNDER": 0.01, "SMALL_CAP_ASYMMETRY": -0.05},
-      "credit_relaxed_and_normal_rates": {"VALUE_INVESTING": -0.03, "MID_LARGE_COMPOUNDER": 0.00, "SMALL_CAP_ASYMMETRY": 0.03},
-      "vix_panic": {"VALUE_INVESTING": 0.03, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": -0.05}
+      "high_real_rates": {"VALUE_INVESTING": 0.04, "MID_LARGE_COMPOUNDER": 0.00, "SMALL_CAP_ASYMMETRY": -0.04},
+      "low_real_rates": {"VALUE_INVESTING": -0.02, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": 0.00},
+      "rates_falling_fast": {"VALUE_INVESTING": -0.06, "MID_LARGE_COMPOUNDER": 0.03, "SMALL_CAP_ASYMMETRY": 0.03},
+      "rates_rising_fast": {"VALUE_INVESTING": 0.07, "MID_LARGE_COMPOUNDER": -0.03, "SMALL_CAP_ASYMMETRY": -0.04},
+      "credit_widening": {"VALUE_INVESTING": 0.06, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": -0.08},
+      "credit_stress": {"VALUE_INVESTING": 0.06, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": -0.08},
+      "credit_tense": {"VALUE_INVESTING": 0.03, "MID_LARGE_COMPOUNDER": 0.01, "SMALL_CAP_ASYMMETRY": -0.04},
+      "credit_easing_from_tension": {"VALUE_INVESTING": -0.04, "MID_LARGE_COMPOUNDER": -0.02, "SMALL_CAP_ASYMMETRY": 0.06},
+      "credit_relaxed_and_normal_rates": {"VALUE_INVESTING": -0.02, "MID_LARGE_COMPOUNDER": 0.00, "SMALL_CAP_ASYMMETRY": 0.02},
+      "vix_panic": {"VALUE_INVESTING": 0.03, "MID_LARGE_COMPOUNDER": 0.02, "SMALL_CAP_ASYMMETRY": -0.05},
+      "iwm_pullback_opportunity": {"VALUE_INVESTING": -0.03, "MID_LARGE_COMPOUNDER": -0.02, "SMALL_CAP_ASYMMETRY": 0.05},
+      "qqq_pullback_opportunity": {"VALUE_INVESTING": -0.04, "MID_LARGE_COMPOUNDER": 0.05, "SMALL_CAP_ASYMMETRY": -0.01}
+    },
+    "internal_thermometer": {
+      "min_deep_analysed": 2,
+      "attractive_excess_return_pts": 0.03,
+      "stretched_excess_return_pts": 0.0,
+      "attractive_tilt": 0.04,
+      "stretched_tilt": -0.04,
+      "fast_val_attractive": 85.0,
+      "fast_val_stretched": 55.0,
+      "fast_val_tilt": 0.03,
+      "scarcity_tilt": -0.03
     }
   },
   "news": {

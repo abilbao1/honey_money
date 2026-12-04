@@ -3,13 +3,14 @@
 All thresholds and base weights live in `config/macro.json`.
 Output is a clean JSON-serializable snapshot consumed by:
   - the user (plain-Spanish Markdown report),
-  - `src/technical/` (VIX / SPY / credit tactical contract),
+  - `src/technical/` (VIX / SPY / IWM / QQQ / credit tactical contract),
   - `src/deep/` (2-line light context, never altering fundamental DCF numbers),
-  - an optional future LLM commentary layer.
+  - the optional LLM commentary layer (`src/macro/explain.py`).
 """
 from datetime import date, timedelta
 import json
 from pathlib import Path
+import re
 import sqlite3
 import statistics
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,41 +20,87 @@ from src.macro.fetch import SeriesPoints, fetch_finnhub_general, load_all_series
 from src.screening.config.settings import settings
 
 
-def _series_stats(pts: SeriesPoints, windows: Dict[str, int], history_years: int, cutoff: str) -> Dict[str, Any]:
+def _semver_key(ver: Any) -> Tuple[int, ...]:
+    nums = [int(x) for x in re.findall(r"\d+", str(ver or ""))]
+    return tuple(nums) if nums else (0,)
+
+
+def _value_days_ago(pts: SeriesPoints, n_trading_days: int, is_weekly: bool) -> Optional[float]:
     if not pts:
-        return {"value": None, "as_of": None, "n": 0}
+        return None
+    if not is_weekly:
+        return pts[-1 - n_trading_days][1] if len(pts) > n_trading_days else None
+    last_d = date.fromisoformat(pts[-1][0][:10])
+    target = (last_d - timedelta(days=round(n_trading_days * 365.0 / 252.0))).isoformat()
+    older = [v for dt, v in pts[:-1] if dt <= target]
+    return older[-1] if older else None
+
+
+def _series_stats(pts: SeriesPoints, windows: Dict[str, int], history_years: int, cutoff: str,
+                  min_percentile_years: float = 5.0) -> Dict[str, Any]:
+    if not pts:
+        return {"value": None, "as_of": None, "n": 0, "short_history": False, "hist_years_span": 0.0}
     last_dt, last_v = pts[-1]
     hist_start = (date.fromisoformat(cutoff) - timedelta(days=365 * history_years)).isoformat()
-    hist_vals = [v for dt, v in pts if dt >= hist_start]
+    hist_pts = [(dt, v) for dt, v in pts if dt >= hist_start]
+    hist_vals = [v for _, v in hist_pts]
     pct = None
     if len(hist_vals) >= 20:
         lo = sum(1 for v in hist_vals if v < last_v)
         eq = sum(1 for v in hist_vals if v == last_v)
         pct = round((lo + 0.5 * eq) / len(hist_vals), 3)
 
+    span_years = 0.0
+    if len(hist_pts) >= 2:
+        d0 = date.fromisoformat(hist_pts[0][0][:10])
+        d1 = date.fromisoformat(hist_pts[-1][0][:10])
+        span_years = round((d1 - d0).days / 365.25, 1)
+
+    # Detect weekly cadence (e.g. NFCI) so 1m/3m/6m/1y lookbacks stay calendar-accurate
+    gaps = [
+        (date.fromisoformat(pts[i][0][:10]) - date.fromisoformat(pts[i - 1][0][:10])).days
+        for i in range(max(1, len(pts) - 10), len(pts))
+    ]
+    is_weekly = bool(gaps and statistics.median(gaps) > 3.5)
+
     changes: Dict[str, Optional[float]] = {}
     for label, n_days in windows.items():
-        if len(pts) > n_days:
-            changes[f"change_{label}"] = round(last_v - pts[-1 - n_days][1], 4)
-        else:
-            changes[f"change_{label}"] = None
+        prev_v = _value_days_ago(pts, n_days, is_weekly)
+        changes[f"change_{label}"] = round(last_v - prev_v, 4) if prev_v is not None else None
 
     return {
         "value": round(last_v, 4),
         "as_of": last_dt,
         "percentile_hist": pct,
         "hist_n": len(hist_vals),
+        "hist_years_span": span_years,
+        "short_history": bool(pct is not None and span_years < min_percentile_years),
         "hist_min": round(min(hist_vals), 4) if hist_vals else None,
         "hist_max": round(max(hist_vals), 4) if hist_vals else None,
         **changes,
     }
 
 
-def _evaluate_rates(us10y: Dict[str, Any], real10y: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+def _rate_trend(chg_3m: Optional[float], threshold: float) -> str:
+    if chg_3m is None:
+        return "sin_dato"
+    if chg_3m >= threshold:
+        return "subiendo"
+    if chg_3m <= -threshold:
+        return "bajando"
+    return "estables"
+
+
+def _evaluate_rates(us2y: Dict[str, Any], us10y: Dict[str, Any], real10y: Dict[str, Any],
+                    cfg: Dict[str, Any]) -> Dict[str, Any]:
     th = cfg["thresholds"]["rates"]
     hurdle = cfg["thresholds"]["equity_hurdle_rate_pct"]
-    v_nom, v_real = us10y.get("value"), real10y.get("value")
-    chg_3m = us10y.get("change_3m")
+    strat_hurdles = cfg["thresholds"].get("strategy_hurdle_rates_pct") or {
+        "VALUE_INVESTING": hurdle,
+        "MID_LARGE_COMPOUNDER": hurdle + 1.0,
+        "SMALL_CAP_ASYMMETRY": hurdle + 2.0,
+    }
+    v_2y, v_nom, v_real = us2y.get("value"), us10y.get("value"), real10y.get("value")
 
     if v_real is not None:
         level = "altos" if v_real >= th["real_high"] else ("bajos" if v_real <= th["real_low"] else "moderados")
@@ -62,47 +109,68 @@ def _evaluate_rates(us10y: Dict[str, Any], real10y: Dict[str, Any], cfg: Dict[st
     else:
         level = "sin_dato"
 
-    if chg_3m is None:
-        trend = "sin_dato"
-    elif chg_3m >= th["trend_3m_change_pts"]:
-        trend = "subiendo"
-    elif chg_3m <= -th["trend_3m_change_pts"]:
-        trend = "bajando"
+    if v_2y is None:
+        us2y_level = "sin_dato"
+    elif v_2y >= th.get("short_high", 4.25):
+        us2y_level = "altos"
+    elif v_2y <= th.get("short_low", 2.0):
+        us2y_level = "bajos"
     else:
-        trend = "estables"
+        us2y_level = "moderados"
+
+    trend = _rate_trend(us10y.get("change_3m"), th["trend_3m_change_pts"])
+    real_trend = _rate_trend(real10y.get("change_3m"), th["trend_3m_change_pts"])
+    us2y_trend = _rate_trend(us2y.get("change_3m"), th["trend_3m_change_pts"])
 
     spread_vs_hurdle = round(hurdle - v_nom, 2) if v_nom is not None else None
+    strat_spreads = {
+        sid: (round(float(h) - v_nom, 2) if v_nom is not None else None)
+        for sid, h in strat_hurdles.items()
+    }
+
     if level == "altos":
         implication = (
-            "Los tipos reales altos exigen disciplina en valoración: castigan los flujos lejanos (growth caro) "
-            "y compiten con dividendos bajos; favorecen negocios con caja presente y balance sin deuda (value)."
+            "Los tipos reales altos exigen disciplina de valoración en small caps prerrentables y benefician a value; "
+            "los compounders autofinanciados con caja neta no sufren por el nivel, sino por subidas rápidas de tipos."
         )
     elif level == "bajos":
         implication = (
-            "El dinero barato reduce el coste de financiación y favorece la valoración de crecimiento a largo plazo "
-            "(compounders), aunque obliga a vigilar el riesgo de pagar múltiplos excesivos."
+            "El dinero barato facilita la financiación, aunque suele inflar múltiplos en growth y small caps: "
+            "conviene apoyarse en el termómetro interno de valoración (FAST/DEEP) para no pagar euforia."
         )
     else:
         implication = (
             "Coste del dinero en zona intermedia: ni castiga de forma extrema al crecimiento ni regala liquidez; "
             "manda la selección empresa por empresa."
         )
+    if us2y_trend == "bajando" or real_trend == "bajando":
+        implication += " Los tipos (2A/real 10A) caen con fuerza en 3 meses: alivio directo para múltiplos y deuda flotante."
+    elif us2y_trend == "subiendo" or real_trend == "subiendo":
+        implication += " Los tipos (2A/real 10A) suben con rapidez en 3 meses: presión a corto plazo sobre múltiplos de compounders y financiación de small caps."
+
     return {
         "level": level,
         "trend_3m": trend,
+        "real_trend_3m": real_trend,
+        "us2y": us2y,
+        "us2y_level": us2y_level,
+        "us2y_trend_3m": us2y_trend,
         "us10y": us10y,
         "us10y_real": real10y,
         "hurdle_rate_pct": hurdle,
+        "strategy_hurdle_rates_pct": strat_hurdles,
         "spread_vs_hurdle_pts": spread_vs_hurdle,
+        "strategy_spreads_vs_10y_pts": strat_spreads,
         "implication": implication,
     }
 
 
-def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], ccc: Dict[str, Any],
+                     nfci: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
     th = cfg["thresholds"]["credit"]
-    v_hy, v_bbb = hy.get("value"), bbb.get("value")
-    jump_1m = hy.get("change_1m")
-    jump_3m = hy.get("change_3m")
+    v_hy, v_bbb, v_ccc, v_nfci = hy.get("value"), bbb.get("value"), ccc.get("value"), nfci.get("value")
+    jump_1m, jump_3m = hy.get("change_1m"), hy.get("change_3m")
+    ccc_3m = ccc.get("change_3m")
 
     if v_hy is None:
         state = "sin_dato"
@@ -115,42 +183,92 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], cfg: Dict[str, Any
     else:
         state = "normal"
 
+    if v_ccc is None:
+        ccc_state = "sin_dato"
+    elif v_ccc >= th.get("ccc_stress", 12.0):
+        ccc_state = "estres"
+    elif v_ccc >= th.get("ccc_tense", 9.5):
+        ccc_state = "tenso"
+    else:
+        ccc_state = "normal"
+
+    if v_nfci is None:
+        nfci_state = "sin_dato"
+    elif v_nfci >= th.get("nfci_stress", 0.5):
+        nfci_state = "estres"
+    elif v_nfci >= th.get("nfci_tight", 0.0):
+        nfci_state = "restrictivas"
+    else:
+        nfci_state = "acomodaticias"
+
+    dir_3m = th.get("hy_direction_3m_pts", 0.50)
+    dir_1m = th.get("hy_direction_1m_pts", 0.40)
+    if (jump_3m is not None and jump_3m >= dir_3m) or (jump_1m is not None and jump_1m >= dir_1m):
+        direction = "ensanchandose"
+    elif (jump_3m is not None and jump_3m <= -dir_3m) or (jump_1m is not None and jump_1m <= -dir_1m):
+        direction = "estrechandose"
+    elif jump_3m is not None or jump_1m is not None:
+        direction = "estable"
+    else:
+        direction = "sin_dato"
+
     sharp_1m = bool(jump_1m is not None and jump_1m >= th["hy_jump_1m_alert"])
     sharp_3m = bool(jump_3m is not None and jump_3m >= th["hy_jump_3m_alert"])
-    sharp_any = sharp_1m or sharp_3m
+    ccc_sharp_3m = bool(ccc_3m is not None and ccc_3m >= th.get("ccc_jump_3m_alert", 1.5))
+    sharp_any = sharp_1m or sharp_3m or ccc_sharp_3m
 
     if state == "estres":
-        implication = (
-            "Estrés severo de crédito: la financiación se encarece fuerte. Máxima cautela en empresas endeudadas y small caps "
-            "frágiles; históricamente abre ventanas muy atractivas en calidad con caja neta."
-        )
+        if direction == "estrechandose":
+            implication = (
+                "Estrés de crédito cediendo (diferenciales estrechándose desde niveles altos): históricamente la mejor "
+                "ventana asimétrica para desplegar en small caps con caja neta y calidad castigada."
+            )
+        else:
+            implication = (
+                "Estrés severo de crédito: la financiación se encarece fuerte. Máxima cautela en empresas endeudadas y small caps "
+                "frágiles; primar caja neta y tramos escalonados."
+            )
     elif state == "tenso":
-        implication = (
-            "Crédito algo tenso: los bonistas piden más prima por prestar. Conviene primar balances sólidos "
-            "y evitar compañías que dependan de refinanciarse pronto."
-        )
+        if direction == "estrechandose":
+            implication = (
+                "Crédito aún tenso pero mejorando (diferenciales a la baja): el mercado empieza a reabrir financiación, "
+                "contexto constructivo para small caps y calidad con balance sano."
+            )
+        else:
+            implication = (
+                "Crédito tenso: los bonistas piden más prima por prestar. Conviene primar balances sólidos "
+                "y evitar compañías que dependan de refinanciarse pronto."
+            )
     elif state == "relajado":
         implication = (
-            "Crédito muy relajado (poca prima por riesgo): el mercado no descuenta impagos, lo que favorece a small caps "
-            "pero invita a exigir margen de seguridad para no pagar euforia."
+            "Crédito muy relajado (poca prima por riesgo): financiación abierta para small caps, pero con riesgo de "
+            "complacencia: exigir margen de seguridad y asimetría real en DEEP."
         )
     else:
         implication = "Crédito en zona normal en nivel absoluto: la financiación corporativa no está en estrés."
 
+    if ccc_state in ("tenso", "estres") and state in ("normal", "relajado"):
+        implication += " Ojo: el tramo más débil (CCC) sí muestra tensión, primer aviso para small/micro caps frágiles."
     if sharp_any and state in ("normal", "relajado"):
         horiz = "el último mes" if sharp_1m else "los últimos 3 meses"
         implication += (
-            f" Ojo: el diferencial High Yield se ha ensanchado rápido en {horiz}, señal temprana de cautela "
-            "para evitar empresas endeudadas y revisar la watchlist."
+            f" Alerta temprana: los diferenciales de crédito (HY/CCC) se han ensanchado rápido en {horiz}; "
+            "evitar empresas endeudadas y revisar la watchlist."
         )
 
     return {
         "state": state,
+        "direction": direction,
+        "ccc_state": ccc_state,
+        "nfci_state": nfci_state,
         "sharp_widening_1m": sharp_1m,
         "sharp_widening_3m": sharp_3m,
+        "ccc_sharp_widening_3m": ccc_sharp_3m,
         "sharp_widening": sharp_any,
         "hy_oas": hy,
         "bbb_oas": bbb,
+        "ccc_oas": ccc,
+        "nfci": nfci,
         "implication": implication,
     }
 
@@ -178,10 +296,45 @@ def _evaluate_curve(curve_pts: SeriesPoints, curve_stats: Dict[str, Any], cfg: D
     return {"state": state, "was_inverted_last_12m": was_inverted, "curve_10y_2y": curve_stats, "note": note}
 
 
-def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: SeriesPoints,
-                       spy_s: Dict[str, Any], credit: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+def _evaluate_index(pts: SeriesPoints, stats: Dict[str, Any], th_idx: Dict[str, Any]) -> Dict[str, Any]:
+    sma_w = th_idx["sma_window"]
+    val = stats.get("value")
+    sma200 = round(sum(v for _, v in pts[-sma_w:]) / sma_w, 2) if len(pts) >= sma_w else None
+    above = (val >= sma200) if (val is not None and sma200 is not None) else None
+    high_52w = max((v for _, v in pts[-252:]), default=None) if pts else None
+    dd = round(val / high_52w - 1.0, 4) if (val is not None and high_52w and high_52w > 0) else None
+    if dd is not None and dd <= th_idx["bear_drawdown"]:
+        state = "mercado_bajista"
+    elif dd is not None and dd <= th_idx["pullback_drawdown"]:
+        state = "correccion"
+    elif above is False:
+        state = "bajo_media_200"
+    elif above is True:
+        state = "alcista"
+    else:
+        state = "sin_dato"
+    return {"sma200": sma200, "above_sma200": above, "drawdown_52w": dd, "state": state}
+
+
+def _relative_return(a_pts: SeriesPoints, b_pts: SeriesPoints, n_days: int) -> Optional[float]:
+    if len(a_pts) <= n_days or len(b_pts) <= n_days:
+        return None
+    a0, a1 = a_pts[-1 - n_days][1], a_pts[-1][1]
+    b0, b1 = b_pts[-1 - n_days][1], b_pts[-1][1]
+    if a0 <= 0 or b0 <= 0 or b1 <= 0:
+        return None
+    return round((a1 / a0) / (b1 / b0) - 1.0, 4)
+
+
+def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
+                       spy_pts: SeriesPoints, spy_s: Dict[str, Any],
+                       qqq_pts: SeriesPoints, qqq_s: Dict[str, Any],
+                       iwm_pts: SeriesPoints, iwm_s: Dict[str, Any],
+                       credit: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
     th_v = cfg["thresholds"]["vix"]
     th_s = cfg["thresholds"]["spy"]
+    th_q = cfg["thresholds"].get("qqq") or {"sma_window": 200, "pullback_drawdown": -0.15, "bear_drawdown": -0.25}
+    th_i = cfg["thresholds"].get("iwm") or {"sma_window": 200, "pullback_drawdown": -0.10, "bear_drawdown": -0.20}
     v_vix, v_vix3m = vix_s.get("value"), vix3m_s.get("value")
 
     if v_vix is None:
@@ -198,29 +351,22 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
     vix_ratio = round(v_vix / v_vix3m, 3) if (v_vix is not None and v_vix3m and v_vix3m > 0) else None
     backwardation = bool(vix_ratio is not None and vix_ratio >= th_v["backwardation_ratio"])
 
-    sma_w = th_s["sma_window"]
-    spy_val = spy_s.get("value")
-    sma200 = round(sum(v for _, v in spy_pts[-sma_w:]) / sma_w, 2) if len(spy_pts) >= sma_w else None
-    above_sma200 = (spy_val >= sma200) if (spy_val is not None and sma200 is not None) else None
-    high_52w = max((v for _, v in spy_pts[-252:]), default=None) if spy_pts else None
-    spy_dd = round(spy_val / high_52w - 1.0, 4) if (spy_val is not None and high_52w and high_52w > 0) else None
+    spy_ev = _evaluate_index(spy_pts, spy_s, th_s)
+    qqq_ev = _evaluate_index(qqq_pts, qqq_s, th_q)
+    iwm_ev = _evaluate_index(iwm_pts, iwm_s, th_i)
+    iwm_to_spy_3m = _relative_return(iwm_pts, spy_pts, cfg["windows_trading_days"]["3m"])
 
-    if spy_dd is not None and spy_dd <= th_s["bear_drawdown"]:
-        spy_state = "mercado_bajista"
-    elif spy_dd is not None and spy_dd <= th_s["pullback_drawdown"]:
-        spy_state = "correccion"
-    elif above_sma200 is False:
-        spy_state = "bajo_media_200"
-    elif above_sma200 is True:
-        spy_state = "alcista"
-    else:
-        spy_state = "sin_dato"
+    spy_pullback = bool(spy_ev["drawdown_52w"] is not None and spy_ev["drawdown_52w"] <= th_s["pullback_drawdown"])
+    qqq_pullback = bool(qqq_ev["drawdown_52w"] is not None and qqq_ev["drawdown_52w"] <= th_q["pullback_drawdown"])
+    iwm_pullback = bool(iwm_ev["drawdown_52w"] is not None and iwm_ev["drawdown_52w"] <= th_i["pullback_drawdown"])
 
     review_watchlist = bool(
         vix_state == "panico"
         or backwardation
         or credit.get("sharp_widening")
-        or (spy_dd is not None and spy_dd <= th_s["pullback_drawdown"])
+        or spy_pullback
+        or iwm_pullback
+        or qqq_pullback
     )
 
     if review_watchlist:
@@ -231,14 +377,30 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
             )
         elif credit.get("sharp_widening"):
             tactical_note = (
-                "AVISO TÁCTICO: el diferencial de crédito High Yield se ha ensanchado rápido (alerta mensual o trimestral). "
+                "AVISO TÁCTICO: los diferenciales de crédito (HY/CCC) se han ensanchado rápido. "
                 "Conviene revisar la watchlist de empresas con balance sólido y tesis intacta en DEEP que puedan estar cayendo arrastradas."
+            )
+        elif iwm_pullback and not spy_pullback:
+            tactical_note = (
+                "AVISO TÁCTICO: corrección en small caps (IWM ≥ 10 % bajo máximos aunque el S&P 500 aguante). "
+                "Históricamente las caídas ≥ 10–20 % de IWM bajo su media de 200 abren las mejores ventanas por tramos en small caps con caja neta."
+            )
+        elif qqq_pullback and not spy_pullback:
+            tactical_note = (
+                "AVISO TÁCTICO: corrección en growth/compounders (QQQ ≥ 15 % bajo máximos). "
+                "Revisar compounders en watchlist con tesis intacta en DEEP que hayan corregido valoración."
             )
         else:
             tactical_note = (
                 "AVISO TÁCTICO: corrección de mercado. Revisar si alguna empresa vigilada con tesis intacta "
                 "está cayendo arrastrada por el índice."
             )
+    elif iwm_ev["state"] == "bajo_media_200" or qqq_ev["state"] == "bajo_media_200":
+        weak = [lbl for lbl, st in (("Small Caps/IWM", iwm_ev["state"]), ("Compounders/QQQ", qqq_ev["state"])) if st == "bajo_media_200"]
+        tactical_note = (
+            f"Debilidad incipiente en {' y '.join(weak)} (bajo media 200 sin caída profunda todavía): aún no es zona de ganga; "
+            "escalonar tramos pequeños y vigilar la dirección del crédito y de los tipos."
+        )
     elif vix_state == "complacencia":
         tactical_note = (
             "Complacencia (VIX bajo): evitar perseguir subidas y exigir el margen de seguridad completo antes de abrir tramos."
@@ -248,7 +410,7 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
             "Volatilidad en zona de cautela: conviene escalonar entradas en soportes definidos por el módulo técnico y respetar los límites de DEEP."
         )
     else:
-        tactical_note = "Volatilidad y tendencia del índice en zona normal: operar según el plan habitual de cada empresa."
+        tactical_note = "Volatilidad y tendencia de los índices en zona normal: operar según el plan habitual de cada empresa."
 
     return {
         "vix_state": vix_state,
@@ -257,10 +419,21 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
         "vix_to_vix3m": vix_ratio,
         "vix_backwardation": backwardation,
         "spy": spy_s,
-        "spy_sma200": sma200,
-        "spy_above_sma200": above_sma200,
-        "spy_drawdown_52w": spy_dd,
-        "spy_state": spy_state,
+        "spy_sma200": spy_ev["sma200"],
+        "spy_above_sma200": spy_ev["above_sma200"],
+        "spy_drawdown_52w": spy_ev["drawdown_52w"],
+        "spy_state": spy_ev["state"],
+        "qqq": qqq_s,
+        "qqq_sma200": qqq_ev["sma200"],
+        "qqq_above_sma200": qqq_ev["above_sma200"],
+        "qqq_drawdown_52w": qqq_ev["drawdown_52w"],
+        "qqq_state": qqq_ev["state"],
+        "iwm": iwm_s,
+        "iwm_sma200": iwm_ev["sma200"],
+        "iwm_above_sma200": iwm_ev["above_sma200"],
+        "iwm_drawdown_52w": iwm_ev["drawdown_52w"],
+        "iwm_state": iwm_ev["state"],
+        "iwm_to_spy_3m": iwm_to_spy_3m,
         "review_watchlist": review_watchlist,
         "note": tactical_note,
     }
@@ -269,11 +442,13 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any], spy_pts: 
 def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
     """Bottom-up thermometer from our own FAST runs (`data/runs/`) and DEEP analyses (`data/federales.db`)."""
     runs_dir = settings.DATA_DIR / "runs"
-    by_strat: Dict[str, Tuple[str, Path, Dict[str, Any]]] = {}
+    by_strat: Dict[str, Tuple[Tuple[str, Tuple[int, ...], float], Path, Dict[str, Any]]] = {}
     if runs_dir.is_dir():
         for rdir in sorted(runs_dir.iterdir()):
+            if not rdir.is_dir() or rdir.name.startswith("control_"):
+                continue
             rf, sf = rdir / "run.json", rdir / "company_scores.json"
-            if not (rdir.is_dir() and rf.is_file() and sf.is_file()):
+            if not (rf.is_file() and sf.is_file()):
                 continue
             try:
                 rmeta = json.loads(rf.read_text(encoding="utf-8"))
@@ -281,9 +456,10 @@ def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
                 sid = str(rmeta.get("strategy_id") or "")
                 if not sid or (dc and dc > cutoff):
                     continue
+                rank_key = (dc, _semver_key(rmeta.get("strategy_version")), sf.stat().st_mtime)
                 prev = by_strat.get(sid)
-                if prev is None or dc >= prev[0]:
-                    by_strat[sid] = (dc, rdir, rmeta)
+                if prev is None or rank_key > prev[0]:
+                    by_strat[sid] = (rank_key, rdir, rmeta)
             except Exception:
                 continue
 
@@ -305,34 +481,49 @@ def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
                 num = json.loads(r["content"]) if r["content"] else {}
                 w_ret = num.get("weighted_return")
                 mos = (num.get("margin_of_safety") or {}).get("weighted")
+                asym = (num.get("comparison") or {}).get("asymmetry")
                 deep_by_strat.setdefault(r["strategy_id"], []).append({
                     "ticker": r["ticker"],
                     "cutoff": r["cutoff"],
                     "weighted_return": w_ret,
                     "margin_of_safety": mos,
+                    "asymmetry": asym,
                 })
             conn.close()
         except Exception:
             pass
 
     out: Dict[str, Dict[str, Any]] = {}
-    for sid, (dc, rdir, rmeta) in sorted(by_strat.items()):
+    for sid, (rkey, rdir, rmeta) in sorted(by_strat.items()):
+        dc = rkey[0]
         sc = json.loads((rdir / "company_scores.json").read_text(encoding="utf-8"))
         br = (sc.get("bias_report") or {})
         sel_br = br.get("selected") or {}
         d_rows = deep_by_strat.get(sid) or []
         d_rets = [x["weighted_return"] for x in d_rows if x.get("weighted_return") is not None]
+        d_asyms = [x["asymmetry"] for x in d_rows if x.get("asymmetry") is not None]
+        sel_val_med = sel_br.get("valuation_median")
+        if sel_val_med is None and sc.get("companies"):
+            top15 = sorted(
+                sc["companies"],
+                key=lambda x: -((x.get("selection") or {}).get("combined") or 0.0),
+            )[:15]
+            top_vals = [(x.get("valuation") or {}).get("score") for x in top15 if (x.get("valuation") or {}).get("score") is not None]
+            if top_vals:
+                sel_val_med = round(statistics.median(top_vals), 1)
         out[sid] = {
             "strategy_version": rmeta.get("strategy_version"),
             "data_cutoff": dc,
             "universe_size": sc.get("universe_size"),
             "survivors": sc.get("survivors"),
             "selected_count": len(sc.get("selected") or []),
+            "manual_eligible_count": len(sc.get("manual_eligible") or []),
             "selected_quality_median": sel_br.get("quality_median"),
-            "selected_valuation_median": sel_br.get("valuation_median"),
+            "selected_valuation_median": sel_val_med,
             "selected_yields_median": sel_br.get("yields_median") or {},
             "deep_analysed": len(d_rows),
             "deep_weighted_return_median": round(statistics.median(d_rets), 4) if d_rets else None,
+            "deep_asymmetry_median": round(statistics.median(d_asyms), 4) if d_asyms else None,
             "deep_tickers": sorted(x["ticker"] for x in d_rows),
         }
     return out
@@ -352,22 +543,103 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
                 weights[sid] += delta
         reasons.append(why)
 
+    def _shift_one(target_sid: str, delta: float, why: str) -> None:
+        if target_sid not in weights or abs(delta) < 1e-9:
+            return
+        others = [k for k in weights if k != target_sid]
+        weights[target_sid] += delta
+        if others:
+            share = -delta / len(others)
+            for k in others:
+                weights[k] += share
+        reasons.append(why)
+
+    # 1. Rates: level (no penalty on self-funded compounders) + velocity of 2Y / 10Y / real 10Y
     if rates["level"] == "altos":
-        _apply("high_real_rates", "Tipos reales altos → +sesgo a Value (caja presente y balance sólido) frente a Growth/Small.")
+        _apply("high_real_rates", "Tipos reales altos → +sesgo a Value y disciplina en Small Caps prerrentables (sin penalizar Compounders autofinanciados).")
     elif rates["level"] == "bajos":
-        _apply("low_real_rates", "Tipos reales bajos → +sesgo a Growth/Compounders.")
-    if rates["trend_3m"] == "bajando":
-        _apply("rates_falling_fast", "Tipos cayendo en los últimos 3 meses → viento a favor para duración larga (Growth).")
+        _apply("low_real_rates", "Tipos reales bajos → ligero apoyo a Growth/Compounders vigilando el termómetro de valoración.")
 
-    if credit["state"] == "estres":
-        _apply("credit_stress", "Estrés de crédito High Yield → reducir exposición nueva a Small Caps y primar balances sólidos.")
-    elif credit["state"] == "tenso":
-        _apply("credit_tense", "Crédito tenso → moderar Small Caps y reforzar calidad/Value con poca deuda.")
-    elif credit["state"] == "relajado" and rates["level"] != "altos":
-        _apply("credit_relaxed_and_normal_rates", "Crédito relajado sin tipos altos → entorno favorable para añadir Small Caps.")
+    if any(rates.get(k) == "bajando" for k in ("us2y_trend_3m", "trend_3m", "real_trend_3m")):
+        _apply("rates_falling_fast", "Tipos (2A / 10A / real 10A) cayendo rápido en 3 meses → viento a favor para Compounders y Small Caps.")
+    elif any(rates.get(k) == "subiendo" for k in ("us2y_trend_3m", "trend_3m", "real_trend_3m")):
+        _apply("rates_rising_fast", "Tipos (2A / 10A / real 10A) subiendo rápido en 3 meses → presión sobre múltiplos de Compounders y deuda flotante de Small Caps.")
 
+    # 2. Credit: direction + weakest tier (CCC/NFCI) separated from static level
+    c_dir = credit.get("direction")
+    c_state = credit["state"]
+    if c_dir == "ensanchandose" or credit.get("sharp_widening") or credit.get("nfci_state") == "estres":
+        _apply("credit_widening", "Crédito (HY/CCC) ensanchándose o condiciones financieras en estrés → cautela en Small Caps y prioridad a caja neta.")
+    elif c_state in ("estres", "tenso") and c_dir == "estrechandose":
+        _apply("credit_easing_from_tension", "Crédito tenso pero estrechándose → ventana histórica favorable para Small Caps con balance sólido.")
+    elif c_state == "estres":
+        _apply("credit_stress", "Estrés de crédito High Yield sin giro a la baja → moderar exposición nueva a Small Caps.")
+    elif c_state == "tenso" or credit.get("ccc_state") in ("tenso", "estres"):
+        _apply("credit_tense", "Crédito tenso (HY o tramo CCC) → priorizar balances sólidos y moderar Small Caps.")
+    elif c_state == "relajado" and rates["level"] != "altos":
+        _apply("credit_relaxed_and_normal_rates", "Crédito relajado sin tipos altos → entorno constructivo para añadir Small Caps con disciplina de precio.")
+
+    # 3. Volatility & strategy-specific index pullbacks (contrarian when credit is not blowing up)
+    credit_expanding = bool(c_dir == "ensanchandose" or credit.get("sharp_widening"))
     if tactical["vix_state"] == "panico":
-        _apply("vix_panic", "VIX en pánico → priorizar calidad castigada (Value / Compounders grandes) sobre Small Caps ilíquidas.")
+        _apply("vix_panic", "VIX en pánico → entrar solo por tramos y primar calidad con liquidez (Value / Compounders).")
+    if tactical.get("iwm_state") in ("correccion", "mercado_bajista") and not credit_expanding:
+        _apply("iwm_pullback_opportunity", "Corrección en Small Caps (IWM ≥ 10 % bajo máximos sin crisis de crédito abriéndose) → oportunidad contraria por tramos en Small Caps.")
+    if tactical.get("qqq_state") in ("correccion", "mercado_bajista") and not credit_expanding:
+        _apply("qqq_pullback_opportunity", "Corrección en Growth (QQQ ≥ 15 % bajo máximos) → oportunidad contraria para Compounders de calidad.")
+
+    # 4. Internal FAST/DEEP valuation thermometer (when strategies have real local runs / DEEP analyses)
+    itcfg = acfg.get("internal_thermometer") or {}
+    min_deep = int(itcfg.get("min_deep_analysed", 2))
+    att_ex = float(itcfg.get("attractive_excess_return_pts", 0.03))
+    str_ex = float(itcfg.get("stretched_excess_return_pts", 0.0))
+    att_tilt = float(itcfg.get("attractive_tilt", 0.04))
+    str_tilt = float(itcfg.get("stretched_tilt", -0.04))
+    fast_att = float(itcfg.get("fast_val_attractive", 85.0))
+    fast_str = float(itcfg.get("fast_val_stretched", 55.0))
+    fast_tilt = float(itcfg.get("fast_val_tilt", 0.03))
+    scar_tilt = float(itcfg.get("scarcity_tilt", -0.03))
+    hurdles = rates.get("strategy_hurdle_rates_pct") or {}
+    labels = acfg["strategy_labels"]
+
+    for sid in list(weights):
+        info = internal.get(sid)
+        if not info:
+            continue
+        lbl = labels.get(sid, sid).split(" (")[0]
+        hurdle_dec = float(hurdles.get(sid, rates.get("hurdle_rate_pct", 9.0))) / 100.0
+        d_ret = info.get("deep_weighted_return_median")
+        val_med = info.get("selected_valuation_median")
+        if (info.get("deep_analysed") or 0) >= min_deep and d_ret is not None:
+            excess = d_ret - hurdle_dec
+            if excess >= att_ex:
+                _shift_one(
+                    sid, att_tilt,
+                    f"Termómetro interno ({lbl}): rentabilidad implícita mediana DEEP {d_ret * 100:.1f} % "
+                    f"(+{excess * 100:.1f} pts sobre su tasa exigida del {hurdle_dec * 100:.0f} %) → +sesgo.",
+                )
+            elif excess < str_ex:
+                _shift_one(
+                    sid, str_tilt,
+                    f"Termómetro interno ({lbl}): rentabilidad implícita mediana DEEP {d_ret * 100:.1f} % "
+                    f"por debajo de su tasa exigida ({hurdle_dec * 100:.0f} %) → −sesgo por valoración exigente.",
+                )
+        elif info.get("selected_count") is not None and info.get("manual_eligible_count") is not None and (info["selected_count"] + info["manual_eligible_count"]) == 0:
+            _shift_one(
+                sid, scar_tilt,
+                f"Termómetro interno ({lbl}): 0 candidatas en FAST por encima del umbral manual → ligera cautela por escasez de oportunidades.",
+            )
+        elif val_med is not None:
+            if val_med >= fast_att:
+                _shift_one(
+                    sid, fast_tilt,
+                    f"Termómetro interno ({lbl}): valoración mediana FAST Top-15 alta ({val_med:.1f}/100) → +sesgo por precios atractivos.",
+                )
+            elif val_med < fast_str:
+                _shift_one(
+                    sid, -fast_tilt,
+                    f"Termómetro interno ({lbl}): valoración mediana FAST Top-15 exigente ({val_med:.1f}/100) → −sesgo para no pagar múltiplos estirados.",
+                )
 
     lo, hi = acfg["min_weight"], acfg["max_weight"]
     # Project weights onto the bounded simplex [lo, hi] summing strictly to 1.0
@@ -393,9 +665,8 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
 
     active_ids = [sid for sid in final_w if sid in internal]
     internal_note = (
-        f"Estrategias con datos propios cargados: {', '.join(active_ids)}."
-        + (" Cuando se cierren Growth y Small (Fase 4), esta orientación se contrastará con la rentabilidad implícita de las tres estrategias."
-           if len(active_ids) < 2 else "")
+        f"Estrategias con termómetro interno activo: {', '.join(active_ids)}."
+        if active_ids else "Sin ejecuciones FAST/DEEP locales cargadas; orientación basada solo en clima de mercado."
     )
 
     return {
@@ -414,16 +685,22 @@ def deep_context_line(snap: Dict[str, Any]) -> str:
     t = snap["tactical"]
     nom = r["us10y"]["value"]
     real = r["us10y_real"]["value"]
+    r2 = (r.get("us2y") or {}).get("value")
     hy = c["hy_oas"]["value"]
     vix = t["vix"]["value"]
+    iwm_dd = t.get("iwm_drawdown_52w")
     bits = []
     if nom is not None:
         r_s = f" (real {real:.2f} %)" if real is not None else ""
-        bits.append(f"bono EE. UU. 10A al {nom:.2f} %{r_s} frente a tasa exigida {r['hurdle_rate_pct']:.0f} %")
+        r2_s = f", 2A al {r2:.2f} %" if r2 is not None else ""
+        bits.append(f"bono EE. UU. 10A al {nom:.2f} %{r_s}{r2_s}")
     if hy is not None:
-        bits.append(f"crédito High Yield en {hy:.2f} % ({c['state']})")
+        d_s = f", {c['direction']}" if c.get("direction") not in (None, "sin_dato", "estable") else ""
+        bits.append(f"crédito High Yield en {hy:.2f} % ({c['state']}{d_s})")
     if vix is not None:
         bits.append(f"VIX en {vix:.1f} ({t['vix_state']})")
+    if iwm_dd is not None:
+        bits.append(f"IWM {iwm_dd * 100:+.1f} % desde máximos")
     return f"Contexto de mercado a {snap['cutoff']}: " + "; ".join(bits) + "." if bits else ""
 
 
@@ -434,14 +711,21 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
     c = cfg or load()
     win = c["windows_trading_days"]
     hyrs = c["history_years"]
+    min_pyrs = float(c.get("min_percentile_years", 5.0))
 
-    stats = {k: _series_stats(series.get(k) or [], win, hyrs, cutoff) for k in (
-        "us10y", "us10y_real", "curve_10y_2y", "hy_oas", "bbb_oas", "vix", "vix3m", "spy"
-    )}
-    rates = _evaluate_rates(stats["us10y"], stats["us10y_real"], c)
-    credit = _evaluate_credit(stats["hy_oas"], stats["bbb_oas"], c)
+    keys = ("us2y", "us10y", "us10y_real", "curve_10y_2y", "hy_oas", "bbb_oas", "ccc_oas", "nfci",
+            "vix", "vix3m", "spy", "qqq", "iwm")
+    stats = {k: _series_stats(series.get(k) or [], win, hyrs, cutoff, min_pyrs) for k in keys}
+    rates = _evaluate_rates(stats["us2y"], stats["us10y"], stats["us10y_real"], c)
+    credit = _evaluate_credit(stats["hy_oas"], stats["bbb_oas"], stats["ccc_oas"], stats["nfci"], c)
     curve = _evaluate_curve(series.get("curve_10y_2y") or [], stats["curve_10y_2y"], c)
-    tactical = _evaluate_tactical(stats["vix"], stats["vix3m"], series.get("spy") or [], stats["spy"], credit, c)
+    tactical = _evaluate_tactical(
+        stats["vix"], stats["vix3m"],
+        series.get("spy") or [], stats["spy"],
+        series.get("qqq") or [], stats["qqq"],
+        series.get("iwm") or [], stats["iwm"],
+        credit, c,
+    )
     int_data = internal if internal is not None else internal_strategies(cutoff)
     alloc = suggest_allocation(rates, credit, tactical, int_data, c)
 
@@ -460,10 +744,18 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
             "vix_backwardation": tactical["vix_backwardation"],
             "spy_above_sma200": tactical["spy_above_sma200"],
             "spy_drawdown_52w": tactical["spy_drawdown_52w"],
+            "qqq_above_sma200": tactical["qqq_above_sma200"],
+            "qqq_drawdown_52w": tactical["qqq_drawdown_52w"],
+            "iwm_above_sma200": tactical["iwm_above_sma200"],
+            "iwm_drawdown_52w": tactical["iwm_drawdown_52w"],
             "credit_state": credit["state"],
+            "credit_direction": credit["direction"],
+            "ccc_state": credit["ccc_state"],
+            "nfci_state": credit["nfci_state"],
             "hy_sharp_widening_1m": credit["sharp_widening_1m"],
             "hy_sharp_widening_3m": credit["sharp_widening_3m"],
             "hy_sharp_widening": credit["sharp_widening"],
+            "us2y": rates["us2y"]["value"],
             "review_watchlist": tactical["review_watchlist"],
         },
     }

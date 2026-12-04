@@ -52,7 +52,19 @@ def _parse_csv(path: Path, cutoff: str) -> SeriesPoints:
 
 
 def _write_csv(path: Path, pts: SeriesPoints) -> None:
-    lines = ["date,value"] + [f"{dt},{val:.6f}" for dt, val in sorted(pts, key=lambda x: x[0])]
+    """Merges `pts` with any existing cached rows (preserving history beyond rolling vendor windows like ICE BofA 3y)."""
+    merged: Dict[str, float] = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+            parts = line.split(",")
+            if len(parts) >= 2 and parts[0].strip():
+                try:
+                    merged[parts[0].strip()[:10]] = float(parts[1].strip())
+                except ValueError:
+                    continue
+    for dt, val in pts:
+        merged[dt[:10]] = float(val)
+    lines = ["date,value"] + [f"{dt},{val:.6f}" for dt, val in sorted(merged.items())]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
