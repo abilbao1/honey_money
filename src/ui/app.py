@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -727,6 +727,58 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    # --- Track record & Historical strategy comparison (Fase 7) ---
+    @app.get("/track-record", response_class=HTMLResponse)
+    def track_record_page(
+        request: Request,
+        tab: str = "history",
+        strategy: Optional[str] = None,
+        controls: int = 0,
+    ):
+        from src.study import track_record as TR
+
+        active_tab = tab if tab in ("history", "forward", "calibration") else "history"
+        include_ctrl = bool(controls)
+        study_view = TR.load_study_summary()
+        conn = connect()
+        try:
+            fwd_view = TR.load_forward_registry(
+                conn,
+                include_controls=include_ctrl,
+                strategy_filter=strategy or None,
+            )
+            cal_view = TR.load_projection_calibration(conn, include_controls=include_ctrl)
+        finally:
+            conn.close()
+        return templates.TemplateResponse(
+            request,
+            "track_record.html",
+            _ctx(
+                request,
+                "track-record",
+                "Registro del motor",
+                active_tab=active_tab,
+                study=study_view,
+                forward=fwd_view,
+                calibration=cal_view,
+                include_controls=include_ctrl,
+            ),
+        )
+
+    @app.get("/track-record/report.{ext}")
+    def track_record_report_file(ext: str):
+        from src.study import track_record as TR
+
+        if ext not in ("md", "html"):
+            raise HTTPException(status_code=404, detail="Formato no disponible")
+        path = TR.study_dir() / f"report.{ext}"
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Informe aún no generado")
+        media = "text/markdown; charset=utf-8" if ext == "md" else "text/html; charset=utf-8"
+        if ext == "md":
+            return FileResponse(str(path), media_type=media, filename="comparativa_estrategias.md")
+        return FileResponse(str(path), media_type=media)
+
     # --- Upcoming planned modules ---
     @app.get("/upcoming/{slug}", response_class=HTMLResponse)
     def upcoming_module(request: Request, slug: str):
@@ -734,6 +786,8 @@ def create_app() -> FastAPI:
             return RedirectResponse("/news", status_code=303)
         if slug == "journal":
             return RedirectResponse("/journal", status_code=303)
+        if slug == "track-record":
+            return RedirectResponse("/track-record", status_code=303)
         mod = get_module(slug)
         if not mod:
             raise HTTPException(status_code=404, detail="Módulo no encontrado")
@@ -905,6 +959,11 @@ def create_app() -> FastAPI:
                 cli_args.append("--offline")
                 cli_args += ["--cutoff", clean_cutoff or date.today().isoformat()]
             label = f"FAST ({strategy})" + (" offline" if is_offline else " online")
+        elif action == "study_compare":
+            cli_args = ["study", "compare", "--workers", "6"]
+            if is_offline:
+                cli_args.append("--offline")
+            label = "Comparativa histórica de estrategias" + (" (offline)" if is_offline else " (online)")
         else:
             raise HTTPException(status_code=400, detail=f"Acción no soportada: {action}")
 

@@ -24,9 +24,9 @@ def test_registry_blocks_and_planned_modules():
     planned = [m for m in MODULES if m.status == "planned"]
     assert {m.slug for m in ready} == {
         "dashboard", "macro", "fast", "deep", "technical",
-        "watchlist", "portfolio", "allocate", "journal", "news", "settings",
+        "watchlist", "portfolio", "allocate", "journal", "news", "track-record", "settings",
     }
-    assert {m.slug for m in planned} == {"track-record"}
+    assert planned == []
     assert get_module("watchlist") is not None
     assert get_module("allocate") is not None
     assert get_module("journal") is not None
@@ -50,17 +50,23 @@ def test_empty_data_dir_renders_all_pages_cleanly(tmp_path: Path, monkeypatch):
         "/allocate",
         "/journal",
         "/news",
+        "/track-record",
+        "/track-record?tab=forward",
+        "/track-record?tab=calibration",
         "/settings",
         "/jobs",
         "/jobs/panel",
         "/jobs/badge",
-        "/upcoming/track-record",
     ):
         resp = client.get(url)
         assert resp.status_code == 200, f"{url} failed with {resp.status_code}"
 
-    # Legacy /upcoming/news and /upcoming/journal redirect cleanly
-    for old_u, new_u in (("/upcoming/news", "/news"), ("/upcoming/journal", "/journal")):
+    # Legacy /upcoming/* routes redirect cleanly once modules are ready
+    for old_u, new_u in (
+        ("/upcoming/news", "/news"),
+        ("/upcoming/journal", "/journal"),
+        ("/upcoming/track-record", "/track-record"),
+    ):
         redir = client.get(old_u, follow_redirects=False)
         assert redir.status_code == 303
         assert redir.headers["location"] == new_u
@@ -462,6 +468,105 @@ def test_phase4_monitoring_calendar_and_diff_ui_flows(tmp_path: Path, monkeypatc
     # Dismiss trigger event + mark weekly reviewed
     r_dis = client.post(f"/monitoring/events/{ev_id}/status", data={"status": "dismissed", "return_to": "/"}, follow_redirects=False)
     assert r_dis.status_code == 303
+
+
+def test_track_record_tabs_and_calibration_math(tmp_path: Path, monkeypatch):
+    import json
+    import pandas as pd
+    from src.db import connect
+    from src.financials.facts import CompanyFacts, Fact
+    from src.financials import store as fstore
+    from src.study import track_record as TR
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+
+    # Seed minimal results.json + report files
+    sdir = tmp_path / "studies" / "strategy_comparison"
+    sdir.mkdir(parents=True)
+    (sdir / "report.md").write_text("# Informe de prueba\n", encoding="utf-8")
+    (sdir / "results.json").write_text(json.dumps({
+        "meta": {
+            "study_id": "strategy_comparison", "study_version": "1.2.0",
+            "start_date": "2020-01-03", "end_date": "2026-11-20", "weeks": 2, "years": 6.88,
+            "calibration_note": "Nota in-sample", "counts": {"listed_with_snaps": 100, "delisted_with_snaps": 20},
+            "parameters": {"thresholds": [90, 85, 80]},
+            "excluded_signals": [{"signal": "risk_factors_change_percentile", "severity": "warning", "strategies": ["VALUE_INVESTING"], "reason": "Requiere texto 10-K."}],
+        },
+        "fridays": ["2020-01-03", "2020-01-10"],
+        "benchmarks": {
+            "SPY": {"label": "S&P 500", "metrics": {"cagr": 0.13, "max_drawdown": -0.31, "sharpe": 0.80, "calendar_years": {"2020": 0.18}}},
+            "QQQ": {"label": "QQQ", "metrics": {"cagr": 0.18}},
+            "IWM": {"label": "IWM", "metrics": {"cagr": 0.10}},
+            "BIL": {"label": "BIL", "metrics": {"cagr": 0.02}},
+        },
+        "benchmark_series": {"SPY": [1.0, 1.01]},
+        "strategies": {
+            "value-investing": {
+                "meta": {"label": "Value Investing", "cost_bps": 15, "primary_benchmark": "IEF"},
+                "strategy_id": "VALUE_INVESTING", "strategy_version": "2.2.0", "deep_version": "1.5.0",
+                "exit_policy": {"threshold": 85, "exit_mode": "fast_combined", "note": "ok"},
+                "exit_matrix": {}, "thresholds": {},
+            },
+        },
+        "combined": {},
+        "recommended_combined": {
+            "policy_small80": {
+                "thresholds": {"value-investing": 85, "mid-large": 80, "small": 80},
+                "modes": {
+                    "a1": {
+                        "fixed_40_40_20": {"label": "Fija 40/40/20", "metrics": {"cagr": 0.17, "max_drawdown": -0.23, "sharpe": 0.95, "alpha": {"SPY": 0.04}, "rolling": {"5y": {"SPY": {"beat_pct": 0.92}}}, "calendar_years": {"2020": 0.22}}, "alpha_12_18": 0.03, "alpha_19_26": 0.04, "series": {"nav": [1.0, 1.02], "dd": [0.0, 0.0]}},
+                        "macro_bands": {"label": "Bandas Macro", "metrics": {"cagr": 0.18, "max_drawdown": -0.22, "sharpe": 0.96, "alpha": {"SPY": 0.05}, "rolling": {"5y": {"SPY": {"beat_pct": 0.91}}}, "calendar_years": {"2020": 0.24}}, "alpha_12_18": 0.04, "alpha_19_26": 0.05, "series": {"nav": [1.0, 1.03], "dd": [0.0, 0.0]}},
+                    },
+                    "a2": {
+                        "fixed_40_40_20": {"label": "Fija 40/40/20", "metrics": {"cagr": 0.19, "max_drawdown": -0.27, "sharpe": 0.96, "alpha": {"SPY": 0.06}, "rolling": {"5y": {"SPY": {"beat_pct": 1.0}}}}},
+                        "macro_bands": {"label": "Bandas Macro", "metrics": {"cagr": 0.20, "max_drawdown": -0.26, "sharpe": 0.97, "alpha": {"SPY": 0.07}, "rolling": {"5y": {"SPY": {"beat_pct": 1.0}}}}},
+                    },
+                },
+            }
+        },
+        "macro": {"version": "1.0", "months_evaluated": 2, "months_with_oas": 1, "monthly_log": [{"date": "2020-01-03", "weights": {"value-investing": 0.4, "mid-large": 0.4, "small": 0.2}}]},
+    }), encoding="utf-8")
+
+    # Seed DB with 1 real selection, 1 finished analysis, 1 closed projection (2025-12-31) + 1 future projection (2027-12-31)
+    conn = connect()
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000001234', 'ACME', 'ACME CORP')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, imported_at) VALUES (1, 'data/runs/2024-12-31_mid-large', 'MID_LARGE_COMPOUNDER', '4.1.0', '2024-12-31', '2024-12-31')")
+    conn.execute("INSERT INTO deep_selection (fast_run_id, cik, rank, quality, valuation, combined, reason) VALUES (1, '0000001234', 1, 86.0, 79.0, 84.2, 'auto')")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) VALUES (1, '0000001234', 1, '2024-12-31', 'done', '3.3.0', 'k1', 'abc', 100.0, '2024-12-31', '2024-12-31')")
+    conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high, implied_return) VALUES (1,'bear',0.25,70,80,90,0.04),(1,'base',0.5,120,130,140,0.14),(1,'bull',0.25,160,180,200,0.22)")
+    conn.execute("INSERT INTO projection (analysis_id, scenario, year, period_end, growth, revenue, fcf_margin) VALUES (1,'bear',1,'2025-12-31',0.02,1020,0.14),(1,'base',1,'2025-12-31',0.10,1100,0.18),(1,'bull',1,'2025-12-31',0.18,1180,0.22)")
+    conn.execute("INSERT INTO projection (analysis_id, scenario, year, period_end, growth, revenue, fcf_margin) VALUES (1,'bear',2,'2027-12-31',0.02,1040,0.14),(1,'base',2,'2027-12-31',0.10,1210,0.18),(1,'bull',2,'2027-12-31',0.18,1390,0.22)")
+    conn.commit()
+    conn.close()
+
+    # Mock actual 2025 TTM revenue = 1040 (vs 1100 base -> -5.45% error, optimistic, inside [1020, 1180] band)
+    q_rev = [Fact(260.0, f"2025-{qm}", start=f"2025-{qs}", filed=f"2025-{qm}") for qs, qm in (("10-01","12-31"),("07-01","09-30"),("04-01","06-30"),("01-01","03-31"))]
+    q_ocf = [Fact(52.0, f"2025-{qm}", start=f"2025-{qs}", filed=f"2025-{qm}") for qs, qm in (("10-01","12-31"),("07-01","09-30"),("04-01","06-30"),("01-01","03-31"))]
+    q_cap = [Fact(10.4, f"2025-{qm}", start=f"2025-{qs}", filed=f"2025-{qm}") for qs, qm in (("10-01","12-31"),("07-01","09-30"),("04-01","06-30"),("01-01","03-31"))]
+    q_sbc = [Fact(0.0, f"2025-{qm}", start=f"2025-{qs}", filed=f"2025-{qm}") for qs, qm in (("10-01","12-31"),("07-01","09-30"),("04-01","06-30"),("01-01","03-31"))]
+    fake_cf = CompanyFacts(cik="0000001234", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+                           latest_period_end="2025-12-31", fiscal_years=[],
+                           quarters={"revenue": q_rev, "operating_cash_flow": q_ocf, "capex": q_cap, "stock_based_compensation": q_sbc},
+                           annual={}, instants={})
+    monkeypatch.setattr(fstore, "load", lambda cik, cutoff: fake_cf)
+    monkeypatch.setattr(TR, "_lookup_prices_local", lambda tks, ref: {
+        "ACME": pd.DataFrame({"date": ["2024-12-31", "2026-11-20"], "close": [100.0, 125.0]}),
+        "SPY": pd.DataFrame({"date": ["2024-12-31", "2026-11-20"], "close": [500.0, 550.0]}),
+    })
+
+    client = _client()
+    h = client.get("/track-record?tab=history")
+    assert h.status_code == 200 and "Estudio v1.2.0" in h.text and "risk_factors_change_percentile" in h.text and "Qué no cuadra" in h.text
+    md_resp = client.get("/track-record/report.md")
+    assert md_resp.status_code == 200 and "Informe de prueba" in md_resp.text
+
+    f = client.get("/track-record?tab=forward")
+    assert f.status_code == 200 and "ACME" in f.text and "+25,0" in f.text and "+15,0" in f.text
+
+    c = client.get("/track-record?tab=calibration")
+    assert c.status_code == 200 and "ACME" in c.text and "optimista" in c.text and "2025-12-31" in c.text
+
     r_wk = client.post("/monitoring/weekly-reviewed", data={"return_to": "/news"}, follow_redirects=False)
     assert r_wk.status_code == 303
 

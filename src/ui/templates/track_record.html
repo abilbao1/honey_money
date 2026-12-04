@@ -1,0 +1,1374 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Header bar -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+  <div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <h1 class="h2 m-0">Registro del motor</h1>
+      <span class="badge bg-primary-lt text-primary">Fase 7</span>
+      {% if study.available %}
+        <span class="badge bg-secondary-lt text-secondary">Estudio v{{ study.meta.study_version }}</span>
+        <span class="badge bg-secondary-lt text-secondary">{{ study.meta.start_date }} → {{ study.meta.end_date }} ({{ study.meta.years|num(2) }} años · {{ study.meta.weeks }} viernes)</span>
+      {% endif %}
+    </div>
+    <p class="text-secondary small mt-1 mb-0">
+      Validación histórica mecánica sin sesgo retrospectivo, seguimiento real hacia adelante frente al S&amp;P 500 y calibración de proyecciones DEEP frente a cifras publicadas.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <form method="post" action="/jobs/run" hx-post="/jobs/run" hx-target="#tr-job-banner" hx-swap="innerHTML" class="m-0">
+      <input type="hidden" name="action" value="study_compare" />
+      <input type="hidden" name="offline" value="1" />
+      <input type="hidden" name="inline_banner" value="1" />
+      <button type="submit" class="btn btn-sm btn-primary">Recalcular estudio (offline)</button>
+    </form>
+    {% if study.has_md %}
+      <a href="/track-record/report.md" class="btn btn-sm btn-outline-secondary">Descargar informe MD</a>
+    {% endif %}
+    {% if study.has_html %}
+      <a href="/track-record/report.html" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Informe HTML completo</a>
+    {% endif %}
+  </div>
+</div>
+
+<div id="tr-job-banner" class="mb-3"></div>
+
+<!-- Section tabs -->
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if active_tab == 'history' %}active{% endif %}" href="/track-record?tab=history">
+      Comparativa histórica (2012–2026)
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if active_tab == 'forward' %}active{% endif %}" href="/track-record?tab=forward{% if include_controls %}&amp;controls=1{% endif %}">
+      Registro hacia adelante
+      <span class="badge bg-secondary-lt text-secondary ms-1">{{ forward.summary.total }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if active_tab == 'calibration' %}active{% endif %}" href="/track-record?tab=calibration{% if include_controls %}&amp;controls=1{% endif %}">
+      Calibración DEEP
+      <span class="badge bg-secondary-lt text-secondary ms-1">{{ calibration.summary.closed_count }}/{{ calibration.summary.closed_count + calibration.summary.pending_count }}</span>
+    </a>
+  </li>
+</ul>
+
+{% if active_tab == 'history' %}
+  {% if not study.available %}
+    <div class="card">
+      <div class="card-body py-5 text-center">
+        <h3 class="mb-2">Aún no se ha generado la comparativa histórica</h3>
+        <p class="text-secondary mb-3">
+          Pulsa <strong>Recalcular estudio (offline)</strong> arriba o ejecuta <code>federales study compare --offline --workers 6</code> para generar <code>results.json</code>.
+        </p>
+      </div>
+    </div>
+  {% else %}
+    {% set k = study.kpis %}
+    {% set spy_cagr = (k.spy.cagr if k and k.spy else None) %}
+    {% set spy_dd = (k.spy.max_drawdown if k and k.spy else None) %}
+    {% set spy_sh = (k.spy.sharpe if k and k.spy else None) %}
+
+    <!-- Executive KPI strip: approved combined operational portfolio -->
+    {% if k and k.a1_fixed %}
+    <div class="row row-cards mb-3">
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="subheader">Combinada operativa · A1 (liquidez BIL)</div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <div class="h1 mb-0 text-success">{{ k.a1_macro.cagr|pct(1) }}</div>
+              <span class="badge bg-success-lt text-success">
+                {% if spy_cagr is not none %}{{ (k.a1_macro.cagr - spy_cagr)|pct(1, true) }} vs SPY{% endif %}
+              </span>
+            </div>
+            <div class="text-secondary small mt-2">
+              Bandas Macro · Fija 40/40/20: <strong>{{ k.a1_fixed.cagr|pct(1) }}</strong><br/>
+              α 2012–18: {{ k.a1_macro_12_18|pct(1, true) }} · α 2019–26: {{ k.a1_macro_19_26|pct(1, true) }}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="subheader">Combinada operativa · A2 (liquidez SPY)</div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <div class="h1 mb-0 text-primary">{{ k.a2_macro.cagr|pct(1) }}</div>
+              <span class="badge bg-primary-lt text-primary">
+                {% if spy_cagr is not none %}{{ (k.a2_macro.cagr - spy_cagr)|pct(1, true) }} vs SPY{% endif %}
+              </span>
+            </div>
+            <div class="text-secondary small mt-2">
+              Bandas Macro · Fija 40/40/20: <strong>{{ k.a2_fixed.cagr|pct(1) }}</strong><br/>
+              Mide si esperar en índice suma rentabilidad
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="subheader">Caída máxima y Sharpe (A1 Macro)</div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <div class="h1 mb-0">{{ k.a1_macro.max_drawdown|pct(1) }}</div>
+              <span class="badge bg-azure-lt text-azure">Sharpe {{ k.a1_macro.sharpe|num(2) }}</span>
+            </div>
+            <div class="text-secondary small mt-2">
+              Frente a SPY: <strong>{{ spy_dd|pct(1) }}</strong> · Sharpe <strong>{{ spy_sh|num(2) }}</strong><br/>
+              Fija 40/40/20: {{ k.a1_fixed.max_drawdown|pct(1) }} (Sharpe {{ k.a1_fixed.sharpe|num(2) }})
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="subheader">Consistencia 5 años vs SPY</div>
+            {% set roll5_a1 = ((k.a1_macro.rolling or {}).get('5y') or {}).get('SPY', {}).get('beat_pct') %}
+            {% set roll5_a2 = ((k.a2_macro.rolling or {}).get('5y') or {}).get('SPY', {}).get('beat_pct') %}
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <div class="h1 mb-0">{{ roll5_a1|pct(0) }}</div>
+              <span class="badge bg-secondary-lt text-secondary">A2: {{ roll5_a2|pct(0) }}</span>
+            </div>
+            <div class="text-secondary small mt-2">
+              Referencias: SPY {{ spy_cagr|pct(1) }} · QQQ {{ (k.qqq or {}).get('cagr')|pct(1) }} · IWM {{ (k.iwm or {}).get('cagr')|pct(1) }} · BIL {{ (k.bil or {}).get('cagr')|pct(1) }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Interactive controls bar -->
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-secondary small fw-semibold">Liquidez ociosa:</span>
+            <div class="btn-group btn-group-sm" role="group" id="ctrl-mode">
+              <button type="button" class="btn btn-primary" data-val="a1">A1 · Letras BIL</button>
+              <button type="button" class="btn btn-outline-secondary" data-val="a2">A2 · Índice SPY</button>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-secondary small fw-semibold">Escala:</span>
+            <div class="btn-group btn-group-sm" role="group" id="ctrl-scale">
+              <button type="button" class="btn btn-primary" data-val="log">Logarítmica</button>
+              <button type="button" class="btn btn-outline-secondary" data-val="value">Lineal</button>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-secondary small fw-semibold">Umbral (escalones):</span>
+            <div class="btn-group btn-group-sm" role="group" id="ctrl-th">
+              <button type="button" class="btn btn-primary" data-val="80">≥ 80</button>
+              <button type="button" class="btn btn-outline-secondary" data-val="85">≥ 85</button>
+              <button type="button" class="btn btn-outline-secondary" data-val="90">≥ 90</button>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-secondary small fw-semibold">Escalón:</span>
+            <div class="btn-group btn-group-sm" role="group" id="ctrl-esc">
+              <button type="button" class="btn btn-outline-secondary" data-val="e1_fast">E1 · Solo FAST</button>
+              <button type="button" class="btn btn-primary" data-val="e2_deep_entry">E2 · Veto DEEP</button>
+              <button type="button" class="btn btn-outline-secondary" data-val="e3_deep_full">E3 · DEEP completo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main equity curves -->
+    <div class="row row-cards mb-3">
+      <div class="col-lg-7">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">Cartera combinada operativa vs índices (base 1,00)</h3>
+            <span class="text-secondary small" id="lbl-comb-sub">Políticas aprobadas · value ≥ 85, mid ≥ 80, small ≥ 80</span>
+          </div>
+          <div class="card-body">
+            <div id="chart-combined-equity" style="height: 360px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">Caída desde máximos (drawdown)</h3>
+            <span class="text-secondary small">Combinada vs SPY</span>
+          </div>
+          <div class="card-body">
+            <div id="chart-combined-dd" style="height: 360px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Per-strategy curves + Cash weight + Macro weights -->
+    <div class="row row-cards mb-3">
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">Estrategias por separado (base 1,00)</h3>
+            <span class="text-secondary small" id="lbl-strat-sub">Umbral ≥ 80 · E2 Veto DEEP</span>
+          </div>
+          <div class="card-body">
+            <div id="chart-strategies-equity" style="height: 320px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">Rentabilidad por año natural (%)</h3>
+            <span class="text-secondary small">Estrategias y combinada frente a SPY</span>
+          </div>
+          <div class="card-body">
+            <div id="chart-calendar" style="height: 320px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row row-cards mb-3">
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">Liquidez media en espera de oportunidades (%)</h3>
+            <span class="text-secondary small">Efectivo por estrategia (tope 10 posiciones)</span>
+          </div>
+          <div class="card-body">
+            <div id="chart-cash" style="height: 260px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title mb-0">Pesos dinámicos de <code>src/macro/</code> (rebalanceo mensual)</h3>
+            <span class="text-secondary small">{{ study.macro.months_evaluated or 0 }} meses · OAS FRED en {{ study.macro.months_with_oas or 0 }}</span>
+          </div>
+          <div class="card-body">
+            <div id="chart-macro-weights" style="height: 260px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Approved combined portfolio table -->
+    {% if study.recommended_combined %}
+    <div class="card mb-3">
+      <div class="card-header">
+        <h3 class="card-title mb-0">Resumen de cartera combinada con las políticas operativas aprobadas</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter table-sm card-table">
+          <thead>
+            <tr>
+              <th>Combinación de umbrales</th>
+              <th>Modalidad</th>
+              <th>Asignación</th>
+              <th class="text-end">CAGR</th>
+              <th class="text-end">α vs SPY</th>
+              <th class="text-end">α 2012–18</th>
+              <th class="text-end">α 2019–26</th>
+              <th class="text-end">Caída máx.</th>
+              <th class="text-end">Sharpe</th>
+              <th class="text-end">5a &gt; SPY</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rk, rblk in study.recommended_combined.items() %}
+              {% set thm = rblk.thresholds or {} %}
+              {% for mk, mlbl in (('a1', 'A1 · BIL'), ('a2', 'A2 · SPY')) %}
+                {% set mmap = (rblk.modes or {}).get(mk) or {} %}
+                {% for vk in ('fixed_40_40_20', 'macro_bands', 'equal_33_33_33') %}
+                  {% set v = mmap.get(vk) %}
+                  {% if v %}
+                    {% set m = v.metrics or {} %}
+                    {% set r5 = ((m.rolling or {}).get('5y') or {}).get('SPY', {}).get('beat_pct') %}
+                    <tr {% if rk == 'policy_small80' and vk == 'macro_bands' and mk == 'a1' %}class="table-success"{% endif %}>
+                      <td class="text-nowrap">
+                        <span class="fw-semibold">value ≥ {{ thm.get('value-investing') }} · mid ≥ {{ thm.get('mid-large') }} · small ≥ {{ thm.get('small') }}</span>
+                      </td>
+                      <td>{{ mlbl }}</td>
+                      <td>{{ v.label }}</td>
+                      <td class="text-end fw-bold">{{ m.cagr|pct(1) }}</td>
+                      <td class="text-end {% if (m.alpha or {}).get('SPY', 0) >= 0 %}text-success{% else %}text-danger{% endif %}">{{ (m.alpha or {}).get('SPY')|pct(1, true) }}</td>
+                      <td class="text-end">{{ v.get('alpha_12_18')|pct(1, true) }}</td>
+                      <td class="text-end">{{ v.get('alpha_19_26')|pct(1, true) }}</td>
+                      <td class="text-end">{{ m.max_drawdown|pct(1) }}</td>
+                      <td class="text-end">{{ m.sharpe|num(2) }}</td>
+                      <td class="text-end">{{ r5|pct(0) }}</td>
+                    </tr>
+                  {% endif %}
+                {% endfor %}
+              {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Deep-dive by strategy (dynamic JS tables so switching threshold/strategy is instant) -->
+    <div class="card mb-3">
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h3 class="card-title mb-0">Detalle por estrategia: escalones, matriz de salidas y supervivencia</h3>
+        <div class="btn-group btn-group-sm" id="ctrl-strat-detail">
+          <button type="button" class="btn btn-primary" data-val="value-investing">Value Investing</button>
+          <button type="button" class="btn btn-outline-secondary" data-val="mid-large">Mid/Large Compounders</button>
+          <button type="button" class="btn btn-outline-secondary" data-val="small">Small &amp; Micro Caps</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="strat-detail-meta" class="alert alert-info py-2 px-3 small mb-3"></div>
+
+        <h4 class="subheader mb-2">1. Aporte de cada escalón (Prueba A1/A2 y PME mismo dólar/fecha)</h4>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-vcenter" id="tbl-escalones">
+            <thead>
+              <tr>
+                <th>Escalón</th>
+                <th class="text-end">A1 CAGR</th>
+                <th class="text-end">A2 CAGR</th>
+                <th class="text-end">α SPY (A1)</th>
+                <th class="text-end">Caída máx.</th>
+                <th class="text-end">Sharpe</th>
+                <th class="text-end">Liq. media</th>
+                <th class="text-end">Ops</th>
+                <th class="text-end">PME SPY</th>
+                <th class="text-end">PME sin Top-3</th>
+                <th class="text-end">Vetos DEEP</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <h4 class="subheader mb-2">2. Matriz de reglas de salida y doble llave (<code>vProf</code> + SMA 40/50/100s)</h4>
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-vcenter" id="tbl-exit-matrix">
+            <thead>
+              <tr>
+                <th>Regla de entrada y salida</th>
+                <th class="text-end">A1 CAGR</th>
+                <th class="text-end">α SPY</th>
+                <th class="text-end">α 12–18</th>
+                <th class="text-end">α 19–26</th>
+                <th class="text-end">A2 CAGR</th>
+                <th class="text-end">Caída máx.</th>
+                <th class="text-end">Sharpe</th>
+                <th class="text-end">Liq.</th>
+                <th class="text-end">Ops</th>
+                <th class="text-end">PME (sin T3)</th>
+                <th class="text-end">Acierto 36m</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="row row-cards">
+          <div class="col-lg-5">
+            <h4 class="subheader mb-2">3. Estrés de empresas desaparecidas (E2 Veto DEEP)</h4>
+            <div class="small text-secondary mb-2" id="surv-summary"></div>
+            <div class="table-responsive">
+              <table class="table table-sm table-vcenter" id="tbl-surv">
+                <thead>
+                  <tr>
+                    <th>Hipótesis en desaparecidas</th>
+                    <th class="text-end">A1 CAGR</th>
+                    <th class="text-end">A2 CAGR</th>
+                    <th class="text-end">Caída máx.</th>
+                    <th class="text-end">Entradas</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="col-lg-7">
+            <h4 class="subheader mb-2">4. Mejores y peores operaciones (E2 Veto DEEP)</h4>
+            <div class="row g-2">
+              <div class="col-md-6">
+                <div class="table-responsive">
+                  <table class="table table-sm table-vcenter" id="tbl-top-trades">
+                    <thead><tr><th>Top ganadoras</th><th>Entrada</th><th class="text-end">Retorno</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="table-responsive">
+                  <table class="table table-sm table-vcenter" id="tbl-worst-trades">
+                    <thead><tr><th>Peores operaciones</th><th>Entrada</th><th class="text-end">Retorno</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Methodology & Honest Caveats (plain Spanish) -->
+    <div class="row row-cards mb-3">
+      <div class="col-lg-6">
+        <div class="card h-100">
+          <div class="card-header">
+            <h3 class="card-title mb-0">Cómo se ha hecho el estudio</h3>
+          </div>
+          <div class="card-body small">
+            <ul class="mb-3 ps-3">
+              <li class="mb-2"><strong>Sin mirar al futuro (<em>point-in-time</em> estricto):</strong> los datos contables salen de <code>companyfacts.zip</code> de la SEC y solo entran en el cálculo a partir de la fecha en que se presentó cada <code>10-K</code> o <code>10-Q</code>.</li>
+              <li class="mb-2"><strong>Barrido semanal (cada viernes):</strong> se analizan <strong>{{ study.meta.counts.listed_with_snaps or 0 }}</strong> empresas cotizadas con historia contable y <strong>{{ study.meta.counts.delisted_with_snaps or 0 }}</strong> desaparecidas desde {{ study.meta.start_date }} hasta {{ study.meta.end_date }} ({{ study.meta.weeks }} semanas).</li>
+              <li class="mb-2"><strong>Precios y dividendos:</strong> retornos calculados con <code>Adj Close</code> (dividendos reinvertidos) y medias móviles de 40, 50 y 100 semanas con <code>Close</code> ajustado por splits desde caché local de Yahoo Finance. <strong>Cero llamadas a Twelve Data.</strong></li>
+              <li class="mb-2"><strong>Costes y cartera realista:</strong> máximo 10 posiciones (10&nbsp;% por hueco, hasta 3 entradas nuevas por semana), enfriamiento de 13 semanas tras salida, coste por operación de <strong>0,15&nbsp;%</strong> en Value y Mid/Large, <strong>0,40&nbsp;%</strong> en Small Cap y <strong>0,15&nbsp;%</strong> en el rebalanceo mensual combinado.</li>
+              <li class="mb-2"><strong>Tamaño histórico deflactado:</strong> los límites de capitalización se ajustan hacia atrás al nivel del <code>SPY</code> en cada fecha para no mezclar micro caps de hoy con medianas de 2012.</li>
+              <li class="mb-0"><strong>Valoración entre rentables (<code>vProf</code>):</strong> el percentil de precio que activa la llave de sobreextensión compara solo empresas con beneficio operativo positivo, evitando que las prerrentables distorsionen la escala.</li>
+            </ul>
+            <h4 class="subheader mb-2">Reglas operativas aprobadas</h4>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered mb-0">
+                <thead>
+                  <tr><th>Estrategia</th><th>FAST / Umbral</th><th>Veto DEEP</th><th>Salida</th></tr>
+                </thead>
+                <tbody>
+                  {% for sk in ('value-investing', 'mid-large', 'small') %}
+                    {% set s = study.strategies.get(sk) %}
+                    {% if s %}
+                      {% set ep = s.exit_policy or {} %}
+                      <tr>
+                        <td class="fw-semibold">{{ (s.meta or {}).get('label', sk) }}<br/><span class="text-secondary">v{{ s.strategy_version }} · DEEP {{ s.deep_version }}</span></td>
+                        <td>≥ {{ ep.get('threshold', '—') }}</td>
+                        <td>{% if ep.get('entry_veto_any_red') %}0 rojas en 3 letales{% else %}&lt; 2 rojas críticas{% endif %}</td>
+                        <td>
+                          {% if ep.get('exit_mode') == 'fast_combined' %}<code>combined &lt; 75</code>
+                          {% elif ep.get('exit_mode') == 'fast_quality' %}S2 (cal./mandato) + <code>vProf &lt; {{ ep.get('val_expensive_below', 0)|num(0) }}</code> + SMA {{ ep.get('sma_weeks', 40) }}s
+                          {% else %}{{ ep.get('exit_mode') }}{% endif %}
+                        </td>
+                      </tr>
+                    {% endif %}
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card h-100 border-warning">
+          <div class="card-header">
+            <h3 class="card-title mb-0">Qué no cuadra y salvedades honestas</h3>
+          </div>
+          <div class="card-body small">
+            <div class="mb-3">
+              <div class="fw-semibold text-warning mb-1">1. Sesgo dentro de muestra (2012–2025)</div>
+              <p class="mb-0 text-secondary">
+                {{ study.meta.calibration_note or "El periodo 2012–2025 incluye el diseño y ajuste de las reglas; es normal que el pasado salga mejor que el futuro. La validación definitiva fuera de muestra es la pestaña «Registro hacia adelante»." }}
+              </p>
+            </div>
+            <div class="mb-3">
+              <div class="fw-semibold text-warning mb-1">2. Empresas desaparecidas (especialmente en Small Cap)</div>
+              {% set sv_v = study.caveat_surv.get('value-investing', {}) %}
+              {% set sv_m = study.caveat_surv.get('mid-large', {}) %}
+              {% set sv_s = study.caveat_surv.get('small', {}) %}
+              <p class="mb-0 text-secondary">
+                Yahoo Finance no conserva el precio histórico de empresas excluidas de bolsa. Si imponemos una pérdida severa del <strong>−50&nbsp;% a todas</strong> las detectadas en XBRL (aunque muchas fueron adquisiciones/OPAs sanas):
+                <strong>Value ≥ 85</strong> ({{ sv_v.get('primary_count', 0) }} casos, {{ sv_v.get('healthy_proxy', 0) }} sanas) pasa de {{ sv_v.get('base_a1_cagr')|pct(1) }} a <strong>{{ sv_v.get('stress_m50_a1_cagr')|pct(1) }}</strong>;
+                <strong>Mid/Large ≥ 80</strong> ({{ sv_m.get('primary_count', 0) }} casos) de {{ sv_m.get('base_a1_cagr')|pct(1) }} a <strong>{{ sv_m.get('stress_m50_a1_cagr')|pct(1) }}</strong>;
+                y <strong>Small ≥ 80</strong> ({{ sv_s.get('primary_count', 0) }} casos) de {{ sv_s.get('base_a1_cagr')|pct(1) }} a <strong>{{ sv_s.get('stress_m50_a1_cagr')|pct(1) }}</strong>.
+              </p>
+            </div>
+            <div class="mb-3">
+              <div class="fw-semibold text-warning mb-1">3. Picos puntuales que se cuelan en el filtro mecánico</div>
+              <p class="mb-0 text-secondary">
+                El filtro <code>g_ttm ≤ 2,5 × max(g_3y, 5&nbsp;%)</code> frena rebotes bruscos, pero no bloquea estímulos prolongados cuando ya han contaminado la media de 3 años (casos reales <strong>CTRN</strong> −73&nbsp;% y <strong>VMD</strong> −16&nbsp;% en 2021). Por eso DEEP incorpora la alerta automática de <strong>«margen en pico»</strong> y la lectura LLM de los documentos SEC.
+              </p>
+            </div>
+            <div class="mb-3">
+              <div class="fw-semibold text-warning mb-1">4. Diferencia entre «DEEP --no-llm» y el DEEP real</div>
+              <p class="mb-0 text-secondary">
+                Este estudio solo simula la capa numérica automática de DEEP. No puede simular la lectura de <code>10-K/10-Q</code>, la triangulación ciega de crecimiento ni el bloque de fragilidades estructurales (patentes, moda/outlets, regulación pública o modelos MLM).
+              </p>
+            </div>
+            <div class="mb-0">
+              <div class="fw-semibold text-warning mb-1">5. Cobertura parcial del diferencial de crédito (OAS)</div>
+              <p class="mb-0 text-secondary">
+                La serie histórica de crédito OAS de FRED está disponible en {{ study.macro.months_with_oas or 0 }} de {{ study.macro.months_evaluated or 0 }} meses (desde diciembre de 2023). Antes de esa fecha, las bandas dinámicas de <code>src/macro/</code> operan solo con el resto de indicadores.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if study.excluded_signals %}
+    <div class="card mb-3">
+      <div class="card-header">
+        <h3 class="card-title mb-0">Señales de DEEP excluidas o parciales en el backtest mecánico</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Señal</th>
+              <th>Tipo</th>
+              <th>Estrategias</th>
+              <th>Motivo por el que no entra en <code>DEEP --no-llm</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ex in study.excluded_signals %}
+            <tr>
+              <td><code>{{ ex.signal }}</code></td>
+              <td><span class="badge bg-secondary-lt text-secondary">{{ ex.severity }}</span></td>
+              <td class="small">{{ (ex.strategies or [])|join(", ") }}</td>
+              <td class="small text-secondary">{{ ex.reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  {% endif %}
+
+{% elif active_tab == 'forward' %}
+  <!-- Tab 2: Fase 7.1 Forward Registry -->
+  {% set fs = forward.summary %}
+  <div class="alert alert-info small mb-3">
+    <strong>Auditoría sin sesgo de supervivencia (Fase 7.1):</strong> cada vez que se registra una selección de FAST en la base de datos local (<code>deep_selection</code>), queda congelada con su fecha de corte, puntuación y precio, se decida analizar o no.
+    {% if fs.total == 0 %}
+      Todavía no hay selecciones reales registradas en <code>data/federales.db</code>.
+    {% elif fs.max_days_held < 30 %}
+      Muestra muy reciente (máximo <strong>{{ fs.max_days_held }}</strong> días desde el primer corte {{ fs.min_cutoff }}): los retornos solo serán informativos a partir de varios trimestres.
+    {% endif %}
+  </div>
+
+  <div class="row row-cards mb-3">
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Selecciones registradas</div>
+        <div class="h1 mb-0">{{ fs.total }}</div>
+        <div class="text-secondary small mt-1">{{ fs.done_deep }} con ficha DEEP terminada</div>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Retorno medio acumulado</div>
+        <div class="h1 mb-0 {% if fs.avg_return is not none %}{% if fs.avg_return >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ fs.avg_return|pct(1, true) }}</div>
+        <div class="text-secondary small mt-1">Mediana: {{ fs.median_return|pct(1, true) }} ({{ fs.with_price }} con precio local)</div>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Exceso medio vs S&amp;P 500</div>
+        <div class="h1 mb-0 {% if fs.avg_excess_spy is not none %}{% if fs.avg_excess_spy >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ fs.avg_excess_spy|pct(1, true) }}</div>
+        <div class="text-secondary small mt-1">Misma ventana exacta que cada corte</div>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">% superando al SPY</div>
+        <div class="h1 mb-0">{{ fs.beat_spy_pct|pct(0) }}</div>
+        <div class="text-secondary small mt-1">Último cierre SPY local: {{ forward.spy_price_date or "sin caché" }}</div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="btn-group btn-group-sm">
+      <a class="btn {% if not forward.strategy_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/track-record?tab=forward{% if include_controls %}&amp;controls=1{% endif %}">Todas</a>
+      <a class="btn {% if forward.strategy_filter == 'VALUE_INVESTING' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/track-record?tab=forward&amp;strategy=VALUE_INVESTING{% if include_controls %}&amp;controls=1{% endif %}">Value</a>
+      <a class="btn {% if forward.strategy_filter == 'MID_LARGE_COMPOUNDER' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/track-record?tab=forward&amp;strategy=MID_LARGE_COMPOUNDER{% if include_controls %}&amp;controls=1{% endif %}">Mid/Large</a>
+      <a class="btn {% if forward.strategy_filter == 'SMALL_CAP_ASYMMETRY' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/track-record?tab=forward&amp;strategy=SMALL_CAP_ASYMMETRY{% if include_controls %}&amp;controls=1{% endif %}">Small Cap</a>
+    </div>
+    {% if forward.control_count > 0 %}
+      <a class="btn btn-sm btn-outline-secondary" href="/track-record?tab=forward{% if forward.strategy_filter %}&amp;strategy={{ forward.strategy_filter }}{% endif %}{% if not include_controls %}&amp;controls=1{% endif %}">
+        {% if include_controls %}Ocultar casos de control ({{ forward.control_count }}){% else %}Mostrar casos de control ({{ forward.control_count }}){% endif %}
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header">
+      <h3 class="card-title mb-0">Historial congelado de selecciones FAST / DEEP</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-vcenter table-sm card-table">
+        <thead>
+          <tr>
+            <th>Corte</th>
+            <th>Ticker / Empresa</th>
+            <th>Estrategia</th>
+            <th class="text-end">Combined</th>
+            <th>Estado DEEP</th>
+            <th class="text-end">Rent. est. DEEP</th>
+            <th class="text-end">Precio corte</th>
+            <th class="text-end">Último precio</th>
+            <th class="text-end">Retorno</th>
+            <th class="text-end">SPY</th>
+            <th class="text-end">vs SPY</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in forward['items'] %}
+          <tr>
+            <td class="text-nowrap">{{ it.cutoff }}</td>
+            <td>
+              <a href="/company/{{ it.ticker }}" class="fw-bold text-decoration-none">{{ it.ticker }}</a>
+              {% if it.is_control %}<span class="badge bg-purple-lt text-purple ms-1">control</span>{% endif %}
+              <div class="text-secondary small text-truncate" style="max-width: 220px;">{{ it.name }}</div>
+            </td>
+            <td class="small">{{ it.strategy_label }} <span class="text-secondary">v{{ it.strategy_version }}</span></td>
+            <td class="text-end fw-semibold">{{ it.combined|num(1) }}</td>
+            <td>
+              {% if it.analysis_id and it.analysis_stage == 'done' %}
+                <a href="/deep/{{ it.analysis_id }}" class="badge bg-success-lt text-success text-decoration-none">DEEP #{{ it.analysis_id }}</a>
+              {% elif it.analysis_id %}
+                <span class="badge bg-amber-lt text-amber">{{ it.analysis_stage }}</span>
+              {% else %}
+                <span class="badge bg-secondary-lt text-secondary">solo FAST</span>
+              {% endif %}
+            </td>
+            <td class="text-end">{{ it.weighted_return|pct(1) }}</td>
+            <td class="text-end">{{ it.entry_price|usd(2) }}</td>
+            <td class="text-end">
+              {{ it.current_price|usd(2) }}
+              {% if it.price_date %}<div class="text-secondary" style="font-size: 0.7rem;">{{ it.price_date }}</div>{% endif %}
+            </td>
+            <td class="text-end {% if it.return_pct is not none %}{% if it.return_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ it.return_pct|pct(1, true) }}</td>
+            <td class="text-end text-secondary">{{ it.spy_return_pct|pct(1, true) }}</td>
+            <td class="text-end fw-semibold {% if it.excess_spy_pct is not none %}{% if it.excess_spy_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ it.excess_spy_pct|pct(1, true) }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="11" class="text-center text-secondary py-4">Sin selecciones registradas para este filtro.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if forward.disk_runs %}
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title mb-0">Cortes FAST recientes en disco (<code>data/runs/</code>)</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter card-table">
+        <thead>
+          <tr>
+            <th>Carpeta</th>
+            <th>Corte</th>
+            <th>Estrategia</th>
+            <th class="text-end">Supervivientes</th>
+            <th class="text-end">Auto DEEP</th>
+            <th class="text-end">Manual</th>
+            <th>En BD</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for dr in forward.disk_runs %}
+          <tr>
+            <td><a href="/fast?run={{ dr.name }}" class="text-decoration-none"><code>{{ dr.name }}</code></a></td>
+            <td>{{ dr.cutoff }}</td>
+            <td>{{ dr.strategy_label }} <span class="text-secondary small">v{{ dr.strategy_version }}</span></td>
+            <td class="text-end">{{ dr.survivors if dr.survivors is not none else "—" }}</td>
+            <td class="text-end fw-semibold">{{ dr.auto_deep if dr.auto_deep is not none else "—" }}</td>
+            <td class="text-end">{{ dr.manual_deep if dr.manual_deep is not none else "—" }}</td>
+            <td>
+              {% if dr.in_db %}
+                <span class="badge bg-success-lt text-success">registrado</span>
+              {% else %}
+                <span class="badge bg-secondary-lt text-secondary">solo disco</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+{% else %}
+  <!-- Tab 3: Fase 7.2 DEEP Projection Calibration -->
+  {% set cs = calibration.summary %}
+  <div class="alert alert-info small mb-3">
+    <strong>Calibración de proyecciones DEEP (Fase 7.2):</strong> compara cada año proyectado (<code>bajista / normal / alcista</code>) de la tabla <code>projection</code> con los ingresos y el margen <code>FCF − SBC</code> reales que publique la empresa en la SEC cuando cierre ese ejercicio, para detectar sesgos sistemáticos de optimismo o pesimismo.
+  </div>
+
+  <div class="row row-cards mb-3">
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Periodos comprobados</div>
+        <div class="h1 mb-0">{{ cs.closed_count }}</div>
+        <div class="text-secondary small mt-1">{{ cs.pending_count }} abiertos · {{ calibration.total_analyses }} fichas DEEP</div>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Error mediano en ingresos</div>
+        <div class="h1 mb-0">{{ cs.median_rev_error_pct|pct(1, true) }}</div>
+        <div class="text-secondary small mt-1">Negativo = proyección normal optimista</div>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Error mediano en margen</div>
+        <div class="h1 mb-0">{{ cs.median_margin_error_pts|pct(1, true) }}</div>
+        <div class="text-secondary small mt-1">Puntos de margen FCF − SBC real vs normal</div>
+      </div></div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="card"><div class="card-body">
+        <div class="subheader">Real dentro de banda [baj., alc.]</div>
+        <div class="h1 mb-0">{{ cs.in_band_rev_pct|pct(0) }}</div>
+        <div class="text-secondary small mt-1">
+          {% if cs.next_period_end %}Próximo cierre previsto: <strong>{{ cs.next_period_end }}</strong>{% else %}Sin cierres pendientes{% endif %}
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  {% if calibration.closed %}
+    <div class="card mb-3">
+      <div class="card-header">
+        <h3 class="card-title mb-0">Error de proyección por periodo cerrado (real − normal)</h3>
+      </div>
+      <div class="card-body">
+        <div id="chart-calibration" style="height: 280px;"></div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">
+        <h3 class="card-title mb-0">Periodos ya cerrados y contrastados con la SEC</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Estrategia</th>
+              <th>Año / Cierre</th>
+              <th class="text-end">Ingr. normal (M$)</th>
+              <th class="text-end">Ingr. real (M$)</th>
+              <th class="text-end">Error ingr.</th>
+              <th class="text-end">Margen normal</th>
+              <th class="text-end">Margen real</th>
+              <th class="text-end">Error margen</th>
+              <th>Sesgo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in calibration.closed %}
+            <tr>
+              <td><a href="/deep/{{ r.analysis_id }}" class="fw-bold text-decoration-none">{{ r.ticker }}</a></td>
+              <td class="small">{{ r.strategy_label }}</td>
+              <td class="text-nowrap">A{{ r.year }} · {{ r.period_end }}</td>
+              <td class="text-end">{{ (r.base_rev / 1e6)|num(0) if r.base_rev else "—" }}</td>
+              <td class="text-end fw-semibold">{{ (r.actual_rev / 1e6)|num(0) if r.actual_rev else "—" }}</td>
+              <td class="text-end {% if r.rev_error_pct is not none %}{% if r.rev_error_pct >= 0 %}text-success{% else %}text-danger{% endif %}{% endif %}">{{ r.rev_error_pct|pct(1, true) }}</td>
+              <td class="text-end">{{ r.base_margin|pct(1) }}</td>
+              <td class="text-end fw-semibold">{{ r.actual_margin|pct(1) }}</td>
+              <td class="text-end">{{ r.margin_error_pts|pct(1, true) }}</td>
+              <td>
+                {% if r.bias == 'optimista' %}<span class="badge bg-danger-lt text-danger">optimista</span>
+                {% elif r.bias == 'prudente' %}<span class="badge bg-success-lt text-success">prudente</span>
+                {% else %}<span class="badge bg-azure-lt text-azure">en línea</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="card mb-3">
+      <div class="card-body small text-secondary">
+        Aún no ha vencido ningún ejercicio proyectado en los análisis DEEP reales
+        {% if cs.next_period_end %}(el primer Año 1 cierra el <strong>{{ cs.next_period_end }}</strong>){% endif %}.
+        Cuando se publiquen los nuevos <code>10-K</code> / <code>10-Q</code> en <code>companyfacts.zip</code>, esta tabla se rellenará automáticamente sin repetir llamadas al LLM.
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Ex-ante scenario dispersion / optimism watch -->
+  {% if calibration.upside_notes %}
+  <div class="card mb-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h3 class="card-title mb-0">Vigilancia preventiva de sesgo optimista (fichas DEEP vigentes)</h3>
+      <span class="text-secondary small">Distancia del rango estimado al precio de corte</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter card-table">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Estrategia</th>
+            <th>Corte</th>
+            <th>Versión DEEP</th>
+            <th class="text-end">Precio corte</th>
+            <th class="text-end">Bajista vs precio</th>
+            <th class="text-end">Normal vs precio</th>
+            <th class="text-end">Alcista vs precio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in calibration.upside_notes %}
+          <tr>
+            <td><a href="/deep/{{ u.analysis_id }}" class="fw-bold text-decoration-none">{{ u.ticker }}</a></td>
+            <td class="small">{{ u.strategy_label }}</td>
+            <td>{{ u.cutoff }}</td>
+            <td><code>{{ u.deep_version }}</code></td>
+            <td class="text-end">{{ u.price|usd(2) }}</td>
+            <td class="text-end text-danger">{{ u.bear_vs_price|pct(1, true) }}</td>
+            <td class="text-end fw-semibold {% if (u.base_vs_price or 0) > 0.45 %}text-warning{% endif %}">{{ u.base_vs_price|pct(1, true) }}</td>
+            <td class="text-end text-success">{{ u.bull_vs_price|pct(1, true) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if calibration.pending_y1 %}
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title mb-0">Próximos hitos de Año 1 pendientes de comprobación</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter card-table">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Estrategia</th>
+            <th>Cierre Año 1</th>
+            <th class="text-end">Ingr. bajista (M$)</th>
+            <th class="text-end">Ingr. normal (M$)</th>
+            <th class="text-end">Ingr. alcista (M$)</th>
+            <th class="text-end">Margen normal</th>
+            <th class="text-end">Días restantes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in calibration.pending_y1 %}
+          <tr>
+            <td><a href="/deep/{{ r.analysis_id }}" class="fw-bold text-decoration-none">{{ r.ticker }}</a></td>
+            <td class="small">{{ r.strategy_label }}</td>
+            <td class="text-nowrap">{{ r.period_end }}</td>
+            <td class="text-end text-secondary">{{ (r.bear_rev / 1e6)|num(0) if r.bear_rev else "—" }}</td>
+            <td class="text-end fw-semibold">{{ (r.base_rev / 1e6)|num(0) if r.base_rev else "—" }}</td>
+            <td class="text-end text-secondary">{{ (r.bull_rev / 1e6)|num(0) if r.bull_rev else "—" }}</td>
+            <td class="text-end">{{ r.base_margin|pct(1) }}</td>
+            <td class="text-end">{{ r.days_to_close if r.days_to_close is not none else "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if active_tab == 'history' and study.available %}
+<script>
+(function() {
+  var DATA = {{ study.payload|tojson_safe|safe }};
+  var state = { mode: "a1", scale: "log", th: "80", esc: "e2_deep_entry", strat: "value-investing" };
+  var charts = {};
+
+  var STRAT_META = {
+    "value-investing": { label: "Value Investing", color: "#2563eb" },
+    "mid-large":       { label: "Mid/Large Compounders", color: "#16a34a" },
+    "small":           { label: "Small & Micro Caps", color: "#d97706" }
+  };
+  var ESC_LABELS = {
+    "e1_fast": "E1 · Solo FAST",
+    "e2_deep_entry": "E2 · Veto DEEP",
+    "e3_deep_full": "E3 · DEEP completo"
+  };
+
+  function tc() {
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    return {
+      dark: dark,
+      text: dark ? "#cbd5e1" : "#334155",
+      muted: dark ? "#94a3b8" : "#64748b",
+      grid: dark ? "#1e293b" : "#e2e8f0",
+      tooltipBg: dark ? "#0f172a" : "#ffffff",
+      tooltipBorder: dark ? "#334155" : "#cbd5e1"
+    };
+  }
+
+  function fmtPct(v, dec, signed) {
+    if (v === null || v === undefined || isNaN(v)) return "—";
+    var p = Number(v) * 100;
+    var s = (signed && p >= 0 ? "+" : "") + p.toFixed(dec === undefined ? 1 : dec);
+    return s.replace(".", ",") + " %";
+  }
+
+  function fmtNum(v, dec) {
+    if (v === null || v === undefined || isNaN(v)) return "—";
+    return Number(v).toFixed(dec === undefined ? 2 : dec).replace(".", ",");
+  }
+
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function initChart(id) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    if (charts[id]) charts[id].dispose();
+    var c = echarts.init(el);
+    charts[id] = c;
+    return c;
+  }
+
+  function getCombinedBlock() {
+    var rec = (DATA.recommended_combined || {})[DATA.primary_rec_key || "policy_small80"];
+    var recModes = rec && rec.modes ? rec.modes[state.mode] : null;
+    if (recModes && recModes.macro_bands && recModes.macro_bands.series && recModes.macro_bands.series.nav) {
+      return { source: "recommended", ths: rec.thresholds, block: recModes };
+    }
+    var cb = ((DATA.combined || {})[state.th] || {})[state.esc];
+    return { source: "escalon", block: cb ? cb[state.mode] : null };
+  }
+
+  function renderCombinedCharts() {
+    var col = tc();
+    var fridays = DATA.fridays || [];
+    var bench = DATA.benchmark_series || {};
+    var info = getCombinedBlock();
+    var blk = info.block;
+    var lblSub = document.getElementById("lbl-comb-sub");
+    if (lblSub) {
+      if (info.source === "recommended") {
+        lblSub.textContent = "Políticas aprobadas · value ≥ " + info.ths["value-investing"] + ", mid ≥ " + info.ths["mid-large"] + ", small ≥ " + info.ths["small"] + " · " + state.mode.toUpperCase();
+      } else {
+        lblSub.textContent = "Umbral ≥ " + state.th + " · " + (ESC_LABELS[state.esc] || state.esc) + " · " + state.mode.toUpperCase();
+      }
+    }
+
+    var cEq = initChart("chart-combined-equity");
+    if (cEq && blk) {
+      var getNav = function(k) {
+        var o = blk[k];
+        if (!o) return null;
+        return (o.series && o.series.nav) ? o.series.nav : o.nav;
+      };
+      var series = [];
+      var macNav = getNav("macro_bands");
+      var fixNav = getNav("fixed_40_40_20");
+      var eqNav  = getNav("equal_33_33_33");
+      if (macNav) series.push({ name: "Bandas Macro", type: "line", showSymbol: false, data: macNav, lineStyle: { width: 2.6, color: "#16a34a" }, itemStyle: { color: "#16a34a" } });
+      if (fixNav) series.push({ name: "Fija 40/40/20", type: "line", showSymbol: false, data: fixNav, lineStyle: { width: 2.2, color: "#2563eb" }, itemStyle: { color: "#2563eb" } });
+      if (eqNav)  series.push({ name: "Iguales 33/33/33", type: "line", showSymbol: false, data: eqNav, lineStyle: { width: 1.5, type: "dotted", color: "#0ea5e9" }, itemStyle: { color: "#0ea5e9" } });
+      if (bench.SPY) series.push({ name: "SPY", type: "line", showSymbol: false, data: bench.SPY, lineStyle: { width: 1.8, type: "dashed", color: col.muted }, itemStyle: { color: col.muted } });
+      if (bench.QQQ) series.push({ name: "QQQ", type: "line", showSymbol: false, data: bench.QQQ, lineStyle: { width: 1.4, type: "dashed", color: "#7c3aed" }, itemStyle: { color: "#7c3aed" } });
+      if (bench.IWM) series.push({ name: "IWM", type: "line", showSymbol: false, data: bench.IWM, lineStyle: { width: 1.2, type: "dotted", color: "#f97316" }, itemStyle: { color: "#f97316" } });
+
+      cEq.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
+          valueFormatter: function(v) { return v == null ? "—" : Number(v).toFixed(2).replace(".", ",") + "×"; }
+        },
+        legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
+        grid: { left: 48, right: 18, top: 38, bottom: 28 },
+        xAxis: { type: "category", data: fridays, axisLabel: { color: col.text, formatter: function(v) { return v.slice(0, 4); }, interval: 103 }, axisLine: { lineStyle: { color: col.grid } } },
+        yAxis: {
+          type: state.scale === "log" ? "log" : "value",
+          min: state.scale === "log" ? 0.6 : null,
+          scale: true,
+          axisLabel: { color: col.text, formatter: function(v) { return Number(v).toFixed(1).replace(".", ",") + "×"; } },
+          splitLine: { lineStyle: { color: col.grid } }
+        },
+        series: series
+      });
+    }
+
+    var cDd = initChart("chart-combined-dd");
+    if (cDd && blk) {
+      var getDd = function(k) {
+        var o = blk[k];
+        if (!o) return null;
+        var arr = (o.series && o.series.dd) ? o.series.dd : o.dd;
+        return arr ? arr.map(function(x) { return Number((x * 100).toFixed(2)); }) : null;
+      };
+      var spyDd = null;
+      if (bench.SPY) {
+        var peak = bench.SPY[0] || 1;
+        spyDd = bench.SPY.map(function(x) {
+          if (x > peak) peak = x;
+          return Number(((x / peak - 1) * 100).toFixed(2));
+        });
+      }
+      var ddSeries = [];
+      var macDd = getDd("macro_bands");
+      var fixDd = getDd("fixed_40_40_20");
+      if (macDd) ddSeries.push({ name: "Bandas Macro", type: "line", showSymbol: false, data: macDd, lineStyle: { width: 2, color: "#16a34a" }, areaStyle: { color: "rgba(22,163,74,0.14)" }, itemStyle: { color: "#16a34a" } });
+      if (fixDd) ddSeries.push({ name: "Fija 40/40/20", type: "line", showSymbol: false, data: fixDd, lineStyle: { width: 1.6, color: "#2563eb" }, itemStyle: { color: "#2563eb" } });
+      if (spyDd) ddSeries.push({ name: "SPY", type: "line", showSymbol: false, data: spyDd, lineStyle: { width: 1.5, type: "dashed", color: "#dc2626" }, itemStyle: { color: "#dc2626" } });
+      cDd.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
+          valueFormatter: function(v) { return v == null ? "—" : Number(v).toFixed(1).replace(".", ",") + " %"; }
+        },
+        legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
+        grid: { left: 48, right: 16, top: 38, bottom: 28 },
+        xAxis: { type: "category", data: fridays, axisLabel: { color: col.text, formatter: function(v) { return v.slice(0, 4); }, interval: 130 }, axisLine: { lineStyle: { color: col.grid } } },
+        yAxis: { type: "value", max: 0, axisLabel: { color: col.text, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
+        series: ddSeries
+      });
+    }
+  }
+
+  function renderStrategyAndCashCharts() {
+    var col = tc();
+    var fridays = DATA.fridays || [];
+    var bench = DATA.benchmark_series || {};
+    var navKey = state.mode === "a1" ? "a1_nav" : "a2_nav";
+    var lbl = document.getElementById("lbl-strat-sub");
+    if (lbl) lbl.textContent = "Umbral ≥ " + state.th + " · " + (ESC_LABELS[state.esc] || state.esc) + " · " + state.mode.toUpperCase();
+
+    var eqSeries = [];
+    var cashSeries = [];
+    ["value-investing", "mid-large", "small"].forEach(function(sk) {
+      var blk = (((DATA.strategies || {})[sk] || {}).thresholds || {})[state.th];
+      var eb = blk ? blk[state.esc] : null;
+      if (!eb || !eb.series) return;
+      var meta = STRAT_META[sk];
+      if (eb.series[navKey]) {
+        eqSeries.push({ name: meta.label, type: "line", showSymbol: false, data: eb.series[navKey], lineStyle: { width: 2.2, color: meta.color }, itemStyle: { color: meta.color } });
+      }
+      if (eb.series.cash_weight) {
+        cashSeries.push({
+          name: meta.label, type: "line", showSymbol: false,
+          data: eb.series.cash_weight.map(function(x) { return Number((x * 100).toFixed(1)); }),
+          lineStyle: { width: 1.8, color: meta.color }, itemStyle: { color: meta.color }
+        });
+      }
+    });
+    if (bench.SPY) {
+      eqSeries.push({ name: "SPY", type: "line", showSymbol: false, data: bench.SPY, lineStyle: { width: 1.6, type: "dashed", color: col.muted }, itemStyle: { color: col.muted } });
+    }
+
+    var cSt = initChart("chart-strategies-equity");
+    if (cSt) {
+      cSt.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
+          valueFormatter: function(v) { return v == null ? "—" : Number(v).toFixed(2).replace(".", ",") + "×"; }
+        },
+        legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
+        grid: { left: 48, right: 16, top: 38, bottom: 28 },
+        xAxis: { type: "category", data: fridays, axisLabel: { color: col.text, formatter: function(v) { return v.slice(0, 4); }, interval: 103 }, axisLine: { lineStyle: { color: col.grid } } },
+        yAxis: {
+          type: state.scale === "log" ? "log" : "value",
+          min: state.scale === "log" ? 0.5 : null,
+          scale: true,
+          axisLabel: { color: col.text, formatter: function(v) { return Number(v).toFixed(1).replace(".", ",") + "×"; } },
+          splitLine: { lineStyle: { color: col.grid } }
+        },
+        series: eqSeries
+      });
+    }
+
+    var cCa = initChart("chart-cash");
+    if (cCa) {
+      cCa.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
+          valueFormatter: function(v) { return v == null ? "—" : Number(v).toFixed(1).replace(".", ",") + " %"; }
+        },
+        legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
+        grid: { left: 44, right: 16, top: 34, bottom: 26 },
+        xAxis: { type: "category", data: fridays, axisLabel: { color: col.text, formatter: function(v) { return v.slice(0, 4); }, interval: 103 }, axisLine: { lineStyle: { color: col.grid } } },
+        yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: col.text, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
+        series: cashSeries
+      });
+    }
+  }
+
+  function renderCalendarChart() {
+    var col = tc();
+    var cCal = initChart("chart-calendar");
+    if (!cCal) return;
+    var spyCal = (((DATA.benchmarks || {}).SPY || {}).metrics || {}).calendar_years || {};
+    var years = Object.keys(spyCal).sort();
+    var toArr = function(map) {
+      return years.map(function(y) {
+        var v = map ? map[y] : null;
+        return v == null ? null : Number((v * 100).toFixed(1));
+      });
+    };
+    var info = getCombinedBlock();
+    var macCal = info.block && info.block.macro_bands && info.block.macro_bands.metrics ? info.block.macro_bands.metrics.calendar_years : {};
+    var sCal = function(sk) {
+      var eb = ((((DATA.strategies || {})[sk] || {}).thresholds || {})[state.th] || {})[state.esc];
+      return eb && eb[state.mode] ? eb[state.mode].calendar_years : {};
+    };
+    cCal.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis", axisPointer: { type: "shadow" },
+        backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
+        valueFormatter: function(v) { return v == null ? "—" : (v >= 0 ? "+" : "") + Number(v).toFixed(1).replace(".", ",") + " %"; }
+      },
+      legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
+      grid: { left: 44, right: 14, top: 36, bottom: 26 },
+      xAxis: { type: "category", data: years, axisLabel: { color: col.text, fontSize: 10 }, axisLine: { lineStyle: { color: col.grid } } },
+      yAxis: { type: "value", axisLabel: { color: col.text, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
+      series: [
+        { name: "Combinada Macro", type: "bar", data: toArr(macCal), itemStyle: { color: "#16a34a" } },
+        { name: "Value", type: "bar", data: toArr(sCal("value-investing")), itemStyle: { color: "#2563eb" } },
+        { name: "Mid/Large", type: "bar", data: toArr(sCal("mid-large")), itemStyle: { color: "#0ea5e9" } },
+        { name: "Small", type: "bar", data: toArr(sCal("small")), itemStyle: { color: "#d97706" } },
+        { name: "SPY", type: "line", symbolSize: 5, data: toArr(spyCal), lineStyle: { width: 2, color: col.dark ? "#f8fafc" : "#0f172a" }, itemStyle: { color: col.dark ? "#f8fafc" : "#0f172a" } }
+      ]
+    });
+  }
+
+  function renderMacroWeightsChart() {
+    var col = tc();
+    var cM = initChart("chart-macro-weights");
+    if (!cM) return;
+    var log = (DATA.macro || {}).monthly_log || [];
+    var dates = log.map(function(x) { return x.date; });
+    var getW = function(sk) {
+      return log.map(function(x) { return Number((((x.weights || {})[sk] || 0) * 100).toFixed(1)); });
+    };
+    cM.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
+        valueFormatter: function(v) { return Number(v).toFixed(1).replace(".", ",") + " %"; }
+      },
+      legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
+      grid: { left: 44, right: 16, top: 34, bottom: 26 },
+      xAxis: { type: "category", data: dates, axisLabel: { color: col.text, formatter: function(v) { return v.slice(0, 4); }, interval: 23 }, axisLine: { lineStyle: { color: col.grid } } },
+      yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: col.text, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
+      series: [
+        { name: "Value", type: "line", stack: "w", showSymbol: false, areaStyle: { opacity: 0.55 }, data: getW("value-investing"), itemStyle: { color: "#2563eb" }, lineStyle: { width: 1 } },
+        { name: "Mid/Large", type: "line", stack: "w", showSymbol: false, areaStyle: { opacity: 0.55 }, data: getW("mid-large"), itemStyle: { color: "#16a34a" }, lineStyle: { width: 1 } },
+        { name: "Small Cap", type: "line", stack: "w", showSymbol: false, areaStyle: { opacity: 0.55 }, data: getW("small"), itemStyle: { color: "#d97706" }, lineStyle: { width: 1 } }
+      ]
+    });
+  }
+
+  function renderStrategyDetail() {
+    var s = (DATA.strategies || {})[state.strat];
+    if (!s) return;
+    var ep = s.exit_policy || {};
+    var metaEl = document.getElementById("strat-detail-meta");
+    if (metaEl) {
+      metaEl.innerHTML =
+        "<strong>" + escHtml((s.meta || {}).label || state.strat) + "</strong> · " +
+        "FAST <code>v" + escHtml(s.strategy_version) + "</code> · DEEP <code>v" + escHtml(s.deep_version) + "</code> · " +
+        "Coste <strong>" + fmtNum((s.meta || {}).cost_bps || 0, 0) + " pb</strong> · " +
+        "Índice principal: <code>" + escHtml((s.meta || {}).primary_benchmark || "SPY") + "</code> · " +
+        "Mostrando umbral <strong>≥ " + escHtml(state.th) + "</strong>" +
+        (ep.note ? "<br/><span class='text-secondary'>" + escHtml(ep.note) + "</span>" : "");
+    }
+
+    // 1. Escalones
+    var tbEsc = document.querySelector("#tbl-escalones tbody");
+    var thMap = (s.thresholds || {})[state.th] || {};
+    if (tbEsc) {
+      tbEsc.innerHTML = ["e1_fast", "e2_deep_entry", "e3_deep_full"].map(function(eid) {
+        var b = thMap[eid];
+        if (!b) return "";
+        var a1 = b.a1 || {}, a2 = b.a2 || {}, ops = b.ops || {}, pme = b.pme || {};
+        var pSpy = ((pme.benchmarks || {}).SPY || {}).pme;
+        var pNo3 = (((pme.top_k_excluded || {}).benchmarks || {}).SPY || {}).pme;
+        var aSpy = (a1.alpha || {}).SPY;
+        var cls = aSpy >= 0 ? "text-success" : "text-danger";
+        return "<tr" + (eid === state.esc ? " class='table-active'" : "") + ">" +
+          "<td class='fw-semibold'>" + escHtml(ESC_LABELS[eid] || b.label || eid) + "</td>" +
+          "<td class='text-end fw-bold'>" + fmtPct(a1.cagr) + "</td>" +
+          "<td class='text-end'>" + fmtPct(a2.cagr) + "</td>" +
+          "<td class='text-end " + cls + "'>" + fmtPct(aSpy, 1, true) + "</td>" +
+          "<td class='text-end'>" + fmtPct(a1.max_drawdown) + "</td>" +
+          "<td class='text-end'>" + fmtNum(a1.sharpe, 2) + "</td>" +
+          "<td class='text-end'>" + fmtPct(ops.avg_cash_pct, 0) + "</td>" +
+          "<td class='text-end'>" + (pme.n_trades != null ? pme.n_trades : "—") + "</td>" +
+          "<td class='text-end'>" + fmtNum(pSpy, 2) + "</td>" +
+          "<td class='text-end'>" + fmtNum(pNo3, 2) + "</td>" +
+          "<td class='text-end'>" + (ops.deep_entry_rejected != null ? ops.deep_entry_rejected : 0) + "</td>" +
+        "</tr>";
+      }).join("");
+    }
+
+    // 2. Exit matrix
+    var tbEm = document.querySelector("#tbl-exit-matrix tbody");
+    var emRows = (s.exit_matrix || {})[state.th] || (s.exit_matrix || {})[String(ep.threshold || "80")] || [];
+    if (tbEm) {
+      if (!emRows.length) {
+        tbEm.innerHTML = "<tr><td colspan='12' class='text-center text-secondary py-3'>No se evalúa matriz de salidas para umbral ≥ " + escHtml(state.th) + " (demasiado pocas operaciones).</td></tr>";
+      } else {
+        tbEm.innerHTML = emRows.map(function(r) {
+          var isRef = (r.label || "").indexOf("ref. aprobada") >= 0;
+          var p36 = r.post_exit_36m_all || {};
+          var acc36 = p36.good_pct != null ? (fmtPct(p36.good_pct, 0) + " (" + p36.n + ")") : "—";
+          var cls = (r.a1_alpha_spy || 0) >= 0 ? "text-success" : "text-danger";
+          return "<tr" + (isRef ? " class='table-success'" : "") + ">" +
+            "<td class='" + (isRef ? "fw-semibold" : "") + "'>" + escHtml(r.label) + "</td>" +
+            "<td class='text-end fw-bold'>" + fmtPct(r.a1_cagr) + "</td>" +
+            "<td class='text-end " + cls + "'>" + fmtPct(r.a1_alpha_spy, 1, true) + "</td>" +
+            "<td class='text-end'>" + fmtPct(r.a1_alpha_12_18, 1, true) + "</td>" +
+            "<td class='text-end'>" + fmtPct(r.a1_alpha_19_26, 1, true) + "</td>" +
+            "<td class='text-end'>" + fmtPct(r.a2_cagr) + "</td>" +
+            "<td class='text-end'>" + fmtPct(r.a1_max_dd) + "</td>" +
+            "<td class='text-end'>" + fmtNum(r.a1_sharpe, 2) + "</td>" +
+            "<td class='text-end'>" + fmtPct(r.avg_cash_pct, 0) + "</td>" +
+            "<td class='text-end'>" + (r.n_trades != null ? r.n_trades : "—") + "</td>" +
+            "<td class='text-end'>" + fmtNum(r.pme_spy, 2) + " <span class='text-secondary'>(" + fmtNum(r.pme_spy_no_top3, 2) + ")</span></td>" +
+            "<td class='text-end'>" + acc36 + "</td>" +
+          "</tr>";
+        }).join("");
+      }
+    }
+
+    // 3. Survivorship + 4. Top/Worst trades (from e2_deep_entry)
+    var e2 = thMap["e2_deep_entry"] || thMap[state.esc] || {};
+    var surv = e2.survivorship || {};
+    var sumEl = document.getElementById("surv-summary");
+    if (sumEl) {
+      sumEl.textContent = "Desaparecidas elegibles: " + (surv.primary_count || 0) +
+        " (sanas/posibles OPAs: " + (surv.primary_healthy_proxy || 0) +
+        ", deterioradas: " + (surv.primary_distressed_proxy || 0) +
+        ", sin clasificar: " + (surv.primary_unknown_proxy || 0) + ").";
+    }
+    var tbSurv = document.querySelector("#tbl-surv tbody");
+    if (tbSurv) {
+      var st = surv.stress || {};
+      var keys = ["0%", "-50%", "-100%"].filter(function(k) { return st[k]; });
+      tbSurv.innerHTML = keys.map(function(k) {
+        var o = st[k];
+        return "<tr>" +
+          "<td>Retorno <code>" + escHtml(k) + "</code> en todas</td>" +
+          "<td class='text-end fw-semibold'>" + fmtPct(o.a1_cagr) + "</td>" +
+          "<td class='text-end'>" + fmtPct(o.a2_cagr) + "</td>" +
+          "<td class='text-end'>" + fmtPct(o.a1_max_drawdown) + "</td>" +
+          "<td class='text-end'>" + (o.a1_delisted_entered != null ? o.a1_delisted_entered : 0) + "</td>" +
+        "</tr>";
+      }).join("") || "<tr><td colspan='5' class='text-secondary text-center'>Sin desaparecidas en este umbral.</td></tr>";
+    }
+
+    var fillTrades = function(sel, arr, isPos) {
+      var tb = document.querySelector(sel + " tbody");
+      if (!tb) return;
+      tb.innerHTML = (arr || []).slice(0, 8).map(function(t) {
+        var r = t.net_return;
+        var c = r >= 0 ? "text-success" : "text-danger";
+        return "<tr>" +
+          "<td><strong>" + escHtml(t.ticker) + "</strong>" + (t.open ? " <span class='badge badge-sm bg-azure-lt text-azure'>abierta</span>" : "") + "</td>" +
+          "<td class='text-secondary small text-nowrap'>" + escHtml((t.entry_date || "").slice(0, 10)) + "</td>" +
+          "<td class='text-end fw-semibold " + c + "'>" + fmtPct(r, 0, true) + "</td>" +
+        "</tr>";
+      }).join("") || "<tr><td colspan='3' class='text-secondary text-center'>Sin operaciones</td></tr>";
+    };
+    fillTrades("#tbl-top-trades", e2.trades_sample_top, true);
+    fillTrades("#tbl-worst-trades", e2.trades_sample_worst, false);
+  }
+
+  function renderAll() {
+    renderCombinedCharts();
+    renderStrategyAndCashCharts();
+    renderCalendarChart();
+    renderMacroWeightsChart();
+    renderStrategyDetail();
+  }
+
+  function bindGroup(id, key) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.querySelectorAll("button").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        state[key] = btn.getAttribute("data-val");
+        el.querySelectorAll("button").forEach(function(b) {
+          var on = b === btn;
+          b.classList.toggle("btn-primary", on);
+          b.classList.toggle("btn-outline-secondary", !on);
+        });
+        if (key === "strat") {
+          renderStrategyDetail();
+        } else {
+          renderAll();
+        }
+      });
+    });
+  }
+
+  bindGroup("ctrl-mode", "mode");
+  bindGroup("ctrl-scale", "scale");
+  bindGroup("ctrl-th", "th");
+  bindGroup("ctrl-esc", "esc");
+  bindGroup("ctrl-strat-detail", "strat");
+
+  renderAll();
+  window.addEventListener("resize", function() {
+    Object.keys(charts).forEach(function(k) { if (charts[k]) charts[k].resize(); });
+  });
+  window.addEventListener("federales:theme", renderAll);
+})();
+</script>
+{% elif active_tab == 'calibration' and calibration.closed %}
+<script>
+(function() {
+  var ROWS = {{ calibration.chart_closed|tojson_safe|safe }};
+  var chart = null;
+  function render() {
+    var el = document.getElementById("chart-calibration");
+    if (!el) return;
+    if (chart) chart.dispose();
+    var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    var text = dark ? "#cbd5e1" : "#334155";
+    var grid = dark ? "#1e293b" : "#e2e8f0";
+    chart = echarts.init(el);
+    chart.setOption({
+      backgroundColor: "transparent",
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+      legend: { top: 0, textStyle: { color: text } },
+      grid: { left: 48, right: 20, top: 36, bottom: 38 },
+      xAxis: { type: "category", data: ROWS.map(function(r) { return r.label; }), axisLabel: { color: text, fontSize: 10 }, axisLine: { lineStyle: { color: grid } } },
+      yAxis: { type: "value", axisLabel: { color: text, formatter: "{value}%" }, splitLine: { lineStyle: { color: grid } } },
+      series: [
+        { name: "Error ingresos (%)", type: "bar", data: ROWS.map(function(r) { return r.rev_err; }), itemStyle: { color: "#2563eb" } },
+        { name: "Error margen FCF−SBC (pp)", type: "bar", data: ROWS.map(function(r) { return r.margin_err; }), itemStyle: { color: "#d97706" } }
+      ]
+    });
+  }
+  render();
+  window.addEventListener("resize", function() { if (chart) chart.resize(); });
+  window.addEventListener("federales:theme", render);
+})();
+</script>
+{% endif %}
+{% endblock %}
