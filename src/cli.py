@@ -119,9 +119,14 @@ def main(argv=None) -> int:
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
 
-    p_study = sub.add_parser("study", help="Historical study of a config/studies/*.json (panel + report).")
-    p_study.add_argument("study", help="Study id or path (e.g. growth-persistence).")
-    p_study.add_argument("--rebuild", action="store_true", help="Rebuild the panel (else the saved one is reused).")
+    p_study = sub.add_parser("study", help="Historical study of a config/studies/*.json (or `compare` for cross-strategy comparison).")
+    p_study.add_argument("study", help="Study id, path (e.g. growth-persistence), or `compare`.")
+    p_study.add_argument("--config", default="strategy_comparison", help="Config id or path for `study compare`.")
+    p_study.add_argument("--rebuild", action="store_true", help="Rebuild cached panel/snapshots (else reused).")
+    p_study.add_argument("--start", help="Optional start date YYYY-MM-DD for `study compare`.")
+    p_study.add_argument("--end", help="Optional end date YYYY-MM-DD for `study compare`.")
+    p_study.add_argument("--offline", action="store_true", help="Use only local cached price/macro files (no network).")
+    p_study.add_argument("--workers", type=int, default=6, help="Worker processes for `study compare` (default: 6).")
     p_study.add_argument("--backtest", nargs="+", metavar="STRATEGY",
                          help="Backtest these strategies with the real FAST engine over the study's cohorts instead.")
     p_study.add_argument("--top", type=int, help="Portfolio size of the backtest (default: the study's top_n).")
@@ -201,6 +206,19 @@ def main(argv=None) -> int:
 
 
 def _study(args) -> None:
+    if args.study == "compare":
+        from src.study import compare
+
+        md_p, html_p, json_p = compare.main(
+            config_ref=args.config,
+            start=args.start,
+            end=args.end,
+            rebuild=args.rebuild,
+            offline=args.offline,
+            workers=args.workers,
+        )
+        print(f"Strategy comparison complete:\n  Markdown: {md_p}\n  HTML:     {html_p}\n  JSON:     {json_p}")
+        return
     from src.study import analysis, panel
 
     cfg = panel.load_config(args.study)

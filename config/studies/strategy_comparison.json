@@ -1,0 +1,130 @@
+{
+  "study_id": "strategy_comparison",
+  "version": "1.0.0",
+  "title": "Comparativa histórica de estrategias frente a índices",
+  "description": "Validación histórica 100 % mecánica, reproducible y point-in-time de value_investing, mid_large y small_cap frente a sus índices de referencia (FAST solo vs FAST + DEEP --no-llm en entrada y en salida).",
+  "period": {
+    "start": "2012-01-06",
+    "end": "2026-11-20",
+    "frequency": "W-FRI",
+    "reference_date": "2026-11-20",
+    "price_history_start": "2010-01-01",
+    "max_float_age_days": 548,
+    "max_filing_age_days": 548,
+    "calibration_note": "El periodo 2012–2025 incluye la calibración histórica previa de las estrategias; la validación definitiva fuera de muestra será el Registro del motor hacia adelante (/track-record, Fase 7)."
+  },
+  "strategies": [
+    {
+      "key": "value-investing",
+      "slug": "value_investing",
+      "strategy_id": "VALUE_INVESTING",
+      "label": "Value Investing",
+      "cost_bps": 15,
+      "primary_benchmark": "IEF",
+      "extra_benchmarks": ["VTV"],
+      "candidate_min_market_cap_usd": 2000000000
+    },
+    {
+      "key": "mid-large",
+      "slug": "mid_large",
+      "strategy_id": "MID_LARGE_COMPOUNDER",
+      "label": "Mid/Large Compounders",
+      "cost_bps": 15,
+      "primary_benchmark": "QQQ",
+      "extra_benchmarks": [],
+      "candidate_min_market_cap_usd": 2000000000
+    },
+    {
+      "key": "small",
+      "slug": "small_cap",
+      "strategy_id": "SMALL_CAP_ASYMMETRY",
+      "label": "Small & Micro Caps",
+      "cost_bps": 40,
+      "primary_benchmark": "IWM",
+      "extra_benchmarks": ["IJR"],
+      "candidate_min_market_cap_usd": 15000000
+    }
+  ],
+  "benchmarks": {
+    "common": ["SPY", "RSP"],
+    "cash_etf": "BIL",
+    "cash_etf_alt": "SHY",
+    "labels": {
+      "SPY": "S&P 500 (SPY)",
+      "RSP": "S&P 500 Equal Weight (RSP)",
+      "IEF": "Bonos EE. UU. 7–10a (IEF)",
+      "VTV": "Value EE. UU. (VTV)",
+      "QQQ": "Nasdaq-100 (QQQ)",
+      "IWM": "Russell 2000 (IWM)",
+      "IJR": "S&P 600 SmallCap (IJR)",
+      "BIL": "Letras Tesoro 1–3m (BIL)",
+      "SHY": "Bonos Tesoro 1–3a (SHY)"
+    }
+  },
+  "prices": {
+    "cache_name": "strategy_comparison",
+    "reuse_caches": ["small_cap_asymmetry", "growth_persistence"],
+    "max_gap_days": 7,
+    "min_annual_revenue_candidate_usd": 3000000
+  },
+  "entry": {
+    "thresholds": [90, 85],
+    "primary_threshold": 90,
+    "max_new_per_week": 3,
+    "deep_no_llm_rules": [
+      {"max_critical_reds": 1, "min_strengths": 3},
+      {"max_critical_reds": 0, "min_strengths": 2}
+    ]
+  },
+  "exit": {
+    "fast_combined_below": 75.0,
+    "deep_critical_reds_from": 2,
+    "valuation_expensive_below": 20.0,
+    "valuation_expensive_sensitivity": 25.0,
+    "sma_weeks": 40,
+    "cooldown_weeks": 13
+  },
+  "portfolio": {
+    "initial_capital": 1.0,
+    "position_size": 0.10,
+    "max_positions": 10,
+    "trim_trigger": 0.15,
+    "trim_target": 0.10,
+    "pme_fixed_horizons_years": [1, 3, 5],
+    "rolling_windows_years": [3, 5],
+    "stress_years": [2018, 2020, 2022],
+    "top_dependency_k": 3
+  },
+  "combined": {
+    "fixed_weights": {
+      "value-investing": 0.40,
+      "mid-large": 0.40,
+      "small": 0.20
+    },
+    "equal_weights": {
+      "value-investing": 0.3333333333,
+      "mid-large": 0.3333333333,
+      "small": 0.3333333334
+    },
+    "rebalance_cost_bps": 15,
+    "rebalance_frequency": "monthly",
+    "macro_full_subperiod_start": "2024-01-05",
+    "macro_fast_top_n": 15
+  },
+  "survivorship": {
+    "stress_returns": [0.0, -0.5, -1.0],
+    "post_last_filing_days": 180,
+    "max_hold_years": 5.0,
+    "min_hold_weeks": 4,
+    "quality_only_extra_note": "Empresas sin precio en Yahoo que superan higiene (por EntityPublicFloat), mandato, calidad mínima y DEEP --no-llm sin simular valoración."
+  },
+  "deep_no_llm_excluded_notes": [
+    {"signal": "risk_factors_change_percentile", "severity": "warning", "strategies": ["VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"], "reason": "Requiere comparar el texto completo del apartado 1A entre dos 10-K consecutivos."},
+    {"signal": "leadership_auditor_events", "severity": "warning", "strategies": ["VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"], "reason": "Requiere descargar y analizar los 8-K (4.01 y 5.02)."},
+    {"signal": "guidance_missed_share", "severity": "warning", "strategies": ["VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"], "reason": "Requiere notas de prensa EX-99.1 y lectura LLM de guías."},
+    {"signal": "customer_max_revenue_share", "severity": "warning", "strategies": ["SMALL_CAP_ASYMMETRY"], "reason": "Requiere el fichero XML de instancia del 10-K (no incluido en companyfacts.zip)."},
+    {"signal": "buyback_price_to_value", "severity": "critical_partial", "strategies": ["VALUE_INVESTING"], "reason": "La tabla mensual de recompras y el precio normal del LLM no participan en capital_allocation_flags; sí entra el deterioro del fondo de comercio desde XBRL."},
+    {"signal": "insider_ownership_share / insider_net_open_market", "severity": "strength_partial", "strategies": ["SMALL_CAP_ASYMMETRY"], "reason": "Requiere Form 4 / 13D / DEF 14A. La fortaleza aligned_or_visible_demand evalúa únicamente forward_book_vs_revenue (cartera de pedidos / ingresos diferidos)."},
+    {"signal": "expectations_percentile (2012–2014)", "severity": "critical_partial", "strategies": ["MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"], "reason": "Las tasas base a 5 años (point-in-time desde XBRL 2009) cierran su primer horizonte en 2014 (disponibles desde 2015); antes queda sin dato (gris) para no filtrar futuro."}
+  ]
+}

@@ -191,6 +191,186 @@ def lookup(conn: sqlite3.Connection, cutoff: str, name: str, b: Optional[str]) -
     return dict(json.loads(row["content"]), n=row["n"], bucket=b, cutoff=row["cutoff"]) if row else None
 
 
+def _merge_growth_grid(
+    grid: Dict[Tuple[int, int], Dict[str, Any]],
+    si: int,
+    gi: int,
+    growth_now: float,
+    cfg: Dict[str, Any],
+    ref_cut: str,
+) -> Optional[Dict[str, Any]]:
+    gb = cfg["growth_buckets"]
+    sb = cfg["size_buckets"]
+    exact = grid.get((si, gi))
+    exact_n = exact["n"] if exact else 0
+    exact_lbl = f"tamaño {size_label(sb, si)} y crecimiento {bucket(growth_now, gb)}"
+    min_obs = cfg["min_observations"]
+    if exact and exact_n >= min_obs:
+        return {**exact, "cutoff": ref_cut, "bucket": exact_lbl, "exact_n": exact_n, "merged": False, "note": None}
+    # Merge adjacent cells in order of closeness (prefer adjacent size, then adjacent growth)
+    candidates = sorted(
+        grid.keys(),
+        key=lambda k: (abs(k[0] - si) + abs(k[1] - gi), abs(k[1] - gi), abs(k[0] - si)),
+    )
+    vals: List[float] = []
+    total_n, stopped_num, total_obs = 0, 0.0, 0
+    used_s, used_g = set(), set()
+    for k in candidates:
+        cell = grid[k]
+        c_vals = cell.get("values") or []
+        if c_vals:
+            rep = max(1, round(cell["n"] / len(c_vals)))
+            vals.extend(c_vals * rep)
+        total_n += cell["n"]
+        obs = cell.get("total") or cell["n"]
+        stopped_num += cell.get("stopped", 0.0) * obs
+        total_obs += obs
+        used_s.add(k[0])
+        used_g.add(k[1])
+        if total_n >= min_obs:
+            break
+    if vals and total_n >= min_obs:
+        s_lo, s_hi = min(used_s), max(used_s)
+        g_lo, g_hi = min(used_g), max(used_g)
+        s_span = size_label(sb, s_lo) if s_lo == s_hi else f"{size_label(sb, s_lo)} a {size_label(sb, s_hi)}"
+        g_span = f"[{gb[g_lo]:g}, {gb[g_hi + 1]:g})"
+        merged_lbl = f"tamaño {s_span} y crecimiento {g_span}"
+        vals.sort()
+        note = (f"sin comparables históricos suficientes en {exact_lbl} ({exact_n} casos); "
+                f"se usa el tramo más cercano ({merged_lbl}, {total_n} casos)")
+        return {
+            "values": vals[:: max(1, len(vals) // 400)],
+            "stopped": stopped_num / total_obs if total_obs else 0.0,
+            **_dist(vals),
+            "n": total_n, "cutoff": ref_cut, "bucket": merged_lbl,
+            "exact_n": exact_n, "merged": True, "note": note,
+        }
+    return None
+
+
+def _grid_from_buckets(sized: Dict[str, Dict[str, Any]], sb: List[float], gb: List[float]) -> Dict[Tuple[int, int], Dict[str, Any]]:
+    sb_map = {f"[{sb[i]:g}, {sb[i + 1]:g})": i for i in range(len(sb) - 1)}
+    gb_map = {f"[{gb[j]:g}, {gb[j + 1]:g})": j for j in range(len(gb) - 1)}
+    grid: Dict[Tuple[int, int], Dict[str, Any]] = {}
+    for b_key, cell in sized.items():
+        parts = b_key.split(" | ")
+        if len(parts) == 2 and parts[0] in sb_map and parts[1] in gb_map:
+            grid[(sb_map[parts[0]], gb_map[parts[1]])] = cell
+    return grid
+
+
+def lookup_growth_memory(tables: Dict[str, Dict[str, Dict[str, Dict[str, Any]]]], cutoff: str,
+                         growth_now: Optional[float], revenue_now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Point-in-time in-memory growth base-rate lookup matching `lookup_growth` (no SQLite needed)."""
+    if growth_now is None or not tables:
+        return None
+    avail = [c for c in tables if c <= cutoff]
+    if not avail:
+        return None
+    ref_cut = max(avail)
+    tab = tables[ref_cut]
+    cfg = load()["base_rates"]
+    gb = cfg["growth_buckets"]
+    sb = cfg.get("size_buckets")
+    gi = bucket_index(growth_now, gb)
+    if sb and revenue_now is not None and tab.get("growth_sized"):
+        si = bucket_index(revenue_now, sb)
+        grid = _grid_from_buckets(tab["growth_sized"], sb, gb)
+        merged = _merge_growth_grid(grid, si, gi, growth_now, cfg, ref_cut)
+        if merged is not None:
+            return merged
+    b_key = bucket(growth_now, gb)
+    cell = (tab.get("growth") or {}).get(b_key) if b_key else None
+    return {**cell, "bucket": b_key, "cutoff": ref_cut} if cell else None
+
+
+def _pit_company_chunk(args) -> Dict[str, List[Dict[str, Any]]]:
+    zip_path, names, cutoffs, cfg, revenue_tags = args
+    z = _zip_of(zip_path)
+    out: Dict[str, List[Dict[str, Any]]] = {c: [] for c in cutoffs}
+    h = cfg["horizon_years"]
+    first_y = cfg["first_year"]
+    min_rev = cfg["min_revenue_usd"]
+    max_cut = cutoffs[-1]
+    for name in names:
+        try:
+            facts = json.loads(z.read(name)).get("facts", {}).get("us-gaap", {})
+        except (KeyError, ValueError):
+            continue
+        # Collect candidate annual 10-K revenue items once per company.
+        items: List[Tuple[str, str, float]] = []
+        for tag in revenue_tags:
+            for f in facts.get(tag, {}).get("units", {}).get("USD", []):
+                filed = str(f.get("filed") or "")[:10]
+                if f.get("form") not in ("10-K", "10-K/A") or not filed or filed > max_cut or not f.get("start"):
+                    continue
+                if 350 <= (date.fromisoformat(f["end"][:10]) - date.fromisoformat(f["start"][:10])).days <= 380:
+                    items.append((filed, f["end"][:7], float(f["val"])))
+        if len(items) < 2:
+            continue
+        items.sort(key=lambda x: (x[0], x[2]))
+        cur: Dict[str, Tuple[str, float]] = {}
+        idx = 0
+        n_items = len(items)
+        for cut in cutoffs:
+            while idx < n_items and items[idx][0] <= cut:
+                filed, ym, val = items[idx]
+                prev = cur.get(ym)
+                if prev is None or filed > prev[0] or (filed == prev[0] and val > prev[1]):
+                    cur[ym] = (filed, val)
+                idx += 1
+            if len(cur) < 2:
+                continue
+            years = {int(k[:4]): v for k, (_, v) in cur.items()}
+            last = max(years)
+            cut_year = int(cut[:4])
+            rows_c = out[cut]
+            for y, r in years.items():
+                if y < first_y or r < min_rev or (y - 1) not in years or years[y - 1] <= 0:
+                    continue
+                if y + h > cut_year - 1:
+                    continue
+                row: Dict[str, Any] = {"g0": r / years[y - 1] - 1.0, "r0": r, "g_prev": None, "m0": None,
+                                       "stopped": last < y + h}
+                if (y + h) in years and years[y + h] > 0:
+                    row["g5"] = (years[y + h] / r) ** (1.0 / h) - 1.0
+                rows_c.append(row)
+    return out
+
+
+def build_pit_growth_tables(zip_path: str, cutoffs: List[str], workers: int = 6) -> Dict[str, Dict[str, Dict[str, Dict[str, Any]]]]:
+    """Build point-in-time `growth` and `growth_sized` base-rate tables for multiple cutoffs in a single pass over companyfacts.zip."""
+    from src.financials.config import load_config
+    from src.screening.parallel import chunked
+
+    ordered = sorted(set(cutoffs))
+    cfg = load()["base_rates"]
+    tags = list(load_config().concepts["revenue"].tags["us-gaap"])
+    with zipfile.ZipFile(zip_path) as z:
+        names = [n for n in z.namelist() if n.endswith(".json")]
+    by_cut: Dict[str, List[Dict[str, Any]]] = {c: [] for c in ordered}
+    tasks = [(str(zip_path), ch, ordered, cfg, tags) for ch in chunked(names, max_chunk=300)]
+    if workers > 1 and len(tasks) > 1:
+        with ProcessPoolExecutor(workers) as ex:
+            for part in ex.map(_pit_company_chunk, tasks):
+                for c, rs in part.items():
+                    by_cut[c].extend(rs)
+    else:
+        for t in tasks:
+            part = _pit_company_chunk(t)
+            for c, rs in part.items():
+                by_cut[c].extend(rs)
+    tables: Dict[str, Dict[str, Dict[str, Dict[str, Any]]]] = {}
+    for c in ordered:
+        tab: Dict[str, Dict[str, Dict[str, Any]]] = {"growth": {}, "growth_sized": {}}
+        if by_cut[c]:
+            for name, b, n, content in compute(by_cut[c], cfg):
+                if name in tab:
+                    tab[name][b] = dict(content, n=n, bucket=b)
+        tables[c] = tab
+    return tables
+
+
 def lookup_growth(conn: sqlite3.Connection, cutoff: str, growth_now: Optional[float],
                   revenue_now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """Growth base rate stratified by size & growth (Round 7 A4), merging adjacent cells when < min_observations.
@@ -206,59 +386,11 @@ def lookup_growth(conn: sqlite3.Connection, cutoff: str, growth_now: Optional[fl
         cut_row = conn.execute("SELECT MAX(cutoff) c FROM base_rate WHERE name='growth_sized' AND cutoff<=?", (cutoff,)).fetchone()
         if cut_row and cut_row["c"]:
             ref_cut = cut_row["c"]
-            grid: Dict[Tuple[int, int], Dict[str, Any]] = {}
             rows = conn.execute("SELECT bucket, n, content FROM base_rate WHERE name='growth_sized' AND cutoff=?", (ref_cut,)).fetchall()
-            sb_map = {f"[{sb[i]:g}, {sb[i + 1]:g})": i for i in range(len(sb) - 1)}
-            gb_map = {f"[{gb[j]:g}, {gb[j + 1]:g})": j for j in range(len(gb) - 1)}
-            for r in rows:
-                parts = r["bucket"].split(" | ")
-                if len(parts) == 2 and parts[0] in sb_map and parts[1] in gb_map:
-                    grid[(sb_map[parts[0]], gb_map[parts[1]])] = dict(json.loads(r["content"]), n=r["n"], bucket=r["bucket"])
-            exact = grid.get((si, gi))
-            exact_n = exact["n"] if exact else 0
-            exact_lbl = f"tamaño {size_label(sb, si)} y crecimiento {bucket(growth_now, gb)}"
-            min_obs = cfg["min_observations"]
-            if exact and exact_n >= min_obs:
-                return {**exact, "cutoff": ref_cut, "bucket": exact_lbl, "exact_n": exact_n, "merged": False, "note": None}
-            # Merge adjacent cells in order of closeness (prefer adjacent size, then adjacent growth)
-            candidates = sorted(
-                grid.keys(),
-                key=lambda k: (abs(k[0] - si) + abs(k[1] - gi), abs(k[1] - gi), abs(k[0] - si)),
-            )
-            vals: List[float] = []
-            total_n, stopped_num, total_obs = 0, 0.0, 0
-            used_s, used_g = set(), set()
-            for k in candidates:
-                cell = grid[k]
-                # Re-weight sampled values roughly by cell size when combining cells
-                c_vals = cell.get("values") or []
-                if c_vals:
-                    rep = max(1, round(cell["n"] / len(c_vals)))
-                    vals.extend(c_vals * rep)
-                total_n += cell["n"]
-                obs = cell.get("total") or cell["n"]
-                stopped_num += cell.get("stopped", 0.0) * obs
-                total_obs += obs
-                used_s.add(k[0])
-                used_g.add(k[1])
-                if total_n >= min_obs:
-                    break
-            if vals and total_n >= min_obs:
-                s_lo, s_hi = min(used_s), max(used_s)
-                g_lo, g_hi = min(used_g), max(used_g)
-                s_span = size_label(sb, s_lo) if s_lo == s_hi else f"{size_label(sb, s_lo)} a {size_label(sb, s_hi)}"
-                g_span = f"[{gb[g_lo]:g}, {gb[g_hi + 1]:g})"
-                merged_lbl = f"tamaño {s_span} y crecimiento {g_span}"
-                vals.sort()
-                note = (f"sin comparables históricos suficientes en {exact_lbl} ({exact_n} casos); "
-                        f"se usa el tramo más cercano ({merged_lbl}, {total_n} casos)")
-                return {
-                    "values": vals[:: max(1, len(vals) // 400)],
-                    "stopped": stopped_num / total_obs if total_obs else 0.0,
-                    **_dist(vals),
-                    "n": total_n, "cutoff": ref_cut, "bucket": merged_lbl,
-                    "exact_n": exact_n, "merged": True, "note": note,
-                }
+            sized = {r["bucket"]: dict(json.loads(r["content"]), n=r["n"], bucket=r["bucket"]) for r in rows}
+            merged = _merge_growth_grid(_grid_from_buckets(sized, sb, gb), si, gi, growth_now, cfg, ref_cut)
+            if merged is not None:
+                return merged
     return lookup(conn, cutoff, "growth", bucket(growth_now, gb))
 
 

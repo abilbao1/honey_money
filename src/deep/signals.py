@@ -774,3 +774,138 @@ def expectations_percentile(signals: List[Signal], growth_dist: Optional[Dict[st
                   f"el precio descuenta un crecimiento de {g:.1%} anual a 5 años, más que el {pct:.0%} de las empresas "
                   f"comparables en la historia ({growth_dist.get('bucket', '')})")
 
+
+# ---------------------------------------------------------------------------
+# Deterministic Layer 1 evaluation (DEEP --no-llm)
+# ---------------------------------------------------------------------------
+
+def evaluate_no_llm(
+    cf: CompanyFacts,
+    raw_us_gaap: Optional[Dict[str, Any]],
+    ticker: str,
+    cutoff: str,
+    profile: Dict[str, Any],
+    market: Optional[Dict[str, float]] = None,
+    business_model: Optional[str] = None,
+    industry_own: Optional[Dict[str, Any]] = None,
+    industry_peers: Optional[List[Dict[str, Any]]] = None,
+    industry_label: str = "?",
+    growth_dist_fn: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Evaluate a strategy's deterministic DEEP Layer 1 (danger checklist + strengths) strictly from
+    point-in-time XBRL facts and price (no SEC text documents, no network, no LLM)."""
+    from dataclasses import replace
+
+    from src.deep import capital, numbers as N, run as deep_run, stated, valuation as V
+    from src.deep.config import profile_signals
+
+    wanted = profile_signals(profile)
+    pol = deep_run.policy(profile)
+    sigs: List[Signal] = company_signals(cf, business_model)
+    own = industry_own or industry_row({}, cf)
+    sigs += industry_signals(own, industry_peers or [], industry_label)
+    if raw_us_gaap is not None:
+        sigs += capital.facts_signals(raw_us_gaap, cf, cutoff)
+    if market and (wanted & deep_run._VALUE_SIGNALS):
+        sigs += capital.value_signals(cf, market, ticker, cutoff, pol.discount_rate)
+    sigs += deep_run.catalog_signals(cf, ticker, cutoff, profile)
+    if "structural_slowdown" in wanted:
+        slow = structural_slowdown(sigs)
+        if slow is not None:
+            sigs.append(slow)
+
+    by_pre = {s.name: s.value for s in sigs}
+    if market and "expectations_percentile" in wanted:
+        rev_ttm = ttm(quarters(cf, "revenue"))
+        cash_ttm = ttm(N._fcf_sbc(cf))
+        if (
+            rev_ttm and rev_ttm[1] > 0 and cash_ttm is not None
+            and market.get("price") and market.get("shares") and market.get("net_debt") is not None
+        ):
+            sc_cfg = profile.get("scenarios") or {}
+            use_hl = sc_cfg.get("mode", "half_life") == "half_life"
+            eff_rr_growth = by_pre.get("revenue_run_rate_growth") if use_hl else None
+            share_chg = by_pre.get("share_count_change")
+            try:
+                b, extra = N.base(
+                    cf, float(market["price"]), float(market["shares"]), float(market["net_debt"]),
+                    {"items": [], "after_tax": 0.0}, share_chg, stated.tax_rate(cf),
+                )
+            except (TypeError, ValueError, ZeroDivisionError):
+                b, extra = None, []
+            if b is not None and b.revenue > 0:
+                sigs += extra
+                vcfg = load()["valuation"]
+                if eff_rr_growth is not None:
+                    rev_info = V.reverse_dcf_half_life(
+                        b, pol, eff_rr_growth,
+                        tuple(vcfg["half_life_bounds"]), tuple(vcfg["reverse_dcf_growth_bounds"]),
+                        vcfg["default_half_life"],
+                    )
+                    if rev_info.get("cagr_5y") is not None:
+                        sigs.append(Signal("reverse_dcf_growth", rev_info["cagr_5y"], cutoff, ""))
+                else:
+                    g = V.reverse_dcf(b, pol, *vcfg["reverse_dcf_growth_bounds"])
+                    if g is not None:
+                        sigs.append(Signal("reverse_dcf_growth", g, cutoff, ""))
+                maint_m = by_pre.get("maintenance_fcf_margin_ttm")
+                cap_da = by_pre.get("capex_to_da")
+                if cap_da is not None and cap_da > 1.5 and maint_m is not None and maint_m > b.margin + 0.03:
+                    rev_mg = V.reverse_dcf(replace(b, margin=maint_m), pol, *vcfg["reverse_dcf_growth_bounds"])
+                    if rev_mg is not None:
+                        sigs.append(Signal("reverse_dcf_maintenance_growth", rev_mg, cutoff, ""))
+                if growth_dist_fn is not None:
+                    g_now = by_pre.get("revenue_ttm_yoy")
+                    dist = growth_dist_fn(cutoff, g_now, b.revenue)
+                    exp = expectations_percentile(sigs, dist)
+                    if exp is not None:
+                        sigs.append(exp)
+
+    rows, total_reds = checklist(sigs, profile)
+    tests = (profile.get("checklist") or {}).get("tests") or {}
+    crit_reds: List[str] = []
+    crit_ambers: List[str] = []
+    warn_reds: List[str] = []
+    warn_ambers: List[str] = []
+    missing_tests: List[str] = []
+    for test_name, sig in rows:
+        sev = (tests.get(test_name) or {}).get("severity", "critical")
+        if sig is None or sig.value is None or sig.color is None:
+            missing_tests.append(test_name)
+            continue
+        if sev == "critical":
+            if sig.color == "red":
+                crit_reds.append(test_name)
+            elif sig.color == "amber":
+                crit_ambers.append(test_name)
+        else:
+            if sig.color == "red":
+                warn_reds.append(test_name)
+            elif sig.color == "amber":
+                warn_ambers.append(test_name)
+
+    sig_map = {s.name: s for s in sigs}
+    st_list = evaluate_strengths(sig_map, profile)
+    met_names = [x["id"] for x in st_list if x["met"]]
+    return {
+        "critical_reds": len(crit_reds),
+        "critical_ambers": len(crit_ambers),
+        "warning_reds": len(warn_reds),
+        "warning_ambers": len(warn_ambers),
+        "total_reds": total_reds,
+        "critical_red_names": crit_reds,
+        "critical_amber_names": crit_ambers,
+        "strengths_met": len(met_names),
+        "strengths_total": len(st_list),
+        "strength_names": met_names,
+        "risk_level": risk_level(total_reds, profile, rows),
+        "missing_tests": missing_tests,
+    }
+
+
+def passes_no_llm(result: Dict[str, Any], rules: List[Dict[str, int]]) -> bool:
+    """True when a DEEP --no-llm evaluation satisfies at least one configured (max_critical_reds, min_strengths) rule."""
+    cr = int(result["critical_reds"])
+    sm = int(result["strengths_met"])
+    return any(cr <= int(r["max_critical_reds"]) and sm >= int(r["min_strengths"]) for r in rules)
+

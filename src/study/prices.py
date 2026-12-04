@@ -65,17 +65,46 @@ def _download(symbols: List[str], start: str, chunk: int) -> Dict[str, pd.DataFr
 
 
 def load(name: str, symbols: Iterable[str], start: str = "2010-01-01", until: str = "",
-         extra_benchmarks: Iterable[str] = ()) -> "Prices":
-    """The price series of the symbols (SPY and any extra benchmarks always included). Downloads only the
-    symbols not in the cache (or all of them when the cache ends before `until`)."""
+         extra_benchmarks: Iterable[str] = (), reuse_caches: Iterable[str] = (),
+         offline: bool = False) -> "Prices":
+    """The price series of the symbols (SPY and any extra benchmarks always included).
+    Seeds missing symbols from `reuse_caches` first, and only downloads the remainder from yfinance
+    (unless `offline=True`)."""
     want = sorted({s for s in symbols if s and not any(ch.isspace() for ch in s)} | {BENCHMARK} | set(extra_benchmarks))
     path = _cache(name)
     have = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=["date", "ticker", "close", "adj", "split"])
     if not have.empty and until and str(pd.to_datetime(have["date"]).max().date()) < until:
         have = have.iloc[0:0]
+    changed = False
     cached = set(have["ticker"])
     missing = [s for s in want if s not in cached]
-    if missing:
+    if missing and reuse_caches:
+        want_miss = set(missing)
+        seeded = []
+        for rc in reuse_caches:
+            if not want_miss:
+                break
+            rp = _cache(rc)
+            if not rp.is_file() or rp == path:
+                continue
+            rdf = pd.read_parquet(rp)
+            if rdf.empty:
+                continue
+            if until and str(pd.to_datetime(rdf["date"]).max().date()) < until:
+                continue
+            take = rdf[rdf["ticker"].isin(want_miss)]
+            if not take.empty:
+                # Only copy tickers that actually have price rows (leave empty markers to re-check later if online)
+                with_px = set(take.dropna(subset=["date"])["ticker"])
+                if with_px:
+                    seeded.append(take[take["ticker"].isin(with_px)])
+                    want_miss -= with_px
+        if seeded:
+            have = pd.concat([have] + seeded, ignore_index=True) if not have.empty else pd.concat(seeded, ignore_index=True)
+            changed = True
+            logger.info(f"Reused cached prices for {len(missing) - len(want_miss)}/{len(missing)} symbols from {list(reuse_caches)}")
+        missing = sorted(want_miss)
+    if missing and not offline:
         logger.info(f"Downloading daily prices since {start} for {len(missing)} symbols (yfinance)...")
         frames = _download(missing, start, 100)
         retry = [s for s in missing if s not in frames]
@@ -90,9 +119,16 @@ def load(name: str, symbols: Iterable[str], start: str = "2010-01-01", until: st
                                       "adj": f["Adj Close"].values if "Adj Close" in f else f["Close"].values,
                                       "split": f["Stock Splits"].values if "Stock Splits" in f else 0.0}))
         # A symbol without history is kept as one empty row so it is not asked again.
-        rows.append(pd.DataFrame({"date": pd.NaT, "ticker": [s for s in missing if s not in frames],
-                                  "close": float("nan"), "adj": float("nan"), "split": 0.0}))
-        have = pd.concat([have] + rows, ignore_index=True)
+        no_hist = [s for s in missing if s not in frames]
+        if no_hist:
+            rows.append(pd.DataFrame({"date": pd.NaT, "ticker": no_hist,
+                                      "close": float("nan"), "adj": float("nan"), "split": 0.0}))
+        if rows:
+            have = pd.concat([have] + rows, ignore_index=True) if not have.empty else pd.concat(rows, ignore_index=True)
+            changed = True
+    elif missing and offline:
+        logger.warning(f"Offline mode: {len(missing)} symbols missing from local price caches")
+    if changed and not have.empty:
         have.to_parquet(path, index=False)
     have = have.dropna(subset=["date"])
     return Prices(have[have["ticker"].isin(want)])
@@ -147,3 +183,39 @@ def total_return(px: Prices, ticker: str, d0: str, d1: str) -> Optional[float]:
     if a is None or b is None or not s.adj[a] > 0 or not np.isfinite(s.adj[b]):
         return None
     return float(s.adj[b] / s.adj[a] - 1.0)
+
+
+def weekly_arrays(px: Prices, ticker: str, dates: List[str], max_gap_days: int = 7) -> Optional[Dict[str, np.ndarray]]:
+    """Aligned weekly vectors (traded close, split-adjusted close, total-return adj close) for `dates` (NaN if absent)."""
+    s = px.series.get(ticker)
+    if s is None or len(s.dates) == 0:
+        return None
+    t = np.array([d[:10] for d in dates], dtype="datetime64[D]")
+    idx = np.searchsorted(s.dates, t, side="right") - 1
+    valid = idx >= 0
+    safe_idx = np.where(valid, idx, 0)
+    gap = (t - s.dates[safe_idx]).astype(int)
+    valid &= gap <= max_gap_days
+    close = np.where(valid, s.close[safe_idx], np.nan)
+    adj = np.where(valid, s.adj[safe_idx], np.nan)
+    traded = np.where(valid, s.close[safe_idx] * s.splits_after[safe_idx], np.nan)
+    if not np.isfinite(close).any():
+        return None
+    return {"close": close, "adj": adj, "traded": traded}
+
+
+def rolling_sma(values: np.ndarray, window: int) -> np.ndarray:
+    """Trailing simple moving average requiring a full `window` of finite values (NaN otherwise)."""
+    n = len(values)
+    out = np.full(n, np.nan, dtype=float)
+    if window <= 0 or n < window:
+        return out
+    finite = np.isfinite(values)
+    vals = np.where(finite, values, 0.0)
+    cs_v = np.concatenate(([0.0], np.cumsum(vals)))
+    cs_c = np.concatenate(([0], np.cumsum(finite.astype(int))))
+    cnt = cs_c[window:] - cs_c[:-window]
+    sums = cs_v[window:] - cs_v[:-window]
+    ok = cnt == window
+    out[window - 1:][ok] = sums[ok] / window
+    return out

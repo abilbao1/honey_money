@@ -251,10 +251,12 @@ def _sum_years(pts: List[Tuple[str, float]], n: int) -> Optional[float]:
     return sum(v for _, v in pts[:n]) if len(pts) >= n else None
 
 
-def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Optional[float]) -> List[Signal]:
+def _facts_signals_core(facts: Dict[str, Any], cf: CompanyFacts, cutoff: str) -> Tuple[
+    List[Signal], int, List[str], Optional[float], Optional[Tuple[str, float]], Optional[Tuple[str, float]]
+]:
+    """Capital-allocation signals computable strictly from raw companyfacts (no SEC documents, no network)."""
     cfg = load()["capital"]
     n = cfg["years"]
-    facts = raw_facts(cik)
     out: List[Signal] = []
     flags, why = 0, []
 
@@ -291,7 +293,6 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
             gross = sum(in_win)
     if gross is None and buy_a:
         gross = _sum_years(buy_a, n)
-    rp = repurchase_price(cik, cutoff, online, n, facts=facts)
     if now and then:
         change = (now[1] / then[1]) ** (1 / n) - 1
         detail = f"acciones diluidas {then[1] / 1e6:,.0f} M ({then[0]}) → {now[1] / 1e6:,.0f} M ({now[0]})"
@@ -301,11 +302,28 @@ def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Option
         if sbc:
             detail += f"; remuneración en acciones de 12 meses {sbc[1] / 1e6:,.0f} M$"
         out.append(Signal("share_count_change", change, now[0], detail + " (variación anual)"))
-        if gross and rp:
-            bought = gross / rp["price"]
-            out.append(Signal("buyback_net_reduction", (then[1] - now[1]) / bought, now[0],
-                              f"reducción real de acciones ({(then[1] - now[1]) / 1e6:,.1f} M) frente a las compradas "
-                              f"({bought / 1e6:,.1f} M a {rp['price']:.2f} $ de media): el resto compensa la emisión"))
+    return out, flags, why, gross, now, then
+
+
+def facts_signals(facts: Dict[str, Any], cf: CompanyFacts, cutoff: str) -> List[Signal]:
+    """Deterministic capital signals from raw us-gaap companyfacts only (used by DEEP --no-llm)."""
+    out, flags, why, _, _, _ = _facts_signals_core(facts, cf, cutoff)
+    if out:
+        out.append(Signal("capital_allocation_flags", float(flags), cutoff, "; ".join(why) or "sin indicios"))
+    return out
+
+
+def signals(cik: str, cf: CompanyFacts, cutoff: str, online: bool, price: Optional[float]) -> List[Signal]:
+    cfg = load()["capital"]
+    n = cfg["years"]
+    facts = raw_facts(cik)
+    out, flags, why, gross, now, then = _facts_signals_core(facts, cf, cutoff)
+    rp = repurchase_price(cik, cutoff, online, n, facts=facts)
+    if now and then and gross and rp:
+        bought = gross / rp["price"]
+        out.append(Signal("buyback_net_reduction", (then[1] - now[1]) / bought, now[0],
+                          f"reducción real de acciones ({(then[1] - now[1]) / 1e6:,.1f} M) frente a las compradas "
+                          f"({bought / 1e6:,.1f} M a {rp['price']:.2f} $ de media): el resto compensa la emisión"))
     if rp and price:
         ratio = rp["price"] / price
         out.append(Signal("buyback_price_to_price", ratio, cutoff,
