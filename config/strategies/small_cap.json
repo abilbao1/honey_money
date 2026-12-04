@@ -1,10 +1,10 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "3.2.0",
+  "strategy_version": "4.0.0",
   "schema_version": "3",
-  "description": "Buscar empresas pequeñas con una vía creíble hacia una economía empresarial mucho mayor, supervivencia financiera suficiente, posición competitiva emergente y una relación entre upside y pérdida potencial claramente favorable.",
+  "description": "Small y micro caps asimétricas (50 M$ a 4.400 M$): empresas en crecimiento consistente por acción, cerca del punto de equilibrio o en temprana rentabilidad (permitiendo pre-rentables que invierten en I+D/crecimiento), con economía unitaria sólida, disciplina contra dilución/SBC y valoración adaptada que reconoce el 100 % de la I+D. Diseño y calibración: config/studies/small_cap_asymmetry.json (`federales study small-cap-asymmetry`).",
   "hygiene": {
-    "description": "What is not analysed: sector profiles left out (config/sectors.json), foreign issuers (20-F / 40-F), the size range (market_cap_usd, null = no limit) and the metrics a company must have. The companies that pass it are the universe of the strategy (the comparison group of the score). Distress (bankruptcy, going concern, liquidation) is checked on the survivors.",
+    "description": "Excluye emisores extranjeros, perfiles no comparables (REIT, SPAC, fondos, bancos, aseguradoras, materias primas, cíclicas, biotech clínica < 10 M$) y además pharma/biotech (SIC 2834/2835/2836) en pérdidas o con ingresos erráticos por pagos puntuales de licencias. Rango de capitalización: 50 M$ a 4.400 M$ (incluye micro caps).",
     "exclude_profiles": [
       "REIT",
       "SPAC",
@@ -17,9 +17,48 @@
       "CYCLICAL"
     ],
     "exclude_foreign_issuers": true,
+    "exclude_sic_when": [
+      {
+        "sic_codes": [
+          "2834",
+          "2835",
+          "2836"
+        ],
+        "reason": "pharma/biotech (SIC 2834-2836) en pérdidas o con volatilidad extrema de ingresos por pagos puntuales",
+        "rule": {
+          "id": "sm_clinical_or_milestone_biotech",
+          "any": [
+            {
+              "id": "sm_bio_loss",
+              "metric": "operating_income_ttm",
+              "op": "LTE",
+              "value": 0.0,
+              "if_missing": "pass",
+              "reason": "pharma/biotech con EBIT <= 0"
+            },
+            {
+              "id": "sm_bio_volatile",
+              "metric": "revenue_growth_volatility",
+              "op": "GT",
+              "value": 0.5,
+              "if_missing": "fail",
+              "reason": "pharma/biotech con volatilidad de ventas > 50%"
+            },
+            {
+              "id": "sm_bio_spike",
+              "metric": "revenue_growth_ttm_yoy",
+              "op": "GT",
+              "value": 1.5,
+              "if_missing": "fail",
+              "reason": "pharma/biotech con pico de ingresos > 150%"
+            }
+          ]
+        }
+      }
+    ],
     "required_metrics": [],
     "market_cap_usd": [
-      300000000,
+      50000000,
       4400000000
     ]
   },
@@ -27,11 +66,18 @@
     "id": "small_root",
     "all": [
       {
+        "id": "sm_min_revenue",
+        "metric": "revenue_ttm",
+        "op": "GTE",
+        "value": 5000000.0,
+        "reason": "Revenue TTM < 5 M$"
+      },
+      {
         "id": "sm_revenue_growth",
         "metric": "revenue_growth_ttm_yoy",
-        "op": "GT",
-        "value": 0.15,
-        "reason": "Revenue Growth TTM YoY <= 15%"
+        "op": "GTE",
+        "value": 0.12,
+        "reason": "Revenue Growth TTM YoY < 12%"
       },
       {
         "id": "sm_dilution_lte",
@@ -41,51 +87,66 @@
         "reason": "Dilution TTM YoY > 6%"
       },
       {
+        "id": "sm_near_breakeven",
+        "any": [
+          {
+            "id": "sm_op_margin_floor",
+            "metric": "operating_margin_ttm",
+            "op": "GTE",
+            "value": -0.2,
+            "reason": "Operating Margin TTM < -20%"
+          },
+          {
+            "id": "sm_maint_fcf_floor",
+            "metric": "maintenance_fcf_margin",
+            "op": "GTE",
+            "value": -0.15,
+            "reason": "Maintenance FCF Margin < -15%"
+          }
+        ]
+      },
+      {
         "id": "sm_solvency",
         "if": {
-          "id": "sm_ebitda_positive",
-          "metric": "ebitda_ttm",
+          "id": "sm_ebit_positive",
+          "metric": "operating_income_ttm",
           "op": "GT",
-          "value": 0,
-          "reason": "EBITDA <= 0",
+          "value": 0.0,
+          "reason": "Operating Income <= 0",
           "if_missing": "fail"
         },
         "then": {
-          "id": "sm_net_debt_to_ebitda",
-          "metric": "net_debt_to_ebitda",
+          "id": "sm_net_debt_to_ebit",
+          "metric": "net_debt_to_operating_income",
           "op": "LTE",
-          "value": 3.0,
-          "reason": "Net Debt / EBITDA >= 3x"
+          "value": 4.0,
+          "reason": "Net Debt / Operating Income > 4x"
         },
         "else": {
-          "id": "sm_negative_ebitda",
-          "if": {
-            "id": "sm_cash_burning",
-            "metric": "cash_burning",
-            "op": "EQ",
-            "value": true,
-            "reason": "does not burn cash"
-          },
-          "then": {
-            "id": "sm_runway",
-            "metric": "cash_runway_months",
-            "op": "GTE",
-            "value": 18.0,
-            "reason": "Cash Runway < 18 months"
-          },
-          "else": {
-            "id": "sm_net_cash",
-            "metric": "net_debt",
-            "op": "LTE",
-            "value": 0.0,
-            "reason": "Net Debt > 0 (EBITDA <= 0)"
-          }
+          "id": "sm_loss_survival",
+          "any": [
+            {
+              "id": "sm_net_cash",
+              "metric": "net_debt",
+              "op": "LTE",
+              "value": 0.0,
+              "reason": "Net Debt > 0 (Operating Income <= 0)"
+            },
+            {
+              "id": "sm_runway",
+              "metric": "cash_runway_months",
+              "op": "GTE",
+              "value": 18.0,
+              "if_missing": "fail",
+              "reason": "Cash Runway < 18 months"
+            }
+          ]
         }
       }
     ]
   },
   "quality": {
-    "description": "Quality of the business (0-100) by pillars; see src/scoring/quality.py.",
+    "description": "Calidad asimétrica para small y micro caps (0-100) en 4 pilares calibrados sobre cohortes 2012-2025: calidad del crecimiento (28 %), umbral de rentabilidad e inflexión con curva topada pre-I+D (22 %), economía unitaria e innovación (25 %) y disciplina/supervivencia (25 %). Cobertura mínima de cada pilar 0,3.",
     "recency": {
       "period_weights": [
         0.35,
@@ -99,298 +160,250 @@
         0.3,
         0.2,
         0.1
-      ],
-      "cagr_span_weights": [
-        [
-          3,
-          0.5
-        ],
-        [
-          4,
-          0.3
-        ],
-        [
-          5,
-          0.2
-        ]
       ]
-    },
-    "peers": {
-      "group_by": "industry",
-      "min_group_size": 25
     },
     "business_model": {
       "capital_intensive_capex_to_revenue": 0.1,
       "high_turnover_min": 1.0
     },
-    "min_pillar_coverage": 0.5,
+    "min_pillar_coverage": 0.3,
     "pillars": {
-      "growth": {
-        "weight": 0.3,
+      "growth_quality": {
+        "weight": 0.28,
         "metrics": {
-          "revenue_growth": {
-            "weight": 0.4,
+          "revenue_per_share_growth": {
+            "weight": 0.3,
             "input": {
-              "series": "revenue_annual",
-              "aggregate": "cagr_blend"
+              "metric": "revenue_per_share_cagr_3y_or_annual"
             },
             "score": {
-              "normalization": "peer",
-              "higher_is_better": true
+              "normalization": "absolute",
+              "curve": [
+                [0.0, 10.0],
+                [0.08, 40.0],
+                [0.15, 70.0],
+                [0.25, 90.0],
+                [0.45, 100.0]
+              ]
             },
             "missing": "reweight"
           },
-          "revenue_growth_ttm": {
-            "weight": 0.35,
+          "revenue_growth_consistency": {
+            "weight": 0.3,
+            "input": {
+              "series": "revenue_annual",
+              "aggregate": "growth_share",
+              "params": {
+                "min_transitions": 2
+              }
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [0.0, 0.0],
+                [0.5, 45.0],
+                [0.75, 75.0],
+                [1.0, 100.0]
+              ]
+            },
+            "missing": "reweight"
+          },
+          "growth_volatility": {
+            "weight": 0.25,
+            "input": {
+              "series": "revenue_annual",
+              "aggregate": "change_std",
+              "params": {
+                "min_transitions": 3
+              }
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [0.03, 100.0],
+                [0.08, 80.0],
+                [0.15, 55.0],
+                [0.3, 25.0],
+                [0.6, 0.0]
+              ]
+            },
+            "missing": "reweight"
+          },
+          "revenue_growth_recent": {
+            "weight": 0.15,
             "input": {
               "metric": "revenue_growth_ttm_yoy"
             },
             "score": {
-              "normalization": "peer",
-              "higher_is_better": true
-            },
-            "missing": "reweight"
-          },
-          "revenue_growth_acceleration": {
-            "weight": 0.25,
-            "input": {
-              "metric": "revenue_growth_acceleration"
-            },
-            "score": {
-              "normalization": "peer",
-              "higher_is_better": true
+              "normalization": "absolute",
+              "curve": [
+                [0.12, 40.0],
+                [0.2, 75.0],
+                [0.35, 100.0],
+                [0.6, 90.0],
+                [1.2, 50.0]
+              ]
             },
             "missing": "reweight"
           }
         }
       },
-      "profitability": {
-        "weight": 0.2,
+      "inflection": {
+        "weight": 0.22,
         "metrics": {
-          "gross_profit_to_assets": {
-            "weight": 0.3,
+          "pre_rnd_operating_margin": {
+            "weight": 0.45,
             "input": {
-              "series": "gross_profit_to_assets_annual",
-              "aggregate": "recency_mean"
+              "metric": "pre_rnd_operating_margin_ttm"
             },
             "score": {
-              "normalization": "peer",
-              "higher_is_better": true
+              "normalization": "absolute",
+              "curve": [
+                [-0.2, 0.0],
+                [-0.08, 35.0],
+                [0.0, 65.0],
+                [0.06, 85.0],
+                [0.14, 96.0],
+                [0.22, 100.0]
+              ]
             },
             "missing": "reweight"
           },
-          "gross_margin": {
+          "maintenance_cash_margin": {
+            "weight": 0.35,
+            "input": {
+              "metric": "maintenance_fcf_margin"
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [-0.2, 0.0],
+                [-0.08, 35.0],
+                [0.0, 70.0],
+                [0.06, 90.0],
+                [0.14, 100.0]
+              ]
+            },
+            "missing": "reweight"
+          },
+          "operating_margin_inflection": {
             "weight": 0.2,
+            "input": {
+              "metric": "operating_margin_change_yoy"
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [-0.1, 0.0],
+                [-0.03, 30.0],
+                [0.0, 55.0],
+                [0.03, 80.0],
+                [0.08, 100.0]
+              ]
+            },
+            "missing": "reweight"
+          }
+        }
+      },
+      "unit_economics": {
+        "weight": 0.25,
+        "metrics": {
+          "gross_margin": {
+            "weight": 0.25,
             "input": {
               "series": "gross_margin_annual",
               "aggregate": "recency_mean"
             },
             "score": {
-              "normalization": "blend",
+              "normalization": "absolute",
               "curve": [
-                [
-                  0.1,
-                  0.0
-                ],
-                [
-                  0.2,
-                  25.0
-                ],
-                [
-                  0.35,
-                  50.0
-                ],
-                [
-                  0.5,
-                  70.0
-                ],
-                [
-                  0.65,
-                  85.0
-                ],
-                [
-                  0.8,
-                  100.0
-                ]
-              ],
-              "higher_is_better": true,
-              "absolute_weight": 0.5
+                [0.15, 0.0],
+                [0.28, 30.0],
+                [0.42, 60.0],
+                [0.6, 85.0],
+                [0.8, 100.0]
+              ]
             },
             "missing": "reweight"
           },
-          "operating_margin_change": {
-            "weight": 0.25,
+          "gross_margin_stability": {
+            "weight": 0.2,
             "input": {
-              "metric": "operating_margin_change_yoy"
+              "series": "gross_margin_annual",
+              "aggregate": "recency_cv"
             },
             "score": {
-              "normalization": "peer",
-              "higher_is_better": true
+              "normalization": "absolute",
+              "curve": [
+                [0.02, 100.0],
+                [0.05, 80.0],
+                [0.1, 55.0],
+                [0.2, 25.0],
+                [0.4, 0.0]
+              ]
             },
             "missing": "reweight"
           },
-          "cfo_to_assets": {
-            "weight": 0.25,
+          "gross_profit_to_assets": {
+            "weight": 0.2,
             "input": {
-              "series": "cfo_to_assets_annual",
+              "series": "gross_profit_to_assets_annual",
               "aggregate": "recency_mean"
             },
             "score": {
-              "normalization": "peer",
-              "higher_is_better": true
+              "normalization": "absolute",
+              "curve": [
+                [0.1, 10.0],
+                [0.25, 45.0],
+                [0.45, 75.0],
+                [0.7, 92.0],
+                [1.0, 100.0]
+              ]
             },
             "missing": "reweight"
-          }
-        }
-      },
-      "survival": {
-        "weight": 0.25,
-        "metrics": {
-          "cash_runway": {
-            "weight": 0.4,
+          },
+          "asset_turnover": {
+            "weight": 0.15,
             "input": {
-              "metric": "cash_runway_months"
+              "metric": "asset_turnover"
             },
             "score": {
               "normalization": "absolute",
               "curve": [
-                [
-                  6.0,
-                  0.0
-                ],
-                [
-                  12.0,
-                  40.0
-                ],
-                [
-                  18.0,
-                  60.0
-                ],
-                [
-                  36.0,
-                  90.0
-                ],
-                [
-                  60.0,
-                  100.0
-                ]
-              ]
-            },
-            "missing": {
-              "value": 120.0,
-              "statuses": [
-                "NOT_APPLICABLE"
+                [0.2, 15.0],
+                [0.5, 45.0],
+                [1.0, 72.0],
+                [1.8, 90.0],
+                [3.0, 100.0]
               ]
             }
           },
-          "net_debt_to_ebitda": {
-            "weight": 0.35,
-            "input": {
-              "metric": "net_debt_to_ebitda"
-            },
-            "score": {
-              "normalization": "absolute",
-              "curve": [
-                [
-                  -1.0,
-                  100.0
-                ],
-                [
-                  0.0,
-                  90.0
-                ],
-                [
-                  1.0,
-                  75.0
-                ],
-                [
-                  2.0,
-                  55.0
-                ],
-                [
-                  3.0,
-                  35.0
-                ],
-                [
-                  4.0,
-                  15.0
-                ],
-                [
-                  5.0,
-                  0.0
-                ]
-              ]
-            },
-            "missing": "reweight"
-          },
-          "f_score": {
-            "weight": 0.25,
-            "input": {
-              "metric": "piotroski_f_score"
-            },
-            "score": {
-              "normalization": "absolute",
-              "curve": [
-                [
-                  0.0,
-                  0.0
-                ],
-                [
-                  3.0,
-                  30.0
-                ],
-                [
-                  5.0,
-                  60.0
-                ],
-                [
-                  7.0,
-                  90.0
-                ],
-                [
-                  9.0,
-                  100.0
-                ]
-              ]
-            },
-            "missing": "reweight"
-          }
-        }
-      },
-      "reinvestment": {
-        "weight": 0.1,
-        "metrics": {
           "rnd_intensity": {
-            "weight": 0.5,
+            "weight": 0.2,
             "input": {
               "metric": "rnd_intensity_ttm"
             },
             "score": {
-              "normalization": "peer",
-              "higher_is_better": true
+              "normalization": "absolute",
+              "curve": [
+                [0.0, 45.0],
+                [0.04, 68.0],
+                [0.1, 86.0],
+                [0.18, 96.0],
+                [0.28, 100.0]
+              ]
             },
             "missing": {
               "value": 0.0
             }
-          },
-          "capex_intensity": {
-            "weight": 0.5,
-            "input": {
-              "metric": "capex_intensity_ttm"
-            },
-            "score": {
-              "normalization": "peer",
-              "higher_is_better": true
-            },
-            "missing": "reweight"
           }
         }
       },
-      "shareholder": {
-        "weight": 0.15,
+      "discipline": {
+        "weight": 0.25,
         "metrics": {
           "dilution": {
-            "weight": 0.6,
+            "weight": 0.35,
             "input": {
               "series": "shares_diluted_weighted_avg_annual",
               "aggregate": "mean_change"
@@ -398,71 +411,64 @@
             "score": {
               "normalization": "absolute",
               "curve": [
-                [
-                  -0.05,
-                  100.0
-                ],
-                [
-                  -0.02,
-                  95.0
-                ],
-                [
-                  0.0,
-                  85.0
-                ],
-                [
-                  0.01,
-                  70.0
-                ],
-                [
-                  0.03,
-                  40.0
-                ],
-                [
-                  0.05,
-                  15.0
-                ],
-                [
-                  0.1,
-                  0.0
-                ]
+                [-0.02, 100.0],
+                [0.0, 90.0],
+                [0.02, 75.0],
+                [0.04, 50.0],
+                [0.08, 20.0],
+                [0.15, 0.0]
               ]
             },
             "missing": "reweight"
           },
-          "sbc_to_revenue": {
-            "weight": 0.4,
+          "sbc_to_gross_profit": {
+            "weight": 0.25,
             "input": {
-              "series": "sbc_to_revenue_annual",
-              "aggregate": "latest"
+              "metric": "sbc_to_gross_profit_ttm"
             },
             "score": {
               "normalization": "absolute",
               "curve": [
-                [
-                  0.0,
-                  100.0
-                ],
-                [
-                  0.02,
-                  90.0
-                ],
-                [
-                  0.05,
-                  70.0
-                ],
-                [
-                  0.1,
-                  40.0
-                ],
-                [
-                  0.15,
-                  15.0
-                ],
-                [
-                  0.2,
-                  0.0
-                ]
+                [0.0, 100.0],
+                [0.03, 85.0],
+                [0.08, 60.0],
+                [0.15, 30.0],
+                [0.3, 0.0]
+              ]
+            },
+            "missing": "reweight"
+          },
+          "net_cash_to_assets": {
+            "weight": 0.25,
+            "input": {
+              "metric": "net_cash_to_assets"
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [-0.5, 0.0],
+                [-0.25, 30.0],
+                [-0.05, 60.0],
+                [0.05, 80.0],
+                [0.25, 95.0],
+                [0.5, 100.0]
+              ]
+            },
+            "missing": "reweight"
+          },
+          "current_ratio_change": {
+            "weight": 0.15,
+            "input": {
+              "metric": "current_ratio_change"
+            },
+            "score": {
+              "normalization": "absolute",
+              "curve": [
+                [-0.5, 10.0],
+                [-0.1, 45.0],
+                [0.0, 60.0],
+                [0.2, 82.0],
+                [0.6, 100.0]
               ]
             },
             "missing": "reweight"
@@ -472,7 +478,7 @@
     }
   },
   "penalties": {
-    "description": "Risks that good grades elsewhere do not offset: they multiply the quality; see src/scoring/penalties.py.",
+    "description": "Riesgos que buenas notas en otros pilares no compensan: multiplican la calidad (suelo 0,50).",
     "floor": 0.5,
     "lookback_years": 3,
     "rules": [
@@ -497,15 +503,15 @@
         "factor": 0.95
       },
       {
-        "id": "extreme_dilution",
+        "id": "serial_dilution",
         "input": {
           "series": "shares_diluted_weighted_avg_annual",
           "aggregate": "mean_change"
         },
         "ramp": {
-          "from": 0.06,
-          "to": 0.2,
-          "factor_at_to": 0.6
+          "from": 0.04,
+          "to": 0.12,
+          "factor_at_to": 0.65
         }
       },
       {
@@ -514,9 +520,9 @@
           "metric": "cash_runway_months"
         },
         "ramp": {
-          "from": 18.0,
-          "to": 6.0,
-          "factor_at_to": 0.6
+          "from": 24.0,
+          "to": 12.0,
+          "factor_at_to": 0.7
         }
       },
       {
@@ -526,50 +532,36 @@
         },
         "step": {
           "op": "LTE",
-          "value": 2,
-          "factor": 0.8
+          "value": 3,
+          "factor": 0.85
         }
       }
     ]
   },
   "valuation": {
-    "description": "Price ranking (0-100, higher = cheaper); see src/scoring/valuation.py. FAST ranks prices; DEEP values.",
+    "description": "Ranking de precio adaptado a crecimiento e I+D (0-100, más alto = más atractiva), percentil frente al universo: 50 % caja de mantenimiento tras SBC + 100 % I+D / valor de empresa y 50 % rentabilidad implícita mecánica sobre esa misma caja (creciendo al ritmo de ventas/acción 3a con tope 30 % y frenada a 2,5 % en 7 años). Si la caja pre-I+D aún es <= 0, la rentabilidad implícita cede su peso al yield para no excluir pre-rentables.",
     "yields": {
-      "fcf": {
-        "metric": "fcf_after_sbc_to_ev",
-        "weight": 0.3
+      "pre_rnd_cash": {
+        "metric": "pre_rnd_maintenance_fcf_to_ev",
+        "weight": 0.5
       },
-      "ebitda": {
-        "metric": "ebitda_to_ev",
-        "weight": 0.25
-      },
-      "gross_profit": {
-        "metric": "gross_profit_to_ev",
-        "weight": 0.25
-      },
-      "growth_adjusted_sales": {
-        "metric": "growth_adjusted_sales_to_ev",
-        "weight": 0.2
+      "implied_return": {
+        "metric": "pre_rnd_maintenance_fcf_ttm",
+        "weight": 0.5,
+        "implied_return": {
+          "growth": "revenue_per_share_cagr_3y_or_annual",
+          "terminal_growth": 0.025,
+          "fade_years": 7,
+          "max_growth": 0.3
+        }
       }
     },
-    "ev_floor_to_market_cap": 0.5,
-    "yields_weight": 0.6,
-    "relative": {
-      "weight": 0.4,
-      "multiple": "ev_to_gross_profit",
-      "drivers": [
-        "quality",
-        "revenue_growth"
-      ],
-      "industry_dummies": true,
-      "min_r2": 0.3,
-      "min_companies": 100
-    }
+    "ev_floor_to_market_cap": 0.5
   },
   "selection": {
-    "description": "Puerta FAST -> DEEP: calidad >= 55, cobertura completa y contraste 10-K limpio; combined >= 90 automático (tope 10), 80-90 manual, < 80 bloqueado para DEEP nuevo.",
+    "description": "Puerta FAST -> DEEP: calidad >= 55, cobertura completa y contraste 10-K limpio; combinada = Q^0,75 x V^0,25; >= 90 automático (tope 10), 80-90 manual, < 80 bloqueado para DEEP nuevo.",
     "min_quality": 55,
-    "quality_exponent": 0.5,
+    "quality_exponent": 0.75,
     "auto_threshold": 90,
     "manual_threshold": 80,
     "max_auto_companies": 10

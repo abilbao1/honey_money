@@ -1615,3 +1615,77 @@ def _owner_earnings(c: Company) -> Value:
     rnd = c.get("research_and_development_ttm")
     return Value(mf.value + 0.5 * (rnd.value if rnd.ok else 0.0), OK, mf.as_of)
 
+
+# ---------------------------------------------------------------------------
+# Small & micro cap asymmetry: pre-R&D margins/cash, dilution quality,
+# balance-sheet cash cushion and revenue growth volatility
+# (chosen by the historical study config/studies/small_cap_asymmetry.json)
+# ---------------------------------------------------------------------------
+
+@metric("pre_rnd_operating_margin_ttm", window="TTM", unit="RATIO",
+        definition="Margen operativo TTM antes de I+D: (beneficio operativo TTM + 100 % I+D TTM) / ingresos TTM "
+                   "(I+D no declarada cuenta como cero). Mide la rentabilidad del negocio base antes de invertir en producto.")
+def _pre_rnd_op_margin(c: Company) -> Value:
+    oi, rev = c.get("operating_income_ttm"), c.get("revenue_ttm")
+    if not (oi.ok and rev.ok):
+        return first_missing(oi, rev)
+    if rev.value <= 0:
+        return missing(NOT_COMPUTABLE, "non-positive revenue")
+    rnd = c.get("research_and_development_ttm")
+    return Value((oi.value + (rnd.value if rnd.ok else 0.0)) / rev.value, OK, oi.as_of)
+
+
+@metric("pre_rnd_maintenance_fcf_ttm", window="TTM", unit="USD",
+        definition="Caja de mantenimiento tras SBC TTM reconociendo el 100 % de la I+D como inversión de crecimiento "
+                   "(I+D no declarada cuenta como cero).")
+def _pre_rnd_mf(c: Company) -> Value:
+    mf = c.get("maintenance_fcf_ttm")
+    if not mf.ok:
+        return mf
+    rnd = c.get("research_and_development_ttm")
+    return Value(mf.value + (rnd.value if rnd.ok else 0.0), OK, mf.as_of)
+
+
+@metric("pre_rnd_maintenance_fcf_to_ev", window="TTM", unit="RATIO",
+        definition="Caja de mantenimiento tras SBC + 100 % I+D TTM / valor de empresa.")
+def _pre_rnd_mf_to_ev(c: Company) -> Value:
+    return _ratio(c.get("pre_rnd_maintenance_fcf_ttm"), c.get("enterprise_value"))
+
+
+@metric("sbc_to_gross_profit_ttm", window="TTM", unit="RATIO",
+        definition="Remuneración en acciones TTM / beneficio bruto TTM (sin dato de remuneración: 0).")
+def _sbc_to_gp(c: Company) -> Value:
+    gp = c.get("gross_profit_ttm")
+    if not gp.ok:
+        return gp
+    if gp.value <= 0:
+        return missing(NOT_COMPUTABLE, "non-positive gross profit")
+    sbc = c.get("stock_based_compensation_ttm")
+    return Value((sbc.value if sbc.ok else 0.0) / gp.value, OK, gp.as_of)
+
+
+@metric("net_cash_to_assets", window="LATEST", unit="RATIO",
+        definition="Caja neta (−deuda neta) / activos totales: positivo cuando la caja supera a la deuda financiera.")
+def _net_cash_to_assets(c: Company) -> Value:
+    nd, ta = c.get("net_debt"), c.get("total_assets")
+    if not (nd.ok and ta.ok):
+        return first_missing(nd, ta)
+    if ta.value <= 0:
+        return missing(NOT_COMPUTABLE, "non-positive assets")
+    return Value(-nd.value / ta.value, OK, nd.as_of)
+
+
+@metric("revenue_growth_volatility", window="ANNUAL_SERIES", unit="RATIO",
+        definition="Desviación típica del crecimiento anual de los ingresos en los últimos 3–5 ejercicios "
+                   "(mismo cálculo que change_std sobre revenue_annual).")
+def _rev_growth_volatility(c: Company) -> Value:
+    from src.scoring.aggregate import change_std
+
+    rev = c.get("revenue_annual")
+    if not rev.ok:
+        return rev
+    val, note = change_std(rev.value, {}, min_transitions=3)
+    if val is None:
+        return missing(NOT_COMPUTABLE, note, rev.as_of)
+    return Value(val, OK, rev.as_of)
+

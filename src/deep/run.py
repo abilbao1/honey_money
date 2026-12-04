@@ -282,13 +282,15 @@ def _base_text(b: V.Base, pol: V.Policy, reported_margin: float, ngv_ps: Optiona
 
 
 def _reverse_text(b: V.Base, pol: V.Policy, run_rate_growth: Optional[float] = None,
-                  maint_margin: Optional[float] = None, rev_maint_g: Optional[float] = None) -> str:
+                  maint_margin: Optional[float] = None, rev_maint_g: Optional[float] = None,
+                  implied_margin_note: str = "") -> str:
     v = load()["valuation"]
     maint_note = (
         f" (Nota de inversión en expansión: usando el margen de caja de mantenimiento del {maint_margin:.1%}, "
         f"el precio descuenta un crecimiento de {rev_maint_g:.1%} anual, S:reverse_dcf_maintenance_growth.)"
         if (maint_margin is not None and rev_maint_g is not None) else ""
     )
+    extra = maint_note + (f" ({implied_margin_note})" if implied_margin_note else "")
     if run_rate_growth is not None:
         by = V.reverse_dcf_half_life_by_rate(
             b, pol, v["range_discount_rate_step"], run_rate_growth,
@@ -296,7 +298,10 @@ def _reverse_text(b: V.Base, pol: V.Policy, run_rate_growth: Optional[float] = N
         )
         cur = by.get(pol.discount_rate) or {}
         if cur.get("mode") == "unsolvable" or cur.get("cagr_5y") is None:
-            return ("no calculable con el margen FCF−SBC actual (deprimido por inversión en expansión)" + maint_note) if maint_note else "no calculable"
+            if extra:
+                reason = "deprimido por inversión en expansión" if maint_note else "margen FCF−SBC actual ≤ 0"
+                return f"no calculable con el margen FCF−SBC actual ({reason}){extra}"
+            return "no calculable"
         if cur["mode"] == "half_life":
             lead = (f"partiendo del ritmo actual ({run_rate_growth:.1%} en el año 1, margen {b.margin:.1%}), el precio descuenta "
                     f"una vida media de frenada de {cur['half_life_years']:.1f} años (S:reverse_dcf_half_life), equivalente a un "
@@ -315,7 +320,7 @@ def _reverse_text(b: V.Base, pol: V.Policy, run_rate_growth: Optional[float] = N
         return f"{lead}; {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio{maint_note}"
     by_c = V.reverse_dcf_by_rate(b, pol, v["range_discount_rate_step"], *v["reverse_dcf_growth_bounds"])
     if by_c.get(pol.discount_rate) is None:
-        return ("no calculable con el margen FCF−SBC actual" + maint_note) if maint_note else "no calculable"
+        return ("no calculable con el margen FCF−SBC actual" + extra) if extra else "no calculable"
     others = ", ".join(f"{g:.1%} con una tasa del {r:.0%}" for r, g in by_c.items() if r != pol.discount_rate and g is not None)
     return (f"el precio descuenta un crecimiento anual de los ingresos del {by_c[pol.discount_rate]:.1%} en los años 1-5 con el margen de "
             f"partida del {b.margin:.1%} (S:reverse_dcf_growth); {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio{maint_note}")
@@ -501,6 +506,21 @@ def analyse(
                     f"crecimiento anual de 5 años que descuenta el precio si el capex se normaliza a mantenimiento "
                     f"(margen {maint_m_sig:.1%} frente a {b.margin:.1%} actual con capex {cap_da_sig:.2f}× amortización; tasa {pol.discount_rate:.0%})",
                 ))
+        # Pre-profitable reverse DCF: when starting FCF-SBC margin <= 0, solve for implied year-5 margin at reference growth
+        if b.margin <= 0:
+            raw_g = eff_rr_growth if eff_rr_growth is not None else by_pre.get("revenue_ttm_yoy")
+            g_ref = max(-0.20, min(0.60, raw_g if raw_g is not None else pol.terminal_growth))
+            hl_ref = vcfg["default_half_life"] if eff_rr_growth is not None else None
+            m_imp = V.reverse_dcf_implied_margin(b, pol, g_ref, half_life=hl_ref)
+            if m_imp is not None:
+                pre_rnd = by_pre.get("pre_rnd_operating_margin_ttm")
+                pre_note = f"; margen operativo antes de I+D actual {pre_rnd:.1%}" if pre_rnd is not None else ""
+                hl_note = f", vida media {hl_ref:.1f} años" if hl_ref is not None else " constante 5 años"
+                sigs.append(S.Signal(
+                    "reverse_dcf_implied_margin", m_imp, cutoff,
+                    f"margen FCF−SBC en el año 5 que descuenta el precio partiendo de {b.margin:.1%} actual "
+                    f"con crecimiento año 1 {g_ref:.1%}{hl_note} (tasa {pol.discount_rate:.0%}{pre_note})",
+                ))
         conn.execute("UPDATE analysis SET price=? WHERE id=?", (b.price, aid))
         _result(conn, aid, "one_offs", offs)
     _store_signals(conn, aid, sigs, profile)
@@ -632,6 +652,11 @@ def analyse(
 
     seg_metrics = [s.name for s in sigs if s.name.startswith("segment:")]
     rev_maint_val = by.get("reverse_dcf_maintenance_growth")
+    rev_imp_sig = next((s for s in sigs if s.name == "reverse_dcf_implied_margin" and s.value is not None), None)
+    imp_margin_note = (
+        f"DCF inverso prerentable: {rev_imp_sig.detail} → {rev_imp_sig.value:.1%}, S:reverse_dcf_implied_margin"
+        if rev_imp_sig is not None else ""
+    )
     ctx = {"analysis_id": aid, "name": comp.name, "ticker": comp.ticker, "cutoff": cutoff, "evidence": ev,
            "profile": profile, "signal_values": by,
            "has_slowdown": slow_color in ("red", "amber"), "slowdown_color": slow_color,
@@ -640,7 +665,7 @@ def analyse(
            "segment_metrics": seg_metrics, "start_margin": b.margin if b else None, "margins_now": margins_now,
            "coherence_checks": _coherence_checks, "policy": pol,
            "base_text": _base_text(b, pol, reported, ngv_ps if has_ngv else None, half_life_mode=use_hl) if b else "Sin datos de mercado o de flujo de caja suficientes.",
-           "reverse_text": _reverse_text(b, pol, eff_rr_growth, maint_m if rev_maint_val is not None else None, rev_maint_val) if b else "no calculable",
+           "reverse_text": _reverse_text(b, pol, eff_rr_growth, maint_m if rev_maint_val is not None else None, rev_maint_val, implied_margin_note=imp_margin_note) if b else "no calculable",
            "base_rates_text": _base_rates_text(lim, react, growth_now or 0.0, margin_now or 0.0),
            "above_price": _above_price if b else None,
            "base_rate_check": (lambda k, g, m: base_rates.check_scenario(lim, g, _margin_delta_for_base_rates(m))) if b else None}

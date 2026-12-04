@@ -18,7 +18,7 @@ from src.screening.filter import decide
 from src.strategy import load
 
 INDUSTRIES = ["BusEq", "Shops", "Manuf", "Hlth", "Other"]
-SICS = ["7372", "5311", "3560", "2834", "1311", "4911", "7389"]
+SICS = ["7372", "5311", "3560", "2834", "2836", "1311", "4911", "7389"]
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +97,10 @@ def synthetic_company(i, names, rnd):
             vals[n] = rnd.uniform(-1.5, 8) if rnd.random() < 0.9 else None
         elif n == "interest_coverage":
             vals[n] = rnd.uniform(0.5, 40) if rnd.random() < 0.8 else None
+        elif n == "net_cash_to_assets":
+            vals[n] = rnd.uniform(-0.6, 0.6) if rnd.random() < 0.95 else None
+        elif n == "revenue_growth_ttm_yoy":
+            vals[n] = (rnd.uniform(0.7, 1.5) if rnd.random() < 0.08 else (-0.05 + 0.4 * latent + rnd.gauss(0, 0.08))) if rnd.random() < 0.9 else None
         elif n == "accruals_to_assets":
             vals[n] = rnd.uniform(-0.15, 0.2)
         elif n == "market_cap":
@@ -109,6 +113,8 @@ def synthetic_company(i, names, rnd):
     vals["enterprise_value"] = vals["market_cap"] * rnd.uniform(0.2, 1.5)
     if "owner_earnings_ttm" in names:          # a cash flow in dollars, on the scale of the company's value
         vals["owner_earnings_ttm"] = vals["market_cap"] * rnd.uniform(-0.02, 0.10) if rnd.random() < 0.9 else None
+    if "pre_rnd_maintenance_fcf_ttm" in names:
+        vals["pre_rnd_maintenance_fcf_ttm"] = vals["market_cap"] * rnd.uniform(-0.02, 0.12) if rnd.random() < 0.9 else None
     vals["revenue_ttm"] = 10 ** rnd.uniform(6, 10)
     vals["cash_burning"] = rnd.random() < (0.8 if (vals.get("ebitda_ttm") or 0) <= 0 else 0.1)
     if vals["cash_burning"]:
@@ -328,7 +334,7 @@ def _alternatives(path, value):
     if value is None:
         return [1e9]
     if isinstance(value, list):           # lists of names: drop the last one or add the other options
-        return [value[:-1], value + ["quality"]] if path[-1] == "drivers" else [value[:-1]]
+        return [value[:-1], value + ["quality"]] if path[-1] == "drivers" else [value[:-1], []]
     options = {"normalization": ["absolute", "peer", "blend"], "group_by": ["industry", "business_model", "none"],
                "aggregate": ["latest", "recency_mean", "cagr_blend"], "op": ["GT", "LT", "EQ"],
                "multiple": ["fcf_after_sbc_to_ev"], "if_missing": ["insufficient", "pass", "fail"],

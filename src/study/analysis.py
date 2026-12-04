@@ -31,32 +31,58 @@ logger = logging.getLogger(__name__)
 
 def label(df: pd.DataFrame, h: int, spec: Dict[str, Any]) -> pd.Series:
     """True / False when the outcome decides it, NaN when it cannot be known (company gone, data missing)."""
-    g, roic, ch = df.get(f"h{h}_rev_cagr"), df.get(f"h{h}_roic_end"), df.get(f"h{h}_roic_change")
     n = len(df)
-    g = g if g is not None else pd.Series([np.nan] * n, index=df.index)
-    roic = roic if roic is not None else pd.Series([np.nan] * n, index=df.index)
-    ch = ch if ch is not None else pd.Series([np.nan] * n, index=df.index)
+    def col(name: str) -> pd.Series:
+        s = df.get(f"h{h}_{name}")
+        return s if s is not None else pd.Series([np.nan] * n, index=df.index)
+
+    g = col("rev_per_share_cagr") if spec.get("use_per_share_growth") else col("rev_cagr")
+    roic, ch = col("roic_end"), col("roic_change")
+    om_end, om_ch = col("op_margin_end"), col("op_margin_change")
+    sh_cagr = col("shares_cagr")
     out = pd.Series(np.nan, index=df.index, dtype=object)
     cap = spec.get("roic_cap_for_change")
     if cap is not None:                                 # 120 % -> 90 % is no deterioration: compare capped levels
         start = roic - ch
         ch = roic.clip(upper=cap) - start.clip(upper=cap)
     if "rev_cagr_below" in spec:                        # a failure label: any condition makes it true
-        bad = (g < spec["rev_cagr_below"]) | (roic < spec.get("roic_end_below", -np.inf))
-        good = (g >= spec["rev_cagr_below"]) & ((roic >= spec["roic_end_below"]) if "roic_end_below" in spec else True)
-        out[good.fillna(False)] = False
-        out[bad.fillna(False)] = True
+        bad = (g < spec["rev_cagr_below"]).fillna(False)
+        known_good = (g >= spec["rev_cagr_below"]).fillna(False)
+        if "roic_end_below" in spec:
+            bad |= (roic < spec["roic_end_below"]).fillna(False)
+            known_good &= (roic >= spec["roic_end_below"]).fillna(False)
+        if "shares_cagr_above" in spec:
+            bad |= (sh_cagr > spec["shares_cagr_above"]).fillna(False)
+            known_good &= (sh_cagr <= spec["shares_cagr_above"]).fillna(False)
+        out[known_good] = False
+        out[bad] = True
     else:                                               # a success label: every condition must hold
-        conds = [(g, spec["rev_cagr_min"])]
+        conds: List[Tuple[pd.Series, float, str]] = [(g, spec["rev_cagr_min"], "gte")]
         if "roic_end_min" in spec:
-            conds.append((roic, spec["roic_end_min"]))
+            conds.append((roic, spec["roic_end_min"], "gte"))
         if "roic_change_min" in spec:
-            conds.append((ch, spec["roic_change_min"]))
+            conds.append((ch, spec["roic_change_min"], "gte"))
+        if "op_margin_end_min" in spec:
+            conds.append((om_end, spec["op_margin_end_min"], "gte"))
+        if "op_margin_change_min" in spec:
+            conds.append((om_ch, spec["op_margin_change_min"], "gte"))
+        if "shares_cagr_max" in spec:
+            conds.append((sh_cagr, spec["shares_cagr_max"], "lte"))
         fail = pd.Series(False, index=df.index)
         known = pd.Series(True, index=df.index)
-        for s, lo in conds:
-            fail |= (s < lo).fillna(False)
+        for s, thr, op in conds:
+            bad_c = (s < thr) if op == "gte" else (s > thr)
+            fail |= bad_c.fillna(False)
             known &= s.notna()
+        if "roic_or_margin_inflection" in spec:
+            inf = spec["roic_or_margin_inflection"]
+            ok_roic = (roic >= inf["roic_high_min"]) & (ch >= inf.get("roic_high_change_min", -0.02))
+            ok_inf = (roic >= inf["roic_inflect_end_min"]) & (ch >= inf["roic_inflect_change_min"])
+            ok_om = (om_ch >= inf["op_margin_change_min"]) & (om_end >= inf.get("op_margin_end_min", 0.0))
+            passed_any = ok_roic.fillna(False) | ok_inf.fillna(False) | ok_om.fillna(False)
+            known_any = (roic.notna() & ch.notna()) | (om_end.notna() & om_ch.notna())
+            fail |= known_any & ~passed_any
+            known &= known_any
         out[known & ~fail] = True
         out[fail] = False
     alive = df.get(f"h{h}_alive")
@@ -66,8 +92,13 @@ def label(df: pd.DataFrame, h: int, spec: Dict[str, Any]) -> pd.Series:
 
 
 def growers(df: pd.DataFrame, cfg: Dict[str, Any]) -> pd.DataFrame:
-    g = cfg["population"]["growers"]
-    var = next(k for k, v in cfg["variables"]["items"].items() if v.get("spec", {}).get("metric") == g["metric"])
+    g = cfg["population"].get("growers")
+    if not g:
+        return df.copy()
+    if "variable" in g:
+        var = g["variable"]
+    else:
+        var = next(k for k, v in cfg["variables"]["items"].items() if v.get("spec", {}).get("metric") == g["metric"])
     return df[df[var] >= g["min"]].copy()
 
 
@@ -225,16 +256,27 @@ def _f(x: Optional[float], d: int = 2, pct: bool = False) -> str:
 
 def _cohort_table(df_all: pd.DataFrame, gr: pd.DataFrame, cfg: Dict[str, Any], labels: Dict[str, pd.Series]) -> List[str]:
     h = cfg["cohorts"]["primary_horizon_years"]
-    lines = ["| Cohorte | Universo | Ya crecen | Desaparecen a 5 años | Medibles | Compounders | Frenazo | Mediana crec. ventas 5a |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    has_gp = f"h{h}_gone_profitable" in gr.columns
+    if has_gp:
+        lines = [f"| Cohorte | Universo | Población | Desaparecen a {h}a (sanas / pérdidas) | Medibles | Éxito | Fracaso | Mediana crec. ventas {h}a |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    else:
+        lines = [f"| Cohorte | Universo | Ya crecen | Desaparecen a {h} años | Medibles | Éxito | Frenazo | Mediana crec. ventas {h}a |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|"]
     y, fade = labels["primary"], labels["fade"]
     for t0 in cfg["cohorts"]["dates"]:
         u, g = df_all[df_all["t0"] == t0], gr[gr["t0"] == t0]
         alive = g.get(f"h{h}_alive")
-        gone = int((alive == False).sum()) if alive is not None else 0  # noqa: E712
+        gone_m = (alive == False) if alive is not None else pd.Series(False, index=g.index)  # noqa: E712
+        gone = int(gone_m.sum())
+        if has_gp and gone:
+            gp = g.loc[gone_m, f"h{h}_gone_profitable"]
+            gone_s = f"{gone} ({int((gp == True).sum())} / {int((gp == False).sum())})"  # noqa: E712
+        else:
+            gone_s = str(gone)
         yy, ff = y[g.index], fade[g.index]
         med = g.get(f"h{h}_rev_cagr")
-        lines.append(f"| {t0[:4]} | {len(u)} | {len(g)} | {gone} | {int(yy.notna().sum())} | "
+        lines.append(f"| {t0[:4]} | {len(u)} | {len(g)} | {gone_s} | {int(yy.notna().sum())} | "
                      f"{_f(yy.dropna().astype(bool).mean() if yy.notna().any() else None, 0, True)} | "
                      f"{_f(ff.dropna().astype(bool).mean() if ff.notna().any() else None, 0, True)} | "
                      f"{_f(med.median() if med is not None and med.notna().any() else None, 1, True)} |")
@@ -243,28 +285,34 @@ def _cohort_table(df_all: pd.DataFrame, gr: pd.DataFrame, cfg: Dict[str, Any], l
 
 def write_report(path, cfg, info, df_all, gr, labels, table, rho, steps, ew, sens, examples) -> None:
     coh = cfg["cohorts"]
+    pop = cfg["population"]
     lab = cfg["outcomes"]["labels"]
     prim = cfg["outcomes"]["primary_label"]
+    h = coh["primary_horizon_years"]
+    lo_m = pop["min_market_cap_usd"] / 1e6
+    hi_m = pop.get("max_market_cap_usd")
+    size_txt = f"{lo_m:,.0f}–{hi_m / 1e6:,.0f} M$".replace(",", ".") if hi_m else f"≥ {lo_m:,.0f} M$".replace(",", ".")
+    g_cfg = pop.get("growers")
+    pop_txt = (f"empresas que ya crecen (≥ {_f(g_cfg['min'], 0, True)})" if g_cfg else "todo el universo filtrado")
     L: List[str] = []
-    L.append(f"# Estudio de persistencia del crecimiento (`{cfg['study_id']} {cfg['version']}`)\n")
+    L.append(f"# Estudio histórico (`{cfg['study_id']} {cfg['version']}`)\n")
     L.append(f"Panel: `{info['companyfacts']}` del {info['companyfacts_date']} (empresas vivas y desaparecidas), "
-             f"construido el {info['built']}. Universo: higiene de `mid_large` y capitalización flotante ≥ 3.600 M$ "
-             f"deflactados por el SPY. Población principal: empresas que ya crecen (ventas 3 años ≥ "
-             f"{_f(cfg['population']['growers']['min'], 0, True)}). Observaciones del universo: {len(df_all)}; "
-             f"que ya crecen: {len(gr)} ({gr['cik'].nunique()} empresas distintas).\n")
-    L.append(f"**Etiqueta principal:** {lab[prim]['label']} (a {coh['primary_horizon_years']} años). "
+             f"construido el {info['built']}. Universo: capitalización flotante {size_txt} "
+             f"deflactados por el SPY. Población principal: {pop_txt}. Observaciones del universo: {len(df_all)}; "
+             f"en población principal: {len(gr)} ({gr['cik'].nunique()} empresas distintas).\n")
+    L.append(f"**Etiqueta principal (`{prim}`):** {lab[prim]['label']} (a {h} años). "
              f"**Fracaso:** {lab['fade']['label']}.\n")
-    L.append("Cómo leer el AUC: probabilidad de que una empresa que acabó siendo compounder tuviera la variable más "
-             "alta que una que no (0,50 = no informa; 0,60 ya separa; por debajo de 0,50 funciona al revés). "
-             "«A igual crecimiento» compara dentro de la misma cohorte y del mismo tercil de crecimiento actual: es lo que "
-             "la variable añade a «ya está creciendo». Entrenamiento: cohortes "
-             f"{coh['train'][0][:4]}–{coh['train'][-1][:4]}; prueba: {coh['test'][0][:4]}–{coh['test'][-1][:4]}.\n")
+    L.append("Cómo leer el AUC: probabilidad de que una empresa con la etiqueta de éxito tuviera la variable más "
+             "alta que una sin ella (0,50 = no informa; 0,60 ya separa; por debajo de 0,50 funciona al revés). "
+             "«A igual crecimiento» compara dentro de la misma cohorte y del mismo tercil de crecimiento actual. "
+             f"Entrenamiento: cohortes {coh['train'][0][:4]}–{coh['train'][-1][:4]}; "
+             f"prueba: {coh['test'][0][:4]}–{coh['test'][-1][:4]}.\n")
     L.append("## 1. Cohortes y tasas base\n")
     L += _cohort_table(df_all, gr, cfg, labels)
     L.append("")
     L.append("## 2. Variables ordenadas por lo que añaden a igual crecimiento\n")
     regs = list(coh["regimes"])
-    L.append("| # | Variable | Grupo | Hip. | Cobertura | AUC | AUC igual crec. | Igual sector | Igual ROIC | Entren. | Prueba | Regímenes a favor | AUC frenazo | Tasa compounder Q1→Q5 |")
+    L.append("| # | Variable | Grupo | Hip. | Cobertura | AUC | AUC igual crec. | Igual sector | Igual ROIC | Entren. | Prueba | Regímenes a favor | AUC fracaso | Tasa éxito Q1→Q5 |")
     L.append("|---:|---|---|:-:|---:|---:|---:|---:|---:|---:|---:|:-:|---:|---|")
     for i, r in enumerate(table.itertuples(index=False), 1):
         rates = " · ".join(_f(x, 0, True) for x in r.rate_by_quantile)
@@ -294,8 +342,8 @@ def write_report(path, cfg, info, df_all, gr, labels, table, rho, steps, ew, sen
     L.append("|---:|---|---:|---:|")
     for i, e in enumerate(ew, 1):
         L.append(f"| {i} | {', '.join(e['variables'])} | {_f(e['auc_train'])} | {_f(e['auc_test'])} |")
-    L.append("\n## 5. Sensibilidad: otras definiciones de éxito, horizonte de 3 años y desaparecidas\n")
-    L.append("AUC a igual crecimiento de las 15 primeras variables con cada definición:\n")
+    L.append("\n## 5. Sensibilidad: otras definiciones de éxito, otros horizontes y desaparecidas\n")
+    L.append("AUC a igual crecimiento de las variables con cada definición:\n")
     keys = list(sens)
     L.append("| Variable | " + " | ".join(keys) + " |")
     L.append("|---|" + "---:|" * len(keys))
@@ -314,10 +362,10 @@ def _examples(gr: pd.DataFrame, y: pd.Series, score: np.ndarray, cfg: Dict[str, 
     for title, part in (("Decil más alto de la nota", d[d["score_ew"] >= d.groupby("t0")["score_ew"].transform(lambda s: s.quantile(0.9))]),
                         ("Decil más bajo de la nota", d[d["score_ew"] <= d.groupby("t0")["score_ew"].transform(lambda s: s.quantile(0.1))])):
         rate = part["is_comp"].dropna().astype(bool).mean() if part["is_comp"].notna().any() else None
-        lines.append(f"**{title}:** {len(part)} observaciones, compounders {_f(rate, 0, True)}, mediana del crecimiento "
+        lines.append(f"**{title}:** {len(part)} observaciones, éxito {_f(rate, 0, True)}, mediana del crecimiento "
                      f"de ventas a {h} años {_f(part[f'h{h}_rev_cagr'].median(), 1, True)}.\n")
         sample = part.sort_values("score_ew", ascending="bajo" in title).head(25)
-        lines.append("| Cohorte | Empresa | Ventas 3a en t0 | ROIC t0 | Nota | Ventas 5a después | ROIC final | ¿Compounder? |")
+        lines.append(f"| Cohorte | Empresa | Ventas 3a en t0 | ROIC t0 | Nota | Ventas {h}a después | ROIC final | ¿Éxito? |")
         lines.append("|---|---|---:|---:|---:|---:|---:|:-:|")
         for r in sample.itertuples(index=False):
             nm = (getattr(r, "ticker") or getattr(r, "name"))[:28]
@@ -334,8 +382,9 @@ def run(cfg: Dict[str, Any], panel: pd.DataFrame, out) -> Dict[str, Any]:
     variables = [v for v in cfg["variables"]["items"] if v in panel.columns]
     lab = cfg["outcomes"]["labels"]
     h = cfg["cohorts"]["primary_horizon_years"]
+    prim = cfg["outcomes"]["primary_label"]
     gr = add_percentiles(growers(panel, cfg), variables)
-    y = label(gr, h, lab[cfg["outcomes"]["primary_label"]])
+    y = label(gr, h, lab[prim])
     fade = label(gr, h, lab["fade"])
     table = variable_table(gr, cfg, y, fade)
     an = cfg["analysis"]
@@ -347,12 +396,14 @@ def run(cfg: Dict[str, Any], panel: pd.DataFrame, out) -> Dict[str, Any]:
     # Sensitivity
     sens: Dict[str, Dict[str, Optional[float]]] = {}
     alts = {f"{k} {h}a": label(gr, h, spec) for k, spec in lab.items() if k not in ("fade",)}
-    alts[f"compounder 3a"] = label(gr, 3, lab[cfg["outcomes"]["primary_label"]])
+    for alt_h in cfg["cohorts"]["horizons_years"]:
+        if alt_h != h:
+            alts[f"{prim} {alt_h}a"] = label(gr, alt_h, lab[prim])
     gone = y.copy()
     alive = gr.get(f"h{h}_alive")
     if alive is not None:
         gone[(alive == False).values] = False  # noqa: E712
-    alts["desaparecidas = no compounder"] = gone
+    alts["desaparecidas = fracaso"] = gone
     for name, yy in alts.items():
         t = variable_table(gr, cfg, yy, fade)
         sens[name] = dict(zip(t["variable"], t["auc_same_growth"]))

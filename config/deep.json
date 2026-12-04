@@ -587,6 +587,42 @@
     "expectations_percentile": {
       "role": "percentil del crecimiento que descuenta el precio entre las empresas comparables de la historia",
       "unit": "percentile"
+    },
+    "reverse_dcf_implied_margin": {
+      "role": "margen FCF − SBC en el año 5 que descuenta el precio cuando el margen de partida es negativo o nulo",
+      "unit": "pct"
+    },
+    "pre_rnd_operating_margin_ttm": {
+      "role": "margen operativo de 12 meses antes de I+D (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "operating_margin_ttm": {
+      "role": "margen operativo de 12 meses (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "gross_profit_to_assets_annual": {
+      "role": "beneficio bruto sobre activos totales medios del último ejercicio (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "sbc_to_gross_profit_ttm": {
+      "role": "remuneración en acciones sobre beneficio bruto de 12 meses (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "net_cash_to_assets": {
+      "role": "caja neta (−deuda neta) sobre activos totales (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "cash_runway_months": {
+      "role": "meses de caja al ritmo medio de quema trimestral; solo si la empresa quema caja (catálogo de FAST)",
+      "unit": "months"
+    },
+    "diluted_shares_growth_yoy": {
+      "role": "variación interanual de acciones diluidas medias de 12 meses (catálogo de FAST)",
+      "unit": "pct"
+    },
+    "revenue_growth_volatility": {
+      "role": "desviación típica del crecimiento anual de ingresos (catálogo de FAST)",
+      "unit": "pts"
     }
   },
   "capital": {

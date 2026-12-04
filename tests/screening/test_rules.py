@@ -175,3 +175,25 @@ def test_issuers_without_listed_common_stock():
     # Rockwell Medical also shows 0 on a cover, but reports weighted average shares: it lists common stock
     f.add("WeightedAverageNumberOfDilutedSharesOutstanding", 34e6, "2026-08-31", "2025-09-01", form="10-K", unit="shares")
     assert profile_of("2834", 1e8, "ROCKWELL MEDICAL", f.company()) == "DEFAULT"
+
+
+def test_exclude_sic_when_filters_loss_or_volatile_biotech_only():
+    from src.screening.filter import decide
+
+    strat = load("small")
+    spec = {"hygiene": strat["hygiene"], "mandate": strat["mandate"], "inputs": {}, "recency": strat["quality"]["recency"],
+            "business_model": strat["quality"]["business_model"]}
+    base = {"market_cap": 5e8, "revenue_ttm": 5e7, "revenue_growth_ttm_yoy": 0.25, "diluted_shares_growth_yoy": 0.02,
+            "operating_margin_ttm": 0.12, "maintenance_fcf_margin": 0.10, "operating_income_ttm": 6e6,
+            "net_debt_to_operating_income": 0.5, "revenue_growth_volatility": 0.15}
+    # Commercial profitable biotech (steady revenue) stays inside the universe and passes
+    assert decide(Stub(**base), "2834", spec)["passed"] is True
+    # Loss-making biotech above 10M$ revenue is excluded by hygiene (exclude_sic_when)
+    d_loss = decide(Stub(**dict(base, operating_income_ttm=-2e6, operating_margin_ttm=-0.04)), "2834", spec)
+    assert d_loss["failure_type"] == "HYGIENE" and not d_loss["universe"]
+    # Milestone spike biotech (>150% YoY) is excluded by hygiene
+    d_spike = decide(Stub(**dict(base, revenue_growth_ttm_yoy=3.5)), "2836", spec)
+    assert d_spike["failure_type"] == "HYGIENE" and not d_spike["universe"]
+    # Non-biotech (e.g. software 7372) with operating loss near breakeven and net cash IS allowed!
+    d_saas = decide(Stub(**dict(base, operating_income_ttm=-2e6, operating_margin_ttm=-0.04, net_debt=-5e7)), "7372", spec)
+    assert d_saas["passed"] is True

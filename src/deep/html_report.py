@@ -469,6 +469,13 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     if "margin_of_safety" in (prof.get("primary_metrics") or []) and mos.get("weighted") is not None:
         ngv_m = f" · vs sin crec.: {_esc(F.pct(mos['no_growth'], 0, True))}" if mos.get("no_growth") is not None else ""
         mos_pill = f"<span class='pill {_pill_class(w_col)}'>Margen de seguridad: {_esc(F.pct(mos['weighted'], 0, True))}{ngv_m}</span>"
+    asym_pill = ""
+    comp = num.get("comparison") or {}
+    if "asymmetry" in (prof.get("primary_metrics") or []) and comp.get("asymmetry") is not None:
+        av = float(comp["asymmetry"])
+        a_col = "green" if av >= 0.30 else "amber" if av >= 0.0 else "red"
+        b_txt = f" · bajista: {_esc(F.pct(comp.get('bear_change'), 0, True))}" if comp.get("bear_change") is not None else ""
+        asym_pill = f"<span class='pill pill-{a_col}'>Asimetría: {_esc(F.pct(av, 0, True))}{b_txt}</span>"
     risk_lbl = framing.get("danger_short_label", "Riesgo principal")
     risk_txt = R._risk_detail(d, prof).replace(" señales rojas de ", " rojas de ")
     risk_pill = f"<span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(risk_lbl)}: {_esc(d['risk_level'])} ({_esc(risk_txt)})</span>"
@@ -536,7 +543,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         f"</div>"
         f"{warns}"
         f"<div class='thesis-box'><strong>Tesis:</strong> {_inline(R._headline_of(d, text))}</div>"
-        f"<div class='badges'>{risk_pill}{st_pill}{w_pill}{mos_pill}{rank_pill}</div>"
+        f"<div class='badges'>{risk_pill}{st_pill}{w_pill}{mos_pill}{asym_pill}{rank_pill}</div>"
         f"<div class='q-list'>{''.join(q_cards)}</div>"
         f"</section>"
         f"<section class='card'><h2 style='margin-top:0'>Escenarios</h2>"
@@ -575,6 +582,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
     entries.sort(key=lambda e: -e[0])
 
     show_mos = "margin_of_safety" in (prof.get("primary_metrics") or [])
+    show_asym = "asymmetry" in (prof.get("primary_metrics") or [])
     folder = settings.DATA_DIR / "deep" / fast.run_dir.name
     trs = []
     pos = 0
@@ -599,6 +607,9 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
         mos_td = (f"<td class='num'>{_esc(F.pct(mos.get('weighted'), 0, True) or '—')} "
                   f"<span style='color:var(--muted)'>({_esc(F.pct(mos.get('no_growth'), 0, True) or '—')})</span></td>"
                   if show_mos else "")
+        asym_td = (f"<td class='num'>{_esc(F.pct(comp.get('asymmetry'), 0, True) or '—')} "
+                   f"<span style='color:var(--muted)'>({_esc(F.pct(comp.get('bear_change'), 0, True) or '—')})</span></td>"
+                   if show_asym else "")
         href = f"{a['ticker']}.html" if (folder / f"{a['ticker']}.html").is_file() or w_ret is not None else f"{a['ticker']}.md"
         rev = d.get("review")
         st_html = (f"<span class='pill pill-{_state_color(rev['thesis_state'])}'>{_esc(rev['thesis_state'])}</span>"
@@ -614,7 +625,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
             f"<div style='font-size:12.5px;color:var(--muted);margin-top:2px'>{_inline(headline)}</div></td>"
             f"<td class='num'>{_esc(F.price(a['price']))}</td>"
             f"<td class='num'><span class='pill {_pill_class(w_col)}'>{_esc(F.pct(w_ret)) if w_ret is not None else '—'}</span></td>"
-            f"{mos_td}"
+            f"{mos_td}{asym_td}"
             f"<td class='num'>{_esc(w_val)} <span style='color:var(--muted)'>{_esc(w_chg)}</span></td>"
             f"<td><span class='pill pill-{_risk_color(d['risk_level'])}'>{_esc(d['risk_level'])} ({risk_cnt})</span></td>"
             f"<td>{st_html}</td>"
@@ -623,10 +634,11 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
             f"</tr>"
         )
     mos_th = "<th class='num'>Margen seg. (sin crec.)</th>" if show_mos else ""
+    asym_th = "<th class='num'>Asimetría (bajista)</th>" if show_asym else ""
     risk_th = _esc(framing.get("danger_short_label", "Riesgo"))
     table = ("<div class='table-wrap'><table><thead><tr>"
              "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio</th>"
-             f"<th class='num'>Rent. ponderada</th>{mos_th}<th class='num'>Valor ponderado</th>"
+             f"<th class='num'>Rent. ponderada</th>{mos_th}{asym_th}<th class='num'>Valor ponderado</th>"
              f"<th>{risk_th}</th><th>Estado</th><th>Alerta salida</th><th>Preguntas 1–{len(qs)}</th>"
              "</tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>") if trs else "<p>Todavía no hay análisis terminados en este corte.</p>"
 

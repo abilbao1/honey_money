@@ -208,6 +208,21 @@ def reverse_dcf_half_life_by_rate(base: Base, p: Policy, step: float, run_rate_g
     }
 
 
+def reverse_dcf_implied_margin(base: Base, p: Policy, year1_growth: float,
+                               half_life: Optional[float] = None,
+                               lo: float = -0.2, hi: float = 0.8) -> Optional[float]:
+    """Year-5 (FCF − SBC) margin that matches the current enterprise value when starting from `base.margin`
+    and growing at `year1_growth` (fading with `half_life` if given). Useful for pre-profitable firms
+    where holding a negative starting margin forever makes growth-based reverse DCF unsolvable."""
+    if base.revenue <= 0 or base.enterprise_value <= 0:
+        return None
+    target = base.enterprise_value
+    return _bisect_inc(
+        lambda m: enterprise_value(base, year1_growth, m, p, half_life=half_life) - target,
+        lo, hi,
+    )
+
+
 def no_growth_value(normalized_maintenance_fcf: float, net_debt: float, shares: float,
                     discount_rate: float) -> Tuple[float, float]:
     """(enterprise_no_growth_value, per_share_no_growth_value) = normal maintenance FCF / r − net debt."""

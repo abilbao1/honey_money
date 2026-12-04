@@ -61,6 +61,8 @@ def signal_value(name: str, v: Optional[float]) -> str:
     u = unit(name)
     if u == "days":
         return f"{num(v, 0)} días"
+    if u == "months":
+        return f"{num(v, 0)} meses"
     if u == "price":
         return price(v, 2)
     if u == "usd":

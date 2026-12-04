@@ -13,6 +13,7 @@ bankrupt, so a panel built from it has no survivorship bias. Three passes:
 
 Output: data/studies/<id>/panel.parquet (+ light.parquet).
 """
+import bisect
 import json
 import logging
 import math
@@ -93,9 +94,13 @@ def scan(cfg: Dict[str, Any]) -> pd.DataFrame:
     from src.screening.parallel import chunked, parallel_map
 
     zp = settings.FACTS_ZIP_PATH
-    path = out_dir(cfg) / f"scan_{zp.stat().st_size}.parquet"
-    if path.is_file():
-        return pd.read_parquet(path)
+    fname = f"scan_{zp.stat().st_size}.parquet"
+    for cand in [out_dir(cfg) / fname, settings.CACHE_DIR / "study" / fname,
+                 *sorted((settings.DATA_DIR / "studies").glob(f"*/{fname}"))]:
+        if cand.is_file():
+            return pd.read_parquet(cand)
+    path = settings.CACHE_DIR / "study" / fname
+    path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zp) as z:
         names = [i.filename for i in z.infolist() if i.filename.startswith("CIK")]
     logger.info(f"Scanning {len(names)} companies of {zp.name} (name, public float, revenue)...")
@@ -138,6 +143,20 @@ def size_threshold(spy: pd.Series, on: str, cfg_pop: Dict[str, Any]) -> float:
     def level(d: str) -> float:
         return float(spy.loc[:d].iloc[-1])
     return cfg_pop["min_market_cap_usd"] * level(on) / level(cfg_pop["reference_date"])
+
+
+def _scale_fn(spy: pd.Series, reference_date: str):
+    """Fast SPY level(d) / level(reference_date) using bisect over sorted ISO date strings."""
+    dates = spy.index.strftime("%Y-%m-%d").tolist()
+    vals = spy.values.tolist()
+    ref_i = max(0, bisect.bisect_right(dates, reference_date) - 1)
+    ref_val = float(vals[ref_i])
+
+    def scale(d: str) -> float:
+        i = max(0, bisect.bisect_right(dates, d[:10]) - 1)
+        return float(vals[i]) / ref_val
+
+    return scale
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +206,31 @@ def _revenue_and_date(c) -> Tuple[Optional[float], Optional[str]]:
     return (r, fys[0][2]) if (r and fys) else (None, None)
 
 
+def _op_margin(c) -> Optional[float]:
+    v = c.value("operating_margin_ttm")
+    if v is not None:
+        return float(v)
+    s = c.get("operating_margin_annual")
+    vals = [x for _, _, x in s.value if x is not None] if s.ok else []
+    return float(vals[0]) if vals else None
+
+
+def _last_healthy(c) -> Optional[bool]:
+    """Best-effort check of whether a company that stopped filing was profitable with manageable debt
+    at its final fiscal year (proxy for healthy M&A exit vs distress/delisting)."""
+    oi_v = c.get("operating_income_annual")
+    ois = [x for _, _, x in oi_v.value if x is not None] if oi_v.ok else []
+    if not ois:
+        return None
+    if ois[0] <= 0:
+        return False
+    nd_v = c.get("net_debt_annual")
+    nds = [x for _, _, x in nd_v.value if x is not None] if nd_v.ok else []
+    if nds and nds[0] > 3.0 * ois[0]:
+        return False
+    return True
+
+
 def _outcome(data, cik, c0, t0: str, years: int, cfg: Dict[str, Any], memo) -> Dict[str, Any]:
     cut = _add_years(t0, years)
     key = f"h{years}"
@@ -196,6 +240,7 @@ def _outcome(data, cik, c0, t0: str, years: int, cfg: Dict[str, Any], memo) -> D
     alive = _active(c, cut, cfg["population"]["active_max_days"])
     out: Dict[str, Any] = {f"{key}_alive": alive}
     if not alive:
+        out[f"{key}_gone_profitable"] = _last_healthy(c)
         return out
     r0, d0 = _revenue_and_date(c0)
     r1, d1 = _revenue_and_date(c)
@@ -205,12 +250,28 @@ def _outcome(data, cik, c0, t0: str, years: int, cfg: Dict[str, Any], memo) -> D
     out[f"{key}_roic_end"] = roic1
     if roic0 is not None and roic1 is not None:
         out[f"{key}_roic_change"] = roic1 - roic0
+    om0, om1 = _op_margin(c0), _op_margin(c)
+    out[f"{key}_op_margin_end"] = om1
+    if om0 is not None and om1 is not None:
+        out[f"{key}_op_margin_change"] = om1 - om0
     oi0, oi1 = c0.value("operating_income_ttm"), c.value("operating_income_ttm")
     if oi0 and oi1 and oi0 > 0 and oi1 > 0 and d0 and d1:
         out[f"{key}_oi_cagr"] = (oi1 / oi0) ** (365.25 / max(_days(d0, d1), 300)) - 1.0
     s0, s1 = c0.value("diluted_shares_ttm"), c.value("diluted_shares_ttm")
-    if r0 and r1 and s0 and s1 and s0 > 0 and s1 > 0 and d0 and d1:
-        out[f"{key}_rev_per_share_cagr"] = ((r1 / s1) / (r0 / s0)) ** (365.25 / max(_days(d0, d1), 300)) - 1.0
+    if s0 and s1 and s0 > 0 and s1 > 0 and d0 and d1:
+        from src.financials import splits as fin_splits
+
+        sf = 1.0
+        for ev in fin_splits.sec_events(cik, cut):
+            if str(ev.get("effective_date") or "")[:10] > t0[:10]:
+                ratio = float(ev.get("ratio", 1.0))
+                if ratio > 0:
+                    sf *= ratio
+        s0_adj = s0 * sf
+        span_yrs = max(_days(d0, d1), 300) / 365.25
+        out[f"{key}_shares_cagr"] = (s1 / s0_adj) ** (1.0 / span_yrs) - 1.0
+        if r0 and r1:
+            out[f"{key}_rev_per_share_cagr"] = ((r1 / s1) / (r0 / s0_adj)) ** (1.0 / span_yrs) - 1.0
     return out
 
 
@@ -251,11 +312,16 @@ def _extract_one(t: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[Dict[str,
         size = t["eligible"].get(t0)
         if size is None or c.facts.is_foreign or c.facts.standard != "us-gaap":
             continue
+        min_rev = pop.get("min_revenue_usd", 0.0)
+        if min_rev and rev < min_rev:
+            continue
         profile = profile_of(t["sic"], c.value("revenue_ttm"), t["name"], c)
         if profile in pop["exclude_profiles"]:
             continue
+        deflated = size[2] if len(size) > 2 else size[0]
         row = {"cik": t["cik"], "t0": t0, "name": t["name"], "sic": t["sic"], "profile": profile,
-               "public_float": size[0], "size_threshold": size[1], "revenue": rev}
+               "public_float": size[0], "size_threshold": size[1], "deflated_float": deflated,
+               "log_public_float": math.log10(deflated) if deflated > 0 else None, "revenue": rev}
         px = t.get("prices", {}).get(t0)
         if px:                                    # market data of the date: price yields and implied return
             from src.financials.catalog import Company
@@ -329,14 +395,15 @@ def add_analog_base_rate(df: pd.DataFrame, cfg: Dict[str, Any]) -> pd.DataFrame:
 
 
 def add_returns(df: pd.DataFrame, px, cfg: Dict[str, Any]) -> pd.DataFrame:
-    """Annualized total return of the share and of the SPY, and the difference, at each return horizon
-    (only companies with a price history: they still trade today)."""
+    """Annualized total return of the share and of SPY (plus optional secondary benchmark e.g. IWM),
+    and the difference, at each return horizon (only companies with a price history: they still trade today)."""
     from src.study.prices import BENCHMARK, total_return
 
     last = px.last_date()
+    sec = cfg["returns"].get("secondary_benchmark")
     df = df.copy()
     for h in cfg["returns"]["horizons_years"]:
-        r, ex = [], []
+        r, ex, ex_sec = [], [], []
         for row in df.itertuples(index=False):
             end = _add_years(row.t0, h)
             tr = total_return(px, row.ticker, row.t0, end) if (row.ticker and end <= last) else None
@@ -344,18 +411,27 @@ def add_returns(df: pd.DataFrame, px, cfg: Dict[str, Any]) -> pd.DataFrame:
             if tr is None or spy is None or tr <= -1:
                 r.append(None)
                 ex.append(None)
+                ex_sec.append(None)
                 continue
             a, b = (1 + tr) ** (1 / h) - 1, (1 + spy) ** (1 / h) - 1
             r.append(a)
             ex.append(a - b)
+            if sec:
+                sb = total_return(px, sec, row.t0, end)
+                ex_sec.append(a - ((1 + sb) ** (1 / h) - 1) if (sb is not None and sb > -1) else None)
         df[f"ret_{h}y"], df[f"excess_{h}y"] = r, ex
+        if sec:
+            df[f"excess_{sec.lower()}_{h}y"] = ex_sec
     return df
 
 
 def price_history(cfg: Dict[str, Any], tickers):
     from src.study import prices
 
-    return prices.load(cfg["study_id"].lower(), tickers, until=cfg["population"]["reference_date"])
+    sec = cfg.get("returns", {}).get("secondary_benchmark")
+    extra = (sec,) if sec else ()
+    return prices.load(cfg["study_id"].lower(), tickers, until=cfg["population"]["reference_date"],
+                       extra_benchmarks=extra)
 
 
 def universe_tickers() -> Dict[str, str]:
@@ -412,22 +488,28 @@ def _extract_all(cfg: Dict[str, Any], zp: Path) -> Tuple[pd.DataFrame, pd.DataFr
     sc = scan(cfg)
     spy = spy_close(max(pop["reference_date"], cfg["cohorts"]["dates"][-1]))
 
-    # Size of each company at each cohort date (public float vs the deflated threshold).
-    eligible: Dict[str, Dict[str, Tuple[float, float]]] = {}
+    # Size of each company at each cohort date (public float vs the deflated min/max thresholds).
+    scale = _scale_fn(spy, pop["reference_date"])
+    min_cap = pop["min_market_cap_usd"]
+    max_cap = pop.get("max_market_cap_usd")
+    min_rev = pop.get("min_revenue_usd", 0.0)
+    eligible: Dict[str, Dict[str, Tuple[float, float, float]]] = {}
     for r in sc.itertuples(index=False):
-        if not r.us_gaap:
+        if not r.us_gaap or (min_rev and r.max_revenue < min_rev):
             continue
         floats = [tuple(x) for x in json.loads(r.floats)]
         for t0 in cfg["cohorts"]["dates"]:
             fl = float_at(floats, t0, pop["max_float_age_days"])
             if fl is None:
                 continue
-            thr = size_threshold(spy, fl[0], pop)
-            if fl[1] >= thr:
-                eligible.setdefault(r.cik, {})[t0] = (fl[1], thr)
+            s = scale(fl[0])
+            thr = min_cap * s
+            deflated = fl[1] / s
+            if deflated >= min_cap and (max_cap is None or deflated <= max_cap):
+                eligible.setdefault(r.cik, {})[t0] = (fl[1], thr, deflated)
     wanted = sc[(sc["us_gaap"]) & ((sc["max_revenue"] >= pop["scan_min_revenue_usd"]) | sc["cik"].isin(eligible))]
     logger.info(f"Panel: {len(wanted)} companies with revenue >= {pop['scan_min_revenue_usd'] / 1e6:.0f} M$ "
-                f"or of mid/large size; {len(eligible)} reach the size at some cohort.")
+                f"or inside size range; {len(eligible)} reach the size range at some cohort.")
     sic = update_sic_codes(eligible.keys())             # the universe needs its SIC (hygiene)
     sic_known = load_sic_codes() or sic
     from src.study.prices import traded_price

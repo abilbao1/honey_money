@@ -32,10 +32,16 @@ def test_rewritten_risk_factors_are_at_most_amber():
 
 
 def test_value_trap_risk_levels():
-    from src.deep.config import strategy_profile
-
-    small = strategy_profile("SMALL_CAP_ASYMMETRY")             # a profile with uniform levels (max_reds)
-    assert [S.risk_level(n, small) for n in (0, 1, 2, 3, 4, 7)] == ["bajo", "bajo", "moderado", "moderado", "alto", "alto"]
+    uniform = {
+        "checklist": {
+            "risk_levels": [
+                {"label": "bajo", "max_reds": 1},
+                {"label": "moderado", "max_reds": 3},
+                {"label": "alto", "max_reds": None},
+            ]
+        }
+    }
+    assert [S.risk_level(n, uniform) for n in (0, 1, 2, 3, 4, 7)] == ["bajo", "bajo", "moderado", "moderado", "alto", "alto"]
 
 
 def test_buyback_above_the_base_value_is_one_flag():

@@ -14,12 +14,19 @@ from src.screening import rules
 from src.screening.sectors import industry_of, profile_of
 
 
-def _hygiene(c, profile: str, hyg: Dict[str, Any]):
+def _hygiene(c, profile: str, hyg: Dict[str, Any], sic: str = ""):
     """(failure type, reason) or None if the company belongs to the universe of the strategy."""
     if profile in hyg.get("exclude_profiles", []):
         return "HYGIENE", f"sector profile {profile} is not analysed by this strategy"
     if hyg.get("exclude_foreign_issuers") and c.facts.is_foreign:
         return "HYGIENE", "foreign private issuer (20-F / 40-F), out of scope"
+    sic_s = "" if sic is None else str(sic)
+    for ex in hyg.get("exclude_sic_when", []):
+        matched = (sic_s in ex.get("sic_codes", ())) or (
+            bool(ex.get("sic_prefixes")) and sic_s.startswith(tuple(ex["sic_prefixes"]))
+        )
+        if matched and rules.evaluate(ex["rule"], c, profile).passed:
+            return "HYGIENE", ex["reason"]
     lo, hi = hyg.get("market_cap_usd", [None, None])
     if lo is not None or hi is not None:
         mc = c.get("market_cap")
@@ -41,7 +48,7 @@ def decide(c, sic: str, strategy: Dict[str, Any], name: str = "") -> Dict[str, A
     profile = profile_of(sic, c.value("revenue_ttm"), name, c)
     out = {"profile": profile, "passed": False, "universe": False, "failure_type": "", "reasons": [], "missing": [],
            "branches": []}
-    h = _hygiene(c, profile, strategy["hygiene"])
+    h = _hygiene(c, profile, strategy["hygiene"], sic)
     if h:
         out.update(failure_type=h[0], reasons=[h[1]])
         return out

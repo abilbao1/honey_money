@@ -64,10 +64,11 @@ def _download(symbols: List[str], start: str, chunk: int) -> Dict[str, pd.DataFr
     return out
 
 
-def load(name: str, symbols: Iterable[str], start: str = "2010-01-01", until: str = "") -> "Prices":
-    """The price series of the symbols (SPY always included). Downloads only the
+def load(name: str, symbols: Iterable[str], start: str = "2010-01-01", until: str = "",
+         extra_benchmarks: Iterable[str] = ()) -> "Prices":
+    """The price series of the symbols (SPY and any extra benchmarks always included). Downloads only the
     symbols not in the cache (or all of them when the cache ends before `until`)."""
-    want = sorted({s for s in symbols if s and not any(ch.isspace() for ch in s)} | {BENCHMARK})
+    want = sorted({s for s in symbols if s and not any(ch.isspace() for ch in s)} | {BENCHMARK} | set(extra_benchmarks))
     path = _cache(name)
     have = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=["date", "ticker", "close", "adj", "split"])
     if not have.empty and until and str(pd.to_datetime(have["date"]).max().date()) < until:

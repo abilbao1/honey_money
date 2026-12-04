@@ -1,0 +1,875 @@
+{
+  "study_id": "SMALL_CAP_ASYMMETRY",
+  "version": "1.0.0",
+  "description": "Qué variables, arquetipos (fiables rentables vs escaladores en inflexión permitiendo pérdidas vs crecimiento explosivo), tamaños (micro 50-300 M$ vs small 300-4.400 M$) y métricas de valoración producen mayor asimetría y rentabilidad real a 1-3 años en small y micro caps estadounidenses. Panel point-in-time de companyfacts.zip (sin sesgo de supervivencia en fundamentales) + precios históricos frente a SPY e IWM. Lo ejecuta `federales study small-cap-asymmetry`.",
+  "cohorts": {
+    "dates": [
+      "2012-06-30",
+      "2013-06-30",
+      "2014-06-30",
+      "2015-06-30",
+      "2016-06-30",
+      "2017-06-30",
+      "2018-06-30",
+      "2019-06-30",
+      "2020-06-30",
+      "2021-06-30",
+      "2022-06-30",
+      "2023-06-30",
+      "2024-06-30",
+      "2025-06-30"
+    ],
+    "horizons_years": [
+      1,
+      2,
+      3
+    ],
+    "primary_horizon_years": 3,
+    "regimes": {
+      "2012-2014 expansión post-crisis": [
+        "2012-06-30",
+        "2013-06-30",
+        "2014-06-30"
+      ],
+      "2015-2017 frenazo industrial y tipos": [
+        "2015-06-30",
+        "2016-06-30",
+        "2017-06-30"
+      ],
+      "2018-2020 final de ciclo y covid": [
+        "2018-06-30",
+        "2019-06-30",
+        "2020-06-30"
+      ],
+      "2021-2025 burbuja, tipos 2022 e IA": [
+        "2021-06-30",
+        "2022-06-30",
+        "2023-06-30",
+        "2024-06-30",
+        "2025-06-30"
+      ]
+    },
+    "train": [
+      "2012-06-30",
+      "2013-06-30",
+      "2014-06-30",
+      "2015-06-30",
+      "2016-06-30",
+      "2017-06-30"
+    ],
+    "test": [
+      "2018-06-30",
+      "2019-06-30",
+      "2020-06-30",
+      "2021-06-30",
+      "2022-06-30",
+      "2023-06-30",
+      "2024-06-30",
+      "2025-06-30"
+    ]
+  },
+  "population": {
+    "description": "Universo small y micro cap de EE. UU. (50 M$ a 4.400 M$ deflactados por el SPY, ingresos >= 5 M$ para quitar cascarones vacíos), excluyendo REIT, SPAC, FUND, NO_COMMON, BANK, INSURANCE, COMMODITY y BIOTECH clínica. CYCLICAL se mantiene en el panel para comparar con y sin él en los filtros. Población principal: crecimiento reciente de ventas >= 10 %.",
+    "exclude_profiles": [
+      "REIT",
+      "SPAC",
+      "FUND",
+      "NO_COMMON",
+      "BANK",
+      "INSURANCE",
+      "COMMODITY",
+      "BIOTECH"
+    ],
+    "min_market_cap_usd": 50000000,
+    "max_market_cap_usd": 4400000000,
+    "min_revenue_usd": 5000000,
+    "reference_date": "2026-11-20",
+    "max_float_age_days": 550,
+    "active_max_days": 200,
+    "growers": {
+      "metric": "revenue_growth_ttm_yoy",
+      "min": 0.1
+    },
+    "scan_min_revenue_usd": 50000000
+  },
+  "outcomes": {
+    "description": "Resultados a 1, 2 y 3 años. El objetivo principal busca expansión real por acción acompañada de ROIC alto o clara inflexión operativa (de pérdidas/bajo margen a rentabilidad creciente).",
+    "labels": {
+      "asymmetric_scaler": {
+        "label": "Escalador asimétrico: ventas/acción >= 12 % anual Y (ROIC final >= 14 % estable, o ROIC >= 10 % subiendo >= +4 pts, o margen operativo subiendo >= +5 pts y positivo)",
+        "use_per_share_growth": true,
+        "rev_cagr_min": 0.12,
+        "roic_cap_for_change": 0.5,
+        "roic_or_margin_inflection": {
+          "roic_high_min": 0.14,
+          "roic_high_change_min": -0.02,
+          "roic_inflect_end_min": 0.1,
+          "roic_inflect_change_min": 0.04,
+          "op_margin_change_min": 0.05,
+          "op_margin_end_min": 0.02
+        }
+      },
+      "pure_inflection": {
+        "label": "Inflexión operativa pura: ventas/acción >= 12 % anual, margen operativo sube >= +5 pts y acaba >= 0 %",
+        "use_per_share_growth": true,
+        "rev_cagr_min": 0.12,
+        "op_margin_change_min": 0.05,
+        "op_margin_end_min": 0.0
+      },
+      "explosive_growth": {
+        "label": "Crecimiento explosivo por acción: ventas/acción >= 20 % anual (sin exigir ROIC)",
+        "use_per_share_growth": true,
+        "rev_cagr_min": 0.2
+      },
+      "profitable_compounder": {
+        "label": "Compounder rentable: ventas >= 12 % anual y ROIC final >= 12 % sin caer más de 2 pts",
+        "rev_cagr_min": 0.12,
+        "roic_end_min": 0.12,
+        "roic_change_min": -0.02,
+        "roic_cap_for_change": 0.5
+      },
+      "fade": {
+        "label": "Fracaso o dilución severa: ventas < 3 % anual, ROIC final < 3 % o dilución > 10 % anual",
+        "rev_cagr_below": 0.03,
+        "roic_end_below": 0.03,
+        "shares_cagr_above": 0.1
+      }
+    },
+    "primary_label": "asymmetric_scaler"
+  },
+  "returns": {
+    "description": "Rentabilidad total anualizada (dividendos reinvertidos) frente a SPY y frente a IWM (Russell 2000) a 1, 2 y 3 años.",
+    "horizons_years": [
+      1,
+      2,
+      3
+    ],
+    "secondary_benchmark": "IWM"
+  },
+  "recency": {
+    "period_weights": [
+      0.35,
+      0.25,
+      0.2,
+      0.12,
+      0.08
+    ],
+    "transition_weights": [
+      0.4,
+      0.3,
+      0.2,
+      0.1
+    ],
+    "cagr_span_weights": [
+      [3, 0.5],
+      [4, 0.3],
+      [5, 0.2]
+    ],
+    "drawdown_decay_per_year": 0.1,
+    "drawdown_min_factor": 0.5
+  },
+  "variables": {
+    "description": "Variables candidatas en t0: crecimiento y aceleración, inflexión operativa (incluso desde pérdidas), economía unitaria, supervivencia/dilución, orgánico vs compras, tamaño/pista y valoración adaptada a crecimiento.",
+    "items": {
+      "rev_growth_ttm": {
+        "group": "Crecimiento",
+        "label": "Ventas: crecimiento último año (TTM)",
+        "spec": {"metric": "revenue_growth_ttm_yoy"},
+        "hypothesis": "+"
+      },
+      "rev_acceleration": {
+        "group": "Crecimiento",
+        "label": "Aceleración de ventas (último año frente al anterior)",
+        "spec": {"metric": "revenue_growth_acceleration"},
+        "hypothesis": "+"
+      },
+      "rev_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Ventas: crecimiento anual 3 años (o 2-3 ejercicios)",
+        "spec": {"metric": "revenue_cagr_3y_or_annual"},
+        "hypothesis": "+"
+      },
+      "rev_per_share_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Ventas por acción: crecimiento anual 3 años",
+        "spec": {"metric": "revenue_per_share_cagr_3y_or_annual"},
+        "hypothesis": "+"
+      },
+      "gp_growth_1y": {
+        "group": "Crecimiento",
+        "label": "Beneficio bruto: crecimiento último ejercicio",
+        "study": "gp_growth_1y",
+        "hypothesis": "+"
+      },
+      "gp_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Beneficio bruto: crecimiento anual 3 años",
+        "spec": {"metric": "gross_profit_cagr_3y"},
+        "hypothesis": "+"
+      },
+      "gp_per_share_cagr_3y": {
+        "group": "Crecimiento",
+        "label": "Beneficio bruto por acción: crecimiento anual 3 años",
+        "study": "gp_per_share_cagr_3y",
+        "hypothesis": "+"
+      },
+      "rev_growth_volatility": {
+        "group": "Crecimiento",
+        "label": "Volatilidad del crecimiento anual de ventas",
+        "spec": {"series": "revenue_annual", "aggregate": "change_std", "params": {"min_transitions": 3}},
+        "hypothesis": "-"
+      },
+      "rev_growth_consistency": {
+        "group": "Crecimiento",
+        "label": "Consistencia: años con ventas al alza",
+        "spec": {"series": "revenue_annual", "aggregate": "growth_share", "params": {"min_transitions": 2}},
+        "hypothesis": "+"
+      },
+      "size_log_revenue": {
+        "group": "Tamaño y pista",
+        "label": "Tamaño: log10 de las ventas",
+        "study": "log_revenue",
+        "hypothesis": "-"
+      },
+      "log_public_float": {
+        "group": "Tamaño y pista",
+        "label": "Tamaño: log10 de la capitalización flotante deflactada (micro vs small)",
+        "panel": "log_public_float",
+        "hypothesis": "-"
+      },
+      "sector_growth_3y": {
+        "group": "Tamaño y pista",
+        "label": "Crecimiento de ventas del sector FF48 (3 años)",
+        "sector": "sector_growth_3y",
+        "hypothesis": "+"
+      },
+      "sector_share": {
+        "group": "Tamaño y pista",
+        "label": "Cuota de la empresa en su sector FF48",
+        "sector": "sector_share",
+        "hypothesis": "-"
+      },
+      "growth_vs_sector": {
+        "group": "Tamaño y pista",
+        "label": "Crecimiento 3 años − crecimiento del sector",
+        "sector": "growth_vs_sector",
+        "hypothesis": "+"
+      },
+      "analog_base_rate": {
+        "group": "Tamaño y pista",
+        "label": "Tasa base de análogos del mismo sector y ritmo",
+        "sector": "analog_base_rate",
+        "hypothesis": "+"
+      },
+      "roic_latest": {
+        "group": "Inflexión y rentabilidad",
+        "label": "ROIC último ejercicio (con pérdidas)",
+        "spec": {"series": "roic_with_losses_annual", "aggregate": "latest"},
+        "hypothesis": "+"
+      },
+      "roic_mean": {
+        "group": "Inflexión y rentabilidad",
+        "label": "ROIC medio ponderado 5 años (con pérdidas)",
+        "spec": {"series": "roic_with_losses_annual", "aggregate": "recency_mean"},
+        "hypothesis": "+"
+      },
+      "roic_change_1y": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Inflexión ROIC: cambio último año",
+        "study": "roic_change_1y",
+        "hypothesis": "+"
+      },
+      "roic_trend": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Tendencia del ROIC (pendiente 5 años)",
+        "spec": {"series": "roic_with_losses_annual", "aggregate": "recency_slope", "params": {"scale": 100}},
+        "hypothesis": "+"
+      },
+      "roiic": {
+        "group": "Inflexión y rentabilidad",
+        "label": "ROIIC: NOPAT nuevo / capital invertido nuevo (3 años)",
+        "spec": {
+          "series": "nopat_with_losses_annual",
+          "aggregate": "incremental",
+          "base": "operating_invested_capital_annual",
+          "params": {"transitions": 3, "min_transitions": 2, "min_base_growth": 0.02}
+        },
+        "hypothesis": "+"
+      },
+      "op_margin_latest": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Margen operativo actual (TTM)",
+        "study": "op_margin_latest",
+        "hypothesis": "+"
+      },
+      "op_margin_change_yoy": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Inflexión margen operativo (cambio 1 año)",
+        "spec": {"metric": "operating_margin_change_yoy"},
+        "hypothesis": "+"
+      },
+      "op_margin_change_2y": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Inflexión margen operativo (cambio 2 años)",
+        "study": "op_margin_change_2y",
+        "hypothesis": "+"
+      },
+      "op_margin_trend": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Tendencia del margen operativo (pendiente)",
+        "spec": {"series": "operating_margin_annual", "aggregate": "recency_slope", "params": {"scale": 100}},
+        "hypothesis": "+"
+      },
+      "incremental_operating_margin": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Margen operativo incremental (ΔEBIT / ΔVentas)",
+        "spec": {
+          "series": "operating_income_annual",
+          "aggregate": "incremental",
+          "base": "revenue_annual",
+          "params": {"transitions": 3, "min_transitions": 2, "min_base_growth": 0.02}
+        },
+        "hypothesis": "+"
+      },
+      "opex_leverage_1y": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Apalancamiento OpEx (crec. benef. bruto − crec. gastos op., 1a; funciona en pérdidas)",
+        "study": "opex_leverage_1y",
+        "hypothesis": "+"
+      },
+      "operating_leverage": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Apalancamiento operativo 3 años (crec. EBIT − crec. ventas)",
+        "study": "operating_leverage_3y",
+        "hypothesis": "+"
+      },
+      "rule_of_40_ebit": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Rule of 40 operativo (crec. ventas TTM + margen operativo)",
+        "study": "rule_of_40_ebit",
+        "hypothesis": "+"
+      },
+      "rule_of_40_fcf": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Rule of 40 caja (crec. ventas TTM + margen FCF)",
+        "study": "rule_of_40_fcf",
+        "hypothesis": "+"
+      },
+      "roa_change": {
+        "group": "Inflexión y rentabilidad",
+        "label": "Cambio en ROA (último año)",
+        "spec": {"metric": "roa_change"},
+        "hypothesis": "+"
+      },
+      "gross_margin": {
+        "group": "Economía unitaria",
+        "label": "Margen bruto medio ponderado",
+        "spec": {"series": "gross_margin_annual", "aggregate": "recency_mean"},
+        "hypothesis": "+"
+      },
+      "gross_margin_trend": {
+        "group": "Economía unitaria",
+        "label": "Tendencia del margen bruto (puntos por año)",
+        "spec": {"series": "gross_margin_annual", "aggregate": "recency_slope", "params": {"scale": 100}},
+        "hypothesis": "+"
+      },
+      "gross_margin_change": {
+        "group": "Economía unitaria",
+        "label": "Cambio del margen bruto (1 año)",
+        "spec": {"metric": "gross_margin_change"},
+        "hypothesis": "+"
+      },
+      "gross_margin_stability": {
+        "group": "Economía unitaria",
+        "label": "Variabilidad del margen bruto (coef. de variación)",
+        "spec": {"series": "gross_margin_annual", "aggregate": "recency_cv"},
+        "hypothesis": "-"
+      },
+      "gross_profit_to_assets": {
+        "group": "Economía unitaria",
+        "label": "Beneficio bruto / activos",
+        "spec": {"series": "gross_profit_to_assets_annual", "aggregate": "recency_mean"},
+        "hypothesis": "+"
+      },
+      "rnd_intensity": {
+        "group": "Economía unitaria",
+        "label": "I+D / ventas",
+        "spec": {"metric": "rnd_intensity_ttm"},
+        "hypothesis": "+"
+      },
+      "asset_turnover": {
+        "group": "Economía unitaria",
+        "label": "Rotación de activos",
+        "spec": {"metric": "asset_turnover"},
+        "hypothesis": "+"
+      },
+      "maintenance_fcf_margin": {
+        "group": "Caja y supervivencia",
+        "label": "Margen de caja de mantenimiento − SBC (TTM)",
+        "spec": {"metric": "maintenance_fcf_margin"},
+        "hypothesis": "+"
+      },
+      "maintenance_fcf_margin_change_1y": {
+        "group": "Caja y supervivencia",
+        "label": "Inflexión de caja de mantenimiento − SBC (cambio 1a)",
+        "study": "maintenance_fcf_margin_change_1y",
+        "hypothesis": "+"
+      },
+      "fcf_margin": {
+        "group": "Caja y supervivencia",
+        "label": "Margen de FCF (TTM)",
+        "spec": {"metric": "fcf_margin"},
+        "hypothesis": "+"
+      },
+      "cfo_to_assets": {
+        "group": "Caja y supervivencia",
+        "label": "Flujo operativo / activos",
+        "spec": {"series": "cfo_to_assets_annual", "aggregate": "recency_mean"},
+        "hypothesis": "+"
+      },
+      "net_debt_to_operating_income_or_loss": {
+        "group": "Caja y supervivencia",
+        "label": "Deuda neta / EBIT (con pérdidas: caja neta = −1, deuda neta = 10)",
+        "spec": {"metric": "net_debt_to_operating_income_or_loss"},
+        "hypothesis": "-"
+      },
+      "net_cash_to_assets": {
+        "group": "Caja y supervivencia",
+        "label": "Caja neta / activos totales (positivo = más caja que deuda)",
+        "study": "net_cash_to_assets",
+        "hypothesis": "+"
+      },
+      "cash_runway_months": {
+        "group": "Caja y supervivencia",
+        "label": "Meses de caja (runway, solo en quemadoras)",
+        "spec": {"metric": "cash_runway_months"},
+        "hypothesis": "+"
+      },
+      "dilution": {
+        "group": "Caja y supervivencia",
+        "label": "Dilución media anual (acciones diluidas)",
+        "spec": {"series": "shares_diluted_weighted_avg_annual", "aggregate": "mean_change"},
+        "hypothesis": "-"
+      },
+      "dilution_1y": {
+        "group": "Caja y supervivencia",
+        "label": "Dilución último año (TTM YoY)",
+        "spec": {"metric": "diluted_shares_growth_yoy"},
+        "hypothesis": "-"
+      },
+      "sbc_to_revenue": {
+        "group": "Caja y supervivencia",
+        "label": "Remuneración en acciones / ventas",
+        "spec": {"series": "sbc_to_revenue_annual", "aggregate": "latest"},
+        "hypothesis": "-"
+      },
+      "sbc_to_gross_profit": {
+        "group": "Caja y supervivencia",
+        "label": "Remuneración en acciones / beneficio bruto",
+        "study": "sbc_to_gross_profit",
+        "hypothesis": "-"
+      },
+      "acquisitions_to_revenue_3y": {
+        "group": "Orgánico o comprado",
+        "label": "Adquisiciones pagadas 3 años / ventas",
+        "spec": {"metric": "acquisitions_to_revenue_3y"},
+        "hypothesis": "-"
+      },
+      "goodwill_to_assets": {
+        "group": "Orgánico o comprado",
+        "label": "Fondo de comercio / activos",
+        "study": "goodwill_to_assets",
+        "hypothesis": "-"
+      },
+      "goodwill_share_of_asset_growth": {
+        "group": "Orgánico o comprado",
+        "label": "Parte del aumento de activos (3 años) que es fondo de comercio",
+        "spec": {"metric": "goodwill_share_of_asset_growth_3y"},
+        "hypothesis": "-"
+      },
+      "piotroski": {
+        "group": "Señales adelantadas",
+        "label": "Piotroski F-score",
+        "spec": {"metric": "piotroski_f_score"},
+        "hypothesis": "+"
+      },
+      "accruals_to_assets": {
+        "group": "Señales adelantadas",
+        "label": "Devengos / activos",
+        "spec": {"metric": "accruals_to_assets"},
+        "hypothesis": "-"
+      },
+      "asset_growth": {
+        "group": "Señales adelantadas",
+        "label": "Crecimiento medio de los activos",
+        "spec": {"series": "total_assets_annual", "aggregate": "mean_change"},
+        "hypothesis": "-"
+      },
+      "deferred_revenue_vs_revenue": {
+        "group": "Señales adelantadas",
+        "label": "Ingresos diferidos: crecimiento − crecimiento de ventas",
+        "study": "deferred_revenue_vs_revenue",
+        "hypothesis": "+"
+      },
+      "working_capital_vs_revenue": {
+        "group": "Señales adelantadas",
+        "label": "Cobros + inventario: crecimiento − crecimiento de ventas",
+        "study": "working_capital_vs_revenue",
+        "hypothesis": "-"
+      },
+      "growth_adjusted_gp_to_ev": {
+        "group": "Precio",
+        "label": "Beneficio bruto / EV ajustado por crecimiento por acción",
+        "study": "growth_adjusted_gp_to_ev",
+        "hypothesis": "+"
+      },
+      "gpeg_yield": {
+        "group": "Precio",
+        "label": "GPEG invertido: crecimiento ventas × (beneficio bruto / EV)",
+        "study": "gpeg_yield",
+        "hypothesis": "+"
+      },
+      "gp_to_ev_clean": {
+        "group": "Precio",
+        "label": "Beneficio bruto / EV (con suelo 0,5× cap.)",
+        "study": "gp_to_ev_clean",
+        "hypothesis": "+"
+      },
+      "sales_yield": {
+        "group": "Precio",
+        "label": "Ventas / EV",
+        "study": "sales_to_ev",
+        "hypothesis": "+"
+      },
+      "growth_adjusted_sales_yield": {
+        "group": "Precio",
+        "label": "Ventas ajustadas por crecimiento / EV",
+        "spec": {"metric": "growth_adjusted_sales_to_ev"},
+        "hypothesis": "+"
+      },
+      "owner_yield": {
+        "group": "Precio",
+        "label": "Caja normal mantenimiento − SBC + 50 % I+D / EV",
+        "spec": {"metric": "normalized_maintenance_fcf_rnd_to_ev"},
+        "hypothesis": "+"
+      },
+      "operating_income_yield": {
+        "group": "Precio",
+        "label": "Beneficio operativo normalizado + 50 % I+D / EV",
+        "spec": {"metric": "normalized_operating_income_rnd_to_ev"},
+        "hypothesis": "+"
+      },
+      "fcf_sbc_yield": {
+        "group": "Precio",
+        "label": "FCF − SBC / EV",
+        "spec": {"metric": "fcf_after_sbc_to_ev"},
+        "hypothesis": "+"
+      },
+      "implied_return_full_growth": {
+        "group": "Precio",
+        "label": "Rentabilidad implícita mecánica (con todo su crecimiento 3a)",
+        "study": "implied_return_full_growth",
+        "hypothesis": "+"
+      }
+    }
+  },
+  "analog": {
+    "description": "Tasa base de análogos del mismo sector FF48 (o FF12) y ritmo de crecimiento similar con desenlace ya conocido en t0.",
+    "horizon_years": 3,
+    "growth_band": 0.08,
+    "min_analogs": 15
+  },
+  "analysis": {
+    "quantiles": 5,
+    "min_coverage": 0.55,
+    "logistic_l2": 1.0,
+    "max_model_variables": 8,
+    "redundancy_rho": 0.7
+  },
+  "portfolio_test": {
+    "description": "Comparativa de arquetipos (fiable rentable vs inflexión permitiendo pérdidas vs explosivo agresivo), valoración, tamaño (micro vs small) y sectores (con/sin cíclicas).",
+    "top_n": 15,
+    "quality_proposals": {
+      "v2_inflexion": {
+        "label": "Inflexión asimétrica (permite pérdidas): crecimiento/acel., inflexión operativa, economía unitaria y supervivencia",
+        "pillars": {
+          "crecimiento": {
+            "weight": 0.25,
+            "variables": {
+              "rev_growth_ttm": "+",
+              "rev_acceleration": "+",
+              "gp_per_share_cagr_3y": "+"
+            }
+          },
+          "inflexion": {
+            "weight": 0.25,
+            "variables": {
+              "op_margin_change_yoy": "+",
+              "roic_change_1y": "+",
+              "opex_leverage_1y": "+",
+              "incremental_operating_margin": "+"
+            }
+          },
+          "economia_unitaria": {
+            "weight": 0.25,
+            "variables": {
+              "gross_margin": "+",
+              "gross_margin_trend": "+",
+              "gross_profit_to_assets": "+"
+            }
+          },
+          "supervivencia": {
+            "weight": 0.25,
+            "variables": {
+              "net_cash_to_assets": "+",
+              "dilution": "-",
+              "sbc_to_gross_profit": "-",
+              "piotroski": "+"
+            }
+          }
+        }
+      },
+      "v2_inflexion_crec40": {
+        "label": "Inflexión asimétrica dando 40 % al crecimiento/aceleración y 20 % a inflexión, margen bruto y supervivencia",
+        "pillars": {
+          "crecimiento": {
+            "weight": 0.4,
+            "variables": {
+              "rev_growth_ttm": "+",
+              "rev_acceleration": "+",
+              "gp_per_share_cagr_3y": "+"
+            }
+          },
+          "inflexion": {
+            "weight": 0.2,
+            "variables": {
+              "op_margin_change_yoy": "+",
+              "roic_change_1y": "+",
+              "opex_leverage_1y": "+"
+            }
+          },
+          "economia_unitaria": {
+            "weight": 0.2,
+            "variables": {
+              "gross_margin": "+",
+              "gross_margin_trend": "+",
+              "gross_profit_to_assets": "+"
+            }
+          },
+          "supervivencia": {
+            "weight": 0.2,
+            "variables": {
+              "net_cash_to_assets": "+",
+              "dilution": "-",
+              "piotroski": "+"
+            }
+          }
+        }
+      },
+      "v1_fiable": {
+        "label": "Fiable en expansión (estilo compounder en pequeño): ROIC, caja, margen bruto, crecimiento orgánico y deuda",
+        "pillars": {
+          "capital": {
+            "weight": 0.25,
+            "variables": {
+              "roic_latest": "+",
+              "roiic": "+",
+              "maintenance_fcf_margin": "+"
+            }
+          },
+          "ventaja": {
+            "weight": 0.25,
+            "variables": {
+              "gross_margin": "+",
+              "gross_profit_to_assets": "+",
+              "op_margin_latest": "+"
+            }
+          },
+          "crecimiento": {
+            "weight": 0.25,
+            "variables": {
+              "rev_per_share_cagr_3y": "+",
+              "acquisitions_to_revenue_3y": "-",
+              "goodwill_share_of_asset_growth": "-"
+            }
+          },
+          "balance": {
+            "weight": 0.25,
+            "variables": {
+              "net_debt_to_operating_income_or_loss": "-",
+              "dilution": "-"
+            }
+          }
+        }
+      },
+      "v3_explosiva": {
+        "label": "Arquetipo explosivo agresivo: 50 % crecimiento/aceleración, 25 % margen bruto y Rule of 40, 25 % caja/dilución",
+        "pillars": {
+          "crecimiento": {
+            "weight": 0.5,
+            "variables": {
+              "rev_growth_ttm": "+",
+              "rev_acceleration": "+",
+              "gp_growth_1y": "+"
+            }
+          },
+          "calidad_explosiva": {
+            "weight": 0.25,
+            "variables": {
+              "gross_margin": "+",
+              "rule_of_40_ebit": "+"
+            }
+          },
+          "supervivencia": {
+            "weight": 0.25,
+            "variables": {
+              "net_cash_to_assets": "+",
+              "dilution_1y": "-"
+            }
+          }
+        }
+      },
+      "v3_rule_of_40": {
+        "label": "Eficiencia de crecimiento (Rule of 40 operativo + caja + margen bruto + balance)",
+        "pillars": {
+          "r40": {"weight": 0.4, "variables": {"rule_of_40_ebit": "+", "rule_of_40_fcf": "+"}},
+          "margen": {"weight": 0.3, "variables": {"gross_margin": "+", "opex_leverage_1y": "+"}},
+          "balance": {"weight": 0.3, "variables": {"net_cash_to_assets": "+", "dilution": "-"}}
+        }
+      },
+      "solo_inflexion": {
+        "label": "Solo inflexión operativa (cambio margen op. + cambio ROIC + apalancamiento OpEx)",
+        "pillars": {
+          "inf": {"weight": 1.0, "variables": {"op_margin_change_yoy": "+", "roic_change_1y": "+", "opex_leverage_1y": "+"}}
+        }
+      },
+      "solo_crecimiento": {
+        "label": "Solo crecimiento de ventas TTM (referencia ingenua)",
+        "pillars": {
+          "g": {"weight": 1.0, "variables": {"rev_growth_ttm": "+"}}
+        }
+      },
+      "solo_piotroski_calidad": {
+        "label": "Piotroski + margen bruto + balance (referencia académica small cap)",
+        "pillars": {
+          "p": {"weight": 1.0, "variables": {"piotroski": "+", "gross_profit_to_assets": "+", "net_cash_to_assets": "+"}}
+        }
+      }
+    },
+    "base_proposal": "v2_inflexion",
+    "valuations": [
+      "growth_adjusted_gp_to_ev",
+      "gpeg_yield",
+      "gp_to_ev_clean",
+      "sales_yield",
+      "growth_adjusted_sales_yield",
+      "owner_yield",
+      "operating_income_yield",
+      "implied_return_full_growth"
+    ],
+    "quality_exponents": [0.85, 0.7, 0.5],
+    "base_valuation": {
+      "variable": "growth_adjusted_gp_to_ev",
+      "exponent": 0.7
+    },
+    "gates": {
+      "Universo completo sin filtro crec. (v2_inflexion)": null,
+      "Crecimiento TTM >= 10 % (v2_inflexion)": {"variable": "rev_growth_ttm", "min": 0.1},
+      "Crecimiento TTM >= 15 % (v2_inflexion)": {"variable": "rev_growth_ttm", "min": 0.15},
+      "Crecimiento TTM >= 25 % (v2_inflexion)": {"variable": "rev_growth_ttm", "min": 0.25},
+      "Ventas/acción 3a >= 10 % (v2_inflexion)": {"variable": "rev_per_share_cagr_3y", "min": 0.1},
+      "V1 Fiable: SOLO rentables (EBIT > 0) + crec >= 10 %": {
+        "proposal": "v1_fiable",
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "op_margin_latest", "min": 0.001}
+        ]
+      },
+      "V2a Inflexión: SOLO rentables (EBIT > 0) + crec >= 10 %": {
+        "proposal": "v2_inflexion",
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "op_margin_latest", "min": 0.001}
+        ]
+      },
+      "V2b Inflexión: SOLO en pérdidas (EBIT <= 0) + crec >= 15 %": {
+        "proposal": "v2_inflexion",
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.15},
+          {"variable": "op_margin_latest", "max": 0.0}
+        ]
+      },
+      "V2c Inflexión: mixto (rentables+pérdidas) + crec >= 15 % + dilución <= 6 %": {
+        "proposal": "v2_inflexion",
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.15},
+          {"variable": "dilution_1y", "max": 0.06}
+        ]
+      },
+      "V3 Explosiva: crec >= 25 % (permite pérdidas)": {
+        "proposal": "v3_explosiva",
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.25}
+        ]
+      },
+      "V3 Explosiva sin valoración (solo calidad/crec, crec >= 20 %)": {
+        "proposal": "v3_explosiva",
+        "valuation": null,
+        "exponent": 1.0,
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.2}
+        ]
+      },
+      "Tamaño: SOLO MICRO (50-300 M$) + crec >= 10 %": {
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "deflated_float", "max": 300000000}
+        ]
+      },
+      "Tamaño: SOLO SMALL (300-4.400 M$) + crec >= 10 %": {
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "deflated_float", "min": 300000000}
+        ]
+      },
+      "Tamaño: SMALL core (300-2.000 M$) + crec >= 10 %": {
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "deflated_float", "min": 300000000, "max": 2000000000}
+        ]
+      },
+      "Sectores: SIN CYCLICAL + crec >= 10 %": {
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "profile", "not_in": ["CYCLICAL"]}
+        ]
+      },
+      "Sectores: SOLO CYCLICAL + crec >= 10 %": {
+        "all": [
+          {"variable": "rev_growth_ttm", "min": 0.1},
+          {"variable": "profile", "in": ["CYCLICAL"]}
+        ]
+      }
+    }
+  },
+  "backtest": {
+    "cohorts": [
+      "2012-06-30",
+      "2013-06-30",
+      "2014-06-30",
+      "2015-06-30",
+      "2016-06-30",
+      "2017-06-30",
+      "2018-06-30",
+      "2019-06-30",
+      "2020-06-30",
+      "2021-06-30",
+      "2022-06-30",
+      "2023-06-30",
+      "2024-06-30",
+      "2025-06-30"
+    ],
+    "top_n": 15,
+    "candidate_min_market_cap_usd": 50000000
+  }
+}

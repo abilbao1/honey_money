@@ -27,7 +27,7 @@ SCHEMA_VERSION = "3"
 TOP_KEYS = {"strategy_id", "strategy_version", "schema_version", "description", "hygiene", "mandate", "quality",
             "penalties", "valuation", "selection"}
 KEYS = {
-    "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics"},
+    "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics", "exclude_sic_when"},
     "quality": {"description", "recency", "peers", "business_model", "min_pillar_coverage", "pillars"},
     "recency": {"period_weights", "transition_weights", "cagr_span_weights", "drawdown_decay_per_year", "drawdown_min_factor"},
     "peers": {"group_by", "min_group_size"},
@@ -97,6 +97,15 @@ def _check(d: Dict[str, Any], where: str) -> None:
     bad = set(hyg.get("exclude_profiles", [])) - set(profile_names())
     if bad:
         raise StrategyError(f"{where}: hygiene.exclude_profiles names unknown profiles {sorted(bad)}")
+    for i, ex in enumerate(hyg.get("exclude_sic_when", [])):
+        ew = f"{where} hygiene.exclude_sic_when[{i}]"
+        _keys(ex, {"sic_codes", "sic_prefixes", "reason", "rule"}, ew, {"reason", "rule"})
+        if not ex.get("sic_codes") and not ex.get("sic_prefixes"):
+            raise StrategyError(f"{ew}: needs sic_codes or sic_prefixes")
+        try:
+            rules.validate(ex["rule"], profile_names(), ew)
+        except rules.RuleError as e:
+            raise StrategyError(f"{where}: {e}") from None
     try:
         rules.validate(d["mandate"], profile_names(), "mandate")
     except rules.RuleError as e:
@@ -195,6 +204,8 @@ def metric_names(data: Dict[str, Any]) -> List[str]:
     """Catalog metrics the strategy reads."""
     from src.scoring.inputs import catalog_names, specs
     names = set(rules.metrics_of(data["mandate"])) | set(data["hygiene"].get("required_metrics", []))
+    for ex in data["hygiene"].get("exclude_sic_when", []):
+        names.update(rules.metrics_of(ex["rule"]))
     for spec in specs(data).values():
         names.update(catalog_names(spec))
     return sorted(names)

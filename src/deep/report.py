@@ -385,20 +385,30 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
             n_c, n_f = sum(m.get("verdict") == "contradice" for m in mt), sum(m.get("verdict") == "confirma" for m in mt)
             rev = sig.get("reverse_dcf_growth")
             rev_m = sig.get("reverse_dcf_maintenance_growth")
+            rev_im = sig.get("reverse_dcf_implied_margin")
             belief = (the.get("market_view") or {}).get("belief", "")
-            rev_txt = fmt("reverse_dcf_growth", rev["value"]) if (rev and rev["value"] is not None) else "?"
-            if rev_m and rev_m["value"] is not None:
-                rev_txt += f" ({fmt('reverse_dcf_maintenance_growth', rev_m['value'])} a caja de mantenimiento)"
+            if rev and rev["value"] is not None:
+                rev_txt = fmt("reverse_dcf_growth", rev["value"])
+                if rev_m and rev_m["value"] is not None:
+                    rev_txt += f" ({fmt('reverse_dcf_maintenance_growth', rev_m['value'])} a caja de mantenimiento)"
+                lead_rev = f"El precio descuenta un crecimiento de {rev_txt} anual en 5 años."
+            elif rev_im and rev_im["value"] is not None:
+                lead_rev = f"Con margen de caja actual negativo o nulo, el precio descuenta alcanzar un margen FCF−SBC de {fmt('reverse_dcf_implied_margin', rev_im['value'])} en el año 5."
+            else:
+                lead_rev = "El precio descuenta un crecimiento de ? anual en 5 años."
             short_parts.append(
-                f"El precio descuenta un crecimiento de {rev_txt} anual en 5 años. "
+                f"{lead_rev} "
                 f"{belief[:220]}{'…' if len(belief) > 220 else ''} Evidencia: {n_c} en contra y {n_f} a favor de lo que cree el mercado"
             )
             lines += [f"**Qué cree el mercado:** {belief}{_ev((the.get('market_view') or {}).get('evidence', []))}", ""]
             lines += [f"- **{m.get('verdict')}** — {m.get('claim')}: {m.get('text')}{_ev(m.get('evidence', []))}" for m in mt]
             by = num.get("reverse_by_rate") or {}
-            if by:
+            if by and any(g is not None for g in by.values()):
                 lines.append("\nCrecimiento que descuenta el precio según la tasa de descuento: "
                              + ", ".join(f"{F.pct(float(r), 0)}: {_pct(g)}" for r, g in by.items()) + ".")
+            if rev_im and rev_im["value"] is not None:
+                lines.append(f"\n**Margen año 5 que descuenta el precio (prerrentable):** "
+                             f"{fmt('reverse_dcf_implied_margin', rev_im['value'])} — {rev_im['detail']}.")
             if rev_m and rev_m["value"] is not None:
                 lines.append(f"\n**Crecimiento que descuenta el precio a caja de mantenimiento:** "
                              f"{fmt('reverse_dcf_maintenance_growth', rev_m['value'])} — {rev_m['detail']}.")
@@ -935,13 +945,24 @@ def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     qs = prof["questions"]
     framing = prof.get("framing") or {}
     st_line = _strengths_line(d)
+    num = d["res"].get("numbers") or {}
+    comp = num.get("comparison") or {}
+    asym_line = ""
+    if "asymmetry" in (prof.get("primary_metrics") or []) and comp.get("asymmetry") is not None:
+        asym_line = (
+            f"**Asimetría:** {F.pct(comp['asymmetry'], 0, True)} "
+            f"(media normal/alcista {F.pct(comp.get('base_bull_mean_change'), 0, True)} frente a bajista {F.pct(comp.get('bear_change'), 0, True)}"
+            + (f"; rent. ponderada {F.pct(num.get('weighted_return'))}" if num.get("weighted_return") is not None else "")
+            + ")."
+        )
+    extra_hdr = "".join(f"  \n{x}" for x in (st_line, asym_line) if x)
     L = [f"# {a['ticker']} — {a['name']}",
          f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · "
          + (f"puesto {sel['rank']} en FAST" if sel["rank"] else "fuera de la selección de FAST (en seguimiento)")
          + f" · precio {F.price(a['price'])}\n",
          f"**Tesis:** {_headline_of(d, text)}  ",
          f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({_risk_detail(d, prof)})."
-         + (f"  \n{st_line}\n" if st_line else "\n")]
+         + (f"{extra_hdr}\n" if extra_hdr else "\n")]
     ans = answers(d, fast, prof)
     for pos, (q, (color, short, _)) in enumerate(zip(qs, ans), start=1):
         if pos == 1:

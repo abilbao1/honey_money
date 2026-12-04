@@ -275,10 +275,11 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     mid = C.strategy_profile("MID_LARGE_COMPOUNDER")
     sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
 
-    # Strategy isolation: each profile keeps its own strengths, triangulation and risk levels
-    assert not sml.get("strengths") and all("max_reds" in lv for lv in sml["checklist"]["risk_levels"])
+    # Strategy isolation: each profile keeps its own strengths, triangulation, discount rate and risk levels
+    assert any("max_critical_score" in lv for lv in sml["checklist"]["risk_levels"]) and len(sml["strengths"]) == 5
     assert {s["id"] for s in mid["strengths"]}.isdisjoint({s["id"] for s in val["strengths"]})
-    assert mid["scenarios"]["discount_rate"] == 0.10 and val["scenarios"]["discount_rate"] == 0.09
+    assert {s["id"] for s in sml["strengths"]}.isdisjoint({s["id"] for s in val["strengths"]})
+    assert sml["scenarios"]["discount_rate"] == 0.11 and mid["scenarios"]["discount_rate"] == 0.10 and val["scenarios"]["discount_rate"] == 0.09
 
     # Value investing has severity tiers, 5 strengths, growth triangulation, and numeric terminal growth bounds
     assert any("max_critical_score" in lv for lv in val["checklist"]["risk_levels"])
@@ -457,5 +458,159 @@ def test_value_and_mid_large_scenario_prompts_decouple_recovery_and_extremes():
     assert "múltiplo a la baja" not in val_rule
     assert "múltiplo a la baja" in mid_rule
     assert "Extremos:" not in syn_rule
+
+
+def test_reverse_dcf_implied_margin_recovers_target_for_pre_profitable_company():
+    from src.deep import fmt as F, run as deep_run
+
+    pol = V.Policy(0.11, 0.025, 5, 5)
+    target_m = 0.16
+    base0 = V.Base(revenue=200e6, margin=-0.08, net_debt=-40e6, shares=10e6, price=1.0)
+    fair_px = V.value_per_share(base0, 0.25, target_m, pol, half_life=4.0)
+    priced = V.Base(revenue=200e6, margin=-0.08, net_debt=-40e6, shares=10e6, price=fair_px)
+
+    assert V.reverse_dcf(priced, pol) is None
+    assert V.reverse_dcf_half_life(priced, pol, run_rate_growth=0.25)["mode"] == "unsolvable"
+    assert V.reverse_dcf_implied_margin(priced, pol, 0.25, half_life=4.0) == pytest.approx(target_m, abs=1e-5)
+
+    # Constant-growth mode round-trip
+    fair_const = V.value_per_share(base0, 0.20, 0.14, pol)
+    priced_c = V.Base(revenue=200e6, margin=-0.08, net_debt=-40e6, shares=10e6, price=fair_const)
+    assert V.reverse_dcf_implied_margin(priced_c, pol, 0.20) == pytest.approx(0.14, abs=1e-5)
+
+    # Negative enterprise value returns None cleanly
+    neg_ev = V.Base(revenue=200e6, margin=-0.08, net_debt=-500e6, shares=10e6, price=10.0)
+    assert V.reverse_dcf_implied_margin(neg_ev, pol, 0.20) is None
+
+    # Prompt text includes the pre-profitable note and months unit formats properly
+    rtxt = deep_run._reverse_text(priced, pol, run_rate_growth=0.25, implied_margin_note="DCF inverso prerentable: 16,0 %, S:reverse_dcf_implied_margin")
+    assert "reverse_dcf_implied_margin" in rtxt
+    assert F.signal_value("cash_runway_months", 24.0) == "24 meses"
+
+
+def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering(tmp_path):
+    sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
+    assert sml["version"] == "2.0.0"
+    assert sml["scenarios"]["discount_rate"] == 0.11
+    assert sml["scenarios"]["recovery"] is True
+    assert sml["scenarios"]["growth_triangulation"] is True
+    assert sml["primary_metrics"] == ["weighted_return", "asymmetry"]
+    assert len(sml["questions"]) == 10
+    assert len(sml["control_cases"]) == 8
+    assert "asimetría" in C.prompt("thesis.md", sml).lower()
+
+    # Format check: all placeholders in small_cap/thesis.md resolve without KeyError
+    tpl = C.prompt("thesis.md", sml)
+    sample_keys = {
+        "company": "Test", "ticker": "TST", "cutoff": "2026-11-22", "framing_intro": "intro",
+        "danger_name": "crecimiento frágil", "slowdown_note": "ok", "base": "b", "reverse": "r",
+        "coherence_context": "c", "growth_triangulation": "g", "signals": "s", "facts": "f",
+        "data": "d", "news": "n", "base_rates": "br", "first_year": 2010, "justify_pct": "90%",
+        "reject_pct": "97%", "guidance_dev_pct": "10%", "moat_types": "red", "moat_strengths": "debil",
+        "verdicts": "temporal", "extra_fields_json": "", "extra_fields_rules": "",
+        "scenarios_schema": "", "scenarios_rule": "", "year1_order_note": "",
+        "milestones_min": 1, "milestones_max": 2, "milestones_max_months": 24, "max_deadline": "2028-11-22",
+        "milestone_metrics": "revenue_yoy", "scenario_metrics": "revenue_yoy",
+        "signposts_min": 2, "signposts_max": 3, "metrics": "revenue_yoy", "min_rules": 2, "max_rules": 5, "groups": "",
+    }
+    assert "Test (TST)" in tpl.format(**sample_keys)
+
+    # Pre-profitable high-R&D scaler with net cash, long runway and insider alignment -> low risk, 5/5 strengths
+    scaler = [
+        Signal("diluted_shares_growth_yoy", 0.015, "2026-09-30", ""),
+        Signal("sbc_to_gross_profit_ttm", 0.08, "2026-09-30", ""),
+        Signal("net_debt_to_operating_income_or_loss", -1.0, "2026-09-30", ""),
+        Signal("cash_runway_months", 42.0, "2026-09-30", ""),
+        Signal("gross_margin_ttm", 0.65, "2026-09-30", ""),
+        Signal("gross_margin_vs_3y", 0.02, "2026-09-30", ""),
+        Signal("revenue_ttm_yoy", 0.28, "2026-09-30", ""),
+        Signal("pre_rnd_operating_margin_ttm", 0.18, "2026-09-30", ""),
+        Signal("operating_margin_ttm", -0.04, "2026-09-30", ""),
+        Signal("operating_margin_vs_3y", 0.06, "2026-09-30", ""),
+        Signal("revenue_per_share_cagr_3y_or_annual", 0.24, "2026-09-30", ""),
+        Signal("acquisitions_to_revenue_3y", 0.0, "2026-09-30", ""),
+        Signal("net_cash_to_assets", 0.30, "2026-09-30", ""),
+        Signal("insider_ownership_share", 0.14, "2026-09-30", ""),
+        Signal("structural_slowdown", 0.0, "2026-09-30", ""),
+    ]
+    rows_s, reds_s = S.checklist(scaler, sml)
+    assert reds_s == 0
+    assert S.risk_level(reds_s, sml, rows_s) == "bajo"
+    st_s = S.evaluate_strengths({s.name: s for s in scaler}, sml)
+    assert sum(1 for x in st_s if x["met"]) == 5
+
+    # Fragile leveraged diluting roll-up -> alto risk, 0/5 strengths
+    fragile = [
+        Signal("diluted_shares_growth_yoy", 0.12, "2026-09-30", ""),
+        Signal("sbc_to_gross_profit_ttm", 0.28, "2026-09-30", ""),
+        Signal("net_debt_to_operating_income_or_loss", 10.0, "2026-09-30", ""),
+        Signal("cash_runway_months", 11.0, "2026-09-30", ""),
+        Signal("gross_margin_ttm", 0.30, "2026-09-30", ""),
+        Signal("gross_margin_vs_3y", -0.05, "2026-09-30", ""),
+        Signal("revenue_ttm_yoy", 0.18, "2026-09-30", ""),
+        Signal("pre_rnd_operating_margin_ttm", -0.02, "2026-09-30", ""),
+        Signal("operating_margin_ttm", -0.10, "2026-09-30", ""),
+        Signal("operating_margin_vs_3y", -0.06, "2026-09-30", ""),
+        Signal("revenue_per_share_cagr_3y_or_annual", 0.04, "2026-09-30", ""),
+        Signal("acquisitions_to_revenue_3y", 0.45, "2026-09-30", ""),
+        Signal("net_cash_to_assets", -0.25, "2026-09-30", ""),
+        Signal("insider_ownership_share", 0.01, "2026-09-30", ""),
+        Signal("structural_slowdown", 2.0, "2026-09-30", ""),
+    ]
+    rows_f, reds_f = S.checklist(fragile, sml)
+    assert reds_f >= 6
+    assert S.risk_level(reds_f, sml, rows_f) == "alto"
+    st_f = S.evaluate_strengths({s.name: s for s in fragile}, sml)
+    assert sum(1 for x in st_f if x["met"]) == 0
+
+    # End-to-end rendering with asymmetry badge/column and pre-profitable implied margin fallback
+    conn = db.connect(tmp_path / "sc.db")
+    run_dir = tmp_path / "2026-11-22_small"
+    run_dir.mkdir()
+    db.upsert(conn, "company", {"cik": "0008888888", "ticker": "SCAL", "name": "SCALER INC", "sic": "7372", "industry": "BusEq"}, ["cik"])
+    db.upsert(conn, "fast_run", {"run_dir": str(run_dir.resolve()), "strategy_id": "SMALL_CAP_ASYMMETRY", "strategy_version": "4.0.0",
+                                 "data_cutoff": "2026-11-22", "code_commit": "abc12345", "companyfacts_modified": "", "imported_at": "2026-12-04"}, ["run_dir"])
+    rid = conn.execute("SELECT id FROM fast_run").fetchone()["id"]
+    db.upsert(conn, "deep_selection", {"fast_run_id": rid, "cik": "0008888888", "rank": 1, "quality": 82.0, "valuation": 84.0, "combined": 82.5, "reason": "ok"}, ["fast_run_id", "cik"])
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
+                 "VALUES ('0008888888', ?, '2026-11-22', 'done', '3.2.0', 'ks', 'abc12345', 25.0, '2026-12-04', '2026-12-04')", (rid,))
+    aid = conn.execute("SELECT id FROM analysis").fetchone()["id"]
+    pol = V.Policy(0.11, 0.025, 5, 5)
+    b = V.Base(revenue=200e6, margin=-0.05, net_debt=-30e6, shares=10e6, price=25.0, as_of="2026-09-30")
+    sc = {
+        "bear": {"year1_growth": 0.05, "half_life_years": 2.0, "fcf_margin": 0.03, "terminal_growth": 0.0},
+        "base": {"year1_growth": 0.22, "half_life_years": 4.0, "fcf_margin": 0.14, "terminal_growth": 0.025},
+        "bull": {"year1_growth": 0.35, "half_life_years": 5.0, "fcf_margin": 0.22, "terminal_growth": 0.035},
+    }
+    res = N.compute(sc, b, pol, run_rate_growth=0.22)
+    N.store(conn, aid, sc, res, pol)
+    res["base"] = {"revenue": b.revenue, "margin": b.margin, "reported_margin": -0.05, "as_of": b.as_of,
+                   "net_margin_gap": 0.0, "share_change": 0.01, "shares": b.shares, "price": b.price}
+    for k in ("bear", "base", "bull"):
+        res["scenarios"][k].pop("rows", None)
+    db.upsert(conn, "result", {"analysis_id": aid, "name": "numbers", "content": json.dumps(res)}, ["analysis_id", "name"])
+    conn.execute("INSERT INTO signal VALUES (?,?,?,?,?,?)", (aid, "reverse_dcf_implied_margin", 0.112, "2026-11-22", "margen año 5 implícito", None))
+    the = {"verdict": {"answer": None, "headline": "Asimetría favorable en inflexión."}, "market_view": {"belief": "duda del margen", "evidence": []}, "market_test": []}
+    anti = {"premortem": "No escaló.", "fragile_growth_case": {"argument": "Costes fijos altos.", "evidence": []}, "objections": []}
+    db.upsert(conn, "argument", {"analysis_id": aid, "kind": "thesis", "llm_key": "k1", "content": the, "valid": 1, "errors": []}, ["analysis_id", "kind"])
+    db.upsert(conn, "argument", {"analysis_id": aid, "kind": "antithesis", "llm_key": "k2", "content": anti, "valid": 1, "errors": []}, ["analysis_id", "kind"])
+    conn.commit()
+
+    fast = SimpleNamespace(run_dir=run_dir, strategy_id="SMALL_CAP_ASYMMETRY", strategy_version="4.0.0", data_cutoff="2026-11-22",
+                           get=lambda cik: (_ for _ in ()).throw(KeyError(cik)))
+    d = R._load(conn, aid, profile=sml)
+    md_sum = R.summary(d, fast, "detalle/SCAL.md", {})
+    assert "**Asimetría:**" in md_sum
+    assert "Riesgo de crecimiento frágil" in md_sum
+    md_det = R.detail(conn, d, fast, {})
+    assert "11,2 %" in md_det and "Margen año 5 que descuenta el precio" in md_det
+    page = html_report.company_html(conn, d, fast, {})
+    assert "Asimetría:" in page
+    idx = html_report.index_html(conn, fast, profile=sml)
+    assert "Asimetría (bajista)" in idx
+    vals = W.values(conn, d, None, profile=sml)
+    assert vals["R:reverse_implied_margin"] == "11,2 %"
+    assert "R:bear_fall" in vals and "R:base_bull_upside" in vals
+    conn.close()
 
 

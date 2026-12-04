@@ -153,3 +153,155 @@ def _sales_to_ev(c: Company, rec: Dict) -> Optional[float]:
     if not (ev.ok and mc.ok) or not rev:
         return None
     return rev / max(ev.value, IMPLIED["ev_floor_to_market_cap"] * mc.value)
+
+
+# ---------------------------------------------------------------------------
+# Inflection, small/micro cap survival and growth-adjusted gross profit value
+# ---------------------------------------------------------------------------
+
+@variable("roic_change_1y")
+def _roic_change_1y(c: Company, rec: Dict) -> Optional[float]:
+    s = _series(c, "roic_with_losses_annual")
+    if len(s) < 2 or s[0] is None or s[1] is None:
+        return None
+    return max(-1.0, min(1.0, s[0] - s[1]))
+
+
+@variable("op_margin_latest")
+def _op_margin_latest(c: Company, rec: Dict) -> Optional[float]:
+    v = c.value("operating_margin_ttm")
+    if v is not None:
+        return max(-2.0, min(1.0, v))
+    s = _series(c, "operating_margin_annual")
+    return max(-2.0, min(1.0, s[0])) if (s and s[0] is not None) else None
+
+
+@variable("op_margin_change_2y")
+def _op_margin_change_2y(c: Company, rec: Dict) -> Optional[float]:
+    s = _series(c, "operating_margin_annual")
+    if len(s) < 3 or s[0] is None or s[2] is None:
+        return None
+    return max(-1.0, min(1.0, s[0] - s[2]))
+
+
+@variable("gp_growth_1y")
+def _gp_growth_1y(c: Company, rec: Dict) -> Optional[float]:
+    gp = _values(c, "gross_profit", 2)
+    if len(gp) < 2:
+        return None
+    g = _growth(gp[0], gp[1])
+    return max(-0.9, min(3.0, g)) if g is not None else None
+
+
+@variable("gp_per_share_cagr_3y")
+def _gp_per_share_cagr_3y(c: Company, rec: Dict) -> Optional[float]:
+    gp = _values(c, "gross_profit", 4)
+    sh = _series(c, "shares_diluted_weighted_avg_annual")
+    n = min(len(gp), len(sh))
+    if n < 2:
+        return None
+    span = 3 if n >= 4 else n - 1
+    if gp[0] and gp[span] and sh[0] and sh[span] and gp[0] > 0 and gp[span] > 0 and sh[0] > 0 and sh[span] > 0:
+        g = _cagr(gp[0] / sh[0], gp[span] / sh[span], span)
+        return max(-0.9, min(3.0, g)) if g is not None else None
+    return None
+
+
+@variable("opex_leverage_1y")
+def _opex_leverage_1y(c: Company, rec: Dict) -> Optional[float]:
+    """Gross profit growth minus operating expense (GP - EBIT) growth over the latest year; works with losses."""
+    gp, oi = _values(c, "gross_profit", 2), _values(c, "operating_income", 2)
+    if len(gp) < 2 or len(oi) < 2 or None in (gp[0], gp[1], oi[0], oi[1]):
+        return None
+    opex0, opex1 = gp[0] - oi[0], gp[1] - oi[1]
+    g_gp, g_opex = _growth(gp[0], gp[1]), _growth(opex0, opex1)
+    if g_gp is None or g_opex is None:
+        return None
+    return max(-1.5, min(1.5, g_gp - g_opex))
+
+
+@variable("rule_of_40_ebit")
+def _rule_of_40_ebit(c: Company, rec: Dict) -> Optional[float]:
+    g = c.value("revenue_growth_ttm_yoy")
+    m = _op_margin_latest(c, rec)
+    if g is None or m is None:
+        return None
+    return max(-1.5, min(2.0, g + m))
+
+
+@variable("rule_of_40_fcf")
+def _rule_of_40_fcf(c: Company, rec: Dict) -> Optional[float]:
+    g = c.value("revenue_growth_ttm_yoy")
+    m = c.value("fcf_margin")
+    if g is None or m is None:
+        return None
+    return max(-1.5, min(2.0, g + m))
+
+
+@variable("net_cash_to_assets")
+def _net_cash_to_assets(c: Company, rec: Dict) -> Optional[float]:
+    nd = c.value("net_debt")
+    assets = _values(c, "total_assets", 1)
+    if nd is None or not assets or not assets[0] or assets[0] <= 0:
+        return None
+    return max(-1.0, min(1.0, -nd / assets[0]))
+
+
+@variable("sbc_to_gross_profit")
+def _sbc_to_gross_profit(c: Company, rec: Dict) -> Optional[float]:
+    sbc = c.value("stock_based_compensation_ttm")
+    gp = c.value("gross_profit_ttm")
+    if sbc is None or gp is None or gp <= 0:
+        return None
+    return max(0.0, min(2.0, sbc / gp))
+
+
+@variable("maintenance_fcf_margin_change_1y")
+def _maintenance_fcf_margin_change_1y(c: Company, rec: Dict) -> Optional[float]:
+    ocf = _values(c, "operating_cash_flow", 2)
+    cap = _values(c, "capex", 2)
+    da = _values(c, "depreciation_and_amortization", 2)
+    sbc = _values(c, "stock_based_compensation", 2)
+    rev = _values(c, "revenue", 2)
+    if min(len(ocf), len(rev)) < 2 or None in (ocf[0], ocf[1], rev[0], rev[1]) or rev[0] <= 0 or rev[1] <= 0:
+        return None
+    def mf(i: int) -> float:
+        c_i = abs(cap[i]) if i < len(cap) and cap[i] is not None else 0.0
+        d_i = abs(da[i]) if i < len(da) and da[i] is not None else c_i
+        s_i = sbc[i] if i < len(sbc) and sbc[i] is not None else 0.0
+        return (ocf[i] - min(c_i, d_i) - s_i) / rev[i]
+    return max(-1.0, min(1.0, mf(0) - mf(1)))
+
+
+def _gp_yield(c: Company) -> Optional[float]:
+    ev, mc, gp = c.get("enterprise_value"), c.get("market_cap"), c.value("gross_profit_ttm")
+    if not (ev.ok and mc.ok) or gp is None or gp <= 0:
+        return None
+    return gp / max(ev.value, IMPLIED["ev_floor_to_market_cap"] * mc.value)
+
+
+@variable("growth_adjusted_gp_to_ev")
+def _growth_adjusted_gp_to_ev(c: Company, rec: Dict) -> Optional[float]:
+    """Gross profit yield scaled by recent revenue-per-share growth (higher = cheaper for its growth)."""
+    y = _gp_yield(c)
+    g = c.value("revenue_per_share_cagr_3y_or_annual")
+    if g is None:
+        g = c.value("revenue_growth_ttm_yoy")
+    if y is None or g is None:
+        return None
+    return y * (1.0 + 2.0 * max(-0.25, min(0.60, g)))
+
+
+@variable("gpeg_yield")
+def _gpeg_yield(c: Company, rec: Dict) -> Optional[float]:
+    """Growth / (EV / Gross Profit) = growth * (GP / EV), capped at 60% growth."""
+    y = _gp_yield(c)
+    g = c.value("revenue_growth_ttm_yoy")
+    if y is None or g is None:
+        return None
+    return y * max(0.01, min(0.60, g))
+
+
+@variable("gp_to_ev_clean")
+def _gp_to_ev_clean(c: Company, rec: Dict) -> Optional[float]:
+    return _gp_yield(c)

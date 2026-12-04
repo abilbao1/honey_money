@@ -116,6 +116,8 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec,
         put("R:reverse_half_life", f"{F.num(at_pol['half_life_years'], 1)} años")
     if at_pol.get("year1_growth") is not None:
         put("R:reverse_year1_growth", F.pct(at_pol["year1_growth"]))
+    if "reverse_dcf_implied_margin" in d["sig"] and d["sig"]["reverse_dcf_implied_margin"]["value"] is not None:
+        put("R:reverse_implied_margin", F.pct(d["sig"]["reverse_dcf_implied_margin"]["value"]))
     ev = d["sig"].get("enterprise_value")
     if ev and ev["value"] and nb.get("margin") is not None:
         put("R:cash_yield", F.pct(nb["margin"] * nb["revenue"] / ev["value"]))
@@ -159,6 +161,8 @@ def values(conn: sqlite3.Connection, d: Dict[str, Any], fast_rec,
     put("R:weighted_value", F.price(comp.get("weighted_value")))
     put("R:weighted_vs_price", F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else None)
     put("R:asymmetry", F.pct(comp.get("asymmetry"), 0, True) if "asymmetry" in comp else None)
+    put("R:bear_fall", F.pct(comp.get("bear_change"), 0, True) if "bear_change" in comp else None)
+    put("R:base_bull_upside", F.pct(comp.get("base_bull_mean_change"), 0, True) if "base_bull_mean_change" in comp else None)
     mos = num.get("margin_of_safety") or {}
     put("R:mos_no_growth", F.pct(mos.get("no_growth"), 0, True) if mos.get("no_growth") is not None else None)
     put("R:mos_bear", F.pct(mos.get("bear"), 0, True) if mos.get("bear") is not None else None)

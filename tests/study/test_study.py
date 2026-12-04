@@ -161,3 +161,124 @@ def test_traded_price_undoes_later_splits_and_total_return_uses_adjusted_close()
     assert traded_price(px, "X", "2022-06-30") == ("2022-06-30", 60.0)
     assert traded_price(px, "X", "2023-06-30") is None                           # no recent close
     assert total_return(px, "X", "2020-06-30", "2022-06-30") == pytest.approx(1.5)
+
+
+def test_inflection_variables_work_with_operating_losses():
+    from src.study.variables import VARIABLES
+
+    f = Facts()
+    _annual(f, "Revenues", [100.0, 140.0])
+    _annual(f, "GrossProfit", [70.0, 105.0])              # +50 % gross profit
+    _annual(f, "OperatingIncomeLoss", [-30.0, -15.0])     # opex: 100 -> 120 (+20 %), operating margin: -30 % -> -10.7 %
+    _instant(f, "Assets", [200.0, 220.0])
+    _instant(f, "CashAndCashEquivalentsAtCarryingValue", [80.0, 90.0])
+    _instant(f, "LongTermDebtNoncurrent", [20.0, 20.0])
+    c = _company(f, cutoff="2023-06-30")
+    assert VARIABLES["opex_leverage_1y"](c, {}) == pytest.approx(0.50 - 0.20, abs=1e-6)
+    assert VARIABLES["net_cash_to_assets"](c, {}) == pytest.approx(70.0 / 220.0, abs=1e-6)
+    assert VARIABLES["op_margin_latest"](c, {}) == pytest.approx(-15.0 / 140.0, abs=1e-3)
+
+
+def test_inflection_label_and_multicondition_gate():
+    from src.study.returns import apply_gate
+
+    df = pd.DataFrame({
+        "h3_alive": [True, True, True, True],
+        "h3_rev_per_share_cagr": [0.18, 0.20, 0.15, 0.25],
+        "h3_rev_cagr": [0.20, 0.22, 0.16, 0.30],
+        "h3_roic_end": [0.06, 0.18, 0.04, 0.15],
+        "h3_roic_change": [0.10, 0.01, -0.05, 0.02],
+        "h3_op_margin_end": [0.05, 0.15, -0.02, 0.12],
+        "h3_op_margin_change": [0.12, 0.01, -0.04, 0.02],
+        "h3_shares_cagr": [0.02, 0.01, 0.03, 0.15],
+        "profile": ["DEFAULT", "CYCLICAL", "DEFAULT", "DEFAULT"],
+        "deflated_float": [120e6, 500e6, 200e6, 900e6],
+    })
+    spec = {
+        "use_per_share_growth": True,
+        "rev_cagr_min": 0.12,
+        "roic_or_margin_inflection": {
+            "roic_high_min": 0.14, "roic_high_change_min": -0.02,
+            "roic_inflect_end_min": 0.10, "roic_inflect_change_min": 0.04,
+            "op_margin_change_min": 0.05, "op_margin_end_min": 0.02,
+        },
+    }
+    y = label(df, 3, spec)
+    assert y[0] is True        # operating margin inflected +12 pts to +5 %
+    assert y[1] is True        # already high ROIC 18 %
+    assert y[2] is False       # neither high ROIC nor inflection
+    fade = label(df, 3, {"rev_cagr_below": 0.03, "roic_end_below": 0.03, "shares_cagr_above": 0.10})
+    assert fade[0] is False and fade[3] is True     # heavy 15%/yr dilution fails
+    sub = apply_gate(df, {"all": [{"variable": "profile", "not_in": ["CYCLICAL"]}, {"variable": "deflated_float", "max": 300e6}]})
+    assert list(sub.index) == [0, 2]
+
+
+def test_small_cap_catalog_metrics():
+    f = Facts()
+    _annual(f, "Revenues", [100.0, 120.0, 150.0, 180.0])
+    f.quarters("Revenues", [45.0, 45.0, 45.0, 45.0], last_end="2024-12-31")
+    f.quarters("GrossProfit", [31.5, 31.5, 31.5, 31.5], last_end="2024-12-31")
+    f.quarters("OperatingIncomeLoss", [4.5, 4.5, 4.5, 4.5], last_end="2024-12-31")
+    f.quarters("ResearchAndDevelopmentExpense", [9.0, 9.0, 9.0, 9.0], last_end="2024-12-31")
+    f.quarters("ShareBasedCompensation", [1.575, 1.575, 1.575, 1.575], last_end="2024-12-31")
+    f.quarters("NetCashProvidedByUsedInOperatingActivities", [7.5, 7.5, 7.5, 7.5], last_end="2024-12-31")
+    f.quarters("PaymentsToAcquirePropertyPlantAndEquipment", [2.5, 2.5, 2.5, 2.5], last_end="2024-12-31")
+    f.quarters("DepreciationAndAmortization", [1.75, 1.75, 1.75, 1.75], last_end="2024-12-31")
+    _instant(f, "Assets", [150.0, 170.0, 200.0, 220.0])
+    _instant(f, "CashAndCashEquivalentsAtCarryingValue", [60.0, 70.0, 80.0, 90.0])
+    _instant(f, "LongTermDebtNoncurrent", [20.0, 20.0, 20.0, 20.0])
+    c = _company(f, cutoff="2025-03-15")
+    # TTM: rev=180, gp=126, oi=18, rnd=36, sbc=6.3, ocf=30, capex=10, da=7 -> maint_fcf = 30 - 7 - 6.3 = 16.7
+    assert c.value("pre_rnd_operating_margin_ttm") == pytest.approx((18.0 + 36.0) / 180.0, abs=1e-4)
+    assert c.value("pre_rnd_maintenance_fcf_ttm") == pytest.approx(16.7 + 36.0, abs=1e-4)
+    assert c.value("sbc_to_gross_profit_ttm") == pytest.approx(6.3 / 126.0, abs=1e-4)
+    assert c.value("net_cash_to_assets") == pytest.approx((90.0 - 20.0) / 220.0, abs=1e-4)
+    assert c.value("revenue_growth_volatility") is not None and c.value("revenue_growth_volatility") < 0.05
+
+
+def test_outcome_adjusts_shares_cagr_for_split_between_cohorts(tmp_path, monkeypatch):
+    import json
+    from src.financials import splits as fin_splits
+    from src.study import panel as P
+
+    cik = "0009990077"
+    reg = tmp_path / "splits.json"
+    reg.write_text(json.dumps({
+        "version": 1,
+        "complete": True,
+        "by_cik": {
+            cik: {
+                "events": [
+                    {"effective_date": "2023-01-15", "ratio": 2.0, "event_type": "split", "source": "yahoo"},
+                ],
+                "ipo_date": None,
+                "discrepancies": [],
+            }
+        },
+    }), encoding="utf-8")
+    monkeypatch.setenv("FEDERALES_SPLITS_PATH", str(reg))
+    fin_splits.clear_cache()
+
+    f = Facts()
+    # 2022 pre-split: 100M shares, $200M rev; 2024 post-split: 200M shares (same real count), $242M rev (+10%/yr)
+    f.quarters("Revenues", [50.0, 50.0, 50.0, 50.0], last_end="2022-03-31")
+    f.quarters("WeightedAverageNumberOfDilutedSharesOutstanding", [100.0, 100.0, 100.0, 100.0], last_end="2022-03-31", unit="shares")
+    f.quarters("Revenues", [60.5, 60.5, 60.5, 60.5], last_end="2024-03-31")
+    f.quarters("WeightedAverageNumberOfDilutedSharesOutstanding", [200.0, 200.0, 200.0, 200.0], last_end="2024-03-31", unit="shares")
+    data = f.root
+
+    old_end = P._W.get("data_end")
+    P._W["data_end"] = "2025-12-31"
+    try:
+        memo = {}
+        c0 = P._company(data, cik, "2022-06-30", memo)
+        out = P._outcome(data, cik, c0, "2022-06-30", 2, {"population": {"active_max_days": 450}}, memo)
+        assert out["h2_alive"] is True
+        assert out["h2_shares_cagr"] == pytest.approx(0.0, abs=1e-3)
+        assert out["h2_rev_per_share_cagr"] == pytest.approx(0.10, abs=1e-2)
+    finally:
+        if old_end is None:
+            P._W.pop("data_end", None)
+        else:
+            P._W["data_end"] = old_end
+        fin_splits.clear_cache()
