@@ -12,7 +12,12 @@ REASON_LABELS = {
     "deterioro_fast": "Deterioro FAST (< 75 / mandato)",
     "deterioro_calidad": "Deterioro calidad / mandato",
     "deterioro_deep": "Deterioro DEEP (≥ 2 rojas)",
+    "deterioro_deep_1rx1q": "Deterioro DEEP (1 roja × 1Q)",
+    "deterioro_deep_1rx2q": "Deterioro DEEP (1 roja × 2Q)",
+    "deterioro_deep_1rx3q": "Deterioro DEEP (1 roja × 3Q)",
     "dos_llaves_precio_40s": "Dos llaves (cara + < SMA40s)",
+    "dos_llaves_precio_50s": "Dos llaves (cara + < SMA50s)",
+    "dos_llaves_precio_100s": "Dos llaves (cara + < SMA100s)",
     "sin_precio": "Sin precio (> 8 sem.)",
     "desaparecida_estres": "Desaparecida (estrés)",
     "abierta_al_cierre": "Abierta al cierre",
@@ -371,13 +376,17 @@ def write_markdown(res: Dict[str, Any], path: Path) -> None:
         # Calendar years table (Escalón 3)
         yrs = sorted(s["thresholds"][ths[0]]["e3_deep_full"]["a1"]["calendar_years"])
         L.append(f"\n### {idx_s}.9 Rentabilidad por año natural (Escalón 3 · A1 vs índices)\n")
+        th_hdr = "".join(f" E3 ≥ {t} (A1) |" for t in ths)
+        th_sep = "".join(" ---: |" for _ in ths)
         extra_hdr = "".join(f" `{e}` |" for e in extras)
         extra_sep = "".join(" ---: |" for _ in extras)
-        L.append(f"| Año | E3 ≥ 90 (A1) | E3 ≥ 85 (A1) | `SPY` | `RSP` | `{pb}` |{extra_hdr}")
-        L.append(f"|---:|---:|---:|---:|---:|---:|{extra_sep}")
+        L.append(f"| Año |{th_hdr} `SPY` | `RSP` | `{pb}` |{extra_hdr}")
+        L.append(f"|---:|{th_sep}---:|---:|---:|{extra_sep}")
         for y in yrs:
-            v90 = s["thresholds"].get("90", {}).get("e3_deep_full", {}).get("a1", {}).get("calendar_years", {}).get(y)
-            v85 = s["thresholds"].get("85", {}).get("e3_deep_full", {}).get("a1", {}).get("calendar_years", {}).get(y)
+            th_c = "".join(
+                f" {_pct(s['thresholds'].get(t, {}).get('e3_deep_full', {}).get('a1', {}).get('calendar_years', {}).get(y), 1, True)} |"
+                for t in ths
+            )
             vspy = benches.get("SPY", {}).get("metrics", {}).get("calendar_years", {}).get(y)
             vrsp = benches.get("RSP", {}).get("metrics", {}).get("calendar_years", {}).get(y)
             vpb = benches.get(pb, {}).get("metrics", {}).get("calendar_years", {}).get(y)
@@ -387,9 +396,32 @@ def write_markdown(res: Dict[str, Any], path: Path) -> None:
             )
             tag_y = f"**{y}**" if y in ("2018", "2020", "2022") else y
             L.append(
-                f"| {tag_y} | {_pct(v90, 1, True)} | {_pct(v85, 1, True)} | "
+                f"| {tag_y} |{th_c} "
                 f"{_pct(vspy, 1, True)} | {_pct(vrsp, 1, True)} | {_pct(vpb, 1, True)} |{ex_c}"
             )
+
+        # Exit-rule comparison matrix (vProf + SMA 40/50/100s)
+        em_dict = s.get("exit_matrix") or {}
+        if em_dict:
+            L.append(f"\n### {idx_s}.10 Comparativa de reglas de salida (`vProf` entre rentables + SMA 40/50/100s)\n")
+            for th_k, rows_em in em_dict.items():
+                L.append(f"\n**Umbral `combined ≥ {th_k}`**\n")
+                L.append(
+                    f"| Regla | A1 CAGR | α SPY | α `{pb}` | α 12–18 | α 19–26 | A2 CAGR | Max DD | Sharpe | Liq. | Ops | PME SPY (sin T3) | Acierto sal. 36m | Dos llaves 12m (n) |"
+                )
+                L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+                for rw in rows_em:
+                    pe36 = rw.get("post_exit_36m_all") or {}
+                    pe12o = rw.get("post_exit_12m_overext") or {}
+                    ov_s = f"{_pct(pe12o.get('good_pct'), 0)} ({pe12o.get('n', 0)})" if pe12o.get("n") else "0"
+                    L.append(
+                        f"| {rw['label']} | **{_pct(rw['a1_cagr'])}** | {_pct(rw['a1_alpha_spy'], 1, True)} | "
+                        f"{_pct(rw['a1_alpha_primary'], 1, True)} | {_pct(rw.get('a1_alpha_12_18'), 1, True)} | "
+                        f"{_pct(rw.get('a1_alpha_19_26'), 1, True)} | {_pct(rw['a2_cagr'])} | "
+                        f"{_pct(rw['a1_max_dd'])} | {_num(rw['a1_sharpe'])} | {_pct(rw['avg_cash_pct'], 0)} | "
+                        f"{rw['n_trades']} | {_num(rw.get('pme_spy'))} ({_num(rw.get('pme_spy_no_top3'))}) | "
+                        f"{_pct(pe36.get('good_pct'), 0)} ({pe36.get('n', 0)}) | {ov_s} |"
+                    )
 
     # 5. Combined 3-strategy portfolio
     macro = res["macro"]
@@ -460,6 +492,26 @@ def write_markdown(res: Dict[str, Any], path: Path) -> None:
     for sk, cv in sorted(macro["coverage"].items()):
         L.append(f"| `{sk}` | {cv['rows']} | {cv['start'] or '—'} | {cv['end'] or '—'} |")
 
+    # Recommended operating-policy combined portfolios (per-strategy configured threshold & exit rule)
+    rec_c = res.get("recommended_combined") or {}
+    if rec_c:
+        L.append("\n### 7.4 Cartera combinada con políticas operativas específicas por estrategia\n")
+        L.append("| Configuración | Modalidad | Variante | CAGR | α vs SPY | α 12–18 | α 19–26 | Max DD | Sharpe | 5a > SPY |")
+        L.append("|---|---|---|---:|---:|---:|---:|---:|---:|---:|")
+        for cfg_k, blk in rec_c.items():
+            th_lbl = ", ".join(f"{k}≥{v}" for k, v in blk["thresholds"].items())
+            for mode, mlbl in (("a1", f"A1 ({cash_sym})"), ("a2", "A2 (SPY)")):
+                for vk in ("fixed_40_40_20", "equal_33_33_33", "macro_bands"):
+                    vb = blk["modes"][mode][vk]
+                    m = vb["metrics"]
+                    r5 = ((m["rolling"].get("SPY") or {}).get("5y") or {}).get("beat_rate")
+                    L.append(
+                        f"| `{th_lbl}` | {mlbl} | {vb['label']} | **{_pct(m['cagr'])}** | "
+                        f"{_pct(m['alpha'].get('SPY'), 1, True)} | {_pct(vb.get('alpha_12_18'), 1, True)} | "
+                        f"{_pct(vb.get('alpha_19_26'), 1, True)} | {_pct(m['max_drawdown'])} | "
+                        f"{_num(m['sharpe'])} | {_pct(r5, 0)} |"
+                    )
+
     # 8. Transparency: excluded signals in DEEP --no-llm
     L.append("\n## 8. Señales excluidas o parciales en `DEEP --no-llm`\n")
     L.append("| Señal | Impacto | Estrategias | Motivo |")
@@ -473,15 +525,16 @@ def write_markdown(res: Dict[str, Any], path: Path) -> None:
         )
 
     # 9. Appendix: Delisted candidates register
-    L.append("\n## 9. Anexo: Registro de empresas desaparecidas sin precio en Yahoo (Set 1, `combined ≥ 85`)\n")
+    app_th = "85" if "85" in ths else ths[-1]
+    L.append(f"\n## 9. Anexo: Registro de empresas desaparecidas sin precio en Yahoo (Set 1, `combined ≥ {app_th}`)\n")
     L.append(
         "Detectadas en `companyfacts.zip` estimando su capitalización con `dei:EntityPublicFloat` del 10-K. "
         "«Estado final» es una aproximación sobre su último ejercicio presentado (`sana`: EBIT > 0 y deuda neta ≤ 3× EBIT, "
         "indicativo de OPA/fusión; `deteriorada`: pérdidas o apalancamiento alto).\n"
     )
     for skey, s in strats.items():
-        lst = s["thresholds"]["85"]["e1_fast"]["survivorship"]["primary_list"]
-        L.append(f"\n### {s['meta']['label']} ({len(lst)} empresas únicas `≥ 85`)\n")
+        lst = s["thresholds"][app_th]["e1_fast"]["survivorship"]["primary_list"]
+        L.append(f"\n### {s['meta']['label']} ({len(lst)} empresas únicas `≥ {app_th}`)\n")
         if not lst:
             L.append("_Ninguna empresa sin precio en Yahoo alcanzó los criterios en este periodo._\n")
             continue

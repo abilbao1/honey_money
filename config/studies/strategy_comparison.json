@@ -1,8 +1,8 @@
 {
   "study_id": "strategy_comparison",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Comparativa histórica de estrategias frente a índices",
-  "description": "Validación histórica 100 % mecánica, reproducible y point-in-time de value_investing, mid_large y small_cap frente a sus índices de referencia (FAST solo vs FAST + DEEP --no-llm en entrada y en salida).",
+  "description": "Validación histórica 100 % mecánica, reproducible y point-in-time de value_investing (2.2.0), mid_large (4.1.0) y small_cap (4.1.0) frente a sus índices de referencia, con veto DEEP sin mínimo de fortalezas, percentil de valoración entre empresas rentables (vProf) y medias móviles 40/50/100 semanas.",
   "period": {
     "start": "2012-01-06",
     "end": "2026-11-20",
@@ -22,7 +22,22 @@
       "cost_bps": 15,
       "primary_benchmark": "IEF",
       "extra_benchmarks": ["VTV"],
-      "candidate_min_market_cap_usd": 2000000000
+      "candidate_min_market_cap_usd": 2000000000,
+      "exit_policy": {
+        "threshold": 85,
+        "deep_entry": true,
+        "exit_mode": "fast_combined",
+        "val_expensive_below": 20.0,
+        "val_basis": "profitable",
+        "sma_weeks": 40,
+        "note": "combined < 75 agrupa venta por precio inflado y por deterioro operativo."
+      },
+      "exit_matrix": [
+        {"id": "fast75_veto", "label": "Veto <2r + combined < 75 (ref. aprobada)", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 20.0, "sma_weeks": 40},
+        {"id": "fast75_raw", "label": "Solo FAST + combined < 75", "deep_entry": false, "exit_mode": "fast_combined", "val_below": 20.0, "sma_weeks": 40},
+        {"id": "s2_v35_s50", "label": "Veto <2r + Cal./mandato + vProf<35 SMA50s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 35.0, "sma_weeks": 50},
+        {"id": "deep2", "label": "Veto <2r + DEEP ≥ 2r + vProf<20 SMA40s", "deep_entry": true, "exit_mode": "deep", "val_below": 20.0, "sma_weeks": 40}
+      ]
     },
     {
       "key": "mid-large",
@@ -32,7 +47,28 @@
       "cost_bps": 15,
       "primary_benchmark": "QQQ",
       "extra_benchmarks": [],
-      "candidate_min_market_cap_usd": 2000000000
+      "candidate_min_market_cap_usd": 2000000000,
+      "exit_policy": {
+        "threshold": 80,
+        "deep_entry": true,
+        "exit_mode": "fast_quality",
+        "val_expensive_below": 35.0,
+        "val_basis": "profitable",
+        "sma_weeks": 50,
+        "note": "Calidad/mandato (S2) para deterioro + vProf < 35 y SMA 50s para sobreextensión."
+      },
+      "exit_matrix": [
+        {"id": "fast75_v20_s40", "label": "Veto <2r + combined < 75 (base vProf<20 SMA40s)", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 20.0, "sma_weeks": 40},
+        {"id": "fast75_v35_s50", "label": "Veto <2r + combined < 75 + vProf<35 SMA50s", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 35.0, "sma_weeks": 50},
+        {"id": "fast75_v35_s100", "label": "Veto <2r + combined < 75 + vProf<35 SMA100s", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 35.0, "sma_weeks": 100},
+        {"id": "fast75_raw_s50", "label": "Solo FAST + combined < 75 + vProf<35 SMA50s", "deep_entry": false, "exit_mode": "fast_combined", "val_below": 35.0, "sma_weeks": 50},
+        {"id": "s2_no_ov", "label": "Veto <2r + S2 (cal./mandato) sin llave precio", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 0.0, "sma_weeks": 50},
+        {"id": "s2_v35_s40", "label": "Veto <2r + S2 + vProf<35 SMA40s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 35.0, "sma_weeks": 40},
+        {"id": "s2_v35_s50", "label": "Veto <2r + S2 + vProf<35 SMA50s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 35.0, "sma_weeks": 50},
+        {"id": "s2_v35_s100", "label": "Veto <2r + S2 + vProf<35 SMA100s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 35.0, "sma_weeks": 100},
+        {"id": "s2_raw_s50", "label": "Solo FAST + S2 + vProf<35 SMA50s", "deep_entry": false, "exit_mode": "fast_quality", "val_below": 35.0, "sma_weeks": 50},
+        {"id": "deep2_v35_s50", "label": "Veto <2r + DEEP ≥ 2r + vProf<35 SMA50s", "deep_entry": true, "exit_mode": "deep", "val_below": 35.0, "sma_weeks": 50}
+      ]
     },
     {
       "key": "small",
@@ -42,7 +78,28 @@
       "cost_bps": 40,
       "primary_benchmark": "IWM",
       "extra_benchmarks": ["IJR"],
-      "candidate_min_market_cap_usd": 15000000
+      "candidate_min_market_cap_usd": 15000000,
+      "exit_policy": {
+        "threshold": 85,
+        "deep_entry": true,
+        "exit_mode": "fast_combined",
+        "val_expensive_below": 50.0,
+        "val_basis": "profitable",
+        "sma_weeks": 40,
+        "note": "Universo 4.1.0 (sin REITs/SIC 65xx/RMR y con filtro anti-pico <= 2,5x); sobreextensión vProf < 50 + SMA 40s."
+      },
+      "exit_matrix": [
+        {"id": "fast75_v50_s40", "label": "Veto <2r + combined < 75 + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "fast75_raw_v50_s40", "label": "Solo FAST + combined < 75 + vProf<50 SMA40s", "deep_entry": false, "exit_mode": "fast_combined", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "fast75_no_ov", "label": "Veto <2r + combined < 75 sin llave precio", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 0.0, "sma_weeks": 40},
+        {"id": "s2_v50_s40", "label": "Veto <2r + S2 (cal./mandato) + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "s2_raw_v50_s40", "label": "Solo FAST + S2 + vProf<50 SMA40s", "deep_entry": false, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "deep1q_v50_s40", "label": "Veto <2r + DEEP 1r×1Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_1", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "deep2q_v50_s40", "label": "Veto <2r + DEEP 1r×2Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_2", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "deep3q_v50_s40", "label": "Veto <2r + DEEP 1r×3Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_3", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "deep2r_v50_s40", "label": "Veto <2r + DEEP ≥ 2r + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep", "val_below": 50.0, "sma_weeks": 40},
+        {"id": "s2_v50_s50", "label": "Veto <2r + S2 + vProf<50 SMA50s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 50}
+      ]
     }
   ],
   "benchmarks": {
@@ -68,12 +125,11 @@
     "min_annual_revenue_candidate_usd": 3000000
   },
   "entry": {
-    "thresholds": [90, 85],
-    "primary_threshold": 90,
+    "thresholds": [90, 85, 80],
+    "primary_threshold": 85,
     "max_new_per_week": 3,
     "deep_no_llm_rules": [
-      {"max_critical_reds": 1, "min_strengths": 3},
-      {"max_critical_reds": 0, "min_strengths": 2}
+      {"max_critical_reds": 1, "min_strengths": 0}
     ]
   },
   "exit": {
@@ -81,7 +137,9 @@
     "deep_critical_reds_from": 2,
     "valuation_expensive_below": 20.0,
     "valuation_expensive_sensitivity": 25.0,
+    "valuation_basis": "profitable",
     "sma_weeks": 40,
+    "sma_weeks_available": [40, 50, 100],
     "cooldown_weeks": 13
   },
   "portfolio": {

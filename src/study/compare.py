@@ -253,7 +253,7 @@ def simulate_portfolio(
     skey: str,
     threshold: float,
     deep_entry: bool,
-    exit_mode: str,                 # "fast_combined" | "fast_quality" | "deep"
+    exit_mode: str,                 # "fast_combined" | "fast_quality" | "deep" | "deep_persist_1|2|3"
     cash_adj: np.ndarray,
     val_expensive_below: float,
     cost_bps: float,
@@ -262,6 +262,8 @@ def simulate_portfolio(
     delisted_inject: Optional[List[Dict[str, Any]]] = None,
     delisted_stress_return: Optional[float] = None,
     deep_fn: Optional[Callable[[int, int], Dict[str, Any]]] = None,
+    sma_weeks: Optional[int] = None,
+    val_basis: str = "all",
 ) -> Dict[str, Any]:
     """Run one weekly realistic portfolio simulation (10 % per slot, max 10 positions, top 3/week)."""
     from src.deep import signals as S
@@ -280,9 +282,12 @@ def simulate_portfolio(
 
     q_mat = sdata["quality"]
     v_mat = sdata["valuation"]
+    v_ov_mat = sdata["valuation_profitable"] if (val_basis == "profitable" and "valuation_profitable" in sdata) else v_mat
     c_mat = sdata["combined"]
     flags = sdata["flags"]
     candidates = sdata["candidates"]
+    eff_sma = int(sma_weeks) if sma_weeks is not None else int(cfg["exit"].get("sma_weeks", 40))
+    persist_q = int(exit_mode.rsplit("_", 1)[1]) if exit_mode.startswith("deep_persist_") else 0
 
     pos_size = float(cfg["portfolio"]["position_size"])
     max_pos = int(cfg["portfolio"]["max_positions"])
@@ -299,7 +304,7 @@ def simulate_portfolio(
         for drec in delisted_inject:
             delist_w.setdefault(int(drec["entry_week"]), []).append(drec)
 
-    if deep_fn is None and (deep_entry or exit_mode == "deep"):
+    if deep_fn is None and (deep_entry or exit_mode.startswith("deep")):
         prof = dataset["profiles"][skey]
         sid = strat["strategy_id"]
         sh_mat = sdata["shares"]
@@ -389,17 +394,25 @@ def simulate_portfolio(
             new_filing = bool(fl & 8)
             qs = float(q_mat[ci, w])
             vs = float(v_mat[ci, w])
+            vs_ov = float(v_ov_mat[ci, w])
             cs = float(c_mat[ci, w])
             reason: Optional[str] = None
             deep_reds_exit: Optional[int] = None
 
-            if exit_mode == "deep":
+            if exit_mode == "deep" or persist_q > 0:
                 if new_filing:
                     n_deep_exit_checked += 1
                     dr = deep_fn(ci, w)
                     deep_reds_exit = int(dr["critical_reds"])
                     if deep_reds_exit >= deep_exit_reds:
                         reason = "deterioro_deep"
+                    elif persist_q > 0:
+                        if deep_reds_exit >= 1:
+                            pos["red_streak"] = pos.get("red_streak", 0) + 1
+                            if pos["red_streak"] >= persist_q:
+                                reason = f"deterioro_deep_1rx{persist_q}q"
+                        else:
+                            pos["red_streak"] = 0
             elif exit_mode == "fast_quality":
                 if (not passed) or (not math.isfinite(qs)) or (qs < qmin):
                     reason = "deterioro_calidad"
@@ -407,15 +420,18 @@ def simulate_portfolio(
                 if (not passed) or (not math.isfinite(cs)) or (cs < fast_exit_th):
                     reason = "deterioro_fast"
 
-            # Rule 2: overextended price ("two keys": valuation < threshold AND close < 40w SMA)
-            if reason is None and math.isfinite(vs) and vs < val_expensive_below:
+            # Rule 2: overextended price ("two keys": valuation < threshold AND close < SMA)
+            if reason is None and val_expensive_below > 0 and math.isfinite(vs_ov) and vs_ov < val_expensive_below:
                 cl_w = float(arr["close"][sma_off + w])
-                sm_w = float(arr["sma"][sma_off + w])
+                smas_map = arr.get("smas")
+                sm_arr = smas_map[eff_sma] if (smas_map and eff_sma in smas_map) else arr["sma"]
+                sm_w = float(sm_arr[sma_off + w])
                 if math.isfinite(cl_w) and math.isfinite(sm_w) and cl_w < sm_w:
-                    reason = "dos_llaves_precio_40s"
+                    reason = f"dos_llaves_precio_{eff_sma}s"
 
             if reason is not None:
-                to_exit.append((pkey, reason, deep_reds_exit, vs if math.isfinite(vs) else None))
+                v_rec = vs_ov if reason.startswith("dos_llaves") else vs
+                to_exit.append((pkey, reason, deep_reds_exit, v_rec if math.isfinite(v_rec) else None))
 
         # 2. Execute exits
         for pkey, reason, dr_exit, vs_exit in to_exit:
@@ -588,6 +604,7 @@ def simulate_portfolio(
                         "entry_valuation": _safe_float(v_mat[ci, w]),
                         "deep_reds_entry": dr_reds,
                         "deep_strengths_entry": dr_str,
+                        "red_streak": 0,
                     }
 
         # 5. End-of-week valuation (on final week, realize any open synthetic delisted stress return)
@@ -1008,6 +1025,56 @@ def combine_sleeves(
 # Full study runner
 # ---------------------------------------------------------------------------
 
+def _post_exit_audit(
+    trades: List[Dict[str, Any]],
+    dataset: Dict[str, Any],
+    spy_adj: np.ndarray,
+    horizon_weeks: int,
+    reason_prefix: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Measure stock minus SPY return over `horizon_weeks` after closed exits."""
+    n_w = len(dataset["study_fridays"])
+    sma_off = dataset["sma_offset"]
+    px_weekly = dataset["px_weekly"]
+    excess: List[float] = []
+    for t in trades:
+        if t.get("open") or t.get("delisted"):
+            continue
+        if reason_prefix and not str(t.get("exit_reason") or "").startswith(reason_prefix):
+            continue
+        w0 = int(t["exit_week"])
+        w1 = w0 + horizon_weeks
+        if w1 >= n_w:
+            continue
+        arr = px_weekly.get(t["ticker"])
+        if arr is None:
+            continue
+        a0, a1 = float(arr["adj"][sma_off + w0]), float(arr["adj"][sma_off + w1])
+        b0, b1 = float(spy_adj[w0]), float(spy_adj[w1])
+        if math.isfinite(a0) and math.isfinite(a1) and a0 > 0 and math.isfinite(b0) and math.isfinite(b1) and b0 > 0:
+            excess.append((a1 / a0 - 1.0) - (b1 / b0 - 1.0))
+    if not excess:
+        return {"n": 0, "good_pct": None, "median_excess_spy": None, "missed_gt50": 0}
+    ea = np.array(excess, dtype=float)
+    return {
+        "n": len(excess),
+        "good_pct": float(np.mean(ea < 0.0)),
+        "median_excess_spy": float(np.median(ea)),
+        "missed_gt50": int(np.sum(ea > 0.50)),
+    }
+
+
+def _subperiod_alpha(nav: np.ndarray, fridays: List[str], bench: np.ndarray, d_start: str, d_end: str) -> Optional[float]:
+    i0 = bisect.bisect_left(fridays, d_start)
+    i1 = bisect.bisect_right(fridays, d_end) - 1
+    if i1 <= i0 + 4 or i1 >= len(nav):
+        return None
+    if not (nav[i0] > 0 and nav[i1] > 0 and bench[i0] > 0 and bench[i1] > 0):
+        return None
+    yrs = _years_span(fridays[i0], fridays[i1])
+    return float((nav[i1] / nav[i0]) ** (1.0 / yrs) - (bench[i1] / bench[i0]) ** (1.0 / yrs))
+
+
 def _downsample_series(values: np.ndarray, ndigits: int = 4) -> List[float]:
     return [round(float(x), ndigits) for x in values]
 
@@ -1035,6 +1102,8 @@ def run(
     thresholds = [int(t) for t in cfg["entry"]["thresholds"]]
     val_main = float(cfg["exit"]["valuation_expensive_below"])
     val_sens = float(cfg["exit"]["valuation_expensive_sensitivity"])
+    val_basis_def = str(cfg["exit"].get("valuation_basis", "all"))
+    sma_def = int(cfg["exit"]["sma_weeks"])
     trim_trig = float(cfg["portfolio"]["trim_trigger"])
     trim_tgt = float(cfg["portfolio"]["trim_target"])
     roll_yrs = [int(y) for y in cfg["portfolio"]["rolling_windows_years"]]
@@ -1045,6 +1114,7 @@ def run(
 
     results_strats: Dict[str, Any] = {}
     nav_store: Dict[Tuple[str, int, str, str], np.ndarray] = {}  # (skey, th, esc_id, mode) -> nav
+    rec_nav_store: Dict[Tuple[str, int, str], np.ndarray] = {}   # (skey, th, mode) -> exit_policy nav
 
     try:
         for sm in cfg["strategies"]:
@@ -1052,6 +1122,10 @@ def run(
             strat = ds["strategies"][skey]
             prof = ds["profiles"][skey]
             cost_bps = float(sm["cost_bps"])
+            ep = sm.get("exit_policy") or {}
+            s_val_main = float(ep.get("val_expensive_below", val_main))
+            s_val_basis = str(ep.get("val_basis", val_basis_def))
+            s_sma_w = int(ep.get("sma_weeks", sma_def))
             b_keys = list(dict.fromkeys(
                 list(cfg["benchmarks"]["common"])
                 + ([sm["primary_benchmark"]] if sm.get("primary_benchmark") else [])
@@ -1071,7 +1145,8 @@ def run(
 
                     # Prueba A1 (idle cash in BIL)
                     sim_a1 = simulate_portfolio(
-                        ds, skey, th, d_ent, emode, rf_adj, val_main, cost_bps,
+                        ds, skey, th, d_ent, emode, rf_adj, s_val_main, cost_bps,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis,
                     )
                     m_a1 = equity_metrics(sim_a1["nav"], fridays, bench_adj, rf_adj, b_keys, roll_yrs, stress_yrs)
                     dd_a1 = drawdown_stats(sim_a1["nav"], fridays)["series"]
@@ -1079,7 +1154,8 @@ def run(
 
                     # Prueba A2 (idle cash in SPY)
                     sim_a2 = simulate_portfolio(
-                        ds, skey, th, d_ent, emode, spy_adj, val_main, cost_bps,
+                        ds, skey, th, d_ent, emode, spy_adj, s_val_main, cost_bps,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis,
                     )
                     m_a2 = equity_metrics(sim_a2["nav"], fridays, bench_adj, rf_adj, b_keys, roll_yrs, stress_yrs)
                     dd_a2 = drawdown_stats(sim_a2["nav"], fridays)["series"]
@@ -1091,7 +1167,10 @@ def run(
 
                     # Sensitivities (compact summary on A1 + A2 CAGR/MDD/Alpha)
                     sens: Dict[str, Any] = {}
-                    s_val25 = simulate_portfolio(ds, skey, th, d_ent, emode, rf_adj, val_sens, cost_bps)
+                    s_val25 = simulate_portfolio(
+                        ds, skey, th, d_ent, emode, rf_adj, val_sens, cost_bps,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                    )
                     sens[f"val_lt_{int(val_sens)}"] = {
                         "label": f"Llave valoración < {int(val_sens)} (A1)",
                         "cagr": equity_metrics(s_val25["nav"], fridays, bench_adj, rf_adj, b_keys, [], [])["cagr"],
@@ -1102,8 +1181,9 @@ def run(
                         "exit_reasons": s_val25["ops"]["exit_reasons"],
                     }
                     s_trim = simulate_portfolio(
-                        ds, skey, th, d_ent, emode, rf_adj, val_main, cost_bps,
+                        ds, skey, th, d_ent, emode, rf_adj, s_val_main, cost_bps,
                         trim_trigger=trim_trig, trim_target=trim_tgt,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis,
                     )
                     mt = equity_metrics(s_trim["nav"], fridays, bench_adj, rf_adj, ["SPY"], [], [])
                     sens["trim_15_to_10"] = {
@@ -1115,7 +1195,10 @@ def run(
                         "total_trims": s_trim["ops"]["total_trims"],
                     }
                     if alt_cash_adj is not None:
-                        s_shy = simulate_portfolio(ds, skey, th, d_ent, emode, alt_cash_adj, val_main, cost_bps)
+                        s_shy = simulate_portfolio(
+                            ds, skey, th, d_ent, emode, alt_cash_adj, s_val_main, cost_bps,
+                            sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        )
                         mshy = equity_metrics(s_shy["nav"], fridays, bench_adj, rf_adj, ["SPY"], [], [])
                         sens[f"cash_{alt_cash_sym.lower()}"] = {
                             "label": f"Efectivo en {alt_cash_sym} (vs {cash_sym})",
@@ -1124,9 +1207,15 @@ def run(
                             "max_drawdown": mshy["max_drawdown"],
                         }
                     if emode == "fast_combined":
-                        s_qm = simulate_portfolio(ds, skey, th, d_ent, "fast_quality", rf_adj, val_main, cost_bps)
+                        s_qm = simulate_portfolio(
+                            ds, skey, th, d_ent, "fast_quality", rf_adj, s_val_main, cost_bps,
+                            sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        )
                         mqm = equity_metrics(s_qm["nav"], fridays, bench_adj, rf_adj, b_keys, [], [])
-                        s_qm_a2 = simulate_portfolio(ds, skey, th, d_ent, "fast_quality", spy_adj, val_main, cost_bps)
+                        s_qm_a2 = simulate_portfolio(
+                            ds, skey, th, d_ent, "fast_quality", spy_adj, s_val_main, cost_bps,
+                            sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        )
                         mqm2 = equity_metrics(s_qm_a2["nav"], fridays, bench_adj, rf_adj, ["SPY"], [], [])
                         sens["exit_quality_mandate"] = {
                             "label": "Salida deterioro: calidad/mandato (vs combined < 75)",
@@ -1149,12 +1238,14 @@ def run(
                     for sr in stress_rets:
                         sk_lbl = f"{int(round(sr * 100))}%"
                         st_a1 = simulate_portfolio(
-                            ds, skey, th, d_ent, emode, rf_adj, val_main, cost_bps,
+                            ds, skey, th, d_ent, emode, rf_adj, s_val_main, cost_bps,
                             delisted_inject=del_prim, delisted_stress_return=sr,
+                            sma_weeks=s_sma_w, val_basis=s_val_basis,
                         )
                         st_a2 = simulate_portfolio(
-                            ds, skey, th, d_ent, emode, spy_adj, val_main, cost_bps,
+                            ds, skey, th, d_ent, emode, spy_adj, s_val_main, cost_bps,
                             delisted_inject=del_prim, delisted_stress_return=sr,
+                            sma_weeks=s_sma_w, val_basis=s_val_basis,
                         )
                         ma1_s = equity_metrics(st_a1["nav"], fridays, bench_adj, rf_adj, b_keys, [], [])
                         ma2_s = equity_metrics(st_a2["nav"], fridays, bench_adj, rf_adj, b_keys, [], [])
@@ -1221,6 +1312,90 @@ def run(
                     }
                 th_blocks[str(th)] = esc_blocks
 
+                # Store configured per-strategy operating policy equity curve
+                if ep:
+                    ep_mode = str(ep.get("exit_mode", "fast_combined"))
+                    ep_de = bool(ep.get("deep_entry", True))
+                    sa1_ep = simulate_portfolio(
+                        ds, skey, th, ep_de, ep_mode, rf_adj, s_val_main, cost_bps,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                    )
+                    sa2_ep = simulate_portfolio(
+                        ds, skey, th, ep_de, ep_mode, spy_adj, s_val_main, cost_bps,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                    )
+                    rec_nav_store[(skey, th, "a1")] = sa1_ep["nav"]
+                    rec_nav_store[(skey, th, "a2")] = sa2_ep["nav"]
+
+            # Detailed exit-rule comparison matrix (vProf + SMA 40/50/100s + persistence variants)
+            exit_matrix_out: Dict[str, List[Dict[str, Any]]] = {}
+            em_cfg = sm.get("exit_matrix") or []
+            if em_cfg:
+                pb = sm["primary_benchmark"]
+                for th in thresholds:
+                    if skey in ("mid-large", "small") and th == 90:
+                        continue
+                    rows_em: List[Dict[str, Any]] = []
+                    for spec_m in em_cfg:
+                        de_m = bool(spec_m.get("deep_entry", True))
+                        xm_m = str(spec_m.get("exit_mode", "fast_combined"))
+                        vb_m = float(spec_m.get("val_below", s_val_main))
+                        sw_m = int(spec_m.get("sma_weeks", s_sma_w))
+                        basis_m = str(spec_m.get("val_basis", s_val_basis))
+                        r1 = simulate_portfolio(
+                            ds, skey, th, de_m, xm_m, rf_adj, vb_m, cost_bps,
+                            sma_weeks=sw_m, val_basis=basis_m,
+                        )
+                        r2 = simulate_portfolio(
+                            ds, skey, th, de_m, xm_m, spy_adj, vb_m, cost_bps,
+                            sma_weeks=sw_m, val_basis=basis_m,
+                        )
+                        m1 = equity_metrics(r1["nav"], fridays, bench_adj, rf_adj, b_keys, [], stress_yrs)
+                        m2 = equity_metrics(r2["nav"], fridays, bench_adj, rf_adj, ["SPY"], [], [])
+                        pm = _pme_block(r1["trades"], bench_adj, b_keys, top_k=top_k)
+                        pme_spy = ((pm.get("benchmarks") or {}).get("SPY") or {}).get("pme")
+                        pme_pb = ((pm.get("benchmarks") or {}).get(pb) or {}).get("pme")
+                        pme_no3 = (((pm.get("top_k_excluded") or {}).get("benchmarks") or {}).get("SPY") or {}).get("pme")
+                        ov_trades = [
+                            {
+                                "ticker": t["ticker"], "exit_date": t["exit_date"],
+                                "net_return": round(t["net_return"], 4), "exit_valuation": t["exit_valuation"],
+                            }
+                            for t in r1["trades"] if str(t.get("exit_reason") or "").startswith("dos_llaves")
+                        ]
+                        rows_em.append({
+                            "id": spec_m["id"],
+                            "label": spec_m["label"],
+                            "deep_entry": de_m,
+                            "exit_mode": xm_m,
+                            "val_below": vb_m,
+                            "sma_weeks": sw_m,
+                            "val_basis": basis_m,
+                            "a1_cagr": m1["cagr"],
+                            "a1_alpha_spy": m1["alpha"].get("SPY"),
+                            "a1_alpha_primary": m1["alpha"].get(pb),
+                            "a1_alpha_12_18": _subperiod_alpha(r1["nav"], fridays, spy_adj, "2012-01-01", "2018-12-31"),
+                            "a1_alpha_19_26": _subperiod_alpha(r1["nav"], fridays, spy_adj, "2019-01-01", fridays[-1]),
+                            "a1_max_dd": m1["max_drawdown"],
+                            "a1_sharpe": m1["sharpe"],
+                            "a2_cagr": m2["cagr"],
+                            "a2_alpha_spy": m2["alpha"].get("SPY"),
+                            "avg_cash_pct": r1["ops"]["avg_cash_pct"],
+                            "avg_positions": r1["ops"]["avg_positions"],
+                            "n_trades": pm["n_trades"],
+                            "unique_companies": pm["unique_companies"],
+                            "pme_spy": pme_spy,
+                            "pme_primary": pme_pb,
+                            "pme_spy_no_top3": pme_no3,
+                            "exit_reasons": r1["ops"]["exit_reasons"],
+                            "post_exit_12m_all": _post_exit_audit(r1["trades"], ds, spy_adj, 52),
+                            "post_exit_36m_all": _post_exit_audit(r1["trades"], ds, spy_adj, 156),
+                            "post_exit_12m_overext": _post_exit_audit(r1["trades"], ds, spy_adj, 52, "dos_llaves"),
+                            "post_exit_36m_overext": _post_exit_audit(r1["trades"], ds, spy_adj, 156, "dos_llaves"),
+                            "overext_trades": ov_trades,
+                        })
+                    exit_matrix_out[str(th)] = rows_em
+
             results_strats[skey] = {
                 "meta": sm,
                 "strategy_id": strat["strategy_id"],
@@ -1229,6 +1404,8 @@ def run(
                 "min_quality": strat["selection"]["min_quality"],
                 "quality_exponent": strat["selection"]["quality_exponent"],
                 "benchmarks": b_keys,
+                "exit_policy": ep,
+                "exit_matrix": exit_matrix_out,
                 "thresholds": th_blocks,
             }
 
@@ -1281,6 +1458,35 @@ def run(
                     mode_out[mode] = variants
                 combined_out[str(th)][eid] = mode_out
 
+        # Recommended operating-policy combined portfolios (per-strategy configured threshold + exit_policy)
+        rec_combined: Dict[str, Any] = {}
+        if all((sm["key"], int((sm.get("exit_policy") or {}).get("threshold", thresholds[0])), "a1") in rec_nav_store for sm in cfg["strategies"]):
+            for label_k, sm_th_override in (("policy_small85", None), ("policy_small80", 80)):
+                th_map = {
+                    sm["key"]: (sm_th_override if (sm_th_override is not None and sm["key"] == "small") else int(sm["exit_policy"]["threshold"]))
+                    for sm in cfg["strategies"]
+                }
+                if not all((k, v, "a1") in rec_nav_store for k, v in th_map.items()):
+                    continue
+                rec_combined[label_k] = {"thresholds": th_map, "modes": {}}
+                for mode in ("a1", "a2"):
+                    sl = {k: rec_nav_store[(k, v, mode)] for k, v in th_map.items()}
+                    vs_out = {}
+                    for vname, vlabel, tl in (
+                        ("fixed_40_40_20", "Pesos fijos 40/40/20 %", fixed_tl),
+                        ("equal_33_33_33", "Pesos iguales 33/33/33 %", eq_tl),
+                        ("macro_bands", "Bandas dinámicas src/macro/", macro_w_tl),
+                    ):
+                        cnav = combine_sleeves(sl, fridays, tl, rebalance_cost_bps=reb_bps)
+                        cm = equity_metrics(cnav, fridays, bench_adj, rf_adj, comb_bkeys, roll_yrs, stress_yrs)
+                        vs_out[vname] = {
+                            "label": vlabel,
+                            "metrics": cm,
+                            "alpha_12_18": _subperiod_alpha(cnav, fridays, spy_adj, "2012-01-01", "2018-12-31"),
+                            "alpha_19_26": _subperiod_alpha(cnav, fridays, spy_adj, "2019-01-01", fridays[-1]),
+                        }
+                    rec_combined[label_k]["modes"][mode] = vs_out
+
         # Benchmark summary metrics & normalized series (base 1.0 at start)
         bench_summary: Dict[str, Any] = {}
         bench_series: Dict[str, List[float]] = {}
@@ -1325,7 +1531,9 @@ def run(
                     "deep_critical_reds_from": cfg["exit"]["deep_critical_reds_from"],
                     "valuation_expensive_below": val_main,
                     "valuation_expensive_sensitivity": val_sens,
+                    "valuation_basis": val_basis_def,
                     "sma_weeks": cfg["exit"]["sma_weeks"],
+                    "sma_weeks_available": ds.get("sma_weeks_available") or [cfg["exit"]["sma_weeks"]],
                     "cooldown_weeks": cfg["exit"]["cooldown_weeks"],
                     "position_size": cfg["portfolio"]["position_size"],
                     "max_positions": cfg["portfolio"]["max_positions"],
@@ -1344,6 +1552,7 @@ def run(
             "benchmark_series": bench_series,
             "strategies": results_strats,
             "combined": combined_out,
+            "recommended_combined": rec_combined,
             "macro": {
                 "version": macro_meta["macro_version"],
                 "coverage": macro_meta["coverage"],

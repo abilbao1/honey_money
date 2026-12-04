@@ -305,11 +305,52 @@ def test_pme_and_top_k_groups_by_cik_and_combine_sleeves():
 def test_strategy_comparison_config_is_valid():
     cfg = P.load_config("strategy_comparison")
     assert cfg["study_id"] == "strategy_comparison"
+    assert cfg["version"] == "1.1.0"
     assert cfg["benchmarks"]["cash_etf"] == "BIL"
+    assert cfg["entry"]["thresholds"] == [90, 85, 80]
+    assert cfg["entry"]["deep_no_llm_rules"] == [{"max_critical_reds": 1, "min_strengths": 0}]
     assert cfg["exit"]["valuation_expensive_below"] == 20.0
     assert cfg["exit"]["valuation_expensive_sensitivity"] == 25.0
+    assert cfg["exit"]["valuation_basis"] == "profitable"
+    assert set(cfg["exit"]["sma_weeks_available"]) >= {40, 50, 100}
     assert sum(cfg["combined"]["fixed_weights"].values()) == pytest.approx(1.0)
     assert sum(cfg["combined"]["equal_weights"].values()) == pytest.approx(1.0)
+
+
+def test_vprof_sma_window_and_deep_persistence_exit():
+    n_w = 10
+    close = np.array([100, 95, 95, 95, 95, 95, 95, 95, 95, 95], dtype=float)
+    sma40 = np.full(n_w, 90.0)   # close never below SMA40
+    sma50 = np.array([90, 90, 100, 100, 100, 100, 100, 100, 100, 100], dtype=float)  # below SMA50 from w=2
+    q = np.full((1, n_w), 90.0, dtype=np.float32)
+    v_all = np.full((1, n_w), 60.0, dtype=np.float32)   # looks cheap in full universe
+    v_prof = np.array([[60, 60, 30, 30, 60, 60, 60, 60, 60, 60]], dtype=np.float32)  # expensive among profitable at w=2
+    c = np.full((1, n_w), 88.0, dtype=np.float32)
+    c[0, 0] = 92.0
+    flags = np.full((1, n_w), 7, dtype=np.uint8)
+    for fw in (1, 2, 4, 6):
+        flags[0, fw] |= 8
+    ds = _synthetic_dataset(n_w, ["AAA"], {"AAA": close}, {"AAA": close}, {"AAA": sma40}, q, v_all, c, flags, cooldown=10)
+    ds["px_weekly"]["AAA"]["smas"] = {40: sma40, 50: sma50}
+    ds["scored"]["strategies"]["value-investing"]["valuation_profitable"] = v_prof
+    cash = np.ones(n_w)
+
+    # With val_basis="all" stays open; with val_basis="profitable" + sma_weeks=50 exits at w=2
+    r_all = C.simulate_portfolio(ds, "value-investing", 90, False, "fast_quality", cash, 35.0, 0.0, sma_weeks=50, val_basis="all")
+    assert r_all["trades"][0]["open"] is True
+    r_vp = C.simulate_portfolio(ds, "value-investing", 90, False, "fast_quality", cash, 35.0, 0.0, sma_weeks=50, val_basis="profitable")
+    assert r_vp["trades"][0]["exit_week"] == 2 and r_vp["trades"][0]["exit_reason"] == "dos_llaves_precio_50s"
+    # val_expensive_below <= 0 disables two-keys exit
+    r_off = C.simulate_portfolio(ds, "value-investing", 90, False, "fast_quality", cash, 0.0, 0.0, sma_weeks=50, val_basis="profitable")
+    assert r_off["trades"][0]["open"] is True
+
+    # deep_persist_2: filing w=1 -> 1 red (streak=1), w=2 -> 0 red (reset!), w=4 -> 1 red (streak=1), w=6 -> 1 red (streak=2 -> EXIT!)
+    reds_by_w = {1: 1, 2: 0, 4: 1, 6: 1}
+    r_p2 = C.simulate_portfolio(
+        ds, "value-investing", 90, False, "deep_persist_2", cash, 0.0, 0.0,
+        deep_fn=lambda ci, w: {"critical_reds": reds_by_w.get(w, 0), "strengths_met": 0},
+    )
+    assert r_p2["trades"][0]["exit_week"] == 6 and r_p2["trades"][0]["exit_reason"] == "deterioro_deep_1rx2q"
 
 
 @pytest.mark.local_data

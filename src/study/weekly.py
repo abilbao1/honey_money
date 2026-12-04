@@ -656,6 +656,21 @@ class DeepNoLlmEvaluator:
                 self._cache = json.loads(cache_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 self._cache = {}
+        elif cache_path.parent.is_dir():
+            # Keys include strategy_id|deep_version|cik|cutoff|price, so sibling caches are safe to reuse.
+            siblings = sorted(
+                cache_path.parent.glob("deep_no_llm_*.json"),
+                key=lambda p: p.stat().st_mtime,
+            )
+            for sib in siblings:
+                try:
+                    data = json.loads(sib.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        self._cache.update(data)
+                except (OSError, ValueError):
+                    continue
+            if self._cache:
+                logger.info(f"Seeded DEEP --no-llm cache with {len(self._cache)} entries from sibling caches.")
 
     def _open_raw(self, cik: str) -> Optional[Dict[str, Any]]:
         if cik in self._raw_cache:
@@ -799,6 +814,13 @@ def prepare_dataset(
     s_date = start or per["start"]
     e_date = end or per["end"]
     sma_w = int(cfg["exit"]["sma_weeks"])
+    sma_list = sorted(
+        {sma_w}
+        | {int(x) for x in (cfg["exit"].get("sma_weeks_available") or [])}
+        | {int((s.get("exit_policy") or {}).get("sma_weeks", sma_w)) for s in cfg["strategies"]}
+        | {int(m.get("sma_weeks", sma_w)) for s in cfg["strategies"] for m in (s.get("exit_matrix") or [])}
+    )
+    warmup_w = max(sma_list)
     max_gap = int(cfg["prices"]["max_gap_days"])
     max_filing_age = int(per["max_filing_age_days"])
     max_float_age = int(per["max_float_age_days"])
@@ -814,7 +836,7 @@ def prepare_dataset(
     tick_map = P.universe_tickers()
     sic_map = load_sic_codes()
 
-    all_fridays, study_fridays = build_fridays(s_date, e_date, warmup_weeks=sma_w)
+    all_fridays, study_fridays = build_fridays(s_date, e_date, warmup_weeks=warmup_w)
     ref_date = per["reference_date"]
 
     # Preliminary SPY level for scale deflation
@@ -861,7 +883,7 @@ def prepare_dataset(
     if last_px_date and last_px_date < study_fridays[-1]:
         logger.info(f"Clipping end date to latest cached price date {last_px_date}")
         study_fridays = [d for d in study_fridays if d <= last_px_date]
-        all_fridays = all_fridays[: sma_w + len(study_fridays)]
+        all_fridays = all_fridays[: warmup_w + len(study_fridays)]
         study_scales = [float(scale_fn(d)) for d in study_fridays]
 
     # Split listed_cands into those with usable price history vs missing in Yahoo (-> survivorship!)
@@ -869,8 +891,9 @@ def prepare_dataset(
     px_weekly: Dict[str, Dict[str, np.ndarray]] = {}
     for c in listed_cands:
         arr = PX.weekly_arrays(px, c["ticker"], all_fridays, max_gap_days=max_gap)
-        if arr is not None and np.isfinite(arr["traded"][sma_w:]).any():
-            arr["sma"] = PX.rolling_sma(arr["close"], sma_w)
+        if arr is not None and np.isfinite(arr["traded"][warmup_w:]).any():
+            arr["smas"] = {sw: PX.rolling_sma(arr["close"], sw) for sw in sma_list}
+            arr["sma"] = arr["smas"][sma_w]
             px_weekly[c["ticker"]] = arr
             with_px_tasks.append({"cik": c["cik"], "ticker": c["ticker"], "name": c["name"], "sic": c["sic"]})
         else:
@@ -964,7 +987,7 @@ def prepare_dataset(
     else:
         scored = _build_weekly_scores(
             cfg, strategies, strat_meta, price_kinds, listed_snaps, delisted_snaps,
-            px_weekly, study_fridays, study_scales, sma_w, max_filing_age, deep_eval,
+            px_weekly, study_fridays, study_scales, warmup_w, max_filing_age, deep_eval,
         )
         with scores_path.open("wb") as fh:
             pickle.dump(scored, fh, protocol=pickle.HIGHEST_PROTOCOL)
@@ -990,7 +1013,8 @@ def prepare_dataset(
         "profiles": profiles,
         "study_fridays": study_fridays,
         "all_fridays": all_fridays,
-        "sma_offset": sma_w,
+        "sma_offset": warmup_w,
+        "sma_weeks_available": sma_list,
         "study_scales": study_scales,
         "px_weekly": px_weekly,
         "bench_adj": bench_adj,
@@ -1073,8 +1097,9 @@ def _build_weekly_scores(
 
         q_mat = np.full((n_t, n_w), np.nan, dtype=np.float32)
         v_mat = np.full((n_t, n_w), np.nan, dtype=np.float32)
+        v_prof_mat = np.full((n_t, n_w), np.nan, dtype=np.float32)
         c_mat = np.full((n_t, n_w), np.nan, dtype=np.float32)
-        flags = np.zeros((n_t, n_w), dtype=np.uint8)  # 1=in_uni, 2=passed, 4=covered, 8=new_filing
+        flags = np.zeros((n_t, n_w), dtype=np.uint8)  # 1=in_uni, 2=passed, 4=covered, 8=new_filing, 16=op_margin>0
         sh_mat = np.full((n_t, n_w), np.nan, dtype=np.float64)
         nd_mat = np.full((n_t, n_w), np.nan, dtype=np.float64)
         candidates_by_week: List[List[Tuple[float, int]]] = [[] for _ in range(n_w)]
@@ -1119,6 +1144,9 @@ def _build_weekly_scores(
                 last_seen_fd[i] = fd
                 if is_new_filing:
                     flags[i, w] |= 8
+                om_val = snap["ind"].get("operating_margin")
+                if om_val is not None and math.isfinite(om_val) and om_val > 0.0:
+                    flags[i, w] |= 16
                 sh_mat[i, w] = snap["sh"]
                 if snap["nd"] is not None:
                     nd_mat[i, w] = snap["nd"]
@@ -1183,6 +1211,15 @@ def _build_weekly_scores(
                         ever_candidate.add(i)
             cands_w.sort(key=lambda x: (-x[0], tickers[x[1]]))
             candidates_by_week[w] = cands_w
+            # Profitable-only valuation percentile (0-100; lower = more expensive among operating_margin > 0 peers)
+            v_col = v_mat[:, w]
+            ok_ref = ((flags[:, w] & 17) == 17) & np.isfinite(v_col)
+            if ok_ref.sum() >= 10:
+                ref_vals = np.sort(v_col[ok_ref])
+                idx_v = np.where(np.isfinite(v_col))[0]
+                lo_r = np.searchsorted(ref_vals, v_col[idx_v], side="left")
+                hi_r = np.searchsorted(ref_vals, v_col[idx_v], side="right")
+                v_prof_mat[idx_v, w] = 100.0 * (0.5 * (lo_r + hi_r)) / len(ref_vals)
             elig_for_top.sort(key=lambda x: -x[0])
             top_vals = [x[1] for x in elig_for_top[:macro_top_n]]
             macro_therm.append({
@@ -1280,6 +1317,7 @@ def _build_weekly_scores(
         out_strats[skey] = {
             "quality": q_mat,
             "valuation": v_mat,
+            "valuation_profitable": v_prof_mat,
             "combined": c_mat,
             "flags": flags,
             "shares": sh_mat,

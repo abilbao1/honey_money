@@ -293,7 +293,7 @@ def _facts_signals_core(facts: Dict[str, Any], cf: CompanyFacts, cutoff: str) ->
             gross = sum(in_win)
     if gross is None and buy_a:
         gross = _sum_years(buy_a, n)
-    if now and then:
+    if now and then and now[1] > 0 and then[1] > 0:
         change = (now[1] / then[1]) ** (1 / n) - 1
         detail = f"acciones diluidas {then[1] / 1e6:,.0f} M ({then[0]}) → {now[1] / 1e6:,.0f} M ({now[0]})"
         sbc = ttm(quarters(cf, "stock_based_compensation"))
