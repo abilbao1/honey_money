@@ -2,7 +2,7 @@ TAREA: tesis value investing sobre {company} ({ticker}) con fecha de corte {cuto
 
 {framing_intro}
 
-En esta estrategia buscamos negocios de calidad comprados con margen de seguridad frente a un valor prudente (incluyendo el valor sin crecimiento): el crecimiento no se exige, pero un negocio que se deteriora de forma estructural es inaceptable. Evalúa explícitamente el poder de fijación de precios, los tres focos cualitativos (concentración de producto/ciclo, volumen frente a precio y catalizador interno), la estabilidad de la caja y si el precio protege al accionista incluso cuando el escenario bajista entra en estancamiento o declive progresivo.
+En esta estrategia buscamos negocios de calidad comprados con margen de seguridad frente a un valor prudente (incluyendo el valor sin crecimiento): el crecimiento no se exige, pero un negocio que se deteriora de forma estructural es inaceptable. Evalúa explícitamente el poder de fijación de precios, los tres focos cualitativos (concentración de producto/ciclo, volumen frente a precio y catalizador interno), la estabilidad de la caja y si el precio protege al accionista incluso cuando el escenario bajista entra en estancamiento o declive progresivo. Si en las referencias de coherencia aparece un aviso de «margen en pico», no ancles los escenarios en el margen máximo sin evidencia de cambio estructural y usa la mediana y el mínimo de 5 años como referencia prudente.
 
 {slowdown_note}
 

@@ -418,6 +418,28 @@ def test_compounder_checklist_conditional_red_slowdown_and_expectations():
     exp2 = S.expectations_percentile([Signal("reverse_dcf_growth", 0.28, None, ""), Signal("reverse_dcf_maintenance_growth", 0.05, None, "")], dist)
     assert exp2.value < 0.5                               # the maintenance-capex variant wins when there is one
 
+    # gross_margin_falling must stay RED even when revenue_ttm_yoy is negative (no red_requires downgrade)
+    assert mid["version"] == "2.2.0"
+    gm_fall_mid = [Signal("gross_margin_vs_3y", -0.035, None, ""), Signal("revenue_ttm_yoy", -0.11, None, "")]
+    S.checklist(gm_fall_mid, mid)
+    assert gm_fall_mid[0].color == "red"
+    sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
+    gm_fall_sml = [Signal("gross_margin_vs_3y", -0.045, None, ""), Signal("revenue_ttm_yoy", -0.11, None, "")]
+    S.checklist(gm_fall_sml, sml)
+    assert gm_fall_sml[0].color == "red"
+
+    # structural_fragilities mandatory thesis field is configured in mid_large
+    sf_spec = next(f for f in mid["framing"]["required_thesis_fields"] if f["key"] == "structural_fragilities")
+    assert set(sf_spec["subfields"]) == {
+        "product_patent_concentration",
+        "fashion_discount_cycle",
+        "regulatory_public_funding",
+        "channel_mlm_risk",
+        "temporary_windfall",
+    }
+    ew_q = next(q for q in mid["questions"] if q["id"] == "engine_wear")
+    assert "thesis_field:structural_fragilities" in ew_q["blocks"]
+
 
 def test_scenario_recovery_lets_a_dip_be_followed_by_a_rebound():
     from src.deep import valuation as V
@@ -490,7 +512,7 @@ def test_reverse_dcf_implied_margin_recovers_target_for_pre_profitable_company()
 
 def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering(tmp_path):
     sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
-    assert sml["version"] == "2.0.0"
+    assert sml["version"] == "2.1.0"
     assert sml["scenarios"]["discount_rate"] == 0.11
     assert sml["scenarios"]["recovery"] is True
     assert sml["scenarios"]["growth_triangulation"] is True

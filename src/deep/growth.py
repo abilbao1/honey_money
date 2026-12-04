@@ -41,8 +41,10 @@ from src.screening.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
-SEGMENT_MIN_COVERAGE = 0.85
-DISCREPANCY_HIGH_PTS = 0.08
+def _tri_cfg() -> Dict[str, float]:
+    return load()["growth_triangulation"]
+
+
 _SEG_RE = re.compile(r"ingresos de (\d+) meses ([\d.,]+) M\$ \((\d+)\s?% (de los ingresos totales|del total del eje)(?:, parte de ([^)]+))?\)")
 
 
@@ -160,11 +162,13 @@ def load_sec_panel(cutoff: str, workers: int = 6) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def segment_sum_of_parts(sigs: List[S.Signal], rev_ttm: Optional[float] = None,
-                         min_coverage: float = SEGMENT_MIN_COVERAGE) -> Optional[Dict[str, Any]]:
+                         min_coverage: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """Sum-of-parts 2-year segment projection from XBRL segment signals.
-    ONLY computed if non-child segments on an operating/product axis cover >= `min_coverage` (85%)
+    ONLY computed if non-child segments on an operating/product axis cover >= `min_coverage`
     of ACTUAL total revenue (never a partial axis like Gift Card + Royalty). Flags when segments
     are in distinct growth phases (spread >= 15 pts)."""
+    if min_coverage is None:
+        min_coverage = float(_tri_cfg()["segment_min_coverage"])
     axes: Dict[str, List[Dict[str, Any]]] = {}
     for s in sigs:
         if not s.name.startswith("segment:") or s.value is None:
@@ -536,15 +540,20 @@ def regime_break_symptoms(cf: CompanyFacts, sigs: List[S.Signal]) -> List[Dict[s
 # Blind LLM calls for Pathway 1 (Bottom-Up) and Pathway 2 (Top-Down S-Curve)
 # ---------------------------------------------------------------------------
 
-def _filter_facts(conn, cik: str, cutoff: str, doc_ids: List[str], topics: set) -> Tuple[str, Dict[str, Tuple[str, str]]]:
+def _filter_facts(conn, cik: str, cutoff: str, doc_ids: List[str], topics: set,
+                  profile: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Tuple[str, str]]]:
     """Filtered facts (only selected topics) so each blind pathway only sees its own domain."""
+    from src.deep.read import reading_version
+
     if not doc_ids:
         return "(sin hechos)", {}
+    version = reading_version(profile)
     qs = ",".join("?" * len(doc_ids))
     rows = conn.execute(
         f"SELECT f.id, f.topic, f.statement, f.quote, d.form, d.filed_at FROM fact f "
-        f"JOIN document d ON d.id=f.document_id WHERE f.verified=1 AND f.document_id IN ({qs}) "
-        f"ORDER BY d.filed_at DESC, f.id", doc_ids,
+        f"JOIN document d ON d.id=f.document_id WHERE f.verified=1 AND f.questionnaire_version=? "
+        f"AND f.document_id IN ({qs}) ORDER BY d.filed_at DESC, f.id",
+        (version, *doc_ids),
     ).fetchall()
     lines, fdict = [], {}
     for r in rows:
@@ -556,14 +565,19 @@ def _filter_facts(conn, cik: str, cutoff: str, doc_ids: List[str], topics: set) 
     return ("\n".join(lines[:90]) or "(sin hechos en estos temas)"), fdict
 
 
-def _filter_data(conn, doc_ids: List[str], kinds: set) -> Tuple[str, Dict[str, Tuple[str, str]]]:
+def _filter_data(conn, doc_ids: List[str], kinds: set,
+                 profile: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Tuple[str, str]]]:
+    from src.deep.read import reading_version
+
     if not doc_ids:
         return "(sin datos)", {}
+    version = reading_version(profile)
     qs = ",".join("?" * len(doc_ids))
     rows = conn.execute(
         f"SELECT x.id, x.kind, x.fields, x.quote, d.form, d.filed_at FROM datum x "
-        f"JOIN document d ON d.id=x.document_id WHERE x.verified=1 AND x.document_id IN ({qs}) "
-        f"ORDER BY d.filed_at DESC, x.id", doc_ids,
+        f"JOIN document d ON d.id=x.document_id WHERE x.verified=1 AND x.questionnaire_version=? "
+        f"AND x.document_id IN ({qs}) ORDER BY d.filed_at DESC, x.id",
+        (version, *doc_ids),
     ).fetchall()
     lines, ddict = [], {}
     for r in rows:
@@ -589,14 +603,15 @@ def _format_bottom_up_block(bu: Dict[str, Any]) -> str:
     if gr:
         L.append(f"- Guía oficial vigente de ingresos FY{gr['fiscal_year']} (cierra {gr['end']}): {F.usd(gr['low_usd'])}–{F.usd(gr['high_usd'])} (centro {F.usd(gr['mid_usd'])}, implica {F.pct(gr['implied_y1_growth'], 1, True)} frente a 12 meses)")
     sop = bu.get("segments_sop")
+    min_cov_txt = F.pct(float(_tri_cfg()["segment_min_coverage"]), 0)
     if sop:
         ph = "SÍ (segmentos en fases distintas)" if sop["distinct_phases"] else "no"
-        L.append(f"- Suma de segmentos XBRL ({sop['axis']}, cobertura {F.pct(sop['coverage'], 0)} ≥ 85 %): "
+        L.append(f"- Suma de segmentos XBRL ({sop['axis']}, cobertura {F.pct(sop['coverage'], 0)} ≥ {min_cov_txt}): "
                  f"Año 1 proyectado {F.pct(sop['y1_growth'])}, Año 2 {F.pct(sop['y2_growth'])} (efecto mezcla {F.pts(sop['mix_shift_y2_vs_y1'], 1, True)}; fases distintas: {ph}):")
         for s in sop["segments"][:6]:
             L.append(f"  · {s['name']}: {F.num(s['rev_m'], 0)} M$ ({F.pct(s['share'], 0)}), YoY {F.pct(s['growth'], 1, True)}")
     else:
-        L.append("- Suma de segmentos XBRL: no usada (cobertura < 85 % de ingresos totales o menos de 2 segmentos en XBRL).")
+        L.append(f"- Suma de segmentos XBRL: no usada (cobertura < {min_cov_txt} de ingresos totales o menos de 2 segmentos en XBRL).")
     return "\n".join(L) or "(sin datos abajo-arriba)"
 
 
@@ -651,8 +666,8 @@ def check_top_down(ans: Dict[str, Any], pack: Pack) -> List[str]:
 def ask_bottom_up(conn, cik: str, name: str, ticker: str, cutoff: str, doc_ids: List[str],
                   sigs: List[S.Signal], bu: Dict[str, Any], profile: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Blind LLM call #1: Bottom-Up Y1-Y2 using ONLY run-rate, XBRL segments (>=85%), RPO, guidance & contract facts."""
-    facts_txt, fdict = _filter_facts(conn, cik, cutoff, doc_ids, {"negocio", "resultados", "guia", "clientes"})
-    data_txt, ddict = _filter_data(conn, doc_ids, {"guidance", "price_volume", "acquired_revenue"})
+    facts_txt, fdict = _filter_facts(conn, cik, cutoff, doc_ids, {"negocio", "resultados", "guia", "clientes"}, profile=profile)
+    data_txt, ddict = _filter_data(conn, doc_ids, {"guidance", "price_volume", "acquired_revenue"}, profile=profile)
     bu_sigs = {f"S:{s.name}": s.value for s in sigs if s.name in (
         "revenue_ttm", "revenue_ttm_yoy", "organic_revenue_growth", "revenue_run_rate",
         "revenue_run_rate_growth", "forward_book_yoy", "forward_book_vs_revenue",
@@ -670,7 +685,7 @@ def ask_bottom_up(conn, cik: str, name: str, ticker: str, cutoff: str, doc_ids: 
 def ask_top_down(conn, cik: str, name: str, ticker: str, cutoff: str, doc_ids: List[str],
                  td: Dict[str, Any], profile: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
     """Blind LLM call #2: Top-Down SEC listed sector + S-curve using ONLY sector size/share/growth & competition/moat facts."""
-    facts_txt, fdict = _filter_facts(conn, cik, cutoff, doc_ids, {"competencia", "negocio", "riesgo", "inversion"})
+    facts_txt, fdict = _filter_facts(conn, cik, cutoff, doc_ids, {"competencia", "negocio", "riesgo", "inversion"}, profile=profile)
     pack = Pack(fdict, {})
     user = prompt("growth_top_down.md", profile).format(
         company=name, ticker=ticker, cutoff=cutoff,
@@ -718,7 +733,7 @@ def assemble(bu_py: Dict[str, Any], bu_llm: Optional[Dict[str, Any]],
     # Discrepancy across the 3 pathways (using w1_cagr2, w2_base_5y, w3_base_5y)
     points = [x for x in (w1_cagr2, w2_base_5y, w3_base_5y) if x is not None]
     spread = (max(points) - min(points)) if len(points) >= 2 else 0.0
-    high_disc = spread >= DISCREPANCY_HIGH_PTS
+    high_disc = spread >= float(_tri_cfg()["discrepancy_high_pts"])
 
     # Data-anchored terminal growth hints for bear / base / bull
     # Base caps at 2.5% (long-run nominal GDP anchor); bull graduates smoothly up to 3.2% so

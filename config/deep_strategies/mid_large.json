@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "prompts_dir": "mid_large",
   "description": "DEEP profile for mid_large (compounders): whether the compounding engine (runway × return on reinvested capital × advantage) keeps working, what could wear it out (runway, competition and prices, unproductive reinvestment, bought or financed growth) and whether the price already discounts it; 10% required return, 3-way blind growth triangulation, severity-tiered checklist with conditional reds, 5 calibrated strengths, control cases.",
   "framing": {
@@ -154,6 +154,43 @@
         "require_evidence": true,
         "prompt_schema": "\"engine_wear\": {\"runway_exhaustion\": \"ausente|incipiente|presente\", \"competition_pricing\": \"ausente|incipiente|presente\", \"unproductive_reinvestment\": \"ausente|incipiente|presente\", \"bought_or_financed_growth\": \"ausente|incipiente|presente\", \"summary\": \"2-4 frases con la forma de desgaste más relevante y su evidencia\", \"evidence\": [\"F...\", \"S:...\"]}",
         "prompt_rule": "\"engine_wear\" (obligatorio en esta estrategia): evalúa con evidencia cada forma de desgaste (fin de la pista, competencia y precios, reinversión que no rinde, crecimiento comprado o financiado) como ausente, incipiente o presente; no vale una hipótesis genérica sin cita."
+      },
+      {
+        "key": "structural_fragilities",
+        "label": "Fragilidades estructurales y de modelo de negocio",
+        "subfields": {
+          "product_patent_concentration": [
+            "baja",
+            "media",
+            "alta"
+          ],
+          "fashion_discount_cycle": [
+            "no_aplica",
+            "bajo",
+            "medio",
+            "alto"
+          ],
+          "regulatory_public_funding": [
+            "baja",
+            "media",
+            "alta"
+          ],
+          "channel_mlm_risk": [
+            "no_aplica",
+            "bajo",
+            "medio",
+            "alto"
+          ],
+          "temporary_windfall": [
+            "ausente",
+            "parcial",
+            "alto"
+          ]
+        },
+        "text_field": "summary",
+        "require_evidence": true,
+        "prompt_schema": "\"structural_fragilities\": {\"product_patent_concentration\": \"baja|media|alta\", \"fashion_discount_cycle\": \"no_aplica|bajo|medio|alto\", \"regulatory_public_funding\": \"baja|media|alta\", \"channel_mlm_risk\": \"no_aplica|bajo|medio|alto\", \"temporary_windfall\": \"ausente|parcial|alto\", \"summary\": \"2-4 frases revisando concentración en 1-2 productos o patentes (con fechas de vencimiento/genéricos si hay), ciclo de moda o mix de outlets/descuentos, dependencia de regulación o financiación pública, modelo comercial MLM/venta directa y si el crecimiento o margen reciente viene de un pico puntual\", \"evidence\": [\"F...\", \"D...\"]}",
+        "prompt_rule": "\"structural_fragilities\" (obligatorio en esta estrategia): comprueba explícitamente con evidencia cinco fragilidades que FAST no ve —(1) concentración de producto/franquicia y vencimiento de patentes/genéricos, (2) ciclo de moda y expansión vía outlets o descuentos, (3) dependencia regulatoria o de financiación pública (p. ej. educación Title IV, reembolso sanitario), (4) modelo MLM/distribuidores independientes y (5) vientos de cola o picos puntuales no recurrentes."
       }
     ]
   },
@@ -196,16 +233,10 @@
       },
       "gross_margin_falling": {
         "signal": "gross_margin_vs_3y",
-        "label": "Margen bruto cayendo mientras crece (presión de precios)",
+        "label": "Margen bruto cayendo frente a 3 años (presión de precios)",
         "severity": "critical",
         "red_below": -0.02,
-        "amber_below": -0.01,
-        "red_requires": [
-          {
-            "signal": "revenue_ttm_yoy",
-            "min": 0.0
-          }
-        ]
+        "amber_below": -0.01
       },
       "debt_burden": {
         "signal": "net_debt_to_operating_income_or_loss",
@@ -413,11 +444,16 @@
         "Motor del crecimiento: de dónde viene (volumen, precio, productos nuevos, geografías, adquisiciones) y los indicadores de clientes que publica (número, ingreso por cliente, retención o retención neta, cohortes).",
         "Competencia y precios: competidores nombrados, presión en precios, promociones, pérdida o ganancia de cuota y capacidad de subir precios.",
         "Reinversión: planes de capex, I+D o adquisiciones, para qué son, si son discrecionales y qué retorno o plazo de recuperación declara la empresa.",
-        "Pista: tamaño y crecimiento del mercado que la propia empresa cuantifica, su cuota y señales de saturación en el producto principal."
+        "Pista: tamaño y crecimiento del mercado que la propia empresa cuantifica, su cuota y señales de saturación en el producto principal.",
+        "Concentración de producto y patentes: peso de los 1–3 productos o marcas principales sobre los ingresos, fechas de vencimiento de patentes o exclusividad, litigios de propiedad intelectual y entrada prevista de genéricos o biosimilares.",
+        "Moda, outlets y descuentos: en marcas de consumo/moda, distingue el crecimiento en tiendas/canales a precio completo frente a outlets (factory stores), mayoristas o promociones, y la duración/riesgo del ciclo de marca.",
+        "Regulación, financiación pública y modelo comercial: porcentaje de ingresos dependientes de programas públicos o regulación (p. ej. educación Title IV, Medicare/Medicaid, aranceles), investigaciones regulatorias (FTC, FCPA, DOJ) y si opera mediante venta directa/MLM (distribuidores independientes, rotación de asociados, exposición a China u otros mercados restringidos).",
+        "Picos puntuales y márgenes atípicos: identifica si las ventas o márgenes recientes se beneficiaron de estímulos, escasez temporal, contratos no recurrentes o vientos de cola extraordinarios (con cifras si las desglosa)."
       ],
       "10-Q": [
         "Volumen frente a precio, indicadores de clientes y retención del trimestre, y menciones a competencia o a un entorno de precios más difícil.",
-        "Ritmo de la inversión (capex, I+D, contratación) frente al crecimiento de las ventas y de la cartera de pedidos."
+        "Ritmo de la inversión (capex, I+D, contratación) frente al crecimiento de las ventas y de la cartera de pedidos.",
+        "Cambios en concentración de producto/patentes, litigios o investigaciones regulatorias nuevas, mix de outlets/promociones, rotación de distribuidores (si hay venta directa/MLM) o normalización de demanda puntual."
       ],
       "8-K:2.02": [
         "Indicadores de crecimiento del trimestre (clientes, retención, cartera de pedidos, volumen frente a precio) y cambios en la guía de crecimiento o margen."
@@ -638,9 +674,10 @@
       "blocks": [
         "checklist",
         "thesis_field:engine_wear",
+        "thesis_field:structural_fragilities",
         "signal_explanations"
       ],
-      "write_hint": "Distingue las señales críticas de desgaste (reinversión que no rinde, margen bruto a la baja, deuda, compras, dilución, frenazo estructural, expectativas) de los avisos de contexto; di cuál de las cuatro formas de desgaste aparece ya y cuál amenaza, con su evidencia."
+      "write_hint": "Distingue las señales críticas de desgaste (reinversión que no rinde, margen bruto a la baja, deuda, compras, dilución, frenazo estructural, expectativas) de los avisos de contexto; di cuál de las cuatro formas de desgaste aparece ya y revisa las fragilidades estructurales (concentración de producto/patentes, ciclo de moda/outlets, regulación/financiación pública, modelo MLM o pico puntual) con su evidencia."
     },
     {
       "id": "management",
@@ -848,6 +885,27 @@
       "cutoff": "2021-06-30",
       "kind": "priced_in",
       "note": "Calidad a precio de máximos"
+    },
+    {
+      "ticker": "UTHR",
+      "cik": "0001082554",
+      "cutoff": "2016-04-29",
+      "kind": "patent_cliff",
+      "note": "Farma concentrada (Remodulin/Adcirca) ante vencimientos de patentes y entrada de genéricos"
+    },
+    {
+      "ticker": "USNA",
+      "cik": "0000896264",
+      "cutoff": "2017-03-03",
+      "kind": "mlm_regulatory",
+      "note": "Venta directa/MLM expuesta a China e investigación FCPA"
+    },
+    {
+      "ticker": "STRA",
+      "cik": "0001013934",
+      "cutoff": "2012-03-02",
+      "kind": "regulated_funding",
+      "note": "Educación con ánimo de lucro dependiente de financiación pública Title IV y regulación sectorial"
     }
   ]
 }

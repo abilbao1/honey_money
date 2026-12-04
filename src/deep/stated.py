@@ -18,12 +18,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.deep.capital import raw_facts
 from src.deep.config import load
+from src.deep.read import reading_version
 from src.deep.signals import Signal, _d, quarters, ttm
 from src.financials.facts import CompanyFacts
 
 
-def data(conn: sqlite3.Connection, doc_ids: List[str], kind: str) -> List[Dict[str, Any]]:
-    version = load()["reading"]["questionnaire_version"]
+def data(conn: sqlite3.Connection, doc_ids: List[str], kind: str,
+         profile: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    version = reading_version(profile)
     marks = ",".join("?" * len(doc_ids)) or "''"
     rows = conn.execute(f"SELECT x.*, d.filed_at, d.form, d.section, d.period_end, d.url FROM datum x JOIN document d ON d.id=x.document_id "
                         f"WHERE x.verified=1 AND x.kind=? AND x.questionnaire_version=? AND d.id IN ({marks}) ORDER BY d.filed_at",
@@ -73,12 +75,13 @@ def actual(cf: CompanyFacts, metric: str, end: str, q: int) -> Optional[float]:
     return next((v for e, v in quarters(cf, concept) if abs((_d(e) - _d(end)).days) <= 20), None)
 
 
-def guidance_check(conn, doc_ids: List[str], cf: CompanyFacts, cik: str, cutoff: str) -> List[Dict[str, Any]]:
+def guidance_check(conn, doc_ids: List[str], cf: CompanyFacts, cik: str, cutoff: str,
+                   profile: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """[{metric, fiscal_year, fiscal_quarter, end, low, high, actual, result, issued}]: for every guided
     period already reported, the last guidance issued before the period ended against the reported value."""
     cal = fiscal_years(cik, cutoff)
     latest: Dict[tuple, Dict[str, Any]] = {}
-    for d in data(conn, doc_ids, "guidance"):
+    for d in data(conn, doc_ids, "guidance", profile=profile):
         f = d["fields"]
         try:
             key = (f["metric"], int(f["fiscal_year"]), int(f.get("fiscal_quarter") or 0))
@@ -127,9 +130,10 @@ def _n(v: float, metric: str) -> str:
 # Adjusted against GAAP earnings
 # ---------------------------------------------------------------------------
 
-def adjusted_signal(conn, doc_ids: List[str]) -> List[Signal]:
+def adjusted_signal(conn, doc_ids: List[str],
+                    profile: Optional[Dict[str, Any]] = None) -> List[Signal]:
     rows = {}
-    for d in data(conn, doc_ids, "adjusted_eps"):
+    for d in data(conn, doc_ids, "adjusted_eps", profile=profile):
         f = d["fields"]
         try:
             gaap, adj = float(f["gaap"]), float(f["adjusted"])
@@ -173,7 +177,8 @@ def scaled(amount: float, period_revenue: Optional[float]) -> float:
     return amount
 
 
-def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[str, Any]:
+def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str,
+             profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """After-tax cash effect of the one-offs of the last 12 months that the reading identified with a
     quote: costs are added back to the margin and one-off gains (refunds, gains on sales) taken out.
     Per concept, the figure covering the most months up to 12 (no annualizing); an effect in margin
@@ -182,7 +187,7 @@ def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[s
     rev = dict(quarters(cf, "revenue"))
     rate = tax_rate(cf)
     best: Dict[str, Dict[str, Any]] = {}
-    for d in data(conn, doc_ids, "one_off"):
+    for d in data(conn, doc_ids, "one_off", profile=profile):
         f = d["fields"]
         if f.get("recurring") or NON_CASH.search(str(f.get("concept", ""))):
             continue                       # the starting margin is a cash margin: impairments do not move it
@@ -219,13 +224,14 @@ def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str) -> Dict[s
             "tax_rate": rate}
 
 
-def organic(conn, doc_ids: List[str], cf: CompanyFacts) -> List[Signal]:
+def organic(conn, doc_ids: List[str], cf: CompanyFacts,
+            profile: Optional[Dict[str, Any]] = None) -> List[Signal]:
     """Revenue growth of 12 months without what the acquired companies added (reading of the MD&A)."""
     rev = quarters(cf, "revenue")
     now, prior = ttm(rev), ttm(rev, 4)
     if not now or not prior or not prior[1]:
         return []
-    acq = [d for d in data(conn, doc_ids, "acquired_revenue") if d["fields"].get("amount_usd")]
+    acq = [d for d in data(conn, doc_ids, "acquired_revenue", profile=profile) if d["fields"].get("amount_usd")]
     total = now[1] / prior[1] - 1
     if not acq:
         return [Signal("organic_revenue_growth", total, now[0], "la lectura no identifica ingresos de empresas compradas: "
@@ -237,9 +243,10 @@ def organic(conn, doc_ids: List[str], cf: CompanyFacts) -> List[Signal]:
                    f"({added / 1e6:,.0f} M$ según el {last['form']} de {last['filed_at']})")]
 
 
-def future_dates(conn, doc_ids: List[str], cutoff: str) -> List[Dict[str, Any]]:
+def future_dates(conn, doc_ids: List[str], cutoff: str,
+                 profile: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     out, seen = [], set()
-    for d in data(conn, doc_ids, "date"):
+    for d in data(conn, doc_ids, "date", profile=profile):
         when, what = str(d["fields"].get("date", "")), str(d["fields"].get("event", "")).strip()
         if when[:10] <= cutoff[: len(when[:10])] or (when, what.lower()) in seen:
             continue

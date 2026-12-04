@@ -16,6 +16,7 @@ from src.deep import fmt as F
 from src.deep import write as W
 from src.deep.argue import fmt
 from src.deep.config import default_profile, load, strategy_profile
+from src.deep.read import reading_version
 from src.deep.signals import evaluate_strengths, risk_level
 from src.screening.config.settings import settings
 
@@ -94,7 +95,7 @@ def _load(conn: sqlite3.Connection, aid: int, profile: Optional[Dict[str, Any]] 
         "assum": {(r["scenario"], r["variable"]): r for r in conn.execute("SELECT * FROM assumption WHERE analysis_id=?", (aid,))},
         "data": conn.execute("SELECT x.*, d.form, d.section, d.filed_at, d.url FROM datum x JOIN document d ON d.id=x.document_id "
                              "WHERE x.verified=1 AND x.questionnaire_version=? AND d.cik=? AND d.filed_at<=? ORDER BY x.kind, d.filed_at",
-                             (load()["reading"]["questionnaire_version"], a["cik"], a["cutoff"])).fetchall(),
+                             (reading_version(prof), a["cik"], a["cutoff"])).fetchall(),
         "narrative": {r["part"]: r for r in conn.execute("SELECT * FROM narrative WHERE analysis_id=?", (aid,))},
         "review": conn.execute("SELECT * FROM review WHERE analysis_id=? ORDER BY id DESC LIMIT 1", (aid,)).fetchone(),
         "rank": W.rank(conn, a),

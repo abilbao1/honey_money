@@ -65,9 +65,13 @@ def test_reconcile_python_diff_and_skill_queue(tmp_path: Path, monkeypatch):
         "INSERT INTO document (id, cik, form, accession, section, filed_at) "
         "VALUES ('acc-new:MDA', '0000910521', '10-K', 'acc-new', 'MDA', '2026-05-22')"
     )
+    from src.deep.config import strategy_profile
+    from src.deep.read import reading_version
+    qv = reading_version(strategy_profile("VALUE_INVESTING"))
     conn.execute(
         "INSERT INTO fact (document_id, questionnaire_version, chunk, topic, type, statement, quote, verified) "
-        "VALUES ('acc-new:MDA', '2', 0, 'resultados', 'hecho', 'El margen operativo cayó 300 pbs por mayores descuentos.', 'operating margin fell 300 bps', 1)"
+        "VALUES ('acc-new:MDA', ?, 0, 'resultados', 'hecho', 'El margen operativo cayó 300 pbs por mayores descuentos.', 'operating margin fell 300 bps', 1)",
+        (qv,),
     )
     conn.commit()
 

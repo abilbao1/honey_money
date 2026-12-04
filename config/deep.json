@@ -1,5 +1,5 @@
 {
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -29,12 +29,17 @@
       ]
     },
     "min_paragraph_chars": 80,
-    "minor_edit_ratio": 0.9
+    "minor_edit_ratio": 0.9,
+    "min_section_warn_chars": 1000
   },
   "reading": {
     "chunk_tokens": {
       "api": 5000,
       "skill": 12000
+    },
+    "max_facts_per_chunk": {
+      "api": 15,
+      "skill": 30
     },
     "chars_per_token": 4,
     "questionnaire_version": "2",
@@ -756,12 +761,21 @@
       "venta recomendada"
     ]
   },
+  "growth_triangulation": {
+    "segment_min_coverage": 0.85,
+    "discrepancy_high_pts": 0.08
+  },
   "coherence": {
     "proposal": true,
     "guidance_max_deviation": 0.1,
     "run_rate_max_below": 0.0,
     "history_growth_years": 3,
-    "history_max_growth_ratio": 2.0
+    "history_max_growth_ratio": 2.0,
+    "peak_margin": {
+      "history_years": 5,
+      "min_ratio": 1.5,
+      "min_excess_pts": 0.05
+    }
   },
   "milestones": {
     "horizons_months": [

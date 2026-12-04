@@ -236,3 +236,91 @@ def test_deep_check_two_layers_recomputes_strategy_critical_signals_on_new_filin
     assert len(sc["new_critical_reds"]) == 1
     assert sc["strengths_orig"] == "1/5" and sc["strengths_now"] == "0/5"
 
+
+def test_evaluate_deterministic_recomputes_catalog_and_slowdown_with_real_business_model(tmp_path, monkeypatch):
+    import json
+    from src import db
+    from src.deep import capital, run as deep_run
+    from src.deep.signals import Signal
+    from src.financials import store
+
+    conn = db.connect(tmp_path / "mid.db")
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000000003', 'CMP', 'COMPOUNDER INC')")
+    conn.execute(
+        "INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, imported_at) "
+        "VALUES (1, ?, 'MID_LARGE_COMPOUNDER', '4.1.0', '2026-11-22', '2026-11-22T00:00:00Z')",
+        (str(tmp_path / "missing"),),
+    )
+    conn.execute(
+        "INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
+        "VALUES (1, '0000000003', 1, '2026-11-22', 'done', '3.3.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')"
+    )
+    conn.execute("INSERT INTO signal VALUES (1, 'acquisitions_to_revenue_3y', 0.05, '2026-09-30', 'bajo', 'green')")
+    conn.execute("INSERT INTO signal VALUES (1, 'structural_slowdown', 0.0, '2026-09-30', 'ok', 'green')")
+    conn.execute("INSERT INTO signal VALUES (1, 'revenue_growth_vs_industry', -0.05, '2026-09-30', 'bajo ind', 'amber')")
+    conn.execute(
+        "INSERT INTO result (analysis_id, name, content) VALUES (1, 'numbers', ?)",
+        (json.dumps({"base": {"revenue": 1000.0, "margin": 0.2, "shares": 10.0, "price": 100.0, "as_of": "2026-09-30"},
+                     "policy": {"discount_rate": 0.10, "terminal_growth": 0.025},
+                     "scenarios": {}, "weighted_return": 0.14}),),
+    )
+    conn.commit()
+    a = conn.execute(
+        "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id FROM analysis a "
+        "JOIN company c ON c.cik=a.cik JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=1"
+    ).fetchone()
+
+    seen_bm = []
+    monkeypatch.setattr(store, "load", lambda cik, cutoff: object())
+    monkeypatch.setattr(T.S, "series", lambda cf: {"revenue_yoy": [("2026-12-31", 0.02), ("2026-09-30", 0.15)]})
+    def fake_company_signals(cf, business_model=None):
+        seen_bm.append(business_model)
+        return [
+            Signal("revenue_yoy_acceleration", -0.08, "2026-12-31", "frenazo"),
+            Signal("revenue_ttm_yoy", 0.04, "2026-12-31", "bajo"),
+            Signal("revenue_cagr_3y", 0.18, "2026-12-31", "hist"),
+        ]
+    monkeypatch.setattr(T.S, "company_signals", fake_company_signals)
+    monkeypatch.setattr(capital, "raw_facts", lambda cik: {})
+    monkeypatch.setattr(deep_run, "catalog_signals", lambda cf, tk, cutoff, prof: [
+        Signal("acquisitions_to_revenue_3y", 0.45, "2026-12-31", "compra fuerte"),
+    ])
+
+    ev = T.evaluate_deterministic(conn, a, "2027-02-15", record_checks=False, business_model="ASSET_LIGHT")
+    assert seen_bm == ["ASSET_LIGHT"]  # NOT the cutoff string!
+    assert len(ev["new_critical_reds"]) == 2
+    assert any("Crecimiento comprado" in lbl for lbl in ev["new_critical_reds"])
+    assert any("Frenazo estructural" in lbl for lbl in ev["new_critical_reds"])
+
+
+def test_peak_margin_lines_warns_only_when_sharply_above_history():
+    from src.deep import run as deep_run
+    from src.financials.facts import CompanyFacts, Fact
+
+    def _cf_with_margins(margins_by_year_recent_first):
+        q_rev, q_oi, q_ocf, q_cap, q_sbc = [], [], [], [], []
+        yr = 2026
+        for m in margins_by_year_recent_first:
+            for qs, qm in (("10-01", "12-31"), ("07-01", "09-30"), ("04-01", "06-30"), ("01-01", "03-31")):
+                end, start = f"{yr}-{qm}", f"{yr}-{qs}"
+                q_rev.append(Fact(100.0, end, start=start, filed=end))
+                q_oi.append(Fact(100.0 * m, end, start=start, filed=end))
+                q_ocf.append(Fact(100.0 * (m + 0.02), end, start=start, filed=end))
+                q_cap.append(Fact(2.0, end, start=start, filed=end))
+                q_sbc.append(Fact(0.0, end, start=start, filed=end))
+            yr -= 1
+        return CompanyFacts(
+            cik="0001", standard="us-gaap", currency="USD", filer_category="DOMESTIC_SEC_FILER",
+            latest_period_end="2026-12-31", fiscal_years=[],
+            quarters={"revenue": q_rev, "operating_income": q_oi, "operating_cash_flow": q_ocf,
+                      "capex": q_cap, "stock_based_compensation": q_sbc},
+            annual={}, instants={},
+        )
+
+    peak_lines = deep_run._peak_margin_lines(_cf_with_margins([0.14, 0.03, 0.03, 0.025, 0.03]), 0.14)
+    assert any("AVISO DE MARGEN EN PICO" in ln for ln in peak_lines)
+    steady_lines = deep_run._peak_margin_lines(_cf_with_margins([0.15, 0.14, 0.15, 0.13, 0.14]), 0.15)
+    assert any("mediana" in ln for ln in steady_lines)
+    assert not any("AVISO DE MARGEN EN PICO" in ln for ln in steady_lines)
+
+

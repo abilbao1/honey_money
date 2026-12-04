@@ -354,6 +354,64 @@ def _inputs_key(conn, run_id: int, cutoff: str, doc_ids: List[str], profile: Dic
     return h.hexdigest()[:16]
 
 
+def _peak_margin_lines(cf, start_margin: Optional[float]) -> List[str]:
+    """Historical prior-years median/min for operating and FCF-SBC margins, plus an explicit
+    peak-margin warning when current TTM margins stand sharply above history (symmetric to heavy_capex)."""
+    import statistics
+
+    pm_cfg = (load().get("coherence") or {}).get("peak_margin") or {}
+    years = int(pm_cfg.get("history_years", 5))
+    min_ratio = float(pm_cfg.get("min_ratio", 1.5))
+    min_excess = float(pm_cfg.get("min_excess_pts", 0.05))
+    rev_q = S.quarters(cf, "revenue")
+    oi_q = S.quarters(cf, "operating_income")
+    fcf_q = N._fcf_sbc(cf)
+    rt0, oi0 = S.ttm(rev_q, 0), S.ttm(oi_q, 0)
+    op_now = (oi0[1] / rt0[1]) if (rt0 and rt0[1] > 0 and oi0) else None
+    hist_op, hist_fcf = [], []
+    for k in range(4, 4 * years + 1, 4):
+        rk = S.ttm(rev_q, k)
+        if not rk or rk[1] <= 0:
+            continue
+        ok = S.ttm(oi_q, k)
+        if ok:
+            hist_op.append(ok[1] / rk[1])
+        fk = S.ttm(fcf_q, k)
+        if fk:
+            hist_fcf.append(fk[1] / rk[1])
+    lines: List[str] = []
+    peaks: List[str] = []
+    if len(hist_op) >= 2:
+        med_op, min_op = statistics.median(hist_op), min(hist_op)
+        cur_txt = f"actual TTM {F.pct(op_now)} vs " if op_now is not None else ""
+        lines.append(
+            f"- Historial de margen operativo ({len(hist_op)} años previos): {cur_txt}"
+            f"mediana {F.pct(med_op)}, mínimo {F.pct(min_op)}"
+        )
+        if op_now is not None and op_now > 0 and (
+            (med_op > 0 and op_now >= med_op * min_ratio) or (op_now - med_op >= min_excess)
+        ):
+            peaks.append(f"margen operativo TTM {F.pct(op_now)} frente a mediana previa {F.pct(med_op)} (mínimo {F.pct(min_op)})")
+    if len(hist_fcf) >= 2:
+        med_f, min_f = statistics.median(hist_fcf), min(hist_fcf)
+        cur_txt = f"actual {F.pct(start_margin)} vs " if start_margin is not None else ""
+        lines.append(
+            f"- Historial de margen FCF − SBC ({len(hist_fcf)} años previos): {cur_txt}"
+            f"mediana {F.pct(med_f)}, mínimo {F.pct(min_f)}"
+        )
+        if start_margin is not None and start_margin > 0 and (
+            (med_f > 0 and start_margin >= med_f * min_ratio) or (start_margin - med_f >= min_excess)
+        ):
+            peaks.append(f"margen FCF − SBC {F.pct(start_margin)} frente a mediana previa {F.pct(med_f)} (mínimo {F.pct(min_f)})")
+    if peaks:
+        lines.append(
+            "- AVISO DE MARGEN EN PICO: " + "; ".join(peaks) + ". "
+            "No ancles automáticamente los escenarios normal ni bajista en un margen en máximos sin evidencia de cambio estructural; "
+            "valora la reversión hacia la mediana histórica (normal) y hacia el mínimo de 5 años (bajista)."
+        )
+    return lines
+
+
 def _rules(conn, aid: int, cik: str, the, anti, cf, cutoff: str, auto_ms: Optional[List[Dict[str, Any]]] = None) -> None:
     from src.deep.validate import check_rules
 
@@ -451,8 +509,12 @@ def analyse(
         return "reading"
 
     # What the company says, checked against the numbers
-    checks = stated.guidance_check(conn, doc_ids, cf, comp.cik, cutoff)
-    sigs += stated.guidance_signals(checks, cutoff) + stated.adjusted_signal(conn, doc_ids) + stated.organic(conn, doc_ids, cf)
+    checks = stated.guidance_check(conn, doc_ids, cf, comp.cik, cutoff, profile=profile)
+    sigs += (
+        stated.guidance_signals(checks, cutoff)
+        + stated.adjusted_signal(conn, doc_ids, profile=profile)
+        + stated.organic(conn, doc_ids, cf, profile=profile)
+    )
     by_pre = {s.name: s.value for s in sigs}
     run_rate_rev = by_pre.get("revenue_run_rate")
     run_rate_growth = by_pre.get("revenue_run_rate_growth")
@@ -462,7 +524,7 @@ def analyse(
     b = reported = None
     if market:
         rev_end = S.quarters(cf, "revenue")[0][0]
-        offs = stated.one_offs(conn, doc_ids, cf, rev_end)
+        offs = stated.one_offs(conn, doc_ids, cf, rev_end, profile=profile)
         share = next((s.value for s in sigs if s.name == "share_count_change"), None)
         b, extra = N.base(cf, market["price"], market["shares"], market["net_debt"], offs, share, stated.tax_rate(cf))
         reported = b.margin - (offs["after_tax"] / b.revenue if offs["items"] else 0.0)
@@ -525,7 +587,7 @@ def analyse(
         _result(conn, aid, "one_offs", offs)
     _store_signals(conn, aid, sigs, profile)
     _result(conn, aid, "guidance", checks)
-    _result(conn, aid, "dates", stated.future_dates(conn, doc_ids, cutoff))
+    _result(conn, aid, "dates", stated.future_dates(conn, doc_ids, cutoff, profile=profile))
 
     if news.tone(conn, aid, comp.name, comp.ticker, cutoff, online) == "waiting":
         return stage("news")
@@ -551,7 +613,7 @@ def analyse(
     react = (base_rates.lookup(conn, cutoff, "reacceleration", f"{base_rates.bucket(prev, cfgb['growth_buckets'])} → "
                                f"{base_rates.bucket(growth_now, cfgb['growth_buckets'])}") if prev is not None and growth_now is not None else None)
     _result(conn, aid, "base_rates", {"limits": lim, "reacceleration": react, "growth_now": growth_now, "margin_now": margin_now})
-    ev = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids, heads)
+    ev = argue.evidence(conn, aid, comp.cik, cutoff, doc_ids, heads, profile=profile)
     slow_test = (profile.get("framing") or {}).get("slowdown_test")
     slow_sig = (((profile.get("checklist") or {}).get("tests") or {}).get(slow_test) or {}).get("signal") if slow_test else None
     slow_color = next((s.color for s in sigs if s.name == slow_sig), None) if slow_sig else None
@@ -575,6 +637,7 @@ def analyse(
         coh_lines.append("- Márgenes actuales del último trimestre: " + ", ".join(f"{k} {F.pct(v)}" for k, v in margins_now.items()))
     if by.get("maintenance_fcf_margin_ttm") is not None:
         coh_lines.append(f"- Margen de caja de mantenimiento (informativo, capex ≤ amortización): {F.pct(by['maintenance_fcf_margin_ttm'])}")
+    coh_lines.extend(_peak_margin_lines(cf, b.margin if b else None))
     if has_ngv and ngv_ps is not None:
         coh_lines.append(f"- Valor sin crecimiento (S:no_growth_value_per_share): {F.price(ngv_ps)} frente al precio de {F.price(b.price) if b else '?'}")
 

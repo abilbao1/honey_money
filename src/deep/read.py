@@ -6,6 +6,7 @@ that every quote is in the chunk it was given and that the numbers of a datum ar
 not found is kept as unverified and is never used. When the same section of the previous year's filing was already read, only its
 new or changed paragraphs are read.
 """
+import hashlib
 import json
 import re
 import sqlite3
@@ -38,10 +39,23 @@ def _prior_read(conn: sqlite3.Connection, doc: sqlite3.Row, version: str) -> boo
     return bool(row["n"]) and row["n"] == row["d"]
 
 
-def plan(conn: sqlite3.Connection, doc: sqlite3.Row) -> Tuple[List[str], str]:
+def reading_version(profile: Optional[Dict[str, Any]] = None) -> str:
+    """Cache key for `reading` / `fact` / `datum` tables, scoped by the strategy's extra_questions
+    so reading a document under one strategy never hides another strategy's questionnaire."""
+    base = str(load()["reading"]["questionnaire_version"])
+    extra = ((profile or {}).get("reading") or {}).get("extra_questions") or {}
+    norm = {k: list(v) for k, v in sorted(extra.items()) if v}
+    if not norm:
+        return base
+    digest = hashlib.sha256(json.dumps(norm, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:8]
+    return f"{base}:{digest}"
+
+
+def plan(conn: sqlite3.Connection, doc: sqlite3.Row,
+         profile: Optional[Dict[str, Any]] = None) -> Tuple[List[str], str]:
     """The chunks of text to read and a note for the reader on what they are."""
     cfg = load()
-    version = cfg["reading"]["questionnaire_version"]
+    version = reading_version(profile)
     text = text_of(conn, doc["id"])
     max_chars = cfg["reading"]["chunk_tokens"][llm.backend()] * cfg["reading"]["chars_per_token"]
     changes = Path(doc["text_path"]).with_suffix(".changes.json")
@@ -68,10 +82,11 @@ def read_document(conn: sqlite3.Connection, doc_id: str, company: str,
                   profile: Optional[Dict[str, Any]] = None) -> Tuple[int, int]:
     """Reads what is missing of one document; returns (chunks done, chunks waiting for the LLM)."""
     cfg = load()["reading"]
-    version = cfg["questionnaire_version"]
+    version = reading_version(profile)
     doc = conn.execute("SELECT * FROM document WHERE id=?", (doc_id,)).fetchone()
-    chunks, scope = plan(conn, doc)
-    system = prompt("read_system.md", profile)
+    chunks, scope = plan(conn, doc, profile=profile)
+    max_facts = cfg["max_facts_per_chunk"][llm.backend()]
+    system = prompt("read_system.md", profile).replace("{max_facts}", str(max_facts))
     extra_q = (((profile or {}).get("reading") or {}).get("extra_questions") or {}).get(doc_kind(doc)) or []
     done = waiting = 0
     for i, chunk in enumerate(chunks):

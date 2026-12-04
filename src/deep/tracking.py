@@ -594,9 +594,12 @@ def evaluate_deterministic(
     price_override: Optional[float] = None,
     price_date_override: Optional[str] = None,
     record_checks: bool = True,
+    business_model: Optional[str] = None,
+    industry_rows: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Pure Python Layer 1 + Layer 2 deterministic evaluation for one finished analysis (zero LLM)."""
-    from src.deep.config import strategy_profile
+    from src.deep import capital, run as deep_run
+    from src.deep.config import profile_signals, strategy_profile
     from src.financials import store
 
     cf = store.load(a["cik"], cutoff)
@@ -662,7 +665,42 @@ def evaluate_deterministic(
 
     new_crit_labels: List[str] = []
     if has_new_filings:
-        fresh_sigs = S.company_signals(cf, cutoff)
+        wanted = profile_signals(prof)
+        bm = business_model
+        if bm is None and "run_dir" in a.keys() and a["run_dir"]:
+            try:
+                from src.deep.fast_reader import read_fast_run
+                rp = Path(a["run_dir"])
+                if rp.is_dir():
+                    fr = read_fast_run(rp)
+                    match = next((c for c in fr.companies if c.cik == a["cik"]), None)
+                    bm = match.classification.get("business_model") if match else None
+            except Exception:
+                bm = None
+        fresh_sigs = S.company_signals(cf, bm)
+        if industry_rows is not None:
+            own = industry_rows.get(a["cik"]) or S.industry_row({}, cf)
+            lbl, ps = deep_run.peers(a["cik"], industry_rows)
+            fresh_sigs += S.industry_signals(own, ps, lbl)
+        elif (orig_rows.get("revenue_growth_vs_industry") or {}).get("value") is not None:
+            fresh_sigs.append(S.Signal("revenue_growth_vs_industry", orig_rows["revenue_growth_vs_industry"]["value"], None, "última referencia de industria guardada"))
+        try:
+            raw_gaap = capital.raw_facts(a["cik"])
+        except Exception:
+            raw_gaap = None
+        if raw_gaap:
+            fresh_sigs += capital.facts_signals(raw_gaap, cf, cutoff)
+        shares_val = base_info.get("shares")
+        if cur_price and shares_val and net_debt is not None and (wanted & deep_run._VALUE_SIGNALS):
+            fresh_sigs += capital.value_signals(
+                cf, {"price": float(cur_price), "shares": float(shares_val), "net_debt": float(net_debt)},
+                a["ticker"], cutoff, pol.discount_rate,
+            )
+        fresh_sigs += deep_run.catalog_signals(cf, a["ticker"], cutoff, prof)
+        if "structural_slowdown" in wanted:
+            slow = S.structural_slowdown(fresh_sigs)
+            if slow is not None:
+                fresh_sigs.append(slow)
         S.checklist(fresh_sigs, prof)
         fresh_by = {s.name: s for s in fresh_sigs}
         chk_colors = []
@@ -748,9 +786,18 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
         sid = strategy.strip().upper().replace("-", "_")
         analyses = [a for a in analyses if (a["strategy_id"] or "").upper() == sid]
 
+    from src.deep import run as deep_run
+    ind_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}
     out = []
     for a in analyses:
-        ev = evaluate_deterministic(conn, a, cutoff, record_checks=True)
+        rdir = a["run_dir"] or ""
+        if rdir not in ind_cache:
+            ufile = Path(rdir) / "universe.json" if rdir else None
+            try:
+                ind_cache[rdir] = deep_run._industry_rows(Path(rdir), cutoff) if (ufile and ufile.is_file()) else None
+            except Exception:
+                ind_cache[rdir] = None
+        ev = evaluate_deterministic(conn, a, cutoff, record_checks=True, industry_rows=ind_cache[rdir])
         rows = ev["rows"]
         by_scenario = ev["by_scenario"]
         head = ev["heading"]

@@ -470,7 +470,10 @@ def reconcile(
 
     if run_llm:
         # Gather ONLY facts/data from documents filed strictly after prev_cutoff
-        qv = load_deep_cfg()["reading"]["questionnaire_version"]
+        from src.deep.config import strategy_profile
+        from src.deep.read import reading_version
+        prof = strategy_profile(sid) if sid else None
+        qv = reading_version(prof)
         new_facts = conn.execute(
             "SELECT f.id, f.topic, f.statement, d.form, d.filed_at FROM fact f "
             "JOIN document d ON d.id=f.document_id "

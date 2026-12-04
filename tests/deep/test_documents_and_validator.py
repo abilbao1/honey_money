@@ -223,3 +223,92 @@ def test_milestone_threshold_in_description_is_not_checked_as_historical_claim()
     }]}
     assert validate.check_claims(claims, pack) == []
 
+
+def test_tenk_sections_ignore_inline_cross_references():
+    # USNA-style inline "Item 1, Business," inside Item 1A, and STRA-style "Item 10 below." inside Item 1
+    doc = (
+        "Item 1. Business\n"
+        "We operate online degree programs regulated under Title IV.\n"
+        "Item 10 below. Additional executive details follow in Part III.\n"
+        "Over 80% of our tuition revenue depends on federal Title IV funding.\n"
+        "Item 1A. Risk Factors\n"
+        "See description in\n"
+        'Item 1, "Business," for segment revenues.\n'
+        "Our direct-selling network in China faces FCPA and regulatory scrutiny.\n"
+        "Item 2. Properties\n"
+        "We lease facilities.\n"
+    )
+    s = D.tenk_sections(doc, ("1", "1A"))
+    assert "Title IV funding" in s["1"]
+    assert "FCPA and regulatory scrutiny" in s["1A"]
+    assert "We lease facilities" not in s["1A"]
+
+
+def test_tenq_mdna_supports_part_i_prefix_and_ignores_part_ii_item_2():
+    doc = (
+        "Item 2. Management's Discussion and Analysis of Financial Condition\n"
+        "Item 3. Controls\n"
+        "Part I, Item 2. Management's Discussion and Analysis\n"
+        "Revenue grew 14% year over year driven by money market asset inflows and lower fee waivers.\n"
+        "Part I, Item 3. Quantitative and Qualitative Disclosures\n"
+        "Part II, Item 2. Unregistered Sales of Equity Securities\n"
+        + ("Share repurchase table row. " * 20)
+    )
+    mda = D.tenq_mdna(doc)
+    assert "money market asset inflows" in mda
+    assert "Unregistered Sales" not in mda
+
+
+def test_integrated_report_title_fallback_extracts_body():
+    risk_body = "Supply chain concentration and foundry execution risks are material. " * 25
+    mda_body = "Revenue was $63 billion with gross margin compression from ramp costs. " * 25
+    doc = (
+        "Item 1A. Risk Factors Pages 37 - 51\n"
+        "Item 7. Management's Discussion and Analysis Pages 20 - 36\n"
+        "Management's Discussion and Analysis\n"
+        + mda_body + "\n"
+        "Quantitative and Qualitative Disclosures About Market Risk\n"
+        "Short market risk block.\n"
+        "Risk Factors\n"
+        + risk_body + "\n"
+        "Financial Statements and Supplemental Details\n"
+    )
+    s = D.tenk_sections(doc, ("1A", "7"))
+    assert "foundry execution risks" in s["1A"]
+    assert "gross margin compression" in s["7"]
+    assert "gross margin compression" in D.tenq_mdna(doc)
+
+
+def test_reading_cache_is_scoped_by_strategy_extra_questions(tmp_path, monkeypatch):
+    from src import db
+    from src.deep import config as DC, llm, read
+
+    conn = db.connect(tmp_path / "r.db")
+    tpath = tmp_path / "doc.txt"
+    tpath.write_text("Patent expires in 2028 and price hikes lifted gross margin by 200 bps.", encoding="utf-8")
+    conn.execute(
+        "INSERT INTO document (id, cik, form, accession, section, items, filed_at, period_end, url, text_path, text_sha256, tokens) "
+        "VALUES ('acc:1', '0001', '10-K', 'acc', '1', '', '2026-02-01', '2025-12-31', 'u', ?, 'sha', 100)",
+        (str(tpath),),
+    )
+    conn.commit()
+    val_p = DC.strategy_profile("VALUE_INVESTING")
+    mid_p = DC.strategy_profile("MID_LARGE_COMPOUNDER")
+    assert read.reading_version(val_p) != read.reading_version(mid_p)
+    assert read.reading_version(None) == DC.load()["reading"]["questionnaire_version"]
+
+    seen_systems = []
+    def fake_ask(c, stage, system, user):
+        seen_systems.append(system)
+        return (f"k_{len(seen_systems)}", {"facts": [{"topic": "riesgo", "type": "hecho",
+                "statement": f"hecho {len(seen_systems)}", "quote": "Patent expires in 2028"}], "data": []})
+
+    monkeypatch.setattr(llm, "backend", lambda: "skill")
+    monkeypatch.setattr(llm, "ask", fake_ask)
+    assert read.read_document(conn, "acc:1", "ACME", profile=mid_p) == (1, 0)
+    assert read.read_document(conn, "acc:1", "ACME", profile=val_p) == (1, 0)
+    assert len(seen_systems) == 2
+    assert "máximo 30 hechos" in seen_systems[0]
+    assert conn.execute("SELECT COUNT(DISTINCT questionnaire_version) FROM fact WHERE document_id='acc:1'").fetchone()[0] == 2
+
+

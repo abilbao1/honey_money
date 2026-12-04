@@ -1,6 +1,6 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "strategy_version": "4.1.0",
+  "strategy_version": "4.2.0",
   "schema_version": "3",
   "description": "Small y micro caps asimétricas (50 M$ a 4.400 M$): empresas en crecimiento consistente por acción, cerca del punto de equilibrio o en temprana rentabilidad (permitiendo pre-rentables que invierten en I+D/crecimiento), con economía unitaria sólida, disciplina contra dilución/SBC y valoración adaptada que reconoce el 100 % de la I+D. Diseño y calibración: config/studies/small_cap_asymmetry.json (`federales study small-cap-asymmetry`).",
   "hygiene": {
@@ -578,11 +578,11 @@
     "ev_floor_to_market_cap": 0.5
   },
   "selection": {
-    "description": "Puerta FAST -> DEEP: calidad >= 55, cobertura completa y contraste 10-K limpio; combinada = Q^0,75 x V^0,25; >= 90 automático (tope 10), 80-90 manual, < 80 bloqueado para DEEP nuevo.",
+    "description": "Puerta FAST -> DEEP: calidad >= 55, cobertura completa y contraste 10-K limpio; combinada = Q^0,75 x V^0,25; >= 80 automático (tope 10), 75-80 manual, < 75 bloqueado para DEEP nuevo.",
     "min_quality": 55,
     "quality_exponent": 0.75,
-    "auto_threshold": 90,
-    "manual_threshold": 80,
+    "auto_threshold": 80,
+    "manual_threshold": 75,
     "max_auto_companies": 10
   }
 }

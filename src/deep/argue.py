@@ -12,15 +12,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import upsert
-from src.deep import fmt as F, llm, validate
+from src.deep import fmt as F, llm, read, validate
 from src.deep.config import load, prompt
 from src.deep.fmt import signal_value as fmt, unit
 
 
 def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, doc_ids: List[str],
-             headlines: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+             headlines: Optional[List[Dict[str, Any]]] = None,
+             profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """{facts, data, signals, news: texts for the prompt; pack: what the validator accepts} of one analysis."""
-    version = load()["reading"]["questionnaire_version"]
+    version = read.reading_version(profile)
     marks = ",".join("?" * len(doc_ids)) or "''"
     rows = conn.execute(
         f"SELECT f.id, f.topic, f.type, f.statement, f.quote, d.form, d.section, d.filed_at, d.text_path FROM fact f "

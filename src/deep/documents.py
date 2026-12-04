@@ -8,7 +8,40 @@ import re
 from typing import Dict, List, Tuple
 
 TENK_ITEMS = ("1A", "1B", "1C", "1", "2", "3", "4", "5", "6", "7A", "7", "8", "9A", "9B", "9C", "9", "10")
-_ITEM_RE = re.compile(r"(?im)^\s*item\s+(" + "|".join(TENK_ITEMS) + r")\b\s*[.:\-—–]?")
+_INLINE_REJECT = (
+    r"(?!\s*(?:[,;\"“”'’(\[]"
+    r"|(?:and|or|of|in|to|for|from|by|at|on|with|under|above|below|herein|hereof|thereof|therein|thereto"
+    r"|through|thru|is|are|was|were|has|have|had|may|might|will|would|shall|should|can|could|must"
+    r"|includes?|including|contains?|requires?|provides?|discusses?|describes?|sets?|refers?|as|which|that|the|this|our|see)\b))"
+)
+_HEADING_TAIL = r"\s*(?:[.:\-—–]\s*(?=[A-Z0-9\n]|$)|(?=\s+[A-Z]|\s*$))"
+_ITEM_RE = re.compile(
+    r"(?im)^\s*(?:part\s+[iv1234]+\s*[,.\-—–:]\s*)?item\s+("
+    + "|".join(TENK_ITEMS)
+    + r")\b"
+    + _INLINE_REJECT
+    + _HEADING_TAIL
+)
+_MIN_FALLBACK_CHARS = 1000
+# Standalone major SEC section titles used by integrated-report 10-K / 10-Q filings (e.g. INTC, GE)
+_TITLE_PATTERNS = (
+    ("1", r"(?:fundamentals\s+of\s+our\s+business|our\s+business|business(?:\s+overview)?)"),
+    ("1A", r"risk\s+factors"),
+    ("1B", r"unresolved\s+staff\s+comments"),
+    ("1C", r"cybersecurity"),
+    ("2", r"properties"),
+    ("3", r"legal\s+proceedings"),
+    ("4", r"mine\s+safety\s+disclosures"),
+    ("5", r"market\s+for\s+registrant['’]?s\s+common\s+equity.*"),
+    ("6", r"selected\s+financial\s+data"),
+    ("7", r"management['’]?s\s+discussion\s+and\s+analysis(?:\s+of\s+financial\s+condition(?:\s+and\s+results\s+of\s+operations)?)?"),
+    ("7A", r"quantitative\s+and\s+qualitative\s+disclosures\s+about\s+market\s+risk"),
+    ("8", r"financial\s+statements\s+and\s+supplementa(?:ry|l)\s+(?:data|details)"),
+    ("9A", r"controls\s+and\s+procedures"),
+)
+_TITLE_RE = re.compile(
+    r"(?im)^\s*(?:" + "|".join(f"(?P<k_{k}>{pat})" for k, pat in _TITLE_PATTERNS) + r")\s*$"
+)
 
 
 def html_to_text(doc: str) -> str:
@@ -35,8 +68,33 @@ def _spans(text: str, pattern: re.Pattern, keys) -> Dict[str, str]:
     return best
 
 
+def _title_fallback_spans(text: str, keys, min_chars: int = _MIN_FALLBACK_CHARS) -> Dict[str, str]:
+    """Longest span per SEC section key using standalone title headings for integrated 10-K/10-Q filings
+    whose body omits 'Item X.' prefixes. Consecutive hits of the same key (running page headers) merge."""
+    hits: List[Tuple[int, str]] = []
+    for m in _TITLE_RE.finditer(text):
+        key = next(k for k, _ in _TITLE_PATTERNS if m.group(f"k_{k}") is not None)
+        if hits and hits[-1][1] == key:
+            continue
+        hits.append((m.start(), key))
+    best: Dict[str, str] = {}
+    for i, (pos, key) in enumerate(hits):
+        end = hits[i + 1][0] if i + 1 < len(hits) else len(text)
+        if key in keys and end - pos >= min_chars and end - pos > len(best.get(key, "")):
+            best[key] = text[pos:end].strip()
+    return best
+
+
 def tenk_sections(text: str, wanted=("1", "1A", "7")) -> Dict[str, str]:
-    return _spans(text, _ITEM_RE, set(wanted))
+    want = set(wanted)
+    out = _spans(text, _ITEM_RE, want)
+    short = {k for k in want if len(out.get(k, "")) < _MIN_FALLBACK_CHARS}
+    if short:
+        fb = _title_fallback_spans(text, short)
+        for k, body in fb.items():
+            if len(body) > len(out.get(k, "")):
+                out[k] = body
+    return out
 
 
 _NOTE_RE = re.compile(r"(?im)^\s*(?:note\s+)?(\d{1,2})\.?\s*[-—–:.]?\s*(commitments and contingencies|contingencies|legal proceedings|litigation)\b.*$")
@@ -67,12 +125,30 @@ def guidance_excerpt(text: str, before: int = 2, after: int = 25) -> str:
     return "\n".join(lines[i] for i in sorted(keep))
 
 
-_TENQ_RE = re.compile(r"(?im)^\s*item\s+(1A|1|2|3|4|5|6)\b\s*[.:\-—–]?")
+_TENQ_RE = re.compile(
+    r"(?im)^\s*(part\s+(?:ii|2)\s*[,.\-—–:]\s*)?(?:part\s+(?:i|1)\s*[,.\-—–:]\s*)?item\s+(1A|1|2|3|4|5|6)\b"
+    + _INLINE_REJECT
+    + _HEADING_TAIL
+)
 
 
 def tenq_mdna(text: str) -> str:
-    """Part I, Item 2 (Management's Discussion and Analysis): the longest 'Item 2' span."""
-    return _spans(text, _TENQ_RE, {"2"}).get("2", "")
+    """Part I, Item 2 (Management's Discussion and Analysis): the longest Part I 'Item 2' span,
+    falling back to standalone MD&A title headings for integrated 10-Q filings."""
+    hits = [
+        (m.start(), ("II-" if m.group(1) else "") + m.group(2).upper())
+        for m in _TENQ_RE.finditer(text)
+    ]
+    best = ""
+    for i, (pos, key) in enumerate(hits):
+        end = hits[i + 1][0] if i + 1 < len(hits) else len(text)
+        if key == "2" and end - pos > len(best):
+            best = text[pos:end].strip()
+    if len(best) < _MIN_FALLBACK_CHARS:
+        fb = _title_fallback_spans(text, {"7"}).get("7", "")
+        if len(fb) > len(best):
+            best = fb
+    return best
 
 
 _END = (".", "!", "?", ":", ";", '"', "”", ")")

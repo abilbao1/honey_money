@@ -157,14 +157,20 @@ def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
     if raw is None:
         return None
     text = D.html_to_text(raw.decode("utf-8", errors="replace"))
+    min_warn = int(cfg.get("min_section_warn_chars", 1000))
     if r["role"].startswith("10-K"):
         out = D.tenk_sections(text, cfg["10-K"]["sections"])
+        for sec in ("1", "1A", "7"):
+            if sec in cfg["10-K"]["sections"] and len(out.get(sec, "")) < min_warn:
+                logger.warning(f"  10-K {r['accessionNumber']} section {sec} unusually short ({len(out.get(sec, ''))} chars)")
         note = D.contingencies_note(text)
         if note:
             out["CONT"] = note
         return out
     if r["role"].startswith("10-Q"):
         mdna = D.tenq_mdna(text)
+        if len(mdna) < min_warn:
+            logger.warning(f"  10-Q {r['accessionNumber']} section MDA unusually short ({len(mdna)} chars)")
         return {"MDA": mdna} if mdna else {}
     out = {}
     if set(cfg["8-K"]["event_items"]) & set(r["items"].split(",")) and r["role"] != "8-K:2.02 guide":

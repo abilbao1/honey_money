@@ -1,6 +1,6 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "prompts_dir": "small_cap",
   "description": "DEEP profile for small_cap (asymmetry, 50–4.400 M$ including micro caps and pre-profitable scalers): evaluates whether rapid growth rests on scalable unit economics (including pre-R&D margins) and concrete 1–3y catalysts with attractive bull-vs-bear asymmetry, or fragile growth / illusion of scale (one-off spike, customer concentration, dilution, runway risk, priced-in perfection). 11% required return, recovery scenarios with honest asymmetric extremes, pre-profitable implied-margin reverse DCF, severity-tiered checklist, 5 calibrated strengths, 10 questions, 8 historical control cases.",
   "framing": {
@@ -204,16 +204,10 @@
       },
       "gross_margin_falling": {
         "signal": "gross_margin_vs_3y",
-        "label": "Margen bruto cayendo mientras crece (erosión unitaria)",
+        "label": "Margen bruto cayendo frente a 3 años (erosión unitaria)",
         "severity": "critical",
         "red_below": -0.03,
-        "amber_below": -0.015,
-        "red_requires": [
-          {
-            "signal": "revenue_ttm_yoy",
-            "min": 0.0
-          }
-        ]
+        "amber_below": -0.015
       },
       "bought_growth": {
         "signal": "acquisitions_to_revenue_3y",
@@ -442,7 +436,7 @@
       "10-K": [
         "Repetibilidad del crecimiento: distingue ingresos recurrentes/repetibles o expansión de clientes frente a contratos puntuales, subvenciones, picos de demanda o adquisiciones.",
         "Palanca operativa y margen alcanzable: separa costes fijos frente a variables, explica qué parte de I+D y gasto comercial es discrecional (reversible) y si la dirección da un margen objetivo a medio plazo.",
-        "Concentraciones críticas: clientes ≥ 10 % de ventas o cobros, dependencia de 1–2 productos, distribuidores o un proveedor único.",
+        "Concentraciones críticas y fragilidades sectoriales: clientes ≥ 10 % de ventas o cobros, dependencia de 1–2 productos, patentes con vencimiento próximo o genéricos, ciclo de moda/outlets, dependencia de reembolso o financiación pública (Medicare/Title IV), modelo MLM/venta directa o proveedor único.",
         "Financiación y dilución potencial: vencimientos de deuda, covenants de líneas de crédito, warrants, deuda convertible, autorizaciones at-the-market (ATM) y planes de remuneración en acciones.",
         "Catalizadores a 1–3 años: lanzamientos comerciales, contratos relevantes, expansión geográfica/capacidad o hitos de entrada en rentabilidad."
       ],
