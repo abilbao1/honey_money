@@ -2056,7 +2056,7 @@ def _discover() -> List[Dict[str, Any]]:
             continue
         seen.add(r["strategy_id"])
         v = load_fast_run_view(r["name"])
-        fun = v.get("funnel") or {}
+        fun = v.get("summary") or {}
         try:
             age = (today - date.fromisoformat(r["data_cutoff"][:10])).days
         except ValueError:
