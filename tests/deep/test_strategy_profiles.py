@@ -323,22 +323,18 @@ def test_value_investing_severity_tiers_strengths_and_value_focus_isolated_from_
     rows_2, reds_2 = S.checklist(two_crit, val)
     assert S.risk_level(reds_2, val, rows_2) == "alto"
 
-    # Strict 5 strengths evaluation (and empty for mid_large)
+    # Strict 5 recalibrated strengths evaluation (value_investing 1.5.0)
+    assert val["version"] == "1.5.0"
     sig_map = {
-        "roic_ttm": Signal("roic_ttm", 0.24, None, ""),
-        "roic_5y_min": Signal("roic_5y_min", 0.16, None, ""),
-        "operating_margin_5y_min": Signal("operating_margin_5y_min", 0.14, None, ""),
-        "operating_margin_5y_std": Signal("operating_margin_5y_std", 0.02, None, ""),
-        "net_debt_to_maintenance_fcf": Signal("net_debt_to_maintenance_fcf", -0.5, None, ""),
+        "no_growth_value_to_price": Signal("no_growth_value_to_price", 1.15, None, ""),
         "goodwill_to_assets": Signal("goodwill_to_assets", 0.05, None, ""),
         "revenue_cagr_3y": Signal("revenue_cagr_3y", 0.08, None, ""),
         "revenue_ttm_yoy": Signal("revenue_ttm_yoy", 0.05, None, ""),
+        "reinvestment_to_ocf": Signal("reinvestment_to_ocf", 0.40, None, ""),
         "maintenance_fcf_margin_ttm": Signal("maintenance_fcf_margin_ttm", 0.16, None, ""),
         "maintenance_fcf_margin_vs_3y": Signal("maintenance_fcf_margin_vs_3y", 0.00, None, ""),
         "dio_days_change": Signal("dio_days_change", 25.0, None, ""),   # fails clean_cash (>15d)
-        "debt_funded_payout_ratio": Signal("debt_funded_payout_ratio", 0.5, None, ""),
-        "sbc_to_fcf_ttm": Signal("sbc_to_fcf_ttm", 0.08, None, ""),
-        "share_count_change": Signal("share_count_change", -0.025, None, ""),
+        "gross_margin_vs_3y": Signal("gross_margin_vs_3y", 0.01, None, ""),
     }
     st = S.evaluate_strengths(sig_map, val)
     assert sum(x["met"] for x in st) == 4
@@ -548,7 +544,7 @@ def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering
         Signal("revenue_ttm_yoy", 0.28, "2026-09-30", ""),
         Signal("pre_rnd_operating_margin_ttm", 0.18, "2026-09-30", ""),
         Signal("operating_margin_ttm", -0.04, "2026-09-30", ""),
-        Signal("operating_margin_vs_3y", 0.06, "2026-09-30", ""),
+        Signal("operating_margin_vs_3y", 0.03, "2026-09-30", ""),
         Signal("revenue_per_share_cagr_3y_or_annual", 0.24, "2026-09-30", ""),
         Signal("acquisitions_to_revenue_3y", 0.0, "2026-09-30", ""),
         Signal("net_cash_to_assets", 0.30, "2026-09-30", ""),

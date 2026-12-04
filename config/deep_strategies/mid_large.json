@@ -374,40 +374,28 @@
       ]
     },
     {
-      "id": "own_per_share_growth",
-      "label": "Crecimiento propio y por acción",
-      "detail": "ventas por acción ≥ 10 % anual en 3 años, adquisiciones ≤ 10 % de las ventas y sin dilución (≤ 1 % de acciones en un año)",
+      "id": "organic_balance",
+      "label": "Crecimiento limpio de adquisiciones",
+      "detail": "fondo de comercio ≤ 15 % de los activos y adquisiciones de 3 años ≤ 10 % de las ventas",
       "conditions": [
         {
-          "signal": "revenue_per_share_cagr_3y_or_annual",
-          "min": 0.1
+          "signal": "goodwill_to_assets",
+          "max": 0.15
         },
         {
           "signal": "acquisitions_to_revenue_3y",
           "max": 0.1
-        },
-        {
-          "signal": "share_count_change",
-          "max": 0.01
         }
       ]
     },
     {
-      "id": "advantage_holds",
-      "label": "La ventaja aguanta al crecer",
-      "detail": "margen bruto estable frente a 3 años (caída ≤ 1 punto) y poco volátil (≤ 5 puntos en 5 años) creciendo ≥ 10 % anual",
+      "id": "high_margin_franchise",
+      "label": "Franquicia de margen bruto alto",
+      "detail": "margen bruto de 12 meses ≥ 55 % (economía de plataforma/marca/software)",
       "conditions": [
         {
-          "signal": "gross_margin_vs_3y",
-          "min": -0.01
-        },
-        {
-          "signal": "gross_margin_stability_5y",
-          "max": 0.05
-        },
-        {
-          "signal": "revenue_cagr_3y",
-          "min": 0.1
+          "signal": "gross_margin_ttm",
+          "min": 0.55
         }
       ]
     },

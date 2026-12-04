@@ -264,6 +264,7 @@ def simulate_portfolio(
     deep_fn: Optional[Callable[[int, int], Dict[str, Any]]] = None,
     sma_weeks: Optional[int] = None,
     val_basis: str = "all",
+    entry_veto_any_red: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Run one weekly realistic portfolio simulation (10 % per slot, max 10 positions, top 3/week)."""
     from src.deep import signals as S
@@ -583,7 +584,7 @@ def simulate_portfolio(
                         dr = deep_fn(ci, w)
                         dr_reds = int(dr["critical_reds"])
                         dr_str = int(dr["strengths_met"])
-                        if not S.passes_no_llm(dr, deep_rules):
+                        if not S.passes_no_llm(dr, deep_rules, veto_any_red=entry_veto_any_red):
                             n_deep_entry_rejected += 1
                             continue
                     alloc = min(nav_now * pos_size, cash_val)
@@ -1126,6 +1127,7 @@ def run(
             s_val_main = float(ep.get("val_expensive_below", val_main))
             s_val_basis = str(ep.get("val_basis", val_basis_def))
             s_sma_w = int(ep.get("sma_weeks", sma_def))
+            s_veto = list(ep.get("entry_veto_any_red") or []) or None
             b_keys = list(dict.fromkeys(
                 list(cfg["benchmarks"]["common"])
                 + ([sm["primary_benchmark"]] if sm.get("primary_benchmark") else [])
@@ -1146,7 +1148,7 @@ def run(
                     # Prueba A1 (idle cash in BIL)
                     sim_a1 = simulate_portfolio(
                         ds, skey, th, d_ent, emode, rf_adj, s_val_main, cost_bps,
-                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis, entry_veto_any_red=s_veto if d_ent else None,
                     )
                     m_a1 = equity_metrics(sim_a1["nav"], fridays, bench_adj, rf_adj, b_keys, roll_yrs, stress_yrs)
                     dd_a1 = drawdown_stats(sim_a1["nav"], fridays)["series"]
@@ -1155,7 +1157,7 @@ def run(
                     # Prueba A2 (idle cash in SPY)
                     sim_a2 = simulate_portfolio(
                         ds, skey, th, d_ent, emode, spy_adj, s_val_main, cost_bps,
-                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis, entry_veto_any_red=s_veto if d_ent else None,
                     )
                     m_a2 = equity_metrics(sim_a2["nav"], fridays, bench_adj, rf_adj, b_keys, roll_yrs, stress_yrs)
                     dd_a2 = drawdown_stats(sim_a2["nav"], fridays)["series"]
@@ -1241,11 +1243,13 @@ def run(
                             ds, skey, th, d_ent, emode, rf_adj, s_val_main, cost_bps,
                             delisted_inject=del_prim, delisted_stress_return=sr,
                             sma_weeks=s_sma_w, val_basis=s_val_basis,
+                            entry_veto_any_red=s_veto if d_ent else None,
                         )
                         st_a2 = simulate_portfolio(
                             ds, skey, th, d_ent, emode, spy_adj, s_val_main, cost_bps,
                             delisted_inject=del_prim, delisted_stress_return=sr,
                             sma_weeks=s_sma_w, val_basis=s_val_basis,
+                            entry_veto_any_red=s_veto if d_ent else None,
                         )
                         ma1_s = equity_metrics(st_a1["nav"], fridays, bench_adj, rf_adj, b_keys, [], [])
                         ma2_s = equity_metrics(st_a2["nav"], fridays, bench_adj, rf_adj, b_keys, [], [])
@@ -1318,11 +1322,11 @@ def run(
                     ep_de = bool(ep.get("deep_entry", True))
                     sa1_ep = simulate_portfolio(
                         ds, skey, th, ep_de, ep_mode, rf_adj, s_val_main, cost_bps,
-                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis, entry_veto_any_red=s_veto if ep_de else None,
                     )
                     sa2_ep = simulate_portfolio(
                         ds, skey, th, ep_de, ep_mode, spy_adj, s_val_main, cost_bps,
-                        sma_weeks=s_sma_w, val_basis=s_val_basis,
+                        sma_weeks=s_sma_w, val_basis=s_val_basis, entry_veto_any_red=s_veto if ep_de else None,
                     )
                     rec_nav_store[(skey, th, "a1")] = sa1_ep["nav"]
                     rec_nav_store[(skey, th, "a2")] = sa2_ep["nav"]
@@ -1342,13 +1346,14 @@ def run(
                         vb_m = float(spec_m.get("val_below", s_val_main))
                         sw_m = int(spec_m.get("sma_weeks", s_sma_w))
                         basis_m = str(spec_m.get("val_basis", s_val_basis))
+                        veto_m = list(spec_m.get("entry_veto_any_red") or []) or None
                         r1 = simulate_portfolio(
                             ds, skey, th, de_m, xm_m, rf_adj, vb_m, cost_bps,
-                            sma_weeks=sw_m, val_basis=basis_m,
+                            sma_weeks=sw_m, val_basis=basis_m, entry_veto_any_red=veto_m if de_m else None,
                         )
                         r2 = simulate_portfolio(
                             ds, skey, th, de_m, xm_m, spy_adj, vb_m, cost_bps,
-                            sma_weeks=sw_m, val_basis=basis_m,
+                            sma_weeks=sw_m, val_basis=basis_m, entry_veto_any_red=veto_m if de_m else None,
                         )
                         m1 = equity_metrics(r1["nav"], fridays, bench_adj, rf_adj, b_keys, [], stress_yrs)
                         m2 = equity_metrics(r2["nav"], fridays, bench_adj, rf_adj, ["SPY"], [], [])
@@ -1479,11 +1484,16 @@ def run(
                     ):
                         cnav = combine_sleeves(sl, fridays, tl, rebalance_cost_bps=reb_bps)
                         cm = equity_metrics(cnav, fridays, bench_adj, rf_adj, comb_bkeys, roll_yrs, stress_yrs)
+                        cdd = drawdown_stats(cnav, fridays)["series"]
                         vs_out[vname] = {
                             "label": vlabel,
                             "metrics": cm,
                             "alpha_12_18": _subperiod_alpha(cnav, fridays, spy_adj, "2012-01-01", "2018-12-31"),
                             "alpha_19_26": _subperiod_alpha(cnav, fridays, spy_adj, "2019-01-01", fridays[-1]),
+                            "series": {
+                                "nav": _downsample_series(cnav),
+                                "dd": _downsample_series(cdd),
+                            },
                         }
                     rec_combined[label_k]["modes"][mode] = vs_out
 

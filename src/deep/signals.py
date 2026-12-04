@@ -903,8 +903,17 @@ def evaluate_no_llm(
     }
 
 
-def passes_no_llm(result: Dict[str, Any], rules: List[Dict[str, int]]) -> bool:
-    """True when a DEEP --no-llm evaluation satisfies at least one configured (max_critical_reds, min_strengths) rule."""
+def passes_no_llm(
+    result: Dict[str, Any],
+    rules: List[Dict[str, int]],
+    veto_any_red: Optional[List[str]] = None,
+) -> bool:
+    """True when a DEEP --no-llm evaluation satisfies at least one configured (max_critical_reds, min_strengths) rule
+    and triggers none of the optional `veto_any_red` critical test names (used strictly at entry)."""
+    if veto_any_red:
+        reds = set(result.get("critical_red_names") or ())
+        if reds.intersection(veto_any_red):
+            return False
     cr = int(result["critical_reds"])
     sm = int(result["strengths_met"])
     return any(cr <= int(r["max_critical_reds"]) and sm >= int(r["min_strengths"]) for r in rules)

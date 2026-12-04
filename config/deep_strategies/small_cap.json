@@ -316,21 +316,13 @@
   },
   "strengths": [
     {
-      "id": "healthy_unit_economics",
-      "label": "Economía unitaria sana",
-      "detail": "margen bruto ≥ 40 % (o beneficio bruto / activos ≥ 35 %) y sin deterioro frente a 3 años (≥ −1 punto)",
+      "id": "high_gross_margin",
+      "label": "Margen bruto alto y sano",
+      "detail": "margen bruto de 12 meses ≥ 50 % y sin deterioro relevante frente a 3 años (≥ −1 punto)",
       "conditions": [
         {
-          "any_of": [
-            {
-              "signal": "gross_margin_ttm",
-              "min": 0.4
-            },
-            {
-              "signal": "gross_profit_to_assets_annual",
-              "min": 0.35
-            }
-          ]
+          "signal": "gross_margin_ttm",
+          "min": 0.5
         },
         {
           "signal": "gross_margin_vs_3y",
@@ -339,32 +331,21 @@
       ]
     },
     {
-      "id": "underlying_inflection",
-      "label": "Inflexión / motor subyacente rentable",
-      "detail": "margen operativo antes de I+D ≥ 12 % y margen operativo mejorando frente a 3 años (o ya ≥ 10 %)",
+      "id": "no_margin_peak",
+      "label": "Margen operativo normalizado (sin pico)",
+      "detail": "margen operativo actual entre −5 y +5 puntos frente a su media de 3 años (ni en pico artificial ni desplomándose)",
       "conditions": [
         {
-          "signal": "pre_rnd_operating_margin_ttm",
-          "min": 0.12
-        },
-        {
-          "any_of": [
-            {
-              "signal": "operating_margin_vs_3y",
-              "min": 0.0
-            },
-            {
-              "signal": "operating_margin_ttm",
-              "min": 0.1
-            }
-          ]
+          "signal": "operating_margin_vs_3y",
+          "min": -0.05,
+          "max": 0.05
         }
       ]
     },
     {
       "id": "own_per_share_growth",
       "label": "Crecimiento propio por acción",
-      "detail": "ventas por acción ≥ 12 % anual en 3 años, adquisiciones ≤ 15 % de ventas y dilución ≤ 3 % en el último año",
+      "detail": "ventas por acción ≥ 12 % anual en 3 años, adquisiciones ≤ 10 % de ventas y dilución ≤ 3 % en el último año",
       "conditions": [
         {
           "signal": "revenue_per_share_cagr_3y_or_annual",
@@ -372,7 +353,7 @@
         },
         {
           "signal": "acquisitions_to_revenue_3y",
-          "max": 0.15
+          "max": 0.1
         },
         {
           "signal": "diluted_shares_growth_yoy",
@@ -408,9 +389,9 @@
       ]
     },
     {
-      "id": "aligned_or_visible_demand",
-      "label": "Alineación o demanda visible",
-      "detail": "directivos con ≥ 5 % de acciones (o compras netas ≥ 100 k$ en mercado abierto) o cartera de pedidos ≥ crecimiento de ventas",
+      "id": "insider_alignment",
+      "label": "Directivos con piel en el juego",
+      "detail": "directivos y consejeros con ≥ 5 % de acciones o compras netas ≥ 100 k$ en mercado abierto en el último año",
       "conditions": [
         {
           "any_of": [
@@ -421,10 +402,6 @@
             {
               "signal": "insider_net_open_market",
               "min": 100000.0
-            },
-            {
-              "signal": "forward_book_vs_revenue",
-              "min": 0.0
             }
           ]
         }

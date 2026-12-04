@@ -305,7 +305,16 @@ def test_pme_and_top_k_groups_by_cik_and_combine_sleeves():
 def test_strategy_comparison_config_is_valid():
     cfg = P.load_config("strategy_comparison")
     assert cfg["study_id"] == "strategy_comparison"
-    assert cfg["version"] == "1.1.0"
+    assert cfg["version"] == "1.2.0"
+    from src.deep.signals import passes_no_llm
+    rules = cfg["entry"]["deep_no_llm_rules"]
+    veto = ["bought_growth", "gross_margin_falling", "structural_slowdown"]
+    # 1 benign red (e.g. dilution) passes even with strict 3-lethal veto
+    assert passes_no_llm({"critical_reds": 1, "strengths_met": 0, "critical_red_names": ["dilution"]}, rules, veto_any_red=veto) is True
+    # 1 lethal red is blocked at entry when veto_any_red is active, yet passes without it
+    bad = {"critical_reds": 1, "strengths_met": 5, "critical_red_names": ["gross_margin_falling"]}
+    assert passes_no_llm(bad, rules) is True
+    assert passes_no_llm(bad, rules, veto_any_red=veto) is False
     assert cfg["benchmarks"]["cash_etf"] == "BIL"
     assert cfg["entry"]["thresholds"] == [90, 85, 80]
     assert cfg["entry"]["deep_no_llm_rules"] == [{"max_critical_reds": 1, "min_strengths": 0}]

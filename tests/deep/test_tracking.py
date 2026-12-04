@@ -207,6 +207,7 @@ def test_deep_check_two_layers_recomputes_strategy_critical_signals_on_new_filin
                  "VALUES (1, '0000000002', 1, '2026-11-22', 'done', '3.0.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')")
     conn.execute("INSERT INTO signal VALUES (1, 'net_debt_to_maintenance_fcf', 0.5, '2026-09-30', 'sana', 'green')")
     conn.execute("INSERT INTO signal VALUES (1, 'roic_ttm', 0.25, '2026-09-30', 'alto', 'green')")
+    conn.execute("INSERT INTO signal VALUES (1, 'gross_margin_vs_3y', 0.01, '2026-09-30', 'estable', 'green')")
     conn.execute("INSERT INTO result (analysis_id, name, content) VALUES (1, 'numbers', ?)",
                  (json.dumps({"base": {"revenue": 1000.0, "margin": 0.2, "shares": 10.0, "price": 100.0, "as_of": "2026-09-30"},
                               "policy": {"discount_rate": 0.09, "terminal_growth": 0.025},
@@ -221,9 +222,10 @@ def test_deep_check_two_layers_recomputes_strategy_critical_signals_on_new_filin
     # Simulate a newer quarter (2026-12-31 > 2026-09-30) where net_debt_to_maintenance_fcf deteriorates into critical red (5.2x)
     monkeypatch.setattr(store, "load", lambda cik, cutoff: object())
     monkeypatch.setattr(T.S, "series", lambda cf: {"revenue_yoy": [("2026-12-31", 0.05), ("2026-09-30", 0.06)]})
-    monkeypatch.setattr(T.S, "company_signals", lambda cf, cutoff: [
+    monkeypatch.setattr(T.S, "company_signals", lambda cf, bm=None: [
         Signal("net_debt_to_maintenance_fcf", 5.2, "2026-12-31", "deuda disparada"),
         Signal("roic_ttm", 0.22, "2026-12-31", "roic alto"),
+        Signal("gross_margin_vs_3y", -0.015, "2026-12-31", "margen cede"),
     ])
     monkeypatch.setattr(T, "_review_narrative", lambda *args, **kwargs: ("k", "Rev.", "Rev."))
 

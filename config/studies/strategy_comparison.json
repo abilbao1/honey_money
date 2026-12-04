@@ -1,8 +1,8 @@
 {
   "study_id": "strategy_comparison",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Comparativa histórica de estrategias frente a índices",
-  "description": "Validación histórica 100 % mecánica, reproducible y point-in-time de value_investing (2.2.0), mid_large (4.1.0) y small_cap (4.1.0) frente a sus índices de referencia, con veto DEEP sin mínimo de fortalezas, percentil de valoración entre empresas rentables (vProf) y medias móviles 40/50/100 semanas.",
+  "description": "Validación histórica 100 % mecánica, reproducible y point-in-time de value_investing (2.2.0 / DEEP 1.5.0), mid_large (4.1.0 / DEEP 2.2.0) y small_cap (4.2.0 / DEEP 2.1.0) frente a sus índices de referencia, con fortalezas recalibradas, veto DEEP sin mínimo de fortalezas, veto estricto de 0 rojas en las 3 alertas letales de small_cap (solo entrada), percentil de valoración entre empresas rentables (vProf) y medias móviles 40/50/100 semanas.",
   "period": {
     "start": "2012-01-06",
     "end": "2026-11-20",
@@ -80,25 +80,26 @@
       "extra_benchmarks": ["IJR"],
       "candidate_min_market_cap_usd": 15000000,
       "exit_policy": {
-        "threshold": 85,
+        "threshold": 80,
         "deep_entry": true,
-        "exit_mode": "fast_combined",
+        "exit_mode": "fast_quality",
         "val_expensive_below": 50.0,
         "val_basis": "profitable",
         "sma_weeks": 40,
-        "note": "Universo 4.1.0 (sin REITs/SIC 65xx/RMR y con filtro anti-pico <= 2,5x); sobreextensión vProf < 50 + SMA 40s."
+        "entry_veto_any_red": ["bought_growth", "gross_margin_falling", "structural_slowdown"],
+        "note": "Universo 4.2.0 (umbral auto 80, sin REITs/SIC 65xx/RMR y filtro anti-pico <= 2,5x); veto de entrada 0 rojas en las 3 alertas letales; salida S2 (cal./mandato) + sobreextensión vProf < 50 y SMA 40s."
       },
       "exit_matrix": [
+        {"id": "s2_strict3_v50_s40", "label": "Veto 0r (3 letales) + S2 + vProf<50 SMA40s (ref. aprobada)", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 40, "entry_veto_any_red": ["bought_growth", "gross_margin_falling", "structural_slowdown"]},
+        {"id": "fast75_strict3_v50_s40", "label": "Veto 0r (3 letales) + combined < 75 + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 50.0, "sma_weeks": 40, "entry_veto_any_red": ["bought_growth", "gross_margin_falling", "structural_slowdown"]},
+        {"id": "deep1q_strict3_v50_s40", "label": "Veto 0r (3 letales) + DEEP 1r×1Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_1", "val_below": 50.0, "sma_weeks": 40, "entry_veto_any_red": ["bought_growth", "gross_margin_falling", "structural_slowdown"]},
+        {"id": "deep3q_strict3_v50_s40", "label": "Veto 0r (3 letales) + DEEP 1r×3Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_3", "val_below": 50.0, "sma_weeks": 40, "entry_veto_any_red": ["bought_growth", "gross_margin_falling", "structural_slowdown"]},
+        {"id": "s2_v50_s40", "label": "Veto <2r + S2 (cal./mandato) + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 40},
         {"id": "fast75_v50_s40", "label": "Veto <2r + combined < 75 + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 50.0, "sma_weeks": 40},
         {"id": "fast75_raw_v50_s40", "label": "Solo FAST + combined < 75 + vProf<50 SMA40s", "deep_entry": false, "exit_mode": "fast_combined", "val_below": 50.0, "sma_weeks": 40},
-        {"id": "fast75_no_ov", "label": "Veto <2r + combined < 75 sin llave precio", "deep_entry": true, "exit_mode": "fast_combined", "val_below": 0.0, "sma_weeks": 40},
-        {"id": "s2_v50_s40", "label": "Veto <2r + S2 (cal./mandato) + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 40},
         {"id": "s2_raw_v50_s40", "label": "Solo FAST + S2 + vProf<50 SMA40s", "deep_entry": false, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 40},
-        {"id": "deep1q_v50_s40", "label": "Veto <2r + DEEP 1r×1Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_1", "val_below": 50.0, "sma_weeks": 40},
-        {"id": "deep2q_v50_s40", "label": "Veto <2r + DEEP 1r×2Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_2", "val_below": 50.0, "sma_weeks": 40},
         {"id": "deep3q_v50_s40", "label": "Veto <2r + DEEP 1r×3Q + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep_persist_3", "val_below": 50.0, "sma_weeks": 40},
-        {"id": "deep2r_v50_s40", "label": "Veto <2r + DEEP ≥ 2r + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep", "val_below": 50.0, "sma_weeks": 40},
-        {"id": "s2_v50_s50", "label": "Veto <2r + S2 + vProf<50 SMA50s", "deep_entry": true, "exit_mode": "fast_quality", "val_below": 50.0, "sma_weeks": 50}
+        {"id": "deep2r_v50_s40", "label": "Veto <2r + DEEP ≥ 2r + vProf<50 SMA40s", "deep_entry": true, "exit_mode": "deep", "val_below": 50.0, "sma_weeks": 40}
       ]
     }
   ],
@@ -182,7 +183,7 @@
     {"signal": "guidance_missed_share", "severity": "warning", "strategies": ["VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"], "reason": "Requiere notas de prensa EX-99.1 y lectura LLM de guías."},
     {"signal": "customer_max_revenue_share", "severity": "warning", "strategies": ["SMALL_CAP_ASYMMETRY"], "reason": "Requiere el fichero XML de instancia del 10-K (no incluido en companyfacts.zip)."},
     {"signal": "buyback_price_to_value", "severity": "critical_partial", "strategies": ["VALUE_INVESTING"], "reason": "La tabla mensual de recompras y el precio normal del LLM no participan en capital_allocation_flags; sí entra el deterioro del fondo de comercio desde XBRL."},
-    {"signal": "insider_ownership_share / insider_net_open_market", "severity": "strength_partial", "strategies": ["SMALL_CAP_ASYMMETRY"], "reason": "Requiere Form 4 / 13D / DEF 14A. La fortaleza aligned_or_visible_demand evalúa únicamente forward_book_vs_revenue (cartera de pedidos / ingresos diferidos)."},
+    {"signal": "insider_ownership_share / insider_net_open_market", "severity": "strength_partial", "strategies": ["SMALL_CAP_ASYMMETRY"], "reason": "Requiere Form 4 / 13D / DEF 14A. La fortaleza informativa insider_alignment queda sin dato en el backtest sin red."},
     {"signal": "expectations_percentile (2012–2014)", "severity": "critical_partial", "strategies": ["MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY"], "reason": "Las tasas base a 5 años (point-in-time desde XBRL 2009) cierran su primer horizonte en 2014 (disponibles desde 2015); antes queda sin dato (gris) para no filtrar futuro."}
   ]
 }

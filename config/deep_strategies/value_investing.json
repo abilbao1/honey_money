@@ -1,6 +1,6 @@
 {
   "strategy_id": "VALUE_INVESTING",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "prompts_dir": "value_investing",
   "description": "DEEP profile for value_investing: good business cheap against prudent/no-growth value, 3-way blind growth triangulation (bottom-up Y1-2, SEC listed-sector S-curve, FF48+phase historical analogs) with data-anchored terminal growth, recovery scenarios for atypical year 1 with conservative asymmetric extremes, severity-tiered critical/warning checklist, calibrated value strengths, 3 qualitative focus checks, dividends & insider ownership, prudent buybacks, smell test, margin of safety + weighted return.",
   "framing": {
@@ -195,32 +195,29 @@
   },
   "strengths": [
     {
-      "id": "sustained_roic",
-      "label": "ROIC alto y estable en 5 años",
-      "detail": "ROIC actual ≥ 18 %, mínimo de 5 años ≥ 14 %, margen operativo mínimo ≥ 10 % y desviación ≤ 4,5 puntos",
+      "id": "no_growth_safety",
+      "label": "Margen de seguridad sin crecimiento",
+      "detail": "valor sin crecimiento ≥ 1,0× el precio actual (caja de mantenimiento descontada sin exigir expansión)",
       "conditions": [
-        {"signal": "roic_ttm", "min": 0.18},
-        {"signal": "roic_5y_min", "min": 0.14},
-        {"signal": "operating_margin_5y_min", "min": 0.10},
-        {"signal": "operating_margin_5y_std", "max": 0.045}
-      ]
-    },
-    {
-      "id": "fortress_balance",
-      "label": "Balance blindado",
-      "detail": "deuda neta ≤ 1 año de caja de mantenimiento − SBC (o caja neta)",
-      "conditions": [
-        {"signal": "net_debt_to_maintenance_fcf", "max": 1.0}
+        {"signal": "no_growth_value_to_price", "min": 1.0}
       ]
     },
     {
       "id": "organic_growth",
       "label": "Crecimiento orgánico limpio",
-      "detail": "fondo de comercio < 15 % de activos, ingresos 3 años ≥ +4 % anual y últimos 12 meses sin caída",
+      "detail": "fondo de comercio ≤ 15 % de activos, ingresos 3 años ≥ +4 % anual y últimos 12 meses sin caída",
       "conditions": [
         {"signal": "goodwill_to_assets", "max": 0.15},
         {"signal": "revenue_cagr_3y", "min": 0.04},
         {"signal": "revenue_ttm_yoy", "min": 0.0}
+      ]
+    },
+    {
+      "id": "active_reinvestment",
+      "label": "Reinvierte para sostener el negocio",
+      "detail": "reinversión (capex + I+D) ≥ 30 % del flujo de caja operativo (evita vacas de caja que se descapitalizan)",
+      "conditions": [
+        {"signal": "reinvestment_to_ocf", "min": 0.30}
       ]
     },
     {
@@ -240,24 +237,11 @@
       ]
     },
     {
-      "id": "disciplined_return",
-      "label": "Retorno disciplinado cubierto por caja",
-      "detail": "devolución cubierta por caja (≤ 100 %), SBC ≤ 20 % del FCF, sin indicios de recompra cara o deterioro y reduce acciones (≥ 1,5 %/año) o paga dividendo cubierto (≥ 2×)",
+      "id": "gross_margin_resilience",
+      "label": "Poder de precios intacto",
+      "detail": "margen bruto actual igual o superior a su media de 3 años (≥ 0 puntos)",
       "conditions": [
-        {"signal": "debt_funded_payout_ratio", "max": 1.0},
-        {"signal": "sbc_to_fcf_ttm", "max": 0.20},
-        {"signal": "capital_allocation_flags", "max": 0.5, "optional": true},
-        {
-          "any_of": [
-            {"signal": "share_count_change", "max": -0.015},
-            {
-              "all_of": [
-                {"signal": "dividend_yield_ttm", "min": 0.005},
-                {"signal": "dividend_coverage_ttm", "min": 2.0}
-              ]
-            }
-          ]
-        }
+        {"signal": "gross_margin_vs_3y", "min": 0.0}
       ]
     }
   ],
