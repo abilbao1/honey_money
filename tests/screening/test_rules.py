@@ -13,9 +13,9 @@ from src.strategy import StrategyError, load
 class Stub:
     """A company of the catalog with given metric values (None = not reported)."""
 
-    def __init__(self, foreign=False, **values):
+    def __init__(self, foreign=False, cik=None, **values):
         self.values = values
-        self.facts = type("F", (), {"is_foreign": foreign})()
+        self.facts = type("F", (), {"is_foreign": foreign, "cik": cik})()
 
     def get(self, name):
         v = self.values.get(name)
@@ -26,6 +26,9 @@ class Stub:
     def value(self, name):
         v = self.get(name)
         return v.value if v.ok else None
+
+    def annual_latest(self, concept):
+        return Value(None, NOT_REPORTED)
 
 
 def r(metric, op, value, **kw):
@@ -197,3 +200,49 @@ def test_exclude_sic_when_filters_loss_or_volatile_biotech_only():
     # Non-biotech (e.g. software 7372) with operating loss near breakeven and net cash IS allowed!
     d_saas = decide(Stub(**dict(base, operating_income_ttm=-2e6, operating_margin_ttm=-0.04, net_debt=-5e7)), "7372", spec)
     assert d_saas["passed"] is True
+
+
+def test_small_cap_excludes_real_estate_sics_rmr_cik_and_revenue_spikes():
+    from src.financials.metrics import _rev_growth_spike_ratio
+
+    sm = load("small")
+    ml = load("mid-large")
+    assert ml["selection"]["auto_threshold"] == 80 and ml["selection"]["manual_threshold"] == 75
+    spec = {"hygiene": sm["hygiene"], "mandate": sm["mandate"], "inputs": {}, "recency": sm["quality"]["recency"],
+            "business_model": sm["quality"]["business_model"]}
+    base = {"market_cap": 5e8, "revenue_ttm": 5e7, "revenue_growth_ttm_yoy": 0.25, "diluted_shares_growth_yoy": 0.02,
+            "operating_margin_ttm": 0.12, "maintenance_fcf_margin": 0.10, "operating_income_ttm": 6e6,
+            "net_debt_to_operating_income": 0.5, "revenue_growth_volatility": 0.15}
+
+    # SIC 65xx (e.g. MLP 6500, AXR 6552) excluded by hygiene in small_cap only
+    assert decide(Stub(**base), "6500", spec)["failure_type"] == "HYGIENE"
+    assert decide(Stub(**base), "6552", spec)["failure_type"] == "HYGIENE"
+    assert "6500" not in (ml["hygiene"].get("exclude_sic_codes") or [])
+    # RMR (CIK 0001644378, SIC 8742) excluded by CIK, while legitimate SIC 8742 consultancy passes
+    assert decide(Stub(cik="0001644378", **base), "8742", spec)["failure_type"] == "HYGIENE"
+    assert decide(Stub(cik="0000851520", **base), "8742", spec)["passed"] is True
+
+    # revenue_growth_spike_ratio calculation: floor 5%, normal case, negative 3Y, missing 3Y
+    assert _rev_growth_spike_ratio(Stub(revenue_growth_ttm_yoy=0.60, revenue_per_share_cagr_3y_or_annual=0.20)).value == pytest.approx(3.0)
+    assert _rev_growth_spike_ratio(Stub(revenue_growth_ttm_yoy=0.12, revenue_per_share_cagr_3y_or_annual=0.01)).value == pytest.approx(2.4)
+    assert _rev_growth_spike_ratio(Stub(revenue_growth_ttm_yoy=0.15, revenue_per_share_cagr_3y_or_annual=-0.05)).value == pytest.approx(3.0)
+    assert not _rev_growth_spike_ratio(Stub(revenue_growth_ttm_yoy=0.30)).ok
+
+    # Mandate rule sm_no_revenue_spike: <= 2.5 passes, > 2.5 fails ECONOMIC, missing passes
+    assert decide(Stub(**dict(base, revenue_growth_spike_ratio=2.4)), "7372", spec)["passed"] is True
+    assert decide(Stub(**dict(base, revenue_growth_spike_ratio=2.6)), "7372", spec)["failure_type"] == "ECONOMIC"
+    assert decide(Stub(**base), "7372", spec)["passed"] is True
+
+
+def test_strategy_hygiene_exclusion_schema_validation(tmp_path):
+    good = json.loads(json.dumps(load("small")))
+    bad_sic = dict(good, hygiene=dict(good["hygiene"], exclude_sic_codes="6500"))
+    p1 = tmp_path / "bad_sic.json"
+    p1.write_text(json.dumps(bad_sic), encoding="utf-8")
+    with pytest.raises(StrategyError, match="exclude_sic_codes"):
+        load(str(p1))
+    bad_cik = dict(good, hygiene=dict(good["hygiene"], exclude_ciks=["0001644378"]))
+    p2 = tmp_path / "bad_cik.json"
+    p2.write_text(json.dumps(bad_cik), encoding="utf-8")
+    with pytest.raises(StrategyError, match="exclude_ciks"):
+        load(str(p2))

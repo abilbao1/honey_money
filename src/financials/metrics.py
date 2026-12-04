@@ -1689,3 +1689,17 @@ def _rev_growth_volatility(c: Company) -> Value:
         return missing(NOT_COMPUTABLE, note, rev.as_of)
     return Value(val, OK, rev.as_of)
 
+
+@metric("revenue_growth_spike_ratio", window="TTM", unit="RATIO",
+        definition="Cociente entre el crecimiento de ingresos TTM YoY y max(CAGR 3a de ventas por acción, suelo de config): "
+                   "detecta picos puntuales de 1 año frente al ritmo sostenido.")
+def _rev_growth_spike_ratio(c: Company) -> Value:
+    gt = c.get("revenue_growth_ttm_yoy")
+    g3 = c.get("revenue_per_share_cagr_3y_or_annual")
+    if not (gt.ok and g3.ok):
+        return first_missing(gt, g3)
+    floor = float(param("revenue_growth_spike_floor"))
+    base = max(float(g3.value), floor)
+    return Value(float(gt.value) / base, OK, gt.as_of,
+                 f"TTM {gt.value:.1%} / max(3Y/sh {g3.value:.1%}, {floor:.0%})")
+

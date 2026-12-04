@@ -27,7 +27,8 @@ SCHEMA_VERSION = "3"
 TOP_KEYS = {"strategy_id", "strategy_version", "schema_version", "description", "hygiene", "mandate", "quality",
             "penalties", "valuation", "selection"}
 KEYS = {
-    "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics", "exclude_sic_when"},
+    "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics",
+                "exclude_sic_codes", "exclude_ciks", "exclude_sic_when"},
     "quality": {"description", "recency", "peers", "business_model", "min_pillar_coverage", "pillars"},
     "recency": {"period_weights", "transition_weights", "cagr_span_weights", "drawdown_decay_per_year", "drawdown_min_factor"},
     "peers": {"group_by", "min_group_size"},
@@ -97,6 +98,10 @@ def _check(d: Dict[str, Any], where: str) -> None:
     bad = set(hyg.get("exclude_profiles", [])) - set(profile_names())
     if bad:
         raise StrategyError(f"{where}: hygiene.exclude_profiles names unknown profiles {sorted(bad)}")
+    if "exclude_sic_codes" in hyg and not (isinstance(hyg["exclude_sic_codes"], list) and all(isinstance(x, str) for x in hyg["exclude_sic_codes"])):
+        raise StrategyError(f"{where}: hygiene.exclude_sic_codes must be a list of SIC strings")
+    if "exclude_ciks" in hyg and not (isinstance(hyg["exclude_ciks"], dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in hyg["exclude_ciks"].items())):
+        raise StrategyError(f"{where}: hygiene.exclude_ciks must be an object mapping 10-digit CIK strings to reasons")
     for i, ex in enumerate(hyg.get("exclude_sic_when", [])):
         ew = f"{where} hygiene.exclude_sic_when[{i}]"
         _keys(ex, {"sic_codes", "sic_prefixes", "reason", "rule"}, ew, {"reason", "rule"})

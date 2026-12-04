@@ -1,6 +1,6 @@
 {
   "strategy_id": "MID_LARGE_COMPOUNDER",
-  "strategy_version": "4.0.0",
+  "strategy_version": "4.1.0",
   "schema_version": "3",
   "description": "Compounders medianos y grandes: empresas que aumentan su caja por acción durante muchos años reinvirtiendo con rentabilidades altas, con ventaja visible, crecimiento propio y balance sano, a un precio que no descuenta todo ese futuro. Peligro: el crecimiento que se agota, el que se compra caro o el que ya está pagado en el precio. Diseño y calibración: config/studies/growth_persistence.json (federales study growth-persistence).",
   "hygiene": {
@@ -571,11 +571,11 @@
     "ev_floor_to_market_cap": 0.5
   },
   "selection": {
-    "description": "Puerta FAST -> DEEP: calidad >= 60, cobertura completa y contraste 10-K limpio; combinada = Q^0,85 × V^0,15 (la prueba de carteras del estudio: con más peso del precio se eligen peores negocios); >= 90 automático (tope 10), 80-90 manual, < 80 bloqueado para DEEP nuevo.",
+    "description": "Puerta FAST -> DEEP: calidad >= 60, cobertura completa y contraste 10-K limpio; combinada = Q^0,85 × V^0,15; >= 80 automático (tope 10, calibrado con el estudio comparativo 2012-2026 donde el tramo 80-85 concentra los compounders reales y bate a SPY en 2012-2018 y 2019-2026), 75-80 manual, < 75 bloqueado para DEEP nuevo.",
     "min_quality": 60,
     "quality_exponent": 0.85,
-    "auto_threshold": 90,
-    "manual_threshold": 80,
+    "auto_threshold": 80,
+    "manual_threshold": 75,
     "max_auto_companies": 10
   }
 }

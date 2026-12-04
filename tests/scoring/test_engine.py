@@ -26,9 +26,9 @@ SICS = ["7372", "5311", "3560", "2834", "2836", "1311", "4911", "7389"]
 # ---------------------------------------------------------------------------
 
 class Stub:
-    def __init__(self, values, foreign=False):
+    def __init__(self, values, foreign=False, cik=None):
         self.values = values
-        self.facts = type("F", (), {"is_foreign": foreign})()
+        self.facts = type("F", (), {"is_foreign": foreign, "cik": cik})()
 
     def get(self, name):
         v = self.values.get(name)
@@ -39,6 +39,9 @@ class Stub:
     def value(self, name):
         v = self.get(name)
         return v.value if v.ok else None
+
+    def annual_latest(self, concept):
+        return Value(None, NOT_REPORTED)
 
 
 def _series(level, growth, noise, rnd, n=6, positive=False):
@@ -101,6 +104,8 @@ def synthetic_company(i, names, rnd):
             vals[n] = rnd.uniform(-0.6, 0.6) if rnd.random() < 0.95 else None
         elif n == "revenue_growth_ttm_yoy":
             vals[n] = (rnd.uniform(0.7, 1.5) if rnd.random() < 0.08 else (-0.05 + 0.4 * latent + rnd.gauss(0, 0.08))) if rnd.random() < 0.9 else None
+        elif n == "revenue_growth_spike_ratio":
+            vals[n] = rnd.uniform(0.3, 4.5) if rnd.random() < 0.9 else None
         elif n == "accruals_to_assets":
             vals[n] = rnd.uniform(-0.15, 0.2)
         elif n == "market_cap":
@@ -303,7 +308,9 @@ def test_integrity_signals_respect_the_lookback():
 
 def _leaves(node, path=()):
     """(path, value) of every parameter: numbers, booleans and the choices that are strings."""
-    if isinstance(node, dict):
+    if path == ("hygiene", "exclude_ciks") and isinstance(node, dict):
+        yield path, node
+    elif isinstance(node, dict):
         for k, v in node.items():
             if k in ("description", "id", "reason", "strategy_id", "strategy_version", "schema_version", "metric",
                      "series", "base", "signal"):
@@ -325,6 +332,8 @@ def _set(d, path, value):
 
 
 def _alternatives(path, value):
+    if path == ("hygiene", "exclude_ciks"):
+        return [{}]
     if isinstance(value, bool):
         return [not value]
     if isinstance(value, (int, float)):
@@ -378,15 +387,22 @@ def _filter_run(strat, base):
     filt = {"hygiene": strat["hygiene"], "mandate": strat["mandate"], "inputs": {}, "recency": {},
             "business_model": strat["quality"]["business_model"]}
     return fingerprint([(d["passed"], d["failure_type"]) for d in
-                        (decide(Stub(r["vals"], foreign=r["foreign"]), r["sic"], filt) for r in base)])
+                        (decide(Stub(r["vals"], foreign=r["foreign"], cik=r.get("cik")), r["sic"], filt) for r in base)])
 
 
 @pytest.mark.parametrize("name", ["mid-large", "small", "value-investing"])
 def test_every_filter_parameter_has_an_effect(name):
     strat = copy.deepcopy(load(name))
-    base = universe_of(strat, n=4000, seed=3)
+    base = universe_of(strat, n=6000, seed=3)
     for r in base[::5]:                    # clinical biotech: SIC 2834 with little revenue
         r["sic"], r["vals"]["revenue_ttm"] = "2834", 1e6
+    exc_sics = strat["hygiene"].get("exclude_sic_codes") or []
+    for idx, sic_code in enumerate(exc_sics):
+        base[idx * 7 + 1]["sic"] = sic_code
+        base[idx * 7 + 1]["foreign"] = False
+    for idx, cik_code in enumerate(strat["hygiene"].get("exclude_ciks") or {}):
+        base[idx * 7 + 2]["cik"] = cik_code
+        base[idx * 7 + 2]["foreign"] = False
     ref = _filter_run(strat, base)
     assert not _without_effect(strat, ("hygiene", "mandate"), lambda s: _filter_run(s, base), ref)
 

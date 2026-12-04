@@ -21,6 +21,12 @@ def _hygiene(c, profile: str, hyg: Dict[str, Any], sic: str = ""):
     if hyg.get("exclude_foreign_issuers") and c.facts.is_foreign:
         return "HYGIENE", "foreign private issuer (20-F / 40-F), out of scope"
     sic_s = "" if sic is None else str(sic)
+    cik_s = str(getattr(c.facts, "cik", "") or "").zfill(10) if getattr(c.facts, "cik", None) else ""
+    exc_ciks = hyg.get("exclude_ciks") or {}
+    if cik_s and cik_s in exc_ciks:
+        return "HYGIENE", exc_ciks[cik_s]
+    if sic_s and sic_s in (hyg.get("exclude_sic_codes") or ()):
+        return "HYGIENE", f"SIC {sic_s} is excluded by this strategy"
     for ex in hyg.get("exclude_sic_when", []):
         matched = (sic_s in ex.get("sic_codes", ())) or (
             bool(ex.get("sic_prefixes")) and sic_s.startswith(tuple(ex["sic_prefixes"]))
