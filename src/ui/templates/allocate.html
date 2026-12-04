@@ -48,8 +48,8 @@
 {% else %}
 
 <!-- 2. Explicit Macro Context & Cash Honesty Block -->
-<div class="card mb-3 {% if m.review_watchlist %}border-warning{% endif %}">
-  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 {% if m.review_watchlist %}bg-amber-lt{% endif %}">
+<div class="card mb-3 {% if m.alert_level %}border-warning{% endif %}">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 {% if m.alert_level %}bg-amber-lt{% endif %}">
     <h3 class="card-title m-0">Contexto Macro y disciplina de liquidez</h3>
     <div class="d-flex flex-wrap gap-2 small">
       {% if m.available %}

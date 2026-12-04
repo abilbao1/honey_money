@@ -38,9 +38,11 @@
 {% else %}
 {% set s = view.snap %}
 
-{% if s.tactical.review_watchlist %}
-<div class="alert alert-warning mb-3">
-  <strong>Aviso táctico activo:</strong> {{ s.tactical.note }}
+{% if s.tactical.alert_level %}
+<div class="alert {% if s.tactical.alert_level >= 3 %}alert-danger{% else %}alert-warning{% endif %} mb-3" role="alert">
+  <div>
+    <strong>Aviso Macro «{{ s.tactical.alert_label }}» (nivel {{ s.tactical.alert_level }} de 3):</strong> {{ s.tactical.note }}
+  </div>
 </div>
 {% endif %}
 

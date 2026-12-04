@@ -11,7 +11,8 @@ PROMPTS_DIR = settings.FEDERALES_ROOT / "config" / "technical_prompts"
 
 @lru_cache(maxsize=1)
 def load() -> Dict[str, Any]:
-    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    from src import user_settings
+    return user_settings.apply("technical", json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
 
 
 def prompt(name: str) -> str:

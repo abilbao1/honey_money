@@ -123,7 +123,7 @@ def run(
                 "allow_pyramiding": int(plan["allow_pyramiding"]),
                 "thesis_state": plan["fundamental_context"]["thesis_state"],
                 "alert_level": plan["fundamental_context"]["alert_level"],
-                "macro_review_watchlist": int(bool(plan["macro_context"]["review_watchlist"])),
+                "macro_alert_level": int(plan["macro_context"]["alert_level"]),
                 "profile_json": profile,
                 "plan_json": plan,
                 "explain_json": commentary,

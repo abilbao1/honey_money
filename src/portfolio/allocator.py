@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from src.deep import fmt
 from src.portfolio.config import load as load_portfolio_cfg
 from src.portfolio.metrics import weekly_returns
 from src.technical import bridge as tech_bridge
@@ -183,23 +184,31 @@ def evaluate_new_money(
         "spy_drawdown_52w": tac.get("spy_drawdown_52w"),
         "credit_state": cred.get("state", "normal"),
         "hy_sharp_widening": bool(cred.get("sharp_widening")),
-        "review_watchlist": bool(tac.get("review_watchlist")),
+        "alert_level": int(tac.get("alert_level") or 0),
+        "alert_label": tac.get("alert_label"),
+        "stressed_tranches": False,
     }
-    review_wl = bool(macro_contract.get("review_watchlist"))
+    alert_level = int(macro_contract.get("alert_level") or 0)
+    alert_label = macro_contract.get("alert_label")
     vix_state = str(macro_contract.get("vix_state") or "normal")
     spy_state = str(tac.get("spy_state") or "normal")
-    is_macro_stressed = bool(review_wl or vix_state == "panico" or macro_contract.get("hy_sharp_widening"))
+    is_macro_stressed = bool(macro_contract.get("stressed_tranches"))
     is_macro_complacent = bool(vix_state == "complacencia" and spy_state == "alcista")
 
     default_tranches = list(tcfg["planning"]["default_tranches_pct"])
     stressed_tranches = list(tcfg["planning"]["stressed_tranches_pct"])
     active_tranche_scheme = stressed_tranches if is_macro_stressed else default_tranches
+    scheme_txt = " / ".join(fmt.num(w * 100, 1).removesuffix(",0") for w in active_tranche_scheme) + " %"
 
     macro_warnings: List[str] = []
-    if review_wl:
+    if is_macro_stressed:
         macro_warnings.append(
-            "Aviso táctico Macro activo (revisar Watchlist): posible volatilidad o caídas adicionales. "
-            "El módulo técnico reduce el tramo inicial al 25 % (reparto 25 / 37,5 / 37,5 %) para reservar liquidez ante soportes más profundos."
+            f"Aviso Macro «{alert_label}»: posible volatilidad o caídas adicionales. Las entradas usan los tramos "
+            f"prudentes ({scheme_txt}) para reservar liquidez ante soportes más profundos."
+        )
+    elif alert_level:
+        macro_warnings.append(
+            f"Aviso Macro «{alert_label}»: conviene revisar la Watchlist; los tramos de entrada siguen siendo los habituales."
         )
     elif is_macro_complacent:
         macro_warnings.append(
@@ -222,11 +231,12 @@ def evaluate_new_money(
         "hy_oas": (cred.get("hy_oas") or {}).get("value"),
         "us10y": (rates.get("us10y") or {}).get("value"),
         "us10y_real": (rates.get("us10y_real") or {}).get("value"),
-        "review_watchlist": review_wl,
+        "alert_level": alert_level,
+        "alert_label": alert_label,
         "is_stressed": is_macro_stressed,
         "is_complacent": is_macro_complacent,
         "tranche_scheme_pct": active_tranche_scheme,
-        "tranche_scheme_label": "25 / 37,5 / 37,5 % (prudente)" if is_macro_stressed else "40 / 30 / 30 % (habitual)",
+        "tranche_scheme_label": scheme_txt + (" (prudente)" if is_macro_stressed else " (habitual)"),
         "tactical_note": tac.get("note") or "Sin corte Macro cargado; ejecuta «Actualizar» para refrescar el clima de mercado.",
         "warnings": macro_warnings,
         "reasons": list(alloc_m.get("reasons") or []),

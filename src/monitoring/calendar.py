@@ -468,31 +468,6 @@ def sync_calendar(
                     "dedup_key": f"ms:{a['id']}:{mr['id']}",
                 })
 
-        # 4. Verified SEC future dates extracted by DEEP (`datum.kind='date'`)
-        dat_rows = conn.execute(
-            "SELECT x.id, x.fields, x.quote, d.form, d.filed_at FROM datum x "
-            "JOIN document d ON d.id=x.document_id WHERE d.cik=? AND x.kind='date' AND x.verified=1",
-            (cik,),
-        ).fetchall()
-        for dr in dat_rows:
-            try:
-                fields = json.loads(dr["fields"]) if isinstance(dr["fields"], str) else (dr["fields"] or {})
-            except Exception:
-                continue
-            ev_dt = _to_iso_date(fields.get("date"))
-            if not ev_dt or ev_dt < cutoff or ev_dt > (cut_d + timedelta(days=365)).isoformat():
-                continue
-            desc = str(fields.get("event") or fields.get("description") or dr["quote"][:100]).strip()
-            events_to_write.append({
-                "cik": cik, "ticker": ticker, "strategy_id": "",
-                "event_type": "sec_date", "event_date": ev_dt, "time_hint": "",
-                "status": "confirmed", "source": "sec_datum",
-                "title": f"{ticker}: fecha clave SEC ({dr['form']})",
-                "detail": desc,
-                "payload": {"form": dr["form"], "filed_at": dr["filed_at"]},
-                "dedup_key": f"sec_date:{cik}:{ev_dt}:{dr['id']}",
-            })
-
         upsert(
             conn,
             "company_sync_state",
@@ -561,7 +536,7 @@ def list_calendar_events(
             continue
         if event_type == "dividend" and et not in ("ex_dividend", "dividend_pay"):
             continue
-        if event_type == "milestone" and et not in ("milestone", "sec_date"):
+        if event_type == "milestone" and et != "milestone":
             continue
         payload = {}
         try:

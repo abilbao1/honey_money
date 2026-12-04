@@ -94,8 +94,8 @@ def test_unified_calendar_hierarchy_and_clean_dividends(tmp_path: Path):
         "ANF": {"earnings_dates": ["2027-01-15"], "ex_div": "2020-03-05", "pay_div": "2020-03-16"},
         "DECK": {"earnings_dates": [], "ex_div": None, "pay_div": None},
     }
-    filings_map = {
-        "DECK": [
+    filings_map = {   # keyed by CIK, as sync_calendar looks them up
+        "0000910521": [
             {"form": "8-K", "items": "2.02,9.01", "filingDate": "2026-07-23"},
             {"form": "8-K", "items": "2.02,9.01", "filingDate": "2026-10-22"},
         ],

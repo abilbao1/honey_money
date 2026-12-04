@@ -208,6 +208,19 @@ def latest_fast_quality_map() -> Dict[Tuple[str, str], Dict[str, Any]]:
     return out
 
 
+_NO_DEEP_KEYS = (
+    "analysis_id", "deep_cutoff", "discount_rate", "expected_return", "expected_return_at_analysis",
+    "weighted_value", "max_acceptable_price", "attractive_low", "attractive_high", "distance_to_max_pct",
+    "thesis_state", "alert_level", "alert_label", "risk_level", "fast_quality_fallback", "tech_status",
+    "tech_status_es",
+)
+
+
+def no_deep_snapshot() -> Dict[str, Any]:
+    """Same keys as a DEEP snapshot, all empty: screens can read them without special cases."""
+    return {"has_deep": False, **{k: None for k in _NO_DEEP_KEYS}}
+
+
 def deep_snapshot_for_pair(
     conn: sqlite3.Connection,
     cik: str,
@@ -219,7 +232,7 @@ def deep_snapshot_for_pair(
     """Loads latest finished DEEP analysis for `(cik, strategy_id)` and recalculates expected return
     at `current_price_usd` without touching or duplicating DEEP valuation formulas."""
     if not strategy_id or strategy_id == "UNASSIGNED":
-        return {"has_deep": False}
+        return no_deep_snapshot()
 
     row = conn.execute(
         "SELECT a.id, a.cik, a.cutoff, a.price, f.strategy_id, f.id AS fast_run_id "
@@ -229,7 +242,7 @@ def deep_snapshot_for_pair(
         (cik, strategy_id),
     ).fetchone()
     if not row:
-        return {"has_deep": False}
+        return no_deep_snapshot()
 
     aid = int(row["id"])
     ctx = tech_bridge.load_deep_context(conn, aid, as_of)

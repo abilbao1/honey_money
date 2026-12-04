@@ -10,4 +10,5 @@ CONFIG_FILE = REPO_ROOT / "config" / "portfolio.json"
 
 @lru_cache(maxsize=1)
 def load() -> Dict[str, Any]:
-    return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    from src import user_settings
+    return user_settings.apply("portfolio", json.loads(CONFIG_FILE.read_text(encoding="utf-8")))

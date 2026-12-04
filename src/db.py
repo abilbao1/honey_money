@@ -492,7 +492,7 @@ CREATE TABLE IF NOT EXISTS calendar_event (
     cik TEXT NOT NULL,
     ticker TEXT NOT NULL,
     strategy_id TEXT NOT NULL DEFAULT '',
-    event_type TEXT NOT NULL,            -- earnings | ex_dividend | dividend_pay | milestone | sec_date
+    event_type TEXT NOT NULL,            -- earnings | ex_dividend | dividend_pay | milestone
     event_date TEXT NOT NULL,
     time_hint TEXT NOT NULL DEFAULT '',  -- bmo | amc | dmh | ''
     status TEXT NOT NULL DEFAULT 'estimated',  -- confirmed | estimated
@@ -589,7 +589,25 @@ CREATE TABLE IF NOT EXISTS journal_note (
 CREATE INDEX IF NOT EXISTS idx_journal_note_cik ON journal_note (cik, note_date DESC);
 """
 
-MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10]     # applied in order; an applied migration is never edited
+SCHEMA_11 = """
+-- The calendar keeps results, dividends and DEEP milestones: dates quoted in filings (regulatory
+-- deadlines and the like) are no longer shown.
+DELETE FROM calendar_event WHERE event_type = 'sec_date';
+
+-- The user's own choices from Ajustes (src/settings.py). config/ keeps the defaults; a key here
+-- overrides one default for this installation only (outside git, so `git pull` never clashes).
+-- The Macro alert has three levels (Vigilancia, Tensión, Pánico) instead of a yes/no flag.
+ALTER TABLE technical_plan RENAME COLUMN macro_review_watchlist TO macro_alert_level;
+
+CREATE TABLE user_setting (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,      -- JSON
+    updated_at TEXT NOT NULL
+);
+"""
+
+MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
+              SCHEMA_11]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

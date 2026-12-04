@@ -8,8 +8,9 @@ Hard rules (never overridden by any LLM):
        - fundamental confirmation (`thesis_state == "reforzada"` and `alert_level == 0`),
        - technical confirmation (uptrend/range breakout without extreme overextension),
        - breakout level strictly `<= maximum_acceptable_price`.
-  5. Macro stress (`review_watchlist`, VIX panic, credit widening) or high stock volatility drops the
-     initial tranche to 25 % of target position so dry powder is kept for deeper supports.
+  5. A Macro alert from config/macro.json `stressed_tranches_from_level` on (Tensión, Pánico), a
+     fundamental caution or high stock volatility switches to the prudent tranches (smaller first one)
+     so dry powder is kept for deeper supports.
 """
 from typing import Any, Dict, List, Optional
 
@@ -70,7 +71,8 @@ def build_position_plan(
     block_from = int(pcfg["block_entry_alert_level_from"])
 
     vix_state = macro_contract.get("vix_state", "normal")
-    review_wl = bool(macro_contract.get("review_watchlist"))
+    macro_level = int(macro_contract.get("alert_level") or 0)
+    macro_stressed = bool(macro_contract.get("stressed_tranches"))
     hy_wide = bool(macro_contract.get("hy_sharp_widening"))
 
     raw_pos_pct = float(current_position_pct)
@@ -126,12 +128,8 @@ def build_position_plan(
 
     # 3. Volatility / macro regime -> tranche sizing (40/30/30 normal vs 25/37.5/37.5 convulsed)
     stressed_reasons: List[str] = []
-    if review_wl:
-        stressed_reasons.append("aviso táctico macro activo (revisar Watchlist)")
-    if vix_state == "panico":
-        stressed_reasons.append("VIX en zona de pánico")
-    if hy_wide:
-        stressed_reasons.append("ensanchamiento rápido del crédito High Yield")
+    if macro_stressed:
+        stressed_reasons.append(f"aviso Macro «{macro_contract.get('alert_label')}»")
     if atr_pct >= float(pcfg["high_atr_pct_warning"]):
         stressed_reasons.append(f"volatilidad diaria alta de la acción (ATR {atr_pct:.1%})")
     if fundamental_caution:
@@ -162,7 +160,7 @@ def build_position_plan(
     if is_stressed:
         warnings.append(
             "Entorno convulso o de cautela (" + ", ".join(stressed_reasons)
-            + "): se reduce el tramo inicial al 25 % para guardar liquidez ante posibles caídas adicionales."
+            + "): se usan los tramos prudentes, con un primer tramo menor, para guardar liquidez ante posibles caídas adicionales."
         )
 
     # 5. Filter support zones strictly under maximum_acceptable_price
@@ -293,7 +291,7 @@ def build_position_plan(
         plan_status = "ENTER_INITIAL" if pos_pct == 0.0 else "ENTER_PARTIAL"
         preferred_strategy = "STAGGERED_VALUE_ACCUMULATION" if is_stressed else "HYBRID_ENTRY"
 
-        if review_wl and align["status"] in ("IN_ATTRACTIVE_RANGE", "BELOW_ATTRACTIVE_RANGE"):
+        if macro_level and align["status"] in ("IN_ATTRACTIVE_RANGE", "BELOW_ATTRACTIVE_RANGE"):
             warnings.append(
                 "Oportunidad en vigilancia: clima macro tenso con precio en rango atractivo y tesis intacta; "
                 "se propone entrada escalonada empezando con tramo prudente."
@@ -497,7 +495,9 @@ def build_position_plan(
             "spy_drawdown_52w": macro_contract.get("spy_drawdown_52w"),
             "credit_state": macro_contract.get("credit_state"),
             "hy_sharp_widening": hy_wide,
-            "review_watchlist": review_wl,
+            "alert_level": macro_level,
+            "alert_label": macro_contract.get("alert_label"),
+            "stressed_tranches": macro_stressed,
         },
         "tranches": tranches,
         "pyramiding_plan": pyramiding_plan,

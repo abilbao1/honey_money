@@ -538,7 +538,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         f"<span>Corte {_esc(a['cutoff'])}</span>"
         f"<span>{_esc(fast.strategy_id)} {_esc(fast.strategy_version)}</span>"
         f"<span>Puesto {_esc(sel['rank'])} en FAST</span>"
-        f"<span>Precio <strong>{_esc(F.price(a['price']))}</strong></span>"
+        f"<span>Precio en el corte <strong>{_esc(F.price(a['price']))}</strong></span>"
         f"<span>Análisis #{a['id']} · config {_esc(a['deep_config_version'])}</span>"
         f"</div>"
         f"{warns}"
@@ -637,7 +637,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
     asym_th = "<th class='num'>Asimetría (bajista)</th>" if show_asym else ""
     risk_th = _esc(framing.get("danger_short_label", "Riesgo"))
     table = ("<div class='table-wrap'><table><thead><tr>"
-             "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio</th>"
+             "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio en el corte</th>"
              f"<th class='num'>Rent. ponderada</th>{mos_th}{asym_th}<th class='num'>Valor ponderado</th>"
              f"<th>{risk_th}</th><th>Estado</th><th>Alerta salida</th><th>Preguntas 1–{len(qs)}</th>"
              "</tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>") if trs else "<p>Todavía no hay análisis terminados en este corte.</p>"

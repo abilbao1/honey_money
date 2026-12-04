@@ -38,12 +38,8 @@ def render_markdown(snap: Dict[str, Any]) -> str:
         "",
     ]
 
-    if t["review_watchlist"]:
-        note_clean = t["note"].removeprefix("AVISO TÁCTICO: ")
-        L += [
-            "> **AVISO TÁCTICO — Revisar watchlist:** " + note_clean,
-            "",
-        ]
+    if t["alert_level"]:
+        L += [f"> **Aviso Macro nivel {t['alert_level']} — {t['alert_label']}:** {t['note']}", ""]
 
     credit_badges: List[str] = []
     if c.get("direction") not in (None, "sin_dato", "estable"):
@@ -165,7 +161,7 @@ def render_markdown(snap: Dict[str, Any]) -> str:
         "## 4. Contexto ligero para DEEP y contrato para `tecnica`",
         "",
         f"- **Línea DEEP:** {snap['deep_context_line']}",
-        f"- **Bandera `review_watchlist`:** `{'sí' if t['review_watchlist'] else 'no'}`",
+        f"- **Aviso Macro:** nivel {t['alert_level']}{' (' + t['alert_label'] + ')' if t['alert_label'] else ' (sin aviso)'}",
         "",
     ]
 

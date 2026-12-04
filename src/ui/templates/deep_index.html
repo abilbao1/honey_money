@@ -103,7 +103,7 @@
             + '<div class="text-secondary small text-truncate" style="max-width:420px;">' + (r.headline || "") + '</div>';
         }
       },
-      { title: "Precio", field: "price", width: 92, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },
+      { title: "Precio en el análisis", field: "price", width: 92, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },
       {
         title: "Rent. pond.", field: "weighted_return", width: 112, hozAlign: "right", sorter: "number",
         formatter: function(cell) {

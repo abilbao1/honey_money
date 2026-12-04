@@ -34,7 +34,8 @@ def test_panic_and_credit_stress_triggers_watchlist_and_reduces_small_caps():
     assert snap["tactical"]["vix_state"] == "panico"
     assert snap["tactical"]["vix_backwardation"] is True
     assert snap["tactical"]["spy_state"] == "correccion"
-    assert snap["tactical"]["review_watchlist"] is True
+    assert snap["tactical"]["alert_level"] == 2          # VIX >= 28 and backwardation: Tensión
+    assert snap["technical_contract"]["stressed_tranches"] is True
 
     # Soft allocation shifts toward Value and away from Small Caps, always bounded and summing to 1.0
     w = snap["allocation"]["suggested_weights"]
@@ -44,7 +45,7 @@ def test_panic_and_credit_stress_triggers_watchlist_and_reduces_small_caps():
     assert w["SMALL_CAP_ASYMMETRY"] >= cfg["allocation"]["min_weight"]
 
     md = report.render_markdown(snap)
-    assert "AVISO TÁCTICO" in md
+    assert "Aviso Macro nivel 2 — Tensión" in md
     assert "No es asesoramiento financiero" in md
     assert "comprar" not in md.lower() and "vender" not in md.lower()
 
@@ -73,13 +74,13 @@ def test_complacency_low_rates_relaxed_credit_tilts_toward_growth_and_small():
     assert snap["curve"]["state"] == "normal"
     assert snap["tactical"]["vix_state"] == "complacencia"
     assert snap["tactical"]["spy_state"] == "alcista"
-    assert snap["tactical"]["review_watchlist"] is False
+    assert snap["tactical"]["alert_level"] == 0
 
     w = snap["allocation"]["suggested_weights"]
     assert abs(sum(w.values()) - 1.0) < 1e-6
     assert w["MID_LARGE_COMPOUNDER"] > cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
     assert w["SMALL_CAP_ASYMMETRY"] > cfg["allocation"]["base_weights"]["SMALL_CAP_ASYMMETRY"]
-    assert snap["technical_contract"]["review_watchlist"] is False
+    assert snap["technical_contract"]["alert_level"] == 0
     assert "VALUE_INVESTING" in report.render_markdown(snap)
 
 
@@ -87,7 +88,7 @@ def test_empty_series_does_not_crash():
     snap = engine.evaluate({}, "2026-11-27", internal={})
     assert snap["rates"]["level"] == "sin_dato"
     assert snap["credit"]["state"] == "sin_dato"
-    assert snap["tactical"]["review_watchlist"] is False
+    assert snap["tactical"]["alert_level"] == 0
     assert abs(sum(snap["allocation"]["suggested_weights"].values()) - 1.0) < 1e-6
     assert "Contexto de mercado" in report.render_markdown(snap)
 
@@ -112,12 +113,12 @@ def test_credit_3m_jump_triggers_alert_and_watchlist_even_in_normal_level():
     assert snap["credit"]["sharp_widening_1m"] is False
     assert snap["credit"]["sharp_widening_3m"] is True
     assert snap["credit"]["sharp_widening"] is True
-    assert snap["tactical"]["review_watchlist"] is True
+    assert snap["tactical"]["alert_level"] == 1          # credit widening alone: Vigilancia
     assert snap["technical_contract"]["hy_sharp_widening_3m"] is True
-    assert snap["technical_contract"]["review_watchlist"] is True
+    assert snap["technical_contract"]["stressed_tranches"] is False
     md = report.render_markdown(snap)
     assert "salto rápido 3m" in md
-    assert "AVISO TÁCTICO" in md
+    assert "Aviso Macro nivel 1 — Vigilancia" in md
 
 
 def test_explain_validator_and_filler_enforce_grounding_and_citations():
@@ -192,7 +193,7 @@ def test_explain_validator_and_filler_enforce_grounding_and_citations():
 def test_credit_direction_short_rates_iwm_qqq_pullback_and_internal_thermometer():
     cfg = macro_cfg.load()
     n = 260
-    # 1. Tense HY easing (-1.0 pt over 3m) + 2Y falling + IWM -14% pullback (SPY flat) -> Small Caps boosted & review_watchlist
+    # 1. Tense HY easing (-1.0 pt over 3m) + 2Y falling + IWM -14% pullback (SPY flat) -> Small Caps boosted & Macro alert
     hy_easing = [6.2] * (n - 64) + [6.2 - 1.0 * i / 63 for i in range(64)]  # ends at 5.2% (tenso, estrechandose)
     us2y_falling = [4.5] * (n - 64) + [4.5 - 0.7 * i / 63 for i in range(64)]
     iwm_pull = [220.0] * (n - 30) + [220.0 - 31.0 * i / 29 for i in range(30)]  # -14.1% drawdown
@@ -219,7 +220,7 @@ def test_credit_direction_short_rates_iwm_qqq_pullback_and_internal_thermometer(
     assert snap["tactical"]["spy_state"] == "alcista"
     assert snap["tactical"]["iwm_state"] == "correccion"
     assert snap["tactical"]["qqq_state"] == "correccion"
-    assert snap["tactical"]["review_watchlist"] is True
+    assert snap["tactical"]["alert_level"] == 1          # index pullbacks without credit stress: Vigilancia
     assert snap["allocation"]["suggested_weights"]["SMALL_CAP_ASYMMETRY"] > cfg["allocation"]["base_weights"]["SMALL_CAP_ASYMMETRY"]
 
     # 2. Internal thermometer: attractive DEEP return in Small (+16% vs 11% hurdle) & stretched Value (+7.5% vs 9%)
@@ -322,3 +323,27 @@ def test_mid_large_compounders_no_high_real_rate_penalty_but_react_to_rate_veloc
                                         "deep_analysed": 0, "deep_weighted_return_median": None}}
     snap_str = engine.evaluate({**base_neutral, "us10y_real": _make_series([1.2] * n)}, "2026-11-27", internal=int_str, cfg=cfg)
     assert snap_str["allocation"]["suggested_weights"]["MID_LARGE_COMPOUNDER"] < cfg["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"]
+
+
+def _alert_series(vix, spy_drop=0.0, hy_jump=0.0, n=260):
+    return {
+        "hy_oas": _make_series([3.5] * (n - 25) + [3.5 + hy_jump * i / 24 for i in range(25)]),
+        "vix": _make_series([18.0] * (n - 5) + [vix] * 5),
+        "vix3m": _make_series([50.0] * n),
+        "spy": _make_series([500.0] * (n - 30) + [500.0 * (1 - spy_drop * i / 29) for i in range(30)]),
+    }
+
+
+def test_macro_alert_has_three_levels():
+    cfg = macro_cfg.load()
+    lv = lambda **kw: engine.evaluate(_alert_series(**kw), "2026-11-27", internal={}, cfg=cfg)["tactical"]
+    assert lv(vix=18.0)["alert_level"] == 0
+    assert lv(vix=24.0)["alert_level"] == 1                       # VIX 22-28: Vigilancia
+    assert lv(vix=18.0, spy_drop=0.12)["alert_level"] == 1        # S&P 500 -12 %: Vigilancia
+    assert lv(vix=18.0, hy_jump=1.5)["alert_level"] == 1          # credit widening alone
+    assert lv(vix=18.0, spy_drop=0.12, hy_jump=1.5)["alert_level"] == 2   # credit + index fall: Tensión
+    assert lv(vix=30.0)["alert_level"] == 2                       # VIX >= 28
+    assert lv(vix=30.0, spy_drop=0.22)["alert_level"] == 3        # S&P 500 -22 % with VIX >= 28: Pánico
+    top = lv(vix=45.0)
+    assert top["alert_level"] == 3 and top["alert_label"] == "Pánico"
+    assert "disciplina" in top["note"]

@@ -139,7 +139,8 @@
     <span class="text-secondary small">Solo necesitas Ticker, Tipo, Fecha, Acciones y Precio USD · Estrategia, EUR/USD y Comisión se autorrellenan</span>
   </div>
   <div class="card-body py-3">
-    <form method="post" action="/portfolio/trade" id="trade-form" class="row g-2 align-items-end">
+    <form method="post" action="/portfolio/trade" id="trade-form" class="row g-2 align-items-end" data-price-check>
+      <input type="hidden" name="price_confirmed" value="" />
       <div class="col-6 col-sm-4 col-lg-2">
         <label class="form-label small mb-1">Ticker EE. UU.</label>
         <input type="text" name="ticker" id="tf-ticker" value="{{ prefill_ticker }}" class="form-control form-control-sm text-uppercase" placeholder="Ej. DECK" required />

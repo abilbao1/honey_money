@@ -1416,7 +1416,7 @@ def load_company_360_view(
             sel_aid = int(strat_analyses[0]["id"])
 
         deep_view = load_deep_company_view(sel_aid) if sel_aid else None
-        deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso) if sel_strat != "UNASSIGNED" else {"has_deep": False}
+        deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso)
 
         # Live Technical plan adjusted to REAL portfolio weight & user's target position weight
         default_tw = float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12))
@@ -1611,7 +1611,6 @@ _CAL_COLORS = {
     "ex_dividend": "#16a34a",
     "dividend_pay": "#0d9488",
     "milestone": "#d97706",
-    "sec_date": "#7c3aed",
 }
 
 _CAL_KIND_ES = {
@@ -1619,7 +1618,6 @@ _CAL_KIND_ES = {
     "ex_dividend": "Ex-dividendo",
     "dividend_pay": "Pago dividendo",
     "milestone": "Hito DEEP",
-    "sec_date": "Fecha SEC",
 }
 
 
@@ -1800,7 +1798,7 @@ def load_news_calendar_view(
 
 
 def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> List[Dict[str, Any]]:
-    """Upcoming 15 days for Homepage: reads unified `calendar_event` first, falling back to DEEP rules/SEC dates."""
+    """Upcoming 15 days for Homepage: reads unified `calendar_event` first, falling back to DEEP milestones."""
     if conn is None:
         return []
     horizon = (date.fromisoformat(today_iso) + timedelta(days=15)).isoformat()
@@ -1851,33 +1849,6 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
                 "url": f"/deep/{r['analysis_id']}",
             })
 
-        dat_rows = conn.execute(
-            "SELECT x.fields, x.quote, d.form, d.filed_at, c.ticker "
-            "FROM datum x JOIN document d ON d.id=x.document_id JOIN company c ON c.cik=d.cik "
-            "WHERE x.kind='date' AND x.verified=1",
-        ).fetchall()
-        seen = set()
-        for dr in dat_rows:
-            try:
-                fields = json.loads(dr["fields"]) if isinstance(dr["fields"], str) else (dr["fields"] or {})
-                ev_dt = str(fields.get("date") or "")[:10]
-                if len(ev_dt) == 10 and today_iso <= ev_dt <= horizon:
-                    desc = str(fields.get("event") or fields.get("description") or dr["quote"][:100])
-                    key = (ev_dt, dr["ticker"], desc[:40])
-                    if key not in seen:
-                        seen.add(key)
-                        events.append({
-                            "date": ev_dt,
-                            "ticker": dr["ticker"],
-                            "kind": f"SEC {dr['form']}",
-                            "event_type": "sec_date",
-                            "status": "confirmed",
-                            "status_es": "Confirmada",
-                            "title": desc,
-                            "url": "/deep",
-                        })
-            except Exception:
-                continue
     except sqlite3.OperationalError:
         pass
     events.sort(key=lambda e: (e["date"], e["ticker"]))
@@ -1982,6 +1953,18 @@ def load_settings_health_view() -> Dict[str, Any]:
         conn.close()
 
 
+# Label of each home inbox item: only objective triggers and thesis alerts say «Revisar DEEP».
+_ATTENTION_PILL = {
+    "concentration_position": "Peso de la posición",
+    "concentration_sector": "Peso del sector",
+    "above_ceiling": "Sobre el techo DEEP",
+    "correlation": "Correlación",
+    "corporate_action_notice": "Evento corporativo",
+    "deep_alert": "Alerta de tesis",
+    "watchlist_price": "Precio",
+}
+
+
 def load_dashboard_summary() -> Dict[str, Any]:
     """Minimalist 4-block homepage payload: (1) Macro 1-line strip + full Update button,
     (2) 3-tier 'Requiere tu atención' inbox + weekly summary, (3) Compact Portfolio pulse,
@@ -1994,12 +1977,13 @@ def load_dashboard_summary() -> Dict[str, Any]:
     context_items: List[Dict[str, Any]] = []
 
     m = macro.get("snap") if macro.get("available") else None
-    if m and (m.get("tactical") or {}).get("review_watchlist"):
+    tac = (m or {}).get("tactical") or {}
+    if tac.get("alert_level"):
         context_items.append({
-            "kind": "macro_review_watchlist",
-            "severity": "amber",
-            "title": "Aviso táctico Macro: conviene revisar la Watchlist",
-            "detail": m["tactical"].get("note", "Repunte de volatilidad o diferenciales de crédito."),
+            "kind": "macro_alert",
+            "severity": "red" if tac["alert_level"] >= 3 else "amber",
+            "title": f"Aviso Macro «{tac['alert_label']}» (nivel {tac['alert_level']} de 3): conviene revisar la Watchlist",
+            "detail": tac.get("note", ""),
             "url": "/watchlist",
             "cta": "Revisar Watchlist",
         })
@@ -2084,7 +2068,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
 
     # Portfolio & Watchlist alerts: severe ones to needs_review, opportunities/info to context_items
     for al in pf["alerts"] + wl["alerts"]:
-        entry = {**al, "cta": "Ver detalle"}
+        entry = {**al, "cta": "Ver detalle", "pill": _ATTENTION_PILL.get(al.get("kind"), "Atención")}
         if al.get("severity") == "red" or al.get("kind") == "deep_alert":
             needs_review.append(entry)
         else:

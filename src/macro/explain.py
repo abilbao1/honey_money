@@ -295,7 +295,7 @@ def build_user_prompt(snap: Dict[str, Any], vals: Dict[str, str], headlines: Lis
         f"- Curva 10A − 2A: estado **{cv['state']}**. {cv['note']}",
         f"- VIX: estado **{t['vix_state']}**, backwardation: {'sí' if t['vix_backwardation'] else 'no'}.",
         f"- S&P 500 (SPY): estado **{t['spy_state']}**, sobre SMA200: {t['spy_above_sma200']}.",
-        f"- Bandera táctica `review_watchlist`: {'sí' if t['review_watchlist'] else 'no'}. {t['note']}",
+        f"- Aviso Macro: nivel {t['alert_level']} de 3{' (' + t['alert_label'] + ')' if t['alert_label'] else ''}. {t['note']}",
         "- Orientación dinero nuevo (Python): " + " · ".join(alloc["reasons"]),
     ]
     markers_lines = [f"- {{{k}}} = {v}" for k, v in vals.items()]

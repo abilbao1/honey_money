@@ -27,7 +27,7 @@
           <span>CIK <code>{{ view.cik }}</code></span>
           <span>{{ comp.industry_ff12 }} · {{ comp.industry_ff48 }}</span>
           {% if view.price_usd is not none %}
-            <span class="num">Precio actual: <strong>{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
+            <span class="num">Precio hoy: <strong>{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
           {% endif %}
         </div>
       </div>
@@ -217,7 +217,8 @@
         <span class="text-secondary small">Compra congela foto DEEP · Venta pide motivo</span>
       </div>
       <div class="card-body">
-        <form method="post" action="/portfolio/trade" class="row g-2 align-items-end">
+        <form method="post" action="/portfolio/trade" class="row g-2 align-items-end" data-price-check>
+          <input type="hidden" name="price_confirmed" value="" />
           <input type="hidden" name="ticker" value="{{ view.ticker }}" />
           <input type="hidden" name="strategy_id" value="{{ pos.strategy_id if pos else view.selected_strategy }}" />
           <input type="hidden" name="return_to" value="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario" />

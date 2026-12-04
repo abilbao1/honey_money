@@ -3,7 +3,7 @@
 Every answer is kept in the `llm_call` table under the hash of its stage and prompt, so the same
 prompt is never asked twice: a run without new documents spends no tokens.
 
-Two backends (environment variable DEEP_LLM_BACKEND, default in config/deep.json):
+Backends (chosen in Ajustes; else environment variable DEEP_LLM_BACKEND; else config/deep.json):
 - api:   src/llm (Groq, Gemini... configurable). If the daily quota runs out, DEEP stops and the next
          run continues where it left off.
 - skill: the prompt is written to data/deep/queue/<key>.request.json and the run goes on with what
@@ -33,9 +33,15 @@ class Unavailable(RuntimeError):
     stays at its stage and the next one goes on."""
 
 
-def backend() -> str:
+def env_or_config_backend() -> str:
     cfg = load()["llm"]
     return os.getenv(cfg["backend_env"], cfg["default_backend"]).strip().lower()
+
+
+def backend() -> str:
+    """skill, api or none. The mode chosen in Ajustes wins over DEEP_LLM_BACKEND and config/deep.json."""
+    from src import user_settings
+    return user_settings.stored().get("deep_llm_mode") or env_or_config_backend()
 
 
 def queue_dir() -> Path:

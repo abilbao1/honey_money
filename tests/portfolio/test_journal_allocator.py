@@ -99,7 +99,7 @@ def _seed_tech_plan(conn, cik, ticker, strategy_id, analysis_id, price=95.0, cut
         "INSERT OR REPLACE INTO technical_plan "
         "(cik, strategy_id, ticker, analysis_id, cutoff, config_version, price, max_acceptable_price, "
         "plan_status, regime, extension, technical_reliability, allow_average_down, allow_pyramiding, "
-        "thesis_state, alert_level, macro_review_watchlist, profile_json, plan_json, created_at) "
+        "thesis_state, alert_level, macro_alert_level, profile_json, plan_json, created_at) "
         "VALUES (?,?,?,?,?,'1.0.0',?,?, 'ENTER_INITIAL','UPTREND','NORMAL','HIGH',1,0,'intacta',0,0, ?, '{}', ?)",
         (cik, strategy_id, ticker, analysis_id, cutoff, price, price * 1.2, json.dumps(prof), f"{cutoff}T10:00:00"),
     )
@@ -278,9 +278,9 @@ def test_new_money_assistant_edge_cases_multistrategy_and_stressed_macro(tmp_pat
         "cutoff": "2026-06-01",
         "rates": {"level": "altos", "us10y": {"value": 4.8}, "us10y_real": {"value": 2.4}},
         "credit": {"state": "normal", "sharp_widening": True, "hy_oas": {"value": 4.1}},
-        "tactical": {"vix_state": "cautela", "vix": {"value": 25.0}, "spy_state": "correccion", "spy_drawdown_52w": -0.11, "review_watchlist": True, "note": "Aviso táctico activo."},
+        "tactical": {"vix_state": "cautela", "vix": {"value": 25.0}, "spy_state": "correccion", "spy_drawdown_52w": -0.11, "alert_level": 2, "alert_label": "Tensión", "note": "Tensión en el mercado."},
         "allocation": {"suggested_weights": {"VALUE_INVESTING": 0.48, "MID_LARGE_COMPOUNDER": 0.35, "SMALL_CAP_ASYMMETRY": 0.17}, "reasons": []},
-        "technical_contract": {"vix": 25.0, "vix_state": "cautela", "vix_backwardation": False, "spy_above_sma200": True, "spy_drawdown_52w": -0.11, "credit_state": "normal", "hy_sharp_widening": True, "review_watchlist": True},
+        "technical_contract": {"vix": 25.0, "vix_state": "cautela", "vix_backwardation": False, "spy_above_sma200": True, "spy_drawdown_52w": -0.11, "credit_state": "normal", "hy_sharp_widening": True, "alert_level": 2, "alert_label": "Tensión", "stressed_tranches": True},
     }
 
     # Case 1: Empty portfolio + stressed macro -> 25/37.5/37.5 tranches, ordered by expected return, ANF excluded above ceiling

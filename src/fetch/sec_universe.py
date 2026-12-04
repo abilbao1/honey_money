@@ -149,9 +149,23 @@ def run(on_date: Optional[str] = None) -> Dict[str, Path]:
     return {"universe": universe_file}
 
 
-def load_universe(data_cutoff: str) -> List[dict]:
-    """Issuers of universe_snapshot_<cutoff>.json, with SIC codes from sic_codes.json."""
-    path = universe_dir() / f"universe_snapshot_{data_cutoff[:10]}.json"
+def latest_universe_date(on_or_before: str) -> Optional[str]:
+    """Date of the newest universe snapshot on or before the given date (None when there is none)."""
+    dates = sorted(p.stem.rsplit("_", 1)[-1] for p in universe_dir().glob("universe_snapshot_*.json"))
+    dates = [d for d in dates if d <= on_or_before[:10]]
+    return dates[-1] if dates else None
+
+
+def load_universe(data_cutoff: str, allow_earlier: bool = False) -> List[dict]:
+    """Issuers of universe_snapshot_<cutoff>.json, with SIC codes from sic_codes.json.
+
+    FAST needs the snapshot of its exact date (prices and universe must match). Company-level work
+    (a DEEP review on today's date) only needs a company's share classes, so `allow_earlier` uses the
+    newest snapshot on or before the cutoff."""
+    day = data_cutoff[:10]
+    if allow_earlier:
+        day = latest_universe_date(day) or day
+    path = universe_dir() / f"universe_snapshot_{day}.json"
     if not path.is_file():
         raise FileNotFoundError(f"No universe for {data_cutoff[:10]} ({path}); run `federales fetch universe` that day.")
     logger.info(f"Loading US universe from {path}")

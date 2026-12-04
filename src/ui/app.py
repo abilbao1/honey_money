@@ -344,6 +344,18 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    @app.get("/api/portfolio/price-check")
+    def api_portfolio_price_check(ticker: str, trade_date: str = "", price_usd: str = ""):
+        conn = connect()
+        try:
+            warn = pf_store.check_trade_price(conn, ticker, trade_date or date.today().isoformat(),
+                                              float(price_usd.replace(",", ".")))
+            return JSONResponse({"warning": warn["message"] if warn else None})
+        except ValueError:
+            return JSONResponse({"warning": None})     # the trade form reports invalid input itself
+        finally:
+            conn.close()
+
     @app.post("/portfolio/trade")
     def portfolio_trade(
         ticker: str = Form(...),
@@ -358,11 +370,17 @@ def create_app() -> FastAPI:
         close_reason: str = Form(""),
         exit_reason: str = Form(""),
         target_weight_pct: str = Form(""),
+        price_confirmed: str = Form(""),
         return_to: str = Form("/portfolio"),
     ):
         dest = return_to if return_to.startswith("/") else "/portfolio"
         conn = connect()
         try:
+            px = float(price_usd.replace(",", "."))
+            if price_confirmed != "1":
+                warn = pf_store.check_trade_price(conn, ticker, trade_date or date.today().isoformat(), px)
+                if warn:
+                    return _redirect_msg(dest, err=warn["message"] + " No se ha registrado: vuelve a enviarla y confirma el aviso.")
             tw_raw = _opt_float(target_weight_pct)
             tw = (tw_raw / 100.0) if tw_raw is not None else None
             is_sell = str(trade_type or "").strip().upper() == "SELL"
@@ -372,7 +390,7 @@ def create_app() -> FastAPI:
                 trade_type=trade_type,
                 trade_date=trade_date or date.today().isoformat(),
                 shares=float(shares.replace(",", ".")),
-                price_usd=float(price_usd.replace(",", ".")),
+                price_usd=px,
                 strategy_id=strategy_id or None,
                 fx_eurusd=_opt_float(fx_eurusd),
                 commission_usd=_opt_float(commission_usd) or 0.0,
@@ -390,7 +408,7 @@ def create_app() -> FastAPI:
                 snap_msg = " Foto de tesis congelada en el Diario." if res["snapshot"].get("has_deep") else " Registrada en el Diario (sin tesis DEEP)."
             return _redirect_msg(
                 dest,
-                msg=f"{kind_es} registrada: {tr['shares']:g} acc. de {tr['ticker']} a {tr['price_usd']:.2f} $.{snap_msg}",
+                msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.{snap_msg}",
             )
         except Exception as exc:
             return _redirect_msg(dest, err=str(exc))

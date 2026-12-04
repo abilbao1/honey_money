@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Deterministic market-climate and multi-strategy context for Value, Mid/Large Compounders and Small/Micro Caps (daily/weekly market prices + credit direction/CCC/NFCI + short-term 2Y rates + IWM/QQQ/SPY + internal FAST/DEEP thermometer).",
   "cache_max_age_hours": 12,
   "history_years": 10,
@@ -88,6 +88,13 @@
       "sma_window": 200,
       "pullback_drawdown": -0.10,
       "bear_drawdown": -0.20
+    },
+    "alert_levels": {
+      "description": "Market alert: 1 Vigilancia (VIX from watch.vix_from, fast credit widening or an index pullback), 2 Tension (VIX from tension.vix_from, VIX backwardation, or credit widening together with an index pullback), 3 Panico (VIX from panic.vix_from, or S&P 500 drawdown at or below panic.spy_drawdown with VIX from panic.spy_drawdown_with_vix_from). From stressed_tranches_from_level on, entries use the prudent tranches of config/technical.json.",
+      "watch": {"vix_from": 22.0},
+      "tension": {"vix_from": 28.0},
+      "panic": {"vix_from": 40.0, "spy_drawdown": -0.20, "spy_drawdown_with_vix_from": 28.0},
+      "stressed_tranches_from_level": 2
     }
   },
   "allocation": {

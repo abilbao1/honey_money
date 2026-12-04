@@ -311,8 +311,8 @@ def _macro(args) -> None:
     alloc = snap["allocation"]
     w_str = " · ".join(f"{k}: {v:.0%}" for k, v in alloc["suggested_weights"].items())
     print(f"Orientación dinero nuevo: {w_str}")
-    if snap["tactical"]["review_watchlist"]:
-        print("AVISO TÁCTICO: conviene revisar la watchlist de DEEP.")
+    if snap["tactical"]["alert_level"]:
+        print(f"Aviso Macro nivel {snap['tactical']['alert_level']} ({snap['tactical']['alert_label']}): {snap['tactical']['note']}")
     if snap.get("explain_status") == "waiting":
         print(
             f"Petición de explicación macro esperando respuesta en {deep_llm.queue_dir()} "

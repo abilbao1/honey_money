@@ -140,7 +140,7 @@ def _universe_for_cik(cutoff: str, cik: str) -> List[Dict[str, Any]]:
         from src.fetch.sec_universe import load_universe
 
         by_cik = {}
-        for u in load_universe(cutoff):
+        for u in load_universe(cutoff, allow_earlier=True):
             by_cik.setdefault(u["cik"], []).append(u)
         _UNIVERSE_BY_CIK_CACHE[cutoff] = by_cik
     return by_cik.get(cik, [])
@@ -160,7 +160,12 @@ def _market_for_ticker(ticker: str, cutoff: str) -> Dict[str, Any]:
                 _MARKET_DATA_CACHE[(cutoff, sym.upper())] = rec
             _MARKET_DATA_CACHE[(cutoff, "__LOADED__")] = {"loaded": True}
         if key not in _MARKET_DATA_CACHE:
-            rec = YFinanceProvider().get_market_data([ticker], data_cutoff=cutoff).get(ticker, {})
+            from src.screening.offline import OfflineIsolationError
+
+            try:
+                rec = YFinanceProvider().get_market_data([ticker], data_cutoff=cutoff).get(ticker, {})
+            except OfflineIsolationError:
+                rec = {}  # no FAST market snapshot for this date (a review on today's date)
             if not rec or not rec.get("price"):
                 # Fallback to fresh portfolio market cache (e.g. during blind «Revisar DEEP» on today's date)
                 try:

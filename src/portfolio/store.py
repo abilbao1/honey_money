@@ -277,6 +277,46 @@ def lookup_autofill(
     }
 
 
+def check_trade_price(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    trade_date: str,
+    price_usd: float,
+    online: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """A warning when the price typed for a trade departs from that day's close by more than the
+    tolerance in config/portfolio.json `trades.price_tolerance_pct` (adjustable in Ajustes).
+    None when it is within tolerance or there is no close to compare (no cached prices, or the newest
+    close is more than a week older than the trade)."""
+    from src.deep.fmt import pct, price
+
+    tdate = str(trade_date)[:10]
+    comp = resolve_us_company(conn, ticker_or_cik)
+    mkt = fetch_market_batch([comp["ticker"]], max(tdate, date.today().isoformat()), online=online).get(comp["ticker"])
+    close, close_date = latest_close(mkt, cutoff=tdate) if mkt is not None else (None, None)
+    if close is None or (date.fromisoformat(tdate) - date.fromisoformat(close_date[:10])).days > 7:
+        return None
+    # Cached closes are adjusted for later splits: undo them to compare with the price paid that day.
+    last_date = str(mkt["date"].iloc[-1])
+    close *= split_factor_between(splits_for_cik(conn, comp["cik"]), close_date, last_date)
+    tol = float(load()["trades"]["price_tolerance_pct"])
+    dev = float(price_usd) / close - 1.0
+    if abs(dev) <= tol:
+        return None
+    return {
+        "ticker": comp["ticker"],
+        "close": round(close, 2),
+        "close_date": close_date,
+        "deviation": dev,
+        "tolerance": tol,
+        "message": (
+            f"El precio de {comp['ticker']} ({price(float(price_usd), 2)}) se aparta un {pct(abs(dev), 1)} "
+            f"del cierre del {close_date} ({price(close, 2)}); el margen de aviso es ±{pct(tol, 0)}. "
+            "Revisa que no falte o sobre un decimal."
+        ),
+    }
+
+
 def splits_for_cik(conn: sqlite3.Connection, cik: str) -> List[Tuple[str, float]]:
     """Same-class splits for one CIK: unified registry merged with SQLite corporate_split (manual rows win)."""
     from src.financials import splits as splits_reg

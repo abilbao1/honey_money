@@ -326,6 +326,41 @@ def _relative_return(a_pts: SeriesPoints, b_pts: SeriesPoints, n_days: int) -> O
     return round((a1 / a0) / (b1 / b0) - 1.0, 4)
 
 
+ALERT_LABELS = {0: None, 1: "Vigilancia", 2: "Tensión", 3: "Pánico"}
+
+
+def _alert_level(vix: Optional[float], backwardation: bool, credit_widening: bool, spy_dd: Optional[float],
+                 spy_pullback: bool, qqq_pullback: bool, iwm_pullback: bool,
+                 th: Dict[str, Any]) -> Tuple[int, List[str]]:
+    """Market alert level 0-3 and the reasons for it (thresholds in config/macro.json alert_levels)."""
+    pullbacks = [lbl for lbl, hit in (("S&P 500", spy_pullback), ("Nasdaq-100", qqq_pullback),
+                                      ("Russell 2000", iwm_pullback)) if hit]
+    pull_txt = "corrección en " + ", ".join(pullbacks) if pullbacks else ""
+    vix_txt = f"VIX en {vix:.1f}".replace(".", ",") if vix is not None else ""
+    pn, tn, wt = th["panic"], th["tension"], th["watch"]
+    spy_txt = f"S&P 500 {spy_dd * 100:+.1f} % desde máximos".replace(".", ",") if spy_dd is not None else ""
+    if vix is not None and vix >= pn["vix_from"]:
+        return 3, [vix_txt]
+    if vix is not None and spy_dd is not None and spy_dd <= pn["spy_drawdown"] and vix >= pn["spy_drawdown_with_vix_from"]:
+        return 3, [spy_txt, vix_txt]
+    reasons: List[str] = []
+    if vix is not None and vix >= tn["vix_from"]:
+        reasons.append(vix_txt)
+    if backwardation:
+        reasons.append("volatilidad a corto plazo por encima de la de 3 meses")
+    if credit_widening and pullbacks:
+        reasons += ["crédito High Yield ensanchándose rápido", pull_txt]
+    if reasons:
+        return 2, reasons
+    if vix is not None and vix >= wt["vix_from"]:
+        reasons.append(vix_txt)
+    if credit_widening:
+        reasons.append("crédito High Yield ensanchándose rápido")
+    if pullbacks:
+        reasons.append(pull_txt)
+    return (1, reasons) if reasons else (0, [])
+
+
 def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
                        spy_pts: SeriesPoints, spy_s: Dict[str, Any],
                        qqq_pts: SeriesPoints, qqq_s: Dict[str, Any],
@@ -360,41 +395,32 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
     qqq_pullback = bool(qqq_ev["drawdown_52w"] is not None and qqq_ev["drawdown_52w"] <= th_q["pullback_drawdown"])
     iwm_pullback = bool(iwm_ev["drawdown_52w"] is not None and iwm_ev["drawdown_52w"] <= th_i["pullback_drawdown"])
 
-    review_watchlist = bool(
-        vix_state == "panico"
-        or backwardation
-        or credit.get("sharp_widening")
-        or spy_pullback
-        or iwm_pullback
-        or qqq_pullback
-    )
-
-    if review_watchlist:
-        if vix_state == "panico" or backwardation:
-            tactical_note = (
-                "AVISO TÁCTICO: estrés elevado en mercado (VIX / estructura a corto plazo). Conviene revisar la watchlist "
-                "de empresas con tesis intacta en DEEP que hayan caído a zonas de soporte o precio atractivo."
-            )
-        elif credit.get("sharp_widening"):
-            tactical_note = (
-                "AVISO TÁCTICO: los diferenciales de crédito (HY/CCC) se han ensanchado rápido. "
-                "Conviene revisar la watchlist de empresas con balance sólido y tesis intacta en DEEP que puedan estar cayendo arrastradas."
-            )
-        elif iwm_pullback and not spy_pullback:
-            tactical_note = (
-                "AVISO TÁCTICO: corrección en small caps (IWM ≥ 10 % bajo máximos aunque el S&P 500 aguante). "
-                "Históricamente las caídas ≥ 10–20 % de IWM bajo su media de 200 abren las mejores ventanas por tramos en small caps con caja neta."
-            )
+    level, reasons = _alert_level(v_vix, backwardation, bool(credit.get("sharp_widening")),
+                                  spy_ev["drawdown_52w"], spy_pullback, qqq_pullback, iwm_pullback,
+                                  cfg["thresholds"]["alert_levels"])
+    joined = "; ".join(reasons)
+    cause = (joined[:1].upper() + joined[1:] + ". ") if joined else ""
+    if level == 3:
+        tactical_note = (
+            f"{cause}Las caídas con pánico suelen abrir las mejores ventanas en "
+            "empresas con tesis intacta en DEEP, pero solo por tramos prudentes y siguiendo el plan: no adelantes "
+            "compras ni vendas por miedo; la disciplina importa más que nunca."
+        )
+    elif level == 2:
+        tactical_note = (
+            f"{cause}Revisa la Watchlist: empresas con tesis intacta en DEEP pueden "
+            "estar cayendo arrastradas. Las entradas pasan a tramos prudentes para guardar liquidez ante caídas adicionales."
+        )
+    elif level == 1:
+        if iwm_pullback and not spy_pullback:
+            extra = "Las caídas de las small caps bajo su media de 200 sesiones suelen abrir ventanas por tramos en small caps con caja neta."
         elif qqq_pullback and not spy_pullback:
-            tactical_note = (
-                "AVISO TÁCTICO: corrección en growth/compounders (QQQ ≥ 15 % bajo máximos). "
-                "Revisar compounders en watchlist con tesis intacta en DEEP que hayan corregido valoración."
-            )
+            extra = "Revisa los compounders de la Watchlist con tesis intacta que hayan corregido valoración."
+        elif credit.get("sharp_widening"):
+            extra = "Revisa las empresas con balance sólido y tesis intacta que puedan estar cayendo arrastradas."
         else:
-            tactical_note = (
-                "AVISO TÁCTICO: corrección de mercado. Revisar si alguna empresa vigilada con tesis intacta "
-                "está cayendo arrastrada por el índice."
-            )
+            extra = "Revisa si alguna empresa vigilada con tesis intacta está cayendo arrastrada por el mercado."
+        tactical_note = f"{cause}{extra} Los tramos de entrada siguen siendo los habituales."
     elif iwm_ev["state"] == "bajo_media_200" or qqq_ev["state"] == "bajo_media_200":
         weak = [lbl for lbl, st in (("Small Caps/IWM", iwm_ev["state"]), ("Compounders/QQQ", qqq_ev["state"])) if st == "bajo_media_200"]
         tactical_note = (
@@ -434,7 +460,9 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
         "iwm_drawdown_52w": iwm_ev["drawdown_52w"],
         "iwm_state": iwm_ev["state"],
         "iwm_to_spy_3m": iwm_to_spy_3m,
-        "review_watchlist": review_watchlist,
+        "alert_level": level,
+        "alert_label": ALERT_LABELS[level],
+        "alert_reasons": reasons,
         "note": tactical_note,
     }
 
@@ -756,7 +784,9 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
             "hy_sharp_widening_3m": credit["sharp_widening_3m"],
             "hy_sharp_widening": credit["sharp_widening"],
             "us2y": rates["us2y"]["value"],
-            "review_watchlist": tactical["review_watchlist"],
+            "alert_level": tactical["alert_level"],
+            "alert_label": tactical["alert_label"],
+            "stressed_tranches": tactical["alert_level"] >= c["thresholds"]["alert_levels"]["stressed_tranches_from_level"],
         },
     }
     snap["deep_context_line"] = deep_context_line(snap)
