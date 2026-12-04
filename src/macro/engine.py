@@ -15,6 +15,7 @@ import sqlite3
 import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.deep import fmt as F
 from src.macro.config import load
 from src.macro.fetch import SeriesPoints, fetch_finnhub_general, load_all_series
 from src.screening.config.settings import settings
@@ -584,9 +585,9 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
 
     # 1. Rates: level (no penalty on self-funded compounders) + velocity of 2Y / 10Y / real 10Y
     if rates["level"] == "altos":
-        _apply("high_real_rates", "Tipos reales altos → +sesgo a Value y disciplina en Small Caps prerrentables (sin penalizar Compounders autofinanciados).")
+        _apply("high_real_rates", "Tipos reales altos → algo más de peso a Value y disciplina en Small Caps que aún no ganan dinero (sin penalizar Compounders que se financian solos).")
     elif rates["level"] == "bajos":
-        _apply("low_real_rates", "Tipos reales bajos → ligero apoyo a Growth/Compounders vigilando el termómetro de valoración.")
+        _apply("low_real_rates", "Tipos reales bajos → ligero apoyo a Compounders, vigilando que no estén caras.")
 
     if any(rates.get(k) == "bajando" for k in ("us2y_trend_3m", "trend_3m", "real_trend_3m")):
         _apply("rates_falling_fast", "Tipos (2A / 10A / real 10A) cayendo rápido en 3 meses → viento a favor para Compounders y Small Caps.")
@@ -643,30 +644,32 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
             if excess >= att_ex:
                 _shift_one(
                     sid, att_tilt,
-                    f"Termómetro interno ({lbl}): rentabilidad implícita mediana DEEP {d_ret * 100:.1f} % "
-                    f"(+{excess * 100:.1f} pts sobre su tasa exigida del {hurdle_dec * 100:.0f} %) → +sesgo.",
+                    f"Termómetro interno ({lbl}): la rentabilidad esperada mediana de sus análisis DEEP es del {F.pct(d_ret)} "
+                    f"({F.num(excess * 100, 1)} puntos sobre la exigida del {F.pct(hurdle_dec, 0)}) → algo más de peso.",
                 )
             elif excess < str_ex:
                 _shift_one(
                     sid, str_tilt,
-                    f"Termómetro interno ({lbl}): rentabilidad implícita mediana DEEP {d_ret * 100:.1f} % "
-                    f"por debajo de su tasa exigida ({hurdle_dec * 100:.0f} %) → −sesgo por valoración exigente.",
+                    f"Termómetro interno ({lbl}): la rentabilidad esperada mediana de sus análisis DEEP ({F.pct(d_ret)}) "
+                    f"queda por debajo de la exigida ({F.pct(hurdle_dec, 0)}) → algo menos de peso: hoy está cara.",
                 )
         elif info.get("selected_count") is not None and info.get("manual_eligible_count") is not None and (info["selected_count"] + info["manual_eligible_count"]) == 0:
             _shift_one(
                 sid, scar_tilt,
-                f"Termómetro interno ({lbl}): 0 candidatas en FAST por encima del umbral manual → ligera cautela por escasez de oportunidades.",
+                f"Termómetro interno ({lbl}): ninguna empresa de FAST supera el umbral para DEEP → algo menos de peso por falta de oportunidades.",
             )
         elif val_med is not None:
             if val_med >= fast_att:
                 _shift_one(
                     sid, fast_tilt,
-                    f"Termómetro interno ({lbl}): valoración mediana FAST Top-15 alta ({val_med:.1f}/100) → +sesgo por precios atractivos.",
+                    f"Termómetro interno ({lbl}): las 15 mejores empresas de FAST cotizan baratas (puntuación de valoración "
+                    f"mediana {F.num(val_med, 1)} sobre 100; más alta = más barata) → algo más de peso.",
                 )
             elif val_med < fast_str:
                 _shift_one(
                     sid, -fast_tilt,
-                    f"Termómetro interno ({lbl}): valoración mediana FAST Top-15 exigente ({val_med:.1f}/100) → −sesgo para no pagar múltiplos estirados.",
+                    f"Termómetro interno ({lbl}): las 15 mejores empresas de FAST cotizan caras (puntuación de valoración "
+                    f"mediana {F.num(val_med, 1)} sobre 100) → algo menos de peso para no pagar múltiplos altos.",
                 )
 
     lo, hi = acfg["min_weight"], acfg["max_weight"]

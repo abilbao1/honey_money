@@ -1023,6 +1023,50 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
     return out
 
 
+def in_progress(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+    """Analyses started and not finished (waiting for the LLM or stopped): the newest per company and
+    strategy, unless a later analysis of that company and strategy already finished (which makes the
+    unfinished one obsolete)."""
+    rows = conn.execute(
+        "SELECT a.id, a.cik, a.cutoff, a.stage, f.run_dir, f.data_cutoff, f.strategy_id, c.ticker "
+        "FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id LEFT JOIN company c ON c.cik=a.cik "
+        "WHERE a.stage NOT IN ('done', 'basic') AND NOT EXISTS (SELECT 1 FROM analysis b "
+        "JOIN fast_run fb ON fb.id=b.fast_run_id WHERE b.cik=a.cik AND fb.strategy_id=f.strategy_id "
+        "AND b.id>a.id AND b.stage IN ('done', 'basic')) "
+        "AND instr(f.run_dir, 'control_') = 0 "      # historical control runs of the studies
+        "ORDER BY a.id DESC"
+    ).fetchall()
+    seen, out = set(), []
+    for r in rows:
+        k = (r["cik"], r["strategy_id"])
+        if k not in seen:
+            seen.add(k)
+            out.append(dict(r))
+    return out
+
+
+def resume(online: bool = True) -> Dict[str, str]:
+    """Continues every analysis in progress (for instance after the skill answered the queue): those
+    of a FAST run through `run`, the «Revisar DEEP» ones (on a later cutoff) through `review`."""
+    conn = connect()
+    try:
+        todo = in_progress(conn)
+    finally:
+        conn.close()
+    out: Dict[str, str] = {}
+    by_run: Dict[str, List[str]] = {}
+    for a in todo:
+        if a["cutoff"] == a["data_cutoff"]:
+            by_run.setdefault(a["run_dir"], []).append(a["cik"])
+        else:
+            res = review(only=[a["ticker"] or a["cik"]], strategy=a["strategy_id"], cutoff=a["cutoff"], online=online)
+            out.update({tk: info["stage"] for tk, info in res.items()})
+    for run_dir, ciks in by_run.items():
+        if Path(run_dir).is_dir():
+            out.update(run(run_dir, only=ciks, online=online))
+    return out
+
+
 def _latest_fast_for_strategy(conn: sqlite3.Connection, strategy_id: str) -> Tuple[Optional[FastRun], Optional[int]]:
     """Finds the most recent FAST run on disk for `strategy_id`, plus its `fast_run.id` in SQLite."""
     from src.deep.config import default_profile

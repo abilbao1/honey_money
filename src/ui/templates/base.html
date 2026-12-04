@@ -186,9 +186,7 @@
           .then(function(r) { return r.ok ? r.json() : {}; })
           .catch(function() { return {}; })
           .then(function(res) {
-            if (res.warning && !window.confirm(res.warning + "
-
-¿Registrar la operación con este precio?")) return;
+            if (res.warning && !window.confirm(res.warning + "\n\n¿Registrar la operación con este precio?")) return;
             flag.value = "1";
             form.requestSubmit ? form.requestSubmit() : form.submit();
           });

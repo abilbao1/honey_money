@@ -24,7 +24,7 @@
         <div class="text-secondary small d-flex flex-wrap gap-3">
           <span>CIK <code>{{ deep.cik }}</code></span>
           <span>Corte {{ deep.cutoff }}</span>
-          <span>{{ deep.strategy_id }} {{ deep.strategy_version }}</span>
+          <span>{{ deep.strategy_id|strategy }} {{ deep.strategy_version }}</span>
           {% if deep.fast_rank %}<span>Puesto {{ deep.fast_rank }} en FAST</span>{% endif %}
           <span>Análisis #{{ deep.id }} · config {{ deep.config_version }}</span>
         </div>

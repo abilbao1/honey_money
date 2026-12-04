@@ -9,7 +9,7 @@
       <select class="form-select form-select-sm" style="width: auto;" onchange="window.location='/deep/' + this.value">
         {% for sib in view.siblings %}
           <option value="{{ sib.id }}" {% if sib.id == view.id %}selected{% endif %}>
-            Análisis #{{ sib.id }} · {{ sib.strategy_id }} ({{ sib.cutoff }})
+            Análisis #{{ sib.id }} · {{ sib.strategy_id|strategy }} ({{ sib.cutoff }})
           </option>
         {% endfor %}
       </select>
@@ -20,7 +20,7 @@
       <a href="/deep/{{ view.id }}/diff" class="btn btn-sm btn-outline-warning">Ver qué ha cambiado (#{{ view.reconciliation.prev_analysis_id }} → #{{ view.id }})</a>
     {% endif %}
     {% if view.tech %}
-      <a href="/company/{{ view.ticker }}?strategy={{ view.strategy_id }}&tab=tecnico" class="btn btn-sm btn-outline-primary">Ver plan técnico ({{ view.tech.plan_status }})</a>
+      <a href="/company/{{ view.ticker }}?strategy={{ view.strategy_id }}&tab=tecnico" class="btn btn-sm btn-outline-primary">Ver plan técnico ({{ view.tech.plan_status|plan_status }})</a>
     {% endif %}
     <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="deep_review" />

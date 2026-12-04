@@ -58,7 +58,7 @@
   },
   "strategies": {
     "VALUE_INVESTING": "Value Investing",
-    "MID_LARGE_COMPOUNDER": "Growth / Compounders",
+    "MID_LARGE_COMPOUNDER": "Compounders",
     "SMALL_CAP_ASYMMETRY": "Small Caps",
     "UNASSIGNED": "Sin tesis DEEP"
   }

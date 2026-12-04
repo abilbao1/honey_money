@@ -58,7 +58,7 @@
           <td class="num">#{{ ip.id }}</td>
           <td><strong>{{ ip.ticker }}</strong></td>
           <td>{{ ip.name }}</td>
-          <td><span class="badge bg-secondary-lt">{{ ip.strategy_id }}</span></td>
+          <td><span class="badge bg-secondary-lt">{{ ip.strategy_id|strategy }}</span></td>
           <td class="num">{{ ip.cutoff }}</td>
           <td><span class="fed-pill fed-pill-amber">{{ ip.stage }}</span></td>
         </tr>

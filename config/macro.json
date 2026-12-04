@@ -105,9 +105,9 @@
       "SMALL_CAP_ASYMMETRY": 0.20
     },
     "strategy_labels": {
-      "VALUE_INVESTING": "Value Investing (calidad barata)",
-      "MID_LARGE_COMPOUNDER": "Mid/Large Compounders (crecimiento rentable)",
-      "SMALL_CAP_ASYMMETRY": "Small & Micro Caps (asimetría)"
+      "VALUE_INVESTING": "Value Investing",
+      "MID_LARGE_COMPOUNDER": "Compounders",
+      "SMALL_CAP_ASYMMETRY": "Small Caps"
     },
     "min_weight": 0.10,
     "max_weight": 0.65,

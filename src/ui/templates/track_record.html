@@ -16,7 +16,6 @@
   <div>
     <div class="d-flex flex-wrap align-items-center gap-2">
       <h1 class="h2 m-0">Registro del motor</h1>
-      <span class="badge bg-primary-lt text-primary">Fase 7</span>
       {% if study.available %}
         <span class="badge bg-secondary-lt text-secondary">Estudio v{{ study.meta.study_version }}</span>
         <span class="badge bg-secondary-lt text-secondary">{{ study.meta.start_date }} → {{ study.meta.end_date }} ({{ study.meta.years|num(2) }} años · {{ study.meta.weeks }} viernes)</span>
@@ -329,7 +328,7 @@
         <h3 class="card-title mb-0">Detalle por estrategia: escalones, matriz de salidas y supervivencia</h3>
         <div class="btn-group btn-group-sm" id="ctrl-strat-detail">
           <button type="button" class="btn btn-primary" data-val="value-investing">Value Investing</button>
-          <button type="button" class="btn btn-outline-secondary" data-val="mid-large">Mid/Large Compounders</button>
+          <button type="button" class="btn btn-outline-secondary" data-val="mid-large">Compounders</button>
           <button type="button" class="btn btn-outline-secondary" data-val="small">Small &amp; Micro Caps</button>
         </div>
       </div>
@@ -553,7 +552,7 @@
   <!-- Tab 2: Fase 7.1 Forward Registry -->
   {% set fs = forward.summary %}
   <div class="alert alert-info small mb-3">
-    <strong>Auditoría sin sesgo de supervivencia (Fase 7.1):</strong> cada vez que se registra una selección de FAST en la base de datos local (<code>deep_selection</code>), queda congelada con su fecha de corte, puntuación y precio, se decida analizar o no.
+    <strong>Auditoría sin sesgo de supervivencia:</strong> cada vez que se registra una selección de FAST en la base de datos local (<code>deep_selection</code>), queda congelada con su fecha de corte, puntuación y precio, se decida analizar o no.
     {% if fs.total == 0 %}
       Todavía no hay selecciones reales registradas en <code>data/federales.db</code>.
     {% elif fs.max_days_held < 30 %}
@@ -714,7 +713,7 @@
   <!-- Tab 3: Fase 7.2 DEEP Projection Calibration -->
   {% set cs = calibration.summary %}
   <div class="alert alert-info small mb-3">
-    <strong>Calibración de proyecciones DEEP (Fase 7.2):</strong> compara cada año proyectado (<code>bajista / normal / alcista</code>) de la tabla <code>projection</code> con los ingresos y el margen <code>FCF − SBC</code> reales que publique la empresa en la SEC cuando cierre ese ejercicio, para detectar sesgos sistemáticos de optimismo o pesimismo.
+    <strong>Calibración de proyecciones DEEP:</strong> compara cada año proyectado (<code>bajista / normal / alcista</code>) de la tabla <code>projection</code> con los ingresos y el margen <code>FCF − SBC</code> reales que publique la empresa en la SEC cuando cierre ese ejercicio, para detectar sesgos sistemáticos de optimismo o pesimismo.
   </div>
 
   <div class="row row-cards mb-3">
@@ -904,8 +903,8 @@
 
   var STRAT_META = {
     "value-investing": { label: "Value Investing", color: "#2563eb" },
-    "mid-large":       { label: "Mid/Large Compounders", color: "#16a34a" },
-    "small":           { label: "Small & Micro Caps", color: "#d97706" }
+    "mid-large":       { label: "Compounders", color: "#16a34a" },
+    "small":           { label: "Small Caps", color: "#d97706" }
   };
   var ESC_LABELS = {
     "e1_fast": "E1 · Solo FAST",

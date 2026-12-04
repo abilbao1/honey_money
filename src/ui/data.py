@@ -7,6 +7,7 @@ any financial or strategy calculation.
 import csv
 from datetime import date, timedelta
 import json
+import os
 from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
@@ -75,6 +76,13 @@ def _read_series_csv(path: Path, cutoff: Optional[str], years: int = 3) -> List[
             if val is not None:
                 pts.append((dt, round(val, 4)))
     return pts
+
+
+def strategy_label(strategy_id: Optional[str]) -> str:
+    """The one display name of a strategy (config/portfolio.json `strategies`)."""
+    from src.portfolio.config import load as load_pf_cfg
+
+    return load_pf_cfg()["strategies"].get(str(strategy_id or "UNASSIGNED"), str(strategy_id or ""))
 
 
 def list_strategies() -> List[Dict[str, str]]:
@@ -184,6 +192,31 @@ def load_macro_view(cutoff: Optional[str] = None, years: int = 3) -> Dict[str, A
 # ---------------------------------------------------------------------------
 # FAST
 # ---------------------------------------------------------------------------
+
+_FAST_REASONS_ES = [
+    (r"rank (\d+): auto DEEP \(combined ([\d.]+) >= ([\d.]+)\)", r"Puesto \1: DEEP automático (puntuación \2 ≥ \3)"),
+    (r"rank (\d+): combined ([\d.]+) >= ([\d.]+), capped at top (\d+) auto \(eligible manually\)",
+     r"Puesto \1: puntuación \2 ≥ \3, pero fuera de las \4 automáticas (elegible a mano)"),
+    (r"rank (\d+): eligible manually \(([\d.]+) <= ([\d.]+) < ([\d.]+)\)", r"Puesto \1: elegible a mano (puntuación \3, entre \2 y \4)"),
+    (r"rank (\d+): combined ([\d.]+) < ([\d.]+) \(blocked for new DEEP\)", r"Puesto \1: puntuación \2 < \3 (sin DEEP nuevo)"),
+    (r"rank (\d+): outside the (\d+) selected", r"Puesto \1: fuera de las \2 seleccionadas"),
+    (r"rank (\d+) of (\d+) eligible", r"Puesto \1 de \2 elegibles"),
+    (r"quality coverage incomplete \(a pillar without enough data\)", "calidad incompleta (un pilar sin datos suficientes)"),
+    (r"quality ([\d.]+|None) < ([\d.]+)", r"calidad \1 < \2"),
+    (r"no valuation score", "sin puntuación de valoración"),
+]
+
+
+def fast_reason_es(reason: str) -> str:
+    """The FAST selection reason (written in English in the run files) in Spanish, for display."""
+    import re
+
+    out = reason or ""
+    for pat, repl in _FAST_REASONS_ES:
+        out = re.sub(pat, repl, out)
+    out = re.sub(r"(\d)\.(\d)", r"\1,\2", out)
+    return out[:1].upper() + out[1:]
+
 
 def list_fast_runs() -> List[Dict[str, Any]]:
     rdir = settings.DATA_DIR / "runs"
@@ -318,7 +351,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 "business_model": row.get("business_model", ""),
                 "life_cycle": row.get("life_cycle_adjusted", ""),
                 "ten_k_check": ten_k,
-                "reason": row.get("reason", ""),
+                "reason": fast_reason_es(row.get("reason", "")),
             })
 
     # Optional funnel summary from filter.json
@@ -1992,6 +2025,65 @@ _ATTENTION_PILL = {
 }
 
 
+def _first_steps(last_update: Optional[str], deep_count: int, wl_count: int, trades: int) -> Dict[str, Any]:
+    """Checklist for a new installation; each step is ticked from the real state of data/."""
+    from src import user_settings
+
+    ua = os.getenv("SEC_USER_AGENT", "").strip()
+    saved = user_settings.stored()
+    steps = [
+        {"label": "Escribe tu identificación para la SEC (SEC_USER_AGENT en el fichero .env)",
+         "done": bool(ua) and "example" not in ua and "ejemplo" not in ua, "url": None},
+        {"label": "Revisa tus Ajustes: liquidez disponible y modo de análisis (con o sin LLM)",
+         "done": bool(saved), "url": "/settings"},
+        {"label": "Pulsa «Actualizar» para traer precios, Macro, avisos y calendario",
+         "done": bool(last_update), "url": None},
+        {"label": "Lanza el filtro FAST de una estrategia", "done": bool(list_fast_runs()), "url": "/fast"},
+        {"label": "Analiza con DEEP alguna empresa seleccionada", "done": deep_count > 0, "url": "/deep"},
+        {"label": "Añade empresas a la Watchlist o registra tu primera operación",
+         "done": wl_count > 0 or trades > 0, "url": "/watchlist"},
+    ]
+    done = sum(s["done"] for s in steps)
+    return {"steps": steps, "done": done, "total": len(steps), "complete": done == len(steps)}
+
+
+def _discover() -> List[Dict[str, Any]]:
+    """Latest FAST run per strategy with its age and how many companies it selected for DEEP."""
+    today = date.today()
+    out, seen = [], set()
+    for r in list_fast_runs():
+        if r["strategy_id"] in seen or r["name"].startswith("control_"):
+            continue
+        seen.add(r["strategy_id"])
+        v = load_fast_run_view(r["name"])
+        fun = v.get("funnel") or {}
+        try:
+            age = (today - date.fromisoformat(r["data_cutoff"][:10])).days
+        except ValueError:
+            age = None
+        out.append({
+            "name": r["name"], "strategy_id": r["strategy_id"], "label": strategy_label(r["strategy_id"]),
+            "cutoff": r["data_cutoff"], "age_days": age,
+            "auto": fun.get("selected", 0), "manual": fun.get("manual_eligible", 0), "scored": fun.get("scored", 0),
+        })
+    return out
+
+
+def _deep_progress() -> Dict[str, Any]:
+    """Analyses in progress and the state of the LLM queue, for the «Continuar DEEP» button."""
+    from src.deep.run import in_progress
+
+    conn = _connect_if_exists()
+    try:
+        todo = in_progress(conn) if conn else []
+    finally:
+        if conn:
+            conn.close()
+    return {"in_progress": [f"{a['ticker'] or a['cik']} ({strategy_label(a['strategy_id'])})" for a in todo],
+            "answered": deep_llm.answered(),
+            "waiting": deep_llm.pending()}
+
+
 def load_dashboard_summary() -> Dict[str, Any]:
     """Minimalist 4-block homepage payload: (1) Macro 1-line strip + full Update button,
     (2) 3-tier 'Requiere tu atención' inbox + weekly summary, (3) Compact Portfolio pulse,
@@ -2113,7 +2205,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
                 "strategy_id": r["strategy_id"],
                 "recommends_deep": True,
                 "title": f"{r['ticker']} (DEEP) — Alerta nivel {r['alert_level']} ({r['alert_label']})",
-                "detail": f"Estrategia {r['strategy_id']} · estado de tesis: {r['review_state']}.",
+                "detail": f"Estrategia {strategy_label(r['strategy_id'])} · estado de tesis: {r['review_state']}.",
                 "url": f"/company/{r['ticker']}?strategy={r['strategy_id']}&tab=deep",
                 "cta": "Abrir 360°",
             })
@@ -2137,4 +2229,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
         "deep_count": len(deep.get("rows") or []),
         "upcoming_15d": upcoming,
         "queue": pending_llm_queue(),
+        "first_steps": _first_steps(last_update, len(deep.get("rows") or []), len(wl["active"]), len(pf.get("trades") or [])),
+        "discover": _discover(),
+        "deep_progress": _deep_progress(),
     }

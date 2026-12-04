@@ -89,6 +89,25 @@ def _fmt_num(v: Any, dec: int = 2, signed: bool = False) -> str:
     return s.replace(".", ",")
 
 
+_STATES_ES = {
+    "estres": "estrés", "panico": "pánico", "ensanchandose": "ensanchándose", "estrechandose": "estrechándose",
+    "empinandose_tras_inversion": "empinándose tras una inversión", "sin_dato": "sin dato", "correccion": "corrección",
+    "bajo_media_200": "bajo la media de 200 sesiones", "mercado_bajista": "mercado bajista", "invertida": "invertida",
+}
+
+
+def _fmt_state(v: Any) -> str:
+    """Internal state codes (estrechandose, sin_dato…) as readable Spanish."""
+    s = str(v or "")
+    return _STATES_ES.get(s, s.replace("_", " "))
+
+
+def _fmt_plan_status(v: Any) -> str:
+    from src.technical.report import STATUS_ES
+
+    return STATUS_ES.get(str(v or ""), str(v or "—"))
+
+
 def _to_json_safe(v: Any) -> str:
     return json.dumps(v, ensure_ascii=False)
 
@@ -115,6 +134,9 @@ def create_app() -> FastAPI:
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["pct"] = _fmt_pct
     templates.env.filters["sector"] = sector_label
+    templates.env.filters["strategy"] = D.strategy_label
+    templates.env.filters["state"] = _fmt_state
+    templates.env.filters["plan_status"] = _fmt_plan_status
     templates.env.filters["pts"] = _fmt_pts
     templates.env.filters["usd"] = _fmt_usd
     templates.env.filters["eur"] = _fmt_eur
@@ -984,6 +1006,11 @@ def create_app() -> FastAPI:
             if clean_tickers:
                 cli_args += ["--only", *clean_tickers]
             label = "Seguimiento DEEP (" + (", ".join(clean_tickers) if clean_tickers else "todas") + ")"
+        elif action == "deep_resume":
+            cli_args = ["deep", "resume"]
+            if is_offline:
+                cli_args.append("--offline")
+            label = "Continuar DEEP (análisis en curso)"
         elif action == "deep_single":
             if not clean_tickers:
                 raise HTTPException(status_code=400, detail="Indica un ticker para analizar en DEEP")

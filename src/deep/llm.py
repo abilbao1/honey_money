@@ -132,3 +132,9 @@ def _store(conn, key, stage, backend_name, provider, model, tin, tout, seconds, 
 def pending() -> int:
     q = queue_dir()
     return len(list(q.glob("*.request.json"))) if q.is_dir() else 0
+
+
+def answered() -> int:
+    """Answers the skill has written that no DEEP run has picked up yet."""
+    q = queue_dir()
+    return len(list(q.glob("*.response.json"))) if q.is_dir() else 0

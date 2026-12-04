@@ -82,7 +82,7 @@
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
         <div>
           <strong class="fs-4">{{ p.ticker }}</strong>
-          <span class="badge bg-blue-lt text-blue ms-1">{{ p.strategy_id }}</span>
+          <span class="badge bg-blue-lt text-blue ms-1">{{ p.strategy_id|strategy }}</span>
           <span class="badge bg-amber-lt text-amber ms-1">{{ p.category_label }}</span>
           <span class="text-secondary small ms-2">Corte {{ p.cutoff }}</span>
         </div>
@@ -138,7 +138,7 @@
       <div class="card h-100">
         <div class="card-header d-flex flex-wrap align-items-start justify-content-between gap-2">
           <div class="min-w-0">
-            <h3 class="card-title m-0 text-break" style="font-size: 0.98rem;">{{ r.strategy_id }}</h3>
+            <h3 class="card-title m-0 text-break" style="font-size: 0.98rem;">{{ r.strategy_id|strategy }}</h3>
             <div class="text-secondary small">Corte {{ r.cutoff }} (ant.: {{ r.previous_cutoff or 'ninguno' }})</div>
           </div>
           <span class="fed-pill fed-pill-{{ r.review_color }}">{{ r.review_status_es }}</span>
