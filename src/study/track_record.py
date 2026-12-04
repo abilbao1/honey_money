@@ -103,7 +103,18 @@ def load_study_summary(base_dir: Optional[Path] = None) -> Dict[str, Any]:
     raw = json.loads(rpath.read_text(encoding="utf-8"))
     meta = raw.get("meta") or {}
     strategies = {k: _lean_strategy(v) for k, v in (raw.get("strategies") or {}).items()}
-    rec = raw.get("recommended_combined") or {}
+    rec_raw = raw.get("recommended_combined") or {}
+    # Deduplicate identical threshold tuples (e.g. when small.exit_policy.threshold is already 80)
+    rec: Dict[str, Any] = {}
+    seen_th = set()
+    for rk in ("policy_small80", "policy_small85", *rec_raw.keys()):
+        if rk not in rec_raw or rk in rec:
+            continue
+        tkey = tuple(sorted((rec_raw[rk].get("thresholds") or {}).items()))
+        if tkey in seen_th:
+            continue
+        seen_th.add(tkey)
+        rec[rk] = rec_raw[rk]
     primary_rec_key = "policy_small80" if "policy_small80" in rec else (next(iter(rec), None))
     primary_rec = rec.get(primary_rec_key) if primary_rec_key else None
     spy_m = ((raw.get("benchmarks") or {}).get("SPY") or {}).get("metrics") or {}

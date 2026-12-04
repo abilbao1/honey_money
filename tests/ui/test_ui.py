@@ -515,12 +515,12 @@ def test_track_record_tabs_and_calibration_math(tmp_path: Path, monkeypatch):
                 "thresholds": {"value-investing": 85, "mid-large": 80, "small": 80},
                 "modes": {
                     "a1": {
-                        "fixed_40_40_20": {"label": "Fija 40/40/20", "metrics": {"cagr": 0.17, "max_drawdown": -0.23, "sharpe": 0.95, "alpha": {"SPY": 0.04}, "rolling": {"5y": {"SPY": {"beat_pct": 0.92}}}, "calendar_years": {"2020": 0.22}}, "alpha_12_18": 0.03, "alpha_19_26": 0.04, "series": {"nav": [1.0, 1.02], "dd": [0.0, 0.0]}},
-                        "macro_bands": {"label": "Bandas Macro", "metrics": {"cagr": 0.18, "max_drawdown": -0.22, "sharpe": 0.96, "alpha": {"SPY": 0.05}, "rolling": {"5y": {"SPY": {"beat_pct": 0.91}}}, "calendar_years": {"2020": 0.24}}, "alpha_12_18": 0.04, "alpha_19_26": 0.05, "series": {"nav": [1.0, 1.03], "dd": [0.0, 0.0]}},
+                        "fixed_40_40_20": {"label": "Fija 40/40/20", "metrics": {"cagr": 0.17, "max_drawdown": -0.23, "sharpe": 0.95, "alpha": {"SPY": 0.04}, "rolling": {"SPY": {"5y": {"beat_rate": 0.92}}}, "calendar_years": {"2020": 0.22}}, "alpha_12_18": 0.03, "alpha_19_26": 0.04, "series": {"nav": [1.0, 1.02], "dd": [0.0, 0.0]}},
+                        "macro_bands": {"label": "Bandas Macro", "metrics": {"cagr": 0.18, "max_drawdown": -0.22, "sharpe": 0.96, "alpha": {"SPY": 0.05}, "rolling": {"SPY": {"5y": {"beat_rate": 0.91}}}, "calendar_years": {"2020": 0.24}}, "alpha_12_18": 0.04, "alpha_19_26": 0.05, "series": {"nav": [1.0, 1.03], "dd": [0.0, 0.0]}},
                     },
                     "a2": {
-                        "fixed_40_40_20": {"label": "Fija 40/40/20", "metrics": {"cagr": 0.19, "max_drawdown": -0.27, "sharpe": 0.96, "alpha": {"SPY": 0.06}, "rolling": {"5y": {"SPY": {"beat_pct": 1.0}}}}},
-                        "macro_bands": {"label": "Bandas Macro", "metrics": {"cagr": 0.20, "max_drawdown": -0.26, "sharpe": 0.97, "alpha": {"SPY": 0.07}, "rolling": {"5y": {"SPY": {"beat_pct": 1.0}}}}},
+                        "fixed_40_40_20": {"label": "Fija 40/40/20", "metrics": {"cagr": 0.19, "max_drawdown": -0.27, "sharpe": 0.96, "alpha": {"SPY": 0.06}, "rolling": {"SPY": {"5y": {"beat_rate": 1.0}}}}},
+                        "macro_bands": {"label": "Bandas Macro", "metrics": {"cagr": 0.20, "max_drawdown": -0.26, "sharpe": 0.97, "alpha": {"SPY": 0.07}, "rolling": {"SPY": {"5y": {"beat_rate": 1.0}}}}},
                     },
                 },
             }

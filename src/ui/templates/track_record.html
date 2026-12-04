@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
 
+<style>
+  [data-bs-theme="dark"] .tr-highlight-row > td {
+    background-color: rgba(22, 163, 74, 0.18) !important;
+    color: var(--tblr-body-color);
+  }
+  [data-bs-theme="light"] .tr-highlight-row > td {
+    background-color: rgba(22, 163, 74, 0.11) !important;
+  }
+</style>
+
 <!-- Header bar -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
   <div>
@@ -127,8 +137,8 @@
         <div class="card h-100">
           <div class="card-body">
             <div class="subheader">Consistencia 5 años vs SPY</div>
-            {% set roll5_a1 = ((k.a1_macro.rolling or {}).get('5y') or {}).get('SPY', {}).get('beat_pct') %}
-            {% set roll5_a2 = ((k.a2_macro.rolling or {}).get('5y') or {}).get('SPY', {}).get('beat_pct') %}
+            {% set roll5_a1 = ((k.a1_macro.rolling or {}).get('SPY') or {}).get('5y', {}).get('beat_rate') %}
+            {% set roll5_a2 = ((k.a2_macro.rolling or {}).get('SPY') or {}).get('5y', {}).get('beat_rate') %}
             <div class="d-flex align-items-baseline gap-2 mt-1">
               <div class="h1 mb-0">{{ roll5_a1|pct(0) }}</div>
               <span class="badge bg-secondary-lt text-secondary">A2: {{ roll5_a2|pct(0) }}</span>
@@ -288,8 +298,8 @@
                   {% set v = mmap.get(vk) %}
                   {% if v %}
                     {% set m = v.metrics or {} %}
-                    {% set r5 = ((m.rolling or {}).get('5y') or {}).get('SPY', {}).get('beat_pct') %}
-                    <tr {% if rk == 'policy_small80' and vk == 'macro_bands' and mk == 'a1' %}class="table-success"{% endif %}>
+                    {% set r5 = ((m.rolling or {}).get('SPY') or {}).get('5y', {}).get('beat_rate') %}
+                    <tr {% if rk == 'policy_small80' and vk == 'macro_bands' and mk == 'a1' %}class="tr-highlight-row"{% endif %}>
                       <td class="text-nowrap">
                         <span class="fw-semibold">value ≥ {{ thm.get('value-investing') }} · mid ≥ {{ thm.get('mid-large') }} · small ≥ {{ thm.get('small') }}</span>
                       </td>
@@ -625,7 +635,7 @@
             <td>
               <a href="/company/{{ it.ticker }}" class="fw-bold text-decoration-none">{{ it.ticker }}</a>
               {% if it.is_control %}<span class="badge bg-purple-lt text-purple ms-1">control</span>{% endif %}
-              <div class="text-secondary small text-truncate" style="max-width: 220px;">{{ it.name }}</div>
+              <div class="text-secondary small text-truncate" style="max-width: 150px;">{{ it.name }}</div>
             </td>
             <td class="small">{{ it.strategy_label }} <span class="text-secondary">v{{ it.strategy_version }}</span></td>
             <td class="text-end fw-semibold">{{ it.combined|num(1) }}</td>
@@ -992,8 +1002,8 @@
           backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
           valueFormatter: function(v) { return v == null ? "—" : Number(v).toFixed(2).replace(".", ",") + "×"; }
         },
-        legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
-        grid: { left: 48, right: 18, top: 38, bottom: 28 },
+        legend: { top: 0, type: "scroll", itemGap: 10, textStyle: { color: col.text, fontSize: 11 } },
+        grid: { left: 58, right: 18, top: 44, bottom: 28 },
         xAxis: { type: "category", data: fridays, axisLabel: { color: col.text, formatter: function(v) { return v.slice(0, 4); }, interval: 103 }, axisLine: { lineStyle: { color: col.grid } } },
         yAxis: {
           type: state.scale === "log" ? "log" : "value",
@@ -1140,8 +1150,8 @@
         backgroundColor: col.tooltipBg, borderColor: col.tooltipBorder, textStyle: { color: col.text },
         valueFormatter: function(v) { return v == null ? "—" : (v >= 0 ? "+" : "") + Number(v).toFixed(1).replace(".", ",") + " %"; }
       },
-      legend: { top: 0, textStyle: { color: col.text, fontSize: 11 } },
-      grid: { left: 44, right: 14, top: 36, bottom: 26 },
+      legend: { top: 0, type: "scroll", itemGap: 10, textStyle: { color: col.text, fontSize: 11 } },
+      grid: { left: 48, right: 14, top: 42, bottom: 26 },
       xAxis: { type: "category", data: years, axisLabel: { color: col.text, fontSize: 10 }, axisLine: { lineStyle: { color: col.grid } } },
       yAxis: { type: "value", axisLabel: { color: col.text, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
       series: [
@@ -1237,7 +1247,7 @@
           var p36 = r.post_exit_36m_all || {};
           var acc36 = p36.good_pct != null ? (fmtPct(p36.good_pct, 0) + " (" + p36.n + ")") : "—";
           var cls = (r.a1_alpha_spy || 0) >= 0 ? "text-success" : "text-danger";
-          return "<tr" + (isRef ? " class='table-success'" : "") + ">" +
+          return "<tr" + (isRef ? " class='tr-highlight-row'" : "") + ">" +
             "<td class='" + (isRef ? "fw-semibold" : "") + "'>" + escHtml(r.label) + "</td>" +
             "<td class='text-end fw-bold'>" + fmtPct(r.a1_cagr) + "</td>" +
             "<td class='text-end " + cls + "'>" + fmtPct(r.a1_alpha_spy, 1, true) + "</td>" +

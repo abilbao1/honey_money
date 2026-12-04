@@ -1466,7 +1466,7 @@ def run(
         # Recommended operating-policy combined portfolios (per-strategy configured threshold + exit_policy)
         rec_combined: Dict[str, Any] = {}
         if all((sm["key"], int((sm.get("exit_policy") or {}).get("threshold", thresholds[0])), "a1") in rec_nav_store for sm in cfg["strategies"]):
-            for label_k, sm_th_override in (("policy_small85", None), ("policy_small80", 80)):
+            for label_k, sm_th_override in (("policy_small85", 85), ("policy_small80", 80)):
                 th_map = {
                     sm["key"]: (sm_th_override if (sm_th_override is not None and sm["key"] == "small") else int(sm["exit_policy"]["threshold"]))
                     for sm in cfg["strategies"]
