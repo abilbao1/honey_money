@@ -455,7 +455,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     num = d["res"].get("numbers") or {}
     w_ret = num.get("weighted_return")
     pol = num.get("policy") or {}
-    rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
+    rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
     w_col = R.return_color(w_ret, rate)
     mos = num.get("margin_of_safety") or {}
     n_tests = len((prof.get("checklist") or {}).get("tests") or {})
@@ -569,7 +569,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
     prof = profile or strategy_profile(fast.strategy_id)
     qs = prof["questions"]
     framing = prof.get("framing") or {}
-    rate_default = float((prof.get("scenarios") or {}).get("discount_rate", 0.09))
+    rate_default = float(prof["scenarios"]["discount_rate"])
     entries = []
     for aid in latest.values():
         d = R._load(conn, aid, profile=prof)
