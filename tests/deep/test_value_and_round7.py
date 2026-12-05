@@ -448,3 +448,128 @@ def test_recovery_growth_in_smell_test_antithesis_and_assumption_table(tmp_path)
     assert "usa `recovery_growth`" in captured["smell_test:TST"]
 
 
+def test_stated_one_offs_deduplicates_overlapping_cumulative_periods_and_preserves_distinct(tmp_path):
+    from src.deep import stated
+
+    conn = db.connect(tmp_path / "ov.db")
+    conn.execute(
+        "INSERT INTO document(id, cik, form, section, filed_at, period_end, url) VALUES "
+        "('k1','0001','8-K','EX99','2026-07-30','2026-06-30','u1'),"
+        "('q3','0001','10-Q','MDA','2026-10-30','2026-09-30','u2'),"
+        "('d1','0002','8-K','EX99','2026-10-29','2026-09-30','u3')"
+    )
+    # FHI-like overlapping 3m/6m/9m disclosures of the same FCP acquisition items
+    fhi_items = [
+        ("k1", {"concept": "Gastos de remuneración relacionados con la adquisición de FCP en 2T 2026", "amount_usd": 6.5e6, "months": 3, "period_end": "2026-06-30"}),
+        ("k1", {"concept": "Honorarios profesionales relacionados con la adquisición de FCP en 2T 2026", "amount_usd": 4.7e6, "months": 3, "period_end": "2026-06-30"}),
+        ("k1", {"concept": "Honorarios profesionales relacionados con la adquisición de FCP en 1S 2026", "amount_usd": 6.2e6, "months": 6, "period_end": "2026-06-30"}),
+        ("q3", {"concept": "Compensación relacionada con la adquisición de FCP (9M 2026)", "amount_usd": 6.5e6, "months": 9, "period_end": "2026-09-30"}),
+        ("q3", {"concept": "Honorarios profesionales incurridos por la adquisición de FCP (9M 2026)", "amount_usd": 4.3e6, "months": 9, "period_end": "2026-09-30"}),
+    ]
+    for doc_id, fields in fhi_items:
+        conn.execute(
+            "INSERT INTO datum(document_id, questionnaire_version, kind, fields, quote, verified) VALUES (?,'2','one_off',?,'q',1)",
+            (doc_id, json.dumps(fields)),
+        )
+    # DECK-like distinct same-quarter items (-46M tariff refund + -3M interest)
+    deck_items = [
+        ("d1", {"concept": "Reembolsos netos de aranceles IEEPA", "amount_usd": 46e6, "months": 3, "period_end": "2026-09-30"}),
+        ("d1", {"concept": "Intereses asociados a reembolsos de aranceles IEEPA", "amount_usd": 3e6, "months": 3, "period_end": "2026-09-30"}),
+    ]
+    for doc_id, fields in deck_items:
+        conn.execute(
+            "INSERT INTO datum(document_id, questionnaire_version, kind, fields, quote, verified) VALUES (?,'2','one_off',?,'q',1)",
+            (doc_id, json.dumps(fields)),
+        )
+    cf = _sample_cf()
+    res_fhi = stated.one_offs(conn, ["k1", "q3"], cf, "2026-09-30")
+    assert len(res_fhi["items"]) == 2
+    assert abs(res_fhi["pre_tax"] - 10.8e6) < 1.0
+
+    res_deck = stated.one_offs(conn, ["d1"], cf, "2026-09-30")
+    assert len(res_deck["items"]) == 2
+    assert abs(res_deck["pre_tax"] - (-49.0e6)) < 1.0
+
+
+def test_scenario_range_orders_low_le_high_for_negative_fcf():
+    b = V.Base(revenue=1000.0, margin=0.01, net_debt=-500.0, shares=10.0, price=20.0, as_of="2026-09-30")
+    pol = V.Policy(0.11, 0.025, 5, 5)
+    rng = V.scenario_range(b, -0.05, -0.04, pol, 0.01, half_life=3.0)
+    assert rng["low"] <= rng["high"]
+
+
+def test_bear_cash_includes_short_term_investments():
+    from src.deep import capital
+
+    cf = _sample_cf()
+    cf.instants["cash_and_equivalents"] = {"2026-09-30": Fact(322e6, "2026-09-30", filed="2026-11-01")}
+    cf.instants["short_term_investments"] = {"2026-09-30": Fact(654e6, "2026-09-30", filed="2026-11-01")}
+    assert capital._current_cash(cf, "2026-11-22") == pytest.approx(976e6)
+
+
+def test_collect_invalidates_readings_when_document_text_changes(tmp_path, monkeypatch):
+    from src.deep import collect as COL
+
+    conn = db.connect(tmp_path / "col.db")
+    monkeypatch.setattr(COL, "cache_dir", lambda: tmp_path / "cache")
+    fake_rows = [{"form": "10-Q", "accessionNumber": "0001-26-000010", "filingDate": "2026-11-01",
+                  "reportDate": "2026-09-30", "items": "", "primaryDocument": "q3.htm", "role": "10-Q"}]
+    monkeypatch.setattr(COL, "filings", lambda cik, online, cutoff=None: fake_rows)
+    monkeypatch.setattr(COL, "select", lambda rows, cutoff: fake_rows)
+
+    # First pass stores document + a reading row
+    monkeypatch.setattr(COL, "_download", lambda cik, r: {"MDA": "short old text"})
+    ids = COL.collect(conn, "0000000001", "2026-11-22", online=True)
+    assert ids == ["0001-26-000010:MDA"]
+    conn.execute("INSERT INTO reading VALUES ('0001-26-000010:MDA', '2', 0, 'k1', 'done', '2026-11-22')")
+    conn.commit()
+    assert conn.execute("SELECT COUNT(*) FROM reading WHERE document_id='0001-26-000010:MDA'").fetchone()[0] == 1
+
+    # Second pass with upgraded parser output (different text_sha256) invalidates stale reading rows
+    monkeypatch.setattr(COL, "_download", lambda cik, r: {"MDA": "full upgraded MD&A text with real analysis"})
+    COL.collect(conn, "0000000001", "2026-11-22", online=True)
+    assert conn.execute("SELECT COUNT(*) FROM reading WHERE document_id='0001-26-000010:MDA'").fetchone()[0] == 0
+
+
+def test_smell_test_formats_missing_implied_return_without_none(tmp_path):
+    from src.deep import argue, config as C
+    from src.deep.validate import Pack
+
+    conn = db.connect(tmp_path / "sm.db")
+    b = V.Base(revenue=1000.0, margin=0.01, net_debt=-500.0, shares=10.0, price=20.0, as_of="2026-09-30")
+    pol = V.Policy(0.11, 0.025, 5, 5)
+    sc = {
+        "bear": {"year1_growth": -0.05, "half_life_years": 3.0, "fcf_margin": -0.04},
+        "base": {"year1_growth": 0.10, "half_life_years": 4.0, "fcf_margin": 0.12},
+        "bull": {"year1_growth": 0.20, "half_life_years": 5.0, "fcf_margin": 0.20},
+    }
+    res = N.compute(sc, b, pol)
+    res["scenarios"]["bear"]["implied_return"] = None
+    res["weighted_return"] = None
+    captured = {}
+
+    def _capture_ask(conn_, stage_, system_, user_):
+        captured[stage_] = user_
+        return "k", None
+
+    orig_ask = argue.llm.ask
+    try:
+        argue.llm.ask = _capture_ask
+        ctx = {
+            "analysis_id": 1, "name": "TEST CO", "ticker": "TST", "cutoff": "2026-11-22",
+            "profile": C.strategy_profile("SMALL_CAP_ASYMMETRY"),
+            "base_text": "base", "reverse_text": "rev", "coherence_context": "coh",
+            "evidence": {"signals": "", "facts": "", "data": "", "pack": Pack(set(), set(), set(), set())},
+            "policy": pol,
+        }
+        argue.smell_test(conn, ctx, sc, res)
+    finally:
+        argue.llm.ask = orig_ask
+
+    txt = captured["smell_test:TST"]
+    assert "rentabilidad implícita sin dato" in txt
+    assert "Rentabilidad implícita ponderada: sin dato" in txt
+    assert "None" not in txt
+
+
+

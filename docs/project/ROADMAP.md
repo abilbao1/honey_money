@@ -105,26 +105,35 @@ Detalle: `docs/audits/fase5_diario_360.md` (`SCHEMA_10`, `config/portfolio.json 
 
 ---
 
-## Fase 6 — Nuevas estrategias (`mid_large_compounder` / `growth` y `small_cap`) y probabilidades
+## Fase 6 — Nuevas estrategias (`mid_large_compounder` / `growth` y `small_cap`) y probabilidades  ✔ CERRADA (2026-12-05)
 
-Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnica. Incluye validación histórica y comparativa frente al S&P 500 durante el diseño de cada estrategia.
+Detalle: `docs/audits/fase6_estrategias.md`. Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnica. Incluye validación histórica y comparativa frente al S&P 500 durante el diseño de cada estrategia.
 
 - [x] 6.0 **Estrategia `mid_large_compounder` (compounders)** — detalle en `docs/strategies/mid_large_compounder.md`:
   - [x] Estudio histórico reproducible antes del diseño (`federales study growth-persistence`, `config/studies/growth_persistence.json`): panel point-in-time de `companyfacts.zip` con empresas desaparecidas, 15 cohortes 2011–2025, etiquetas validadas con precios (compounders +6,4 % anual frente al SPY a 5 años), variables, carteras simuladas y prueba con el motor real (`--backtest`).
-  - [x] FAST `MID_LARGE_COMPOUNDER 4.0.0`: mandato de ventas por acción ≥ 8 % (sin exigir beneficio), 4 pilares al 25 % (rentabilidad del capital, ventaja, calidad del crecimiento, balance) con curvas calibradas por percentiles históricos, valoración 60 % caja del accionista / VE + 40 % rentabilidad implícita mecánica, exponente 0,85 y calidad mínima 60. Prueba con el motor real 2011–2025: +8,7 % anual frente al SPY (value +7,5 %, versión 3.2 −1,1 %).
-  - [x] DEEP `2.1.0` (tasa 10 %): «el motor que se gasta», 10 preguntas nuevas, 7 señales críticas (reinversión sin retorno condicionada al ROIC, margen bruto a la baja creciendo, deuda con pérdidas, crecimiento comprado, dilución con causa, frenazo estructural, expectativas frente a tasas base), 5 fortalezas, escenarios con recuperación y extremos plausibles; casos de control (13 en capa determinista; DEEP completo en META 2022 y ZM 2021).
+  - [x] FAST `MID_LARGE_COMPOUNDER 4.1.0`: mandato de ventas por acción ≥ 8 % (sin exigir beneficio), 4 pilares al 25 % (rentabilidad del capital, ventaja, calidad del crecimiento, balance) con curvas calibradas por percentiles históricos, valoración 60 % caja del accionista / VE + 40 % rentabilidad implícita mecánica, exponente 0,85, calidad mínima 60 y puerta calibrada `80/75`.
+  - [x] DEEP `2.2.0` (tasa 10 %): «el motor que se gasta», 10 preguntas propias, 7 señales críticas (sin `red_requires` en caída de margen bruto), 5 fortalezas recalibradas empíricamente, `structural_fragilities` (concentración de producto/patentes, moda/outlets, educación/regulación, MLM y picos puntuales), escenarios con recuperación y extremos plausibles; validada en 13 casos de control, `META 2022`, `ZM 2021` y corte vivo `DECK #19`. (Ejecución DEEP bajo demanda; no se rehacen en bloque fichas antiguas.)
   - [x] Correcciones comunes: desdoblamientos sin etiqueta en la extracción (`config/financial_data.json` v8), `capital.signals`, importación en `src/deep/run.py`, cabecera de fichas en seguimiento, skill `deep-llm` genérica en la pregunta del frenazo.
-  - [ ] Pendiente: rehacer las fichas `mid_large` del corte actual con el perfil 2.1.0 (las previas, del perfil 1.0, se han borrado).
-- [x] 6.0b **Recuperación de escenarios en `value_investing` (`DEEP 1.4.0`):** activada `scenarios.recovery` (año 1 atípico y vuelta a otro ritmo desde el año 2, con bajista y alcista como extremos conservadores) en `config/deep_strategies/value_investing.json` y prompts (`62b9eae`).
+- [x] 6.0b **Recuperación de escenarios y fortalezas en `value_investing` (`DEEP 1.5.0`):** activada `scenarios.recovery` (año 1 atípico y vuelta a otro ritmo desde el año 2, con bajista y alcista como extremos conservadores) y recalibración empírica de fortalezas, verificada en corte vivo `FHI #18`.
 - [x] 6.0c **Desdoblamientos de acciones: arreglo definitivo** (`docs/financials/desdoblamientos.md`, `e3b2900`): registro único (`federales fetch splits` → `data/corporate_actions/splits.json`, Yahoo + XBRL + reexpresiones SEC), corte de periodos previos a la IPO, retirada de `src/screening/split_normalizer.py` (`config/financial_data.json` v9), ajuste de splits entre cohortes en `src/study/panel.py` y reconstrucción de paneles y backtests (`mid_large 4.0.0` +8,0 % vs `SPY`, `value_investing 2.2.0` +9,5 % vs `SPY`). `src/technical/bridge.py` actualizado a `splits_for_cik` en el cierre de la Fase 5 (`d8cd472`).
 - [x] 6.1 **Estrategia `small_cap` (asimetría)** — detalle en `docs/strategies/small_cap_asymmetry.md`:
   - [x] Estudio histórico reproducible (`federales study small-cap-asymmetry`, `config/studies/small_cap_asymmetry.json`): 14 cohortes 2012–2025, `50–4.400 M$` (incluye micro caps), 20.491 obs. con desaparecidas, benchmark secundario `IWM`.
-  - [x] FAST `SMALL_CAP_ASYMMETRY 4.0.0`: abierto a prerrentables (`revenue ≥ 5 M$`, crec. `≥ 12 %`, dilución `≤ 6 %`, margen op. `≥ −20 %` o caja mant. `≥ −15 %`), exclusión declarativa `hygiene.exclude_sic_when` (`SIC 2834/2835/2836`), 4 pilares (100 % I+D reconocido y −SBC, curvas con techo en inflexión, `asset_turnover`), valoración `Q^0,75 × V^0,25`, umbrales `90/80` provisionales. Backtest motor real 2012–2025: **19,6 %** anual (+4,7 % vs `SPY`, +8,2 % vs `IWM`).
-  - [x] DEEP `2.0.0` (`config/deep_strategies/small_cap.json`, `config/deep_prompts/small_cap/thesis.md`): tasa **11 %**, peligro «crecimiento frágil», 10 preguntas propias, métricas protagonistas `weighted_return` + `asymmetry`, lista crítica/avisos, 5 fortalezas compatibles con prerrentables, DCF inverso genérico por margen año 5 implícito (`reverse_dcf_implied_margin`) cuando el margen FCF−SBC actual es `≤ 0`; verificado en capa determinista sobre 8 casos de control históricos (FAST bloquea 4/4 fracasos y pasa 3/4 éxitos; 4/4 fracasos tienen ≥ 1 roja crítica) y corte vivo `2026-11-22`.
-  - [ ] Pendiente: ejecutar análisis DEEP completos con LLM (`deep-llm`) sobre 2 casos de control y las candidatas actuales elegidas (`HRMY`, `CODA`, `TWFG`, `CERS`/`NXDR`).
+  - [x] FAST `SMALL_CAP_ASYMMETRY 4.2.0`: abierto a prerrentables (`revenue ≥ 5 M$`, crec. `≥ 12 %`, dilución `≤ 6 %`, margen op. `≥ −20 %` o caja mant. `≥ −15 %`), exclusión de REITs (`6500/6510/6512/6513/6519/6552`, `RMR`), `hygiene.exclude_sic_when` (`SIC 2834/2835/2836`), filtro anti-picos `revenue_growth_spike_ratio ≤ 2,5`, 4 pilares (100 % I+D reconocido y −SBC, curvas con techo en inflexión, `asset_turnover`), valoración `Q^0,75 × V^0,25` y puerta calibrada `80/75`.
+  - [x] DEEP `2.2.0` (`config/deep_strategies/small_cap.json`, `config/deep_prompts/small_cap/thesis.md`): tasa **11 %**, peligro «crecimiento frágil», 10 preguntas propias, métricas protagonistas `weighted_return` + `asymmetry`, lista crítica/avisos, 5 fortalezas recalibradas empíricamente, DCF inverso genérico por margen año 5 implícito (`reverse_dcf_implied_margin`, activo hasta margen inicial `≤ 5 %`); verificado en 8 casos de control históricos y corte vivo `ACAD #20`.
+  - [ ] Pendiente (puntual / bajo demanda): ejecutar análisis DEEP completos con LLM (`deep-llm`) sobre 2 casos de control o candidatas adicionales si se desea.
 - [x] 6.1b **Actualización de `src/macro/` (`config/macro.json v2.0.0`) para las tres estrategias:** añadidos bono 2 años (`DGS2`), dirección de crédito `HY` + tramo débil `CCC OAS` (`BAMLH0A3HYC`) + `NFCI` semanal, índices `QQQ` e `IWM` (`SMA200`, caída 52s y `IWM/SPY` 3m) y termómetro interno FAST/DEEP integrado en `suggest_allocation()` (con tasas exigidas `9 % / 10 % / 11 %`). Eliminada la penalización por tipos reales altos sobre `MID_LARGE_COMPOUNDER` (sustituida por velocidad de subida de tipos `2A/10A/real`, correcciones de `QQQ ≤ −15 %` y valoración interna); corregidos el truncamiento a 3 años en CSVs FRED (fusión incremental + aviso `3a*`), las etiquetas obsoletas y el desempate por versión semántica en `internal_strategies()`.
-- [ ] 6.2 **Probabilidades de los escenarios por empresa** (en lugar de 25/50/25 fijas) basadas en resiliencia e historial frente a la guía.
-- [ ] 6.3 **Auditoría de cierre** (`docs/audits/fase6_estrategias.md`).
+- [x] 6.2 **Probabilidades de los escenarios por empresa (Opción A, `config/deep.json v3.4.0`):** cálculo determinista en Python (`src/deep/numbers.py`) desde `25/50/25` con desplazamiento acotado (`bajista 15–45 %`, `alcista 10–35 %`, `normal ≥ 20 %`) según alertas críticas, estabilidad del margen operativo a 5 años, historial frente a guía y fortalezas; persistido en SQLite (`scenario.probability` y `probability_basis`), usado en recálculos de rentabilidad (`tracking.py`, Portfolio/Watchlist/Diario) y visible en fichas (`report.py`).
+- [x] 6.3 **Auditoría de cierre** (`docs/audits/fase6_estrategias.md`, suite completa en verde y corrección de hallazgos detectados en las pruebas reales de DEEP).
+
+---
+
+## Fase 6.5 — Saneamiento y modo sin LLM  *(siguiente etapa)*
+
+Objetivo: permitir operar el sistema de punta a punta sin depender de ningún LLM cuando el usuario lo prefiera, y resolver los flecos técnicos detectados durante las pruebas reales de FAST y DEEP.
+
+- [ ] 6.5.1 **Modo `--no-llm` por defecto en Ajustes (`/settings`) y flujo 100 % operable sin LLM:** añadir preferencia persistente en Ajustes para usar modo sin LLM por defecto en toda la herramienta y habilitar la única etapa pendiente en modo determinista (**revisiones sin LLM**).
+- [ ] 6.5.2 **Revisión de avisos del contraste 10-K en FAST:** investigar los 5 casos del corte `2026-11-22` donde el contraste no localizó estados en el 10-K (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`) y la diferencia de `financial_debt` en `INCY`.
+- [ ] 6.5.3 **Compacidad del prompt `thesis:` en modo skill:** reducir duplicación de hechos extraídos entre `10-K`, `10-Q` y `8-K` (tras subir `max_facts_per_chunk.skill` a `30`) para acotar el tamaño del prompt sin perder citas relevantes.
 
 ---
 
@@ -132,10 +141,19 @@ Usar `docs/strategies/value_investing.md` como plantilla metodológica y técnic
 
 Objetivo: auditar y pulir el sistema completo como producto acabado antes de dejarlo en mantenimiento ordinario.
 
-- [ ] 7.1 **Registro del motor (sin sesgo de supervivencia):** seguimiento histórico de todas las empresas seleccionadas por FAST y valoradas por DEEP en cada estrategia (`value_investing`, `growth`, `small_cap`) comparadas frente al S&P 500, visible en la pantalla `/track-record` de la app.
-- [ ] 7.2 **Calibración de proyecciones DEEP:** comparar sistemáticamente los supuestos proyectados (ingresos, márgenes, escenarios) contra los resultados reales publicados posteriormente para detectar sesgos de optimismo/pesimismo del motor.
+- [x] 7.1 **Registro del motor y comparativa histórica conjunta (sin sesgo de supervivencia):** `federales study compare` (`v1.2.0`, 2012–2026 semanal, cartera combinada **18,4 %** A1 / **19,6 %** A2 vs **13,6 %** `SPY`, `99–100 %` ventanas de 5 años batiendo a `SPY`, reglas de salida con `vProf` + SMA 40/50s) y pantalla `/track-record` activa en la app (12/12 módulos listos) con el seguimiento hacia adelante de todos los análisis DEEP vivos en SQLite.
+- [x] 7.2 **Calibración de proyecciones DEEP:** estructura integrada en `/track-record` sobre SQLite para comparar supuestos proyectados (ingresos, márgenes, escenarios) frente a resultados reales publicados posteriormente (a la espera de `1–2` trimestres nuevos para poblar las primeras desviaciones reales).
 - [ ] 7.3 **Revisión integral y limpieza final:** coherencia lógica entre estrategias y módulos, limpieza de código muerto y dependencias, optimizaciones de rendimiento (cachés, tiempos de arranque y actualización) y verificación completa de extremo a extremo de la aplicación web local y la suite de tests.
 - [ ] 7.4 **Auditoría final de cierre** (`docs/audits/fase7_cierre_sistema.md`).
+
+---
+
+## Fase 8 — Preparación para publicación en GitHub
+
+Objetivo: dejar el repositorio limpio, seguro y comprensible para publicarlo en GitHub y compartirlo sin fricción.
+
+- [ ] 8.1 **Auditoría de seguridad y limpieza del historial de Git:** verificar en todo el historial de commits que nunca se haya versionado `.env`, claves API ni datos personales, revisar `.gitignore` y retirar cualquier rastro temporal.
+- [ ] 8.2 **Documentación sencilla para el usuario (`README.md`):** guía clara y breve de instalación, configuración de claves gratuitas (y uso sin LLM), flujo habitual semanal/diario y preguntas frecuentes.
 
 ---
 

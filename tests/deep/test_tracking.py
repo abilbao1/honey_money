@@ -324,5 +324,8 @@ def test_peak_margin_lines_warns_only_when_sharply_above_history():
     steady_lines = deep_run._peak_margin_lines(_cf_with_margins([0.15, 0.14, 0.15, 0.13, 0.14]), 0.15)
     assert any("mediana" in ln for ln in steady_lines)
     assert not any("AVISO DE MARGEN EN PICO" in ln for ln in steady_lines)
+    turnaround_lines = deep_run._peak_margin_lines(_cf_with_margins([0.03, -0.05, -0.10, -0.14, -0.08]), 0.02)
+    assert not any("AVISO DE MARGEN EN PICO" in ln for ln in turnaround_lines)
+    assert any("transición reciente desde pérdidas" in ln for ln in turnaround_lines)
 
 
