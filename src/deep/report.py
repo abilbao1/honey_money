@@ -866,7 +866,7 @@ def answers(d, fast, profile: Optional[Dict[str, Any]] = None):
     """[(color, Python's one-line data, evidence lines)] of every question in the strategy profile."""
     prof = profile or d.get("profile") or default_profile()
     pol = (d["res"].get("numbers") or {}).get("policy") or {}
-    rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
+    rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
     frec = fast_record(d, fast)
     return [_eval_question(q, d, frec, prof, rate) for q in prof["questions"]]
 

@@ -131,7 +131,11 @@ Detalle: `docs/audits/fase6_estrategias.md`. Usar `docs/strategies/value_investi
 
 Objetivo: permitir operar el sistema de punta a punta sin depender de ningún LLM cuando el usuario lo prefiera, y resolver los flecos técnicos detectados durante las pruebas reales de FAST y DEEP.
 
-- [ ] 6.5.1 **Modo `--no-llm` por defecto en Ajustes (`/settings`) y flujo 100 % operable sin LLM:** añadir preferencia persistente en Ajustes para usar modo sin LLM por defecto en toda la herramienta y habilitar la única etapa pendiente en modo determinista (**revisiones sin LLM**).
+- [ ] 6.5.1 **Modo sin LLM en Ajustes y flujo operable sin LLM:**
+  - [x] Modo elegible en Ajustes (`skill` / `api` / sin LLM); ficha básica DEEP en Python (peligros, fortalezas, valor sin crecimiento, DCF inverso) y lista de riesgos que no se detectan.
+  - [x] Revisiones sin LLM: seguimiento determinista si hay ficha con LLM (solo cierra avisos numéricos) y diferencias mecánicas entre fichas básicas; la ficha con LLM manda siempre.
+  - [ ] Techo y rentabilidad esperada mecánicos: escenarios por tasas base (P25/P50/P75) con probabilidades Opción A, «fiabilidad baja», usables por el Asistente con aviso.
+- [x] 6.5.4 **Auditoría Final, Bloque 1 (arreglos de la app):** Ajustes del usuario fuera de git y copia de seguridad, concentración sobre capital total, aviso de precio al registrar, aviso Macro en 3 niveles, disparadores sin dobles, calendario depurado, portada (primeros pasos, Descubrir, Continuar DEEP), lenguaje en español y sin valores fijos en el código.
 - [ ] 6.5.2 **Revisión de avisos del contraste 10-K en FAST:** investigar los 5 casos del corte `2026-11-22` donde el contraste no localizó estados en el 10-K (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`) y la diferencia de `financial_debt` en `INCY`.
 - [ ] 6.5.3 **Compacidad del prompt `thesis:` en modo skill:** reducir duplicación de hechos extraídos entre `10-K`, `10-Q` y `8-K` (tras subir `max_facts_per_chunk.skill` a `30`) para acotar el tamaño del prompt sin perder citas relevantes.
 
