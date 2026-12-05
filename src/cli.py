@@ -155,8 +155,9 @@ def main(argv=None) -> int:
     p_splits.add_argument("--cutoff", default="", help="Optional cutoff YYYY-MM-DD (default: latest universe).")
     p_splits.add_argument("--offline", action="store_true", help="Rebuild registry from local caches and companyfacts.zip without network.")
     p_splits.add_argument("--refresh", action="store_true", help="Re-query Yahoo split history for all universe tickers.")
-    p_market = fetch_sub.add_parser("market", help="Market data snapshot (yfinance + SEC shares).")
+    p_market = fetch_sub.add_parser("market", help="Market data snapshot (incremental yfinance cache + SEC shares).")
     p_market.add_argument("--cutoff", required=True)
+    p_market.add_argument("--refresh", action="store_true", help="Ignore local Yahoo cache and re-download full 3-year history.")
     p_docs = fetch_sub.add_parser("documents", help="SEC documentary evidence for a screened run.")
     p_docs.add_argument("--cutoff", required=True)
     p_docs.add_argument("--run-dir", required=True)
@@ -475,7 +476,7 @@ def _fetch(args) -> None:
         fetch_splits.run(cutoff=args.cutoff, online=not args.offline, refresh=args.refresh)
     elif args.what == "market":
         from src.fetch import market_data
-        market_data.run(args.cutoff)
+        market_data.run(args.cutoff, refresh=args.refresh)
     elif args.what == "statements":
         pipeline.score(args.run_dir, fetch_statements=True)
     elif args.what == "xbrl":

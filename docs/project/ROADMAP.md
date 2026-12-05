@@ -124,6 +124,7 @@ Detalle: `docs/audits/fase6_estrategias.md`. Usar `docs/strategies/value_investi
 - [x] 6.1b **Actualización de `src/macro/` (`config/macro.json v2.0.0`) para las tres estrategias:** añadidos bono 2 años (`DGS2`), dirección de crédito `HY` + tramo débil `CCC OAS` (`BAMLH0A3HYC`) + `NFCI` semanal, índices `QQQ` e `IWM` (`SMA200`, caída 52s y `IWM/SPY` 3m) y termómetro interno FAST/DEEP integrado en `suggest_allocation()` (con tasas exigidas `9 % / 10 % / 11 %`). Eliminada la penalización por tipos reales altos sobre `MID_LARGE_COMPOUNDER` (sustituida por velocidad de subida de tipos `2A/10A/real`, correcciones de `QQQ ≤ −15 %` y valoración interna); corregidos el truncamiento a 3 años en CSVs FRED (fusión incremental + aviso `3a*`), las etiquetas obsoletas y el desempate por versión semántica en `internal_strategies()`.
 - [x] 6.2 **Probabilidades de los escenarios por empresa (Opción A, `config/deep.json v3.4.0`):** cálculo determinista en Python (`src/deep/numbers.py`) desde `25/50/25` con desplazamiento acotado (`bajista 15–45 %`, `alcista 10–35 %`, `normal ≥ 20 %`) según alertas críticas, estabilidad del margen operativo a 5 años, historial frente a guía y fortalezas; persistido en SQLite (`scenario.probability` y `probability_basis`), usado en recálculos de rentabilidad (`tracking.py`, Portfolio/Watchlist/Diario) y visible en fichas (`report.py`).
 - [x] 6.3 **Auditoría de cierre** (`docs/audits/fase6_estrategias.md`, suite completa en verde y corrección de hallazgos detectados en las pruebas reales de DEEP).
+- [x] 6.4 **Descarga incremental de precios de Yahoo (`src/fetch/market_data.py`, `--refresh`):** caché local `yahoo_daily_cache.parquet` (`~24 MB`, 4 años) con verificación rápida vía `SPY`, descarga solo del tramo nuevo con solape de 5 días y refresco completo automático ante splits o revisiones (`> 1 %`), verificado con igualdad exacta (`0,0`) frente a la descarga completa.
 
 ---
 
@@ -163,7 +164,6 @@ Objetivo: dejar el repositorio limpio, seguro y comprensible para publicarlo en 
 
 ## Backlog (sin fecha)
 
-- Descarga incremental de precios (hoy ~6 min al día con Yahoo).
 - Inspección de los 6-K de emisores extranjeros (solo si se amplía el alcance fuera de EE. UU.).
 - DEEP v2: series sectoriales de FRED, fuentes específicas de sector (FDA, contratos públicos), remuneración de la dirección (DEF 14A).
 - Estrategias específicas para financieras, REIT y biotech clínica.
