@@ -56,12 +56,12 @@ def run_fast_update(
 
     try:
         macro_ok = False
-        macro_review_watchlist = False
+        macro_alert_level = 0
         if refresh_macro:
             try:
                 snap, _, _ = macro_engine.run(cutoff=cut, online=online, explain=False)
                 macro_ok = True
-                macro_review_watchlist = bool((snap.get("tactical") or {}).get("review_watchlist"))
+                macro_alert_level = int((snap.get("tactical") or {}).get("alert_level") or 0)
             except Exception as exc:
                 logger.warning("Macro fast update skipped (%s)", exc)
 
@@ -157,7 +157,7 @@ def run_fast_update(
             "cutoff": cut,
             "online": online,
             "macro_updated": macro_ok,
-            "macro_review_watchlist": macro_review_watchlist,
+            "macro_alert_level": macro_alert_level,
             "tickers_updated": len(tickers),
             "fx_eurusd": pf["fx_eurusd"],
             "splits_added": sync_res["splits_added"],

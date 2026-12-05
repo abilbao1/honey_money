@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Deterministic monitoring triggers for «Revisar DEEP», incremental SEC/Insiders detection, Finnhub context news and unified calendar settings.",
   "triggers": {
     "results": {
@@ -22,7 +22,7 @@
         "4.02"
       ],
       "leadership_8k_item": "5.02",
-      "leadership_min_points": 1,
+      "leadership_min_points": 2,
       "informative_8k_items": [
         "1.01",
         "1.02",
@@ -80,7 +80,11 @@
     "freshness": {
       "portfolio_max_days": 180,
       "watchlist_max_days": 365
-    }
+    },
+    "resolvable_without_llm": [
+      "new_10k", "two_new_10q", "relative_drop_30d", "relative_drop_since_deep",
+      "deep_stale_portfolio", "deep_stale_watchlist", "deep_check_deviation"
+    ]
   },
   "news": {
     "key_env": "FINNHUB_API_KEY",

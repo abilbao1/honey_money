@@ -354,6 +354,8 @@ def no_model() -> str:
 
     if not config()["review"].get("enabled", True):
         return "the review is disabled (config/data_health.json: review.enabled)"
+    if llm.backend() == "none":
+        return "modo sin LLM elegido en Ajustes"
     if llm.backend() == "skill":
         return ""
     from src.llm.config import LLMConfigManager

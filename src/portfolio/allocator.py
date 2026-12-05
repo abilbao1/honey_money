@@ -18,7 +18,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from src.deep import fmt
 from src.portfolio.config import load as load_portfolio_cfg
+from src.portfolio.market import sector_label
 from src.portfolio.metrics import weekly_returns
 from src.technical import bridge as tech_bridge
 from src.technical import config as tech_cfg
@@ -126,13 +128,20 @@ def _correlated_open_positions(
     return hits
 
 
-def _max_amount_for_target_weight(current_val_eur: float, total_val_eur: float, target_weight: float) -> Optional[float]:
-    """Max additional EUR `x` such that `(current_val + x) / (total_val + x) <= target_weight`."""
-    if total_val_eur <= 1e-6:
+def _capital_after(shares_eur: float, cash_eur: float, amount_eur: float) -> float:
+    """Total capital after investing `amount_eur`: it comes out of the declared cash; only what
+    exceeds the cash is new money that makes the capital grow."""
+    return shares_eur + max(cash_eur, amount_eur)
+
+
+def _max_amount_for_target_weight(current_val_eur: float, shares_eur: float, cash_eur: float,
+                                  target_weight: float) -> Optional[float]:
+    """Max additional EUR `x` such that `(current_val + x) / capital_after(x) <= target_weight`."""
+    if shares_eur <= 1e-6 or not (0.0 < target_weight < 1.0):
         return None
-    if not (0.0 < target_weight < 1.0):
-        return None
-    x = (target_weight * total_val_eur - current_val_eur) / (1.0 - target_weight)
+    x = target_weight * (shares_eur + cash_eur) - current_val_eur      # paid from the cash
+    if x > cash_eur:                                                    # part of it is new money
+        x = (target_weight * shares_eur - current_val_eur) / (1.0 - target_weight)
     return round(max(0.0, x), 2)
 
 
@@ -183,23 +192,33 @@ def evaluate_new_money(
         "spy_drawdown_52w": tac.get("spy_drawdown_52w"),
         "credit_state": cred.get("state", "normal"),
         "hy_sharp_widening": bool(cred.get("sharp_widening")),
-        "review_watchlist": bool(tac.get("review_watchlist")),
+        "alert_level": int(tac.get("alert_level") or 0),
+        "alert_label": tac.get("alert_label"),
+        "stressed_tranches": False,
     }
-    review_wl = bool(macro_contract.get("review_watchlist"))
+    alert_level = int(macro_contract.get("alert_level") or 0)
+    alert_label = macro_contract.get("alert_label")
     vix_state = str(macro_contract.get("vix_state") or "normal")
     spy_state = str(tac.get("spy_state") or "normal")
-    is_macro_stressed = bool(review_wl or vix_state == "panico" or macro_contract.get("hy_sharp_widening"))
+    from src import user_settings
+    is_macro_stressed = (bool(macro_contract.get("stressed_tranches"))
+                         and user_settings.value("macro_auto_prudent_tranches") == "on")
     is_macro_complacent = bool(vix_state == "complacencia" and spy_state == "alcista")
 
     default_tranches = list(tcfg["planning"]["default_tranches_pct"])
     stressed_tranches = list(tcfg["planning"]["stressed_tranches_pct"])
     active_tranche_scheme = stressed_tranches if is_macro_stressed else default_tranches
+    scheme_txt = " / ".join(fmt.num(w * 100, 1).removesuffix(",0") for w in active_tranche_scheme) + " %"
 
     macro_warnings: List[str] = []
-    if review_wl:
+    if is_macro_stressed:
         macro_warnings.append(
-            "Aviso táctico Macro activo (revisar Watchlist): posible volatilidad o caídas adicionales. "
-            "El módulo técnico reduce el tramo inicial al 25 % (reparto 25 / 37,5 / 37,5 %) para reservar liquidez ante soportes más profundos."
+            f"Aviso Macro «{alert_label}»: posible volatilidad o caídas adicionales. Las entradas usan los tramos "
+            f"prudentes ({scheme_txt}) para reservar liquidez ante soportes más profundos."
+        )
+    elif alert_level:
+        macro_warnings.append(
+            f"Aviso Macro «{alert_label}»: conviene revisar la Watchlist; los tramos de entrada siguen siendo los habituales."
         )
     elif is_macro_complacent:
         macro_warnings.append(
@@ -222,11 +241,12 @@ def evaluate_new_money(
         "hy_oas": (cred.get("hy_oas") or {}).get("value"),
         "us10y": (rates.get("us10y") or {}).get("value"),
         "us10y_real": (rates.get("us10y_real") or {}).get("value"),
-        "review_watchlist": review_wl,
+        "alert_level": alert_level,
+        "alert_label": alert_label,
         "is_stressed": is_macro_stressed,
         "is_complacent": is_macro_complacent,
         "tranche_scheme_pct": active_tranche_scheme,
-        "tranche_scheme_label": "25 / 37,5 / 37,5 % (prudente)" if is_macro_stressed else "40 / 30 / 30 % (habitual)",
+        "tranche_scheme_label": scheme_txt + (" (prudente)" if is_macro_stressed else " (habitual)"),
         "tactical_note": tac.get("note") or "Sin corte Macro cargado; ejecuta «Actualizar» para refrescar el clima de mercado.",
         "warnings": macro_warnings,
         "reasons": list(alloc_m.get("reasons") or []),
@@ -238,9 +258,10 @@ def evaluate_new_money(
 
     # 2. Current Portfolio state & strategy bands comparison
     pf_summary = portfolio_view.get("summary") or {}
-    cur_total_eur = float(pf_summary.get("total_value_eur") or 0.0)
+    cur_total_eur = float(pf_summary.get("total_value_eur") or 0.0)      # shares only
+    cash_eur = float(pf_summary.get("cash_eur") or 0.0)
     is_empty_portfolio = cur_total_eur <= 1e-6
-    new_total_eur = cur_total_eur + amount_eur
+    new_total_eur = _capital_after(cur_total_eur, cash_eur, amount_eur)
 
     open_positions = list(portfolio_view.get("open_positions") or [])
     wl_active = list(watchlist_view.get("active") or [])
@@ -281,9 +302,9 @@ def evaluate_new_money(
         elif len(strats_with_deep) <= 1:
             fit_code, fit_label, fit_color = "single_strategy", "Única estrategia con candidatas activas", "blue"
         elif diff is not None and diff <= -band_dev:
-            fit_code, fit_label, fit_color = "underweight", f"Bajo banda Macro ({diff*100:+.0f} pts)", "green"
+            fit_code, fit_label, fit_color = "underweight", f"Bajo banda Macro ({fmt.num(diff * 100, 0, True)} pts)", "green"
         elif diff is not None and diff >= band_dev:
-            fit_code, fit_label, fit_color = "overweight", f"Sobre banda Macro ({diff*100:+.0f} pts)", "amber"
+            fit_code, fit_label, fit_color = "overweight", f"Sobre banda Macro ({fmt.num(diff * 100, 0, True)} pts)", "amber"
         else:
             fit_code, fit_label, fit_color = "in_band", "En banda Macro", "none"
 
@@ -307,9 +328,9 @@ def evaluate_new_money(
     w_amber = float(rcfg["position_weight_amber"])
     w_red = float(rcfg["position_weight_red"])
     sec_alert = float(rcfg["sector_weight_alert"])
-    default_tw = float(nmcfg.get("default_target_position_weight", w_amber))
-    max_alert_ok = int(nmcfg.get("max_thesis_alert_level", 1))
-    near_full = float(nmcfg.get("near_full_position_pct", 0.95))
+    default_tw = float(nmcfg["default_target_position_weight"])
+    max_alert_ok = int(nmcfg["max_thesis_alert_level"])
+    near_full = float(nmcfg["near_full_position_pct"])
 
     eligible: List[Dict[str, Any]] = []
     excluded: List[Dict[str, Any]] = []
@@ -373,6 +394,9 @@ def evaluate_new_money(
             )
             return
 
+        if not has_deep and rec.get("basic"):
+            _reject("Solo tiene la ficha básica de DEEP sin LLM: sin escenarios no hay techo de precio ni rentabilidad esperada.")
+            return
         if not has_deep or exp_ret is None or max_p is None:
             _reject("Sin tesis DEEP finalizada para esta estrategia.")
             return
@@ -403,12 +427,12 @@ def evaluate_new_money(
 
         if eff_ceil is not None and px > eff_ceil:
             dist = (px / eff_ceil - 1.0) * 100.0
-            _reject(f"Precio actual ({px:.2f} $) por encima del techo ({eff_ceil:.2f} $, {dist:+.1f} %).")
+            _reject(f"Precio actual ({fmt.price(px)}) por encima del techo ({fmt.price(eff_ceil)}, {fmt.num(dist, 1, True)} %).")
             return
 
         if source == "portfolio" and not is_empty_portfolio and cur_fill >= near_full:
             _reject(
-                f"Posición ya al {cur_fill*100:.0f} % de tu peso objetivo ({target_w*100:.1f} % de cartera; peso actual {cur_w*100:.1f} %)."
+                f"Posición ya al {fmt.pct(cur_fill, 0)} de tu peso objetivo ({fmt.pct(target_w)} del capital; peso actual {fmt.pct(cur_w)})."
             )
             return
 
@@ -439,8 +463,8 @@ def evaluate_new_money(
         # Projected weights, limits and risk warnings
         proj_w = round((cur_val_eur + amount_eur) / new_total_eur, 4) if new_total_eur > 0 else 0.0
         proj_fill = round(proj_w / target_w, 4) if target_w > 0 else 0.0
-        max_fit_target_eur = _max_amount_for_target_weight(cur_val_eur, cur_total_eur, target_w) if not is_empty_portfolio else None
-        max_fit_red_eur = _max_amount_for_target_weight(cur_val_eur, cur_total_eur, w_red) if not is_empty_portfolio else None
+        max_fit_target_eur = _max_amount_for_target_weight(cur_val_eur, cur_total_eur, cash_eur, target_w) if not is_empty_portfolio else None
+        max_fit_red_eur = _max_amount_for_target_weight(cur_val_eur, cur_total_eur, cash_eur, w_red) if not is_empty_portfolio else None
 
         s12 = rec.get("industry_ff12") or "Other"
         cur_sec_eur = sector_val_eur.get(s12, 0.0)
@@ -470,28 +494,28 @@ def evaluate_new_money(
             })
         else:
             if proj_w > target_w + 1e-4:
-                fit_txt = f" (encajan hasta {max_fit_target_eur:,.0f} € para quedarte en tu objetivo)" if max_fit_target_eur is not None else ""
+                fit_txt = f" (encajan hasta {fmt.num(max_fit_target_eur, 0)} € para quedarte en tu objetivo)" if max_fit_target_eur is not None else ""
                 risk_warnings.append({
                     "level": "amber",
-                    "text": f"Asignar el importe completo llevaría {tk} al {proj_w*100:.1f} % de cartera, por encima de tu peso objetivo ({target_w*100:.1f} %){fit_txt}.",
+                    "text": f"Asignar el importe completo llevaría {tk} al {fmt.pct(proj_w)} de tu capital, por encima de tu peso objetivo ({fmt.pct(target_w)}){fit_txt}.",
                 })
             if proj_w >= w_red:
                 risk_warnings.append({
                     "level": "red",
-                    "text": f"Referencia de diversificación: superaría el umbral orientativo rojo del {w_red*100:.0f} % por empresa ({proj_w*100:.1f} %).",
+                    "text": f"Referencia de diversificación: superaría el umbral orientativo rojo del {fmt.pct(w_red, 0)} por empresa ({fmt.pct(proj_w)}).",
                 })
             elif proj_w >= w_amber and proj_w <= target_w + 1e-4:
                 risk_warnings.append({
                     "level": "amber",
-                    "text": f"Referencia de diversificación: supera el umbral orientativo ámbar del {w_amber*100:.0f} % ({proj_w*100:.1f} %).",
+                    "text": f"Referencia de diversificación: supera el umbral orientativo ámbar del {fmt.pct(w_amber, 0)} ({fmt.pct(proj_w)}).",
                 })
             if proj_sec_w >= sec_alert:
                 risk_warnings.append({
                     "level": "amber",
-                    "text": f"Concentración sectorial: el sector {s12} pasaría al {proj_sec_w*100:.1f} % (umbral orientativo {sec_alert*100:.0f} %).",
+                    "text": f"Concentración sectorial: el sector {sector_label(s12)} pasaría al {fmt.pct(proj_sec_w)} de tu capital (umbral orientativo {fmt.pct(sec_alert, 0)}).",
                 })
         if corr_hits:
-            pairs_txt = ", ".join(f"{h['ticker']} ({h['correlation']:.2f})" for h in corr_hits[:3])
+            pairs_txt = ", ".join(f"{h['ticker']} ({fmt.num(h['correlation'], 2)})" for h in corr_hits[:3])
             worst = "red" if any(h["level"] == "red" for h in corr_hits) else "amber"
             risk_warnings.append({
                 "level": worst,
@@ -562,6 +586,7 @@ def evaluate_new_money(
             "max_acceptable_price": round(float(eff_ceil), 2) if eff_ceil is not None else None,
             "distance_to_max_pct": round(float(px) / float(eff_ceil) - 1.0, 4) if (eff_ceil and eff_ceil > 0) else None,
             "expected_return": round(float(exp_ret), 6),
+            "expected_return_color": rec.get("expected_return_color"),
             "thesis_state": thesis_state,
             "alert_level": alert_level,
             "risk_level": rec.get("risk_level") or "bajo",
@@ -618,6 +643,8 @@ def evaluate_new_money(
         "portfolio_context": {
             "is_empty": is_empty_portfolio,
             "current_total_eur": round(cur_total_eur, 2),
+            "cash_eur": round(cash_eur, 2),
+            "current_capital_eur": round(cur_total_eur + cash_eur, 2),
             "projected_total_eur": round(new_total_eur, 2),
             "open_count": len(open_positions),
             "watchlist_count": len(wl_active),

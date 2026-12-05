@@ -7,6 +7,7 @@ any financial or strategy calculation.
 import csv
 from datetime import date, timedelta
 import json
+import os
 from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from src.deep import llm as deep_llm
 from src.deep import report as R
 from src.deep.config import default_profile, load as load_deep_cfg, strategy_profile
 from src.deep.fast_reader import read_fast_run
+from src.portfolio.market import sector_label
 from src.screening.config.settings import settings
 from src.technical import report as TR
 
@@ -75,6 +77,13 @@ def _read_series_csv(path: Path, cutoff: Optional[str], years: int = 3) -> List[
             if val is not None:
                 pts.append((dt, round(val, 4)))
     return pts
+
+
+def strategy_label(strategy_id: Optional[str]) -> str:
+    """The one display name of a strategy (config/portfolio.json `strategies`)."""
+    from src.portfolio.config import load as load_pf_cfg
+
+    return load_pf_cfg()["strategies"].get(str(strategy_id or "UNASSIGNED"), str(strategy_id or ""))
 
 
 def list_strategies() -> List[Dict[str, str]]:
@@ -185,6 +194,57 @@ def load_macro_view(cutoff: Optional[str] = None, years: int = 3) -> Dict[str, A
 # FAST
 # ---------------------------------------------------------------------------
 
+_FAST_REASONS_ES = [
+    (r"rank (\d+): auto DEEP \(combined ([\d.]+) >= ([\d.]+)\)", r"Puesto \1: DEEP automático (puntuación \2 ≥ \3)"),
+    (r"rank (\d+): combined ([\d.]+) >= ([\d.]+), capped at top (\d+) auto \(eligible manually\)",
+     r"Puesto \1: puntuación \2 ≥ \3, pero fuera de las \4 automáticas (elegible a mano)"),
+    (r"rank (\d+): eligible manually \(([\d.]+) <= ([\d.]+) < ([\d.]+)\)", r"Puesto \1: elegible a mano (puntuación \3, entre \2 y \4)"),
+    (r"rank (\d+): combined ([\d.]+) < ([\d.]+) \(blocked for new DEEP\)", r"Puesto \1: puntuación \2 < \3 (sin DEEP nuevo)"),
+    (r"rank (\d+): outside the (\d+) selected", r"Puesto \1: fuera de las \2 seleccionadas"),
+    (r"rank (\d+) of (\d+) eligible", r"Puesto \1 de \2 elegibles"),
+    (r"quality coverage incomplete \(a pillar without enough data\)", "calidad incompleta (un pilar sin datos suficientes)"),
+    (r"quality ([\d.]+|None) < ([\d.]+)", r"calidad \1 < \2"),
+    (r"no valuation score", "sin puntuación de valoración"),
+]
+
+
+_FAST_PENALTIES_ES = {
+    "restatement": "reexpresión contable", "material_weakness": "debilidad material de control",
+    "adverse_icfr": "opinión adversa sobre control interno", "late_filing": "presentación tardía",
+    "extreme_leverage": "deuda extrema", "extreme_dilution": "dilución extrema", "serial_dilution": "dilución repetida",
+    "chronic_underinvestment": "inversión insuficiente crónica", "debt_funded_payout": "reparto pagado con deuda",
+    "low_f_score": "F-score bajo", "operating_loss": "pérdidas operativas", "short_runway": "poca caja para aguantar",
+}
+_FAST_TERMS_ES = {
+    "ASSET_LIGHT": "poco capital", "HIGH_TURNOVER": "alta rotación", "CAPITAL_INTENSIVE": "intensivo en capital",
+    "UNKNOWN": "sin clasificar", "MATURE": "madura", "GROWTH": "crecimiento", "MATCH": "coincide",
+    "BLOCKED": "bloqueada", "MISMATCH": "no coincide",
+}
+
+
+def fast_penalties_es(text: str) -> str:
+    """FAST penalties («extreme_leverage -16.91; …») in Spanish, for display."""
+    import re
+
+    def one(part: str) -> str:
+        name, _, rest = part.strip().partition(" ")
+        label = _FAST_PENALTIES_ES.get(name, name.replace("_", " "))
+        return f"{label} {re.sub(r'(\d)\.(\d)', r'\1,\2', rest)}".strip()
+
+    return "; ".join(one(p) for p in (text or "").split(";") if p.strip())
+
+
+def fast_reason_es(reason: str) -> str:
+    """The FAST selection reason (written in English in the run files) in Spanish, for display."""
+    import re
+
+    out = reason or ""
+    for pat, repl in _FAST_REASONS_ES:
+        out = re.sub(pat, repl, out)
+    out = re.sub(r"(\d)\.(\d)", r"\1,\2", out)
+    return out[:1].upper() + out[1:]
+
+
 def list_fast_runs() -> List[Dict[str, Any]]:
     rdir = settings.DATA_DIR / "runs"
     if not rdir.is_dir():
@@ -218,16 +278,12 @@ def list_fast_runs() -> List[Dict[str, Any]]:
 
 
 def _strategy_selection_cfg(strategy_id: str) -> Dict[str, Any]:
-    cfg_dir = REPO_ROOT / "config" / "strategies"
-    if cfg_dir.is_dir():
-        for p in cfg_dir.glob("*.json"):
-            try:
-                raw = json.loads(p.read_text(encoding="utf-8"))
-                if raw.get("strategy_id") == strategy_id:
-                    return raw.get("selection") or {}
-            except Exception:
-                continue
-    return {"min_quality": 70, "auto_threshold": 90, "manual_threshold": 80, "max_auto_companies": 10}
+    """The FAST selection gate of a strategy (config/strategies/<id>.json `selection`)."""
+    for p in (REPO_ROOT / "config" / "strategies").glob("*.json"):
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if raw.get("strategy_id") == strategy_id:
+            return raw["selection"]
+    raise KeyError(f"No hay configuración de FAST para la estrategia {strategy_id} en config/strategies/")
 
 
 def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
@@ -247,10 +303,10 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
     rpath = Path(selected_meta["path"])
     csv_path = rpath / "company_scores.csv"
     sel_cfg = _strategy_selection_cfg(selected_meta["strategy_id"])
-    qmin = float(sel_cfg.get("min_quality", 70))
-    auto_t = float(sel_cfg.get("auto_threshold", 90))
-    manual_t = float(sel_cfg.get("manual_threshold", 80))
-    max_auto = int(sel_cfg.get("max_auto_companies", 10))
+    qmin = float(sel_cfg["min_quality"])
+    auto_t = float(sel_cfg["auto_threshold"])
+    manual_t = float(sel_cfg["manual_threshold"])
+    max_auto = int(sel_cfg["max_auto_companies"])
 
     # Optional coverage & CIK map from company_scores.json
     extra_by_ticker: Dict[str, Dict[str, Any]] = {}
@@ -313,12 +369,12 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 "pillar_shareholder": _safe_float(row.get("pillar_shareholder")),
                 "pillar_growth": _safe_float(row.get("pillar_growth")),
                 "pillar_reinvestment": _safe_float(row.get("pillar_reinvestment")),
-                "penalties": row.get("penalties", ""),
-                "industry": row.get("industry", ""),
-                "business_model": row.get("business_model", ""),
-                "life_cycle": row.get("life_cycle_adjusted", ""),
-                "ten_k_check": ten_k,
-                "reason": row.get("reason", ""),
+                "penalties": fast_penalties_es(row.get("penalties", "")),
+                "industry": sector_label(row.get("industry", "")) if row.get("industry") else "",
+                "business_model": _FAST_TERMS_ES.get(row.get("business_model", ""), row.get("business_model", "")),
+                "life_cycle": _FAST_TERMS_ES.get(row.get("life_cycle_adjusted", ""), row.get("life_cycle_adjusted", "")),
+                "ten_k_check": _FAST_TERMS_ES.get(ten_k, ten_k),
+                "reason": fast_reason_es(row.get("reason", "")),
             })
 
     # Optional funnel summary from filter.json
@@ -534,8 +590,8 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
             mos = num.get("margin_of_safety") or {}
             w_ret = num.get("weighted_return")
             pol = num.get("policy") or {}
-            rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
-            w_col = R._return_color(w_ret, rate)
+            rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
+            w_col = R.return_color(w_ret, rate)
             rev = d.get("review")
             strengths = d.get("strengths") or []
             s_met = sum(1 for x in strengths if x["met"])
@@ -625,8 +681,8 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
         mos = num.get("margin_of_safety") or {}
         w_ret = num.get("weighted_return")
         pol = num.get("policy") or {}
-        rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
-        w_col = R._return_color(w_ret, rate)
+        rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
+        w_col = R.return_color(w_ret, rate)
 
         # 10 questions (summary cards + full detail HTML reusing html_report formatters)
         intro_txt = R._intro_of(d, text) or (ans[0][1] if ans else "")
@@ -1068,6 +1124,7 @@ def _load_portfolio_and_watchlist(as_of: Optional[str] = None) -> Tuple[Dict[str
             "as_of": cut, "fx_eurusd": None,
             "summary": {
                 "open_count": 0, "closed_count": 0, "total_value_usd": 0.0, "total_value_eur": 0.0,
+                "cash_eur": 0.0, "capital_eur": 0.0, "cash_weight": None,
                 "cost_basis_usd": 0.0, "cost_basis_eur": 0.0, "unrealized_usd": 0.0, "unrealized_eur": 0.0,
                 "realized_usd": 0.0, "realized_eur": 0.0, "dividends_net_usd": 0.0, "dividends_net_eur": 0.0,
                 "total_pl_usd": 0.0, "total_pl_eur": 0.0, "stock_effect_eur": 0.0, "fx_effect_eur": 0.0,
@@ -1138,7 +1195,7 @@ def load_portfolio_view() -> Dict[str, Any]:
         "config": cfg,
         "strategy_choices": list(cfg["strategies"].items()),
         "exit_reasons": pf_journal.exit_reasons(cfg),
-        "default_target_weight_pct": round(float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12)) * 100.0, 1),
+        "default_target_weight_pct": round(float(cfg["new_money"]["default_target_position_weight"]) * 100.0, 1),
     }
 
 
@@ -1416,10 +1473,10 @@ def load_company_360_view(
             sel_aid = int(strat_analyses[0]["id"])
 
         deep_view = load_deep_company_view(sel_aid) if sel_aid else None
-        deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso) if sel_strat != "UNASSIGNED" else {"has_deep": False}
+        deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso)
 
         # Live Technical plan adjusted to REAL portfolio weight & user's target position weight
-        default_tw = float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12))
+        default_tw = float(cfg["new_money"]["default_target_position_weight"])
         if open_position is not None:
             real_weight = float(open_position["weight"])
             eff_target_w = float(open_position["effective_target_weight"])
@@ -1611,7 +1668,6 @@ _CAL_COLORS = {
     "ex_dividend": "#16a34a",
     "dividend_pay": "#0d9488",
     "milestone": "#d97706",
-    "sec_date": "#7c3aed",
 }
 
 _CAL_KIND_ES = {
@@ -1619,7 +1675,6 @@ _CAL_KIND_ES = {
     "ex_dividend": "Ex-dividendo",
     "dividend_pay": "Pago dividendo",
     "milestone": "Hito DEEP",
-    "sec_date": "Fecha SEC",
 }
 
 
@@ -1800,7 +1855,7 @@ def load_news_calendar_view(
 
 
 def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> List[Dict[str, Any]]:
-    """Upcoming 15 days for Homepage: reads unified `calendar_event` first, falling back to DEEP rules/SEC dates."""
+    """Upcoming 15 days for Homepage: reads unified `calendar_event` first, falling back to DEEP milestones."""
     if conn is None:
         return []
     horizon = (date.fromisoformat(today_iso) + timedelta(days=15)).isoformat()
@@ -1851,37 +1906,36 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
                 "url": f"/deep/{r['analysis_id']}",
             })
 
-        dat_rows = conn.execute(
-            "SELECT x.fields, x.quote, d.form, d.filed_at, c.ticker "
-            "FROM datum x JOIN document d ON d.id=x.document_id JOIN company c ON c.cik=d.cik "
-            "WHERE x.kind='date' AND x.verified=1",
-        ).fetchall()
-        seen = set()
-        for dr in dat_rows:
-            try:
-                fields = json.loads(dr["fields"]) if isinstance(dr["fields"], str) else (dr["fields"] or {})
-                ev_dt = str(fields.get("date") or "")[:10]
-                if len(ev_dt) == 10 and today_iso <= ev_dt <= horizon:
-                    desc = str(fields.get("event") or fields.get("description") or dr["quote"][:100])
-                    key = (ev_dt, dr["ticker"], desc[:40])
-                    if key not in seen:
-                        seen.add(key)
-                        events.append({
-                            "date": ev_dt,
-                            "ticker": dr["ticker"],
-                            "kind": f"SEC {dr['form']}",
-                            "event_type": "sec_date",
-                            "status": "confirmed",
-                            "status_es": "Confirmada",
-                            "title": desc,
-                            "url": "/deep",
-                        })
-            except Exception:
-                continue
     except sqlite3.OperationalError:
         pass
     events.sort(key=lambda e: (e["date"], e["ticker"]))
     return events[:12]
+
+
+def load_user_settings_view() -> Dict[str, Any]:
+    """The user's adjustable settings grouped for the Ajustes form, with values written as typed."""
+    from src import user_settings
+
+    def shown(kind: str, v: Any) -> str:
+        if v is None:
+            return ""
+        if kind == "pct":
+            return F.num(v * 100, 1).removesuffix(",0")
+        if kind == "tranches":
+            return " / ".join(F.num(x * 100, 1).removesuffix(",0") for x in v)
+        if kind == "money":
+            return F.num(v, 2).removesuffix(",00")
+        if kind == "days":
+            return str(int(v))
+        return str(v)
+
+    groups: Dict[str, List[Dict[str, Any]]] = {}
+    for r in user_settings.rows():
+        groups.setdefault(r["group"], []).append({
+            **r, "shown": shown(r["kind"], r["value"]), "default_shown": shown(r["kind"], r["default"]),
+            "unit": {"pct": "%", "money": "€", "days": "días"}.get(r["kind"], ""),
+        })
+    return {"groups": groups, "any_overridden": any(r["overridden"] for g in groups.values() for r in g)}
 
 
 def load_settings_health_view() -> Dict[str, Any]:
@@ -1982,6 +2036,77 @@ def load_settings_health_view() -> Dict[str, Any]:
         conn.close()
 
 
+# Label of each home inbox item: only objective triggers and thesis alerts say «Revisar DEEP».
+_ATTENTION_PILL = {
+    "concentration_position": "Peso de la posición",
+    "concentration_sector": "Peso del sector",
+    "above_ceiling": "Sobre el techo DEEP",
+    "correlation": "Correlación",
+    "corporate_action_notice": "Evento corporativo",
+    "deep_alert": "Alerta de tesis",
+    "watchlist_price": "Precio",
+}
+
+
+def _first_steps(last_update: Optional[str], deep_count: int, wl_count: int, trades: int) -> Dict[str, Any]:
+    """Checklist for a new installation; each step is ticked from the real state of data/."""
+    from src import user_settings
+
+    ua = os.getenv("SEC_USER_AGENT", "").strip()
+    saved = user_settings.stored()
+    steps = [
+        {"label": "Escribe tu identificación para la SEC (SEC_USER_AGENT en el fichero .env)",
+         "done": bool(ua) and "example" not in ua and "ejemplo" not in ua, "url": None},
+        {"label": "Revisa tus Ajustes: liquidez disponible y modo de análisis (con o sin LLM)",
+         "done": bool(saved), "url": "/settings"},
+        {"label": "Pulsa «Actualizar» para traer precios, Macro, avisos y calendario",
+         "done": bool(last_update), "url": None},
+        {"label": "Lanza el filtro FAST de una estrategia", "done": bool(list_fast_runs()), "url": "/fast"},
+        {"label": "Analiza con DEEP alguna empresa seleccionada", "done": deep_count > 0, "url": "/deep"},
+        {"label": "Añade empresas a la Watchlist o registra tu primera operación",
+         "done": wl_count > 0 or trades > 0, "url": "/watchlist"},
+    ]
+    done = sum(s["done"] for s in steps)
+    return {"steps": steps, "done": done, "total": len(steps), "complete": done == len(steps)}
+
+
+def _discover() -> List[Dict[str, Any]]:
+    """Latest FAST run per strategy with its age and how many companies it selected for DEEP."""
+    today = date.today()
+    out, seen = [], set()
+    for r in list_fast_runs():
+        if r["strategy_id"] in seen or r["name"].startswith("control_"):
+            continue
+        seen.add(r["strategy_id"])
+        v = load_fast_run_view(r["name"])
+        fun = v.get("summary") or {}
+        try:
+            age = (today - date.fromisoformat(r["data_cutoff"][:10])).days
+        except ValueError:
+            age = None
+        out.append({
+            "name": r["name"], "strategy_id": r["strategy_id"], "label": strategy_label(r["strategy_id"]),
+            "cutoff": r["data_cutoff"], "age_days": age,
+            "auto": fun.get("selected", 0), "manual": fun.get("manual_eligible", 0), "scored": fun.get("scored", 0),
+        })
+    return out
+
+
+def _deep_progress() -> Dict[str, Any]:
+    """Analyses in progress and the state of the LLM queue, for the «Continuar DEEP» button."""
+    from src.deep.run import in_progress
+
+    conn = _connect_if_exists()
+    try:
+        todo = in_progress(conn) if conn else []
+    finally:
+        if conn:
+            conn.close()
+    return {"in_progress": [f"{a['ticker'] or a['cik']} ({strategy_label(a['strategy_id'])})" for a in todo],
+            "answered": deep_llm.answered(),
+            "waiting": deep_llm.pending()}
+
+
 def load_dashboard_summary() -> Dict[str, Any]:
     """Minimalist 4-block homepage payload: (1) Macro 1-line strip + full Update button,
     (2) 3-tier 'Requiere tu atención' inbox + weekly summary, (3) Compact Portfolio pulse,
@@ -1994,12 +2119,13 @@ def load_dashboard_summary() -> Dict[str, Any]:
     context_items: List[Dict[str, Any]] = []
 
     m = macro.get("snap") if macro.get("available") else None
-    if m and (m.get("tactical") or {}).get("review_watchlist"):
+    tac = (m or {}).get("tactical") or {}
+    if tac.get("alert_level"):
         context_items.append({
-            "kind": "macro_review_watchlist",
-            "severity": "amber",
-            "title": "Aviso táctico Macro: conviene revisar la Watchlist",
-            "detail": m["tactical"].get("note", "Repunte de volatilidad o diferenciales de crédito."),
+            "kind": "macro_alert",
+            "severity": "red" if tac["alert_level"] >= 3 else "amber",
+            "title": f"Aviso Macro «{tac['alert_label']}» (nivel {tac['alert_level']} de 3): conviene revisar la Watchlist",
+            "detail": tac.get("note", ""),
             "url": "/watchlist",
             "cta": "Revisar Watchlist",
         })
@@ -2084,7 +2210,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
 
     # Portfolio & Watchlist alerts: severe ones to needs_review, opportunities/info to context_items
     for al in pf["alerts"] + wl["alerts"]:
-        entry = {**al, "cta": "Ver detalle"}
+        entry = {**al, "cta": "Ver detalle", "pill": _ATTENTION_PILL.get(al.get("kind"), "Atención")}
         if al.get("severity") == "red" or al.get("kind") == "deep_alert":
             needs_review.append(entry)
         else:
@@ -2102,7 +2228,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
                 "strategy_id": r["strategy_id"],
                 "recommends_deep": True,
                 "title": f"{r['ticker']} (DEEP) — Alerta nivel {r['alert_level']} ({r['alert_label']})",
-                "detail": f"Estrategia {r['strategy_id']} · estado de tesis: {r['review_state']}.",
+                "detail": f"Estrategia {strategy_label(r['strategy_id'])} · estado de tesis: {r['review_state']}.",
                 "url": f"/company/{r['ticker']}?strategy={r['strategy_id']}&tab=deep",
                 "cta": "Abrir 360°",
             })
@@ -2126,4 +2252,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
         "deep_count": len(deep.get("rows") or []),
         "upcoming_15d": upcoming,
         "queue": pending_llm_queue(),
+        "first_steps": _first_steps(last_update, len(deep.get("rows") or []), len(wl["active"]), len(pf.get("trades") or [])),
+        "discover": _discover(),
+        "deep_progress": _deep_progress(),
     }

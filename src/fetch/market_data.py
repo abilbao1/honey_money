@@ -1,9 +1,18 @@
-"""Point-in-time market data snapshot (yfinance + SEC shares outstanding).
+"""Point-in-time market data snapshot (incremental yfinance cache + SEC shares outstanding).
 
 For every issuer of data/universe/universe_snapshot_<cutoff>.json: 3 years of daily
 prices and corporate actions from yfinance (auto_adjust=False), post-cutoff splits
 reversed, prices sliced at the cutoff, point-in-time shares outstanding from
 companyfacts.zip. Writes data/market_data/preliminary_market_data_snapshot_<cutoff>.parquet.
+
+Incremental cache (`data/market_data/yahoo_daily_cache.parquet` + `.meta.json`):
+- Keeps normalized daily Close / Volume / Stock Splits per ticker in local Parquet.
+- On subsequent runs, checks SPY first; if no new trading day has closed (or for past
+  cutoffs already covered by cache), builds the snapshot with zero bulk Yahoo requests.
+- When new trading days exist, fetches only the short delta window since the last cached
+  date (with a 5-day safety overlap) and automatically falls back to a full 3-year refresh
+  for any ticker with a newly detected stock split, overlap price revision (>1%), or new listing.
+- Pass `refresh=True` (`federales fetch market --cutoff D --refresh`) to rebuild from scratch.
 Needs network access.
 """
 from __future__ import annotations
@@ -11,12 +20,14 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import time
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -31,6 +42,24 @@ DATA_CUTOFF = ""
 POST_CUTOFF_START = ""
 HISTORY_START = ""
 BENCHMARK_SYMBOL = "SPY"
+
+CACHE_PARQUET_NAME = "yahoo_daily_cache.parquet"
+CACHE_META_NAME = "yahoo_daily_cache.meta.json"
+CACHE_OVERLAP_DAYS = 5
+CACHE_MAX_DELTA_DAYS = 45
+CACHE_NO_HISTORY_COOLDOWN_DAYS = 7
+CACHE_RETENTION_YEARS = 4
+SPLIT_OVERLAP_TOLERANCE = 0.01
+
+CACHE_SCHEMA = pa.schema(
+    [
+        ("symbol", pa.string()),
+        ("date", pa.string()),
+        ("close", pa.float64()),
+        ("volume", pa.float64()),
+        ("stock_splits", pa.float64()),
+    ]
+)
 
 PARQUET_SCHEMA = pa.schema(
     [
@@ -140,8 +169,49 @@ def _extract_ticker_frame(download_df: pd.DataFrame, symbol: str, chunk_len: int
     return None
 
 
-def _download_chunks(symbols: List[str], chunk_size: int = 120, pause_s: float = 0.25) -> Dict[str, pd.DataFrame]:
+def _normalize_frame(sub: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:
+    """Keep only Close, Volume and Stock Splits with tz-naive sorted unique DatetimeIndex."""
+    if sub is None or sub.empty:
+        return None
+    df = sub.copy()
+    if isinstance(df.columns, pd.MultiIndex):
+        # Single-symbol yf.download can return a 2-level MultiIndex (Price, Ticker)
+        df.columns = df.columns.get_level_values(0)
+    if "Close" not in df.columns:
+        return None
+    close = df["Close"]
+    if isinstance(close, pd.DataFrame):
+        close = close.iloc[:, 0]
+    vol = df["Volume"] if "Volume" in df.columns else pd.Series(np.nan, index=df.index, dtype="float64")
+    if isinstance(vol, pd.DataFrame):
+        vol = vol.iloc[:, 0]
+    splits = df["Stock Splits"] if "Stock Splits" in df.columns else pd.Series(0.0, index=df.index, dtype="float64")
+    if isinstance(splits, pd.DataFrame):
+        splits = splits.iloc[:, 0]
+    out = pd.DataFrame(
+        {
+            "Close": pd.to_numeric(close, errors="coerce").astype("float64"),
+            "Volume": pd.to_numeric(vol, errors="coerce").astype("float64"),
+            "Stock Splits": pd.to_numeric(splits, errors="coerce").fillna(0.0).astype("float64"),
+        },
+        index=pd.to_datetime(df.index).tz_localize(None).normalize(),
+    )
+    out = out[out["Close"].notna()]
+    if out.empty:
+        return None
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    return out
+
+
+def _download_chunks(
+    symbols: List[str],
+    chunk_size: int = 100,
+    pause_s: float = 0.15,
+    start: Optional[str] = None,
+    threads: int = 8,
+) -> Dict[str, pd.DataFrame]:
     frames: Dict[str, pd.DataFrame] = {}
+    dl_start = start or HISTORY_START
     total_chunks = (len(symbols) + chunk_size - 1) // chunk_size
     for idx in range(0, len(symbols), chunk_size):
         chunk = symbols[idx : idx + chunk_size]
@@ -149,27 +219,216 @@ def _download_chunks(symbols: List[str], chunk_size: int = 120, pause_s: float =
         try:
             df = yf.download(
                 chunk if len(chunk) > 1 else chunk[0],
-                start=HISTORY_START,
+                start=dl_start,
                 interval="1d",
                 auto_adjust=False,
                 actions=True,
                 group_by="ticker",
                 progress=False,
-                threads=True,
+                threads=min(threads, len(chunk)),
             )
             for sym in chunk:
                 sub = _extract_ticker_frame(df, sym, len(chunk))
-                if sub is not None and "Close" in sub and not sub["Close"].dropna().empty:
-                    frames[sym] = sub
+                norm = _normalize_frame(sub)
+                if norm is not None:
+                    frames[sym] = norm
         except Exception as exc:
             logger.warning(f"Chunk {chunk_num}/{total_chunks} download warning: {exc}")
         if chunk_num % 10 == 0 or chunk_num == total_chunks:
             logger.info(
                 f"Chunk {chunk_num}/{total_chunks} complete (acquired non-empty frames: {len(frames)}/{min(idx + len(chunk), len(symbols))})"
             )
-        if pause_s > 0:
+        if pause_s > 0 and chunk_num < total_chunks:
             time.sleep(pause_s)
     return frames
+
+
+def _load_daily_cache(out_dir: Path) -> Tuple[Dict[str, pd.DataFrame], Dict[str, Any]]:
+    """Load local incremental Yahoo OHLCV+splits cache. Returns ({symbol: DataFrame}, meta)."""
+    pq_path = out_dir / CACHE_PARQUET_NAME
+    meta_path = out_dir / CACHE_META_NAME
+    empty_meta: Dict[str, Any] = {"version": 1, "symbols": {}, "no_history": {}}
+    if not pq_path.is_file() or not meta_path.is_file():
+        return {}, empty_meta
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict) or meta.get("version") != 1:
+            return {}, empty_meta
+        meta.setdefault("symbols", {})
+        meta.setdefault("no_history", {})
+        df = pq.read_table(pq_path).to_pandas()
+        if df.empty:
+            return {}, meta
+        dt_idx = pd.to_datetime(df["date"])
+        syms = df["symbol"].to_numpy()
+        closes = df["close"].to_numpy(dtype="float64", copy=False)
+        vols = df["volume"].to_numpy(dtype="float64", copy=False)
+        splits = df["stock_splits"].to_numpy(dtype="float64", copy=False)
+        # Fast contiguous slicing (cache is saved sorted by symbol, date)
+        frames: Dict[str, pd.DataFrame] = {}
+        n = len(syms)
+        if n > 0:
+            change_pts = np.flatnonzero(syms[1:] != syms[:-1]) + 1
+            starts = np.concatenate(([0], change_pts))
+            ends = np.concatenate((change_pts, [n]))
+            for s_i, e_i in zip(starts, ends):
+                sym = str(syms[s_i])
+                sub = pd.DataFrame(
+                    {
+                        "Close": closes[s_i:e_i],
+                        "Volume": vols[s_i:e_i],
+                        "Stock Splits": splits[s_i:e_i],
+                    },
+                    index=dt_idx[s_i:e_i],
+                )
+                if sym in frames:
+                    sub = pd.concat([frames[sym], sub])
+                    sub = sub[~sub.index.duplicated(keep="last")].sort_index()
+                frames[sym] = sub
+        return frames, meta
+    except Exception as exc:
+        logger.warning(f"Ignoring unreadable Yahoo daily cache ({exc}); will rebuild.")
+        return {}, empty_meta
+
+
+def _save_daily_cache(
+    out_dir: Path,
+    frames: Dict[str, pd.DataFrame],
+    meta: Dict[str, Any],
+    keep_from: str,
+) -> None:
+    """Persist incremental Yahoo cache atomically, pruning bars older than `keep_from`."""
+    if not frames:
+        return
+    keep_ts = pd.Timestamp(keep_from)
+    sym_parts: List[np.ndarray] = []
+    date_parts: List[np.ndarray] = []
+    close_parts: List[np.ndarray] = []
+    vol_parts: List[np.ndarray] = []
+    split_parts: List[np.ndarray] = []
+    for sym in sorted(frames):
+        df = frames[sym]
+        if df is None or df.empty:
+            continue
+        if df.index[0] < keep_ts:
+            df = df.loc[keep_ts:]
+            if df.empty:
+                continue
+        n = len(df)
+        sym_parts.append(np.full(n, sym, dtype=object))
+        date_parts.append(df.index.strftime("%Y-%m-%d").to_numpy(dtype=object))
+        close_parts.append(df["Close"].to_numpy(dtype="float64", copy=False))
+        vol_parts.append(df["Volume"].to_numpy(dtype="float64", copy=False))
+        split_parts.append(df["Stock Splits"].to_numpy(dtype="float64", copy=False))
+        if sym in meta.get("symbols", {}):
+            cur_hs = meta["symbols"][sym].get("history_start") or keep_from
+            if cur_hs < keep_from:
+                meta["symbols"][sym]["history_start"] = keep_from
+    if not sym_parts:
+        return
+    table = pa.table(
+        {
+            "symbol": pa.array(np.concatenate(sym_parts), type=pa.string()),
+            "date": pa.array(np.concatenate(date_parts), type=pa.string()),
+            "close": pa.array(np.concatenate(close_parts), type=pa.float64()),
+            "volume": pa.array(np.concatenate(vol_parts), type=pa.float64()),
+            "stock_splits": pa.array(np.concatenate(split_parts), type=pa.float64()),
+        },
+        schema=CACHE_SCHEMA,
+    )
+    pq_path = out_dir / CACHE_PARQUET_NAME
+    pq_tmp = out_dir / f"{CACHE_PARQUET_NAME}.tmp"
+    pq.write_table(table, pq_tmp, compression="snappy")
+    os.replace(pq_tmp, pq_path)
+
+    meta["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    meta_path = out_dir / CACHE_META_NAME
+    meta_tmp = out_dir / f"{CACHE_META_NAME}.tmp"
+    meta_tmp.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    os.replace(meta_tmp, meta_path)
+
+
+def _merge_incremental_frame(
+    cached: pd.DataFrame,
+    delta: pd.DataFrame,
+) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """Merge a short incremental Yahoo slice into `cached`.
+
+    Returns (merged_df, None) when clean, or (None, reason) when a new stock split
+    or retroactive price adjustment (> SPLIT_OVERLAP_TOLERANCE) requires a full 3y refresh.
+    """
+    old_last = cached.index[-1]
+    new_splits = delta.loc[delta.index > old_last, "Stock Splits"]
+    if not new_splits.empty and bool((new_splits.fillna(0.0) != 0.0).any()):
+        return None, "new_split"
+
+    overlap_idx = cached.index.intersection(delta.index)
+    if len(overlap_idx) > 0:
+        old_c = cached.loc[overlap_idx, "Close"].to_numpy(dtype="float64")
+        new_c = delta.loc[overlap_idx, "Close"].to_numpy(dtype="float64")
+        valid = np.isfinite(old_c) & np.isfinite(new_c) & (old_c > 0) & (new_c > 0)
+        if np.any(valid):
+            rel_diff = np.abs(new_c[valid] / old_c[valid] - 1.0)
+            if float(np.max(rel_diff)) > SPLIT_OVERLAP_TOLERANCE:
+                return None, "overlap_price_revision"
+
+    merged = pd.concat([cached, delta])
+    merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+    return merged, None
+
+
+def _update_spy(
+    cached_frames: Dict[str, pd.DataFrame],
+    meta: Dict[str, Any],
+    refresh: bool,
+) -> Tuple[pd.DataFrame, str]:
+    """Fetch SPY (incrementally when cached and valid, else full) and return (spy_df, latest_bar_le_cutoff)."""
+    spy_meta = (meta.get("symbols") or {}).get(BENCHMARK_SYMBOL)
+    spy_cached = cached_frames.get(BENCHMARK_SYMBOL)
+    spy_df: Optional[pd.DataFrame] = None
+
+    if (
+        not refresh
+        and spy_cached is not None
+        and not spy_cached.empty
+        and spy_meta
+        and (spy_meta.get("history_start") or "9999-12-31") <= HISTORY_START
+    ):
+        last_dt = spy_cached.index[-1].date()
+        inc_start = max(HISTORY_START, (last_dt - timedelta(days=CACHE_OVERLAP_DAYS)).isoformat())
+        logger.info(f"Checking SPY incrementally from {inc_start} (cached through {last_dt.isoformat()})...")
+        delta_map = _download_chunks([BENCHMARK_SYMBOL], chunk_size=1, pause_s=0.0, start=inc_start)
+        delta = delta_map.get(BENCHMARK_SYMBOL)
+        if delta is not None:
+            merged, reason = _merge_incremental_frame(spy_cached, delta)
+            if merged is not None:
+                spy_df = merged
+            else:
+                logger.info(f"SPY incremental triggered full refresh ({reason}).")
+        else:
+            spy_df = spy_cached
+
+    if spy_df is None:
+        logger.info(f"Downloading SPY benchmark OHLCV from {HISTORY_START}...")
+        full_map = _download_chunks([BENCHMARK_SYMBOL], chunk_size=1, pause_s=0.0, start=HISTORY_START)
+        spy_df = full_map.get(BENCHMARK_SYMBOL)
+        if spy_df is None or spy_df.empty:
+            raise RuntimeError(f"Failed to download SPY benchmark OHLCV from {HISTORY_START}")
+
+    cached_frames[BENCHMARK_SYMBOL] = spy_df
+    spy_pre = spy_df.loc[:DATA_CUTOFF]
+    if spy_pre.empty:
+        raise RuntimeError(f"No SPY bars on or before {DATA_CUTOFF}")
+    latest_le_cutoff = spy_pre.index[-1].strftime("%Y-%m-%d")
+    latest_overall = spy_df.index[-1].strftime("%Y-%m-%d")
+    prev_hs = (spy_meta or {}).get("history_start") if (not refresh and spy_meta) else None
+    meta["symbols"][BENCHMARK_SYMBOL] = {
+        "history_start": min(prev_hs, HISTORY_START) if prev_hs else HISTORY_START,
+        "last_date": latest_overall,
+        "fetched_through": latest_overall,
+    }
+    meta["spy_last_date"] = latest_overall
+    return spy_df, latest_le_cutoff
 
 
 def _compute_spy_benchmark(spy_df: pd.DataFrame) -> Tuple[Optional[pd.Series], Optional[float]]:
@@ -226,8 +485,11 @@ def _compute_ticker_market_metrics(
     if close_all.empty:
         return {"terminal_market_status": "DELISTED_OR_NO_YFINANCE_HISTORY"}
 
-    df_norm = sub.copy()
-    df_norm.index = pd.to_datetime(df_norm.index).tz_localize(None)
+    if isinstance(sub.index, pd.DatetimeIndex) and sub.index.tz is None:
+        df_norm = sub
+    else:
+        df_norm = sub.copy()
+        df_norm.index = pd.to_datetime(df_norm.index).tz_localize(None)
 
     close_pre = df_norm.loc[:DATA_CUTOFF, "Close"].dropna()
     if isinstance(close_pre, pd.DataFrame):
@@ -273,7 +535,7 @@ def _compute_ticker_market_metrics(
             ret = weekly.pct_change().dropna()
             if isinstance(ret, pd.DataFrame):
                 ret = ret.iloc[:, 0]
-            aligned = pd.concat([ret, spy_ret], axis=1).dropna()
+            aligned = pd.concat([ret, spy_ret], axis=1, sort=False).dropna()
             if not aligned.empty and len(aligned) > 50:
                 cov = float(aligned.iloc[:, 0].cov(aligned.iloc[:, 1]))
                 bval = float(cov / spy_var)
@@ -293,10 +555,12 @@ def _compute_ticker_market_metrics(
     }
 
 
-def run(cutoff: str) -> Path:
-    """Build the market data snapshot for `cutoff` (YYYY-MM-DD); returns the parquet path."""
+def run(cutoff: str, refresh: bool = False) -> Path:
+    """Build the market data snapshot for `cutoff` (YYYY-MM-DD); returns the parquet path.
+
+    Uses the local incremental Yahoo cache (`yahoo_daily_cache.parquet`) unless `refresh=True`.
+    """
     global DATA_CUTOFF, POST_CUTOFF_START, HISTORY_START
-    from datetime import date, timedelta
 
     cut = date.fromisoformat(cutoff)
     DATA_CUTOFF = cut.isoformat()
@@ -315,17 +579,11 @@ def run(cutoff: str) -> Path:
     logger.info(f"Loaded {len(issuers)} canonical issuers from {universe_path.name}")
 
     retrieved_at = datetime.now(timezone.utc).isoformat()
+    cached_frames, meta = ({}, {"version": 1, "symbols": {}, "no_history": {}}) if refresh else _load_daily_cache(out_dir)
 
-    logger.info(f"Downloading SPY benchmark OHLCV from {HISTORY_START}...")
-    spy_raw = yf.download(
-        BENCHMARK_SYMBOL,
-        start=HISTORY_START,
-        interval="1d",
-        auto_adjust=False,
-        actions=True,
-        progress=False,
-    )
-    spy_ret, spy_var = _compute_spy_benchmark(spy_raw)
+    spy_df, spy_latest_le_cutoff = _update_spy(cached_frames, meta, refresh=refresh)
+    spy_latest_overall = meta["spy_last_date"]
+    spy_ret, spy_var = _compute_spy_benchmark(spy_df)
     if spy_ret is None:
         raise RuntimeError(f"Failed to compute SPY benchmark weekly returns prior to {DATA_CUTOFF}")
 
@@ -344,22 +602,130 @@ def run(cutoff: str) -> Path:
                                                                   if s and s != iss.get("symbol") and not any(ch.isspace() for ch in s)]
                      for iss in issuers}
     unique_symbols = list(dict.fromkeys(valid_symbols + [s for v in other_classes.values() for s in v]))
-    logger.info(f"Pass 1 yfinance download for {len(unique_symbols)} unique symbols...")
-    market_frames = _download_chunks(unique_symbols, chunk_size=120, pause_s=0.2)
 
-    missing_after_p1 = [s for s in unique_symbols if s not in market_frames]
-    if missing_after_p1:
-        logger.info(f"Pass 2 smaller-batch retry for {len(missing_after_p1)} symbols without Pass 1 frames...")
-        retry_frames = _download_chunks(missing_after_p1, chunk_size=30, pause_s=0.4)
-        market_frames.update(retry_frames)
+    sym_meta = meta.setdefault("symbols", {})
+    no_hist = meta.setdefault("no_history", {})
 
-    # Yahoo sometimes drops whole batches; a symbol still missing is asked for on its own, twice.
-    for attempt in (1, 2):
-        still_missing = [s for s in unique_symbols if s not in market_frames]
-        if not still_missing:
-            break
-        logger.info(f"Pass {2 + attempt} one-by-one retry for {len(still_missing)} symbols...")
-        market_frames.update(_download_chunks(still_missing, chunk_size=1, pause_s=0.5))
+    # Partition universe into: already up-to-date in cache, incremental delta, or full 3y download
+    up_to_date: List[str] = []
+    incremental_syms: List[str] = []
+    full_syms: List[str] = []
+    max_delta_floor = (cut - timedelta(days=CACHE_MAX_DELTA_DAYS)).isoformat()
+
+    for sym in unique_symbols:
+        if refresh:
+            full_syms.append(sym)
+            continue
+        sm = sym_meta.get(sym)
+        df_c = cached_frames.get(sym)
+        if df_c is not None and not df_c.empty and sm and (sm.get("history_start") or "9999-12-31") <= HISTORY_START:
+            fetched_through = sm.get("fetched_through") or sm.get("last_date") or ""
+            last_dt = sm.get("last_date") or df_c.index[-1].strftime("%Y-%m-%d")
+            if fetched_through >= spy_latest_le_cutoff:
+                up_to_date.append(sym)
+            elif last_dt >= max_delta_floor:
+                incremental_syms.append(sym)
+            else:
+                full_syms.append(sym)
+        else:
+            full_syms.append(sym)
+
+    logger.info(
+        f"Yahoo cache plan for {len(unique_symbols)} symbols (cutoff {DATA_CUTOFF}, SPY latest {spy_latest_le_cutoff}): "
+        f"up-to-date={len(up_to_date)}, incremental={len(incremental_syms)}, full={len(full_syms)}"
+    )
+
+    cache_dirty = False
+    split_refresh_syms: List[str] = []
+
+    if incremental_syms:
+        min_last = min(
+            (sym_meta[s].get("last_date") or cached_frames[s].index[-1].strftime("%Y-%m-%d"))
+            for s in incremental_syms
+        )
+        inc_start = max(HISTORY_START, (date.fromisoformat(min_last) - timedelta(days=CACHE_OVERLAP_DAYS)).isoformat())
+        logger.info(f"Incremental Pass 1 yfinance download for {len(incremental_syms)} symbols from {inc_start}...")
+        delta_frames = _download_chunks(incremental_syms, chunk_size=100, pause_s=0.1, start=inc_start, threads=8)
+
+        inc_missing_p1 = [s for s in incremental_syms if s not in delta_frames]
+        if inc_missing_p1:
+            logger.info(f"Incremental Pass 2 retry for {len(inc_missing_p1)} symbols...")
+            delta_frames.update(_download_chunks(inc_missing_p1, chunk_size=40, pause_s=0.2, start=inc_start, threads=8))
+
+        # One-by-one retry only for recently active tickers still missing after Pass 2
+        recent_cutoff = (date.fromisoformat(spy_latest_le_cutoff) - timedelta(days=14)).isoformat()
+        inc_missing_p2 = [
+            s for s in incremental_syms
+            if s not in delta_frames and (sym_meta[s].get("last_date") or "") >= recent_cutoff
+        ]
+        if inc_missing_p2:
+            logger.info(f"Incremental Pass 3 one-by-one retry for {len(inc_missing_p2)} recently active symbols...")
+            delta_frames.update(_download_chunks(inc_missing_p2, chunk_size=1, pause_s=0.3, start=inc_start))
+
+        for sym in incremental_syms:
+            delta = delta_frames.get(sym)
+            if delta is None:
+                # No new bar in the short window (e.g. halted/illiquid); keep cached history and mark verified
+                sym_meta[sym]["fetched_through"] = spy_latest_overall
+                cache_dirty = True
+                continue
+            merged, reason = _merge_incremental_frame(cached_frames[sym], delta)
+            if merged is None:
+                logger.info(f"  {sym}: incremental flagged {reason}; scheduling full 3y refresh.")
+                split_refresh_syms.append(sym)
+            else:
+                cached_frames[sym] = merged
+                sym_meta[sym]["last_date"] = merged.index[-1].strftime("%Y-%m-%d")
+                sym_meta[sym]["fetched_through"] = spy_latest_overall
+                no_hist.pop(sym, None)
+                cache_dirty = True
+
+    if split_refresh_syms:
+        full_syms = list(dict.fromkeys(full_syms + split_refresh_syms))
+        logger.info(f"Scheduled {len(split_refresh_syms)} symbol(s) for full refresh after split/price revision.")
+
+    if full_syms:
+        logger.info(f"Full Pass 1 yfinance download for {len(full_syms)} symbols from {HISTORY_START}...")
+        full_frames = _download_chunks(full_syms, chunk_size=100, pause_s=0.15, start=HISTORY_START, threads=8)
+
+        missing_after_p1 = [s for s in full_syms if s not in full_frames]
+        if missing_after_p1:
+            logger.info(f"Full Pass 2 smaller-batch retry for {len(missing_after_p1)} symbols without Pass 1 frames...")
+            full_frames.update(_download_chunks(missing_after_p1, chunk_size=30, pause_s=0.35, start=HISTORY_START, threads=6))
+
+        # Skip expensive 1-by-1 retries for symbols confirmed empty within the last week (unless --refresh)
+        cooldown_floor = (cut - timedelta(days=CACHE_NO_HISTORY_COOLDOWN_DAYS)).isoformat()
+        for attempt in (1, 2):
+            still_missing = [
+                s for s in full_syms
+                if s not in full_frames and (refresh or (no_hist.get(s) or "") < cooldown_floor)
+            ]
+            if not still_missing:
+                break
+            logger.info(f"Full Pass {2 + attempt} one-by-one retry for {len(still_missing)} symbols...")
+            full_frames.update(_download_chunks(still_missing, chunk_size=1, pause_s=0.5, start=HISTORY_START))
+
+        for sym in full_syms:
+            df_new = full_frames.get(sym)
+            if df_new is not None and not df_new.empty:
+                prev_hs = (sym_meta.get(sym) or {}).get("history_start") if (not refresh and sym not in split_refresh_syms) else None
+                cached_frames[sym] = df_new
+                sym_meta[sym] = {
+                    "history_start": min(prev_hs, HISTORY_START) if prev_hs else HISTORY_START,
+                    "last_date": df_new.index[-1].strftime("%Y-%m-%d"),
+                    "fetched_through": spy_latest_overall,
+                }
+                no_hist.pop(sym, None)
+            else:
+                no_hist[sym] = DATA_CUTOFF
+            cache_dirty = True
+
+    if cache_dirty or not (out_dir / CACHE_PARQUET_NAME).is_file():
+        keep_from = date(cut.year - CACHE_RETENTION_YEARS, cut.month, 1).isoformat()
+        _save_daily_cache(out_dir, cached_frames, meta, keep_from=keep_from)
+        logger.info(f"Saved incremental Yahoo cache ({len(cached_frames)} symbols) to {out_dir / CACHE_PARQUET_NAME}")
+
+    market_frames = {s: cached_frames[s] for s in unique_symbols if s in cached_frames}
 
     rows: List[Dict[str, Any]] = []
     status_counter: Counter = Counter()

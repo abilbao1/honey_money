@@ -1,6 +1,6 @@
 # Estrategia `small_cap` (asimetría): diseño, decisiones y diferencias con `value_investing` y `mid_large`
 
-Estado: FAST `SMALL_CAP_ASYMMETRY 4.2.0` (`config/strategies/small_cap.json`) y DEEP `2.1.0`
+Estado: FAST `SMALL_CAP_ASYMMETRY 4.2.0` (`config/strategies/small_cap.json`) y DEEP `2.2.0`
 (`config/deep_strategies/small_cap.json`; los prompts son comunes, en `config/deep_prompts/`). La guía
 metodológica general sigue siendo `docs/strategies/value_investing.md` y el flujo de estudio histórico previo sigue el
 patrón de `docs/strategies/mid_large_compounder.md`.

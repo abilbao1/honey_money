@@ -13,7 +13,7 @@
       <div>
         <h2 class="mb-0">{{ pl.ticker }} — {{ pl.company_name }}</h2>
         <div class="text-secondary small">
-          Corte {{ pl.analysis_date }} · OHLCV al {{ pr.market_data_as_of }} ({{ pr.data_sources.ohlcv }}) · Estrategia {{ fc.strategy_id }}
+          Corte {{ pl.analysis_date }} · OHLCV al {{ pr.market_data_as_of }} ({{ pr.data_sources.ohlcv }}) · Estrategia {{ fc.strategy_id|strategy }}
         </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
@@ -62,7 +62,7 @@
           Tesis: {{ fc.thesis_state }} (alerta {{ fc.alert_level }})
           {% if fc.pending_deep_review %}<span class="badge bg-danger-lt text-danger ms-1">Revisión DEEP pendiente</span>{% endif %}
         </div>
-        <div class="small text-secondary">VIX {{ mc.vix|num(1) }} ({{ mc.vix_state }}) · {% if pl.stressed_regime %}<strong>Entorno cautela/convulso</strong>{% else %}Entorno normal{% endif %}</div>
+        <div class="small text-secondary">VIX {{ mc.vix|num(1) }} ({{ mc.vix_state|state }}) · {% if pl.stressed_regime %}<strong>Entorno cautela/convulso</strong>{% else %}Entorno normal{% endif %}</div>
       </div>
       <div class="col-12 col-md-2">
         <div class="text-secondary small">Permisos</div>
@@ -119,7 +119,7 @@
           {% endfor %}
         </div>
         {% else %}
-          <div class="text-secondary small">No hay tramos de entrada habilitados en el estado actual (<code>{{ pl.plan_status }}</code>).</div>
+          <div class="text-secondary small">No hay tramos de entrada habilitados en el estado actual ({{ pl.plan_status|plan_status }}).</div>
         {% endif %}
       </div>
     </div>

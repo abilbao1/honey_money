@@ -27,3 +27,14 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "local_data" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _no_user_settings(monkeypatch, tmp_path_factory):
+    """Tests read the defaults of config/, never the choices saved in Ajustes on this machine."""
+    from src import user_settings
+    missing = tmp_path_factory.mktemp("no_user_settings") / "federales.db"
+    monkeypatch.setattr(user_settings, "db_path", lambda: missing)
+    user_settings.clear_caches()
+    yield
+    user_settings.clear_caches()

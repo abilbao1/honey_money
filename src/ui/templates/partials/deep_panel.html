@@ -24,14 +24,18 @@
         <div class="text-secondary small d-flex flex-wrap gap-3">
           <span>CIK <code>{{ deep.cik }}</code></span>
           <span>Corte {{ deep.cutoff }}</span>
-          <span>{{ deep.strategy_id }} {{ deep.strategy_version }}</span>
+          <span>{{ deep.strategy_id|strategy }} {{ deep.strategy_version }}</span>
           {% if deep.fast_rank %}<span>Puesto {{ deep.fast_rank }} en FAST</span>{% endif %}
           <span>Análisis #{{ deep.id }} · config {{ deep.config_version }}</span>
         </div>
       </div>
       <div class="text-end">
-        <div class="text-secondary small">Precio en corte</div>
+        <div class="text-secondary small">Precio en la fecha del análisis ({{ deep.cutoff }})</div>
         <div class="h2 mb-0 num">{{ deep.price|usd(2) }}</div>
+        {% if view is defined and view.price_usd is not none and view.price_date and view.price_date != deep.cutoff %}
+          <div class="text-secondary small num">Hoy ({{ view.price_date }}): {{ view.price_usd|usd(2) }}</div>
+        {% endif %}
+        <div class="text-secondary small">El texto y las cifras del análisis usan el precio de su fecha.</div>
       </div>
     </div>
 

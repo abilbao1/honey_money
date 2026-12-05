@@ -169,6 +169,30 @@
       });
     })();
   </script>
+  <script>
+    // Trade forms: before recording, compare the price with that day's close and ask to confirm a
+    // large difference (a missing or extra decimal). The server repeats the check if this is skipped.
+    document.querySelectorAll("form[data-price-check]").forEach(function(form) {
+      form.addEventListener("submit", function(ev) {
+        var flag = form.querySelector("[name=price_confirmed]");
+        if (flag.value === "1") return;
+        ev.preventDefault();
+        var q = new URLSearchParams({
+          ticker: form.querySelector("[name=ticker]").value,
+          trade_date: form.querySelector("[name=trade_date]").value,
+          price_usd: form.querySelector("[name=price_usd]").value.replace(",", ".")
+        });
+        fetch("/api/portfolio/price-check?" + q.toString())
+          .then(function(r) { return r.ok ? r.json() : {}; })
+          .catch(function() { return {}; })
+          .then(function(res) {
+            if (res.warning && !window.confirm(res.warning + "\n\n¿Registrar la operación con este precio?")) return;
+            flag.value = "1";
+            form.requestSubmit ? form.requestSubmit() : form.submit();
+          });
+      });
+    });
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -160,7 +160,8 @@ def _worst(colors: List[Optional[str]]) -> Optional[str]:
     return None
 
 
-def _return_color(r: Optional[float], rate: float) -> Optional[str]:
+def return_color(r: Optional[float], rate: float) -> Optional[str]:
+    """Colour of an implied return against the strategy's required return (config/deep.json question_colors)."""
     if r is None:
         return None
     qc = load()["question_colors"]
@@ -223,10 +224,10 @@ def _eval_color(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile: Di
         return "red" if bb and not bb.get("holds") else "amber" if (fall is not None and fall < 0) or cust else "green"
     if rule == "return_base":
         sc = (d["res"].get("numbers") or {}).get("scenarios") or {}
-        return _return_color((sc.get("base") or {}).get("implied_return"), rate)
+        return return_color((sc.get("base") or {}).get("implied_return"), rate)
     if rule == "return_weighted":
         w = (d["res"].get("numbers") or {}).get("weighted_return")
-        return _return_color(w, rate)
+        return return_color(w, rate)
     if rule == "invalidation_rules":
         inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
         ms = [r for r in d["rules"] if r["kind"] == "confirm"]
@@ -408,7 +409,7 @@ def _eval_question(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile:
                 lines.append("\nCrecimiento que descuenta el precio según la tasa de descuento: "
                              + ", ".join(f"{F.pct(float(r), 0)}: {_pct(g)}" for r, g in by.items()) + ".")
             if rev_im and rev_im["value"] is not None:
-                lines.append(f"\n**Margen año 5 que descuenta el precio (prerrentable):** "
+                lines.append(f"\n**Margen año 5 que descuenta el precio (margen inicial negativo o cercano a cero):** "
                              f"{fmt('reverse_dcf_implied_margin', rev_im['value'])} — {rev_im['detail']}.")
             if rev_m and rev_m["value"] is not None:
                 lines.append(f"\n**Crecimiento que descuenta el precio a caja de mantenimiento:** "
@@ -843,9 +844,13 @@ def extra_detail_lines(q_spec: Dict[str, Any], d: Dict[str, Any], include_scenar
             same = bear and abs(float(own.get("fcf_margin", 1e9)) - bear["fcf_margin"]) < 1e-9
             if b.get("text") and same and "bear" in d["scen"] and d["scen"]["bear"]["value_mid"] > price:
                 out.append(f"\n**Por qué el bajista vale más que el precio:** {b['text']}{_ev(b.get('evidence', []))}")
+            base_sc = d["scen"].get("base")
+            prob_basis = (d["res"].get("numbers") or {}).get("probability_basis") or (base_sc["probability_basis"] if base_sc is not None else None)
+            if prob_basis:
+                out.append(f"\n**Probabilidades aplicadas (Python):** {prob_basis}.")
             pp = the.get("probabilities_proposed") or {}
             if pp:
-                out.append(f"\nProbabilidades que propone el LLM (solo informativas; se usan las fijas): bajista {pp.get('bear')}, "
+                out.append(f"\nProbabilidades que propone el LLM (solo informativas; se usan las calculadas por Python): bajista {pp.get('bear')}, "
                            f"normal {pp.get('base')}, alcista {pp.get('bull')}. {pp.get('basis', '')}")
     return out
 
@@ -861,7 +866,7 @@ def answers(d, fast, profile: Optional[Dict[str, Any]] = None):
     """[(color, Python's one-line data, evidence lines)] of every question in the strategy profile."""
     prof = profile or d.get("profile") or default_profile()
     pol = (d["res"].get("numbers") or {}).get("policy") or {}
-    rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
+    rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
     frec = fast_record(d, fast)
     return [_eval_question(q, d, frec, prof, rate) for q in prof["questions"]]
 

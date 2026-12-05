@@ -66,6 +66,25 @@ def _add_days(d: str, days: int) -> str:
     return (date.fromisoformat(d[:10]) + timedelta(days=days)).isoformat()
 
 
+def _scoring_fingerprint(strat: Dict[str, Any]) -> Dict[str, Any]:
+    """Subset of a strategy config that affects weekly FAST scores (excludes selection thresholds,
+    version labels and descriptive metadata so threshold-only bumps reuse cached weekly snaps)."""
+    out = {
+        k: v for k, v in strat.items()
+        if k not in ("strategy_version", "description", "notes", "selection")
+    }
+    sel = strat.get("selection")
+    if isinstance(sel, dict):
+        # Keep only selection fields that could affect score computation (none of auto/manual thresholds or caps)
+        kept_sel = {
+            k: v for k, v in sel.items()
+            if k not in ("auto_threshold", "manual_threshold", "max_auto_companies", "top_n", "min_combined")
+        }
+        if kept_sel:
+            out["selection"] = kept_sel
+    return out
+
+
 def _cache_tag(cfg: Dict[str, Any], strategies: Dict[str, Dict[str, Any]], start: str, end: str) -> str:
     from src.financials.config import load_config as fin_config
 
@@ -74,13 +93,12 @@ def _cache_tag(cfg: Dict[str, Any], strategies: Dict[str, Dict[str, Any]], start
     payload = {
         "zip_size": zsize,
         "fin_ver": fin_config().version,
-        "study_ver": cfg.get("version"),
         "start": start,
         "end": end,
         "ref": cfg["period"]["reference_date"],
         "max_filing_age": cfg["period"]["max_filing_age_days"],
-        "strats": {k: s.get("strategy_version") for k, s in sorted(strategies.items())},
-        "schema": 1,
+        "strats": {k: _scoring_fingerprint(s) for k, s in sorted(strategies.items())},
+        "schema": 2,
     }
     raw = json.dumps(payload, sort_keys=True).encode("utf-8")
     return hashlib.sha1(raw).hexdigest()[:12]

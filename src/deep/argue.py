@@ -278,7 +278,7 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
             f"(CAGR 5a {F.pct(x['revenue_growth'])}, CAGR años 2–5 {F.pct(x.get('year2_5_cagr'))}); "
             f"ingresos año 1 {y1_r} → año 5 {y5_r}; margen año 5 {F.pct(x['fcf_margin'])}; "
             f"valor {F.price(x['range']['mid'])} (rango {F.price(x['range']['low'], 0)}–{F.price(x['range']['high'], 0)}); "
-            f"PER hoy/valor {pe}; rentabilidad implícita {F.pct(x.get('implied_return'))}."
+            f"PER hoy/valor {pe}; rentabilidad implícita {F.pct(x.get('implied_return')) or 'sin dato'}."
         )
         yr_line = "  Año a año: " + " · ".join(
             f"A{row['year']} {F.usd(row['revenue'])} ({F.pct(row['growth'])}, mgn {F.pct(row['margin'])})"
@@ -287,7 +287,7 @@ def smell_test(conn, ctx: Dict[str, Any], sc: Dict[str, Dict[str, Any]],
         lines.append(yr_line)
     mos = res.get("margin_of_safety") or {}
     summary_line = (
-        f"Rentabilidad implícita ponderada: {F.pct(res.get('weighted_return'))}; "
+        f"Rentabilidad implícita ponderada: {F.pct(res.get('weighted_return')) or 'sin dato'}; "
         f"valor ponderado: {F.price((res.get('comparison') or {}).get('weighted_value'))}; "
         f"margen de seguridad vs valor sin crecimiento: {F.pct(mos.get('no_growth')) or 'sin dato'}; "
         f"vs bajista: {F.pct(mos.get('bear')) or 'sin dato'}."

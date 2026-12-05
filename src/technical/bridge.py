@@ -208,7 +208,7 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     try:
         cal_rows = conn.execute(
             "SELECT event_date, event_type, title, source FROM calendar_event "
-            "WHERE cik = ? AND event_type IN ('earnings', 'sec_date') AND event_date >= ? AND event_date <= ? "
+            "WHERE cik = ? AND event_type = 'earnings' AND event_date >= ? AND event_date <= ? "
             "ORDER BY event_date ASC",
             (a["cik"], cutoff, horizon_d.isoformat()),
         ).fetchall()

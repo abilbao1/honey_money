@@ -241,11 +241,12 @@ def margin_of_safety(value: Optional[float], price: Optional[float]) -> Optional
 
 def scenario_range(base: Base, growth: float, margin_end: float, p: Policy, step: float,
                    half_life: Optional[float] = None, recovery: Optional[float] = None) -> Dict[str, float]:
-    """Value per share at the policy discount rate and at ± step (high rate = low value)."""
+    """Value per share at the policy discount rate and at ± step (ordered low <= high even for negative FCF)."""
     def at(r: float) -> float:
         return value_per_share(base, growth, margin_end, Policy(r, p.terminal_growth, p.explicit_years, p.fade_years),
                                half_life=half_life, recovery=recovery)
-    return {"low": at(p.discount_rate + step), "mid": at(p.discount_rate), "high": at(p.discount_rate - step)}
+    lo_r, hi_r = at(p.discount_rate + step), at(p.discount_rate - step)
+    return {"low": min(lo_r, hi_r), "mid": at(p.discount_rate), "high": max(lo_r, hi_r)}
 
 
 def comparison(values: Dict[str, float], price: float, probabilities: Dict[str, float]) -> Dict[str, float]:

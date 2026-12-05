@@ -493,3 +493,20 @@ def test_report_writers_generate_md_and_html(tmp_path: Path):
     assert "no constituye asesoramiento financiero" in md_txt
     assert "VALUE_INVESTING" in md_txt
     assert html_p.is_file() and "echarts" in html_p.read_text(encoding="utf-8")
+
+
+def test_weekly_cache_tag_ignores_threshold_and_version_only_bumps():
+    cfg1 = {"version": "1.2.0", "period": {"reference_date": "2026-11-22", "max_filing_age_days": 540}}
+    cfg2 = {"version": "1.3.0", "period": {"reference_date": "2026-11-22", "max_filing_age_days": 540}}
+    s1 = {"small": {"strategy_version": "4.1.0", "description": "a", "hygiene": {"min_rev": 5e6},
+                    "selection": {"auto_threshold": 90, "manual_threshold": 80, "max_auto_companies": 10}}}
+    s2 = {"small": {"strategy_version": "4.2.0", "description": "b", "hygiene": {"min_rev": 5e6},
+                    "selection": {"auto_threshold": 80, "manual_threshold": 75, "max_auto_companies": 12}}}
+    s3 = {"small": {"strategy_version": "4.2.0", "description": "b", "hygiene": {"min_rev": 10e6},
+                    "selection": {"auto_threshold": 80, "manual_threshold": 75, "max_auto_companies": 12}}}
+    t1 = W._cache_tag(cfg1, s1, "2012-01-01", "2026-11-22")
+    t2 = W._cache_tag(cfg2, s2, "2012-01-01", "2026-11-22")
+    t3 = W._cache_tag(cfg2, s3, "2012-01-01", "2026-11-22")
+    assert t1 == t2
+    assert t1 != t3
+

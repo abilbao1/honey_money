@@ -166,7 +166,7 @@ def run_explain(conn: sqlite3.Connection, profile: Dict[str, Any], plan: Dict[st
         f"- Alineación de valoración: {plan['price_valuation_alignment']['status']}.",
         f"- Tesis DEEP: {plan['fundamental_context']['thesis_state']} (alerta {plan['fundamental_context']['alert_level']}).",
         f"- Permisos: promediar={'sí' if plan['allow_average_down'] else 'no'}, piramidar={'sí' if plan['allow_pyramiding'] else 'no'}.",
-        f"- Clima macro: VIX {plan['macro_context']['vix_state']}, crédito {plan['macro_context']['credit_state']}, review_watchlist={'sí' if plan['macro_context']['review_watchlist'] else 'no'}.",
+        f"- Clima macro: VIX {plan['macro_context']['vix_state']}, crédito {plan['macro_context']['credit_state']}, aviso Macro nivel {plan['macro_context']['alert_level']} de 3.",
         f"- Régimen técnico: {profile['regime']['value']}, extensión: {profile['extension']['extension_status']}, fuerza relativa: {profile['relative_strength'].get('summary')}.",
         f"- Tramos propuestos: " + "; ".join(f"{t['id']} ({t['type']}, {t['status']})" for t in plan["tranches"]),
         f"- Avisos: " + (" | ".join(plan["material_warnings"]) if plan["material_warnings"] else "ninguno"),

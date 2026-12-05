@@ -1,0 +1,233 @@
+"""The user's own choices from the Ajustes page.
+
+config/ keeps the defaults (versioned in git). A value saved here overrides one default for this
+installation only: it lives in the `user_setting` table of data/federales.db, outside git, so a
+`git pull` never clashes with it. The config loaders (`src/<module>/config.py`) merge these
+overrides through `apply()`, so the rest of the code keeps reading its config as before.
+"""
+import copy
+import json
+import re
+import sqlite3
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from src.db import db_path
+
+LLM_MODES = {
+    "skill": "Con LLM, respondido por el asistente de código (cola de peticiones)",
+    "api": "Con LLM, por API (Groq u otro proveedor de .env)",
+    "none": "Sin LLM: ficha básica calculada solo con Python",
+}
+
+# What only the reading of the documents by an LLM finds: shown wherever the mode without LLM is
+# chosen or its basic sheet is read. (Form 4 insider trades and how much of the 10-K risk text
+# changed are computed in Python and stay available.)
+NO_LLM_BLIND_SPOTS = [
+    "Concentración en un producto, un cliente o una patente, y sus vencimientos.",
+    "Dependencia de la regulación o de dinero público (sanidad, educación…), venta directa o multinivel, modas y picos puntuales de demanda.",
+    "Qué ha cambiado en los factores de riesgo del 10-K: se mide cuánto texto cambia, no qué dice.",
+    "Lo que cuentan los 8-K: relevos en la dirección, litigios, acuerdos o reestructuraciones.",
+    "Gastos e ingresos extraordinarios (el margen de partida no se limpia) y si la dirección cumple lo que anuncia.",
+    "La ventaja competitiva, la tesis y su antítesis, y el tono de las noticias.",
+]
+
+# key -> where its default lives (config file and dotted path; None = no default in config/), how it
+# is shown and its limits. kind: money (€), pct (fraction shown as %), days, choice, tranches (3 pct).
+SETTINGS: List[Dict[str, Any]] = [
+    {"key": "cash_eur", "group": "Tu cartera", "label": "Liquidez disponible (€)", "kind": "money",
+     "default": 0.0, "min": 0.0, "max": 1e9,
+     "help": "Efectivo que tienes para invertir. Cuenta en el capital total: los pesos y la concentración se miden sobre acciones + liquidez."},
+    {"key": "deep_llm_mode", "group": "Análisis DEEP", "label": "Modo de análisis por defecto", "kind": "choice",
+     "choices": LLM_MODES, "default": None,
+     "help": "Sin LLM, DEEP calcula peligros, fortalezas, valor sin crecimiento y el crecimiento que descuenta el precio, pero no escribe la tesis ni los escenarios (sin techo ni rentabilidad esperada)."},
+    {"key": "new_money.default_target_position_weight", "file": "portfolio", "group": "Pesos y concentración",
+     "label": "Peso objetivo por empresa", "kind": "pct", "min": 0.01, "max": 0.50,
+     "help": "Tamaño de posición que el Asistente de dinero nuevo usa si no fijas otro para esa empresa."},
+    {"key": "risk.position_weight_amber", "file": "portfolio", "group": "Pesos y concentración",
+     "label": "Aviso de peso por empresa (amarillo)", "kind": "pct", "min": 0.01, "max": 1.0, "help": ""},
+    {"key": "risk.position_weight_red", "file": "portfolio", "group": "Pesos y concentración",
+     "label": "Aviso de peso por empresa (rojo)", "kind": "pct", "min": 0.01, "max": 1.0, "help": ""},
+    {"key": "risk.sector_weight_alert", "file": "portfolio", "group": "Pesos y concentración",
+     "label": "Aviso de peso por sector", "kind": "pct", "min": 0.05, "max": 1.0, "help": ""},
+    {"key": "planning.default_tranches_pct", "file": "technical", "group": "Tramos de entrada",
+     "label": "Tramos en mercado normal", "kind": "tranches",
+     "help": "Reparto de una compra en tres tramos. Deben sumar 100 %."},
+    {"key": "macro_auto_prudent_tranches", "group": "Tramos de entrada",
+     "label": "Pasar a los tramos prudentes con aviso Macro «Tensión» o «Pánico»", "kind": "choice",
+     "choices": {"on": "Sí, automáticamente", "off": "No, usar siempre los tramos habituales"}, "default": "on",
+     "help": "Macro nunca cambia tus ajustes: solo elige cuál de tus dos repartos de tramos se usa."},
+    {"key": "planning.stressed_tranches_pct", "file": "technical", "group": "Tramos de entrada",
+     "label": "Tramos con tensión en el mercado", "kind": "tranches",
+     "help": "Se usan cuando el aviso Macro está en «Tensión» o «Pánico»."},
+    {"key": "dividends.default_withholding_rate", "file": "portfolio", "group": "Dividendos y operaciones",
+     "label": "Retención de dividendos", "kind": "pct", "min": 0.0, "max": 0.50, "help": ""},
+    {"key": "trades.price_tolerance_pct", "file": "portfolio", "group": "Dividendos y operaciones",
+     "label": "Aviso si el precio de una operación se aparta del cierre más de", "kind": "pct",
+     "min": 0.01, "max": 0.50,
+     "help": "Al registrar una compra o venta se compara el precio con el cierre de ese día y se pide confirmación si se aparta más."},
+    {"key": "triggers.market_relative.drawdown_since_deep_pct", "file": "monitoring", "group": "Avisos «Revisar DEEP»",
+     "label": "Peor que el S&P 500 desde el último DEEP", "kind": "pct", "min": 0.05, "max": 0.80, "help": ""},
+    {"key": "triggers.market_relative.drawdown_30d_pct", "file": "monitoring", "group": "Avisos «Revisar DEEP»",
+     "label": "Peor que el S&P 500 en 30 días", "kind": "pct", "min": 0.05, "max": 0.80, "help": ""},
+    {"key": "triggers.freshness.portfolio_max_days", "file": "monitoring", "group": "Avisos «Revisar DEEP»",
+     "label": "Caducidad del análisis en cartera (días)", "kind": "days", "min": 30, "max": 1095, "help": ""},
+    {"key": "triggers.freshness.watchlist_max_days", "file": "monitoring", "group": "Avisos «Revisar DEEP»",
+     "label": "Caducidad del análisis en Watchlist (días)", "kind": "days", "min": 30, "max": 1095, "help": ""},
+]
+_BY_KEY = {s["key"]: s for s in SETTINGS}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def stored() -> Dict[str, Any]:
+    """Saved overrides {key: value}; empty when the database or the table does not exist yet.
+    Opens the database read-only so reading a config never creates or migrates it."""
+    p = db_path()
+    if not p.is_file():
+        return {}
+    try:
+        conn = sqlite3.connect(f"file:{p.as_posix()}?mode=ro", uri=True, timeout=30)
+        try:
+            rows = conn.execute("SELECT key, value FROM user_setting").fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return {}
+    return {k: json.loads(v) for k, v in rows if k in _BY_KEY}
+
+
+def value(key: str) -> Any:
+    """The user's saved value, or the default (config/ or the setting's own)."""
+    saved = stored()
+    return saved[key] if key in saved else _default(_BY_KEY[key])
+
+
+def apply(file: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """`cfg` (the parsed config/<file>.json) with the user's overrides for that file."""
+    saved = {k: v for k, v in stored().items() if _BY_KEY[k].get("file") == file}
+    if not saved:
+        return cfg
+    out = copy.deepcopy(cfg)
+    for key, val in saved.items():
+        parts = key.split(".")
+        node = out
+        for p in parts[:-1]:
+            node = node.setdefault(p, {})
+        node[parts[-1]] = val
+    return out
+
+
+def validate(key: str, raw: Any) -> Any:
+    """Parses one value as typed in the form (percentages in %, Spanish decimal comma accepted)."""
+    spec = _BY_KEY[key]
+    kind = spec["kind"]
+    if kind == "choice":
+        if raw not in spec["choices"]:
+            raise ValueError(f"{spec['label']}: opción no válida.")
+        return raw
+    if kind == "tranches":
+        parts = [p for p in str(raw).replace(";", "/").split("/") if p.strip()]
+        vals = [_number(p, spec) / 100.0 for p in parts]
+        if len(vals) != 3 or any(v <= 0 for v in vals) or abs(sum(vals) - 1.0) > 0.001:
+            raise ValueError(f"{spec['label']}: escribe tres porcentajes positivos que sumen 100 (p. ej. 40 / 30 / 30).")
+        return [round(v, 4) for v in vals]
+    num = _number(raw, spec)
+    if kind == "pct":
+        num /= 100.0
+    if kind == "days":
+        num = int(round(num))
+    if not (spec["min"] <= num <= spec["max"]):
+        lo, hi = spec["min"], spec["max"]
+        if kind == "pct":
+            lo, hi = lo * 100, hi * 100
+        raise ValueError(f"{spec['label']}: debe estar entre {lo:g} y {hi:g}.")
+    return round(num, 6) if kind == "pct" else num
+
+
+def save(conn: sqlite3.Connection, values: Dict[str, Any]) -> List[str]:
+    """Validates and stores the given values (already parsed by `validate`); a value equal to its
+    default removes the override. Returns the keys changed."""
+    changed = []
+    for key, val in values.items():
+        if val == _default(_BY_KEY[key]):
+            cur = conn.execute("DELETE FROM user_setting WHERE key=?", (key,))
+        else:
+            cur = conn.execute(
+                "INSERT INTO user_setting (key, value, updated_at) VALUES (?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at "
+                "WHERE user_setting.value != excluded.value",
+                (key, json.dumps(val), _now()),
+            )
+        if cur.rowcount:
+            changed.append(key)
+    conn.commit()
+    clear_caches()
+    return changed
+
+
+def reset(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM user_setting")
+    conn.commit()
+    clear_caches()
+
+
+def rows() -> List[Dict[str, Any]]:
+    """Every setting with its current value and default, for the Ajustes page."""
+    saved = stored()
+    out = []
+    for spec in SETTINGS:
+        default = _default(spec)
+        out.append({**spec, "value": saved.get(spec["key"], default), "default": default,
+                    "overridden": spec["key"] in saved})
+    return out
+
+
+def clear_caches() -> None:
+    """Config loaders cache their file; drop those caches so a saved setting applies at once."""
+    from src.monitoring import config as mon
+    from src.portfolio import config as pf
+    from src.technical import config as tech
+    for loader in (mon.load, pf.load, tech.load):
+        loader.cache_clear()
+
+
+def default(key: str) -> Any:
+    return _default(_BY_KEY[key])
+
+
+def _default(spec: Dict[str, Any]) -> Any:
+    """The value without any user choice: config/ for most settings."""
+    if spec["key"] == "deep_llm_mode":
+        from src.deep.llm import env_or_config_backend
+        return env_or_config_backend()
+    if spec.get("file"):
+        return _get_path(_load_default(spec["file"]), spec["key"])
+    return spec.get("default")
+
+
+def _load_default(file: str) -> Dict[str, Any]:
+    from src.monitoring import config as mon
+    from src.portfolio import config as pf
+    from src.technical import config as tech
+    path = {"portfolio": pf.CONFIG_FILE, "technical": tech.CONFIG_PATH, "monitoring": mon.CONFIG_PATH}[file]
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _get_path(cfg: Dict[str, Any], key: str) -> Any:
+    node: Any = cfg
+    for p in key.split("."):
+        node = node[p]
+    return node
+
+
+def _number(raw: Any, spec: Dict[str, Any]) -> float:
+    s = str(raw).strip().replace("%", "").replace("€", "").replace(" ", "")
+    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+(,\d+)?", s):     # Spanish thousands: 10.000,50
+        s = s.replace(".", "")
+    try:
+        return float(s.replace(",", "."))
+    except ValueError:
+        raise ValueError(f"{spec['label']}: «{raw}» no es un número.") from None

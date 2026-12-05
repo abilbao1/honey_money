@@ -22,12 +22,13 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from src.deep import fmt as F
 from src.deep import report as deep_report
 from src.deep import tracking as deep_tracking
 from src.deep import valuation as deep_val
 from src.deep.config import load as load_deep_cfg
 from src.portfolio.config import load as load_portfolio_cfg
-from src.portfolio.market import fx_on_date, latest_close, split_factor_between
+from src.portfolio.market import fx_on_date, latest_close, sector_label, split_factor_between
 from src.portfolio.store import splits_for_cik
 from src.screening.config.settings import settings
 from src.technical import bridge as tech_bridge
@@ -208,6 +209,41 @@ def latest_fast_quality_map() -> Dict[Tuple[str, str], Dict[str, Any]]:
     return out
 
 
+_NO_DEEP_KEYS = (
+    "analysis_id", "deep_cutoff", "discount_rate", "expected_return", "expected_return_at_analysis",
+    "weighted_value", "max_acceptable_price", "attractive_low", "attractive_high", "distance_to_max_pct",
+    "thesis_state", "alert_level", "alert_label", "risk_level", "fast_quality_fallback", "tech_status",
+    "tech_status_es", "basic", "expected_return_color",
+)
+
+
+def deep_run_policy_rate(strategy_id: str) -> float:
+    """Required return of a strategy (its DEEP profile), for analyses that did not store it."""
+    from src.deep.run import policy
+    return policy(strategy_id).discount_rate
+
+
+def no_deep_snapshot() -> Dict[str, Any]:
+    """Same keys as a DEEP snapshot, all empty: screens can read them without special cases."""
+    return {"has_deep": False, **{k: None for k in _NO_DEEP_KEYS}}
+
+
+def latest_basic_sheet(conn: sqlite3.Connection, cik: str, strategy_id: str) -> Optional[Dict[str, Any]]:
+    """The basic sheet of DEEP without LLM (src/deep/run.basic_sheet) when it is the newest analysis
+    of `(cik, strategy_id)`; None when there is none or a full analysis is newer."""
+    row = conn.execute(
+        "SELECT a.id, a.cutoff, a.stage FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.cik=? AND f.strategy_id=? AND a.stage IN ('done', 'basic') ORDER BY a.id DESC LIMIT 1",
+        (cik, strategy_id),
+    ).fetchone()
+    if not row or row["stage"] != "basic":
+        return None
+    res = conn.execute("SELECT content FROM result WHERE analysis_id=? AND name='basic'", (row["id"],)).fetchone()
+    if not res:
+        return None
+    return {**json.loads(res["content"]), "analysis_id": int(row["id"]), "cutoff": row["cutoff"]}
+
+
 def deep_snapshot_for_pair(
     conn: sqlite3.Connection,
     cik: str,
@@ -219,7 +255,7 @@ def deep_snapshot_for_pair(
     """Loads latest finished DEEP analysis for `(cik, strategy_id)` and recalculates expected return
     at `current_price_usd` without touching or duplicating DEEP valuation formulas."""
     if not strategy_id or strategy_id == "UNASSIGNED":
-        return {"has_deep": False}
+        return no_deep_snapshot()
 
     row = conn.execute(
         "SELECT a.id, a.cik, a.cutoff, a.price, f.strategy_id, f.id AS fast_run_id "
@@ -229,7 +265,7 @@ def deep_snapshot_for_pair(
         (cik, strategy_id),
     ).fetchone()
     if not row:
-        return {"has_deep": False}
+        return {**no_deep_snapshot(), "basic": latest_basic_sheet(conn, cik, strategy_id)}
 
     aid = int(row["id"])
     ctx = tech_bridge.load_deep_context(conn, aid, as_of)
@@ -247,7 +283,7 @@ def deep_snapshot_for_pair(
     vcfg = load_deep_cfg()["valuation"]
     pol_d = num.get("policy") or {}
     pol = deep_val.Policy(
-        float(pol_d.get("discount_rate", 0.09)),
+        float(pol_d.get("discount_rate") or deep_run_policy_rate(strategy_id)),
         float(pol_d.get("terminal_growth", vcfg["terminal_growth"])),
         int(vcfg["explicit_years"]),
         int(vcfg["fade_years"]),
@@ -301,6 +337,7 @@ def deep_snapshot_for_pair(
         "discount_rate": pol.discount_rate,
         "expected_return": round(exp_ret, 6) if exp_ret is not None else None,
         "expected_return_at_analysis": num.get("weighted_return"),
+        "expected_return_color": deep_report.return_color(exp_ret, pol.discount_rate),
         "weighted_value": w_val,
         "max_acceptable_price": max_price,
         "attractive_low": att_lo,
@@ -313,6 +350,7 @@ def deep_snapshot_for_pair(
         "fast_quality_fallback": fast_q,
         "tech_status": tp["plan_status"] if tp else None,
         "tech_status_es": tech_report.STATUS_ES.get(tp["plan_status"], tp["plan_status"]) if tp else None,
+        "basic": None,
     }
 
 
@@ -574,7 +612,7 @@ def evaluate_watchlist(
     valuation alerts and Technical status."""
     c = cfg or load_portfolio_cfg()
     near_pct = float(c["watchlist"]["near_ceiling_pct"])
-    default_tw = float((c.get("new_money") or {}).get("default_target_position_weight", 0.12))
+    default_tw = float(c["new_money"]["default_target_position_weight"])
     fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map()
     fx_now = fx_on_date(fx_df, as_of)
 
@@ -611,6 +649,8 @@ def evaluate_watchlist(
                 zone, zone_color, zone_label = "above_ceiling", "red", "Sobre precio máximo"
         elif deep.get("has_deep"):
             zone, zone_color, zone_label = "no_price", "none", "Sin precio reciente"
+        elif deep.get("basic"):
+            zone, zone_color, zone_label = "basic_only", "none", "Ficha básica sin LLM: sin techo"
 
         dist_eff = round(px / eff_ceiling - 1.0, 4) if (px is not None and eff_ceiling and eff_ceiling > 0) else None
         raw_tw = it.get("target_weight")
@@ -627,6 +667,8 @@ def evaluate_watchlist(
             "analysis_id": deep.get("analysis_id"),
             "deep_cutoff": deep.get("deep_cutoff"),
             "expected_return": deep.get("expected_return"),
+            "expected_return_color": deep.get("expected_return_color"),
+            "discount_rate": deep.get("discount_rate"),
             "max_acceptable_price": deep.get("max_acceptable_price"),
             "effective_ceiling": eff_ceiling,
             "attractive_low": att_lo,
@@ -638,6 +680,7 @@ def evaluate_watchlist(
             "risk_level": deep.get("risk_level"),
             "tech_status": deep.get("tech_status"),
             "tech_status_es": deep.get("tech_status_es"),
+            "basic": deep.get("basic"),
             "fast_quality": quality_score,
             "zone": zone,
             "zone_color": zone_color,
@@ -653,8 +696,8 @@ def evaluate_watchlist(
                     "strategy_id": sid,
                     "title": f"{tk} ({c['strategies'].get(sid, sid)}) — {zone_label}",
                     "detail": (
-                        f"Cotiza a {px:.2f} $ frente a techo {eff_ceiling:.2f} $ "
-                        + (f"(rentabilidad esperada hoy {deep['expected_return']*100:.1f} %)." if deep.get("expected_return") is not None else ".")
+                        f"Cotiza a {F.price(px)} frente a techo {F.price(eff_ceiling)} "
+                        + (f"(rentabilidad esperada hoy {F.pct(deep['expected_return'])})." if deep.get("expected_return") is not None else ".")
                     ),
                     "url": f"/company/{tk}?strategy={sid}",
                 })
@@ -688,11 +731,19 @@ def evaluate_portfolio(
     as_of: str,
     fast_quality: Optional[Dict[Tuple[str, str], Dict[str, Any]]] = None,
     cfg: Optional[Dict[str, Any]] = None,
+    cash_eur: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Full deterministic portfolio evaluation: past (EUR/USD, TWR vs SPY, MWR), future (DEEP
     expected return today), structure (strategy vs Macro bands, FF12/FF48, concentration) and risks
-    (weighted beta vs SPY, high-correlation alerts)."""
+    (weighted beta vs SPY, high-correlation alerts).
+
+    Position and sector weights (and their concentration alerts) are measured on the total capital:
+    shares plus the cash the user declares in Ajustes (`cash_eur`). The strategy mix, the expected
+    return and the beta are weighted over the shares only."""
+    from src import user_settings
+
     c = cfg or load_portfolio_cfg()
+    cash_eur = float(user_settings.value("cash_eur") if cash_eur is None else cash_eur)
     rcfg = c["risk"]
     fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map()
     fx_now = fx_on_date(fx_df, as_of) or 1.0
@@ -856,6 +907,8 @@ def evaluate_portfolio(
             "analysis_id": deep.get("analysis_id"),
             "deep_cutoff": deep.get("deep_cutoff"),
             "expected_return": deep.get("expected_return"),
+            "expected_return_color": deep.get("expected_return_color"),
+            "discount_rate": deep.get("discount_rate"),
             "max_acceptable_price": deep.get("max_acceptable_price"),
             "distance_to_max_pct": deep.get("distance_to_max_pct"),
             "thesis_state": deep.get("thesis_state"),
@@ -864,6 +917,7 @@ def evaluate_portfolio(
             "risk_level": deep.get("risk_level"),
             "tech_status": deep.get("tech_status"),
             "tech_status_es": deep.get("tech_status_es"),
+            "basic": deep.get("basic"),
             "fast_quality": quality_score,
             "beta": beta,
             "trades_count": len(p_trades),
@@ -892,6 +946,7 @@ def evaluate_portfolio(
     # Assign weights & check single-name concentration + DEEP alerts + valuation ceiling
     deep_w_sum = 0.0
     deep_ret_num = 0.0
+    deep_rate_num = 0.0
     beta_w_sum = 0.0
     beta_num = 0.0
     by_strategy: Dict[str, Dict[str, Any]] = {}
@@ -901,11 +956,15 @@ def evaluate_portfolio(
     w_amber = float(rcfg["position_weight_amber"])
     w_red = float(rcfg["position_weight_red"])
     sec_alert = float(rcfg["sector_weight_alert"])
-    default_tw = float((c.get("new_money") or {}).get("default_target_position_weight", w_amber))
+    default_tw = float(c["new_money"]["default_target_position_weight"])
+    cash_usd = cash_eur * fx_now
+    capital_usd = total_value_usd + cash_usd
 
     for p in open_positions:
-        w = (p["market_value_usd"] / total_value_usd) if total_value_usd > 1e-6 else 0.0
+        w = (p["market_value_usd"] / capital_usd) if capital_usd > 1e-6 else 0.0
+        w_stock = (p["market_value_usd"] / total_value_usd) if total_value_usd > 1e-6 else 0.0
         p["weight"] = round(w, 4)
+        p["weight_in_shares"] = round(w_stock, 4)
         raw_tw = p.get("target_weight")
         eff_tw = float(raw_tw) if (raw_tw is not None and float(raw_tw) > 0) else default_tw
         p["effective_target_weight"] = round(eff_tw, 4)
@@ -918,17 +977,18 @@ def evaluate_portfolio(
                 "kind": "concentration_position",
                 "severity": p["concentration_level"],
                 "ticker": p["ticker"],
-                "title": f"{p['ticker']} concentra el {w*100:.1f} % de la cartera",
-                "detail": f"Supera el umbral de vigilancia ({w_red*100:.0f} % rojo / {w_amber*100:.0f} % ámbar).",
+                "title": f"{p['ticker']} pesa el {F.pct(w)} de tu capital",
+                "detail": f"Supera el umbral de vigilancia ({F.pct(w_red, 0)} rojo / {F.pct(w_amber, 0)} ámbar) sobre acciones + liquidez.",
                 "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}",
             })
 
         if p["has_deep"] and p["expected_return"] is not None:
-            deep_w_sum += w
-            deep_ret_num += w * p["expected_return"]
+            deep_w_sum += w_stock
+            deep_ret_num += w_stock * p["expected_return"]
+            deep_rate_num += w_stock * p["discount_rate"]
         if p["beta"] is not None:
-            beta_w_sum += w
-            beta_num += w * p["beta"]
+            beta_w_sum += w_stock
+            beta_num += w_stock * p["beta"]
 
         if p["has_deep"] and p["max_acceptable_price"] and p["price_usd"] and p["price_usd"] > p["max_acceptable_price"]:
             alerts.append({
@@ -936,7 +996,7 @@ def evaluate_portfolio(
                 "severity": "amber",
                 "ticker": p["ticker"],
                 "title": f"{p['ticker']} cotiza por encima de su techo de valoración DEEP",
-                "detail": f"Precio actual {p['price_usd']:.2f} $ frente a techo {p['max_acceptable_price']:.2f} $ ({p['distance_to_max_pct']*100:+.1f} %).",
+                "detail": f"Precio actual {F.price(p['price_usd'])} frente a techo {F.price(p['max_acceptable_price'])} ({F.pct(p['distance_to_max_pct'], 1, True)}).",
                 "url": f"/company/{p['ticker']}?strategy={p['strategy_id']}&tab=deep",
             })
         if p["alert_level"] is not None and p["alert_level"] >= 2:
@@ -962,7 +1022,7 @@ def evaluate_portfolio(
         sid = p["strategy_id"] or "UNASSIGNED"
         st_b = by_strategy.setdefault(sid, {"strategy_id": sid, "label": c["strategies"].get(sid, sid), "value_eur": 0.0, "weight": 0.0, "count": 0})
         st_b["value_eur"] += p["market_value_eur"]
-        st_b["weight"] += w
+        st_b["weight"] += w_stock
         st_b["count"] += 1
 
         s12 = p.get("industry_ff12") or "Other"
@@ -1010,8 +1070,8 @@ def evaluate_portfolio(
                 "kind": "concentration_sector",
                 "severity": "amber",
                 "ticker": r["sector"],
-                "title": f"Sector {r['sector']} concentra el {r['weight']*100:.1f} % de la cartera",
-                "detail": f"Supera el umbral sectorial del {sec_alert*100:.0f} % ({r['count']} posiciones).",
+                "title": f"El sector {sector_label(r['sector'])} pesa el {F.pct(r['weight'])} de tu capital",
+                "detail": f"Supera el umbral sectorial del {F.pct(sec_alert, 0)} sobre acciones + liquidez ({r['count']} posiciones).",
                 "url": "/portfolio",
             })
 
@@ -1035,7 +1095,7 @@ def evaluate_portfolio(
             "kind": "correlation",
             "severity": ca["level"],
             "ticker": f"{ca['ticker_a']}/{ca['ticker_b']}",
-            "title": f"{ca['label']}: {ca['ticker_a']} y {ca['ticker_b']} ({ca['correlation']:.2f})",
+            "title": f"{ca['label']}: {ca['ticker_a']} y {ca['ticker_b']} ({F.num(ca['correlation'], 2)})",
             "detail": f"Correlación semanal de 2 años sobre {ca['observations']} semanas; riesgo de exposición duplicada.",
             "url": "/portfolio",
         })
@@ -1054,6 +1114,7 @@ def evaluate_portfolio(
     fx_effect_eur = total_pl_eur - stock_effect_eur - total_div_net_eur
 
     weighted_exp_ret = round(deep_ret_num / deep_w_sum, 6) if deep_w_sum > 1e-6 else None
+    weighted_rate = deep_rate_num / deep_w_sum if deep_w_sum > 1e-6 else None
     weighted_beta = round(beta_num / beta_w_sum, 2) if beta_w_sum > 1e-6 else None
 
     proposed_dividends = [d for d in all_divs if d["status"] == "proposed"]
@@ -1067,6 +1128,9 @@ def evaluate_portfolio(
             "closed_count": len(closed_positions),
             "total_value_usd": round(total_value_usd, 2),
             "total_value_eur": round(total_value_eur, 2),
+            "cash_eur": round(cash_eur, 2),
+            "capital_eur": round(total_value_eur + cash_eur, 2),
+            "cash_weight": round(cash_usd / capital_usd, 4) if capital_usd > 1e-6 else None,
             "cost_basis_usd": round(total_cost_open_usd, 2),
             "cost_basis_eur": round(total_cost_open_eur, 2),
             "unrealized_usd": round(total_unreal_usd, 2),
@@ -1100,6 +1164,8 @@ def evaluate_portfolio(
             "span_days": span_days,
             "mwr_short_period": 0 < span_days < 30,
             "weighted_expected_return": weighted_exp_ret,
+            "weighted_expected_return_color": (deep_report.return_color(weighted_exp_ret, weighted_rate)
+                                               if weighted_rate is not None else None),
             "deep_coverage_weight": round(deep_w_sum, 4),
             "without_deep_weight": round(max(0.0, 1.0 - deep_w_sum), 4) if total_value_usd > 0 else 0.0,
             "weighted_beta": weighted_beta,

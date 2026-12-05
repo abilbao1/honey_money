@@ -245,6 +245,19 @@ def test_legacy_unassigned_position_excluded_from_expected_return_and_risk_alert
     alert_kinds = {a["kind"] for a in pf["alerts"]}
     assert {"concentration_position", "concentration_sector", "correlation"} <= alert_kinds
 
+    # Weights are measured on the total capital: with as much cash as shares, each position weighs half,
+    # while the expected return and the strategy mix still look at the shares only.
+    shares_eur = s["total_value_eur"]
+    pf_cash = metrics.evaluate_portfolio(conn, mkt, fx, mkt["SPY"], "2026-03-01", cash_eur=shares_eur)
+    sc = pf_cash["summary"]
+    assert sc["capital_eur"] == pytest.approx(2 * shares_eur, abs=0.01)
+    assert sc["cash_weight"] == pytest.approx(0.50, abs=0.001)
+    deck_cash = next(p for p in pf_cash["open_positions"] if p["ticker"] == "DECK")
+    assert deck_cash["weight"] == pytest.approx(deck_pos["weight"] / 2, abs=0.001)
+    assert deck_cash["weight_in_shares"] == pytest.approx(deck_pos["weight"], abs=0.001)
+    assert sc["weighted_expected_return"] == pytest.approx(s["weighted_expected_return"], abs=1e-6)
+    assert sum(r["weight"] for r in pf_cash["by_strategy"]) == pytest.approx(1.0, abs=0.001)
+
     # Opportunity cost separates DEEP points from excluded legacy items
     wl = metrics.evaluate_watchlist(conn, mkt, fx, "2026-03-01")
     opp = metrics.build_opportunity_cost_points(pf, wl)

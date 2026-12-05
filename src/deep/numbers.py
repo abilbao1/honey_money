@@ -11,7 +11,7 @@ import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import upsert
-from src.deep import capital, valuation as V
+from src.deep import capital, signals as S, valuation as V
 from src.deep.config import load
 from src.deep.signals import Signal, quarters, ttm
 from src.financials.facts import CompanyFacts
@@ -167,13 +167,152 @@ def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, An
     return out
 
 
+def scenario_probabilities(
+    sigs: List[Signal],
+    profile: Optional[Dict[str, Any]] = None,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Tuple[Dict[str, float], str]:
+    """Deterministic per-company scenario probabilities (Option A, config/deep.json):
+    starts from 25/50/25 and shifts boundedly from critical alerts, 5y operating-margin
+    stability, guidance track record and strategy strengths. Always sums to 1.00."""
+    v = cfg if cfg is not None else load()["valuation"]
+    dp = v.get("dynamic_probabilities") or {}
+    if not dp.get("enabled", False):
+        fixed = dict(v["scenario_probabilities"])
+        return fixed, "fija por política (config/deep.json)"
+
+    base_p = dp["base"]
+    bear = float(base_p["bear"])
+    base = float(base_p["base"])
+    bull = float(base_p["bull"])
+    reasons: List[str] = []
+
+    def _shift(sh: Dict[str, Any]) -> None:
+        nonlocal bear, base, bull
+        bear += float(sh.get("bear", 0.0))
+        base += float(sh.get("base", 0.0))
+        bull += float(sh.get("bull", 0.0))
+
+    # 1. Critical danger checklist alerts
+    tests_cfg = ((profile or {}).get("checklist") or {}).get("tests") or {}
+    crit_reds = crit_ambers = 0
+    if tests_cfg:
+        chk, _ = S.checklist(sigs, profile)
+        for tname, sig in chk:
+            if sig is None or tests_cfg[tname].get("severity", "critical") == "warning":
+                continue
+            if sig.color == "red":
+                crit_reds += 1
+            elif sig.color == "amber":
+                crit_ambers += 1
+    cr = dp.get("critical_reds") or {}
+    n_red = min(crit_reds, int(cr.get("max_count", 2)))
+    if n_red > 0:
+        db_r = n_red * float(cr.get("bear_per_item", 0.04))
+        du_r = n_red * float(cr.get("bull_per_item", -0.04))
+        bear += db_r
+        bull += du_r
+        reasons.append(f"{crit_reds} crítica(s) roja(s) ({db_r:+.0%} bajista)")
+    ca = dp.get("critical_ambers") or {}
+    n_amb = min(crit_ambers, int(ca.get("max_count", 2)))
+    if n_amb > 0:
+        db_a = n_amb * float(ca.get("bear_per_item", 0.02))
+        du_a = n_amb * float(ca.get("bull_per_item", -0.02))
+        bear += db_a
+        bull += du_a
+        reasons.append(f"{crit_ambers} crítica(s) ámbar ({db_a:+.0%} bajista)")
+
+    by = {s.name: s.value for s in sigs if s.value is not None}
+
+    # 2. 5-year operating margin stability
+    ms = dp.get("margin_stability") or {}
+    m_std = by.get(ms.get("signal", "operating_margin_5y_std"))
+    if m_std is not None:
+        if m_std <= float(ms.get("stable_max", 0.035)):
+            sh = ms["stable_shift"]
+            _shift(sh)
+            reasons.append(f"margen operativo estable (desv. 5a {m_std:.1%}, {sh['base']:+.0%} normal)")
+        elif m_std >= float(ms.get("volatile_min", 0.10)):
+            sh = ms["volatile_shift"]
+            _shift(sh)
+            reasons.append(f"margen operativo volátil (desv. 5a {m_std:.1%}, {sh['bear']:+.0%} bajista)")
+
+    # 3. Guidance track record
+    gd = dp.get("guidance") or {}
+    g_chk = by.get(gd.get("checked_signal", "guidance_checked"))
+    g_miss = by.get(gd.get("miss_signal", "guidance_miss_share"))
+    if g_chk is not None and g_miss is not None:
+        if g_chk >= int(gd.get("perfect_min_checked", 4)) and g_miss == 0.0:
+            sh = gd["perfect_shift"]
+            _shift(sh)
+            reasons.append(f"guía cumplida {int(g_chk)}/{int(g_chk)} ({sh['bear']:+.0%} bajista)")
+        elif g_chk >= int(gd.get("weak_min_checked", 2)) and g_miss >= float(gd.get("high_miss_min", 0.50)):
+            sh = gd["high_miss_shift"]
+            _shift(sh)
+            reasons.append(f"incumplimiento de guía {g_miss:.0%} en {int(g_chk)} periodos ({sh['bear']:+.0%} bajista)")
+        elif g_chk >= int(gd.get("weak_min_checked", 2)) and g_miss >= float(gd.get("mid_miss_min", 0.25)):
+            sh = gd["mid_miss_shift"]
+            _shift(sh)
+            reasons.append(f"incumplimiento parcial de guía {g_miss:.0%} en {int(g_chk)} periodos ({sh['bear']:+.0%} bajista)")
+
+    # 4. Strategy strengths
+    st_cfg = dp.get("strengths") or {}
+    if profile and profile.get("strengths"):
+        sig_map = {s.name: {"value": s.value, "as_of": s.as_of, "detail": s.detail} for s in sigs}
+        st_rows = S.evaluate_strengths(sig_map, profile)
+        s_total = len(st_rows)
+        s_met = sum(1 for r in st_rows if r["met"])
+        req_zero = bool(st_cfg.get("strong_requires_zero_critical_reds", True))
+        if s_met >= int(st_cfg.get("strong_min_met", 4)) and (not req_zero or crit_reds == 0):
+            sh = st_cfg["strong_shift"]
+            _shift(sh)
+            reasons.append(f"{s_met}/{s_total} fortalezas ({sh['bull']:+.0%} alcista)")
+        elif s_total > 0 and s_met <= int(st_cfg.get("weak_max_met", 1)):
+            sh = st_cfg["weak_shift"]
+            _shift(sh)
+            reasons.append(f"solo {s_met}/{s_total} fortalezas ({sh['bear']:+.0%} bajista)")
+
+    # Bounded clamp + exact sum = 1.00
+    bounds = dp.get("bounds") or {}
+    b_lo, b_hi = bounds.get("bear", [0.15, 0.45])
+    u_lo, u_hi = bounds.get("bull", [0.10, 0.35])
+    base_min = float(bounds.get("base_min", 0.20))
+    bear = round(min(float(b_hi), max(float(b_lo), bear)), 4)
+    bull = round(min(float(u_hi), max(float(u_lo), bull)), 4)
+    base = round(1.0 - bear - bull, 4)
+    if base < base_min:
+        excess = round(base_min - base, 4)
+        trim_u = min(excess, max(0.0, bull - float(u_lo)))
+        bull = round(bull - trim_u, 4)
+        rem = round(excess - trim_u, 4)
+        if rem > 0:
+            bear = round(max(float(b_lo), bear - rem), 4)
+        base = round(1.0 - bear - bull, 4)
+
+    probs = {"bear": bear, "base": base, "bull": bull}
+    summary = f"{bear:.0%}/{base:.0%}/{bull:.0%}"
+    if reasons:
+        basis = f"por empresa desde 25/50/25: {'; '.join(reasons)} → {summary}"
+    else:
+        basis = f"por empresa desde 25/50/25: sin ajustes ({summary})"
+    return probs, basis
+
+
 def compute(sc: Dict[str, Dict[str, Any]], b: V.Base, pol: V.Policy,
-            ngv_per_share: Optional[float] = None, run_rate_growth: Optional[float] = None) -> Dict[str, Any]:
+            ngv_per_share: Optional[float] = None, run_rate_growth: Optional[float] = None,
+            probabilities: Optional[Dict[str, float]] = None,
+            probability_basis: Optional[str] = None) -> Dict[str, Any]:
     """Everything the report shows about the scenarios."""
     v = load()["valuation"]
-    probs = v["scenario_probabilities"]
+    probs = dict(probabilities) if probabilities else dict(v["scenario_probabilities"])
+    basis = probability_basis or "fija por política (config/deep.json)"
     step = v["range_discount_rate_step"]
-    out: Dict[str, Any] = {"scenarios": {}, "policy": {"discount_rate": pol.discount_rate, "terminal_growth": pol.terminal_growth}}
+    out: Dict[str, Any] = {
+        "scenarios": {},
+        "policy": {"discount_rate": pol.discount_rate, "terminal_growth": pol.terminal_growth},
+        "probabilities": probs,
+        "probability_basis": basis,
+    }
     for name, s in sc.items():
         g_in, m, hl = scenario_params(s)
         rec = scenario_recovery(s)
@@ -262,11 +401,12 @@ def guidance_contrast(res: Dict[str, Any], checks: List[Dict[str, Any]], b: V.Ba
 
 
 def store(conn: sqlite3.Connection, aid: int, sc: Dict[str, Dict[str, Any]], res: Dict[str, Any], pol: V.Policy) -> None:
-    probs = load()["valuation"]["scenario_probabilities"]
+    probs = res.get("probabilities") or load()["valuation"]["scenario_probabilities"]
+    basis = res.get("probability_basis") or "fija por política (config/deep.json)"
     for name, x in res["scenarios"].items():
         s = sc[name]
         upsert(conn, "scenario", {"analysis_id": aid, "name": name, "probability": probs.get(name),
-                                  "probability_basis": "fija por política (config/deep.json)" if name in probs else "DCF inverso",
+                                  "probability_basis": basis if name in probs else "DCF inverso",
                                   "value_low": x["range"]["low"], "value_mid": x["range"]["mid"], "value_high": x["range"]["high"],
                                   "implied_return": x["implied_return"]}, ["analysis_id", "name"])
         assums = [("revenue_growth", (1, pol.explicit_years), x["revenue_growth"]),

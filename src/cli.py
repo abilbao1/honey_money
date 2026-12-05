@@ -55,6 +55,7 @@ from datetime import date
 from pathlib import Path
 
 from src import pipeline
+from src.deep import fmt as F
 
 
 def _default_run_dir(cutoff: str, strategy: str) -> str:
@@ -90,7 +91,7 @@ def main(argv=None) -> int:
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
 
     p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
-    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "review", "baseline", "base-rates"])
+    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "review", "resume", "baseline", "base-rates"])
     p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
     p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs to analyse/review (auto, manual 80-90 or Portfolio/Watchlist).")
     p_deep.add_argument("--strategy", help="check / review: optional strategy filter (e.g. VALUE_INVESTING).")
@@ -154,8 +155,9 @@ def main(argv=None) -> int:
     p_splits.add_argument("--cutoff", default="", help="Optional cutoff YYYY-MM-DD (default: latest universe).")
     p_splits.add_argument("--offline", action="store_true", help="Rebuild registry from local caches and companyfacts.zip without network.")
     p_splits.add_argument("--refresh", action="store_true", help="Re-query Yahoo split history for all universe tickers.")
-    p_market = fetch_sub.add_parser("market", help="Market data snapshot (yfinance + SEC shares).")
+    p_market = fetch_sub.add_parser("market", help="Market data snapshot (incremental yfinance cache + SEC shares).")
     p_market.add_argument("--cutoff", required=True)
+    p_market.add_argument("--refresh", action="store_true", help="Ignore local Yahoo cache and re-download full 3-year history.")
     p_docs = fetch_sub.add_parser("documents", help="SEC documentary evidence for a screened run.")
     p_docs.add_argument("--cutoff", required=True)
     p_docs.add_argument("--run-dir", required=True)
@@ -268,6 +270,13 @@ def _deep(args, parser) -> None:
         if n:
             print(f"{n} petición(es) de revisión esperan respuesta en {llm.queue_dir()} (skill deep-llm); después vuelve a lanzar `deep check`.")
         return
+    if args.action == "resume":
+        res = deep_run.resume(online=not args.offline)
+        for tk, stage in res.items():
+            print(f"{tk:6s} {stage}")
+        if not res:
+            print("No hay análisis DEEP en curso.")
+        return
     if args.action == "review":
         if not args.only:
             parser.error("deep review needs --only TICKER [TICKER ...]")
@@ -309,10 +318,10 @@ def _macro(args) -> None:
     )
     print(snap["deep_context_line"])
     alloc = snap["allocation"]
-    w_str = " · ".join(f"{k}: {v:.0%}" for k, v in alloc["suggested_weights"].items())
+    w_str = " · ".join(f"{alloc['labels'].get(k, k)}: {F.pct(v, 0)}" for k, v in alloc["suggested_weights"].items())
     print(f"Orientación dinero nuevo: {w_str}")
-    if snap["tactical"]["review_watchlist"]:
-        print("AVISO TÁCTICO: conviene revisar la watchlist de DEEP.")
+    if snap["tactical"]["alert_level"]:
+        print(f"Aviso Macro nivel {snap['tactical']['alert_level']} ({snap['tactical']['alert_label']}): {snap['tactical']['note']}")
     if snap.get("explain_status") == "waiting":
         print(
             f"Petición de explicación macro esperando respuesta en {deep_llm.queue_dir()} "
@@ -399,10 +408,10 @@ def _update(args) -> None:
             force_refresh=not args.offline,
             refresh_macro=not args.no_macro,
         )
-        ret_s = f"{res['weighted_expected_return'] * 100:.1f} %" if res["weighted_expected_return"] is not None else "n/d"
+        ret_s = F.pct(res["weighted_expected_return"]) or "n/d"
         print(
-            f"Actualización rápida ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {res['fx_eurusd']:.4f} | "
-            f"Portfolio: {res['portfolio_positions']} posiciones ({res['portfolio_value_eur']:,.2f} € · rent. esp. {ret_s}) | "
+            f"Actualización rápida ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {F.num(res['fx_eurusd'], 4)} | "
+            f"Portfolio: {res['portfolio_positions']} posiciones ({F.num(res['portfolio_value_eur'], 2)} € · rentabilidad esperada {ret_s}) | "
             f"Watchlist: {res['watchlist_active']} activas | Dividendos propuestos: +{res['dividends_proposed']} | "
             f"Splits nuevos: +{res['splits_added']} | Alertas: {res['alerts_count']}"
         )
@@ -416,10 +425,10 @@ def _update(args) -> None:
         force_refresh=not args.offline,
         refresh_macro=not args.no_macro,
     )
-    ret_s = f"{res['weighted_expected_return'] * 100:.1f} %" if res["weighted_expected_return"] is not None else "n/d"
+    ret_s = F.pct(res["weighted_expected_return"]) or "n/d"
     print(
-        f"Actualización completa ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {res['fx_eurusd']:.4f} | "
-        f"Portfolio: {res['portfolio_positions']} pos. ({res['portfolio_value_eur']:,.2f} € · rent. esp. {ret_s}) | "
+        f"Actualización completa ({res['cutoff']}): {res['tickers_updated']} tickers · EUR/USD {F.num(res['fx_eurusd'], 4)} | "
+        f"Portfolio: {res['portfolio_positions']} pos. ({F.num(res['portfolio_value_eur'], 2)} € · rentabilidad esperada {ret_s}) | "
         f"Watchlist: {res['watchlist_active']} activas | Disparadores activos: {res['triggers_active']} (+{res['new_events']} nuevos) | "
         f"Noticias contexto: +{res['news_added']} | Calendario: {res['calendar_events']} eventos"
     )
@@ -467,7 +476,7 @@ def _fetch(args) -> None:
         fetch_splits.run(cutoff=args.cutoff, online=not args.offline, refresh=args.refresh)
     elif args.what == "market":
         from src.fetch import market_data
-        market_data.run(args.cutoff)
+        market_data.run(args.cutoff, refresh=args.refresh)
     elif args.what == "statements":
         pipeline.score(args.run_dir, fetch_statements=True)
     elif args.what == "xbrl":

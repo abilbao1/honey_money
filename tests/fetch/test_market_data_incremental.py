@@ -1,0 +1,190 @@
+"""Behavior tests for incremental Yahoo market data cache (`src/fetch/market_data.py`)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Dict, List
+
+import numpy as np
+import pandas as pd
+import pyarrow.parquet as pq
+import pytest
+
+from src.fetch import market_data as MD
+from src.screening.config.settings import settings
+
+
+def _make_daily_series(
+    dates: pd.DatetimeIndex,
+    base_price: float,
+    drift: float = 0.0004,
+    vol: float = 1_000_000.0,
+    split_date: str | None = None,
+    split_ratio: float = 1.0,
+    apply_split: bool = False,
+) -> pd.DataFrame:
+    n = len(dates)
+    rng = np.arange(n, dtype="float64")
+    close = base_price * np.exp(drift * rng + 0.015 * np.sin(rng / 5.0))
+    volume = np.full(n, vol, dtype="float64")
+    splits = np.zeros(n, dtype="float64")
+    if apply_split and split_date is not None and split_ratio != 1.0:
+        sp_ts = pd.Timestamp(split_date)
+        pre = dates < sp_ts
+        close[pre] = close[pre] / split_ratio
+        volume[pre] = volume[pre] * split_ratio
+        exact = dates == sp_ts
+        if np.any(exact):
+            splits[exact] = split_ratio
+    return pd.DataFrame({"Close": close, "Volume": volume, "Stock Splits": splits}, index=dates)
+
+
+def _format_yf_response(symbols: List[str] | str, frames: Dict[str, pd.DataFrame], start: str) -> pd.DataFrame:
+    sym_list = [symbols] if isinstance(symbols, str) else list(symbols)
+    start_ts = pd.Timestamp(start)
+    if len(sym_list) == 1:
+        s = sym_list[0]
+        df = frames.get(s)
+        if df is None:
+            return pd.DataFrame()
+        sub = df.loc[df.index >= start_ts]
+        return sub.copy()
+    parts = {}
+    for s in sym_list:
+        df = frames.get(s)
+        if df is not None:
+            sub = df.loc[df.index >= start_ts]
+            if not sub.empty:
+                parts[s] = sub
+    if not parts:
+        return pd.DataFrame()
+    return pd.concat(parts, axis=1, sort=False)
+
+
+def _write_universe(base_dir: Path, cutoff: str, tickers: List[tuple[str, str]]) -> None:
+    udir = base_dir / "universe"
+    udir.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "canonical_issuers": [
+            {"cik": cik, "symbol": sym, "exchange": "NASDAQ", "classes_included": [sym]}
+            for cik, sym in tickers
+        ]
+    }
+    (udir / f"universe_snapshot_{cutoff}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_incremental_equals_full_and_handles_splits_and_cache_hits(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "FACTS_ZIP_PATH", tmp_path / "dummy.zip")
+    monkeypatch.setattr(MD, "_pit_shares", lambda zp, ciks, cutoff: [(10_000_000.0, cutoff) for _ in ciks])
+
+    # Build 3+ years of business days through 2026-12-08
+    all_dates = pd.bdate_range("2023-11-01", "2026-12-08")
+    day1_dates = all_dates[all_dates <= "2026-12-04"]
+
+    # Day 1 state (as of Friday 2026-12-04): no split yet on SPLT
+    day1_world = {
+        "SPY": _make_daily_series(day1_dates, 450.0, drift=0.0003),
+        "AAPL": _make_daily_series(day1_dates, 180.0, drift=0.0005),
+        "SPLT": _make_daily_series(day1_dates, 200.0, drift=0.0002),
+        "REVX": _make_daily_series(day1_dates, 50.0, drift=0.0001),
+    }
+
+    # Day 2 state (as of Tuesday 2026-12-08):
+    # - AAPL: normal incremental progression
+    # - SPLT: 2-for-1 stock split on 2026-12-07 (Yahoo halves all prior closes and tags Stock Splits=2.0)
+    # - REVX: silent 5% retroactive revision without Stock Splits tag
+    # - NEWC: newly added IPO/symbol in universe
+    revx_day2 = _make_daily_series(all_dates, 50.0, drift=0.0001)
+    revx_day2["Close"] = revx_day2["Close"] * 0.95  # retroactive adjustment > 1%
+    day2_world = {
+        "SPY": _make_daily_series(all_dates, 450.0, drift=0.0003),
+        "AAPL": _make_daily_series(all_dates, 180.0, drift=0.0005),
+        "SPLT": _make_daily_series(all_dates, 200.0, drift=0.0002, split_date="2026-12-07", split_ratio=2.0, apply_split=True),
+        "REVX": revx_day2,
+        "NEWC": _make_daily_series(all_dates[-120:], 30.0, drift=0.0006),
+    }
+
+    current_world: Dict[str, pd.DataFrame] = {}
+    download_log: List[tuple[List[str], str]] = []
+
+    def fake_download(symbols, start=None, **kwargs):
+        s_list = [symbols] if isinstance(symbols, str) else list(symbols)
+        download_log.append((s_list, str(start)))
+        return _format_yf_response(symbols, current_world, str(start))
+
+    monkeypatch.setattr(MD.yf, "download", fake_download)
+
+    # 1. Seed cache on Day 1 (2026-12-04) including one missing/delisted symbol DEAD
+    _write_universe(
+        tmp_path,
+        "2026-12-04",
+        [("0000000001", "AAPL"), ("0000000002", "SPLT"), ("0000000003", "REVX"), ("0000000099", "DEAD")],
+    )
+    current_world.update(day1_world)
+    p1 = MD.run("2026-12-04")
+    assert p1.is_file()
+    assert (tmp_path / "market_data" / MD.CACHE_PARQUET_NAME).is_file()
+    assert (tmp_path / "market_data" / MD.CACHE_META_NAME).is_file()
+
+    # 2. Weekend re-run on Saturday 2026-12-05 (SPY latest bar is still 2026-12-04):
+    #    ZERO bulk stock requests for cached symbols; DEAD stays in no_history cooldown (no 1-by-1 retries)
+    _write_universe(
+        tmp_path,
+        "2026-12-05",
+        [("0000000001", "AAPL"), ("0000000002", "SPLT"), ("0000000003", "REVX"), ("0000000099", "DEAD")],
+    )
+    download_log.clear()
+    p_wknd = MD.run("2026-12-05")
+    assert p_wknd.is_file()
+    # SPY checked incrementally, AAPL/SPLT/REVX NOT requested at all!
+    requested_syms = {s for syms, _ in download_log for s in syms}
+    assert "SPY" in requested_syms
+    assert "AAPL" not in requested_syms
+    assert "SPLT" not in requested_syms
+    assert "REVX" not in requested_syms
+    # DEAD had batch Pass 1 + Pass 2 only, NOT 2 extra 1-by-1 retries during cooldown
+    dead_single_calls = [1 for syms, _ in download_log if syms == ["DEAD"]]
+    assert len(dead_single_calls) == 2  # Pass 1 (full_syms=['DEAD']) + Pass 2 (missing_after_p1=['DEAD']), 0 Pass 3/4 retries!
+
+    # 3. Day 2 incremental run (2026-12-08) with new bars, split on SPLT, silent revision on REVX, and new ticker NEWC
+    _write_universe(
+        tmp_path,
+        "2026-12-08",
+        [
+            ("0000000001", "AAPL"),
+            ("0000000002", "SPLT"),
+            ("0000000003", "REVX"),
+            ("0000000004", "NEWC"),
+            ("0000000099", "DEAD"),
+        ],
+    )
+    current_world.clear()
+    current_world.update(day2_world)
+    download_log.clear()
+    p_inc = MD.run("2026-12-08")
+    df_inc = pq.read_table(p_inc).to_pandas()
+
+    # Verify AAPL was fetched ONLY incrementally (start >= 2026-11-29), NEVER full 3y
+    aapl_starts = [st for syms, st in download_log if "AAPL" in syms]
+    assert aapl_starts and all(st >= "2026-11-25" for st in aapl_starts)
+    # Verify SPLT and REVX were automatically promoted to full 3y refresh (start == 2023-12-01)
+    splt_starts = [st for syms, st in download_log if "SPLT" in syms]
+    revx_starts = [st for syms, st in download_log if "REVX" in syms]
+    newc_starts = [st for syms, st in download_log if "NEWC" in syms]
+    assert "2023-12-01" in splt_starts
+    assert "2023-12-01" in revx_starts
+    assert newc_starts == ["2023-12-01"]
+
+    # 4. Compare incremental snapshot against full --refresh snapshot: MUST BE 100% IDENTICAL!
+    p_full = MD.run("2026-12-08", refresh=True)
+    df_full = pq.read_table(p_full).to_pandas()
+
+    cols_cmp = ["cik", "canonical_ticker", "field_id", "status", "effective_at", "point_in_time_verified"]
+    pd.testing.assert_frame_equal(df_inc[cols_cmp].reset_index(drop=True), df_full[cols_cmp].reset_index(drop=True))
+    np.testing.assert_allclose(
+        df_inc["value"].fillna(-999.0).to_numpy(),
+        df_full["value"].fillna(-999.0).to_numpy(),
+        rtol=1e-10,
+        atol=1e-10,
+    )

@@ -192,8 +192,10 @@ def _scenario_spec(s: Dict[str, Any], pol: V.Policy) -> Tuple[float, float, Opti
 
 
 def _default_policy() -> V.Policy:
+    """Policy when the caller gives none: the default strategy profile's discount rate."""
+    from src.deep.config import default_profile
     v = load()["valuation"]
-    return V.Policy(0.09, v["terminal_growth"], v["explicit_years"], v["fade_years"])
+    return V.Policy(float(default_profile()["scenarios"]["discount_rate"]), v["terminal_growth"], v["explicit_years"], v["fade_years"])
 
 
 def _scenario_bounds(metric: str, sc: Dict[str, Any], start_margin: Optional[float],

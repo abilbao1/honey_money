@@ -2,10 +2,10 @@
 
 {% block content %}
 {% set m = view.macro.snap if view.macro.available else None %}
-{% if m and m.tactical.review_watchlist %}
-<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="alert">
+{% if m and m.tactical.alert_level %}
+<div class="alert {% if m.tactical.alert_level >= 3 %}alert-danger{% else %}alert-warning{% endif %} d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="alert">
   <div>
-    <strong>Aviso táctico Macro ({{ view.macro.selected }}):</strong> {{ m.tactical.note }}
+    <strong>Aviso Macro «{{ m.tactical.alert_label }}» (nivel {{ m.tactical.alert_level }} de 3) · {{ view.macro.selected }}:</strong> {{ m.tactical.note }}
   </div>
   <a href="/macro" class="btn btn-sm btn-outline-warning">Ver clima Macro</a>
 </div>
@@ -109,7 +109,7 @@
           </td>
           <td class="text-end num">
             {% if w.expected_return is not none %}
-              <span class="fed-pill {% if w.expected_return >= 0.11 %}fed-pill-green{% elif w.expected_return >= 0.09 %}fed-pill-amber{% else %}fed-pill-red{% endif %}">
+              <span class="fed-pill fed-pill-{{ w.expected_return_color or 'none' }}">
                 {{ w.expected_return|pct(1) }}
               </span>
             {% else %}

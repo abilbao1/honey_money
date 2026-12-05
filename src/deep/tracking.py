@@ -402,7 +402,15 @@ def recalculate_return(base_info: Dict[str, Any], net_debt: Optional[float], sc_
             three[k] = (s["year1_growth"], s["fcf_margin"], s["half_life_years"], tg, s.get("recovery_growth"))
         else:
             three[k] = (s["revenue_growth"], s["fcf_margin"], None, tg)
-    return V.implied_return(b, three, pol, load()["valuation"]["scenario_probabilities"])
+    raw_probs = {k: sc_data[k].get("probability") for k in SCENARIOS}
+    if (
+        all(isinstance(raw_probs[k], (int, float)) and raw_probs[k] > 0 for k in SCENARIOS)
+        and abs(sum(raw_probs.values()) - 1.0) < 0.02
+    ):
+        probs = {k: float(raw_probs[k]) for k in SCENARIOS}
+    else:
+        probs = load()["valuation"]["scenario_probabilities"]
+    return V.implied_return(b, three, pol, probs)
 
 
 def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_return: Optional[float],
@@ -550,6 +558,11 @@ def _review_narrative(conn: sqlite3.Connection, a: sqlite3.Row, cutoff: str, ass
     if not need_llm:
         note = f"Sin cambios desde la revisión anterior ({prev['cutoff']}): estado {assessment['thesis_state']}, nivel {assessment['alert_level']} ({assessment['alert_label']})."
         return None, note, note
+    from src.deep import llm
+    if llm.backend() == "none":       # mode without LLM (Ajustes): the note is the Python assessment itself
+        note = (f"Revisión sin LLM: estado {assessment['thesis_state']}, nivel {assessment['alert_level']} "
+                f"({assessment['alert_label']}). {assessment['reason'][:1].upper()}{assessment['reason'][1:]}.")
+        return None, note, note
     vals = {
         "R:price": F.price(price) or "sin dato",
         "R:analysis_price": F.price(a["price"]) or "sin dato",
@@ -645,7 +658,8 @@ def evaluate_deterministic(
     net_debt = nd_row["value"] if nd_row else None
     pol_d = num.get("policy") or {}
     vcfg = load()["valuation"]
-    pol = V.Policy(pol_d.get("discount_rate", 0.09), pol_d.get("terminal_growth", vcfg["terminal_growth"]),
+    rate = pol_d.get("discount_rate") or strategy_profile(a["strategy_id"])["scenarios"]["discount_rate"]
+    pol = V.Policy(rate, pol_d.get("terminal_growth", vcfg["terminal_growth"]),
                    vcfg["explicit_years"], vcfg["fade_years"])
     w_ret = recalculate_return(base_info, net_debt, num.get("scenarios") or {}, pol, cur_price)
     if w_ret is None:

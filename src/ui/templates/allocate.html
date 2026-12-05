@@ -48,14 +48,14 @@
 {% else %}
 
 <!-- 2. Explicit Macro Context & Cash Honesty Block -->
-<div class="card mb-3 {% if m.review_watchlist %}border-warning{% endif %}">
-  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 {% if m.review_watchlist %}bg-amber-lt{% endif %}">
+<div class="card mb-3 {% if m.alert_level %}border-warning{% endif %}">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 {% if m.alert_level %}bg-amber-lt{% endif %}">
     <h3 class="card-title m-0">Contexto Macro y disciplina de liquidez</h3>
     <div class="d-flex flex-wrap gap-2 small">
       {% if m.available %}
         <span class="badge bg-secondary-lt text-body num">10A {{ m.us10y|pts(2) }} (real {{ m.us10y_real|pts(2) }})</span>
         <span class="badge bg-secondary-lt text-body num">HY {{ m.hy_oas|pts(2) }}</span>
-        <span class="badge {% if m.vix and m.vix >= 22 %}bg-amber-lt text-amber{% else %}bg-secondary-lt text-body{% endif %} num">VIX {{ m.vix|num(1) }}</span>
+        <span class="badge {% if m.vix_state in ('cautela', 'panico') %}bg-amber-lt text-amber{% else %}bg-secondary-lt text-body{% endif %} num">VIX {{ m.vix|num(1) }}</span>
         <span class="badge bg-blue-lt text-blue">Tramos: {{ m.tranche_scheme_label }}</span>
       {% endif %}
       <a href="/macro" class="btn btn-sm btn-outline-secondary py-0">Macro →</a>
@@ -80,8 +80,10 @@
       {% if r.portfolio_context.is_empty %}
         Cartera vacía (aportación inicial)
       {% else %}
-        Cartera actual: <strong class="num">{{ r.portfolio_context.current_total_eur|eur(0) }}</strong>
+        Capital: <strong class="num">{{ r.portfolio_context.current_capital_eur|eur(0) }}</strong>
+        (acciones {{ r.portfolio_context.current_total_eur|eur(0) }} + liquidez {{ r.portfolio_context.cash_eur|eur(0) }})
         → con aportación: <strong class="num">{{ r.portfolio_context.projected_total_eur|eur(0) }}</strong>
+        {% if not r.portfolio_context.cash_eur %}· <a href="/settings">indica tu liquidez en Ajustes</a>{% endif %}
       {% endif %}
     </span>
   </div>
@@ -89,7 +91,7 @@
     {% if r.portfolio_context.single_active_strategy_mode %}
       <div class="alert alert-secondary py-2 px-3 small mb-3">
         Actualmente solo hay candidatas DEEP activas en <strong>{{ r.portfolio_context.active_strategies|join(', ') or 'ninguna estrategia' }}</strong>.
-        Las bandas de Growth y Small Caps son orientativas para cuando se completen en la Fase 6 y no penalizan a tus candidatas vigentes.
+        Las bandas de las demás estrategias son solo orientativas y no penalizan a tus candidatas vigentes.
       </div>
     {% endif %}
     <div class="row g-3">
@@ -137,7 +139,7 @@
             <span class="badge bg-blue-lt text-blue">{{ c.strategy_label }}</span>
             <span class="badge {% if c.source == 'portfolio' %}bg-green-lt text-green{% else %}bg-azure-lt text-azure{% endif %}">{{ c.source_label }}</span>
           </div>
-          <div class="text-secondary small">{{ c.name }} · {{ c.industry_ff12 }}</div>
+          <div class="text-secondary small">{{ c.name }} · {{ c.industry_ff12|sector }}</div>
           <div class="d-flex flex-wrap gap-1 mt-2">
             <span class="fed-pill fed-pill-{{ c.readiness_color }}">{{ c.readiness_label }}</span>
             <span class="fed-pill fed-pill-{{ c.macro_fit.fit_color }}">{{ c.macro_fit.fit_label }}</span>
@@ -148,7 +150,7 @@
         <div class="col-lg-4 small">
           <div class="d-flex justify-content-between mb-1">
             <span class="text-secondary">Rentabilidad esperada hoy (DEEP):</span>
-            <strong class="num fs-4 {% if c.expected_return >= 0.11 %}text-success{% else %}text-primary{% endif %}">{{ c.expected_return|pct(1) }}</strong>
+            <strong class="num fs-4 {% if c.expected_return_color == 'green' %}text-success{% elif c.expected_return_color == 'amber' %}text-warning{% elif c.expected_return_color == 'red' %}text-danger{% endif %}">{{ c.expected_return|pct(1) }}</strong>
           </div>
           <div class="d-flex justify-content-between mb-1 num">
             <span class="text-secondary">Precio hoy vs techo DEEP:</span>

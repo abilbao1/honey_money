@@ -455,8 +455,8 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     num = d["res"].get("numbers") or {}
     w_ret = num.get("weighted_return")
     pol = num.get("policy") or {}
-    rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
-    w_col = R._return_color(w_ret, rate)
+    rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
+    w_col = R.return_color(w_ret, rate)
     mos = num.get("margin_of_safety") or {}
     n_tests = len((prof.get("checklist") or {}).get("tests") or {})
     pos, total = d["rank"]
@@ -538,7 +538,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         f"<span>Corte {_esc(a['cutoff'])}</span>"
         f"<span>{_esc(fast.strategy_id)} {_esc(fast.strategy_version)}</span>"
         f"<span>Puesto {_esc(sel['rank'])} en FAST</span>"
-        f"<span>Precio <strong>{_esc(F.price(a['price']))}</strong></span>"
+        f"<span>Precio en el corte <strong>{_esc(F.price(a['price']))}</strong></span>"
         f"<span>Análisis #{a['id']} · config {_esc(a['deep_config_version'])}</span>"
         f"</div>"
         f"{warns}"
@@ -569,7 +569,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
     prof = profile or strategy_profile(fast.strategy_id)
     qs = prof["questions"]
     framing = prof.get("framing") or {}
-    rate_default = float((prof.get("scenarios") or {}).get("discount_rate", 0.09))
+    rate_default = float(prof["scenarios"]["discount_rate"])
     entries = []
     for aid in latest.values():
         d = R._load(conn, aid, profile=prof)
@@ -602,7 +602,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
         w_chg = F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else ""
         num = d["res"].get("numbers") or {}
         rate = float((num.get("policy") or {}).get("discount_rate", rate_default))
-        w_col = R._return_color(w_ret, rate)
+        w_col = R.return_color(w_ret, rate)
         mos = num.get("margin_of_safety") or {}
         mos_td = (f"<td class='num'>{_esc(F.pct(mos.get('weighted'), 0, True) or '—')} "
                   f"<span style='color:var(--muted)'>({_esc(F.pct(mos.get('no_growth'), 0, True) or '—')})</span></td>"
@@ -637,7 +637,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
     asym_th = "<th class='num'>Asimetría (bajista)</th>" if show_asym else ""
     risk_th = _esc(framing.get("danger_short_label", "Riesgo"))
     table = ("<div class='table-wrap'><table><thead><tr>"
-             "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio</th>"
+             "<th class='num'>Puesto</th><th>Empresa y tesis</th><th class='num'>Precio en el corte</th>"
              f"<th class='num'>Rent. ponderada</th>{mos_th}{asym_th}<th class='num'>Valor ponderado</th>"
              f"<th>{risk_th}</th><th>Estado</th><th>Alerta salida</th><th>Preguntas 1–{len(qs)}</th>"
              "</tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>") if trs else "<p>Todavía no hay análisis terminados en este corte.</p>"

@@ -967,7 +967,7 @@ def compute_macro_weights_timeline(
                 "date": fri,
                 "weights": {k: round(v, 4) for k, v in cur_w.items()},
                 "has_oas": bool(snap["credit"]["hy_oas"]["value"] is not None),
-                "review_watchlist": bool(snap["tactical"]["review_watchlist"]),
+                "macro_alert_level": int(snap["tactical"]["alert_level"]),
                 "vix_state": snap["tactical"]["vix_state"],
                 "credit_state": snap["credit"]["state"],
             })

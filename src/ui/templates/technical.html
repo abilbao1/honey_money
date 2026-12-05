@@ -7,8 +7,8 @@
       <a href="/technical?ticker={{ p.ticker }}{% if p.strategy_id %}&strategy={{ p.strategy_id }}{% endif %}"
          class="btn btn-sm {% if view.selected and p.ticker == view.selected.ticker and (p.strategy_id or '') == (view.selected.strategy_id or '') %}btn-primary{% else %}btn-outline-secondary{% endif %} d-flex align-items-center gap-2">
         <strong>{{ p.ticker }}</strong>
-        {% if p.strategy_id %}<span class="small opacity-75">{{ p.strategy_id[:5] }}</span>{% endif %}
-        <span class="fed-pill fed-pill-{{ p.status_color }}" style="font-size: 0.7rem; padding: 0.1rem 0.45rem;">{{ p.plan_status }}</span>
+        {% if p.strategy_id %}<span class="small opacity-75">{{ p.strategy_id|strategy }}</span>{% endif %}
+        <span class="fed-pill fed-pill-{{ p.status_color }}" style="font-size: 0.7rem; padding: 0.1rem 0.45rem;">{{ p.plan_status|plan_status }}</span>
       </a>
     {% endfor %}
   </div>

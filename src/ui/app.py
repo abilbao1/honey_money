@@ -7,12 +7,13 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from src.db import connect
 from src.portfolio import store as pf_store
+from src.portfolio.market import industry_label, sector_label
 from src.screening.config.settings import settings
 from src.ui import data as D
 from src.ui.jobs import job_manager
@@ -88,6 +89,25 @@ def _fmt_num(v: Any, dec: int = 2, signed: bool = False) -> str:
     return s.replace(".", ",")
 
 
+_STATES_ES = {
+    "estres": "estrés", "panico": "pánico", "ensanchandose": "ensanchándose", "estrechandose": "estrechándose",
+    "empinandose_tras_inversion": "empinándose tras una inversión", "sin_dato": "sin dato", "correccion": "corrección",
+    "bajo_media_200": "bajo la media de 200 sesiones", "mercado_bajista": "mercado bajista", "invertida": "invertida",
+}
+
+
+def _fmt_state(v: Any) -> str:
+    """Internal state codes (estrechandose, sin_dato…) as readable Spanish."""
+    s = str(v or "")
+    return _STATES_ES.get(s, s.replace("_", " "))
+
+
+def _fmt_plan_status(v: Any) -> str:
+    from src.technical.report import STATUS_ES
+
+    return STATUS_ES.get(str(v or ""), str(v or "—"))
+
+
 def _to_json_safe(v: Any) -> str:
     return json.dumps(v, ensure_ascii=False)
 
@@ -113,6 +133,13 @@ def create_app() -> FastAPI:
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["pct"] = _fmt_pct
+    templates.env.filters["sector"] = sector_label
+    templates.env.filters["industry"] = industry_label
+    templates.env.filters["strategy"] = D.strategy_label
+    templates.env.filters["state"] = _fmt_state
+    from src.user_settings import NO_LLM_BLIND_SPOTS
+    templates.env.globals["no_llm_blind_spots"] = NO_LLM_BLIND_SPOTS
+    templates.env.filters["plan_status"] = _fmt_plan_status
     templates.env.filters["pts"] = _fmt_pts
     templates.env.filters["usd"] = _fmt_usd
     templates.env.filters["eur"] = _fmt_eur
@@ -344,6 +371,18 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
+    @app.get("/api/portfolio/price-check")
+    def api_portfolio_price_check(ticker: str, trade_date: str = "", price_usd: str = ""):
+        conn = connect()
+        try:
+            warn = pf_store.check_trade_price(conn, ticker, trade_date or date.today().isoformat(),
+                                              float(price_usd.replace(",", ".")))
+            return JSONResponse({"warning": warn["message"] if warn else None})
+        except ValueError:
+            return JSONResponse({"warning": None})     # the trade form reports invalid input itself
+        finally:
+            conn.close()
+
     @app.post("/portfolio/trade")
     def portfolio_trade(
         ticker: str = Form(...),
@@ -358,11 +397,17 @@ def create_app() -> FastAPI:
         close_reason: str = Form(""),
         exit_reason: str = Form(""),
         target_weight_pct: str = Form(""),
+        price_confirmed: str = Form(""),
         return_to: str = Form("/portfolio"),
     ):
         dest = return_to if return_to.startswith("/") else "/portfolio"
         conn = connect()
         try:
+            px = float(price_usd.replace(",", "."))
+            if price_confirmed != "1":
+                warn = pf_store.check_trade_price(conn, ticker, trade_date or date.today().isoformat(), px)
+                if warn:
+                    return _redirect_msg(dest, err=warn["message"] + " No se ha registrado: vuelve a enviarla y confirma el aviso.")
             tw_raw = _opt_float(target_weight_pct)
             tw = (tw_raw / 100.0) if tw_raw is not None else None
             is_sell = str(trade_type or "").strip().upper() == "SELL"
@@ -372,7 +417,7 @@ def create_app() -> FastAPI:
                 trade_type=trade_type,
                 trade_date=trade_date or date.today().isoformat(),
                 shares=float(shares.replace(",", ".")),
-                price_usd=float(price_usd.replace(",", ".")),
+                price_usd=px,
                 strategy_id=strategy_id or None,
                 fx_eurusd=_opt_float(fx_eurusd),
                 commission_usd=_opt_float(commission_usd) or 0.0,
@@ -390,7 +435,7 @@ def create_app() -> FastAPI:
                 snap_msg = " Foto de tesis congelada en el Diario." if res["snapshot"].get("has_deep") else " Registrada en el Diario (sin tesis DEEP)."
             return _redirect_msg(
                 dest,
-                msg=f"{kind_es} registrada: {tr['shares']:g} acc. de {tr['ticker']} a {tr['price_usd']:.2f} $.{snap_msg}",
+                msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.{snap_msg}",
             )
         except Exception as exc:
             return _redirect_msg(dest, err=str(exc))
@@ -495,7 +540,47 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(
             request,
             "settings.html",
-            _ctx(request, "settings", "Ajustes · Calidad de datos", view=view),
+            _ctx(request, "settings", "Ajustes", view=view, user=D.load_user_settings_view()),
+        )
+
+    @app.post("/settings/user")
+    async def settings_user_save(request: Request):
+        from src import user_settings
+
+        form = await request.form()
+        conn = connect()
+        try:
+            # An emptied field goes back to its default.
+            values = {}
+            for k in (s["key"] for s in user_settings.SETTINGS if s["key"] in form):
+                raw = str(form[k]).strip()
+                values[k] = user_settings.validate(k, raw) if raw else user_settings.default(k)
+            changed = user_settings.save(conn, values)
+            return _redirect_msg("/settings", msg=f"Ajustes guardados ({len(changed)} cambiados)." if changed else "Sin cambios.")
+        except ValueError as exc:
+            return _redirect_msg("/settings", err=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/settings/user/reset")
+    def settings_user_reset():
+        from src import user_settings
+
+        conn = connect()
+        try:
+            user_settings.reset(conn)
+            return _redirect_msg("/settings", msg="Ajustes restablecidos a los valores por defecto.")
+        finally:
+            conn.close()
+
+    @app.get("/settings/backup")
+    def settings_backup():
+        from src.db import backup_bytes
+
+        return Response(
+            content=backup_bytes(),
+            media_type="application/vnd.sqlite3",
+            headers={"Content-Disposition": f'attachment; filename="federales_{date.today().isoformat()}.db"'},
         )
 
     @app.post("/settings/health/proposal/{proposal_id}/decide")
@@ -924,6 +1009,11 @@ def create_app() -> FastAPI:
             if clean_tickers:
                 cli_args += ["--only", *clean_tickers]
             label = "Seguimiento DEEP (" + (", ".join(clean_tickers) if clean_tickers else "todas") + ")"
+        elif action == "deep_resume":
+            cli_args = ["deep", "resume"]
+            if is_offline:
+                cli_args.append("--offline")
+            label = "Continuar DEEP (análisis en curso)"
         elif action == "deep_single":
             if not clean_tickers:
                 raise HTTPException(status_code=400, detail="Indica un ticker para analizar en DEEP")

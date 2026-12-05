@@ -25,6 +25,7 @@ from src.portfolio.market import (
     fx_on_date,
     latest_close,
     resolve_us_company,
+    sector_label,
     split_factor_between,
 )
 
@@ -61,8 +62,8 @@ def _validate_target_weight(target_weight: Optional[float]) -> Optional[float]:
         return None
     w = float(target_weight)
     nm = load().get("new_money") or {}
-    lo = float(nm.get("min_target_position_weight", 0.01))
-    hi = float(nm.get("max_target_position_weight", 0.50))
+    lo = float(nm["min_target_position_weight"])
+    hi = float(nm["max_target_position_weight"])
     if not (math.isfinite(w) and lo <= w <= hi):
         raise ValueError(
             f"El peso objetivo por empresa debe estar entre {lo*100:.0f} % y {hi*100:.0f} %."
@@ -264,6 +265,7 @@ def lookup_autofill(
         "ticker": comp["ticker"],
         "name": comp["name"],
         "industry_ff12": comp["industry_ff12"],
+        "industry_label": sector_label(comp["industry_ff12"]),
         "industry_ff48": comp["industry_ff48"],
         "strategy_id": strategy_id,
         "strategy_locked": bool(open_pos),
@@ -274,6 +276,46 @@ def lookup_autofill(
         "price_usd": round(px, 2) if px is not None else None,
         "price_date": px_date,
         "commission_usd": 0.0,
+    }
+
+
+def check_trade_price(
+    conn: sqlite3.Connection,
+    ticker_or_cik: str,
+    trade_date: str,
+    price_usd: float,
+    online: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """A warning when the price typed for a trade departs from that day's close by more than the
+    tolerance in config/portfolio.json `trades.price_tolerance_pct` (adjustable in Ajustes).
+    None when it is within tolerance or there is no close to compare (no cached prices, or the newest
+    close is more than a week older than the trade)."""
+    from src.deep.fmt import pct, price
+
+    tdate = str(trade_date)[:10]
+    comp = resolve_us_company(conn, ticker_or_cik)
+    mkt = fetch_market_batch([comp["ticker"]], max(tdate, date.today().isoformat()), online=online).get(comp["ticker"])
+    close, close_date = latest_close(mkt, cutoff=tdate) if mkt is not None else (None, None)
+    if close is None or (date.fromisoformat(tdate) - date.fromisoformat(close_date[:10])).days > 7:
+        return None
+    # Cached closes are adjusted for later splits: undo them to compare with the price paid that day.
+    last_date = str(mkt["date"].iloc[-1])
+    close *= split_factor_between(splits_for_cik(conn, comp["cik"]), close_date, last_date)
+    tol = float(load()["trades"]["price_tolerance_pct"])
+    dev = float(price_usd) / close - 1.0
+    if abs(dev) <= tol:
+        return None
+    return {
+        "ticker": comp["ticker"],
+        "close": round(close, 2),
+        "close_date": close_date,
+        "deviation": dev,
+        "tolerance": tol,
+        "message": (
+            f"El precio de {comp['ticker']} ({price(float(price_usd), 2)}) se aparta un {pct(abs(dev), 1)} "
+            f"del cierre del {close_date} ({price(close, 2)}); el margen de aviso es ±{pct(tol, 0)}. "
+            "Revisa que no falte o sobre un decimal."
+        ),
     }
 
 

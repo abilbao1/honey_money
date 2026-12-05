@@ -1,0 +1,74 @@
+{# Basic DEEP sheet computed without an LLM (src/deep/run.basic_sheet). Expects `b`. #}
+<div class="card mb-3">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Ficha básica DEEP (sin LLM)</h3>
+    <span class="text-secondary small">Fecha del análisis {{ b.cutoff }} · análisis #{{ b.analysis_id }}</span>
+  </div>
+  <div class="card-body">
+    <div class="alert alert-info py-2 px-3 small mb-3">
+      Calculada solo con Python a partir de los datos de la SEC. Sin LLM no hay tesis ni escenarios, así que
+      <strong>no hay techo de precio ni rentabilidad esperada</strong>. Para el análisis completo, elige un modo con LLM en
+      <a href="/settings">Ajustes</a> y vuelve a lanzar DEEP.
+      <details class="mt-1"><summary>Riesgos que esta ficha no puede ver</summary>
+        <ul class="mb-0 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
+      </details>
+    </div>
+    {% if b.changes %}
+      <div class="alert alert-secondary py-2 px-3 small mb-3">
+        <strong>Cambios frente a la ficha del {{ b.changes.since }}:</strong>
+        {% if b.changes.lines %}
+          <ul class="mb-0 ps-3">{% for l in b.changes.lines %}<li>{{ l }}</li>{% endfor %}</ul>
+        {% else %} ninguno en peligros, fortalezas ni cifras.{% endif %}
+      </div>
+    {% endif %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="fed-pill fed-pill-{{ b.risk_color or 'none' }}">Riesgo de trampa: {{ b.risk_level }} ({{ b.reds }} en rojo de {{ b.tests_total }})</span>
+      {% if b.strengths %}
+        <span class="fed-pill fed-pill-none">Fortalezas: {{ b.strengths_met }}/{{ b.strengths|length }}</span>
+      {% endif %}
+    </div>
+    <div class="row g-3 mb-2">
+      <div class="col-12 col-md-6">
+        <div class="subheader">Valor sin crecimiento</div>
+        {% if b.no_growth_value_per_share is not none %}
+          <div class="h3 mb-0 num">{{ b.no_growth_value_per_share|usd(2) }}</div>
+          <div class="small text-secondary num">Frente a {{ b.price|usd(2) }} en la fecha del análisis · margen de seguridad {{ b.no_growth_margin_of_safety|pct(0, true) }}</div>
+        {% else %}
+          <div class="small text-secondary">No se puede calcular con los datos disponibles.</div>
+        {% endif %}
+      </div>
+      <div class="col-12 col-md-6">
+        <div class="subheader">Qué crecimiento descuenta el precio</div>
+        {% if b.reverse_dcf_growth is not none %}
+          <div class="h3 mb-0 num">{{ b.reverse_dcf_growth|pct(1) }} anual</div>
+          <div class="small text-secondary">Crecimiento de ingresos a 5 años que justifica el precio{% if b.revenue_growth_ttm is not none %}; hoy crece un <span class="num">{{ b.revenue_growth_ttm|pct(1) }}</span>{% endif %}.</div>
+        {% else %}
+          <div class="small text-secondary">No se puede calcular con los datos disponibles.</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        <div class="subheader mb-1">Peligros detectados</div>
+        {% if b.dangers %}
+          <ul class="list-unstyled small mb-0">
+            {% for d in b.dangers %}
+              <li class="mb-1"><span class="fed-pill fed-pill-{{ d.color }} me-1">{{ 'Rojo' if d.color == 'red' else 'Ámbar' }}</span>{{ d.label }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="small text-secondary">Ninguno en rojo ni en ámbar.</div>
+        {% endif %}
+        {% if b.tests_missing %}<div class="small text-secondary mt-1">{{ b.tests_missing }} comprobaciones sin datos suficientes.</div>{% endif %}
+      </div>
+      <div class="col-12 col-lg-6">
+        <div class="subheader mb-1">Fortalezas de la estrategia</div>
+        <ul class="list-unstyled small mb-0">
+          {% for s in b.strengths %}
+            <li class="mb-1">{{ '✔' if s.met else '·' }} <span class="{{ '' if s.met else 'text-secondary' }}">{{ s.label }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>

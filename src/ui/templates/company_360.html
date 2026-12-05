@@ -25,9 +25,9 @@
         </div>
         <div class="text-secondary small d-flex flex-wrap gap-3">
           <span>CIK <code>{{ view.cik }}</code></span>
-          <span>{{ comp.industry_ff12 }} · {{ comp.industry_ff48 }}</span>
+          <span>{{ comp.industry_ff12|sector }} · {{ comp.industry_ff48|industry }}</span>
           {% if view.price_usd is not none %}
-            <span class="num">Precio actual: <strong>{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
+            <span class="num">Precio hoy: <strong>{{ view.price_usd|usd(2) }}</strong>{% if view.price_date %} ({{ view.price_date }}){% endif %}</span>
           {% endif %}
         </div>
       </div>
@@ -134,6 +134,8 @@
       {% if dl.has_deep %}
         <div class="small num text-secondary">Techo DEEP: <strong>{{ dl.max_acceptable_price|usd(2) }}</strong> ({{ dl.distance_to_max_pct|pct(1, true) }})</div>
         <div class="small num text-secondary">Valor ponderado: {{ dl.weighted_value|usd(2) }}</div>
+      {% elif dl.basic %}
+        <div class="small text-secondary">Solo ficha básica sin LLM ({{ dl.basic.cutoff }}): sin techo de precio</div>
       {% else %}
         <div class="small text-secondary">Sin análisis DEEP para esta estrategia</div>
       {% endif %}
@@ -142,12 +144,15 @@
   <div class="col-6 col-lg-3">
     <div class="card"><div class="card-body p-3">
       <div class="subheader">Rentabilidad esperada hoy</div>
-      <div class="h2 mb-1 num {% if dl.expected_return is not none and dl.expected_return >= 0.11 %}text-success{% elif dl.expected_return is not none and dl.expected_return >= 0.09 %}text-warning{% endif %}">
+      <div class="h2 mb-1 num {% if dl.expected_return_color == 'green' %}text-success{% elif dl.expected_return_color == 'amber' %}text-warning{% elif dl.expected_return_color == 'red' %}text-danger{% endif %}">
         {{ dl.expected_return|pct(1) }}
       </div>
       {% if dl.has_deep %}
         <div class="small text-secondary">Tesis: <strong>{{ dl.thesis_state }}</strong> (alerta {{ dl.alert_level }})</div>
         <div class="small text-secondary">Riesgo trampa: {{ dl.risk_level }}</div>
+      {% elif dl.basic %}
+        <div class="small text-secondary">La ficha sin LLM no estima escenarios ni rentabilidad.</div>
+        <div class="small text-secondary">Riesgo trampa: {{ dl.basic.risk_level }} · fortalezas {{ dl.basic.strengths_met }}/{{ dl.basic.strengths|length }}</div>
       {% else %}
         <div class="small text-secondary">Ejecuta DEEP para estimar escenarios</div>
       {% endif %}
@@ -217,7 +222,8 @@
         <span class="text-secondary small">Compra congela foto DEEP · Venta pide motivo</span>
       </div>
       <div class="card-body">
-        <form method="post" action="/portfolio/trade" class="row g-2 align-items-end">
+        <form method="post" action="/portfolio/trade" class="row g-2 align-items-end" data-price-check>
+          <input type="hidden" name="price_confirmed" value="" />
           <input type="hidden" name="ticker" value="{{ view.ticker }}" />
           <input type="hidden" name="strategy_id" value="{{ pos.strategy_id if pos else view.selected_strategy }}" />
           <input type="hidden" name="return_to" value="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario" />
@@ -380,6 +386,9 @@
     </div>
     {% set deep = view.deep_view %}
     {% include "partials/deep_panel.html" %}
+  {% elif dl.basic %}
+    {% set b = dl.basic %}
+    {% include "partials/deep_basic.html" %}
   {% else %}
     <div class="card"><div class="card-body text-secondary">
       No hay análisis DEEP finalizado para <strong>{{ view.ticker }}</strong> en <strong>{{ view.selected_strategy_label }}</strong>.

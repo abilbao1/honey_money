@@ -408,18 +408,11 @@ def _scan_chunk(args) -> List[Tuple[str, Optional[Dict[str, Any]]]]:
 # ---------------------------------------------------------------------------
 
 def _latest_universe(cutoff: str = "") -> List[dict]:
-    from src.fetch.sec_universe import load_universe, universe_dir
+    from src.fetch.sec_universe import latest_universe_date, load_universe
 
-    if cutoff:
-        try:
-            return load_universe(cutoff)
-        except FileNotFoundError:
-            pass
-    snaps = sorted(universe_dir().glob("universe_snapshot_*.json"))
-    if not snaps:
-        return []
-    raw = json.loads(snaps[-1].read_text(encoding="utf-8"))
-    return raw.get("canonical_issuers", []) if isinstance(raw, dict) else raw
+    # Newest snapshot on or before the cutoff; without one, the newest there is.
+    day = latest_universe_date(cutoff or "9999-12-31") or latest_universe_date("9999-12-31")
+    return load_universe(day) if day else []
 
 
 def run(

@@ -537,7 +537,7 @@ def test_reverse_dcf_implied_margin_recovers_target_for_pre_profitable_company()
 
 def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering(tmp_path):
     sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
-    assert sml["version"] == "2.1.0"
+    assert sml["version"] == "2.2.0"
     assert sml["scenarios"]["discount_rate"] == 0.11
     assert sml["scenarios"]["recovery"] is True
     assert sml["scenarios"]["growth_triangulation"] is True
@@ -658,6 +658,74 @@ def test_small_cap_profile_v2_checklist_strengths_prompt_and_asymmetry_rendering
     vals = W.values(conn, d, None, profile=sml)
     assert vals["R:reverse_implied_margin"] == "11,2 %"
     assert "R:bear_fall" in vals and "R:base_bull_upside" in vals
+
+
+def test_dynamic_scenario_probabilities_option_a_and_tracking_recalc(tmp_path):
+    from src.deep import tracking as T
+
+    val_prof = C.strategy_profile("VALUE_INVESTING")
+    # Resilient company: 0 critical reds, stable 5y operating margin, 5/5 guidance met, 4/5 strengths
+    resilient = [
+        Signal("operating_margin_5y_std", 0.025, "2026-09-30", ""),
+        Signal("guidance_checked", 5.0, "2026-09-30", ""),
+        Signal("guidance_miss_share", 0.0, "2026-09-30", ""),
+        Signal("roic_ttm", 0.25, "2026-09-30", ""),
+        Signal("roic_5y_min", 0.16, "2026-09-30", ""),
+        Signal("gross_margin_vs_industry", 0.10, "2026-09-30", ""),
+        Signal("gross_margin_stability_5y", 0.015, "2026-09-30", ""),
+        Signal("operating_margin_5y_min", 0.18, "2026-09-30", ""),
+        Signal("net_debt_to_maintenance_fcf", 0.2, "2026-09-30", ""),
+        Signal("interest_coverage", 15.0, "2026-09-30", ""),
+        Signal("maintenance_fcf_margin_vs_3y", 0.01, "2026-09-30", ""),
+        Signal("gross_margin_vs_3y", 0.01, "2026-09-30", ""),
+    ]
+    p_res, basis_res = N.scenario_probabilities(resilient, val_prof)
+    assert sum(p_res.values()) == pytest.approx(1.0)
+    assert p_res["bear"] < 0.25 and p_res["base"] > 0.50
+    assert "guía cumplida" in basis_res and "margen operativo estable" in basis_res
+
+    # Fragile company: 2+ critical reds, volatile margin, 50% guidance misses, 0/5 strengths -> hits bear/bull bounds safely
+    fragile = [
+        Signal("net_debt_to_maintenance_fcf", 6.0, "2026-09-30", ""),
+        Signal("roic_ttm", 0.03, "2026-09-30", ""),
+        Signal("gross_margin_vs_3y", -0.05, "2026-09-30", ""),
+        Signal("operating_margin_5y_std", 0.18, "2026-09-30", ""),
+        Signal("guidance_checked", 4.0, "2026-09-30", ""),
+        Signal("guidance_miss_share", 0.50, "2026-09-30", ""),
+    ]
+    p_fr, basis_fr = N.scenario_probabilities(fragile, val_prof)
+    assert sum(p_fr.values()) == pytest.approx(1.0)
+    assert 0.35 <= p_fr["bear"] <= 0.45
+    assert 0.10 <= p_fr["bull"] < 0.25
+    assert p_fr["base"] >= 0.20
+    assert "crítica(s) roja(s)" in basis_fr
+
+    # Persistence + tracking.recalculate_return uses stored per-company probabilities (not hardcoded 25/50/25)
+    conn = db.connect(tmp_path / "dyn.db")
+    pol = V.Policy(0.09, 0.025, 5, 5)
+    b = V.Base(revenue=1000.0, margin=0.20, net_debt=0.0, shares=10.0, price=200.0, as_of="2026-09-30")
+    sc = {
+        "bear": {"year1_growth": -0.02, "half_life_years": 2.0, "fcf_margin": 0.12},
+        "base": {"year1_growth": 0.06, "half_life_years": 4.0, "fcf_margin": 0.20},
+        "bull": {"year1_growth": 0.12, "half_life_years": 5.0, "fcf_margin": 0.24},
+    }
+    res_fr = N.compute(sc, b, pol, probabilities=p_fr, probability_basis=basis_fr)
+    res_fix = N.compute(sc, b, pol)
+    assert res_fr["weighted_return"] < res_fix["weighted_return"]
+    assert res_fr["comparison"]["weighted_value"] < res_fix["comparison"]["weighted_value"]
+
+    N.store(conn, 1, sc, res_fr, pol)
+    sc_rows = {r["name"]: dict(r) for r in conn.execute("SELECT name, probability, probability_basis FROM scenario WHERE analysis_id=1")}
+    assert sc_rows["bear"]["probability"] == pytest.approx(p_fr["bear"])
+    assert sc_rows["base"]["probability"] == pytest.approx(p_fr["base"])
+    assert sc_rows["bull"]["probability"] == pytest.approx(p_fr["bull"])
+    assert "por empresa desde 25/50/25" in sc_rows["base"]["probability_basis"]
+
+    base_info = {"revenue": b.revenue, "margin": b.margin, "shares": b.shares, "as_of": b.as_of}
+    recalc_dyn = T.recalculate_return(base_info, 0.0, res_fr["scenarios"], pol, 200.0)
+    recalc_fix = T.recalculate_return(base_info, 0.0, res_fix["scenarios"], pol, 200.0)
+    assert recalc_dyn == pytest.approx(res_fr["weighted_return"], abs=1e-4)
+    assert recalc_dyn < recalc_fix
     conn.close()
 
 

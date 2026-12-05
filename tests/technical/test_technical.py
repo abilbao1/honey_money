@@ -69,7 +69,7 @@ def _deep_ctx(price=80.0, bear_mid=60.0, base_low=100.0, base_high=135.0, weight
     }
 
 
-def _macro(vix=18.0, vix_state="normal", review_watchlist=False, hy_wide=False):
+def _macro(vix=18.0, vix_state="normal", alert_level=0, hy_wide=False):
     return {
         "vix": vix,
         "vix_state": vix_state,
@@ -78,7 +78,9 @@ def _macro(vix=18.0, vix_state="normal", review_watchlist=False, hy_wide=False):
         "spy_drawdown_52w": -0.02,
         "credit_state": "normal",
         "hy_sharp_widening": hy_wide,
-        "review_watchlist": review_watchlist,
+        "alert_level": alert_level,
+        "alert_label": {0: None, 1: "Vigilancia", 2: "Tensión", 3: "Pánico"}[alert_level],
+        "stressed_tranches": alert_level >= 2,
     }
 
 
@@ -174,10 +176,10 @@ def test_valuation_ceiling_and_stressed_macro_25pct_tranche_and_pyramiding_gates
         if t.get("zone"):
             assert t["zone"]["upper_bound"] <= ctx_expensive["valuation"]["maximum_acceptable_price"]
 
-    # Case 2: Stressed macro (`review_watchlist=True`) + intact thesis -> initial tranche drops to 25 %
+    # Case 2: Macro alert «Tensión» + intact thesis -> prudent tranches (first one 25 %)
     ctx_cheap = _deep_ctx(price=price, bear_mid=price * 0.75, base_low=price * 1.30, weighted=price * 1.40,
                           thesis_state="intacta", alert_level=0)
-    plan_stress = planner.build_position_plan(ctx_cheap, prof, _macro(vix=31.0, vix_state="panico", review_watchlist=True), cfg=cfg)
+    plan_stress = planner.build_position_plan(ctx_cheap, prof, _macro(vix=31.0, vix_state="panico", alert_level=2), cfg=cfg)
     assert plan_stress["plan_status"] == "ENTER_INITIAL"
     assert plan_stress["stressed_regime"] is True
     assert plan_stress["tranches"][0]["allocation_pct_of_target"] == 0.25
@@ -189,8 +191,11 @@ def test_valuation_ceiling_and_stressed_macro_25pct_tranche_and_pyramiding_gates
     # Case 3: Reinforced thesis + uptrend + resistance below max_price -> pyramiding UNLOCKED!
     ctx_reinf = _deep_ctx(price=price, bear_mid=price * 0.75, base_low=price * 1.30, weighted=price * 1.40,
                           thesis_state="reforzada", alert_level=0)
-    plan_calm = planner.build_position_plan(ctx_reinf, prof, _macro(vix=17.0, vix_state="normal", review_watchlist=False), cfg=cfg)
+    plan_calm = planner.build_position_plan(ctx_reinf, prof, _macro(vix=17.0, vix_state="normal", alert_level=0), cfg=cfg)
     assert plan_calm["stressed_regime"] is False
+    # «Vigilancia» (level 1) is only a soft notice: tranches stay the usual ones
+    plan_watch = planner.build_position_plan(ctx_reinf, prof, _macro(vix=24.0, vix_state="cautela", alert_level=1), cfg=cfg)
+    assert plan_watch["stressed_regime"] is False
     assert plan_calm["tranches"][0]["allocation_pct_of_target"] == 0.40
     assert plan_calm["allow_pyramiding"] is True
     assert plan_calm["pyramiding_plan"]["status"] == "PENDING"

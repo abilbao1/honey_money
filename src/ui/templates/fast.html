@@ -9,7 +9,7 @@
       <select name="run" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
         {% for r in view.runs %}
           <option value="{{ r.name }}" {% if r.name == view.selected.name %}selected{% endif %}>
-            {{ r.data_cutoff }} · {{ r.strategy_id }} (v{{ r.strategy_version }})
+            {{ r.data_cutoff }} · {{ r.strategy_id|strategy }} (v{{ r.strategy_version }})
           </option>
         {% endfor %}
       </select>
@@ -23,7 +23,7 @@
       <input type="hidden" name="inline_banner" value="1" />
       <select name="strategy" class="form-select form-select-sm" style="width: auto;">
         {% for s in view.strategies %}
-          <option value="{{ s.key }}" {% if s.key == 'value-investing' %}selected{% endif %}>{{ s.strategy_id }}</option>
+          <option value="{{ s.key }}" {% if s.key == 'value-investing' %}selected{% endif %}>{{ s.strategy_id|strategy }}</option>
         {% endfor %}
       </select>
       <button type="submit" class="btn btn-sm btn-primary">Ejecutar FAST hoy</button>
@@ -41,7 +41,7 @@
   <div class="col-6 col-lg-3">
     <div class="card"><div class="card-body p-3">
       <div class="subheader">Estrategia</div>
-      <div class="fw-bold mb-1" style="font-size: 1.05rem;">{{ view.selected.strategy_id }}</div>
+      <div class="fw-bold mb-1" style="font-size: 1.05rem;">{{ view.selected.strategy_id|strategy }}</div>
       <div class="small text-secondary">v{{ view.selected.strategy_version }} · corte {{ view.selected.data_cutoff }}</div>
     </div></div>
   </div>

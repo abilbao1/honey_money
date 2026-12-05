@@ -38,9 +38,11 @@
 {% else %}
 {% set s = view.snap %}
 
-{% if s.tactical.review_watchlist %}
-<div class="alert alert-warning mb-3">
-  <strong>Aviso táctico activo:</strong> {{ s.tactical.note }}
+{% if s.tactical.alert_level %}
+<div class="alert {% if s.tactical.alert_level >= 3 %}alert-danger{% else %}alert-warning{% endif %} mb-3" role="alert">
+  <div>
+    <strong>Aviso Macro «{{ s.tactical.alert_label }}» (nivel {{ s.tactical.alert_level }} de 3):</strong> {{ s.tactical.note }}
+  </div>
 </div>
 {% endif %}
 
@@ -71,7 +73,7 @@
         <div class="h2 mb-1 num">{{ s.credit.hy_oas.value|pts(2) }}</div>
         <div class="small">
           <span class="fed-pill {% if s.credit.sharp_widening %}fed-pill-amber{% elif s.credit.state in ('tenso','estres') %}fed-pill-red{% else %}fed-pill-green{% endif %}">
-            {{ s.credit.state }}{% if s.credit.sharp_widening %} · +{{ s.credit.hy_oas.change_3m|num(2) }} (3m){% endif %}
+            {{ s.credit.state|state }}{% if s.credit.sharp_widening %} · +{{ s.credit.hy_oas.change_3m|num(2) }} (3m){% endif %}
           </span>
         </div>
       </div>
@@ -82,7 +84,7 @@
       <div class="card-body p-3">
         <div class="subheader">Curva 10A − 2A</div>
         <div class="h2 mb-1 num">{{ s.curve.curve_10y_2y.value|pts(2, true) }}</div>
-        <div class="small text-secondary">{{ s.curve.state }} (contexto)</div>
+        <div class="small text-secondary">{{ s.curve.state|state }} (contexto)</div>
       </div>
     </div>
   </div>
@@ -91,7 +93,7 @@
       <div class="card-body p-3">
         <div class="subheader">VIX / VIX3M</div>
         <div class="h2 mb-1 num">{{ s.tactical.vix.value|num(1) }}</div>
-        <div class="small text-secondary">Ratio: <strong class="num">{{ s.tactical.vix_to_vix3m|num(2) }}×</strong> · {{ s.tactical.vix_state }}</div>
+        <div class="small text-secondary">Ratio: <strong class="num">{{ s.tactical.vix_to_vix3m|num(2) }}×</strong> · {{ s.tactical.vix_state|state }}</div>
       </div>
     </div>
   </div>
@@ -135,7 +137,7 @@
       <div class="card-header"><h3 class="card-title">Lectura determinista del entorno</h3></div>
       <div class="card-body">
         <p class="mb-2"><strong>Tipos ({{ s.rates.level }}):</strong> {{ s.rates.implication }}</p>
-        <p class="mb-2"><strong>Crédito ({{ s.credit.state }}):</strong> {{ s.credit.implication }}</p>
+        <p class="mb-2"><strong>Crédito ({{ s.credit.state|state }}):</strong> {{ s.credit.implication }}</p>
         <p class="mb-0 text-secondary small"><strong>Curva:</strong> {{ s.curve.note }} · Tasa exigida de referencia: {{ s.rates.hurdle_rate_pct|pts(1) }} (diferencial vs 10A: {{ s.rates.spread_vs_hurdle_pts|num(2) }} pts).</p>
       </div>
     </div>
