@@ -28,7 +28,7 @@
 
 {% if view.queue %}
 <div class="alert alert-warning py-2 px-3 small mb-3">
-  Hay <strong>{{ view.queue|length }} petición(es)</strong> en <code>data/deep/queue/</code> esperando respuesta de la skill <code>deep-llm</code>.
+  Hay <strong>{{ view.queue|length }} petición(es)</strong> por contestar por el asistente de IA; la tarea que las pidió las recoge sola al terminar.
 </div>
 {% endif %}
 

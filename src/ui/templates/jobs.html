@@ -1,17 +1,9 @@
 {% extends "base.html" %}
 
 {% block content %}
-{% if queue %}
-<div class="alert alert-warning mb-3">
-  <strong>Cola <code>deep-llm</code> pendiente ({{ queue|length }}):</strong>
-  hay peticiones esperando respuesta en <code>data/deep/queue/</code>. Cuando las respondas con la skill <code>deep-llm</code>, vuelve a lanzar el comando correspondiente en modo offline para publicar el resultado.
-  <ul class="mb-0 mt-2 small">
-    {% for item in queue[:10] %}
-      <li><code>{{ item.key }}</code> {% if item.stage %}· {{ item.stage }}{% endif %} {% if item.ticker %}· <strong>{{ item.ticker }}</strong>{% endif %}</li>
-    {% endfor %}
-  </ul>
+<div hx-get="/jobs/queue" hx-trigger="every 3s" hx-swap="innerHTML">
+  {% include "partials/llm_queue.html" %}
 </div>
-{% endif %}
 
 <div class="card mb-3">
   <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">

@@ -104,11 +104,9 @@
               <input type="search" name="q" class="form-control form-control-sm text-uppercase" style="width: 135px;"
                      placeholder="Ir a ticker 360°…" aria-label="Buscar empresa por ticker" />
             </form>
-            {% if pending_llm_count > 0 %}
-              <a href="/jobs" class="badge bg-amber-lt text-amber px-2 py-2 text-decoration-none" title="Peticiones esperando respuesta de la skill deep-llm">
-                Cola deep-llm: {{ pending_llm_count }} pendiente(s)
-              </a>
-            {% endif %}
+            <span hx-get="/jobs/queue?compact=1" hx-trigger="every 4s" hx-swap="innerHTML">
+              {% with compact=True, queue=llm_queue.queue, answered=llm_queue.answered %}{% include "partials/llm_queue.html" %}{% endwith %}
+            </span>
             <a href="/jobs" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2">
               <span>Tareas</span>
               <span hx-get="/jobs/badge" hx-trigger="every 4s" hx-swap="innerHTML">

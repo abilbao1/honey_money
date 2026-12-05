@@ -153,7 +153,7 @@ def create_app() -> FastAPI:
             "page_title": page_title,
             "nav_blocks": nav_blocks(),
             "running_jobs": job_manager.running_count(),
-            "pending_llm_count": len(D.pending_llm_queue()),
+            "llm_queue": D.llm_queue_state(job_manager.running_count() > 0),
             "today_iso": date.today().isoformat(),
             "flash_msg": request.query_params.get("msg", ""),
             "flash_err": request.query_params.get("err", ""),
@@ -895,8 +895,16 @@ def create_app() -> FastAPI:
                 jobs=job_manager.list_jobs(),
                 strategies=D.list_strategies(),
                 runs=D.list_fast_runs(),
-                queue=D.pending_llm_queue(),
+                **D.llm_queue_state(job_manager.running_count() > 0),
             ),
+        )
+
+    @app.get("/jobs/queue", response_class=HTMLResponse)
+    def jobs_queue(request: Request, compact: bool = False):
+        return templates.TemplateResponse(
+            request,
+            "partials/llm_queue.html",
+            {"request": request, "compact": compact, **D.llm_queue_state(job_manager.running_count() > 0)},
         )
 
     @app.get("/jobs/panel", response_class=HTMLResponse)

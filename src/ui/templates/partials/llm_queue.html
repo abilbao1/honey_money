@@ -1,0 +1,33 @@
+{# State of the LLM queue, refreshed by polling: the assistant (src/deep/agent.py) answers it on its own. #}
+{% if compact %}
+  {% if queue %}
+    <a href="/jobs" class="badge bg-amber-lt text-amber px-2 py-2 text-decoration-none" title="El asistente de IA está contestando estas peticiones">
+      IA: {{ queue|length }} en curso
+    </a>
+  {% elif answered %}
+    <a href="/jobs" class="badge bg-blue-lt text-blue px-2 py-2 text-decoration-none" title="Respuestas listas: «Continuar DEEP» las recoge">
+      IA: {{ answered }} lista(s)
+    </a>
+  {% endif %}
+{% else %}
+  {% if queue %}
+  <div class="alert alert-info mb-3">
+    <strong>El asistente de IA ({{ agent_label }}) tiene {{ queue|length }} petición(es) por contestar.</strong>
+    {% if running %}
+      La tarea en marcha las recogerá sola cuando termine; no hace falta hacer nada.
+    {% else %}
+      No hay ninguna tarea en marcha: pulsa «Continuar DEEP» o vuelve a lanzar la tarea que las pidió y el asistente las contestará.
+    {% endif %}
+    <ul class="mb-0 mt-2 small">
+      {% for item in queue[:10] %}
+        <li>{{ item.stage }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% elif answered and not running %}
+  <div class="alert alert-primary mb-3">
+    <strong>Hay {{ answered }} respuesta(s) del asistente listas para recoger.</strong>
+    Pulsa «Continuar DEEP» (o vuelve a lanzar la tarea que las pidió) para seguir.
+  </div>
+  {% endif %}
+{% endif %}

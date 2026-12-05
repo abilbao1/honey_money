@@ -73,7 +73,7 @@
       {% if dp.answered %}
         Hay {{ dp.answered }} respuesta(s) del LLM listas para seguir.
       {% elif dp.waiting %}
-        {{ dp.waiting }} petición(es) esperan respuesta del LLM (asistente de código, skill <code>deep-llm</code>).
+        {{ dp.waiting }} petición(es) por contestar por el asistente de IA; la tarea en marcha las recoge sola.
       {% endif %}
     </div>
     {% if dp.answered or not dp.waiting %}

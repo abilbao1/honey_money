@@ -106,6 +106,14 @@ def list_strategies() -> List[Dict[str, str]]:
     return out
 
 
+def llm_queue_state(running: bool) -> Dict[str, Any]:
+    """What the assistant still has to answer, the answers no run has picked up yet, and whether a task
+    is running (it picks them up on its own): refreshed by polling on the Tareas page and the header."""
+    from src.deep import agent
+    return {"queue": pending_llm_queue(), "answered": deep_llm.answered(), "running": running,
+            "agent_label": agent.choices().get(agent.chosen(), "")}
+
+
 def pending_llm_queue() -> List[Dict[str, Any]]:
     qdir = deep_llm.queue_dir()
     if not qdir.is_dir():
