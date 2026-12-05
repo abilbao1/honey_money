@@ -471,6 +471,26 @@ def _current_debt(cf: CompanyFacts, cutoff: str) -> Tuple[float, Optional[str]]:
     return 0.0, None
 
 
+def _current_cash(cf: CompanyFacts, cutoff: str) -> float:
+    """Cash plus short-term marketable investments on the latest balance sheet (same definition as FAST)."""
+    from src.financials.catalog import Company
+    from src.financials.metrics import _cash_and_sti
+
+    c = Company(cf, {}, "", cutoff)
+    v = _cash_and_sti(c)
+    if v.ok and v.value is not None:
+        return float(v.value)
+    combined = instants(cf, "cash_and_short_term_investments")
+    if combined:
+        return float(combined[0][1])
+    ce = instants(cf, "cash_and_equivalents")
+    sti = instants(cf, "short_term_investments")
+    if ce:
+        sti_same = next((val for d, val in sti if d == ce[0][0]), 0.0)
+        return float(ce[0][1]) + float(sti_same)
+    return 0.0
+
+
 def maturities(cik: str, cf: CompanyFacts, cutoff: str, online: bool = False) -> Dict[str, Any]:
     """{years: [debt maturing in years 1..5], after_year_five, cash, as_of, source}.
 
@@ -480,7 +500,7 @@ def maturities(cik: str, cf: CompanyFacts, cutoff: str, online: bool = False) ->
     max_age = load()["capital"]["maturity_max_age_days"]
     debt, bal_date = _current_debt(cf, cutoff)
     ref = bal_date or cutoff
-    cash = next((pts[0][1] for pts in (instants(cf, "cash_and_short_term_investments"), instants(cf, "cash_and_equivalents")) if pts), 0.0)
+    cash = _current_cash(cf, cutoff)
     # 1. Try latest 10-Q XBRL instance first (only if newer than latest 10-K)
     tenq = _last_instance(cik, "10-Q", cutoff, online)
     tenk = _last_instance(cik, "10-K", cutoff, online)

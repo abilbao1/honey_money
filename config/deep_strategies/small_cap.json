@@ -1,6 +1,6 @@
 {
   "strategy_id": "SMALL_CAP_ASYMMETRY",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "prompts_dir": "small_cap",
   "description": "DEEP profile for small_cap (asymmetry, 50–4.400 M$ including micro caps and pre-profitable scalers): evaluates whether rapid growth rests on scalable unit economics (including pre-R&D margins) and concrete 1–3y catalysts with attractive bull-vs-bear asymmetry, or fragile growth / illusion of scale (one-off spike, customer concentration, dilution, runway risk, priced-in perfection). 11% required return, recovery scenarios with honest asymmetric extremes, pre-profitable implied-margin reverse DCF, severity-tiered checklist, 5 calibrated strengths, 10 questions, 8 historical control cases.",
   "framing": {
@@ -438,6 +438,7 @@
     "smell_test": true,
     "show_no_growth_bar": false,
     "growth_triangulation": true,
+    "implied_margin_max_start_margin": 0.05,
     "terminal_growth_bounds": [
       -0.03,
       0.04

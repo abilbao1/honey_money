@@ -1,5 +1,5 @@
 {
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -163,6 +163,88 @@
       "bear": 0.25,
       "base": 0.5,
       "bull": 0.25
+    },
+    "dynamic_probabilities": {
+      "enabled": true,
+      "base": {
+        "bear": 0.25,
+        "base": 0.5,
+        "bull": 0.25
+      },
+      "bounds": {
+        "bear": [
+          0.15,
+          0.45
+        ],
+        "bull": [
+          0.1,
+          0.35
+        ],
+        "base_min": 0.2
+      },
+      "critical_reds": {
+        "max_count": 2,
+        "bear_per_item": 0.04,
+        "bull_per_item": -0.04
+      },
+      "critical_ambers": {
+        "max_count": 2,
+        "bear_per_item": 0.02,
+        "bull_per_item": -0.02
+      },
+      "margin_stability": {
+        "signal": "operating_margin_5y_std",
+        "stable_max": 0.035,
+        "stable_shift": {
+          "bear": -0.02,
+          "base": 0.04,
+          "bull": -0.02
+        },
+        "volatile_min": 0.1,
+        "volatile_shift": {
+          "bear": 0.04,
+          "base": -0.06,
+          "bull": 0.02
+        }
+      },
+      "guidance": {
+        "checked_signal": "guidance_checked",
+        "miss_signal": "guidance_miss_share",
+        "perfect_min_checked": 4,
+        "perfect_shift": {
+          "bear": -0.04,
+          "base": 0.04,
+          "bull": 0.0
+        },
+        "weak_min_checked": 2,
+        "high_miss_min": 0.5,
+        "high_miss_shift": {
+          "bear": 0.06,
+          "base": -0.04,
+          "bull": -0.02
+        },
+        "mid_miss_min": 0.25,
+        "mid_miss_shift": {
+          "bear": 0.03,
+          "base": -0.02,
+          "bull": -0.01
+        }
+      },
+      "strengths": {
+        "strong_min_met": 4,
+        "strong_requires_zero_critical_reds": true,
+        "strong_shift": {
+          "bear": -0.02,
+          "base": 0.0,
+          "bull": 0.02
+        },
+        "weak_max_met": 1,
+        "weak_shift": {
+          "bear": 0.02,
+          "base": 0.0,
+          "bull": -0.02
+        }
+      }
     },
     "assumption_bounds": {
       "revenue_growth": [
@@ -594,7 +676,7 @@
       "unit": "percentile"
     },
     "reverse_dcf_implied_margin": {
-      "role": "margen FCF − SBC en el año 5 que descuenta el precio cuando el margen de partida es negativo o nulo",
+      "role": "margen FCF − SBC en el año 5 que descuenta el precio cuando el margen de partida es negativo, nulo o cercano a cero",
       "unit": "pct"
     },
     "pre_rnd_operating_margin_ttm": {
@@ -774,7 +856,8 @@
     "peak_margin": {
       "history_years": 5,
       "min_ratio": 1.5,
-      "min_excess_pts": 0.05
+      "min_excess_pts": 0.05,
+      "min_prior_median": 0.0
     }
   },
   "milestones": {

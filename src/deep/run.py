@@ -317,13 +317,13 @@ def _reverse_text(b: V.Base, pol: V.Policy, run_rate_growth: Optional[float] = N
                     f"(CAGR 5 años {cur['cagr_5y']:.1%}, S:reverse_dcf_growth)")
         others = ", ".join(f"CAGR {info['cagr_5y']:.1%} con tasa {r:.0%}" for r, info in by.items()
                            if r != pol.discount_rate and info.get("cagr_5y") is not None)
-        return f"{lead}; {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio{maint_note}"
+        return f"{lead}; {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio{extra}"
     by_c = V.reverse_dcf_by_rate(b, pol, v["range_discount_rate_step"], *v["reverse_dcf_growth_bounds"])
     if by_c.get(pol.discount_rate) is None:
         return ("no calculable con el margen FCF−SBC actual" + extra) if extra else "no calculable"
     others = ", ".join(f"{g:.1%} con una tasa del {r:.0%}" for r, g in by_c.items() if r != pol.discount_rate and g is not None)
     return (f"el precio descuenta un crecimiento anual de los ingresos del {by_c[pol.discount_rate]:.1%} en los años 1-5 con el margen de "
-            f"partida del {b.margin:.1%} (S:reverse_dcf_growth); {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio{maint_note}")
+            f"partida del {b.margin:.1%} (S:reverse_dcf_growth); {others}. Es el escenario «lo que descuenta el precio»: vale exactamente el precio{extra}")
 
 
 def _base_rates_text(lim: Dict[str, Any], react: Optional[Dict[str, Any]], growth_now, margin_now) -> str:
@@ -363,6 +363,7 @@ def _peak_margin_lines(cf, start_margin: Optional[float]) -> List[str]:
     years = int(pm_cfg.get("history_years", 5))
     min_ratio = float(pm_cfg.get("min_ratio", 1.5))
     min_excess = float(pm_cfg.get("min_excess_pts", 0.05))
+    min_prior_median = float(pm_cfg.get("min_prior_median", 0.0))
     rev_q = S.quarters(cf, "revenue")
     oi_q = S.quarters(cf, "operating_income")
     fcf_q = N._fcf_sbc(cf)
@@ -381,6 +382,7 @@ def _peak_margin_lines(cf, start_margin: Optional[float]) -> List[str]:
             hist_fcf.append(fk[1] / rk[1])
     lines: List[str] = []
     peaks: List[str] = []
+    transitions: List[str] = []
     if len(hist_op) >= 2:
         med_op, min_op = statistics.median(hist_op), min(hist_op)
         cur_txt = f"actual TTM {F.pct(op_now)} vs " if op_now is not None else ""
@@ -388,10 +390,11 @@ def _peak_margin_lines(cf, start_margin: Optional[float]) -> List[str]:
             f"- Historial de margen operativo ({len(hist_op)} años previos): {cur_txt}"
             f"mediana {F.pct(med_op)}, mínimo {F.pct(min_op)}"
         )
-        if op_now is not None and op_now > 0 and (
-            (med_op > 0 and op_now >= med_op * min_ratio) or (op_now - med_op >= min_excess)
-        ):
-            peaks.append(f"margen operativo TTM {F.pct(op_now)} frente a mediana previa {F.pct(med_op)} (mínimo {F.pct(min_op)})")
+        if op_now is not None and op_now > 0:
+            if med_op > min_prior_median and ((op_now >= med_op * min_ratio) or (op_now - med_op >= min_excess)):
+                peaks.append(f"margen operativo TTM {F.pct(op_now)} frente a mediana previa {F.pct(med_op)} (mínimo {F.pct(min_op)})")
+            elif med_op <= min_prior_median:
+                transitions.append(f"margen operativo TTM {F.pct(op_now)} desde mediana previa {F.pct(med_op)}")
     if len(hist_fcf) >= 2:
         med_f, min_f = statistics.median(hist_fcf), min(hist_fcf)
         cur_txt = f"actual {F.pct(start_margin)} vs " if start_margin is not None else ""
@@ -399,15 +402,21 @@ def _peak_margin_lines(cf, start_margin: Optional[float]) -> List[str]:
             f"- Historial de margen FCF − SBC ({len(hist_fcf)} años previos): {cur_txt}"
             f"mediana {F.pct(med_f)}, mínimo {F.pct(min_f)}"
         )
-        if start_margin is not None and start_margin > 0 and (
-            (med_f > 0 and start_margin >= med_f * min_ratio) or (start_margin - med_f >= min_excess)
-        ):
-            peaks.append(f"margen FCF − SBC {F.pct(start_margin)} frente a mediana previa {F.pct(med_f)} (mínimo {F.pct(min_f)})")
+        if start_margin is not None and start_margin > 0:
+            if med_f > min_prior_median and ((start_margin >= med_f * min_ratio) or (start_margin - med_f >= min_excess)):
+                peaks.append(f"margen FCF − SBC {F.pct(start_margin)} frente a mediana previa {F.pct(med_f)} (mínimo {F.pct(min_f)})")
+            elif med_f <= min_prior_median:
+                transitions.append(f"margen FCF − SBC {F.pct(start_margin)} desde mediana previa {F.pct(med_f)}")
     if peaks:
         lines.append(
             "- AVISO DE MARGEN EN PICO: " + "; ".join(peaks) + ". "
             "No ancles automáticamente los escenarios normal ni bajista en un margen en máximos sin evidencia de cambio estructural; "
             "valora la reversión hacia la mediana histórica (normal) y hacia el mínimo de 5 años (bajista)."
+        )
+    elif transitions:
+        lines.append(
+            "- Nota de historial de márgenes: " + "; ".join(transitions) + " "
+            "(transición reciente desde pérdidas; sin referencia de pico cíclico)."
         )
     return lines
 
@@ -568,8 +577,9 @@ def analyse(
                     f"crecimiento anual de 5 años que descuenta el precio si el capex se normaliza a mantenimiento "
                     f"(margen {maint_m_sig:.1%} frente a {b.margin:.1%} actual con capex {cap_da_sig:.2f}× amortización; tasa {pol.discount_rate:.0%})",
                 ))
-        # Pre-profitable reverse DCF: when starting FCF-SBC margin <= 0, solve for implied year-5 margin at reference growth
-        if b.margin <= 0:
+        # Pre-profitable / near-breakeven reverse DCF: solve for implied year-5 margin at reference growth
+        implied_max_m = float(sc_cfg.get("implied_margin_max_start_margin", 0.0))
+        if b.margin <= implied_max_m:
             raw_g = eff_rr_growth if eff_rr_growth is not None else by_pre.get("revenue_ttm_yoy")
             g_ref = max(-0.20, min(0.60, raw_g if raw_g is not None else pol.terminal_growth))
             hl_ref = vcfg["default_half_life"] if eff_rr_growth is not None else None
@@ -746,8 +756,10 @@ def analyse(
 
     auto_ms: List[Dict[str, Any]] = []
     if b and the.get("scenarios"):
+        probs, prob_basis = N.scenario_probabilities(sigs, profile)
         sc = N.scenarios(the, anti, b, pol, run_rate_growth=eff_rr_growth)
-        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
+        res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth,
+                        probabilities=probs, probability_basis=prob_basis)
         if sc_cfg.get("smell_test"):
             smell, errors = argue.smell_test(conn, ctx, sc, res)
             if smell is None:
@@ -766,7 +778,8 @@ def analyse(
             }
             if not smell.get("keep", True):
                 sc = N.apply_smell_test(sc, smell)
-                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth)
+                res = N.compute(sc, b, pol, ngv_per_share=ngv_ps, run_rate_growth=eff_rr_growth,
+                                probabilities=probs, probability_basis=prob_basis)
             res["smell_test"] = {
                 "keep": bool(smell.get("keep", True)),
                 "assessment": smell.get("assessment", ""),

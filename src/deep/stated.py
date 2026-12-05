@@ -13,6 +13,7 @@ cutoff is used.
 import json
 import re
 import sqlite3
+import unicodedata
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -177,16 +178,44 @@ def scaled(amount: float, period_revenue: Optional[float]) -> float:
     return amount
 
 
+_ONE_OFF_STOP = {
+    "de", "del", "la", "el", "las", "los", "en", "por", "con", "para", "un", "una", "y", "o", "a", "al",
+    "of", "the", "in", "for", "and", "or", "to", "from", "with", "on", "at",
+    "gastos", "gasto", "costes", "coste", "costos", "costo", "partidas", "partida",
+    "relacionados", "relacionadas", "relacionado", "relacionada", "incurridos", "incurridas",
+    "asociados", "asociadas", "asociado", "asociada", "registrados", "registradas",
+    "reconocidos", "reconocidas", "recibidos", "recibidas", "netos", "netas", "neto", "neta",
+    "expenses", "expense", "costs", "cost", "related", "incurred", "associated", "net",
+    "trimestre", "semestre", "meses", "ano", "quarter", "months", "year",
+}
+_PERIOD_TOKEN = re.compile(r"^(?:[1-4][tq]|q[1-4]|[12]s|\d+m|fy\d{2,4}|\d{4})$")
+
+
+def _concept_tokens(text: str) -> set:
+    norm = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode("ascii").lower()
+    toks = re.findall(r"[a-z0-9]+", norm)
+    return {t for t in toks if len(t) >= 2 and t not in _ONE_OFF_STOP and not _PERIOD_TOKEN.match(t)}
+
+
+def _periods_overlap(end_a: str, months_a: int, end_b: str, months_b: int) -> bool:
+    """True when (end - months*30d, end] windows overlap."""
+    ea, eb = _d(end_a), _d(end_b)
+    sa = ea - timedelta(days=30 * months_a)
+    sb = eb - timedelta(days=30 * months_b)
+    return max(sa, sb) < min(ea, eb)
+
+
 def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str,
              profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """After-tax cash effect of the one-offs of the last 12 months that the reading identified with a
     quote: costs are added back to the margin and one-off gains (refunds, gains on sales) taken out.
-    Per concept, the figure covering the most months up to 12 (no annualizing); an effect in margin
-    points becomes dollars with the revenue of its period. Impairments and other non-cash items do not
-    count: the starting margin is a cash margin."""
+    Per concept, the figure covering the most months up to 12 (no annualizing); overlapping shorter
+    sub-periods (e.g. 3m/6m inside a 9m cumulative disclosure) are deduplicated into the wider period.
+    An effect in margin points becomes dollars with the revenue of its period. Impairments and other
+    non-cash items do not count: the starting margin is a cash margin."""
     rev = dict(quarters(cf, "revenue"))
     rate = tax_rate(cf)
-    best: Dict[str, Dict[str, Any]] = {}
+    candidates: List[Dict[str, Any]] = []
     for d in data(conn, doc_ids, "one_off", profile=profile):
         f = d["fields"]
         if f.get("recurring") or NON_CASH.search(str(f.get("concept", ""))):
@@ -207,19 +236,39 @@ def one_offs(conn, doc_ids: List[str], cf: CompanyFacts, ttm_end: str,
             continue
         sign = -1.0 if GAIN.search(str(f.get("concept", ""))) else 1.0
         signed_amt = sign * abs(float(amount))
-        key = str(f.get("concept", "")).strip().lower()
-        # Deduplicate same-period, same-sign, near-identical amount reported across consecutive 8-Ks
-        dup_key = next(
-            (k for k, v in best.items()
-             if v["end"] == end and v["months"] == months and (v["amount"] * signed_amt > 0)
-             and abs(v["amount"] - signed_amt) <= 0.15 * max(abs(v["amount"]), abs(signed_amt))),
-            None,
-        )
-        target_key = dup_key or key
-        if target_key not in best or months > best[target_key]["months"]:
-            best[target_key] = {"concept": f.get("concept"), "amount": signed_amt, "months": months, "end": end,
-                                "quote": d["quote"], "url": d["url"], "form": d["form"]}
-    items = list(best.values())
+        candidates.append({
+            "concept": f.get("concept"), "amount": signed_amt, "months": months, "end": end,
+            "quote": d["quote"], "url": d["url"], "form": d["form"],
+            "_key": str(f.get("concept", "")).strip().lower(),
+            "_tokens": _concept_tokens(f.get("concept", "")),
+        })
+    # Keep wider cumulative periods first so 9m/12m supersede nested 3m/6m disclosures
+    candidates.sort(key=lambda x: (-x["months"], -_d(x["end"]).toordinal(), -abs(x["amount"])))
+    kept: List[Dict[str, Any]] = []
+    for cand in candidates:
+        subsumed = False
+        for prev in kept:
+            if prev["amount"] * cand["amount"] <= 0:
+                continue
+            if not _periods_overlap(prev["end"], prev["months"], cand["end"], cand["months"]):
+                continue
+            near_amt = abs(prev["amount"] - cand["amount"]) <= 0.15 * max(abs(prev["amount"]), abs(cand["amount"]))
+            same_key = prev["_key"] == cand["_key"]
+            if prev["end"] == cand["end"] and prev["months"] == cand["months"]:
+                if same_key or near_amt:
+                    subsumed = True
+                    break
+            else:
+                ta, tb = prev["_tokens"], cand["_tokens"]
+                inter = len(ta & tb)
+                union = len(ta | tb)
+                jacc = (inter / union) if union else 0.0
+                if same_key or jacc >= 0.50 or (inter >= 1 and near_amt):
+                    subsumed = True
+                    break
+        if not subsumed:
+            kept.append(cand)
+    items = [{k: v for k, v in it.items() if not k.startswith("_")} for it in kept]
     return {"items": items, "pre_tax": sum(i["amount"] for i in items), "after_tax": sum(i["amount"] for i in items) * (1 - rate),
             "tax_rate": rate}
 

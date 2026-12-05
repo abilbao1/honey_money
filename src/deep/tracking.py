@@ -402,7 +402,15 @@ def recalculate_return(base_info: Dict[str, Any], net_debt: Optional[float], sc_
             three[k] = (s["year1_growth"], s["fcf_margin"], s["half_life_years"], tg, s.get("recovery_growth"))
         else:
             three[k] = (s["revenue_growth"], s["fcf_margin"], None, tg)
-    return V.implied_return(b, three, pol, load()["valuation"]["scenario_probabilities"])
+    raw_probs = {k: sc_data[k].get("probability") for k in SCENARIOS}
+    if (
+        all(isinstance(raw_probs[k], (int, float)) and raw_probs[k] > 0 for k in SCENARIOS)
+        and abs(sum(raw_probs.values()) - 1.0) < 0.02
+    ):
+        probs = {k: float(raw_probs[k]) for k in SCENARIOS}
+    else:
+        probs = load()["valuation"]["scenario_probabilities"]
+    return V.implied_return(b, three, pol, probs)
 
 
 def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_return: Optional[float],

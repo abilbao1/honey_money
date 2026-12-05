@@ -287,12 +287,14 @@ def test_real_local_data_screens_render_completely():
     assert r_diff.status_code == 200
 
     # Phase 5 routes on real DB
+    deck_tech_strat = tech_view["selected"].get("strategy_id") or ""
+    deck_tech_q = f"&strategy={deck_tech_strat}" if deck_tech_strat else ""
     for u5, tok5 in (
         ("/journal", "Diario de inversión"),
         ("/allocate?amount=2500&currency=EUR", "porcentaje óptimo de liquidez"),
         ("/company/DECK", "Vista 360°"),
         ("/company/DECK?tab=deep", "chart-deep-scenarios"),
-        ("/company/DECK?tab=tecnico", "tv-chart"),
+        (f"/company/DECK?tab=tecnico{deck_tech_q}", "tv-chart"),
         ("/company/DECK?tab=novedades", "Noticias de contexto"),
         ("/company/DECK?tab=diario", "Semáforo de hitos"),
     ):

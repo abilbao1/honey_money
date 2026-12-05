@@ -231,6 +231,10 @@ def collect(conn: sqlite3.Connection, cik: str, cutoff: str, online: bool) -> Li
                 statuses = D.compare(body, prior_body, cfg["min_paragraph_chars"], cfg["minor_edit_ratio"])
                 share = D.changed_share(statuses)
                 changes.write_text(json.dumps([s for _, s in statuses]), encoding="utf-8")
+        old_doc = conn.execute("SELECT text_sha256 FROM document WHERE id=?", (doc_id,)).fetchone()
+        if old_doc and old_doc["text_sha256"] != sha:
+            conn.execute("DELETE FROM reading WHERE document_id=?", (doc_id,))
+            logger.info("  %s: texto actualizado tras extracción; se invalidan lecturas previas", doc_id)
         upsert(conn, "document", {
             "id": doc_id, "cik": cik, "form": r["form"], "accession": acc, "section": sec,
             "items": r["items"], "filed_at": r["filingDate"], "period_end": r["reportDate"],
