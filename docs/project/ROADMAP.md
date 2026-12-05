@@ -119,7 +119,7 @@ Detalle: `docs/audits/fase6_estrategias.md`. Usar `docs/strategies/value_investi
 - [x] 6.1 **Estrategia `small_cap` (asimetría)** — detalle en `docs/strategies/small_cap_asymmetry.md`:
   - [x] Estudio histórico reproducible (`federales study small-cap-asymmetry`, `config/studies/small_cap_asymmetry.json`): 14 cohortes 2012–2025, `50–4.400 M$` (incluye micro caps), 20.491 obs. con desaparecidas, benchmark secundario `IWM`.
   - [x] FAST `SMALL_CAP_ASYMMETRY 4.2.0`: abierto a prerrentables (`revenue ≥ 5 M$`, crec. `≥ 12 %`, dilución `≤ 6 %`, margen op. `≥ −20 %` o caja mant. `≥ −15 %`), exclusión de REITs (`6500/6510/6512/6513/6519/6552`, `RMR`), `hygiene.exclude_sic_when` (`SIC 2834/2835/2836`), filtro anti-picos `revenue_growth_spike_ratio ≤ 2,5`, 4 pilares (100 % I+D reconocido y −SBC, curvas con techo en inflexión, `asset_turnover`), valoración `Q^0,75 × V^0,25` y puerta calibrada `80/75`.
-  - [x] DEEP `2.2.0` (`config/deep_strategies/small_cap.json`, `config/deep_prompts/small_cap/thesis.md`): tasa **11 %**, peligro «crecimiento frágil», 10 preguntas propias, métricas protagonistas `weighted_return` + `asymmetry`, lista crítica/avisos, 5 fortalezas recalibradas empíricamente, DCF inverso genérico por margen año 5 implícito (`reverse_dcf_implied_margin`, activo hasta margen inicial `≤ 5 %`); verificado en 8 casos de control históricos y corte vivo `ACAD #20`.
+  - [x] DEEP `2.2.0` (`config/deep_strategies/small_cap.json`): tasa **11 %**, peligro «crecimiento frágil», 10 preguntas propias, métricas protagonistas `weighted_return` + `asymmetry`, lista crítica/avisos, 5 fortalezas recalibradas empíricamente, DCF inverso genérico por margen año 5 implícito (`reverse_dcf_implied_margin`, activo hasta margen inicial `≤ 5 %`); verificado en 8 casos de control históricos y corte vivo `ACAD #20`.
   - [ ] Pendiente (puntual / bajo demanda): ejecutar análisis DEEP completos con LLM (`deep-llm`) sobre 2 casos de control o candidatas adicionales si se desea.
 - [x] 6.1b **Actualización de `src/macro/` (`config/macro.json v2.0.0`) para las tres estrategias:** añadidos bono 2 años (`DGS2`), dirección de crédito `HY` + tramo débil `CCC OAS` (`BAMLH0A3HYC`) + `NFCI` semanal, índices `QQQ` e `IWM` (`SMA200`, caída 52s y `IWM/SPY` 3m) y termómetro interno FAST/DEEP integrado en `suggest_allocation()` (con tasas exigidas `9 % / 10 % / 11 %`). Eliminada la penalización por tipos reales altos sobre `MID_LARGE_COMPOUNDER` (sustituida por velocidad de subida de tipos `2A/10A/real`, correcciones de `QQQ ≤ −15 %` y valoración interna); corregidos el truncamiento a 3 años en CSVs FRED (fusión incremental + aviso `3a*`), las etiquetas obsoletas y el desempate por versión semántica en `internal_strategies()`.
 - [x] 6.2 **Probabilidades de los escenarios por empresa (Opción A, `config/deep.json v3.4.0`):** cálculo determinista en Python (`src/deep/numbers.py`) desde `25/50/25` con desplazamiento acotado (`bajista 15–45 %`, `alcista 10–35 %`, `normal ≥ 20 %`) según alertas críticas, estabilidad del margen operativo a 5 años, historial frente a guía y fortalezas; persistido en SQLite (`scenario.probability` y `probability_basis`), usado en recálculos de rentabilidad (`tracking.py`, Portfolio/Watchlist/Diario) y visible en fichas (`report.py`).
@@ -128,17 +128,40 @@ Detalle: `docs/audits/fase6_estrategias.md`. Usar `docs/strategies/value_investi
 
 ---
 
-## Fase 6.5 — Saneamiento y modo sin LLM  *(siguiente etapa)*
+## Fase 6.5 — Auditoría Final y cierre de la lógica  *(en curso)*
 
-Objetivo: permitir operar el sistema de punta a punta sin depender de ningún LLM cuando el usuario lo prefiera, y resolver los flecos técnicos detectados durante las pruebas reales de FAST y DEEP.
+Objetivo: cerrar toda la lógica de Python y de la base de datos antes del pulido final de la app. Los bloques se hacen en este orden.
 
-- [ ] 6.5.1 **Modo sin LLM en Ajustes y flujo operable sin LLM:**
-  - [x] Modo elegible en Ajustes (`skill` / `api` / sin LLM); ficha básica DEEP en Python (peligros, fortalezas, valor sin crecimiento, DCF inverso) y lista de riesgos que no se detectan.
-  - [x] Revisiones sin LLM: seguimiento determinista si hay ficha con LLM (solo cierra avisos numéricos) y diferencias mecánicas entre fichas básicas; la ficha con LLM manda siempre.
-  - [ ] Techo y rentabilidad esperada mecánicos: escenarios por tasas base (P25/P50/P75) con probabilidades Opción A, «fiabilidad baja», usables por el Asistente con aviso.
-- [x] 6.5.4 **Auditoría Final, Bloque 1 (arreglos de la app):** Ajustes del usuario fuera de git y copia de seguridad, concentración sobre capital total, aviso de precio al registrar, aviso Macro en 3 niveles, disparadores sin dobles, calendario depurado, portada (primeros pasos, Descubrir, Continuar DEEP), lenguaje en español y sin valores fijos en el código.
-- [ ] 6.5.2 **Revisión de avisos del contraste 10-K en FAST:** investigar los 5 casos del corte `2026-11-22` donde el contraste no localizó estados en el 10-K (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`) y la diferencia de `financial_debt` en `INCY`.
-- [ ] 6.5.3 **Compacidad del prompt `thesis:` en modo skill:** reducir duplicación de hechos extraídos entre `10-K`, `10-Q` y `8-K` (tras subir `max_facts_per_chunk.skill` a `30`) para acotar el tamaño del prompt sin perder citas relevantes.
+- [x] **Bloque 1 — Arreglos de la app (2026-12-05):** Ajustes del usuario fuera de git y copia de seguridad, concentración sobre capital total, aviso de precio al registrar, aviso Macro en 3 niveles, disparadores sin dobles, calendario depurado, portada (primeros pasos, Descubrir, Continuar DEEP), lenguaje en español y sin valores fijos en el código. Modo sin LLM: ficha básica DEEP en Python, revisiones sin LLM y diferencias entre fichas básicas.
+- [x] **Bloque 2 — Lógica, coherencia entre estrategias y prompts (2026-12-05):** un único prompt de tesis común (`config/deep_prompts/thesis.md`) con el texto propio de cada estrategia en `framing.thesis_prompt` de su perfil (rendimiento idéntico al anterior); número de la pregunta de escenarios tomado del perfil (8 en `value`, 9 en `mid_large` y `small_cap`); skill `deep-llm` sin numeraciones ni campos de una estrategia concreta; `argue_system.md` al día; palabras prohibidas («comprar», «vender»…) validadas también en tesis, antítesis, prueba de olfato y noticias; puertas documentadas como están en la configuración (`value` `90/80`, `mid_large` y `small_cap` `80/75`); etiquetas de la pantalla FAST leídas de la configuración.
+- [ ] **Bloque A — Recomendación y gestión de inversiones según el estudio** *(lo lleva el usuario)*:
+  - [ ] Reglas de salida validadas en el estudio aplicadas al seguimiento real (técnico, cartera, avisos): `value` `combined < 75`; `mid_large` deterioro S2 + sobreextensión `vProf < 35` y SMA 50 s; `small_cap` deterioro ágil + `vProf < 50` y SMA 40 s.
+  - [ ] Veto de entrada con 0 rojas críticas (en `small_cap`, las 3 alertas letales) en la cadena real.
+  - [ ] Alinear `config/studies/strategy_comparison.json` (`value` con umbral 85) con la puerta de producción `90/80`, o dejar escrito por qué difieren.
+- [ ] **Bloque B — Seguimiento por empresa + estrategia:**
+  - [ ] Seguimiento, watchlist, DEEP y técnico por `(CIK, estrategia)`; la vista 360 sigue siendo una sola página con selector de estrategia.
+  - [ ] Cartera: una sola posición abierta por empresa, con una «estrategia que manda» (reglas de salida y peso); regla en la base que impida una segunda posición abierta.
+  - [ ] Sin duplicados en avisos, calendario y noticias cuando una empresa está en dos estrategias (probar con las 2 empresas que ya lo están).
+- [ ] **Bloque C — Estado de cada empresa y contratos en la base de datos:**
+  - [ ] Una fila de estado actual por `(CIK, estrategia)`: etapa (candidata FAST → seleccionada → DEEP en curso → DEEP completo / bloqueada → watchlist → cartera → salida), modo (con LLM / básico), análisis vigente y revisión pendiente. Una ejecución a medias nunca avanza la etapa.
+  - [ ] Un único «análisis vigente» por `(CIK, estrategia)` (hoy se recalcula en unos 12 sitios con consultas distintas).
+  - [ ] Reglas en la base: claves foráneas activadas (`PRAGMA foreign_keys`), estados de lista cerrada (`CHECK`) y unicidades que impidan lo imposible.
+  - [ ] La app lee solo de la base: decidir si los cortes FAST, el informe macro y los planes técnicos (hoy leídos de ficheros) se cargan en la base o la base guarda su ubicación.
+  - [ ] Parámetros: lo metodológico (umbrales, pesos, reglas de salida) sigue en `config/` versionado en git; las preferencias del usuario en la tabla `user_setting`; cada ejecución guarda la versión de configuración usada.
+- [ ] **Bloque D — DEEP con y sin LLM:**
+  - [ ] Cada seguimiento nace con un modo (con LLM o básico) y sus revisiones son del mismo modo.
+  - [ ] De básico a LLM: análisis con LLM desde cero, que pasa a ser el principal (las fichas básicas quedan como historial).
+  - [ ] Un seguimiento con LLM no vuelve a básico: la parte numérica (`deep check`: rentabilidad recalculada con los escenarios guardados, hitos numéricos) sigue sin LLM; lo que exige leer documentos nuevos queda como «revisión pendiente: necesita LLM».
+  - [ ] Techo y rentabilidad esperada mecánicos para los seguimientos básicos: escenarios por tasas base (P25/P50/P75) con probabilidades Opción A, «fiabilidad baja», usables por el Asistente con aviso.
+- [ ] **Bloque E — LLM solo por suscripción del usuario:**
+  - [ ] Quitar todo rastro de API: paquete `src/llm`, rama API de `src/deep/llm.py`, revisión de datos de `src/financials/health.py`, opción de Ajustes y claves de `.env.example`.
+  - [ ] Lanzador del asistente instalado (Claude Code, Codex; otros tras probarlos) en modo sin ventana cuando DEEP deja peticiones; repite DEEP hasta vaciar la cola con un máximo de vueltas; sin claves de API en el entorno del asistente.
+  - [ ] Asistente y modelo elegibles en Ajustes, con modelo por tipo de tarea (lecturas y noticias / tesis, antítesis y ficha).
+- [ ] **Bloque F — Flecos de FAST y DEEP:**
+  - [ ] Contraste 10-K: los 5 casos del corte `2026-11-22` sin estados localizados (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`) y la diferencia de `financial_debt` en `INCY`.
+  - [ ] Tamaño del prompt `thesis:` (`~313 KB` en `FHI`): quitar hechos repetidos entre 10-K, 10-Q y 8-K sin perder citas.
+- [ ] **Bloque 3 — Auditoría técnica:** contratos entre módulos, limpieza y rendimiento, utilidad de los tests (incluidos los 2 tests de capitalización multiclase que necesitan datos de la SEC sin la marca `local_data`).
+- [ ] **Bloque 4 — Revisión conjunta de la app:** se mantienen las pantallas y su detalle; centralizar desde dónde se lanzan las tareas (hoy 11 tipos de tarea desde 29 botones en 13 pantallas).
 
 ---
 
@@ -148,7 +171,7 @@ Objetivo: auditar y pulir el sistema completo como producto acabado antes de dej
 
 - [x] 7.1 **Registro del motor y comparativa histórica conjunta (sin sesgo de supervivencia):** `federales study compare` (`v1.2.0`, 2012–2026 semanal, cartera combinada **18,4 %** A1 / **19,6 %** A2 vs **13,6 %** `SPY`, `99–100 %` ventanas de 5 años batiendo a `SPY`, reglas de salida con `vProf` + SMA 40/50s) y pantalla `/track-record` activa en la app (12/12 módulos listos) con el seguimiento hacia adelante de todos los análisis DEEP vivos en SQLite.
 - [x] 7.2 **Calibración de proyecciones DEEP:** estructura integrada en `/track-record` sobre SQLite para comparar supuestos proyectados (ingresos, márgenes, escenarios) frente a resultados reales publicados posteriormente (a la espera de `1–2` trimestres nuevos para poblar las primeras desviaciones reales).
-- [ ] 7.3 **Revisión integral y limpieza final:** coherencia lógica entre estrategias y módulos, limpieza de código muerto y dependencias, optimizaciones de rendimiento (cachés, tiempos de arranque y actualización) y verificación completa de extremo a extremo de la aplicación web local y la suite de tests.
+- [ ] 7.3 **Verificación completa de extremo a extremo** de la aplicación web local y de la suite de tests, tras los bloques de la Fase 6.5.
 - [ ] 7.4 **Auditoría final de cierre** (`docs/audits/fase7_cierre_sistema.md`).
 
 ---
@@ -158,7 +181,7 @@ Objetivo: auditar y pulir el sistema completo como producto acabado antes de dej
 Objetivo: dejar el repositorio limpio, seguro y comprensible para publicarlo en GitHub y compartirlo sin fricción.
 
 - [ ] 8.1 **Auditoría de seguridad y limpieza del historial de Git:** verificar en todo el historial de commits que nunca se haya versionado `.env`, claves API ni datos personales, revisar `.gitignore` y retirar cualquier rastro temporal.
-- [ ] 8.2 **Documentación sencilla para el usuario (`README.md`):** guía clara y breve de instalación, configuración de claves gratuitas (y uso sin LLM), flujo habitual semanal/diario y preguntas frecuentes.
+- [ ] 8.2 **Documentación sencilla para el usuario (`README.md`):** instalación, claves gratuitas de datos, cómo conectar el asistente de IA de la suscripción (o usar el modo sin LLM), flujo habitual semanal/diario y preguntas frecuentes.
 
 ---
 
@@ -168,6 +191,5 @@ Objetivo: dejar el repositorio limpio, seguro y comprensible para publicarlo en 
 - DEEP v2: series sectoriales de FRED, fuentes específicas de sector (FDA, contratos públicos), remuneración de la dirección (DEF 14A).
 - Estrategias específicas para financieras, REIT y biotech clínica.
 - Fiscalidad española básica (lotes FIFO y aviso de regla de los dos meses).
-- Botón de copia de seguridad / exportación de `data/federales.db` en 1 clic.
 - Importación de operaciones desde CSV de brokers (solo si se resuelve cómo vincular tesis/estrategia).
 - Instalación simplificada para uso compartido con amigos (cada uno con sus claves gratuitas).
