@@ -335,21 +335,20 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
             ten_k = (row.get("ten_k_check") or "").strip()
             covered = ex.get("covered", True)
             raw_gate = (row.get("gate") or ex.get("gate") or "").strip().lower()
-            if raw_gate in ("auto", "manual", "blocked"):
-                gate = raw_gate
-            else:
-                if not covered or qual is None or qual < qmin or comb is None or ten_k == "BLOCKED":
-                    gate = "blocked"
-                elif comb >= auto_t:
-                    if auto_used < max_auto:
-                        auto_used += 1
-                        gate = "auto"
-                    else:
-                        gate = "manual"
-                elif comb >= manual_t:
-                    gate = "manual"
+            if not covered or qual is None or qual < qmin or comb is None or ten_k == "BLOCKED":
+                gate = "blocked"
+            elif comb >= auto_t:
+                if auto_used < max_auto:
+                    auto_used += 1
+                    gate = "auto"
                 else:
-                    gate = "blocked"
+                    gate = "manual"
+            elif comb >= manual_t:
+                gate = "manual"
+            elif raw_gate == "blocked":
+                gate = "blocked"
+            else:
+                gate = "blocked"
 
             companies.append({
                 "rank": int(float(row["rank"])) if row.get("rank") else None,
@@ -1525,8 +1524,14 @@ def load_company_360_view(
                 (cik,),
             ).fetchall()
         ]
-        pending_triggers = [e for e in mon_rows if e["recommends_deep"] and e["status"] in ("unread", "read")]
-        context_events = [e for e in mon_rows if not e["recommends_deep"] and e["status"] in ("unread", "read")]
+        pending_triggers = [
+            e for e in mon_rows
+            if (e["recommends_deep"] or e.get("severity") == "trigger") and e["status"] in ("unread", "read")
+        ]
+        context_events = [
+            e for e in mon_rows
+            if not (e["recommends_deep"] or e.get("severity") == "trigger") and e["status"] in ("unread", "read")
+        ]
         history_events = [e for e in mon_rows if e["status"] in ("resolved", "dismissed")][:20]
 
         news_rows = [
@@ -1818,8 +1823,14 @@ def load_news_calendar_view(
             "SELECT * FROM monitoring_event ORDER BY recommends_deep DESC, event_date DESC, id DESC LIMIT 200"
         ).fetchall()
         all_evs = [dict(r) for r in ev_rows]
-        triggers = [e for e in all_evs if e["recommends_deep"] and e["status"] in ("unread", "read")]
-        context_events = [e for e in all_evs if not e["recommends_deep"] and e["status"] in ("unread", "read")]
+        triggers = [
+            e for e in all_evs
+            if (e["recommends_deep"] or e.get("severity") == "trigger") and e["status"] in ("unread", "read")
+        ]
+        context_events = [
+            e for e in all_evs
+            if not (e["recommends_deep"] or e.get("severity") == "trigger") and e["status"] in ("unread", "read")
+        ]
         resolved_events = [e for e in all_evs if e["status"] in ("resolved", "dismissed")][:40] if show_resolved else []
 
         tracked = tracked_targets(conn)

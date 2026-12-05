@@ -188,3 +188,96 @@ def test_incremental_equals_full_and_handles_splits_and_cache_hits(tmp_path: Pat
         rtol=1e-10,
         atol=1e-10,
     )
+
+
+def test_massive_grouped_daily_fast_path_with_class_mapping_and_split_refresh(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "FACTS_ZIP_PATH", tmp_path / "dummy.zip")
+    monkeypatch.setattr(MD, "_pit_shares", lambda zp, ciks, cutoff: [(10_000_000.0, cutoff) for _ in ciks])
+
+    all_dates = pd.bdate_range("2023-11-01", "2026-12-08")
+    day1_dates = all_dates[all_dates <= "2026-12-04"]
+
+    # ILLQ is an illiquid stock whose last trade was 20 sessions before Day 1,
+    # while fetched_through == Day 1; it must NOT disable Massive for BRK-B!
+    # BADP simulates a bad Massive print (-80% vs previous close) that must be routed to Yahoo.
+    illq_dates = day1_dates[:-20]
+    day1_world = {
+        "SPY": _make_daily_series(day1_dates, 450.0, drift=0.0003),
+        "BRK-B": _make_daily_series(day1_dates, 500.0, drift=0.0004),
+        "SPLT": _make_daily_series(day1_dates, 200.0, drift=0.0002),
+        "ILLQ": _make_daily_series(illq_dates, 10.0, drift=0.0),
+        "BADP": _make_daily_series(day1_dates, 100.0, drift=0.0002),
+    }
+    day2_world = {
+        "SPY": _make_daily_series(all_dates, 450.0, drift=0.0003),
+        "BRK-B": _make_daily_series(all_dates, 500.0, drift=0.0004),
+        "SPLT": _make_daily_series(all_dates, 200.0, drift=0.0002, split_date="2026-12-07", split_ratio=2.0, apply_split=True),
+        "ILLQ": _make_daily_series(illq_dates, 10.0, drift=0.0),
+        "BADP": _make_daily_series(all_dates, 100.0, drift=0.0002),
+    }
+
+    current_world: Dict[str, pd.DataFrame] = dict(day1_world)
+    yf_calls: List[tuple[List[str], str]] = []
+
+    def fake_download(symbols, start=None, **kwargs):
+        s_list = [symbols] if isinstance(symbols, str) else list(symbols)
+        yf_calls.append((s_list, str(start)))
+        return _format_yf_response(symbols, current_world, str(start))
+
+    monkeypatch.setattr(MD.yf, "download", fake_download)
+    monkeypatch.setattr(MD, "_massive_api_key", lambda: "")
+
+    # Seed cache on Day 1 via Yahoo
+    _write_universe(
+        tmp_path,
+        "2026-12-04",
+        [("0000000001", "BRK-B"), ("0000000002", "SPLT"), ("0000000003", "ILLQ"), ("0000000004", "BADP")],
+    )
+    MD.run("2026-12-04")
+
+    # Day 2 with Massive API key active: BRK.B updated via Massive (ZERO Yahoo stock call!),
+    # SPLT flagged by Massive splits -> refreshed in full via Yahoo,
+    # BADP has an anomalous -80% print on Massive -> routed to Yahoo verification!
+    _write_universe(
+        tmp_path,
+        "2026-12-08",
+        [("0000000001", "BRK-B"), ("0000000002", "SPLT"), ("0000000003", "ILLQ"), ("0000000004", "BADP")],
+    )
+    current_world.clear()
+    current_world.update(day2_world)
+    yf_calls.clear()
+    monkeypatch.setattr(MD, "_massive_api_key", lambda: "fake-massive-key")
+    monkeypatch.setattr(MD, "_fetch_massive_splits", lambda s, e, k, session=None: {"SPLT"})
+
+    def fake_grouped(day_iso: str, api_key: str, session=None):
+        ts = pd.Timestamp(day_iso)
+        out = {}
+        for ysym, msym in (("BRK-B", "BRK.B"), ("SPLT", "SPLT"), ("BADP", "BADP")):
+            if ts in day2_world[ysym].index:
+                r = day2_world[ysym].loc[ts]
+                c_val = float(r["Close"]) * (0.2 if ysym == "BADP" else 1.0)
+                for alias in MD._massive_key_aliases(msym):
+                    out[alias] = (c_val, float(r["Volume"]))
+        return out
+
+    monkeypatch.setattr(MD, "_fetch_massive_grouped_day", fake_grouped)
+    p_mass = MD.run("2026-12-08")
+    df_mass = pq.read_table(p_mass).to_pandas()
+
+    # BRK-B was NEVER sent to Yahoo on Day 2; SPLT got a full 3y refresh; BADP was caught & verified via Yahoo!
+    assert all("BRK-B" not in syms for syms, _ in yf_calls)
+    assert any("SPLT" in syms and st == "2023-12-01" for syms, st in yf_calls)
+    assert any("BADP" in syms for syms, _ in yf_calls)
+
+    # Exact match vs full Yahoo refresh!
+    monkeypatch.setattr(MD, "_massive_api_key", lambda: "")
+    p_full = MD.run("2026-12-08", refresh=True)
+    df_full = pq.read_table(p_full).to_pandas()
+    np.testing.assert_allclose(
+        df_mass["value"].fillna(-999.0).to_numpy(),
+        df_full["value"].fillna(-999.0).to_numpy(),
+        rtol=1e-10,
+        atol=1e-10,
+    )
+

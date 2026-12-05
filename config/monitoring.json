@@ -83,7 +83,8 @@
     },
     "resolvable_without_llm": [
       "new_10k", "two_new_10q", "relative_drop_30d", "relative_drop_since_deep",
-      "deep_stale_portfolio", "deep_stale_watchlist", "deep_check_deviation"
+      "deep_stale_portfolio", "deep_stale_watchlist", "deep_check_deviation",
+      "fast_deterioration"
     ]
   },
   "news": {

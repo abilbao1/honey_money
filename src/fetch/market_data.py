@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+import requests
 import yfinance as yf
 
 from src.screening.config.settings import settings
@@ -50,6 +51,10 @@ CACHE_MAX_DELTA_DAYS = 45
 CACHE_NO_HISTORY_COOLDOWN_DAYS = 7
 CACHE_RETENTION_YEARS = 4
 SPLIT_OVERLAP_TOLERANCE = 0.01
+
+MASSIVE_BASE_URL = "https://api.massive.com"
+MASSIVE_MAX_TRADING_DAYS = 10
+MASSIVE_MIN_CALL_INTERVAL_S = 12.5  # Free tier: 5 requests / minute
 
 CACHE_SCHEMA = pa.schema(
     [
@@ -377,6 +382,269 @@ def _merge_incremental_frame(
     return merged, None
 
 
+def _massive_api_key() -> str:
+    """Optional free Massive (formerly Polygon.io) API key from environment / .env."""
+    key = os.getenv("MASSIVE_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        from dotenv import load_dotenv
+
+        env_path = Path(__file__).resolve().parents[2] / ".env"
+        if env_path.is_file():
+            load_dotenv(env_path, override=False)
+            key = os.getenv("MASSIVE_API_KEY", "").strip()
+    except Exception:
+        pass
+    return key
+
+
+def _massive_key_aliases(ticker: str) -> List[str]:
+    """Map Massive dot-class tickers (BRK.B) to Yahoo dash-class tickers (BRK-B) and vice versa."""
+    t = str(ticker or "").strip().upper()
+    if not t:
+        return []
+    out = [t]
+    if "." in t:
+        out.append(t.replace(".", "-"))
+    if "-" in t:
+        out.append(t.replace("-", "."))
+    return out
+
+
+def _massive_get(
+    url: str,
+    params: Dict[str, Any],
+    session: Optional[requests.Session] = None,
+    label: str = "Massive",
+) -> Optional[Dict[str, Any]]:
+    """GET a Massive endpoint with retry on transient timeout/connection error or HTTP 429."""
+    client = session or requests
+    for attempt in range(3):
+        try:
+            r = client.get(url, params=params, timeout=25)
+            if r.status_code == 200:
+                return r.json()
+            if r.status_code == 429 and attempt < 2:
+                wait_s = 22.0 if attempt == 0 else 45.0
+                logger.info(f"{label} HTTP 429 (free-tier rate limit); waiting {wait_s:.0f}s before retry...")
+                time.sleep(wait_s)
+                continue
+            logger.warning(f"{label} HTTP {r.status_code}; falling back to Yahoo.")
+            return None
+        except requests.RequestException as exc:
+            if attempt < 2:
+                logger.info(f"{label} transient error ({exc}); retrying in 2s...")
+                time.sleep(2.0)
+                continue
+            logger.warning(f"{label} failed ({exc}); falling back to Yahoo.")
+            return None
+        except Exception as exc:
+            logger.warning(f"{label} unexpected error ({exc}); falling back to Yahoo.")
+            return None
+    return None
+
+
+def _fetch_massive_splits(
+    start_iso: str,
+    end_iso: str,
+    api_key: str,
+    session: Optional[requests.Session] = None,
+) -> Optional[set[str]]:
+    """Fetch all US stock splits executed in [start_iso, end_iso] in a single Massive API request."""
+    payload = _massive_get(
+        f"{MASSIVE_BASE_URL}/v3/reference/splits",
+        params={
+            "execution_date.gte": start_iso,
+            "execution_date.lte": end_iso,
+            "limit": 1000,
+            "apiKey": api_key,
+        },
+        session=session,
+        label="Massive splits",
+    )
+    if payload is None:
+        return None
+    out: set[str] = set()
+    for rec in payload.get("results") or []:
+        for alias in _massive_key_aliases(rec.get("ticker", "")):
+            out.add(alias)
+    return out
+
+
+def _fetch_massive_grouped_day(
+    day_iso: str,
+    api_key: str,
+    session: Optional[requests.Session] = None,
+) -> Optional[Dict[str, Tuple[float, float]]]:
+    """Fetch end-of-day unadjusted Close & Volume for all US stocks on `day_iso` in ONE HTTP request."""
+    payload = _massive_get(
+        f"{MASSIVE_BASE_URL}/v2/aggs/grouped/locale/us/market/stocks/{day_iso}",
+        params={"adjusted": "false", "apiKey": api_key},
+        session=session,
+        label=f"Massive grouped daily {day_iso}",
+    )
+    if payload is None:
+        return None
+    out: Dict[str, Tuple[float, float]] = {}
+    for rec in payload.get("results") or []:
+        c = rec.get("c")
+        if c is None:
+            continue
+        try:
+            fc = float(c)
+            fv = float(rec.get("v")) if rec.get("v") is not None else float("nan")
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(fc) or fc <= 0:
+            continue
+        for alias in _massive_key_aliases(rec.get("T", "")):
+            out[alias] = (fc, fv)
+    return out
+
+
+def _apply_massive_incremental(
+    incremental_syms: List[str],
+    cached_frames: Dict[str, pd.DataFrame],
+    sym_meta: Dict[str, Dict[str, Any]],
+    no_hist: Dict[str, str],
+    spy_df: pd.DataFrame,
+    spy_latest_overall: str,
+    api_key: str,
+) -> Tuple[List[str], List[str], bool]:
+    """Accelerate incremental daily updates via Massive Grouped Daily (1 HTTP call per new trading day).
+
+    Returns (remaining_for_yahoo, split_refresh_syms, cache_dirty).
+    Falls back cleanly to Yahoo for any symbol outside the MASSIVE_MAX_TRADING_DAYS window,
+    absent from Massive's grouped payload, or if Massive is unreachable.
+    """
+    all_spy_dates = [ts.strftime("%Y-%m-%d") for ts in spy_df.index]
+    if not all_spy_dates:
+        return incremental_syms, [], False
+
+    # Floor date: symbols verified at or after this session are at most MASSIVE_MAX_TRADING_DAYS behind.
+    if len(all_spy_dates) > MASSIVE_MAX_TRADING_DAYS:
+        window_floor = all_spy_dates[-(MASSIVE_MAX_TRADING_DAYS + 1)]
+    else:
+        window_floor = "0000-00-00"
+
+    verified_map: Dict[str, str] = {}
+    eligible: List[str] = []
+    too_old: List[str] = []
+    for s in incremental_syms:
+        # Use fetched_through (last verified market session) so illiquid tickers that did not trade
+        # on recent sessions do not artificially inflate the number of trading days to fetch.
+        v_dt = (
+            sym_meta[s].get("fetched_through")
+            or sym_meta[s].get("last_date")
+            or cached_frames[s].index[-1].strftime("%Y-%m-%d")
+        )
+        verified_map[s] = v_dt
+        if v_dt >= window_floor:
+            eligible.append(s)
+        else:
+            too_old.append(s)
+
+    if not eligible:
+        return incremental_syms, [], False
+
+    min_verified = min(verified_map[s] for s in eligible)
+    spy_new_dates = [d for d in all_spy_dates if d > min_verified]
+    if not spy_new_dates or len(spy_new_dates) > MASSIVE_MAX_TRADING_DAYS:
+        return incremental_syms, [], False
+
+    logger.info(
+        f"Massive Grouped Daily fast-path: fetching {len(spy_new_dates)} session(s) "
+        f"({spy_new_dates[0]}..{spy_new_dates[-1]}) + splits for {len(eligible)} symbols"
+        + (f" ({len(too_old)} older -> Yahoo)" if too_old else "")
+        + "..."
+    )
+    call_times: List[float] = []
+
+    def _pace() -> None:
+        # Free tier allows 5 requests per rolling 60s window.
+        # Calls 1..5 run at full speed (0s sleep); call 6+ waits for the rolling window to clear.
+        now = time.perf_counter()
+        if len(call_times) >= 5:
+            wait = 61.0 - (now - call_times[-5])
+            if wait > 0:
+                logger.info(f"Massive free-tier rate limit pacing: sleeping {wait:.1f}s...")
+                time.sleep(wait)
+        call_times.append(time.perf_counter())
+
+    with requests.Session() as sess:
+        _pace()
+        split_tickers = _fetch_massive_splits(spy_new_dates[0], spy_new_dates[-1], api_key, session=sess)
+        if split_tickers is None:
+            return incremental_syms, [], False
+
+        day_maps: Dict[str, Dict[str, Tuple[float, float]]] = {}
+        for day_iso in spy_new_dates:
+            _pace()
+            dmap = _fetch_massive_grouped_day(day_iso, api_key, session=sess)
+            if dmap is None:
+                return incremental_syms, [], False
+            day_maps[day_iso] = dmap
+
+    split_refresh: List[str] = []
+    remaining: List[str] = list(too_old)
+    updated_count = 0
+    for sym in eligible:
+        if sym.upper() in split_tickers:
+            logger.info(f"  {sym}: Massive reported split in {spy_new_dates[0]}..{spy_new_dates[-1]}; scheduling full 3y Yahoo refresh.")
+            split_refresh.append(sym)
+            continue
+        cur_df = cached_frames[sym]
+        cur_verified = verified_map[sym]
+        prev_c = float(cur_df["Close"].iloc[-1]) if not cur_df.empty else 0.0
+        new_rows_dates: List[pd.Timestamp] = []
+        new_closes: List[float] = []
+        new_vols: List[float] = []
+        needed_days = [d for d in spy_new_dates if d > cur_verified]
+        suspect_jump = False
+        for d in needed_days:
+            bar = day_maps[d].get(sym.upper())
+            if bar is not None:
+                c_val = bar[0]
+                if prev_c > 0 and abs(c_val / prev_c - 1.0) >= 0.35:
+                    suspect_jump = True
+                    break
+                prev_c = c_val
+                new_rows_dates.append(pd.Timestamp(d))
+                new_closes.append(c_val)
+                new_vols.append(bar[1])
+        if suspect_jump:
+            # Large single-session jump (>=35%) could be an unreported split or bad print -> verify via Yahoo
+            remaining.append(sym)
+            continue
+        if needed_days and not new_rows_dates:
+            # Ticker absent from Massive grouped payload (e.g. OTC/unusual symbol or zero trades): let Yahoo verify
+            remaining.append(sym)
+            continue
+        if new_rows_dates:
+            add_df = pd.DataFrame(
+                {
+                    "Close": np.array(new_closes, dtype="float64"),
+                    "Volume": np.array(new_vols, dtype="float64"),
+                    "Stock Splits": np.zeros(len(new_rows_dates), dtype="float64"),
+                },
+                index=pd.DatetimeIndex(new_rows_dates),
+            )
+            merged = pd.concat([cur_df, add_df])
+            merged = merged[~merged.index.duplicated(keep="last")].sort_index()
+            cached_frames[sym] = merged
+            sym_meta[sym]["last_date"] = merged.index[-1].strftime("%Y-%m-%d")
+            updated_count += 1
+        sym_meta[sym]["fetched_through"] = spy_latest_overall
+        no_hist.pop(sym, None)
+
+    logger.info(
+        f"Massive fast-path complete: updated={updated_count}, split_refresh={len(split_refresh)}, "
+        f"yahoo_fallback={len(remaining)}"
+    )
+    return remaining, split_refresh, (updated_count > 0 or len(split_refresh) > 0)
+
+
 def _update_spy(
     cached_frames: Dict[str, pd.DataFrame],
     meta: Dict[str, Any],
@@ -637,6 +905,15 @@ def run(cutoff: str, refresh: bool = False) -> Path:
 
     cache_dirty = False
     split_refresh_syms: List[str] = []
+
+    if incremental_syms:
+        massive_key = _massive_api_key()
+        if massive_key:
+            incremental_syms, m_splits, m_dirty = _apply_massive_incremental(
+                incremental_syms, cached_frames, sym_meta, no_hist, spy_df, spy_latest_overall, massive_key
+            )
+            split_refresh_syms.extend(m_splits)
+            cache_dirty = cache_dirty or m_dirty
 
     if incremental_syms:
         min_last = min(

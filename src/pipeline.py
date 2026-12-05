@@ -319,8 +319,8 @@ def _warn_contrast(records: List[Dict[str, Any]]) -> None:
 def _write_csv(path: Path, records: List[Dict[str, Any]], strat: Dict[str, Any]) -> None:
     pillars = list(strat["quality"]["pillars"])
     cols = (["rank", "selected", "gate", "ticker", "name", "quality", "quality_before_penalties", "penalty_factor",
-             "valuation", "combined"] + [f"pillar_{p}" for p in pillars] + ["penalties", "industry", "business_model",
-                                                                             "life_cycle_adjusted", "ten_k_check", "reason"])
+             "valuation", "valuation_profitable", "combined"] + [f"pillar_{p}" for p in pillars]
+            + ["penalties", "industry", "business_model", "life_cycle_adjusted", "ten_k_check", "reason"])
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(cols)
@@ -329,7 +329,7 @@ def _write_csv(path: Path, records: List[Dict[str, Any]], strat: Dict[str, Any])
             pen = "; ".join(f"{p['id']} -{p['points']}" for p in q["penalties"] if p.get("points"))
             w.writerow([s["rank"], s["selected"], s.get("gate", "auto" if s["selected"] else "blocked"),
                         x["ticker"], x["name"], q["score"], q["quality_before_penalties"],
-                        q["penalty_factor"], x["valuation"]["score"], s["combined"]]
+                        q["penalty_factor"], x["valuation"]["score"], x["valuation"].get("profitable_score"), s["combined"]]
                        + [q["pillars"][p]["score"] for p in pillars]
                        + [pen, x["classification"].get("industry"), x["classification"].get("business_model"),
                           x["classification"].get("life_cycle_adjusted"),

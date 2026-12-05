@@ -22,11 +22,22 @@
       </div>
     {% endif %}
     <div class="d-flex flex-wrap gap-2 mb-3">
-      <span class="fed-pill fed-pill-{{ b.risk_color or 'none' }}">Riesgo de trampa: {{ b.risk_level }} ({{ b.reds }} en rojo de {{ b.tests_total }})</span>
+      <span class="fed-pill fed-pill-{{ b.risk_color or 'none' }}">Riesgo: {{ b.risk_level }} ({{ b.reds }} en rojo de {{ b.tests_total }})</span>
+      {% if b.entry_veto_hits %}
+        <span class="fed-pill fed-pill-red">Veto de entrada activo ({{ b.entry_veto_hits|length }})</span>
+      {% elif b.entry_blocked %}
+        <span class="fed-pill fed-pill-red">Bloqueo mecánico de entrada (≥ 2 críticas rojas)</span>
+      {% endif %}
       {% if b.strengths %}
         <span class="fed-pill fed-pill-none">Fortalezas: {{ b.strengths_met }}/{{ b.strengths|length }}</span>
       {% endif %}
     </div>
+    {% if b.entry_veto_hits %}
+      <div class="alert alert-danger py-2 px-3 small mb-3">
+        <strong>Veto estricto de entrada de la estrategia:</strong> no cumple el criterio de entrada por
+        {% for vh in b.entry_veto_hits %}<strong>{{ vh.label }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}.
+      </div>
+    {% endif %}
     <div class="row g-3 mb-2">
       <div class="col-12 col-md-6">
         <div class="subheader">Valor sin crecimiento</div>

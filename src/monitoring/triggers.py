@@ -442,6 +442,219 @@ def _relative_return(
     }
 
 
+def _strategy_config_map() -> Dict[str, Dict[str, Any]]:
+    """Load strategy JSON configs from config/strategies/*.json keyed by uppercase strategy_id."""
+    from pathlib import Path as _Path
+
+    sdir = _Path(__file__).resolve().parents[2] / "config" / "strategies"
+    out: Dict[str, Dict[str, Any]] = {}
+    if sdir.is_dir():
+        for p in sorted(sdir.glob("*.json")):
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                sid = str(raw.get("strategy_id") or "").upper()
+                if sid:
+                    out[sid] = raw
+            except Exception:
+                continue
+    return out
+
+
+def _latest_fast_status_by_strategy() -> Dict[str, Dict[str, Any]]:
+    """For each strategy_id, load latest FAST run's scored companies + filter decisions from data/runs/."""
+    from pathlib import Path as _Path
+    from src.screening.config.settings import settings as _settings
+
+    rroot = _settings.DATA_DIR / "runs"
+    if not rroot.is_dir():
+        return {}
+    best: Dict[str, Tuple[str, _Path]] = {}
+    for p in rroot.iterdir():
+        cs = p / "company_scores.json"
+        if not cs.is_file():
+            continue
+        try:
+            meta = json.loads(cs.read_text(encoding="utf-8"))
+            sid = str(meta.get("strategy_id") or "").upper()
+            cut = str(meta.get("data_cutoff") or "")
+            if not sid or not cut:
+                continue
+            prev = best.get(sid)
+            if prev is None or (cut, p.name) > (prev[0], prev[1].name):
+                best[sid] = (cut, p)
+        except Exception:
+            continue
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for sid, (cut, rpath) in best.items():
+        try:
+            cs_data = json.loads((rpath / "company_scores.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        scored_by_cik: Dict[str, Dict[str, Any]] = {}
+        for rec in cs_data.get("companies") or []:
+            ck = str(rec.get("cik") or "").zfill(10)
+            scored_by_cik[ck] = rec
+        filter_by_cik: Dict[str, Dict[str, Any]] = {}
+        fpath = rpath / "filter.json"
+        if fpath.is_file():
+            try:
+                fdata = json.loads(fpath.read_text(encoding="utf-8"))
+                for rec in fdata.get("companies") or []:
+                    ck = str(rec.get("cik") or "").zfill(10)
+                    filter_by_cik[ck] = rec
+            except Exception:
+                pass
+        out[sid] = {
+            "cutoff": cut,
+            "run_name": rpath.name,
+            "scored": scored_by_cik,
+            "filter": filter_by_cik,
+        }
+    return out
+
+
+def _weekly_sma_check(
+    stock_df: Optional[pd.DataFrame],
+    cutoff: str,
+    sma_weeks: int,
+) -> Optional[Dict[str, Any]]:
+    """Weekly (W-FRI) close vs simple moving average of `sma_weeks` weeks (using split-adjusted Close)."""
+    if stock_df is None or stock_df.empty or sma_weeks <= 0:
+        return None
+    sub = stock_df[stock_df["date"] <= cutoff].copy()
+    if sub.empty:
+        return None
+    col = "close" if "close" in sub.columns else "adj_close"
+    ser = pd.Series(
+        pd.to_numeric(sub[col], errors="coerce").to_numpy(dtype="float64"),
+        index=pd.to_datetime(sub["date"]),
+    ).dropna()
+    if ser.empty:
+        return None
+    wk = ser.resample("W-FRI").last().dropna()
+    if len(wk) < sma_weeks:
+        return None
+    sma_val = float(wk.tail(sma_weeks).mean())
+    last_close = float(wk.iloc[-1])
+    last_dt = wk.index[-1].strftime("%Y-%m-%d")
+    return {
+        "date": last_dt,
+        "close": round(last_close, 4),
+        "sma": round(sma_val, 4),
+        "sma_weeks": int(sma_weeks),
+        "below_sma": bool(last_close < sma_val),
+    }
+
+
+def _evaluate_fast_and_overextension_exit(
+    target: Dict[str, Any],
+    cutoff: str,
+    stock_df: Optional[pd.DataFrame],
+    strat_cfg: Optional[Dict[str, Any]],
+    fast_snap: Optional[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Non-mechanical exit recommendations validated in the 2012-2026 historical study for open Portfolio positions:
+      1. FAST deterioration (`combined < 75` for value_investing; failing min_quality or mandate S2 for mid_large/small_cap).
+      2. Overextension (`vProf < threshold` + weekly close < SMA 50w/40w), plus informative watch when only vProf triggers.
+    """
+    if not target.get("in_portfolio") or not strat_cfg or not fast_snap:
+        return []
+    em = strat_cfg.get("exit_monitoring") or {}
+    if not em:
+        return []
+
+    cik = target["cik"]
+    ticker = target["ticker"]
+    sid = target["strategy_id"]
+    fast_cut = fast_snap["cutoff"]
+    scored = fast_snap["scored"].get(cik)
+    filt = fast_snap["filter"].get(cik)
+    if scored is None and filt is None:
+        return []
+
+    events: List[Dict[str, Any]] = []
+    qmin = float((strat_cfg.get("selection") or {}).get("min_quality", 60.0))
+    det_mode = em.get("deterioration_mode")
+
+    # 1. FAST deterioration recommendation (non-mechanical)
+    det_reason = None
+    if det_mode == "combined_below":
+        th = float(em.get("combined_below", 75.0))
+        if scored is not None:
+            comb = (scored.get("selection") or {}).get("combined")
+            if comb is not None and float(comb) < th:
+                det_reason = f"puntuación combinada FAST {float(comb):.1f} < {th:.0f} (corte {fast_cut})"
+        elif filt is not None and not filt.get("passed"):
+            ftype = filt.get("failure_type") or "filtro"
+            det_reason = f"no supera el filtro FAST ({ftype}, corte {fast_cut})"
+    elif det_mode == "quality_or_mandate":
+        if filt is not None and not filt.get("passed"):
+            ftype = filt.get("failure_type") or "mandato"
+            rs = "; ".join((filt.get("reasons") or [])[:2])
+            det_reason = f"incumple mandato/filtro FAST ({ftype}" + (f": {rs}" if rs else "") + f", corte {fast_cut})"
+        elif scored is not None:
+            q_sc = (scored.get("quality") or {}).get("score")
+            if q_sc is not None and float(q_sc) < qmin:
+                det_reason = f"calidad FAST {float(q_sc):.1f} por debajo del mínimo {qmin:.0f} (corte {fast_cut})"
+
+    if det_reason:
+        events.append({
+            "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "fast_deterioration",
+            "severity": "trigger", "source": "fast", "event_date": fast_cut,
+            "dedup_key": f"fast_det:{cik}:{sid}:{fast_cut}",
+            "title": f"{ticker}: deterioro en FAST — ya no cumple los criterios de permanencia",
+            "detail": (
+                f"Referencia principal de salida de la estrategia ({det_reason}). "
+                "Aviso no mecánico: conviene revisar la posición y comprobar si la tesis sigue intacta."
+            ),
+            "payload": {"fast_cutoff": fast_cut, "run_name": fast_snap["run_name"], "mode": det_mode, "reason": det_reason},
+            "url": f"/company/{ticker}?strategy={sid}",
+            "recommends_deep": True,
+        })
+
+    # 2. Overextension recommendation (vProf + weekly SMA)
+    vprof_th = em.get("overextension_vprof_below")
+    sma_w = em.get("overextension_sma_weeks")
+    if vprof_th is not None and sma_w and scored is not None:
+        val_d = scored.get("valuation") or {}
+        vprof = val_d.get("profitable_score")
+        if vprof is None:
+            vprof = val_d.get("score")
+        if vprof is not None and float(vprof) < float(vprof_th):
+            sma_info = _weekly_sma_check(stock_df, cutoff, int(sma_w))
+            if sma_info and sma_info["below_sma"]:
+                events.append({
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_exit",
+                    "severity": "trigger", "source": "market", "event_date": sma_info["date"],
+                    "dedup_key": f"overext_exit:{cik}:{sid}:{sma_info['date'][:7]}",
+                    "title": f"{ticker}: sobreextensión confirmada (vProf {float(vprof):.1f} < {float(vprof_th):.0f} y cierre < SMA {int(sma_w)}s)",
+                    "detail": (
+                        f"Valoración entre rentables en percentil {float(vprof):.1f} (umbral < {float(vprof_th):.0f}, corte FAST {fast_cut}) "
+                        f"y cierre semanal {F.price(sma_info['close'])} por debajo de su SMA {int(sma_w)} semanas ({F.price(sma_info['sma'])}). "
+                        "Aviso no mecánico: conviene revisar el margen de seguridad y el plan de salida de la posición."
+                    ),
+                    "payload": {**sma_info, "vprof": float(vprof), "vprof_threshold": float(vprof_th), "fast_cutoff": fast_cut},
+                    "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
+                    "recommends_deep": False,
+                })
+            elif sma_info:
+                events.append({
+                    "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_watch",
+                    "severity": "context", "source": "market", "event_date": sma_info["date"],
+                    "dedup_key": f"overext_watch:{cik}:{sid}:{fast_cut}",
+                    "title": f"{ticker}: valoración sobreextendida (vProf {float(vprof):.1f} < {float(vprof_th):.0f}, en vigilancia)",
+                    "detail": (
+                        f"La valoración entre rentables ({float(vprof):.1f}) está en zona exigente (< {float(vprof_th):.0f}), "
+                        f"pero el cierre semanal ({F.price(sma_info['close'])}) sigue por encima de la SMA {int(sma_w)} semanas ({F.price(sma_info['sma'])})."
+                    ),
+                    "payload": {**sma_info, "vprof": float(vprof), "vprof_threshold": float(vprof_th), "fast_cutoff": fast_cut},
+                    "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
+                    "recommends_deep": False,
+                })
+    return events
+
+
 def evaluate_triggers(
     conn: sqlite3.Connection,
     cutoff: str,
@@ -472,6 +685,8 @@ def evaluate_triggers(
 
     bench = mkt_cfg["benchmark_symbol"]
     spy_df = market_data.get(bench)
+    strat_cfgs = _strategy_config_map()
+    fast_snaps = _latest_fast_status_by_strategy()
 
     # Group targets by CIK so SEC EDGAR is fetched ONCE per company
     by_cik: Dict[str, List[Dict[str, Any]]] = {}
@@ -656,6 +871,12 @@ def evaluate_triggers(
 
         for t in cik_targets:
             sid = t["strategy_id"]
+            # --- Strategy exit monitoring (Portfolio only: FAST deterioration + overextension vProf/SMA) ---
+            for fev in _evaluate_fast_and_overextension_exit(
+                t, cutoff, stock_df, strat_cfgs.get(sid.upper()), fast_snaps.get(sid.upper())
+            ):
+                new_events += int(record_event(conn, fev))
+
             a = analyses_by_strat.get(sid)
             if a is None:
                 # Company tracked without DEEP yet: check 30d drawdown vs SPY as context only

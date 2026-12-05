@@ -886,11 +886,19 @@ def basic_sheet(sigs: List[S.Signal], profile: Dict[str, Any], b: Optional[V.Bas
     level = S.risk_level(reds, profile, rows)
     labels = [lv["label"] for lv in (profile.get("checklist") or {}).get("risk_levels") or [{"label": level}]]
     pos = labels.index(level) if level in labels else 0
+    veto_hits = S.entry_veto_hits(rows, profile)
+    crit_reds_n = sum(
+        1 for t, s in rows
+        if s is not None and s.color == "red" and tests.get(t, {}).get("severity", "critical") != "warning"
+    )
     return {
         "risk_level": level,
         # the profile's levels go from lowest to highest risk: first green, last red, the rest amber
-        "risk_color": "green" if pos == 0 else "red" if pos == len(labels) - 1 else "amber",
+        "risk_color": "red" if veto_hits else ("green" if pos == 0 else "red" if pos == len(labels) - 1 else "amber"),
         "reds": reds,
+        "critical_reds": crit_reds_n,
+        "entry_veto_hits": veto_hits,
+        "entry_blocked": bool(veto_hits or crit_reds_n >= 2),
         "tests_total": len(rows),
         "tests_missing": sum(1 for _, s in rows if s is None or s.color is None),
         "dangers": dangers,

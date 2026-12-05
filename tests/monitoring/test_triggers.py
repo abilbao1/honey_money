@@ -300,3 +300,61 @@ def test_relative_drawdown_vs_spy_and_freshness(tmp_path: Path):
     ts = mark_weekly_reviewed(conn, "2026-04-15T10:00:00+00:00")
     assert get_last_weekly_review(conn) == ts
     conn.close()
+
+
+def test_fast_deterioration_and_overextension_exit_monitoring(tmp_path: Path, monkeypatch):
+    import pandas as pd
+    from src.screening.config.settings import settings
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    # Seed latest FAST runs for VALUE_INVESTING and MID_LARGE_COMPOUNDER
+    r_val = tmp_path / "runs" / "2026-12-05_value-investing"
+    r_ml = tmp_path / "runs" / "2026-12-05_mid-large"
+    r_val.mkdir(parents=True)
+    r_ml.mkdir(parents=True)
+
+    (r_val / "company_scores.json").write_text(json.dumps({
+        "data_cutoff": "2026-12-05", "strategy_id": "VALUE_INVESTING",
+        "companies": [{"cik": "0000000001", "ticker": "VAL1", "quality": {"score": 78.0},
+                       "valuation": {"score": 60.0, "profitable_score": 55.0},
+                       "selection": {"combined": 71.2}}],
+    }), encoding="utf-8")
+    (r_ml / "company_scores.json").write_text(json.dumps({
+        "data_cutoff": "2026-12-05", "strategy_id": "MID_LARGE_COMPOUNDER",
+        "companies": [
+            {"cik": "0000000002", "ticker": "CMP1", "quality": {"score": 82.0},
+             "valuation": {"score": 30.0, "profitable_score": 28.0}, "selection": {"combined": 74.0}},
+            {"cik": "0000000003", "ticker": "CMP2", "quality": {"score": 52.0},
+             "valuation": {"score": 65.0, "profitable_score": 60.0}, "selection": {"combined": 54.0}},
+        ],
+    }), encoding="utf-8")
+    (r_ml / "filter.json").write_text(json.dumps({
+        "companies": [
+            {"cik": "0000000002", "ticker": "CMP1", "passed": True},
+            {"cik": "0000000003", "ticker": "CMP2", "passed": True},
+        ]
+    }), encoding="utf-8")
+
+    conn = connect(tmp_path / "t.db")
+    _seed_tracked(conn, cik="0000000001", ticker="VAL1", strategy="VALUE_INVESTING", deep_cutoff="2026-10-01", in_portfolio=True)
+    _seed_tracked(conn, cik="0000000002", ticker="CMP1", strategy="MID_LARGE_COMPOUNDER", deep_cutoff="2026-10-01", in_portfolio=True)
+    _seed_tracked(conn, cik="0000000003", ticker="CMP2", strategy="MID_LARGE_COMPOUNDER", deep_cutoff="2026-10-01", in_portfolio=True)
+
+    # 60 weeks of Fridays: CMP1 rallies to 200 then breaks below its 50-week SMA (~150) at 130
+    fris = pd.date_range("2025-10-10", periods=60, freq="W-FRI")
+    cmp1_px = [150.0] * 55 + [190.0, 180.0, 160.0, 140.0, 130.0]
+    cmp1_df = pd.DataFrame({"date": [d.strftime("%Y-%m-%d") for d in fris], "close": cmp1_px, "adj_close": cmp1_px})
+    flat_df = pd.DataFrame({"date": [d.strftime("%Y-%m-%d") for d in fris], "close": [100.0] * 60, "adj_close": [100.0] * 60})
+    mkt = {"VAL1": flat_df, "CMP1": cmp1_df, "CMP2": flat_df, "SPY": flat_df}
+
+    evaluate_triggers(conn, "2026-12-05", mkt, online=False, filings_fetcher=lambda *_: [])
+    ev_by_tk = {}
+    for r in conn.execute("SELECT ticker, event_type, severity, recommends_deep FROM monitoring_event").fetchall():
+        ev_by_tk.setdefault(r["ticker"], set()).add((r["event_type"], r["severity"]))
+
+    assert ("fast_deterioration", "trigger") in ev_by_tk.get("VAL1", set())
+    assert ("overextension_exit", "trigger") in ev_by_tk.get("CMP1", set())
+    assert ("fast_deterioration", "trigger") not in ev_by_tk.get("CMP1", set())
+    assert ("fast_deterioration", "trigger") in ev_by_tk.get("CMP2", set())
+    conn.close()
+

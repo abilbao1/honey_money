@@ -923,7 +923,8 @@ def _tracking_lines(d) -> List[str]:
         return ["", "## Seguimiento", "", "Sin revisiones todavía (`federales deep check`)."]
     pd = json.loads(rev["path_detail"]) if rev["path_detail"] else {}
     sc = pd.get("strategy_check") or {}
-    mode_txt = ("revisión en dos capas (informes nuevos)" if sc.get("review_mode") == "dos_capas"
+    mode_txt = ("revisión por empresa y precio (informes nuevos)" if sc.get("review_mode") == "empresa_y_precio"
+                else "revisión en dos capas (informes nuevos)" if sc.get("review_mode") == "dos_capas"
                 else "actualización de precio (sin informes nuevos)" if sc.get("review_mode") == "solo_precio" else "")
     st_txt = ""
     if sc.get("strengths_now"):

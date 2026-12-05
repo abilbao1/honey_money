@@ -25,7 +25,7 @@ STRATEGIES_DIR = Path(__file__).resolve().parents[1] / "config" / "strategies"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json", "value-investing": "value_investing.json"}
 SCHEMA_VERSION = "3"
 TOP_KEYS = {"strategy_id", "strategy_version", "schema_version", "description", "hygiene", "mandate", "quality",
-            "penalties", "valuation", "selection"}
+            "penalties", "valuation", "selection", "exit_monitoring"}
 KEYS = {
     "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics",
                 "exclude_sic_codes", "exclude_ciks", "exclude_sic_when"},
@@ -39,6 +39,7 @@ KEYS = {
     "valuation": {"description", "yields", "yields_weight", "relative", "ev_floor_to_market_cap"},
     "relative": {"weight", "multiple", "drivers", "industry_dummies", "min_r2", "min_companies"},
     "selection": {"description", "min_quality", "quality_exponent", "auto_threshold", "manual_threshold", "max_auto_companies"},
+    "exit_monitoring": {"description", "deterioration_mode", "combined_below", "overextension_vprof_below", "overextension_sma_weeks"},
 }
 SCORE_KEYS = {"absolute": {"normalization", "curve"}, "peer": {"normalization", "higher_is_better"},
               "blend": {"normalization", "curve", "higher_is_better", "absolute_weight"}}
@@ -90,7 +91,9 @@ def _curve(points, where: str) -> None:
 
 
 def _check(d: Dict[str, Any], where: str) -> None:
-    _keys(d, TOP_KEYS, where, TOP_KEYS - {"description"})
+    _keys(d, TOP_KEYS, where, TOP_KEYS - {"description", "exit_monitoring"})
+    if "exit_monitoring" in d:
+        _keys(d["exit_monitoring"], KEYS["exit_monitoring"], f"{where} exit_monitoring")
     if str(d["schema_version"]) != SCHEMA_VERSION:
         raise StrategyError(f"{where}: schema_version {d['schema_version']!r}, expected {SCHEMA_VERSION!r}")
     hyg = d["hygiene"]

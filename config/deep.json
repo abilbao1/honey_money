@@ -869,6 +869,7 @@
   },
   "tracking": {
     "proposal": true,
+    "use_generic_checklist_in_reviews": false,
     "path_bear_quarters_level_3": 2,
     "missed_milestones_level_3": 2,
     "missed_milestones_level_2": 1,

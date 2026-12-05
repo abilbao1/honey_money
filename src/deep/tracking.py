@@ -677,8 +677,9 @@ def evaluate_deterministic(
     base_as_of = base_info.get("as_of") or a["cutoff"]
     has_new_filings = bool(cf and latest_q and latest_q > base_as_of)
 
+    use_generic_chk = bool((load().get("tracking") or {}).get("use_generic_checklist_in_reviews", False))
     new_crit_labels: List[str] = []
-    if has_new_filings:
+    if has_new_filings and use_generic_chk:
         wanted = profile_signals(prof)
         bm = business_model
         if bm is None and "run_dir" in a.keys() and a["run_dir"]:
@@ -743,11 +744,13 @@ def evaluate_deterministic(
             "strengths_orig": f"{sum(x['met'] for x in st_orig)}/{len(st_orig)}" if st_orig else None,
         }
     else:
-        test_sigs = {t["signal"] for t in tests_cfg.values()}
-        chk_colors = [r["color"] for name, r in orig_rows.items() if name in test_sigs]
-        has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
+        has_amber_or_red = False
+        if use_generic_chk:
+            test_sigs = {t["signal"] for t in tests_cfg.values()}
+            chk_colors = [r["color"] for name, r in orig_rows.items() if name in test_sigs]
+            has_amber_or_red = any(c in ("amber", "red") for c in chk_colors)
         path_info["strategy_check"] = {
-            "review_mode": "solo_precio",
+            "review_mode": "empresa_y_precio" if has_new_filings else "solo_precio",
             "latest_period": latest_q,
             "new_critical_reds": [],
         }

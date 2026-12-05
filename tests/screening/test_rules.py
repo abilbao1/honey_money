@@ -207,7 +207,8 @@ def test_small_cap_excludes_real_estate_sics_rmr_cik_and_revenue_spikes():
 
     sm = load("small")
     ml = load("mid-large")
-    assert ml["selection"]["auto_threshold"] == 80 and ml["selection"]["manual_threshold"] == 75
+    assert ml["selection"]["auto_threshold"] == 85 and ml["selection"]["manual_threshold"] == 75
+    assert sm["selection"]["auto_threshold"] == 85 and sm["selection"]["manual_threshold"] == 75
     spec = {"hygiene": sm["hygiene"], "mandate": sm["mandate"], "inputs": {}, "recency": sm["quality"]["recency"],
             "business_model": sm["quality"]["business_model"]}
     base = {"market_cap": 5e8, "revenue_ttm": 5e7, "revenue_growth_ttm_yoy": 0.25, "diluted_shares_growth_yoy": 0.02,

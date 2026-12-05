@@ -729,3 +729,25 @@ def test_dynamic_scenario_probabilities_option_a_and_tracking_recalc(tmp_path):
     conn.close()
 
 
+def test_small_cap_strict_entry_veto_in_passes_no_llm_and_basic_sheet():
+    from src.deep import run as deep_run
+
+    sml = C.strategy_profile("SMALL_CAP_ASYMMETRY")
+    assert set(sml["checklist"]["entry_veto_any_red"]) == {"bought_growth", "gross_margin_falling", "structural_slowdown"}
+
+    # 1 red on a non-lethal critical alert (e.g. dilution) -> allowed (< 2 critical reds)
+    ok_res = {"critical_reds": 1, "critical_red_names": ["dilution"], "strengths_met": 2}
+    assert S.passes_no_llm(ok_res, [{"max_critical_reds": 1, "min_strengths": 0}], profile=sml) is True
+
+    # 1 red on a lethal alert (gross_margin_falling) -> vetoed at entry!
+    veto_res = {"critical_reds": 1, "critical_red_names": ["gross_margin_falling"], "strengths_met": 4}
+    assert S.passes_no_llm(veto_res, [{"max_critical_reds": 1, "min_strengths": 0}], profile=sml) is False
+
+    # basic_sheet exposes entry_veto_hits & entry_blocked for UI rendering
+    sigs_veto = [Signal("gross_margin_vs_3y", -0.05, "2026-09-30", "margen cae")]
+    sheet = deep_run.basic_sheet(sigs_veto, sml, None)
+    assert sheet["entry_blocked"] is True
+    assert len(sheet["entry_veto_hits"]) == 1
+    assert sheet["entry_veto_hits"][0]["test"] == "gross_margin_falling"
+
+

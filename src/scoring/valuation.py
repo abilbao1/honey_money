@@ -123,12 +123,23 @@ def fit_relative(rows: List[Dict[str, Any]], rel: Dict[str, Any], quality: Dict[
             "reason": "" if used else f"R² {r2:.3f} < {rel['min_r2']}"}
 
 
+def _is_profitable_peer(r: Dict[str, Any]) -> bool:
+    """True when the company has positive operating margin (or maintenance cash margin when absent)."""
+    inp = r.get("inputs") or {}
+    for k in ("operating_margin", "valuation:operating_margin", "maintenance_cash_margin"):
+        pair = inp.get(k)
+        if pair and pair[0] is not None:
+            return float(pair[0]) > 0.0
+    return False
+
+
 def score(rows: List[Dict[str, Any]], val: Dict[str, Any], quality: Dict[str, Optional[float]]) -> Dict[str, Any]:
     """{"companies": {ticker: valuation}, "relative_fit": fit} over the universe rows."""
     ys = _yields(rows, val)
     rel = val.get("relative")
     fit = fit_relative(rows, rel, quality) if rel else {"used": False, "reason": "not configured", "residuals": {}}
     cheap = sorted(-v for v in fit["residuals"].values())
+    raw_scores: Dict[str, Optional[float]] = {}
     out = {}
     for r in rows:
         t = r["ticker"]
@@ -140,8 +151,18 @@ def score(rows: List[Dict[str, Any]], val: Dict[str, Any], quality: Dict[str, Op
             v = (wy * y["score"] + wr * rel_pct) / (wy + wr)
         else:
             v = y["score"] if y["score"] is not None else rel_pct
-        out[t] = {"score": None if v is None else round(v, 2), "yields_score": y["score"], "yields": y["yields"],
+        v_round = None if v is None else round(v, 2)
+        raw_scores[t] = v_round
+        out[t] = {"score": v_round, "profitable_score": None, "yields_score": y["score"], "yields": y["yields"],
                   "relative": {"residual": None if resid is None else round(resid, 4),
                                "percentile": None if rel_pct is None else round(rel_pct, 2)}}
+    # Valuation percentile restricted to profitable peers (vProf: lower = more extended vs profitable peers)
+    prof_ref = sorted(raw_scores[r["ticker"]] for r in rows if raw_scores[r["ticker"]] is not None and _is_profitable_peer(r))
+    if len(prof_ref) >= 10:
+        for r in rows:
+            t = r["ticker"]
+            v_sc = raw_scores[t]
+            if v_sc is not None:
+                out[t]["profitable_score"] = round(percentile(v_sc, prof_ref), 2)
     fit_out = {k: v for k, v in fit.items() if k != "residuals"}
     return {"companies": out, "relative_fit": fit_out}

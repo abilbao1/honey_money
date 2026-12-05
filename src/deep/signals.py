@@ -903,16 +903,35 @@ def evaluate_no_llm(
     }
 
 
+def entry_veto_hits(
+    checklist_rows: List[Tuple[str, Optional[Signal]]],
+    profile: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, str]]:
+    """Critical entry-veto tests declared in profile['checklist']['entry_veto_any_red'] that are currently red."""
+    chk = (profile or {}).get("checklist") or {}
+    veto_names = set(chk.get("entry_veto_any_red") or [])
+    if not veto_names:
+        return []
+    tests = chk.get("tests") or {}
+    return [
+        {"test": t, "label": (tests.get(t) or {}).get("label", t), "detail": sig.detail}
+        for t, sig in checklist_rows
+        if t in veto_names and sig is not None and sig.color == "red"
+    ]
+
+
 def passes_no_llm(
     result: Dict[str, Any],
     rules: List[Dict[str, int]],
     veto_any_red: Optional[List[str]] = None,
+    profile: Optional[Dict[str, Any]] = None,
 ) -> bool:
     """True when a DEEP --no-llm evaluation satisfies at least one configured (max_critical_reds, min_strengths) rule
-    and triggers none of the optional `veto_any_red` critical test names (used strictly at entry)."""
-    if veto_any_red:
+    and triggers none of the optional `veto_any_red` (or profile checklist `entry_veto_any_red`) critical test names."""
+    effective_veto = list(veto_any_red) if veto_any_red is not None else list(((profile or {}).get("checklist") or {}).get("entry_veto_any_red") or [])
+    if effective_veto:
         reds = set(result.get("critical_red_names") or ())
-        if reds.intersection(veto_any_red):
+        if reds.intersection(effective_veto):
             return False
     cr = int(result["critical_reds"])
     sm = int(result["strengths_met"])

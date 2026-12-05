@@ -228,15 +228,13 @@ def test_deep_check_two_layers_recomputes_strategy_critical_signals_on_new_filin
         Signal("gross_margin_vs_3y", -0.015, "2026-12-31", "margen cede"),
     ])
     monkeypatch.setattr(T, "_review_narrative", lambda *args, **kwargs: ("k", "Rev.", "Rev."))
-
-    res = T.check(conn, "2027-02-15", only=["VAL"])
-    assert len(res) == 1 and res[0]["status"] == "done"
-    assert res[0]["assessment"]["alert_level"] == 2
-    assert res[0]["assessment"]["thesis_state"] == "debilitada"
-    sc = res[0]["path"]["strategy_check"]
-    assert sc["review_mode"] == "dos_capas"
-    assert len(sc["new_critical_reds"]) == 1
-    assert sc["strengths_orig"] == "1/5" and sc["strengths_now"] == "0/5"
+    # Generic strategy checklist is disabled in reviews by default (no generic noise escalation)
+    res_clean = T.check(conn, "2027-02-15", only=["VAL"])
+    assert len(res_clean) == 1 and res_clean[0]["status"] == "done"
+    assert res_clean[0]["assessment"]["alert_level"] == 0
+    assert res_clean[0]["path"]["strategy_check"]["review_mode"] == "empresa_y_precio"
+    assert res_clean[0]["path"]["strategy_check"]["new_critical_reds"] == []
+    assert "strengths_now" not in res_clean[0]["path"]["strategy_check"]
 
 
 def test_evaluate_deterministic_recomputes_catalog_and_slowdown_with_real_business_model(tmp_path, monkeypatch):
@@ -288,6 +286,9 @@ def test_evaluate_deterministic_recomputes_catalog_and_slowdown_with_real_busine
         Signal("acquisitions_to_revenue_3y", 0.45, "2026-12-31", "compra fuerte"),
     ])
 
+    # When generic checklist is explicitly enabled in config, real business_model and catalog signals are used
+    orig_load = T.load
+    monkeypatch.setattr(T, "load", lambda: {**orig_load(), "tracking": {**orig_load()["tracking"], "use_generic_checklist_in_reviews": True}})
     ev = T.evaluate_deterministic(conn, a, "2027-02-15", record_checks=False, business_model="ASSET_LIGHT")
     assert seen_bm == ["ASSET_LIGHT"]  # NOT the cutoff string!
     assert len(ev["new_critical_reds"]) == 2

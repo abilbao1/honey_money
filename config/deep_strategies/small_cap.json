@@ -189,6 +189,11 @@
     "roic_with_losses_annual"
   ],
   "checklist": {
+    "entry_veto_any_red": [
+      "bought_growth",
+      "gross_margin_falling",
+      "structural_slowdown"
+    ],
     "tests": {
       "dilution": {
         "signal": "diluted_shares_growth_yoy",
