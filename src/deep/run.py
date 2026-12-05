@@ -603,7 +603,16 @@ def analyse(
     _result(conn, aid, "guidance", checks)
     _result(conn, aid, "dates", stated.future_dates(conn, doc_ids, cutoff, profile=profile))
     if no_llm:
-        _result(conn, aid, "basic", basic_sheet(sigs, profile, b))
+        sheet = basic_sheet(sigs, profile, b)
+        prev = conn.execute(
+            "SELECT a.cutoff, r.content FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+            "JOIN result r ON r.analysis_id=a.id AND r.name='basic' "
+            "WHERE a.cik=? AND f.strategy_id=? AND a.stage='basic' AND a.id<? ORDER BY a.id DESC LIMIT 1",
+            (comp.cik, fast.strategy_id, aid),
+        ).fetchone()
+        if prev:
+            sheet["changes"] = basic_changes(json.loads(prev["content"]), sheet, prev["cutoff"])
+        _result(conn, aid, "basic", sheet)
         logger.info(f"  {comp.ticker}: ficha básica sin LLM (peligros, fortalezas, valor sin crecimiento y DCF inverso)")
         return stage("basic")
 
@@ -861,8 +870,13 @@ def basic_sheet(sigs: List[S.Signal], profile: Dict[str, Any], b: Optional[V.Bas
     price = b.price if b else None
     ngv = by["no_growth_value_per_share"].value if "no_growth_value_per_share" in by else None
     rdcf = by.get("reverse_dcf_growth")
+    level = S.risk_level(reds, profile, rows)
+    labels = [lv["label"] for lv in (profile.get("checklist") or {}).get("risk_levels") or [{"label": level}]]
+    pos = labels.index(level) if level in labels else 0
     return {
-        "risk_level": S.risk_level(reds, profile, rows),
+        "risk_level": level,
+        # the profile's levels go from lowest to highest risk: first green, last red, the rest amber
+        "risk_color": "green" if pos == 0 else "red" if pos == len(labels) - 1 else "amber",
         "reds": reds,
         "tests_total": len(rows),
         "tests_missing": sum(1 for _, s in rows if s is None or s.color is None),
@@ -876,6 +890,31 @@ def basic_sheet(sigs: List[S.Signal], profile: Dict[str, Any], b: Optional[V.Bas
         "reverse_dcf_detail": rdcf.detail if rdcf else "",
         "revenue_growth_ttm": by["revenue_ttm_yoy"].value if "revenue_ttm_yoy" in by else None,
     }
+
+
+def basic_changes(prev: Dict[str, Any], new: Dict[str, Any], prev_cutoff: str) -> Dict[str, Any]:
+    """Mechanical differences between two basic sheets of the same company and strategy."""
+    lines: List[str] = []
+    if prev.get("risk_level") != new.get("risk_level"):
+        lines.append(f"Riesgo de trampa: {prev.get('risk_level')} → {new.get('risk_level')}.")
+    p_d = {d["test"]: d for d in prev.get("dangers") or []}
+    n_d = {d["test"]: d for d in new.get("dangers") or []}
+    for t, d in n_d.items():
+        if t not in p_d:
+            lines.append(f"Nuevo peligro ({'rojo' if d['color'] == 'red' else 'ámbar'}): {d['label']}.")
+        elif p_d[t]["color"] != d["color"]:
+            lines.append(f"{d['label']}: pasa de {'rojo' if p_d[t]['color'] == 'red' else 'ámbar'} a {'rojo' if d['color'] == 'red' else 'ámbar'}.")
+    lines += [f"Desaparece el peligro: {d['label']}." for t, d in p_d.items() if t not in n_d]
+    p_s = {s["id"]: s["met"] for s in prev.get("strengths") or []}
+    for s in new.get("strengths") or []:
+        if s["id"] in p_s and p_s[s["id"]] != s["met"]:
+            lines.append(f"{'Gana' if s['met'] else 'Pierde'} la fortaleza: {s['label']}.")
+    for key, label, fmt in (("no_growth_value_per_share", "Valor sin crecimiento", F.price),
+                            ("reverse_dcf_growth", "Crecimiento que descuenta el precio", F.pct)):
+        a, b = prev.get(key), new.get(key)
+        if a is not None and b is not None and fmt(a) != fmt(b):
+            lines.append(f"{label}: {fmt(a)} → {fmt(b)}.")
+    return {"since": prev_cutoff, "lines": lines}
 
 
 def _stop(stage_name: str, ticker: str, what: str, errors: List[str]) -> str:
@@ -1128,6 +1167,24 @@ def _synthetic_company_result(comp_meta: Dict[str, str], strategy_id: str) -> Fa
     )
 
 
+def _numeric_triggers() -> List[str]:
+    from src.monitoring.config import load as monitoring_cfg
+    return list(monitoring_cfg()["triggers"]["resolvable_without_llm"])
+
+
+def _review_without_llm(conn: sqlite3.Connection, cik: str, ticker: str, sid: str, aid: int,
+                        cut: str) -> Dict[str, Any]:
+    """«Revisar DEEP» without LLM on a company with an LLM analysis: the deterministic follow-up
+    (rules, milestones, path, price and alert level) keeps its thesis and scenarios; only the numeric
+    alerts close, the ones that need reading documents (8-K, leadership, activists, insiders) stay."""
+    logger.info("Revisar DEEP sin LLM: %s (%s) — seguimiento del análisis #%s", ticker, sid, aid)
+    tracking.check(conn, cut, only=[ticker], strategy=sid)
+    from src.monitoring.triggers import resolve_triggers_for_analysis
+    n = resolve_triggers_for_analysis(conn, cik, sid, aid, cut, _numeric_triggers())
+    return {"stage": "check", "strategy_id": sid, "cutoff": cut, "analysis_id": aid,
+            "reconciliation_status": None, "prev_analysis_id": None, "triggers_resolved": n}
+
+
 def review(
     only: List[str],
     strategy: Optional[str] = None,
@@ -1200,6 +1257,17 @@ def review(
             if rdir_key not in industry_cache:
                 industry_cache[rdir_key] = _industry_rows(fast.run_dir, fast.data_cutoff)
 
+            if llm.backend() == "none":
+                full = conn.execute(
+                    "SELECT a.id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+                    "WHERE a.cik=? AND UPPER(f.strategy_id)=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
+                    (cik, sid),
+                ).fetchone()
+                if full:
+                    # An analysis with LLM is never replaced by one without: it is followed up instead.
+                    out[ticker] = _review_without_llm(conn, cik, ticker, sid, int(full["id"]), cut)
+                    continue
+
             logger.info("Revisar DEEP a ciegas: %s (%s) a corte %s...", ticker, sid, cut)
             try:
                 stage_res = analyse(
@@ -1218,6 +1286,13 @@ def review(
             rec_info = None
             new_aid = None
             resolved_cnt = 0
+            if stage_res == "basic":
+                new_aid = conn.execute(
+                    "SELECT a.id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
+                    "WHERE a.cik=? AND UPPER(f.strategy_id)=? AND a.stage='basic' ORDER BY a.id DESC LIMIT 1",
+                    (cik, sid),
+                ).fetchone()["id"]
+                resolved_cnt = resolve_triggers_for_analysis(conn, cik, sid, new_aid, cut, _numeric_triggers())
             if stage_res == "done":
                 arow = conn.execute(
                     "SELECT a.id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "

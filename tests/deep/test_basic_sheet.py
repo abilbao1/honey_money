@@ -76,3 +76,37 @@ def test_screens_read_the_basic_sheet_until_a_full_analysis_exists(tmp_path):
                  "created_at, updated_at) VALUES ('0000000001', ?, '2026-11-22', 'done', '3', 'k2', 'x', 'n', 'n')", (rid,))
     assert metrics.latest_basic_sheet(conn, "0000000001", "VALUE_INVESTING") is None
     conn.close()
+
+
+def test_mechanical_differences_between_two_basic_sheets():
+    prev = {"risk_level": "bajo", "dangers": [{"test": "a", "label": "Deuda alta", "color": "amber"}],
+            "strengths": [{"id": "cash", "label": "Caja neta", "met": True}],
+            "no_growth_value_per_share": 100.0, "reverse_dcf_growth": 0.05}
+    new = {"risk_level": "medio", "dangers": [{"test": "b", "label": "Dilución", "color": "red"}],
+           "strengths": [{"id": "cash", "label": "Caja neta", "met": False}],
+           "no_growth_value_per_share": 90.0, "reverse_dcf_growth": 0.05}
+    ch = deep_run.basic_changes(prev, new, "2026-08-01")
+    assert ch["since"] == "2026-08-01"
+    text = " ".join(ch["lines"])
+    assert "bajo → medio" in text and "Nuevo peligro (rojo): Dilución" in text
+    assert "Desaparece el peligro: Deuda alta" in text and "Pierde la fortaleza: Caja neta" in text
+    assert "Valor sin crecimiento" in text and "descuenta" not in text      # unchanged reverse DCF not listed
+
+
+def test_review_without_llm_closes_only_numeric_alerts(tmp_path):
+    from src.monitoring.triggers import record_event, resolve_triggers_for_analysis
+    conn = db.connect(tmp_path / "t.db")
+    for key, etype in (("k1", "new_10k"), ("k2", "sec_8k_critical")):
+        record_event(conn, {"cik": "1", "ticker": "X", "event_type": etype, "severity": "trigger", "source": "sec",
+                            "event_date": "2026-11-01", "dedup_key": key, "title": "t", "recommends_deep": True})
+    db.upsert(conn, "fast_run", {"run_dir": "r", "strategy_id": "VALUE_INVESTING", "strategy_version": "1",
+                                 "data_cutoff": "2026-11-22", "code_commit": "x", "companyfacts_modified": "",
+                                 "imported_at": "n"}, ["run_dir"])
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, "
+                 "created_at, updated_at) VALUES ('1', 1, '2026-12-01', 'basic', '3', 'k', 'x', 'n', 'n')")
+    aid = conn.execute("SELECT id FROM analysis").fetchone()["id"]
+    n = resolve_triggers_for_analysis(conn, "1", "VALUE_INVESTING", aid, "2026-12-01", deep_run._numeric_triggers())
+    assert n == 1
+    left = [r["event_type"] for r in conn.execute("SELECT event_type FROM monitoring_event WHERE status='unread'")]
+    assert left == ["sec_8k_critical"]
+    conn.close()

@@ -13,10 +13,18 @@
         <ul class="mb-0 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
       </details>
     </div>
+    {% if b.changes %}
+      <div class="alert alert-secondary py-2 px-3 small mb-3">
+        <strong>Cambios frente a la ficha del {{ b.changes.since }}:</strong>
+        {% if b.changes.lines %}
+          <ul class="mb-0 ps-3">{% for l in b.changes.lines %}<li>{{ l }}</li>{% endfor %}</ul>
+        {% else %} ninguno en peligros, fortalezas ni cifras.{% endif %}
+      </div>
+    {% endif %}
     <div class="d-flex flex-wrap gap-2 mb-3">
-      <span class="fed-pill fed-pill-{{ 'red' if b.reds >= 2 else 'amber' if b.reds == 1 else 'green' }}">Riesgo de trampa: {{ b.risk_level }} ({{ b.reds }} en rojo de {{ b.tests_total }})</span>
+      <span class="fed-pill fed-pill-{{ b.risk_color or 'none' }}">Riesgo de trampa: {{ b.risk_level }} ({{ b.reds }} en rojo de {{ b.tests_total }})</span>
       {% if b.strengths %}
-        <span class="fed-pill fed-pill-{{ 'green' if b.strengths_met * 2 >= b.strengths|length else 'none' }}">Fortalezas: {{ b.strengths_met }}/{{ b.strengths|length }}</span>
+        <span class="fed-pill fed-pill-none">Fortalezas: {{ b.strengths_met }}/{{ b.strengths|length }}</span>
       {% endif %}
     </div>
     <div class="row g-3 mb-2">

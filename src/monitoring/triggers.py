@@ -884,13 +884,16 @@ def resolve_triggers_for_analysis(
     strategy_id: str,
     new_analysis_id: int,
     new_cutoff: str,
+    event_types: Optional[Sequence[str]] = None,
 ) -> int:
-    """Marks open DEEP-review triggers for `(cik, strategy_id)` up to `new_cutoff` as resolved."""
+    """Marks open DEEP-review triggers for `(cik, strategy_id)` up to `new_cutoff` as resolved (only
+    those of `event_types` when given: a review without LLM closes only the numeric ones)."""
+    only = f" AND event_type IN ({','.join('?' * len(event_types))})" if event_types else ""
     cur = conn.execute(
         "UPDATE monitoring_event SET status='resolved', resolved_by_analysis_id=?, decided_at=? "
         "WHERE cik=? AND (strategy_id=? OR strategy_id='') AND recommends_deep=1 "
-        "AND status IN ('unread', 'read') AND event_date <= ?",
-        (new_analysis_id, _now(), cik, strategy_id, new_cutoff),
+        "AND status IN ('unread', 'read') AND event_date <= ?" + only,
+        (new_analysis_id, _now(), cik, strategy_id, new_cutoff, *(event_types or ())),
     )
     conn.commit()
     return cur.rowcount

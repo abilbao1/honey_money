@@ -200,7 +200,9 @@ def evaluate_new_money(
     alert_label = macro_contract.get("alert_label")
     vix_state = str(macro_contract.get("vix_state") or "normal")
     spy_state = str(tac.get("spy_state") or "normal")
-    is_macro_stressed = bool(macro_contract.get("stressed_tranches"))
+    from src import user_settings
+    is_macro_stressed = (bool(macro_contract.get("stressed_tranches"))
+                         and user_settings.value("macro_auto_prudent_tranches") == "on")
     is_macro_complacent = bool(vix_state == "complacencia" and spy_state == "alcista")
 
     default_tranches = list(tcfg["planning"]["default_tranches_pct"])

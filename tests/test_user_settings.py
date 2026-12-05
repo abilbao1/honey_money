@@ -57,3 +57,17 @@ def test_llm_mode_chosen_in_settings_wins(db, monkeypatch):
     assert llm.backend() == "skill"
     user_settings.save(db, {"deep_llm_mode": "none"})
     assert llm.backend() == "none"
+
+
+def test_macro_tranche_switch_can_be_turned_off(db):
+    from src.portfolio import allocator
+    snap = {"tactical": {"alert_level": 2, "alert_label": "Tensión"},
+            "technical_contract": {"alert_level": 2, "alert_label": "Tensión", "stressed_tranches": True}}
+    pf = {"summary": {}, "open_positions": [], "by_strategy": []}
+    wl = {"active": []}
+    on = allocator.evaluate_new_money(db, 1000.0, "EUR", pf, wl, {}, snap, as_of="2026-12-01")
+    assert on["macro"]["is_stressed"] is True
+    user_settings.save(db, {"macro_auto_prudent_tranches": "off"})
+    off = allocator.evaluate_new_money(db, 1000.0, "EUR", pf, wl, {}, snap, as_of="2026-12-01")
+    assert off["macro"]["is_stressed"] is False
+    assert off["macro"]["tranche_scheme_pct"] == tech_cfg.load()["planning"]["default_tranches_pct"]

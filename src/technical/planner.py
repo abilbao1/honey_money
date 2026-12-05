@@ -72,7 +72,8 @@ def build_position_plan(
 
     vix_state = macro_contract.get("vix_state", "normal")
     macro_level = int(macro_contract.get("alert_level") or 0)
-    macro_stressed = bool(macro_contract.get("stressed_tranches"))
+    from src import user_settings
+    macro_stressed = bool(macro_contract.get("stressed_tranches")) and user_settings.value("macro_auto_prudent_tranches") == "on"
     hy_wide = bool(macro_contract.get("hy_sharp_widening"))
 
     raw_pos_pct = float(current_position_pct)
