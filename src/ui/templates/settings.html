@@ -28,6 +28,13 @@
                 {% if s.unit %}<span class="input-group-text">{{ s.unit }}</span>{% endif %}
               </div>
             {% endif %}
+            {% if s.key == 'deep_llm_mode' %}
+              <div class="alert {{ 'alert-warning' if s.value == 'none' else 'alert-secondary' }} py-2 px-3 small mt-2 mb-1">
+                <strong>Sin LLM no se detecta:</strong>
+                <ul class="mb-1 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
+                Sí se mantienen las compras y ventas de directivos (Form 4) y la medida de cuánto cambia el texto de riesgos del 10-K.
+              </div>
+            {% endif %}
             <div class="form-hint small">
               {% if s.help %}{{ s.help }} {% endif %}
               {% if s.kind != 'choice' and s.default_shown %}Por defecto: {{ s.default_shown }}{% if s.unit %} {{ s.unit }}{% endif %}.{% endif %}
@@ -39,10 +46,9 @@
   </div>
   <div class="card-footer d-flex flex-wrap gap-2 justify-content-between">
     <button type="submit" class="btn btn-primary btn-sm">Guardar ajustes</button>
-    {% if user.any_overridden %}
-      <button type="submit" formaction="/settings/user/reset" class="btn btn-outline-secondary btn-sm"
-              onclick="return confirm('¿Volver a todos los valores por defecto?');">Restablecer valores por defecto</button>
-    {% endif %}
+    <button type="submit" formaction="/settings/user/reset" class="btn btn-outline-danger btn-sm"
+            {% if not user.any_overridden %}disabled title="Ya estás usando los valores por defecto"{% endif %}
+            onclick="return confirm('¿Volver a todos los valores por defecto? Se borran tus ajustes (también la liquidez).');">Restablecer valores por defecto</button>
   </div>
 </form>
 

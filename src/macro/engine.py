@@ -16,6 +16,7 @@ import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.deep import fmt as F
+from src.deep.llm import backend as _llm_backend
 from src.macro.config import load
 from src.macro.fetch import SeriesPoints, fetch_finnhub_general, load_all_series
 from src.screening.config.settings import settings
@@ -96,11 +97,9 @@ def _evaluate_rates(us2y: Dict[str, Any], us10y: Dict[str, Any], real10y: Dict[s
                     cfg: Dict[str, Any]) -> Dict[str, Any]:
     th = cfg["thresholds"]["rates"]
     hurdle = cfg["thresholds"]["equity_hurdle_rate_pct"]
-    strat_hurdles = cfg["thresholds"].get("strategy_hurdle_rates_pct") or {
-        "VALUE_INVESTING": hurdle,
-        "MID_LARGE_COMPOUNDER": hurdle + 1.0,
-        "SMALL_CAP_ASYMMETRY": hurdle + 2.0,
-    }
+    # Each strategy's required return is its DEEP discount rate (config/deep_strategies/), not a copy here.
+    from src.deep.run import policy
+    strat_hurdles = {sid: round(policy(sid).discount_rate * 100.0, 2) for sid in cfg["allocation"]["base_weights"]}
     v_2y, v_nom, v_real = us2y.get("value"), us10y.get("value"), real10y.get("value")
 
     if v_real is not None:
@@ -112,9 +111,9 @@ def _evaluate_rates(us2y: Dict[str, Any], us10y: Dict[str, Any], real10y: Dict[s
 
     if v_2y is None:
         us2y_level = "sin_dato"
-    elif v_2y >= th.get("short_high", 4.25):
+    elif v_2y >= th["short_high"]:
         us2y_level = "altos"
-    elif v_2y <= th.get("short_low", 2.0):
+    elif v_2y <= th["short_low"]:
         us2y_level = "bajos"
     else:
         us2y_level = "moderados"
@@ -186,24 +185,24 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], ccc: Dict[str, Any
 
     if v_ccc is None:
         ccc_state = "sin_dato"
-    elif v_ccc >= th.get("ccc_stress", 12.0):
+    elif v_ccc >= th["ccc_stress"]:
         ccc_state = "estres"
-    elif v_ccc >= th.get("ccc_tense", 9.5):
+    elif v_ccc >= th["ccc_tense"]:
         ccc_state = "tenso"
     else:
         ccc_state = "normal"
 
     if v_nfci is None:
         nfci_state = "sin_dato"
-    elif v_nfci >= th.get("nfci_stress", 0.5):
+    elif v_nfci >= th["nfci_stress"]:
         nfci_state = "estres"
-    elif v_nfci >= th.get("nfci_tight", 0.0):
+    elif v_nfci >= th["nfci_tight"]:
         nfci_state = "restrictivas"
     else:
         nfci_state = "acomodaticias"
 
-    dir_3m = th.get("hy_direction_3m_pts", 0.50)
-    dir_1m = th.get("hy_direction_1m_pts", 0.40)
+    dir_3m = th["hy_direction_3m_pts"]
+    dir_1m = th["hy_direction_1m_pts"]
     if (jump_3m is not None and jump_3m >= dir_3m) or (jump_1m is not None and jump_1m >= dir_1m):
         direction = "ensanchandose"
     elif (jump_3m is not None and jump_3m <= -dir_3m) or (jump_1m is not None and jump_1m <= -dir_1m):
@@ -215,7 +214,7 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], ccc: Dict[str, Any
 
     sharp_1m = bool(jump_1m is not None and jump_1m >= th["hy_jump_1m_alert"])
     sharp_3m = bool(jump_3m is not None and jump_3m >= th["hy_jump_3m_alert"])
-    ccc_sharp_3m = bool(ccc_3m is not None and ccc_3m >= th.get("ccc_jump_3m_alert", 1.5))
+    ccc_sharp_3m = bool(ccc_3m is not None and ccc_3m >= th["ccc_jump_3m_alert"])
     sharp_any = sharp_1m or sharp_3m or ccc_sharp_3m
 
     if state == "estres":
@@ -369,8 +368,8 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
                        credit: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
     th_v = cfg["thresholds"]["vix"]
     th_s = cfg["thresholds"]["spy"]
-    th_q = cfg["thresholds"].get("qqq") or {"sma_window": 200, "pullback_drawdown": -0.15, "bear_drawdown": -0.25}
-    th_i = cfg["thresholds"].get("iwm") or {"sma_window": 200, "pullback_drawdown": -0.10, "bear_drawdown": -0.20}
+    th_q = cfg["thresholds"]["qqq"]
+    th_i = cfg["thresholds"]["iwm"]
     v_vix, v_vix3m = vix_s.get("value"), vix3m_s.get("value")
 
     if v_vix is None:
@@ -618,17 +617,17 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
         _apply("qqq_pullback_opportunity", "Corrección en Growth (QQQ ≥ 15 % bajo máximos) → oportunidad contraria para Compounders de calidad.")
 
     # 4. Internal FAST/DEEP valuation thermometer (when strategies have real local runs / DEEP analyses)
-    itcfg = acfg.get("internal_thermometer") or {}
-    min_deep = int(itcfg.get("min_deep_analysed", 2))
-    att_ex = float(itcfg.get("attractive_excess_return_pts", 0.03))
-    str_ex = float(itcfg.get("stretched_excess_return_pts", 0.0))
-    att_tilt = float(itcfg.get("attractive_tilt", 0.04))
-    str_tilt = float(itcfg.get("stretched_tilt", -0.04))
-    fast_att = float(itcfg.get("fast_val_attractive", 85.0))
-    fast_str = float(itcfg.get("fast_val_stretched", 55.0))
-    fast_tilt = float(itcfg.get("fast_val_tilt", 0.03))
-    scar_tilt = float(itcfg.get("scarcity_tilt", -0.03))
-    hurdles = rates.get("strategy_hurdle_rates_pct") or {}
+    itcfg = acfg["internal_thermometer"]
+    min_deep = int(itcfg["min_deep_analysed"])
+    att_ex = float(itcfg["attractive_excess_return_pts"])
+    str_ex = float(itcfg["stretched_excess_return_pts"])
+    att_tilt = float(itcfg["attractive_tilt"])
+    str_tilt = float(itcfg["stretched_tilt"])
+    fast_att = float(itcfg["fast_val_attractive"])
+    fast_str = float(itcfg["fast_val_stretched"])
+    fast_tilt = float(itcfg["fast_val_tilt"])
+    scar_tilt = float(itcfg["scarcity_tilt"])
+    hurdles = rates["strategy_hurdle_rates_pct"]
     labels = acfg["strategy_labels"]
 
     for sid in list(weights):
@@ -636,7 +635,7 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
         if not info:
             continue
         lbl = labels.get(sid, sid).split(" (")[0]
-        hurdle_dec = float(hurdles.get(sid, rates.get("hurdle_rate_pct", 9.0))) / 100.0
+        hurdle_dec = float(hurdles[sid]) / 100.0
         d_ret = info.get("deep_weighted_return_median")
         val_med = info.get("selected_valuation_median")
         if (info.get("deep_analysed") or 0) >= min_deep and d_ret is not None:
@@ -742,7 +741,7 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
     c = cfg or load()
     win = c["windows_trading_days"]
     hyrs = c["history_years"]
-    min_pyrs = float(c.get("min_percentile_years", 5.0))
+    min_pyrs = float(c["min_percentile_years"])
 
     keys = ("us2y", "us10y", "us10y_real", "curve_10y_2y", "hy_oas", "bbb_oas", "ccc_oas", "nfci",
             "vix", "vix3m", "spy", "qqq", "iwm")
@@ -809,7 +808,7 @@ def run(cutoff: Optional[str] = None, online: bool = True,
     series = load_all_series(cut, online=online)
     snap = evaluate(series, cut)
 
-    if explain:
+    if explain and _llm_backend() != "none":       # the commentary needs an LLM
         from src.db import connect
         from src.macro.explain import run_explain
 

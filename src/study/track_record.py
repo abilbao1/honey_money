@@ -388,6 +388,7 @@ def load_forward_registry(
             "avg_excess_spy": statistics.mean(exs) if exs else None,
             "beat_spy_pct": (sum(1 for e in exs if e > 0) / len(exs)) if exs else None,
             "max_days_held": max(days_list) if days_list else 0,
+            "recent_sample": (max(days_list) if days_list else 0) < load_portfolio_cfg()["track_record"]["recent_sample_days"],
             "min_cutoff": min((x["cutoff"] for x in items if x["cutoff"]), default=None),
         },
         "by_strategy": by_strat,
@@ -556,6 +557,7 @@ def load_projection_calibration(
             "price": float(px),
             "bear_vs_price": (b_mid / px - 1.0) if b_mid is not None else None,
             "base_vs_price": (n_mid / px - 1.0) if n_mid is not None else None,
+            "base_optimistic": n_mid is not None and (n_mid / px - 1.0) > load_portfolio_cfg()["track_record"]["optimistic_base_upside"],
             "bull_vs_price": (u_mid / px - 1.0) if u_mid is not None else None,
         })
 

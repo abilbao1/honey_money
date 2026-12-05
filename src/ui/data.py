@@ -20,6 +20,7 @@ from src.deep import llm as deep_llm
 from src.deep import report as R
 from src.deep.config import default_profile, load as load_deep_cfg, strategy_profile
 from src.deep.fast_reader import read_fast_run
+from src.portfolio.market import sector_label
 from src.screening.config.settings import settings
 from src.technical import report as TR
 
@@ -207,6 +208,32 @@ _FAST_REASONS_ES = [
 ]
 
 
+_FAST_PENALTIES_ES = {
+    "restatement": "reexpresión contable", "material_weakness": "debilidad material de control",
+    "adverse_icfr": "opinión adversa sobre control interno", "late_filing": "presentación tardía",
+    "extreme_leverage": "deuda extrema", "extreme_dilution": "dilución extrema", "serial_dilution": "dilución repetida",
+    "chronic_underinvestment": "inversión insuficiente crónica", "debt_funded_payout": "reparto pagado con deuda",
+    "low_f_score": "F-score bajo", "operating_loss": "pérdidas operativas", "short_runway": "poca caja para aguantar",
+}
+_FAST_TERMS_ES = {
+    "ASSET_LIGHT": "poco capital", "HIGH_TURNOVER": "alta rotación", "CAPITAL_INTENSIVE": "intensivo en capital",
+    "UNKNOWN": "sin clasificar", "MATURE": "madura", "GROWTH": "crecimiento", "MATCH": "coincide",
+    "BLOCKED": "bloqueada", "MISMATCH": "no coincide",
+}
+
+
+def fast_penalties_es(text: str) -> str:
+    """FAST penalties («extreme_leverage -16.91; …») in Spanish, for display."""
+    import re
+
+    def one(part: str) -> str:
+        name, _, rest = part.strip().partition(" ")
+        label = _FAST_PENALTIES_ES.get(name, name.replace("_", " "))
+        return f"{label} {re.sub(r'(\d)\.(\d)', r'\1,\2', rest)}".strip()
+
+    return "; ".join(one(p) for p in (text or "").split(";") if p.strip())
+
+
 def fast_reason_es(reason: str) -> str:
     """The FAST selection reason (written in English in the run files) in Spanish, for display."""
     import re
@@ -251,16 +278,12 @@ def list_fast_runs() -> List[Dict[str, Any]]:
 
 
 def _strategy_selection_cfg(strategy_id: str) -> Dict[str, Any]:
-    cfg_dir = REPO_ROOT / "config" / "strategies"
-    if cfg_dir.is_dir():
-        for p in cfg_dir.glob("*.json"):
-            try:
-                raw = json.loads(p.read_text(encoding="utf-8"))
-                if raw.get("strategy_id") == strategy_id:
-                    return raw.get("selection") or {}
-            except Exception:
-                continue
-    return {"min_quality": 70, "auto_threshold": 90, "manual_threshold": 80, "max_auto_companies": 10}
+    """The FAST selection gate of a strategy (config/strategies/<id>.json `selection`)."""
+    for p in (REPO_ROOT / "config" / "strategies").glob("*.json"):
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if raw.get("strategy_id") == strategy_id:
+            return raw["selection"]
+    raise KeyError(f"No hay configuración de FAST para la estrategia {strategy_id} en config/strategies/")
 
 
 def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
@@ -280,10 +303,10 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
     rpath = Path(selected_meta["path"])
     csv_path = rpath / "company_scores.csv"
     sel_cfg = _strategy_selection_cfg(selected_meta["strategy_id"])
-    qmin = float(sel_cfg.get("min_quality", 70))
-    auto_t = float(sel_cfg.get("auto_threshold", 90))
-    manual_t = float(sel_cfg.get("manual_threshold", 80))
-    max_auto = int(sel_cfg.get("max_auto_companies", 10))
+    qmin = float(sel_cfg["min_quality"])
+    auto_t = float(sel_cfg["auto_threshold"])
+    manual_t = float(sel_cfg["manual_threshold"])
+    max_auto = int(sel_cfg["max_auto_companies"])
 
     # Optional coverage & CIK map from company_scores.json
     extra_by_ticker: Dict[str, Dict[str, Any]] = {}
@@ -346,11 +369,11 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 "pillar_shareholder": _safe_float(row.get("pillar_shareholder")),
                 "pillar_growth": _safe_float(row.get("pillar_growth")),
                 "pillar_reinvestment": _safe_float(row.get("pillar_reinvestment")),
-                "penalties": row.get("penalties", ""),
-                "industry": row.get("industry", ""),
-                "business_model": row.get("business_model", ""),
-                "life_cycle": row.get("life_cycle_adjusted", ""),
-                "ten_k_check": ten_k,
+                "penalties": fast_penalties_es(row.get("penalties", "")),
+                "industry": sector_label(row.get("industry", "")) if row.get("industry") else "",
+                "business_model": _FAST_TERMS_ES.get(row.get("business_model", ""), row.get("business_model", "")),
+                "life_cycle": _FAST_TERMS_ES.get(row.get("life_cycle_adjusted", ""), row.get("life_cycle_adjusted", "")),
+                "ten_k_check": _FAST_TERMS_ES.get(ten_k, ten_k),
                 "reason": fast_reason_es(row.get("reason", "")),
             })
 
@@ -567,8 +590,8 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
             mos = num.get("margin_of_safety") or {}
             w_ret = num.get("weighted_return")
             pol = num.get("policy") or {}
-            rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
-            w_col = R._return_color(w_ret, rate)
+            rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
+            w_col = R.return_color(w_ret, rate)
             rev = d.get("review")
             strengths = d.get("strengths") or []
             s_met = sum(1 for x in strengths if x["met"])
@@ -658,8 +681,8 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
         mos = num.get("margin_of_safety") or {}
         w_ret = num.get("weighted_return")
         pol = num.get("policy") or {}
-        rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
-        w_col = R._return_color(w_ret, rate)
+        rate = float(pol.get("discount_rate") or prof["scenarios"]["discount_rate"])
+        w_col = R.return_color(w_ret, rate)
 
         # 10 questions (summary cards + full detail HTML reusing html_report formatters)
         intro_txt = R._intro_of(d, text) or (ans[0][1] if ans else "")
@@ -1172,7 +1195,7 @@ def load_portfolio_view() -> Dict[str, Any]:
         "config": cfg,
         "strategy_choices": list(cfg["strategies"].items()),
         "exit_reasons": pf_journal.exit_reasons(cfg),
-        "default_target_weight_pct": round(float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12)) * 100.0, 1),
+        "default_target_weight_pct": round(float(cfg["new_money"]["default_target_position_weight"]) * 100.0, 1),
     }
 
 
@@ -1453,7 +1476,7 @@ def load_company_360_view(
         deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso)
 
         # Live Technical plan adjusted to REAL portfolio weight & user's target position weight
-        default_tw = float((cfg.get("new_money") or {}).get("default_target_position_weight", 0.12))
+        default_tw = float(cfg["new_money"]["default_target_position_weight"])
         if open_position is not None:
             real_weight = float(open_position["weight"])
             eff_target_w = float(open_position["effective_target_weight"])

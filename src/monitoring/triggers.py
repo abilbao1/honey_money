@@ -393,6 +393,21 @@ def _evaluate_insiders_for_cik(
 _INDIVIDUAL_SALES = ("insider_sale_ceo_cfo", "insider_sale_officer", "insider_sale_context")
 
 
+def _drop_folded_sales(conn: sqlite3.Connection, cluster: Dict[str, Any], window_days: int) -> int:
+    """Deletes the unread individual alerts of the cluster's members in its window (recorded before the
+    cluster existed, or by an older version): the same sales must count once."""
+    start = (date.fromisoformat(cluster["event_date"][:10]) - timedelta(days=window_days)).isoformat()
+    owners = set(cluster["payload"]["owners"])
+    rows = conn.execute(
+        f"SELECT id, payload_json FROM monitoring_event WHERE cik=? AND status='unread' AND event_date BETWEEN ? AND ? "
+        f"AND event_type IN ({','.join('?' * len(_INDIVIDUAL_SALES))})",
+        (cluster["cik"], start, cluster["event_date"], *_INDIVIDUAL_SALES),
+    ).fetchall()
+    ids = [r["id"] for r in rows if json.loads(r["payload_json"] or "{}").get("owner") in owners]
+    conn.executemany("DELETE FROM monitoring_event WHERE id=?", [(i,) for i in ids])
+    return len(ids)
+
+
 def _price_on_or_before(df: Optional[pd.DataFrame], target_date: str) -> Tuple[Optional[float], Optional[str]]:
     if df is None or df.empty:
         return None, None
@@ -616,6 +631,8 @@ def evaluate_triggers(
         for iev in ins_events:
             iev.setdefault("strategy_id", "")
             new_events += int(record_event(conn, iev))
+            if iev["event_type"] == "insider_sale_cluster":
+                _drop_folded_sales(conn, iev, int(c["triggers"]["insiders"]["aggregation_window_days"]))
 
         # Update per-company incremental sync watermark
         upsert(

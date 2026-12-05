@@ -63,6 +63,35 @@ FF12_LABELS = {
 }
 
 
+# Spanish names of the Fama-French 48 industries, keyed by the English name stored with each company
+# (config/industries_ff48.json keeps the English names: DEEP prompts use them).
+FF48_LABELS = {
+    "Agriculture": "Agricultura", "Food Products": "Alimentación", "Candy & Soda": "Dulces y refrescos",
+    "Beer & Liquor": "Cerveza y licores", "Tobacco Products": "Tabaco", "Recreation": "Ocio y juguetes",
+    "Entertainment": "Entretenimiento", "Printing and Publishing": "Edición e impresión",
+    "Consumer Goods": "Bienes de consumo", "Apparel": "Ropa y calzado", "Healthcare": "Servicios sanitarios",
+    "Medical Equipment": "Equipos médicos", "Pharmaceutical Products": "Farmacéuticas", "Chemicals": "Química",
+    "Rubber and Plastic Products": "Caucho y plástico", "Textiles": "Textil",
+    "Construction Materials": "Materiales de construcción", "Construction": "Construcción",
+    "Steel Works Etc": "Siderurgia", "Fabricated Products": "Productos metálicos", "Machinery": "Maquinaria",
+    "Electrical Equipment": "Equipos eléctricos", "Automobiles and Trucks": "Automóviles y camiones",
+    "Aircraft": "Aeronáutica", "Shipbuilding, Railroad Equipment": "Naval y ferroviario", "Defense": "Defensa",
+    "Precious Metals": "Metales preciosos", "Non-Metallic and Industrial Metal Mining": "Minería",
+    "Coal": "Carbón", "Petroleum and Natural Gas": "Petróleo y gas", "Utilities": "Servicios públicos",
+    "Communication": "Telecomunicaciones", "Personal Services": "Servicios personales",
+    "Business Services": "Servicios a empresas", "Computers": "Ordenadores", "Electronic Equipment": "Electrónica y semiconductores",
+    "Measuring and Control Equipment": "Instrumentos de medida y control", "Business Supplies": "Suministros de oficina",
+    "Shipping Containers": "Envases y embalaje", "Transportation": "Transporte", "Wholesale": "Distribución mayorista",
+    "Retail": "Comercio minorista", "Restaurants, Hotels, Motels": "Restaurantes y hoteles", "Banking": "Banca",
+    "Insurance": "Seguros", "Real Estate": "Inmobiliario", "Trading": "Servicios financieros", "Almost Nothing": "Otros",
+}
+
+
+def industry_label(ff48: Optional[str]) -> str:
+    """Spanish name of a Fama-French 48 industry (the stored name itself when unknown)."""
+    return FF48_LABELS.get(str(ff48 or ""), str(ff48 or ""))
+
+
 def sector_label(ff12: Optional[str]) -> str:
     """Spanish name of a Fama-French 12 industry code (the code itself when unknown)."""
     return FF12_LABELS.get(str(ff12 or "Other"), str(ff12))

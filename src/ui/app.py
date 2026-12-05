@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 
 from src.db import connect
 from src.portfolio import store as pf_store
-from src.portfolio.market import sector_label
+from src.portfolio.market import industry_label, sector_label
 from src.screening.config.settings import settings
 from src.ui import data as D
 from src.ui.jobs import job_manager
@@ -134,8 +134,11 @@ def create_app() -> FastAPI:
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["pct"] = _fmt_pct
     templates.env.filters["sector"] = sector_label
+    templates.env.filters["industry"] = industry_label
     templates.env.filters["strategy"] = D.strategy_label
     templates.env.filters["state"] = _fmt_state
+    from src.user_settings import NO_LLM_BLIND_SPOTS
+    templates.env.globals["no_llm_blind_spots"] = NO_LLM_BLIND_SPOTS
     templates.env.filters["plan_status"] = _fmt_plan_status
     templates.env.filters["pts"] = _fmt_pts
     templates.env.filters["usd"] = _fmt_usd

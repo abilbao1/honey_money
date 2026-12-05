@@ -20,6 +20,18 @@ LLM_MODES = {
     "none": "Sin LLM: ficha básica calculada solo con Python",
 }
 
+# What only the reading of the documents by an LLM finds: shown wherever the mode without LLM is
+# chosen or its basic sheet is read. (Form 4 insider trades and how much of the 10-K risk text
+# changed are computed in Python and stay available.)
+NO_LLM_BLIND_SPOTS = [
+    "Concentración en un producto, un cliente o una patente, y sus vencimientos.",
+    "Dependencia de la regulación o de dinero público (sanidad, educación…), venta directa o multinivel, modas y picos puntuales de demanda.",
+    "Qué ha cambiado en los factores de riesgo del 10-K: se mide cuánto texto cambia, no qué dice.",
+    "Lo que cuentan los 8-K: relevos en la dirección, litigios, acuerdos o reestructuraciones.",
+    "Gastos e ingresos extraordinarios (el margen de partida no se limpia) y si la dirección cumple lo que anuncia.",
+    "La ventaja competitiva, la tesis y su antítesis, y el tono de las noticias.",
+]
+
 # key -> where its default lives (config file and dotted path; None = no default in config/), how it
 # is shown and its limits. kind: money (€), pct (fraction shown as %), days, choice, tranches (3 pct).
 SETTINGS: List[Dict[str, Any]] = [

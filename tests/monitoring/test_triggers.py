@@ -11,6 +11,7 @@ from src.monitoring.triggers import (
     evaluate_triggers,
     get_last_weekly_review,
     mark_weekly_reviewed,
+    record_event,
     resolve_triggers_for_analysis,
     update_event_status,
 )
@@ -242,6 +243,10 @@ def test_insider_cluster_folds_the_individual_alerts_of_its_members(tmp_path: Pa
     }
     for idx, k in enumerate(xml_map):
         xml_map[k] = xml_map[k].replace(b"000111", f"00011{idx}".encode())
+    # An individual alert for the same sale left by an earlier run must disappear too
+    record_event(conn, {"cik": "0000910521", "ticker": "DECK", "event_type": "insider_sale_ceo_cfo", "severity": "trigger",
+                        "source": "insiders", "event_date": "2026-04-10", "dedup_key": "old-individual",
+                        "title": "t", "payload": {"owner": "Alice CEO"}, "recommends_deep": True})
     evaluate_triggers(conn, "2026-04-15", mkt, online=False, filings_fetcher=lambda *_: f4_rows,
                       form4_fetcher=lambda cik, r, onl: xml_map.get(r["accessionNumber"]))
     rows = [dict(r) for r in conn.execute("SELECT event_type, recommends_deep, detail FROM monitoring_event").fetchall()]

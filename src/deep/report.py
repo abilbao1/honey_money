@@ -160,7 +160,8 @@ def _worst(colors: List[Optional[str]]) -> Optional[str]:
     return None
 
 
-def _return_color(r: Optional[float], rate: float) -> Optional[str]:
+def return_color(r: Optional[float], rate: float) -> Optional[str]:
+    """Colour of an implied return against the strategy's required return (config/deep.json question_colors)."""
     if r is None:
         return None
     qc = load()["question_colors"]
@@ -223,10 +224,10 @@ def _eval_color(q_spec: Dict[str, Any], d: Dict[str, Any], fast_rec, profile: Di
         return "red" if bb and not bb.get("holds") else "amber" if (fall is not None and fall < 0) or cust else "green"
     if rule == "return_base":
         sc = (d["res"].get("numbers") or {}).get("scenarios") or {}
-        return _return_color((sc.get("base") or {}).get("implied_return"), rate)
+        return return_color((sc.get("base") or {}).get("implied_return"), rate)
     if rule == "return_weighted":
         w = (d["res"].get("numbers") or {}).get("weighted_return")
-        return _return_color(w, rate)
+        return return_color(w, rate)
     if rule == "invalidation_rules":
         inv = [r for r in d["rules"] if r["kind"] == "invalidation"]
         ms = [r for r in d["rules"] if r["kind"] == "confirm"]

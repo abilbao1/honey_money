@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Configuration for Portfolio, Watchlist, Investment Journal, New Money Assistant, fast market updates, dividend withholding defaults and portfolio risk alerts.",
   "base_currency": "EUR",
   "market": {
@@ -29,6 +29,10 @@
   },
   "watchlist": {
     "near_ceiling_pct": 0.05
+  },
+  "track_record": {
+    "recent_sample_days": 30,
+    "optimistic_base_upside": 0.45
   },
   "journal": {
     "exit_reasons": [

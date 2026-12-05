@@ -109,7 +109,7 @@
           </td>
           <td class="text-end num">
             {% if w.expected_return is not none %}
-              <span class="fed-pill {% if w.expected_return >= 0.11 %}fed-pill-green{% elif w.expected_return >= 0.09 %}fed-pill-amber{% else %}fed-pill-red{% endif %}">
+              <span class="fed-pill fed-pill-{{ w.expected_return_color or 'none' }}">
                 {{ w.expected_return|pct(1) }}
               </span>
             {% else %}

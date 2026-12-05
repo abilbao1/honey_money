@@ -203,7 +203,7 @@ def _market(cik: str, ticker: str, cutoff: str, cf) -> Optional[Dict[str, float]
 def policy(profile_or_id: Union[Dict[str, Any], str]) -> V.Policy:
     prof = strategy_profile(profile_or_id) if isinstance(profile_or_id, str) else profile_or_id
     v = load()["valuation"]
-    rate = float((prof.get("scenarios") or {}).get("discount_rate", 0.09))
+    rate = float(prof["scenarios"]["discount_rate"])
     return V.Policy(rate, v["terminal_growth"], v["explicit_years"], v["fade_years"])
 
 

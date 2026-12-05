@@ -550,6 +550,11 @@ def _review_narrative(conn: sqlite3.Connection, a: sqlite3.Row, cutoff: str, ass
     if not need_llm:
         note = f"Sin cambios desde la revisión anterior ({prev['cutoff']}): estado {assessment['thesis_state']}, nivel {assessment['alert_level']} ({assessment['alert_label']})."
         return None, note, note
+    from src.deep import llm
+    if llm.backend() == "none":       # mode without LLM (Ajustes): the note is the Python assessment itself
+        note = (f"Revisión sin LLM: estado {assessment['thesis_state']}, nivel {assessment['alert_level']} "
+                f"({assessment['alert_label']}). {assessment['reason']}")
+        return None, note, note
     vals = {
         "R:price": F.price(price) or "sin dato",
         "R:analysis_price": F.price(a["price"]) or "sin dato",

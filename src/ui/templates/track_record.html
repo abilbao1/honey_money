@@ -555,7 +555,7 @@
     <strong>Auditoría sin sesgo de supervivencia:</strong> cada vez que se registra una selección de FAST en la base de datos local (<code>deep_selection</code>), queda congelada con su fecha de corte, puntuación y precio, se decida analizar o no.
     {% if fs.total == 0 %}
       Todavía no hay selecciones reales registradas en <code>data/federales.db</code>.
-    {% elif fs.max_days_held < 30 %}
+    {% elif fs.recent_sample %}
       Muestra muy reciente (máximo <strong>{{ fs.max_days_held }}</strong> días desde el primer corte {{ fs.min_cutoff }}): los retornos solo serán informativos a partir de varios trimestres.
     {% endif %}
   </div>
@@ -842,7 +842,7 @@
             <td><code>{{ u.deep_version }}</code></td>
             <td class="text-end">{{ u.price|usd(2) }}</td>
             <td class="text-end text-danger">{{ u.bear_vs_price|pct(1, true) }}</td>
-            <td class="text-end fw-semibold {% if (u.base_vs_price or 0) > 0.45 %}text-warning{% endif %}">{{ u.base_vs_price|pct(1, true) }}</td>
+            <td class="text-end fw-semibold {% if u.base_optimistic %}text-warning{% endif %}">{{ u.base_vs_price|pct(1, true) }}</td>
             <td class="text-end text-success">{{ u.bull_vs_price|pct(1, true) }}</td>
           </tr>
           {% endfor %}

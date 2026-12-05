@@ -456,7 +456,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
     w_ret = num.get("weighted_return")
     pol = num.get("policy") or {}
     rate = float(pol.get("discount_rate", (prof.get("scenarios") or {}).get("discount_rate", 0.09)))
-    w_col = R._return_color(w_ret, rate)
+    w_col = R.return_color(w_ret, rate)
     mos = num.get("margin_of_safety") or {}
     n_tests = len((prof.get("checklist") or {}).get("tests") or {})
     pos, total = d["rank"]
@@ -602,7 +602,7 @@ def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]]
         w_chg = F.pct(comp.get("weighted_change"), 0, True) if "weighted_change" in comp else ""
         num = d["res"].get("numbers") or {}
         rate = float((num.get("policy") or {}).get("discount_rate", rate_default))
-        w_col = R._return_color(w_ret, rate)
+        w_col = R.return_color(w_ret, rate)
         mos = num.get("margin_of_safety") or {}
         mos_td = (f"<td class='num'>{_esc(F.pct(mos.get('weighted'), 0, True) or '—')} "
                   f"<span style='color:var(--muted)'>({_esc(F.pct(mos.get('no_growth'), 0, True) or '—')})</span></td>"

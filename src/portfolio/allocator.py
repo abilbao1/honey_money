@@ -326,9 +326,9 @@ def evaluate_new_money(
     w_amber = float(rcfg["position_weight_amber"])
     w_red = float(rcfg["position_weight_red"])
     sec_alert = float(rcfg["sector_weight_alert"])
-    default_tw = float(nmcfg.get("default_target_position_weight", w_amber))
-    max_alert_ok = int(nmcfg.get("max_thesis_alert_level", 1))
-    near_full = float(nmcfg.get("near_full_position_pct", 0.95))
+    default_tw = float(nmcfg["default_target_position_weight"])
+    max_alert_ok = int(nmcfg["max_thesis_alert_level"])
+    near_full = float(nmcfg["near_full_position_pct"])
 
     eligible: List[Dict[str, Any]] = []
     excluded: List[Dict[str, Any]] = []
@@ -584,6 +584,7 @@ def evaluate_new_money(
             "max_acceptable_price": round(float(eff_ceil), 2) if eff_ceil is not None else None,
             "distance_to_max_pct": round(float(px) / float(eff_ceil) - 1.0, 4) if (eff_ceil and eff_ceil > 0) else None,
             "expected_return": round(float(exp_ret), 6),
+            "expected_return_color": rec.get("expected_return_color"),
             "thesis_state": thesis_state,
             "alert_level": alert_level,
             "risk_level": rec.get("risk_level") or "bajo",

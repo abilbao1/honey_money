@@ -62,8 +62,8 @@ def _validate_target_weight(target_weight: Optional[float]) -> Optional[float]:
         return None
     w = float(target_weight)
     nm = load().get("new_money") or {}
-    lo = float(nm.get("min_target_position_weight", 0.01))
-    hi = float(nm.get("max_target_position_weight", 0.50))
+    lo = float(nm["min_target_position_weight"])
+    hi = float(nm["max_target_position_weight"])
     if not (math.isfinite(w) and lo <= w <= hi):
         raise ValueError(
             f"El peso objetivo por empresa debe estar entre {lo*100:.0f} % y {hi*100:.0f} %."

@@ -1,6 +1,6 @@
 {
-  "version": "2.1.0",
-  "description": "Deterministic market-climate and multi-strategy context for Value, Mid/Large Compounders and Small/Micro Caps (daily/weekly market prices + credit direction/CCC/NFCI + short-term 2Y rates + IWM/QQQ/SPY + internal FAST/DEEP thermometer).",
+  "version": "2.2.0",
+  "description": "Deterministic market-climate and multi-strategy context for Value Investing, Compounders and Small Caps (each strategy's required return is its DEEP discount rate) (daily/weekly market prices + credit direction/CCC/NFCI + short-term 2Y rates + IWM/QQQ/SPY + internal FAST/DEEP thermometer).",
   "cache_max_age_hours": 12,
   "history_years": 10,
   "min_percentile_years": 5.0,
@@ -34,11 +34,6 @@
   },
   "thresholds": {
     "equity_hurdle_rate_pct": 9.0,
-    "strategy_hurdle_rates_pct": {
-      "VALUE_INVESTING": 9.0,
-      "MID_LARGE_COMPOUNDER": 10.0,
-      "SMALL_CAP_ASYMMETRY": 11.0
-    },
     "rates": {
       "real_high": 2.0,
       "real_low": 0.5,

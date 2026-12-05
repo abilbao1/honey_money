@@ -25,7 +25,7 @@
       {% if m %}
         <span class="badge bg-secondary-lt text-body num">10A {{ m.rates.us10y.value|pts(2) }}</span>
         <span class="badge bg-secondary-lt text-body num">HY {{ m.credit.hy_oas.value|pts(2) }}</span>
-        <span class="badge {% if m.tactical.vix.value >= 22 %}bg-amber-lt text-amber{% else %}bg-secondary-lt text-body{% endif %} num">
+        <span class="badge {% if m.tactical.vix_state in ('cautela', 'panico') %}bg-amber-lt text-amber{% else %}bg-secondary-lt text-body{% endif %} num">
           VIX {{ m.tactical.vix.value|num(1) }}
         </span>
         <span class="badge bg-secondary-lt text-body num">SPY 52s {{ m.tactical.spy_drawdown_52w|pct(1, true) }}</span>
