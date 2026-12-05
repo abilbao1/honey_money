@@ -57,9 +57,9 @@ def test_regressions_and_new_cases_against_the_previous_run(tmp_path):
 def test_without_a_model_the_review_is_skipped(tmp_path, monkeypatch):
     conn = _db()
     rep = _two_runs(tmp_path, conn)
-    monkeypatch.setattr(health, "no_model", lambda: "no API key for the LLM providers (groq)")
+    monkeypatch.setattr(health, "no_model", lambda: "modo sin LLM elegido en Ajustes")
     out = health.review(conn, rep, force=True)
-    assert out["status"] == "skipped" and "API key" in out["detail"]
+    assert out["status"] == "skipped" and "sin LLM" in out["detail"]
     assert conn.execute("SELECT review FROM data_quality_run WHERE run_dir = ?", (rep["run_dir"],)).fetchone()[0].startswith("skipped")
 
 

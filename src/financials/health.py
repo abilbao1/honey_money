@@ -329,7 +329,7 @@ def review(conn: sqlite3.Connection, rep: Dict[str, Any], force: bool = False) -
     system, user, allowed = review_request(rep)
     try:
         key, answer = llm.ask(conn, f"health:{rep['strategy_id']}:{rep['cutoff']}", system, user)
-    except (llm.QuotaExhausted, llm.Unavailable) as e:
+    except llm.Unavailable as e:
         _set_review(conn, rep, f"skipped: {e}")
         return {"status": "skipped", "detail": str(e), "proposals": []}
     if answer is None:
@@ -346,25 +346,15 @@ def review(conn: sqlite3.Connection, rep: Dict[str, Any], force: bool = False) -
 
 
 def no_model() -> str:
-    """Why there is no model to review with ("" if there is one): the review disabled in config/data_health.json,
-    or the API backend without a key for any configured provider. The skill backend always has one (the queue)."""
-    import os
-
+    """Why there is no model to review with ("" if there is one): the review disabled in config/data_health.json
+    or the mode without LLM. With the LLM, the queue answered by the user's assistant always has one."""
     from src.deep import llm
 
     if not config()["review"].get("enabled", True):
         return "the review is disabled (config/data_health.json: review.enabled)"
     if llm.backend() == "none":
         return "modo sin LLM elegido en Ajustes"
-    if llm.backend() == "skill":
-        return ""
-    from src.llm.config import LLMConfigManager
-
-    cfg = LLMConfigManager.get_instance()
-    providers = [cfg.primary_provider] + list(cfg.fallback_providers)
-    if any(os.getenv(f"{p.upper()}_API_KEY") for p in providers):
-        return ""
-    return f"no API key for the LLM providers ({', '.join(providers)})"
+    return ""
 
 
 def _set_review(conn, rep, status: str) -> None:

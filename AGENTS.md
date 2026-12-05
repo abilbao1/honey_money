@@ -42,7 +42,7 @@ Cada fase se encarga con **contexto, objetivo y criterios de éxito**, no con un
 
 ```
 AGENTS.md  CLAUDE.md  README.md  pyproject.toml  requirements.txt  .env.example  .gitignore
-src/<modulo>/      código (screening, scoring, deep, technical, portfolio, news, llm, ui…)
+src/<modulo>/      código (screening, scoring, deep, technical, portfolio, news, ui…)
 tests/<modulo>/    tests espejo de src
 config/            estrategias y políticas (JSON/YAML versionados por número, sin hashes)
 data/              datos locales; fuera de git salvo fixtures pequeñas
@@ -51,7 +51,7 @@ docs/audits/       un documento por auditoría de cierre de fase
 docs/<modulo>/     diseño de un módulo, si hace falta (corto)
 ```
 
-- Paquetes actuales de `src/`: `screening` (filtro), `scoring` (Company Score), `fetch` (descargas), `deep`, `llm`; `pipeline.py` orquesta y `cli.py` define el comando.
+- Paquetes actuales de `src/`: `screening` (filtro), `scoring` (Company Score), `fetch` (descargas), `deep`; `pipeline.py` orquesta y `cli.py` define el comando.
 - Un único comando, `federales`, con un subcomando por etapa (`screen`, `score`, `run`, `fetch`…). Las etapas nuevas se añaden como subcomandos, no como scripts sueltos. La interfaz (Streamlit) es una capa fina que llama a la librería; no contiene lógica de negocio.
 - Una política o estrategia nueva sustituye a la anterior en el mismo fichero con la versión incrementada, salvo que el usuario pida conservar ambas.
 
@@ -77,7 +77,7 @@ Estas reglas salen de los problemas encontrados en la Fase 0.
 
 - **SEC EDGAR**: fuente principal de fundamentales, 8-K, Form 4, 13D/G. Respetar sus límites de peticiones y la cabecera User-Agent.
 - **Twelve Data**: plan gratuito; caché local obligatoria; pedir el histórico OHLC y calcular los indicadores en local.
-- **LLM**: siempre a través de `src/llm` (proveedor configurable; hoy Groq con gpt-oss). Pasar los documentos en el prompt y exigir citas. Respetar los límites del plan gratuito.
+- **LLM**: sin API de pago. Toda petición pasa por `src/deep/llm.py` a la cola `data/deep/queue/`; la contesta el asistente de la suscripción del usuario (Codex o Claude Code, lanzado por `src/deep/agent.py`) con la skill `deep-llm`. Pasar los documentos en el prompt y exigir citas.
 - **Embudo**: cada etapa solo procesa lo que ha superado la anterior. No ejecutar DEEP ni pedir datos técnicos sobre todo el universo.
 - Los resultados que dependan de una fecha guardan esa fecha (point-in-time), sin más maquinaria.
 

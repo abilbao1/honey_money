@@ -1,0 +1,145 @@
+"""Answers the DEEP queue with the coding assistant of the user's subscription (config/llm_agent.json).
+
+There is no paid API: every LLM request of federales is a file in data/deep/queue/ and the assistant
+(Codex by default, or Claude Code) answers it with the project skill `deep-llm`, run without a window.
+Light stages (readings, news) go to the cheap model and the rest to the better one. API keys are
+removed from the assistant's environment so it always uses the subscription, never paid tokens.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+from src.deep import llm
+from src.deep.config import ROOT
+
+CONFIG_PATH = ROOT / "config" / "llm_agent.json"
+SKILL = ".agents/skills/deep-llm/SKILL.md"
+
+
+@lru_cache(maxsize=1)
+def load() -> Dict[str, Any]:
+    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+
+
+def chosen() -> str:
+    """The assistant chosen in Ajustes, else the default of config/llm_agent.json."""
+    from src import user_settings
+    name = user_settings.stored().get("deep_agent") or load()["default_agent"]
+    return name if name in load()["agents"] else load()["default_agent"]
+
+
+def choices() -> Dict[str, str]:
+    return {k: v["label"] for k, v in load()["agents"].items()}
+
+
+def executable(name: str) -> Optional[str]:
+    """Path of the assistant's program: DEEP_AGENT_PATH, the PATH, its Windows app package or a glob."""
+    spec = load()["agents"][name]
+    if os.getenv("DEEP_AGENT_PATH"):
+        return os.getenv("DEEP_AGENT_PATH")
+    found = shutil.which(spec["executable"])
+    if found:
+        return found
+    if spec.get("appx_package") and os.name == "nt":
+        try:       # the WindowsApps folder cannot be listed: ask Windows where the package lives
+            out = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", f"(Get-AppxPackage -Name {spec['appx_package']}).InstallLocation"],
+                capture_output=True, text=True, timeout=30).stdout.strip().splitlines()
+        except (OSError, subprocess.SubprocessError):
+            out = []
+        for loc in out:
+            exe = Path(loc.strip()) / spec["appx_relative_path"]
+            if exe.is_file():
+                return str(exe)
+    if spec.get("glob"):
+        hits = sorted(glob.glob(os.path.expandvars(spec["glob"])), key=os.path.getmtime)
+        if hits:
+            return hits[-1]       # the newest installed version
+    return None
+
+
+def unanswered() -> List[Path]:
+    q = llm.queue_dir()
+    if not q.is_dir():
+        return []
+    return sorted(p for p in q.glob("*.request.json")
+                  if not p.with_name(p.name.replace(".request.json", ".response.json")).is_file())
+
+
+def tier(stage: str) -> str:
+    return "light" if stage.split(":")[0] in load()["light_stages"] else "strong"
+
+
+def prompt(files: List[Path]) -> str:
+    names = "\n".join(f"- {p.name}" for p in files)
+    return (f"Sigue las instrucciones de la skill del proyecto {SKILL} y contesta SOLO estas peticiones de "
+            f"{llm.queue_dir()} (escribe para cada una su <clave>.response.json):\n{names}\n"
+            "No toques nada más: ni el código, ni la base de datos, ni las peticiones. No ejecutes `federales`.")
+
+
+def command(name: str, exe: str, model: str) -> List[str]:
+    vals = {"project": str(ROOT), "queue": str(llm.queue_dir()), "model": model}
+    return [exe] + [a.format(**vals) for a in load()["agents"][name]["args"]]
+
+
+def answer_queue(echo: Callable[[str], None] = print) -> int:
+    """Runs the chosen assistant on the unanswered requests (cheap model for light stages, better
+    model for the rest). Returns how many new answers it wrote."""
+    if llm.backend() != "skill":
+        return 0
+    todo = unanswered()
+    if not todo:
+        return 0
+    name = chosen()
+    spec, cfg = load()["agents"][name], load()
+    exe = executable(name)
+    if not exe:
+        echo(f"No encuentro {spec['label']} en este equipo: instálalo o elige otro asistente en Ajustes. "
+             f"Las {len(todo)} peticiones siguen en {llm.queue_dir()}.")
+        return 0
+    groups: Dict[str, List[Path]] = {"light": [], "strong": []}
+    for p in todo:
+        stage = json.loads(p.read_text(encoding="utf-8")).get("stage", "")
+        groups[tier(stage)].append(p)
+    env = {k: v for k, v in os.environ.items() if k not in spec["strip_env"]}
+    log_dir = llm.queue_dir().parent / "agent_logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    before = len(todo)
+    for level, files in groups.items():
+        if not files:
+            continue
+        model = spec["models"][level]
+        echo(f"{spec['label']} ({model}) contesta {len(files)} petición(es)…")
+        log = log_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{name}-{level}.log"
+        with open(log, "w", encoding="utf-8") as out:
+            try:
+                res = subprocess.run(command(name, exe, model), input=prompt(files), text=True, encoding="utf-8",
+                                     cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                     timeout=cfg["timeout_seconds"])
+                code = res.returncode
+            except subprocess.TimeoutExpired:
+                code = "tiempo agotado"
+        if code != 0:
+            echo(f"  {spec['label']} terminó con error ({code}); detalle en {log}")
+    done = before - len(unanswered())
+    echo(f"  {done} de {before} peticiones contestadas.")
+    return done
+
+
+def run_until_answered(step: Callable[[], None], echo: Callable[[str], None] = print) -> None:
+    """Runs a federales step; while it leaves requests in the queue, lets the assistant answer them and
+    runs the step again (it picks the answers up and may ask the next ones), up to max_rounds."""
+    for _ in range(load()["max_rounds"]):
+        step()
+        if llm.backend() != "skill" or not unanswered():
+            return
+        if not answer_queue(echo):
+            return
+    if unanswered():
+        echo(f"Quedan {len(unanswered())} peticiones tras {load()['max_rounds']} vueltas; vuelve a lanzar la tarea.")

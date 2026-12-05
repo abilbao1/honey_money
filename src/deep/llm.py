@@ -3,11 +3,10 @@
 Every answer is kept in the `llm_call` table under the hash of its stage and prompt, so the same
 prompt is never asked twice: a run without new documents spends no tokens.
 
-Backends (chosen in Ajustes; else environment variable DEEP_LLM_BACKEND; else config/deep.json):
-- api:   src/llm (Groq, Gemini... configurable). If the daily quota runs out, DEEP stops and the next
-         run continues where it left off.
+Modes (chosen in Ajustes; else environment variable DEEP_LLM_BACKEND; else config/deep.json):
 - skill: the prompt is written to data/deep/queue/<key>.request.json and the run goes on with what
-         it can; the project skill `deep-llm` writes <key>.response.json; the next run picks it up.
+         it can; the coding assistant of the user's subscription (src/deep/agent.py, project skill
+         `deep-llm`) writes <key>.response.json; the next run picks it up. There is no paid API.
 - none:  no LLM at all. DEEP stops after the Python figures with a basic sheet (src/deep/run.basic_sheet).
 """
 import hashlib
@@ -15,7 +14,6 @@ import json
 import os
 import re
 import sqlite3
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -25,13 +23,8 @@ from src.deep.config import load
 from src.screening.config.settings import settings
 
 
-class QuotaExhausted(RuntimeError):
-    """The provider's daily quota is used up: stop and resume another day."""
-
-
 class Unavailable(RuntimeError):
-    """No provider could answer this request now (too large for the plan, overloaded): the company
-    stays at its stage and the next one goes on."""
+    """No LLM can answer (mode without LLM): the company stays at its stage and the next one goes on."""
 
 
 def env_or_config_backend() -> str:
@@ -40,9 +33,10 @@ def env_or_config_backend() -> str:
 
 
 def backend() -> str:
-    """skill, api or none. The mode chosen in Ajustes wins over DEEP_LLM_BACKEND and config/deep.json."""
+    """skill or none. The mode chosen in Ajustes wins over DEEP_LLM_BACKEND and config/deep.json."""
     from src import user_settings
-    return user_settings.stored().get("deep_llm_mode") or env_or_config_backend()
+    mode = user_settings.stored().get("deep_llm_mode") or env_or_config_backend()
+    return mode if mode in ("skill", "none") else "skill"
 
 
 def queue_dir() -> Path:
@@ -84,42 +78,20 @@ def ask(conn: sqlite3.Connection, stage: str, system: str, user: str) -> tuple:
     if backend() == "none":
         raise Unavailable("modo sin LLM elegido en Ajustes")
     cpt = load()["reading"]["chars_per_token"]
-    if backend() == "skill":
-        q = queue_dir()
-        req, resp = q / f"{key}.request.json", q / f"{key}.response.json"
-        if resp.is_file():
-            answer = parse_json(resp.read_text(encoding="utf-8"))
-            _store(conn, key, stage, "skill", "claude-code", "skill", len(system + user) // cpt,
-                   len(resp.read_text(encoding="utf-8")) // cpt, None, answer)
-            req.unlink(missing_ok=True)
-            resp.unlink(missing_ok=True)
-            return key, answer
-        if not req.is_file():
-            q.mkdir(parents=True, exist_ok=True)
-            req.write_text(json.dumps({"key": key, "stage": stage, "system": system, "user": user,
-                                       "created_at": _now()}, ensure_ascii=False, indent=1), encoding="utf-8")
-        return key, None
-    return key, _ask_api(conn, key, stage, system, user)
-
-
-def _ask_api(conn, key, stage, system, user) -> Dict[str, Any]:
-    from src.llm import LLMRequest, LLMRouter
-    from src.llm.exceptions import LLMDailyQuotaError, LLMProviderUnavailableError
-
-    profile = load()["llm"]["profiles"].get(stage.split(":")[0], "standard")
-    start = time.time()
-    try:
-        r = LLMRouter.get_instance().generate(LLMRequest(
-            agent_name=f"deep_{stage.split(':')[0]}", profile=profile, system_instruction=system, prompt=user,
-            response_format={"type": "json_object"}))
-    except LLMDailyQuotaError as e:
-        raise QuotaExhausted(str(e)) from e
-    except LLMProviderUnavailableError as e:
-        raise Unavailable(str(e)) from e
-    answer = parse_json(r.content)
-    _store(conn, key, stage, "api", r.provider, r.model, r.usage.prompt_tokens, r.usage.completion_tokens,
-           time.time() - start, answer)
-    return answer
+    q = queue_dir()
+    req, resp = q / f"{key}.request.json", q / f"{key}.response.json"
+    if resp.is_file():
+        text = resp.read_text(encoding="utf-8")
+        answer = parse_json(text)
+        _store(conn, key, stage, "skill", "agent", "skill", len(system + user) // cpt, len(text) // cpt, None, answer)
+        req.unlink(missing_ok=True)
+        resp.unlink(missing_ok=True)
+        return key, answer
+    if not req.is_file():
+        q.mkdir(parents=True, exist_ok=True)
+        req.write_text(json.dumps({"key": key, "stage": stage, "system": system, "user": user,
+                                   "created_at": _now()}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return key, None
 
 
 def _store(conn, key, stage, backend_name, provider, model, tin, tout, seconds, answer) -> None:

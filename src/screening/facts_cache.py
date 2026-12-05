@@ -102,10 +102,16 @@ class FactsCache:
         entry = {"crc": crc, "code": self.code, "filed_dates": dates,
                  "visible_max": visible_max(dates, data_cutoff), "mapped": mapped}
         path = self._path(entry_name)
-        tmp = path.with_suffix(".tmp")
+        tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")   # one per writer
         with open(tmp, "wb") as f:
             pickle.dump(entry, f, protocol=pickle.HIGHEST_PROTOCOL)
-        os.replace(tmp, path)
+        try:
+            os.replace(tmp, path)
+        except PermissionError:
+            # Windows: another process (the app, a parallel job) has the entry open. The cache is
+            # only a speed-up and that process is using an equivalent entry: skip this write.
+            tmp.unlink(missing_ok=True)
+            logger.debug(f"Cache entry in use, not replaced: {path}")
 
 
 # ---------------------------------------------------------------------------

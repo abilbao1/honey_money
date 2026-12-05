@@ -20,7 +20,7 @@ pip install -e . --no-deps
 
 `requirements.txt` fija las versiones exactas del entorno para garantizar reproducibilidad.
 
-Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y email (requisito de la SEC). Las claves de LLM son opcionales: por defecto DEEP usa la skill local `deep-llm` (`DEEP_LLM_BACKEND=skill`).
+Copia `.env.example` como `.env` y rellena `SEC_USER_AGENT` con tu nombre y email (requisito de la SEC). No hace falta ninguna clave de LLM: DEEP deja sus peticiones en una cola y la contesta el asistente de tu suscripción (Codex por defecto, o Claude Code), que la app lanza sola con la skill `deep-llm`. También puede funcionar sin LLM (Ajustes).
 
 ## Uso
 
@@ -82,7 +82,6 @@ src/
   screening/        filtro (higiene, reglas, sectores, distress, caché por empresa)
   scoring/          calidad por pilares, penalizaciones, valoración, selección, sesgos y contraste 10-K
   deep/             motor DEEP completo (documentos, señales, lectura, crecimiento 3 vías, tesis/antítesis, DCF, informes MD/HTML y seguimiento en 2 capas)
-  llm/              enrutador opcional de proveedores API (Groq / Gemini)
 config/             estrategias FAST/DEEP, prompts y parámetros económicos
 tests/              tests espejo de `src/`
 docs/

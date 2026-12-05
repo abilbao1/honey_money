@@ -1,0 +1,27 @@
+{
+  "version": "1.0.0",
+  "description": "The coding assistant of the user's subscription that answers the DEEP queue (data/deep/queue/) with the project skill deep-llm. No paid API. Light stages go to the cheap model, the rest to the better one.",
+  "default_agent": "codex",
+  "max_rounds": 6,
+  "timeout_seconds": 3600,
+  "light_stages": ["reading", "news"],
+  "agents": {
+    "codex": {
+      "label": "Codex (suscripción de ChatGPT)",
+      "executable": "codex",
+      "appx_package": "OpenAI.Codex",
+      "appx_relative_path": "app/resources/codex.exe",
+      "args": ["exec", "-C", "{project}", "--add-dir", "{queue}", "-s", "workspace-write", "-m", "{model}", "-"],
+      "strip_env": ["OPENAI_API_KEY", "CODEX_API_KEY"],
+      "models": {"light": "gpt-6-luna", "strong": "gpt-6.2-sol"}
+    },
+    "claude": {
+      "label": "Claude Code (suscripción de Claude)",
+      "executable": "claude",
+      "glob": "%LOCALAPPDATA%/Claude-Data/*/claude-code/*/*/claude.exe",
+      "args": ["-p", "--model", "{model}", "--permission-mode", "acceptEdits", "--allowedTools", "Read,Write,Glob", "--add-dir", "{queue}"],
+      "strip_env": ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
+      "models": {"light": "haiku", "strong": "sonnet"}
+    }
+  }
+}

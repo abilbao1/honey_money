@@ -178,13 +178,13 @@ def main(argv=None) -> int:
     if args.command == "fetch":
         _fetch(args)
     elif args.command == "health":
-        _health(args)
+        _with_agent(lambda: _health(args), args)
     elif args.command == "deep":
-        _deep(args, parser)
+        _with_agent(lambda: _deep(args, parser), args)
     elif args.command == "macro":
-        _macro(args)
+        _with_agent(lambda: _macro(args), args)
     elif args.command == "technical":
-        _technical(args)
+        _with_agent(lambda: _technical(args), args)
     elif args.command == "ui":
         _ui(args, parser)
     elif args.command == "update":
@@ -205,6 +205,19 @@ def main(argv=None) -> int:
         run_dir = args.run_dir or _default_run_dir(cutoff, args.strategy)
         pipeline.run(args.strategy, cutoff, run_dir, online=not args.offline, limit=args.limit)
     return 0
+
+
+def _with_agent(step, args) -> None:
+    """Runs a step that may ask the LLM; the assistant of the user's subscription answers the queue and
+    the step runs again until nothing is left (src/deep/agent.py). A forced new analysis is forced once."""
+    from src.deep import agent
+
+    def once():
+        step()
+        if hasattr(args, "force"):
+            args.force = False
+
+    agent.run_until_answered(once)
 
 
 def _study(args) -> None:

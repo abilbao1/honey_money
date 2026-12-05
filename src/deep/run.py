@@ -1062,12 +1062,8 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
         logger.info(f"{comp.ticker} ({comp.name})")
         try:
             out[comp.ticker] = analyse(conn, fast, run_id, comp, online, industry_rows)
-        except llm.QuotaExhausted as e:
-            logger.warning(f"Cupo diario del LLM agotado ({e}). Vuelve a lanzar mañana: DEEP sigue donde lo dejó.")
-            out[comp.ticker] = "quota"
-            break
         except llm.Unavailable as e:
-            logger.warning(f"  {comp.ticker}: ningún proveedor del LLM responde ahora ({str(e)[:200]}). Sigue con la siguiente.")
+            logger.warning(f"  {comp.ticker}: sin LLM ({str(e)[:200]}). Sigue con la siguiente.")
             out[comp.ticker] = "llm-unavailable"
     n = llm.pending() if llm.backend() == "skill" else 0
     if n:
@@ -1287,12 +1283,8 @@ def review(
                     conn, fast, run_id, comp, online, industry_cache[rdir_key],
                     cutoff_override=cut, force_new=force,
                 )
-            except llm.QuotaExhausted as e:
-                logger.warning("Cupo diario del LLM agotado (%s).", e)
-                out[ticker] = {"stage": "quota", "strategy_id": sid, "cutoff": cut}
-                break
             except llm.Unavailable as e:
-                logger.warning("  %s: proveedor LLM no disponible (%s).", ticker, str(e)[:200])
+                logger.warning("  %s: sin LLM (%s).", ticker, str(e)[:200])
                 out[ticker] = {"stage": "llm-unavailable", "strategy_id": sid, "cutoff": cut}
                 continue
 

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -33,14 +33,8 @@
     "min_section_warn_chars": 1000
   },
   "reading": {
-    "chunk_tokens": {
-      "api": 5000,
-      "skill": 12000
-    },
-    "max_facts_per_chunk": {
-      "api": 15,
-      "skill": 30
-    },
+    "chunk_tokens": 12000,
+    "max_facts_per_chunk": 30,
     "chars_per_token": 4,
     "questionnaire_version": "2",
     "questionnaire": {
@@ -81,16 +75,6 @@
   "llm": {
     "backend_env": "DEEP_LLM_BACKEND",
     "default_backend": "skill",
-    "profiles": {
-      "reading": "fast",
-      "thesis": "deep",
-      "antithesis": "deep",
-      "smell_test": "deep",
-      "news": "fast",
-      "write": "deep",
-      "review": "deep",
-      "reconcile": "deep"
-    },
     "max_validation_retries": 1
   },
   "signals": {

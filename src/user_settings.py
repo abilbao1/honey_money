@@ -10,15 +10,19 @@ import json
 import re
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src.db import db_path
 
 LLM_MODES = {
     "skill": "Con LLM, respondido por el asistente de código (cola de peticiones)",
-    "api": "Con LLM, por API (Groq u otro proveedor de .env)",
     "none": "Sin LLM: ficha básica calculada solo con Python",
 }
+
+# The assistants of the user's subscription that can answer the DEEP queue (config/llm_agent.json).
+_AGENT_CFG = json.loads((Path(__file__).resolve().parents[1] / "config" / "llm_agent.json").read_text(encoding="utf-8"))
+LLM_AGENTS = {k: v["label"] for k, v in _AGENT_CFG["agents"].items()}
 
 # What only the reading of the documents by an LLM finds: shown wherever the mode without LLM is
 # chosen or its basic sheet is read. (Form 4 insider trades and how much of the 10-K risk text
@@ -41,6 +45,9 @@ SETTINGS: List[Dict[str, Any]] = [
     {"key": "deep_llm_mode", "group": "Análisis DEEP", "label": "Modo de análisis por defecto", "kind": "choice",
      "choices": LLM_MODES, "default": None,
      "help": "Sin LLM, DEEP calcula peligros, fortalezas, valor sin crecimiento y el crecimiento que descuenta el precio, pero no escribe la tesis ni los escenarios (sin techo ni rentabilidad esperada)."},
+    {"key": "deep_agent", "group": "Análisis DEEP", "label": "Asistente de IA que contesta las peticiones", "kind": "choice",
+     "choices": LLM_AGENTS, "default": _AGENT_CFG["default_agent"],
+     "help": "Se usa tu suscripción, nunca una API de pago: la app lo lanza sola cuando DEEP, Macro o Técnico piden el LLM. Modelo barato para lecturas y noticias y uno mejor para el resto (config/llm_agent.json)."},
     {"key": "new_money.default_target_position_weight", "file": "portfolio", "group": "Pesos y concentración",
      "label": "Peso objetivo por empresa", "kind": "pct", "min": 0.01, "max": 0.50,
      "help": "Tamaño de posición que el Asistente de dinero nuevo usa si no fijas otro para esa empresa."},

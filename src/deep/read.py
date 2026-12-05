@@ -57,7 +57,7 @@ def plan(conn: sqlite3.Connection, doc: sqlite3.Row,
     cfg = load()
     version = reading_version(profile)
     text = text_of(conn, doc["id"])
-    max_chars = cfg["reading"]["chunk_tokens"][llm.backend()] * cfg["reading"]["chars_per_token"]
+    max_chars = cfg["reading"]["chunk_tokens"] * cfg["reading"]["chars_per_token"]
     changes = Path(doc["text_path"]).with_suffix(".changes.json")
     if _prior_read(conn, doc, version) and changes.is_file():
         statuses = json.loads(changes.read_text(encoding="utf-8"))
@@ -85,7 +85,7 @@ def read_document(conn: sqlite3.Connection, doc_id: str, company: str,
     version = reading_version(profile)
     doc = conn.execute("SELECT * FROM document WHERE id=?", (doc_id,)).fetchone()
     chunks, scope = plan(conn, doc, profile=profile)
-    max_facts = cfg["max_facts_per_chunk"][llm.backend()]
+    max_facts = cfg["max_facts_per_chunk"]
     system = prompt("read_system.md").replace("{max_facts}", str(max_facts))
     extra_q = (((profile or {}).get("reading") or {}).get("extra_questions") or {}).get(doc_kind(doc)) or []
     done = waiting = 0
