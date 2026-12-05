@@ -153,10 +153,10 @@ Objetivo: cerrar toda la lógica de Python y de la base de datos antes del pulid
   - [ ] De básico a LLM: análisis con LLM desde cero, que pasa a ser el principal (las fichas básicas quedan como historial).
   - [ ] Un seguimiento con LLM no vuelve a básico: la parte numérica (`deep check`: rentabilidad recalculada con los escenarios guardados, hitos numéricos) sigue sin LLM; lo que exige leer documentos nuevos queda como «revisión pendiente: necesita LLM».
   - [ ] Techo y rentabilidad esperada mecánicos para los seguimientos básicos: escenarios por tasas base (P25/P50/P75) con probabilidades Opción A, «fiabilidad baja», usables por el Asistente con aviso.
-- [ ] **Bloque E — LLM solo por suscripción del usuario:**
-  - [ ] Quitar todo rastro de API: paquete `src/llm`, rama API de `src/deep/llm.py`, revisión de datos de `src/financials/health.py`, opción de Ajustes y claves de `.env.example`.
-  - [ ] Lanzador del asistente instalado (Claude Code, Codex; otros tras probarlos) en modo sin ventana cuando DEEP deja peticiones; repite DEEP hasta vaciar la cola con un máximo de vueltas; sin claves de API en el entorno del asistente.
-  - [ ] Asistente y modelo elegibles en Ajustes, con modelo por tipo de tarea (lecturas y noticias / tesis, antítesis y ficha).
+- [x] **Bloque E — LLM solo por suscripción del usuario (2026-12-05):**
+  - [x] Retirado el modo API: paquete `src/llm`, rama API de `src/deep/llm.py`, revisión de datos de `src/financials/health.py`, opción de Ajustes, dependencias (`groq`, `google-genai` y sus arrastres) y claves de `.env.example`.
+  - [x] Lanzador `src/deep/agent.py` (`config/llm_agent.json`): cuando DEEP, Macro, Técnico o la revisión de datos dejan peticiones, lanza sin ventana el asistente elegido (Codex por defecto; Claude Code), sin claves de API en su entorno, y repite la tarea hasta vaciar la cola (máximo 6 vueltas). Registro de cada ejecución en `data/deep/agent_logs/`.
+  - [x] Modelo por tipo de tarea: Codex `gpt-6-luna` para lecturas y noticias, `gpt-6.2-sol` para el resto. Asistente elegible en Ajustes.
 - [ ] **Bloque F — Flecos de FAST y DEEP:**
   - [ ] Contraste 10-K: los 5 casos del corte `2026-11-22` sin estados localizados (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`) y la diferencia de `financial_debt` en `INCY`.
   - [ ] Tamaño del prompt `thesis:` (`~313 KB` en `FHI`): quitar hechos repetidos entre 10-K, 10-Q y 8-K sin perder citas.

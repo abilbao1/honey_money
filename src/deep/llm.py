@@ -102,8 +102,12 @@ def _store(conn, key, stage, backend_name, provider, model, tin, tout, seconds, 
 
 
 def pending() -> int:
+    """Requests no assistant has answered yet (answered ones wait for the next run: `answered()`)."""
     q = queue_dir()
-    return len(list(q.glob("*.request.json"))) if q.is_dir() else 0
+    if not q.is_dir():
+        return 0
+    return sum(1 for p in q.glob("*.request.json")
+               if not p.with_name(p.name.replace(".request.json", ".response.json")).is_file())
 
 
 def answered() -> int:
