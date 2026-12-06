@@ -62,18 +62,21 @@ def test_screens_read_the_basic_sheet_until_a_full_analysis_exists(tmp_path):
                                  "data_cutoff": "2026-11-22", "code_commit": "x", "companyfacts_modified": "",
                                  "imported_at": "2026-11-27"}, ["run_dir"])
     rid = conn.execute("SELECT id FROM fast_run").fetchone()["id"]
-    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, "
-                 "created_at, updated_at) VALUES ('0000000001', ?, '2026-11-22', 'basic', '3', 'k1', 'x', 'n', 'n')", (rid,))
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, facts_as_of, stage, mode, deep_config_version, "
+                 "inputs_key, code_commit, created_at, updated_at) VALUES ('0000000001', ?, 'VALUE_INVESTING', '2026-11-22', "
+                 "'2026-09-30', 'done', 'mechanical', '3', 'k1', 'x', 'n', 'n')", (rid,))
     aid = conn.execute("SELECT id FROM analysis").fetchone()["id"]
     db.upsert(conn, "result", {"analysis_id": aid, "name": "basic", "content": json.dumps({"risk_level": "bajo", "reds": 0})},
               ["analysis_id", "name"])
     conn.commit()
     snap = metrics.deep_snapshot_for_pair(conn, "0000000001", "VALUE_INVESTING", 50.0, "2026-12-01")
     assert snap["has_deep"] is False and snap["max_acceptable_price"] is None
+    assert snap["analysis_mode"] == "mechanical" and snap["low_reliability"] is True
     assert snap["basic"]["risk_level"] == "bajo" and snap["basic"]["analysis_id"] == aid
-    # A newer full analysis replaces the basic sheet
-    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, "
-                 "created_at, updated_at) VALUES ('0000000001', ?, '2026-11-22', 'done', '3', 'k2', 'x', 'n', 'n')", (rid,))
+    # An LLM analysis on the same financial results replaces the mechanical sheet as current
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, facts_as_of, stage, mode, deep_config_version, "
+                 "inputs_key, code_commit, created_at, updated_at) VALUES ('0000000001', ?, 'VALUE_INVESTING', '2026-11-22', "
+                 "'2026-09-30', 'done', 'llm', '3', 'k2', 'x', 'n', 'n')", (rid,))
     assert metrics.latest_basic_sheet(conn, "0000000001", "VALUE_INVESTING") is None
     conn.close()
 
@@ -102,8 +105,8 @@ def test_review_without_llm_closes_only_numeric_alerts(tmp_path):
     db.upsert(conn, "fast_run", {"run_dir": "r", "strategy_id": "VALUE_INVESTING", "strategy_version": "1",
                                  "data_cutoff": "2026-11-22", "code_commit": "x", "companyfacts_modified": "",
                                  "imported_at": "n"}, ["run_dir"])
-    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, "
-                 "created_at, updated_at) VALUES ('1', 1, '2026-12-01', 'basic', '3', 'k', 'x', 'n', 'n')")
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, mode, deep_config_version, inputs_key, code_commit, "
+                 "created_at, updated_at) VALUES ('1', 1, 'VALUE_INVESTING', '2026-12-01', 'done', 'mechanical', '3', 'k', 'x', 'n', 'n')")
     aid = conn.execute("SELECT id FROM analysis").fetchone()["id"]
     n = resolve_triggers_for_analysis(conn, "1", "VALUE_INVESTING", aid, "2026-12-01", deep_run._numeric_triggers())
     assert n == 1

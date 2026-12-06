@@ -143,6 +143,58 @@ def scenarios(the: Dict[str, Any], anti: Optional[Dict[str, Any]], b: V.Base, po
     return sc
 
 
+def mechanical_scenarios(
+    lim: Optional[Dict[str, Any]],
+    b: Optional[V.Base],
+    pol: V.Policy,
+    run_rate_growth: Optional[float] = None,
+) -> Optional[Dict[str, Dict[str, Any]]]:
+    """Mechanical bear/base/bull scenarios from empirical universe base rates (P25/P50/P75 of 5y
+    revenue growth for comparable size+growth peers) with current FCF-SBC margin.
+    Returns None when base rates or market base are unavailable."""
+    if b is None or not lim:
+        return None
+    g = lim.get("growth") or {}
+    p25, p50, p75 = g.get("p25"), g.get("p50"), g.get("p75")
+    if p25 is None or p50 is None or p75 is None:
+        return None
+    v = load()["valuation"]
+    g_lo, g_hi = v["assumption_bounds"]["revenue_growth"]
+    m_lo, m_hi = v["assumption_bounds"]["fcf_margin"]
+    m_cur = min(float(m_hi), max(float(m_lo), float(b.margin)))
+
+    def _clamp_g(val: float) -> float:
+        return round(min(float(g_hi), max(float(g_lo), float(val))), 4)
+
+    g_bear, g_base, g_bull = _clamp_g(p25), _clamp_g(p50), _clamp_g(p75)
+    g_bear, g_base, g_bull = sorted((g_bear, g_base, g_bull))
+    bucket_lbl = g.get("bucket") or "comparables"
+    n_cases = g.get("n") or 0
+    note = f"Escenario mecánico por tasas base ({bucket_lbl}, {n_cases} casos) y margen FCF-SBC actual"
+    sc: Dict[str, Dict[str, Any]] = {
+        "bear": {"revenue_growth": g_bear, "fcf_margin": m_cur, "narrative": f"Percentil 25 histórico · {note}", "evidence": ["base_rates:p25"]},
+        "base": {"revenue_growth": g_base, "fcf_margin": m_cur, "narrative": f"Mediana histórica (P50) · {note}", "evidence": ["base_rates:p50"]},
+        "bull": {"revenue_growth": g_bull, "fcf_margin": m_cur, "narrative": f"Percentil 75 histórico · {note}", "evidence": ["base_rates:p75"]},
+    }
+    if run_rate_growth is not None:
+        rev_info = V.reverse_dcf_half_life(
+            b, pol, run_rate_growth,
+            tuple(v["half_life_bounds"]), tuple(v["reverse_dcf_growth_bounds"]), v["default_half_life"],
+        )
+        if rev_info["mode"] != "unsolvable":
+            sc = {"price": {"year1_growth": rev_info["year1_growth"], "half_life_years": rev_info["half_life_years"],
+                            "revenue_growth": rev_info["cagr_5y"], "fcf_margin": b.margin,
+                            "reverse_mode": rev_info["mode"],
+                            "narrative": "DCF inverso desde el ritmo actual con el margen de partida",
+                            "evidence": ["S:reverse_dcf_growth"]}, **sc}
+    else:
+        implied = V.reverse_dcf(b, pol, *v["reverse_dcf_growth_bounds"])
+        if implied is not None:
+            sc = {"price": {"revenue_growth": implied, "fcf_margin": b.margin, "narrative": "DCF inverso con el margen de partida",
+                            "evidence": ["S:reverse_dcf_growth"]}, **sc}
+    return sc
+
+
 def apply_smell_test(sc: Dict[str, Dict[str, Any]], smell: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """Applies one-shot smell-test adjustments (if `keep` is False) to a copy of `sc`."""
     if not smell or smell.get("keep", True):

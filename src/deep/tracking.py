@@ -610,8 +610,10 @@ def _review_narrative(conn: sqlite3.Connection, a: sqlite3.Row, cutoff: str, ass
         note = f"Sin cambios desde la revisión anterior ({prev['cutoff']}): estado {assessment['thesis_state']}, nivel {assessment['alert_level']} ({assessment['alert_label']})."
         return None, note, note
     from src.deep import llm
-    if llm.backend() == "none":       # mode without LLM (Ajustes): the note is the Python assessment itself
-        note = (f"Revisión sin LLM: estado {assessment['thesis_state']}, nivel {assessment['alert_level']} "
+    a_mode = a["mode"] if "mode" in a.keys() else "llm"
+    if not llm.is_llm_enabled(conn) or a_mode == "mechanical":
+        prefix = "Revisión mecánica (sin LLM)" if not llm.is_llm_enabled(conn) else "Revisión mecánica de análisis sin LLM"
+        note = (f"{prefix}: estado {assessment['thesis_state']}, nivel {assessment['alert_level']} "
                 f"({assessment['alert_label']}). {assessment['reason'][:1].upper()}{assessment['reason'][1:]}.")
         return None, note, note
     vals = {
@@ -911,27 +913,33 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
                             "assessment": assessment, "heading": head, "rules": rows,
                             "signposts": {k: f"{sum(s == 'TRIGGERED' for s in v)}/{len(v)}" for k, v in by_scenario.items() if v}})
                 continue
+            from src.deep import llm as _llm
+            from src.deep.current import pending_llm_triggers
+
+            a_mode = a["mode"] if "mode" in a.keys() else "llm"
+            rev_mode = "llm" if (_llm.is_llm_enabled(conn) and a_mode == "llm") else "mechanical"
+            needs_llm = 1 if pending_llm_triggers(conn, a["cik"], a["strategy_id"]) else 0
             if same_day:
                 conn.execute(
                     "UPDATE review SET reviewed_at=?, reason=?, thesis_state=?, alert_level=?, alert_label=?, "
                     "alert_cause=?, price=?, price_as_of=?, implied_return=?, path_closest=?, path_detail=?, "
-                    "template=?, text=?, llm_key=? WHERE id=?",
+                    "template=?, text=?, llm_key=?, mode=?, needs_llm_review=? WHERE id=?",
                     (_now(), assessment["reason"], assessment["thesis_state"], assessment["alert_level"],
                      assessment["alert_label"], assessment["alert_cause"], cur_price, price_as_of, w_ret,
-                     path_info.get("closest"), path_json, tmpl, filled, llm_key, same_day["id"]),
+                     path_info.get("closest"), path_json, tmpl, filled, llm_key, rev_mode, needs_llm, same_day["id"]),
                 )
             else:
                 conn.execute(
                     "INSERT INTO review (analysis_id, cik, reviewed_at, cutoff, reason, thesis_state, alert_level, alert_label, "
-                    "alert_cause, price, price_as_of, implied_return, path_closest, path_detail, template, text, llm_key) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "alert_cause, price, price_as_of, implied_return, path_closest, path_detail, template, text, llm_key, mode, needs_llm_review) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (a["id"], a["cik"], _now(), cutoff, assessment["reason"], assessment["thesis_state"],
                      assessment["alert_level"], assessment["alert_label"], assessment["alert_cause"],
                      cur_price, price_as_of, w_ret, path_info.get("closest"),
-                     path_json, tmpl, filled, llm_key),
+                     path_json, tmpl, filled, llm_key, rev_mode, needs_llm),
                 )
             conn.commit()
-        if Path(a["run_dir"]).is_dir():
+        if (a["mode"] if "mode" in a.keys() else "llm") == "llm" and a["run_dir"] and Path(a["run_dir"]).is_dir():
             try:
                 R.write(conn, a["id"], read_fast_run(a["run_dir"]))
             except Exception:
