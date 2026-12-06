@@ -115,9 +115,29 @@ def test_exit_alert_levels_from_price_and_thesis():
     # Level 4 by price (reaches bull value)
     a4p = T.assess_alert(205, 200, 0.05, 0.09, 0, 0, 0, no_q, None, False)
     assert a4p["alert_level"] == 4 and a4p["alert_cause"] == "precio"
-    # Level 4 by thesis (invalidation triggered)
-    a4t = T.assess_alert(100, 200, 0.14, 0.09, 1, 0, 0, no_q, None, False)
-    assert a4t["alert_level"] == 4 and a4t["thesis_state"] == "rota"
+    # Cross-group invalidation rule:
+    # - 1 single rule in 1 group (e.g. revenue dip alone like ANET) -> Level 1 monitoring warning (debilitada)
+    a1_inv = T.assess_alert(100, 200, 0.14, 0.09, 1, 0, 0, no_q, None, False, inv_triggered_metrics=["revenue_yoy"])
+    assert a1_inv["alert_level"] == 1 and a1_inv["thesis_state"] == "debilitada"
+    # - 2 rules inside the SAME group (e.g. gross+operating margin alone like META 2018) -> Level 2 monitoring warning (NOT Level 3/4!)
+    a2_same = T.assess_alert(
+        100, 200, 0.14, 0.09, 2, 0, 0, no_q, None, False,
+        inv_triggered_metrics=["gross_margin", "operating_margin"],
+    )
+    assert a2_same["alert_level"] == 2 and a2_same["thesis_state"] == "debilitada"
+    # - Cross-group break (Demand + Profitability/Cash simultaneously, e.g. MED/ENTA/EXTR) -> Level 3 strong alert (rota)
+    a3_cross = T.assess_alert(
+        100, 200, 0.14, 0.09, 2, 0, 0, no_q, None, False,
+        inv_triggered_metrics=["revenue_yoy", "gross_margin"],
+    )
+    assert a3_cross["alert_level"] == 3 and a3_cross["thesis_state"] == "rota"
+    assert "doble confirmación cruzada" in a3_cross["reason"]
+    # - Cross-group break PLUS 2 quarters below bear path -> Level 4 high alert (rota)
+    a4_cross = T.assess_alert(
+        100, 200, 0.14, 0.09, 2, 0, 0, {"new_quarters": 2, "closest": "bear", "below_bear_quarters": 2},
+        None, False, inv_triggered_metrics=["revenue_yoy", "operating_margin"],
+    )
+    assert a4_cross["alert_level"] == 4 and a4_cross["thesis_state"] == "rota"
 
 
 def test_review_text_validator_blocks_hand_numbers_and_sell_words():

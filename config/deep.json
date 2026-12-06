@@ -1,5 +1,5 @@
 {
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -870,6 +870,19 @@
   "tracking": {
     "proposal": true,
     "use_generic_checklist_in_reviews": false,
+    "invalidation_cross_groups": {
+      "demanda": [
+        "revenue_yoy",
+        "revenue_ttm_yoy",
+        "gross_profit_yoy",
+        "forward_book_yoy"
+      ],
+      "rentabilidad_caja": [
+        "gross_margin",
+        "operating_margin",
+        "fcf_after_sbc_margin_ttm"
+      ]
+    },
     "path_bear_quarters_level_3": 2,
     "missed_milestones_level_3": 2,
     "missed_milestones_level_2": 1,

@@ -413,17 +413,38 @@ def recalculate_return(base_info: Dict[str, Any], net_debt: Optional[float], sc_
     return V.implied_return(b, three, pol, probs)
 
 
+def _invalidation_group_summary(metrics: Optional[List[str]], cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Classify triggered company-specific invalidation metrics into demand vs profitability/cash groups."""
+    groups = cfg.get("invalidation_cross_groups") or {}
+    dem_set = set(groups.get("demanda") or ("revenue_yoy", "revenue_ttm_yoy", "gross_profit_yoy", "forward_book_yoy"))
+    prof_set = set(groups.get("rentabilidad_caja") or ("gross_margin", "operating_margin", "fcf_after_sbc_margin_ttm"))
+    uniq = list(dict.fromkeys(metrics or []))
+    dem = [m for m in uniq if m in dem_set]
+    prof = [m for m in uniq if m in prof_set]
+    other = [m for m in uniq if m not in dem_set and m not in prof_set]
+    groups_hit = [g for g, hs in (("demanda", dem), ("rentabilidad_caja", prof), ("otros", other)) if hs]
+    return {
+        "demand_hits": dem,
+        "profit_hits": prof,
+        "other_hits": other,
+        "groups_hit": groups_hit,
+        "cross_confirmed": bool(dem) and bool(prof),
+    }
+
+
 def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_return: Optional[float],
                  discount_rate: float, inv_triggered: int, missed: int, met: int,
                  path_info: Dict[str, Any], heading: Optional[str],
                  has_amber_or_red: bool,
                  new_critical_reds: int = 0,
-                 new_critical_red_labels: Optional[List[str]] = None) -> Dict[str, Any]:
+                 new_critical_red_labels: Optional[List[str]] = None,
+                 inv_triggered_metrics: Optional[List[str]] = None) -> Dict[str, Any]:
     """Computes thesis_state and exit alert level (0..4) from config/deep.json `tracking` rules.
-    Combines two layers when new filings arrive:
-      - Layer 1 (strategy safety net): newly triggered critical red checklist signals escalate to Level 2/3.
-      - Layer 2 (company-specific): invalidation (Level 4), missed milestones / bear path / heading (Level 2/3),
-        and positive confirmation (`reforzada`).
+
+    Company-specific invalidation rules follow the cross-group confirmation rule validated on 2012-2026:
+      - Only 1 group broken (e.g. demand OR profitability/cash alone) -> monitoring warning Level 1-2 (`debilitada`).
+      - Both demand AND profitability/cash broken simultaneously -> strong exit alert Level 3 (`rota`),
+        or Level 4 if combined with severe path/milestone failure.
     Price side triggers Level 3 (return < discount_rate) and Level 4 (price >= bull_mid)."""
     cfg = load()["tracking"]
     # Price side
@@ -433,17 +454,24 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
     elif weighted_return is not None and weighted_return < discount_rate:
         price_level, price_why = 3, f"rentabilidad implícita ({F.pct(weighted_return)}) por debajo de la tasa exigida ({F.pct(discount_rate)})"
 
-    # Thesis side (Layer 2 specific + Layer 1 general strategy critical signals)
+    # Thesis side (company-specific rules with cross-group confirmation + path/milestones)
     below_q = path_info.get("below_bear_quarters", 0)
     closest = path_info.get("closest")
     new_q = path_info.get("new_quarters", 0)
     crit_l2 = cfg.get("new_critical_reds_level_2", 1)
     crit_l3 = cfg.get("new_critical_reds_level_3", 2)
     crit_names = ", ".join((new_critical_red_labels or [])[:3])
+    inv_info = _invalidation_group_summary(inv_triggered_metrics, cfg)
+    cross_confirmed = inv_info["cross_confirmed"]
     thesis_level, thesis_state, thesis_why = 0, "intacta", None
-    if inv_triggered >= 1:
-        thesis_level, thesis_state = 4, "rota"
-        thesis_why = f"{inv_triggered} criterio(s) de invalidación activado(s)"
+    if cross_confirmed:
+        severe_extra = missed >= cfg["missed_milestones_level_3"] or below_q >= cfg["path_bear_quarters_level_3"]
+        thesis_level = 4 if severe_extra else 3
+        thesis_state = "rota"
+        thesis_why = (
+            f"doble confirmación cruzada: demanda ({', '.join(inv_info['demand_hits'])}) "
+            f"y rentabilidad/caja ({', '.join(inv_info['profit_hits'])}) deterioradas a la vez"
+        )
     elif missed >= cfg["missed_milestones_level_3"] or below_q >= cfg["path_bear_quarters_level_3"] or new_critical_reds >= crit_l3:
         thesis_level, thesis_state = 3, "debilitada"
         if new_critical_reds >= crit_l3:
@@ -452,9 +480,23 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
             thesis_why = f"{missed} hitos vencidos"
         else:
             thesis_why = f"camino real por debajo del bajista durante {below_q} trimestres"
-    elif missed >= cfg["missed_milestones_level_2"] or (new_q > 0 and closest == "bear") or heading == "bear" or new_critical_reds >= crit_l2:
+    elif (
+        (inv_triggered >= 1 and (inv_triggered >= 2 or missed >= cfg["missed_milestones_level_2"] or (new_q > 0 and closest == "bear") or heading == "bear"))
+        or missed >= cfg["missed_milestones_level_2"]
+        or (new_q > 0 and closest == "bear")
+        or heading == "bear"
+        or new_critical_reds >= crit_l2
+    ):
         thesis_level, thesis_state = 2, "debilitada"
-        if new_critical_reds >= crit_l2:
+        if inv_triggered >= 1:
+            g_lbl = ", ".join(inv_info["groups_hit"]) if inv_info["groups_hit"] else "1 grupo"
+            m_lbl = ", ".join(inv_triggered_metrics or [])
+            thesis_why = (
+                f"aviso de vigilancia (1 grupo roto: {g_lbl}"
+                + (f" — {m_lbl}" if m_lbl else "")
+                + "; sin doble confirmación cruzada)"
+            )
+        elif new_critical_reds >= crit_l2:
             thesis_why = f"nueva señal crítica de la estrategia en rojo" + (f" ({crit_names})" if crit_names else "")
         elif missed >= cfg["missed_milestones_level_2"]:
             thesis_why = f"{missed} hito vencido"
@@ -462,6 +504,15 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
             thesis_why = "camino real más cerca del bajista que del normal"
         else:
             thesis_why = "señales de escenario apuntan al bajista"
+    elif inv_triggered >= 1:
+        thesis_level, thesis_state = 1, "debilitada"
+        g_lbl = ", ".join(inv_info["groups_hit"]) if inv_info["groups_hit"] else "1 grupo"
+        m_lbl = ", ".join(inv_triggered_metrics or [])
+        thesis_why = (
+            f"aviso de vigilancia (1 criterio en un solo grupo: {g_lbl}"
+            + (f" — {m_lbl}" if m_lbl else "")
+            + "; sin doble confirmación cruzada)"
+        )
     elif met >= 1 and missed == 0 and new_critical_reds == 0 and (closest in ("base", "bull") or heading in ("base", "bull")):
         thesis_state = "reforzada"
         if has_amber_or_red:
@@ -619,6 +670,7 @@ def evaluate_deterministic(
     ser = S.series(cf) if cf else {}
     rows, by_scenario = [], {k: [] for k in SCENARIOS}
     inv_triggered = inv_total = met = missed = pending = 0
+    inv_triggered_metrics: List[str] = []
     for r in conn.execute("SELECT * FROM rule WHERE analysis_id=? ORDER BY id", (a["id"],)):
         rd = dict(r)
         if r["kind"] == "confirm":
@@ -630,7 +682,9 @@ def evaluate_deterministic(
             status, last = INV.evaluate(rd, ser.get(r["metric"], []))
             if r["kind"] == "invalidation":
                 inv_total += 1
-                inv_triggered += status == "TRIGGERED"
+                if status == "TRIGGERED":
+                    inv_triggered += 1
+                    inv_triggered_metrics.append(str(r["metric"]))
             elif r["kind"] in by_scenario:
                 by_scenario[r["kind"]].append(status)
         if record_checks:
@@ -758,7 +812,8 @@ def evaluate_deterministic(
     assessment = assess_alert(cur_price, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
                               path_info, head, has_amber_or_red,
                               new_critical_reds=len(new_crit_labels),
-                              new_critical_red_labels=new_crit_labels)
+                              new_critical_red_labels=new_crit_labels,
+                              inv_triggered_metrics=inv_triggered_metrics)
     return {
         "rows": rows,
         "by_scenario": by_scenario,
@@ -775,6 +830,7 @@ def evaluate_deterministic(
         "new_critical_reds": new_crit_labels,
         "rules_summary": {
             "inv_triggered": inv_triggered, "inv_total": inv_total,
+            "inv_triggered_metrics": inv_triggered_metrics,
             "met": met, "missed": missed, "pending": pending,
         },
         "assessment": assessment,

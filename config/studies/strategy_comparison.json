@@ -11,7 +11,8 @@
     "price_history_start": "2010-01-01",
     "max_float_age_days": 548,
     "max_filing_age_days": 548,
-    "calibration_note": "El periodo 2012–2025 incluye la calibración histórica previa de las estrategias; la validación definitiva fuera de muestra será el Registro del motor hacia adelante (/track-record, Fase 7)."
+    "calibration_note": "El periodo 2012–2025 incluye la calibración histórica previa de las estrategias; la validación definitiva fuera de muestra será el Registro del motor hacia adelante (/track-record, Fase 7).",
+    "production_gate_note": "El estudio usa umbrales mecánicos de cartera llena (value 85, mid_large 80, small_cap 80). En producción, la puerta automática se fija 5 puntos más alta (value 90, mid_large 85, small_cap 85) para evitar lanzar DEEP en bloque sobre demasiadas candidatas, manteniendo toda la franja validada del estudio abierta en zona manual bajo demanda (value 80–90, mid_large y small_cap 75–85)."
   },
   "strategies": [
     {
