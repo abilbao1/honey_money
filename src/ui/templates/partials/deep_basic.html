@@ -114,7 +114,7 @@
         <div class="subheader">Qué crecimiento descuenta el precio</div>
         {% if b.reverse_dcf_growth is not none %}
           <div class="h3 mb-0 num">{{ b.reverse_dcf_growth|pct(1) }} anual</div>
-          <div class="small text-secondary">Crecimiento de ingresos a 5 años que justifica el precio{% if b.revenue_growth_ttm is not none %}; hoy crece un <span class="num">{{ b.revenue_growth_ttm|pct(1) }}</span>{% endif %}.</div>
+          <div class="small text-secondary">Crecimiento de ingresos a 5 años que justifica el precio{% if b.get('revenue_growth_ttm') is not none %}; hoy crece un <span class="num">{{ b.get('revenue_growth_ttm')|pct(1) }}</span>{% endif %}.</div>
         {% else %}
           <div class="small text-secondary">No se puede calcular con los datos disponibles.</div>
         {% endif %}

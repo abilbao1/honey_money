@@ -671,7 +671,7 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
         return None
     try:
         row = conn.execute(
-            "SELECT a.id, a.fast_run_id, a.cutoff, a.mode, "
+            "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.mode, "
             "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, "
             "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
             "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
