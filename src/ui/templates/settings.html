@@ -182,7 +182,10 @@
             <input type="hidden" name="action" value="health_review" />
             <input type="hidden" name="run_name" value="{{ r.run_name }}" />
             <input type="hidden" name="inline_banner" value="1" />
-            <button type="submit" class="btn btn-sm btn-outline-primary w-100">Lanzar revisión LLM (health)</button>
+            <button type="submit" class="btn btn-sm btn-outline-primary w-100"
+                    {% if not llm_enabled %}disabled title="Modo mecánico activo: activa el modo con LLM para lanzar la revisión de calidad con IA"{% endif %}>
+              Lanzar revisión LLM (health){% if not llm_enabled %} — requiere LLM{% endif %}
+            </button>
           </form>
         </div>
       </div>

@@ -20,6 +20,11 @@
         <span class="fed-pill fed-pill-{{ tech.labels.plan_color }}" style="font-size: 0.9rem; padding: 0.35rem 0.8rem;">
           {{ tech.labels.plan_status }}
         </span>
+        {% if fc.get('analysis_mode') == 'mechanical' %}
+          <span class="fed-pill fed-pill-amber">Base DEEP: Mecánico (fiabilidad baja)</span>
+        {% else %}
+          <span class="fed-pill fed-pill-blue">Base DEEP: Con LLM</span>
+        {% endif %}
         <span class="fed-pill fed-pill-none">Fiabilidad técnica: {{ pl.technical_reliability }}</span>
       </div>
     </div>

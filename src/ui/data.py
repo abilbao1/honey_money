@@ -107,11 +107,20 @@ def list_strategies() -> List[Dict[str, str]]:
 
 
 def llm_queue_state(running: bool) -> Dict[str, Any]:
-    """What the assistant still has to answer, the answers no run has picked up yet, and whether a task
-    is running (it picks them up on its own): refreshed by polling on the Tareas page and the header."""
+    """What the assistant still has to answer, the answers no run has picked up yet, whether a task
+    is running, and whether the LLM mode is active in Ajustes."""
     from src.deep import agent
-    return {"queue": pending_llm_queue(), "answered": deep_llm.answered(), "running": running,
-            "agent_label": agent.choices().get(agent.chosen(), "")}
+
+    llm_on = deep_llm.is_llm_enabled()
+    return {
+        "queue": pending_llm_queue(),
+        "answered": deep_llm.answered(),
+        "running": running,
+        "llm_enabled": llm_on,
+        "mode": deep_llm.mode(),
+        "mode_label": deep_llm.mode_label(deep_llm.mode()),
+        "agent_label": agent.choices().get(agent.chosen(), ""),
+    }
 
 
 def pending_llm_queue() -> List[Dict[str, Any]]:
@@ -751,26 +760,43 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
 
         # Other analyses for the same ticker (history selector)
         siblings = conn.execute(
-            "SELECT a.id, a.cutoff, f.strategy_id FROM analysis a "
-            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "SELECT a.id, a.cutoff, a.mode, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
+            "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
             "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC",
             (a["cik"],),
         ).fetchall()
 
         st = d.get("strengths") or []
         s_met = sum(1 for x in st if x["met"])
+        amode = row["mode"] or "llm"
+        is_mech = amode == "mechanical"
+        basic_data = d["res"].get("basic") if is_mech else None
+        if basic_data is not None:
+            basic_data = {**basic_data, "analysis_id": analysis_id, "cutoff": a["cutoff"], "facts_as_of": row["facts_as_of"]}
 
-        # Differential reconciliation against previous DEEP of same (cik, strategy_id)
+        from src.deep.current import pending_llm_triggers, superseded_llm_analysis
+        superseded_llm = superseded_llm_analysis(conn, row)
+        pending_llm = pending_llm_triggers(conn, a["cik"], fast.strategy_id)
+
+        # Differential reconciliation against previous DEEP of same (cik, strategy_id) (LLM only)
         reconciliation = None
-        try:
-            from src.deep import reconcile as REC
+        if not is_mech:
+            try:
+                from src.deep import reconcile as REC
 
-            reconciliation = REC.load_reconciliation(conn, analysis_id)
-        except Exception:
-            reconciliation = None
+                reconciliation = REC.load_reconciliation(conn, analysis_id)
+            except Exception:
+                reconciliation = None
 
         return {
             "id": analysis_id,
+            "mode": amode,
+            "mode_label": deep_llm.mode_label(amode),
+            "is_mechanical": is_mech,
+            "facts_as_of": row["facts_as_of"],
+            "basic": basic_data,
+            "superseded_llm": dict(superseded_llm) if superseded_llm else None,
+            "pending_llm_triggers": pending_llm,
             "ticker": a["ticker"],
             "name": a["name"],
             "cik": a["cik"],
@@ -1603,6 +1629,8 @@ def load_company_360_view(
             "selected_analysis_id": sel_aid,
             "tech_panel": tech_panel,
             "pending_triggers": pending_triggers,
+            "pending_llm_triggers": (deep_view.get("pending_llm_triggers") if deep_view else []),
+            "needs_llm_review": bool(deep_live.get("needs_llm_review")),
             "context_events": context_events,
             "history_events": history_events,
             "news": news_rows,
@@ -2127,17 +2155,24 @@ def _discover() -> List[Dict[str, Any]]:
 
 def _deep_progress() -> Dict[str, Any]:
     """Analyses in progress and the state of the LLM queue, for the «Continuar DEEP» button."""
-    from src.deep.run import in_progress
+    from src.deep.current import in_progress_analyses
 
     conn = _connect_if_exists()
     try:
-        todo = in_progress(conn) if conn else []
+        todo = in_progress_analyses(conn) if conn else []
+        llm_on = deep_llm.is_llm_enabled(conn)
     finally:
         if conn:
             conn.close()
-    return {"in_progress": [f"{a['ticker'] or a['cik']} ({strategy_label(a['strategy_id'])})" for a in todo],
-            "answered": deep_llm.answered(),
-            "waiting": deep_llm.pending()}
+    active = [f"{a['ticker'] or a['cik']} ({strategy_label(a['strategy_id'])})" for a in todo if not a.get("paused_needs_llm")]
+    paused = [f"{a['ticker'] or a['cik']} ({strategy_label(a['strategy_id'])})" for a in todo if a.get("paused_needs_llm")]
+    return {
+        "in_progress": active,
+        "paused_in_progress": paused,
+        "llm_enabled": llm_on,
+        "answered": deep_llm.answered(),
+        "waiting": deep_llm.pending(),
+    }
 
 
 def load_dashboard_summary() -> Dict[str, Any]:
@@ -2193,7 +2228,11 @@ def load_dashboard_summary() -> Dict[str, Any]:
                     "SELECT * FROM monitoring_event WHERE status IN ('unread', 'read') "
                     "ORDER BY recommends_deep DESC, event_date DESC, id DESC LIMIT 60"
                 ).fetchall()
+                from src.deep.current import resolvable_without_llm_types
+                numeric_ev = set(resolvable_without_llm_types())
+                llm_on_dash = deep_llm.is_llm_enabled(conn)
                 for mr in mon_rows:
+                    needs_llm_ev = bool(mr["recommends_deep"] and mr["event_type"] not in numeric_ev and not llm_on_dash)
                     item = {
                         "event_id": mr["id"],
                         "kind": mr["event_type"],
@@ -2207,6 +2246,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
                         "url": mr["url"] or "/news",
                         "cta": "Ver fuente" if (mr["url"] or "").startswith("http") else "Ver detalle",
                         "recommends_deep": bool(mr["recommends_deep"]),
+                        "needs_llm_review": needs_llm_ev,
                     }
                     if mr["recommends_deep"]:
                         needs_review.append(item)

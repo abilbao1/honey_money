@@ -22,6 +22,14 @@
           {% if view.pending_triggers %}
             <span class="fed-pill fed-pill-red">A la espera de revisión DEEP ({{ view.pending_triggers|length }})</span>
           {% endif %}
+          {% if view.needs_llm_review and not llm_enabled %}
+            <span class="fed-pill fed-pill-amber">Revisión pendiente: necesita LLM</span>
+          {% endif %}
+          {% if view.deep_view %}
+            <span class="fed-pill {% if view.deep_view.is_mechanical %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">
+              {{ 'Mecánico · fiabilidad baja' if view.deep_view.is_mechanical else 'DEEP con LLM' }}
+            </span>
+          {% endif %}
         </div>
         <div class="text-secondary small d-flex flex-wrap gap-3">
           <span>CIK <code>{{ view.cik }}</code></span>
@@ -134,8 +142,11 @@
       {% if dl.has_deep %}
         <div class="small num text-secondary">Techo DEEP: <strong>{{ dl.max_acceptable_price|usd(2) }}</strong> ({{ dl.distance_to_max_pct|pct(1, true) }})</div>
         <div class="small num text-secondary">Valor ponderado: {{ dl.weighted_value|usd(2) }}</div>
+        {% if dl.low_reliability %}
+          <div class="small text-warning">Mecánico · fiabilidad baja (tasas base)</div>
+        {% endif %}
       {% elif dl.basic %}
-        <div class="small text-secondary">Solo ficha básica sin LLM ({{ dl.basic.cutoff }}): sin techo de precio</div>
+        <div class="small text-secondary">Análisis mecánico sin escenarios calculables ({{ dl.basic.cutoff }})</div>
       {% else %}
         <div class="small text-secondary">Sin análisis DEEP para esta estrategia</div>
       {% endif %}
@@ -149,9 +160,9 @@
       </div>
       {% if dl.has_deep %}
         <div class="small text-secondary">Tesis: <strong>{{ dl.thesis_state }}</strong> (alerta {{ dl.alert_level }})</div>
-        <div class="small text-secondary">Riesgo trampa: {{ dl.risk_level }}</div>
+        <div class="small text-secondary">Riesgo trampa: {{ dl.risk_level }}{% if dl.low_reliability %} · <span class="text-warning">fiabilidad baja</span>{% endif %}</div>
       {% elif dl.basic %}
-        <div class="small text-secondary">La ficha sin LLM no estima escenarios ni rentabilidad.</div>
+        <div class="small text-secondary">Análisis mecánico sin escenarios calculables.</div>
         <div class="small text-secondary">Riesgo trampa: {{ dl.basic.risk_level }} · fortalezas {{ dl.basic.strengths_met }}/{{ dl.basic.strengths|length }}</div>
       {% else %}
         <div class="small text-secondary">Ejecuta DEEP para estimar escenarios</div>
@@ -367,7 +378,7 @@
                   onchange="window.location='/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=deep&analysis_id=' + this.value">
             {% for sa in view.strat_analyses %}
               <option value="{{ sa.id }}" {% if sa.id == view.selected_analysis_id %}selected{% endif %}>
-                Análisis #{{ sa.id }} ({{ sa.cutoff }})
+                Análisis #{{ sa.id }} ({{ sa.cutoff }} · {{ 'Mecánico' if sa.mode == 'mechanical' else 'Con LLM' }})
               </option>
             {% endfor %}
           </select>
@@ -385,7 +396,12 @@
       </div>
     </div>
     {% set deep = view.deep_view %}
-    {% include "partials/deep_panel.html" %}
+    {% if view.deep_view.is_mechanical and view.deep_view.basic %}
+      {% set b = view.deep_view.basic %}
+      {% include "partials/deep_basic.html" %}
+    {% else %}
+      {% include "partials/deep_panel.html" %}
+    {% endif %}
   {% elif dl.basic %}
     {% set b = dl.basic %}
     {% include "partials/deep_basic.html" %}
@@ -446,7 +462,7 @@
   if (sel) { sel.addEventListener("change", sync); sync(); }
 })();
 </script>
-{% elif view.active_tab == 'deep' and view.deep_view %}
+{% elif view.active_tab == 'deep' and view.deep_view and not view.deep_view.is_mechanical %}
   {% set deep = view.deep_view %}
   {% include "partials/deep_charts_js.html" %}
 {% elif view.active_tab == 'tecnico' and view.tech_panel.available %}

@@ -39,8 +39,8 @@
             <span class="form-check-label small">Modo offline (solo caché)</span>
           </label>
           <label class="form-check form-check-sm mb-3">
-            <input class="form-check-input" type="checkbox" name="explain" value="1" />
-            <span class="form-check-label small">Incluir lectura LLM (--explain)</span>
+            <input class="form-check-input" type="checkbox" name="explain" value="1" {% if not llm_enabled %}disabled{% endif %} />
+            <span class="form-check-label small">Incluir lectura LLM (--explain){% if not llm_enabled %} <span class="text-secondary">(requiere LLM)</span>{% endif %}</span>
           </label>
           <button type="submit" class="btn btn-primary btn-sm w-100">Ejecutar Macro</button>
         </form>
@@ -68,8 +68,8 @@
             <span class="form-check-label small">Modo offline</span>
           </label>
           <label class="form-check form-check-sm mb-3">
-            <input class="form-check-input" type="checkbox" name="explain" value="1" />
-            <span class="form-check-label small">Guía LLM (--explain)</span>
+            <input class="form-check-input" type="checkbox" name="explain" value="1" {% if not llm_enabled %}disabled{% endif %} />
+            <span class="form-check-label small">Guía LLM (--explain){% if not llm_enabled %} <span class="text-secondary">(requiere LLM)</span>{% endif %}</span>
           </label>
           <button type="submit" class="btn btn-primary btn-sm w-100">Ejecutar Técnico</button>
         </form>

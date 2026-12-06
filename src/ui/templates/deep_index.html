@@ -27,8 +27,12 @@
 <div id="deep-job-status" class="mb-2"></div>
 
 {% if view.queue %}
-<div class="alert alert-warning py-2 px-3 small mb-3">
-  Hay <strong>{{ view.queue|length }} petición(es)</strong> por contestar por el asistente de IA; la tarea que las pidió las recoge sola al terminar.
+<div class="alert {% if llm_enabled %}alert-warning{% else %}alert-secondary{% endif %} py-2 px-3 small mb-3">
+  {% if llm_enabled %}
+    Hay <strong>{{ view.queue|length }} petición(es)</strong> por contestar por el asistente de IA; la tarea que las pidió las recoge sola al terminar.
+  {% else %}
+    Modo mecánico activo: hay <strong>{{ view.queue|length }} petición(es)</strong> de una sesión con LLM en pausa (activa el modo con LLM en <a href="/settings">Ajustes</a> para reanudarlas).
+  {% endif %}
 </div>
 {% endif %}
 
@@ -51,7 +55,7 @@
   <div class="card-header"><h3 class="card-title">Análisis en curso / incompletos ({{ view.in_progress|length }})</h3></div>
   <div class="table-responsive">
     <table class="table table-sm card-table">
-      <thead><tr><th>ID</th><th>Ticker</th><th>Empresa</th><th>Estrategia</th><th>Corte</th><th>Etapa actual</th></tr></thead>
+      <thead><tr><th>ID</th><th>Ticker</th><th>Empresa</th><th>Estrategia</th><th>Modo</th><th>Corte</th><th>Etapa actual</th></tr></thead>
       <tbody>
         {% for ip in view.in_progress %}
         <tr>
@@ -59,8 +63,12 @@
           <td><strong>{{ ip.ticker }}</strong></td>
           <td>{{ ip.name }}</td>
           <td><span class="badge bg-secondary-lt">{{ ip.strategy_id|strategy }}</span></td>
+          <td><span class="fed-pill {% if ip.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">{{ 'Mecánico' if ip.mode == 'mechanical' else 'Con LLM' }}</span></td>
           <td class="num">{{ ip.cutoff }}</td>
-          <td><span class="fed-pill fed-pill-amber">{{ ip.stage }}</span></td>
+          <td>
+            <span class="fed-pill fed-pill-amber">{{ ip.stage }}</span>
+            {% if ip.paused_needs_llm %}<span class="fed-pill fed-pill-red ms-1">En pausa: necesita LLM</span>{% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -97,9 +105,12 @@
         formatter: function(cell) {
           var r = cell.getRow().getData();
           var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
+          var modeBadge = r.mode === 'mechanical'
+            ? ' <span class="badge bg-amber-lt text-amber ms-1">Mecánico · fiab. baja</span>'
+            : ' <span class="badge bg-green-lt text-green ms-1">Con LLM</span>';
           return '<div><a href="' + u360 + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
             + '<span class="text-secondary small">' + r.name + '</span>'
-            + ' <span class="badge bg-blue-lt text-blue ms-1">' + r.strategy_id + '</span></div>'
+            + ' <span class="badge bg-blue-lt text-blue ms-1">' + r.strategy_id + '</span>' + modeBadge + '</div>'
             + '<div class="text-secondary small text-truncate" style="max-width:420px;">' + (r.headline || "") + '</div>';
         }
       },

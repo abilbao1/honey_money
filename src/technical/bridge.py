@@ -209,6 +209,9 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
         pass
     upcoming_events.sort(key=lambda x: x["date"])
 
+    from src.deep.current import pending_llm_triggers
+    needs_llm_rev = bool(pending_llm_triggers(conn, a["cik"], a["strategy_id"] or ""))
+
     return {
         "analysis_id": int(a["id"]),
         "analysis_mode": a["mode"] or "llm",
@@ -244,6 +247,7 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
             "milestones_met": met_milestones,
             "pending_deep_review": bool(pending_triggers),
             "pending_review_triggers": pending_triggers,
+            "needs_llm_review": needs_llm_rev,
         },
         "invalidation_conditions": invalidation_rules,
         "upcoming_events": upcoming_events,

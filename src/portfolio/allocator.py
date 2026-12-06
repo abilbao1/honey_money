@@ -88,6 +88,7 @@ def recompute_live_technical_plan(
         "explain": explain,
         "plan_cutoff": tp["cutoff"],
         "analysis_id": int(arow["id"]),
+        "analysis_mode": deep_ctx.get("analysis_mode", "llm"),
         "plan_status_es": tech_report.STATUS_ES.get(plan["plan_status"], plan["plan_status"]),
     }
 
@@ -482,6 +483,11 @@ def evaluate_new_money(
         )
 
         risk_warnings: List[Dict[str, str]] = []
+        if rec.get("low_reliability") or rec.get("analysis_mode") == "mechanical":
+            risk_warnings.append({
+                "level": "amber",
+                "text": "Escenarios mecánicos por tasas base (fiabilidad baja): sin lectura de documentos ni tesis LLM.",
+            })
         if alert_level == 1:
             risk_warnings.append({
                 "level": "amber",
@@ -582,6 +588,8 @@ def evaluate_new_money(
             "strategy_label": strat_lbl,
             "macro_fit": macro_fit_by_strat.get(sid) or {"fit_code": "neutral", "fit_label": "—", "fit_color": "none"},
             "analysis_id": aid,
+            "analysis_mode": rec.get("analysis_mode") or "llm",
+            "low_reliability": bool(rec.get("low_reliability")),
             "price_usd": round(float(px), 2),
             "max_acceptable_price": round(float(eff_ceil), 2) if eff_ceil is not None else None,
             "distance_to_max_pct": round(float(px) / float(eff_ceil) - 1.0, 4) if (eff_ceil and eff_ceil > 0) else None,

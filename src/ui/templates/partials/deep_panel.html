@@ -20,10 +20,18 @@
   <div class="card-body">
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-2">
       <div>
-        <h2 class="mb-1">{{ deep.ticker }} — {{ deep.name }}</h2>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <h2 class="m-0">{{ deep.ticker }} — {{ deep.name }}</h2>
+          {% if deep.mode == 'mechanical' %}
+            <span class="fed-pill fed-pill-amber">Mecánico (sin LLM) · fiabilidad baja</span>
+          {% else %}
+            <span class="fed-pill fed-pill-blue">Con LLM</span>
+          {% endif %}
+        </div>
         <div class="text-secondary small d-flex flex-wrap gap-3">
           <span>CIK <code>{{ deep.cik }}</code></span>
           <span>Corte {{ deep.cutoff }}</span>
+          {% if deep.facts_as_of %}<span>Datos al {{ deep.facts_as_of }}</span>{% endif %}
           <span>{{ deep.strategy_id|strategy }} {{ deep.strategy_version }}</span>
           {% if deep.fast_rank %}<span>Puesto {{ deep.fast_rank }} en FAST</span>{% endif %}
           <span>Análisis #{{ deep.id }} · config {{ deep.config_version }}</span>
@@ -128,6 +136,10 @@
             <div class="d-flex flex-wrap gap-2">
               <span class="fed-pill fed-pill-{{ rv.state_color }}">Estado: {{ rv.thesis_state }}</span>
               <span class="fed-pill fed-pill-{{ rv.alert_color }}">Nivel {{ rv.alert_level }} · {{ rv.alert_label }} ({{ rv.alert_cause }})</span>
+              <span class="fed-pill {% if rv.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">{{ rv.mode_label }}</span>
+              {% if rv.needs_llm_review %}
+                <span class="fed-pill fed-pill-red">Revisión pendiente: necesita LLM</span>
+              {% endif %}
             </div>
             <div class="text-secondary small num">
               Corte {{ rv.cutoff }} · Precio {{ rv.price|usd(2) }} · Rent. implícita {{ rv.implied_return|pct(1) }}

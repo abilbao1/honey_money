@@ -270,6 +270,9 @@
           <td>
             {% if p.has_deep %}
               <span class="badge bg-blue-lt text-blue">{{ p.strategy_label }}</span>
+              {% if p.low_reliability %}
+                <span class="badge bg-amber-lt text-amber ms-1" title="Escenarios mecánicos por tasas base (sin LLM)">Mecánico</span>
+              {% endif %}
             {% else %}
               <span class="badge bg-secondary-lt text-secondary">Sin tesis DEEP</span>
               {% if p.strategy_id == 'UNASSIGNED' %}

@@ -9,7 +9,7 @@
       <select class="form-select form-select-sm" style="width: auto;" onchange="window.location='/deep/' + this.value">
         {% for sib in view.siblings %}
           <option value="{{ sib.id }}" {% if sib.id == view.id %}selected{% endif %}>
-            Análisis #{{ sib.id }} · {{ sib.strategy_id|strategy }} ({{ sib.cutoff }})
+            Análisis #{{ sib.id }} · {{ sib.strategy_id|strategy }} ({{ sib.cutoff }} · {{ 'Mecánico' if sib.mode == 'mechanical' else 'Con LLM' }})
           </option>
         {% endfor %}
       </select>
@@ -39,10 +39,17 @@
 <div id="deep-detail-job" class="mb-2"></div>
 
 {% set deep = view %}
-{% include "partials/deep_panel.html" %}
+{% if view.is_mechanical and view.basic %}
+  {% set b = view.basic %}
+  {% include "partials/deep_basic.html" %}
+{% else %}
+  {% include "partials/deep_panel.html" %}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
+{% if not view.is_mechanical %}
 {% set deep = view %}
 {% include "partials/deep_charts_js.html" %}
+{% endif %}
 {% endblock %}

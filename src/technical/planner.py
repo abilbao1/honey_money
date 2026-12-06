@@ -89,6 +89,11 @@ def build_position_plan(
 
     warnings: List[str] = []
     required_reviews: List[str] = []
+    analysis_mode = deep_ctx.get("analysis_mode") or "llm"
+    if analysis_mode == "mechanical":
+        warnings.append(
+            "Base DEEP mecánica por tasas base (fiabilidad baja): sin lectura de documentos ni tesis LLM."
+        )
 
     # 1. Fundamental gate & position-management permissions
     # Block on: (a) active unresolved DEEP review trigger, (b) weakened/broken thesis, or
@@ -505,6 +510,7 @@ def build_position_plan(
         "price_valuation_alignment": align,
         "fundamental_context": {
             "strategy_id": deep_ctx["strategy_id"],
+            "analysis_mode": analysis_mode,
             "deep_cutoff": deep_ctx["deep_cutoff"],
             "weighted_value": val["weighted_value"],
             "weighted_return": val["weighted_return"],
@@ -515,6 +521,7 @@ def build_position_plan(
             "path_closest": rev.get("path_closest"),
             "pending_deep_review": pending_review,
             "pending_review_triggers": pending_triggers,
+            "needs_llm_review": bool(rev.get("needs_llm_review")),
         },
         "macro_context": {
             "vix": macro_contract.get("vix"),

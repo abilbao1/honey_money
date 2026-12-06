@@ -147,6 +147,8 @@ def create_app() -> FastAPI:
     templates.env.filters["tojson_safe"] = _to_json_safe
 
     def _ctx(request: Request, active: str, page_title: str, **extra: Any) -> Dict[str, Any]:
+        from src.deep import llm as deep_llm
+
         return {
             "request": request,
             "active_slug": active,
@@ -154,6 +156,8 @@ def create_app() -> FastAPI:
             "nav_blocks": nav_blocks(),
             "running_jobs": job_manager.running_count(),
             "llm_queue": D.llm_queue_state(job_manager.running_count() > 0),
+            "llm_enabled": deep_llm.is_llm_enabled(),
+            "llm_mode_label": deep_llm.mode_label(deep_llm.mode()),
             "today_iso": date.today().isoformat(),
             "flash_msg": request.query_params.get("msg", ""),
             "flash_err": request.query_params.get("err", ""),
@@ -234,15 +238,18 @@ def create_app() -> FastAPI:
 
     @app.post("/deep/{analysis_id}/reconcile")
     def deep_reconcile_trigger(analysis_id: int, prev: Optional[int] = Form(None)):
-        from src.deep import reconcile as REC
+        from src.deep import llm as deep_llm, reconcile as REC
 
         conn = connect()
         try:
-            res = REC.reconcile(conn, analysis_id, prev_analysis_id=prev, run_llm=True)
+            llm_on = deep_llm.is_llm_enabled(conn)
+            res = REC.reconcile(conn, analysis_id, prev_analysis_id=prev, run_llm=llm_on)
             if not res:
-                return _redirect_msg(f"/deep/{analysis_id}", err="No existe un análisis anterior de la misma estrategia para conciliar.")
+                return _redirect_msg(f"/deep/{analysis_id}", err="No existe un análisis anterior con LLM de la misma estrategia para conciliar.")
             st = res["status"]
-            if st == "waiting":
+            if not llm_on:
+                msg = "Modo mecánico activo: solo se actualizan las diferencias calculadas en Python (activa el modo con LLM en Ajustes para pedir la lectura narrativa)."
+            elif st == "waiting":
                 msg = "Petición de conciliación enviada a la cola de deep-llm. Contéstala y recarga esta página."
             elif st == "done":
                 msg = "Conciliación completada y validada."

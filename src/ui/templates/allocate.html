@@ -138,6 +138,9 @@
             <a href="/company/{{ c.ticker }}?strategy={{ c.strategy_id }}" class="h3 m-0 text-decoration-none">{{ c.ticker }}</a>
             <span class="badge bg-blue-lt text-blue">{{ c.strategy_label }}</span>
             <span class="badge {% if c.source == 'portfolio' %}bg-green-lt text-green{% else %}bg-azure-lt text-azure{% endif %}">{{ c.source_label }}</span>
+            {% if c.low_reliability %}
+              <span class="badge bg-amber-lt text-amber">Mecánico · fiabilidad baja</span>
+            {% endif %}
           </div>
           <div class="text-secondary small">{{ c.name }} · {{ c.industry_ff12|sector }}</div>
           <div class="d-flex flex-wrap gap-1 mt-2">

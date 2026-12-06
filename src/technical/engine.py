@@ -50,7 +50,11 @@ def run(
 
     for tgt in targets:
         ticker = tgt["ticker"]
-        deep_ctx = load_deep_context(conn, int(tgt["id"]), cut, cfg=c)
+        try:
+            deep_ctx = load_deep_context(conn, int(tgt["id"]), cut, cfg=c)
+        except ValueError as exc:
+            results.append({"ticker": ticker, "strategy_id": tgt.get("strategy_id") or "", "status": "error", "error": str(exc)})
+            continue
         df_daily, prov, q_status, q_warns = fetch_daily_ohlcv(ticker, cut, online=online, cfg=c)
         if df_daily.empty:
             results.append({"ticker": ticker, "status": "error", "error": "; ".join(q_warns)})
@@ -94,6 +98,7 @@ def run(
         bundle = {
             "profile": profile,
             "plan": plan,
+            "analysis_mode": deep_ctx.get("analysis_mode", "llm"),
             "explain_status": explain_status,
             "explain_queue_key": explain_key if explain_status == "waiting" else None,
             "explain_errors": explain_errors,
@@ -115,6 +120,7 @@ def run(
                 "strategy_id": strat_id,
                 "ticker": ticker,
                 "analysis_id": deep_ctx["analysis_id"],
+                "analysis_mode": deep_ctx.get("analysis_mode", "llm"),
                 "cutoff": cut,
                 "config_version": c["version"],
                 "price": profile["current_price"]["close"],

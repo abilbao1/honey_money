@@ -122,6 +122,9 @@
               <span class="fed-pill {% if (w.alert_level or 0) >= 3 %}fed-pill-red{% elif (w.alert_level or 0) >= 2 %}fed-pill-amber{% else %}fed-pill-green{% endif %}">
                 {{ w.thesis_state }} ({{ w.alert_level }})
               </span>
+              {% if w.low_reliability %}
+                <span class="badge bg-amber-lt text-amber ms-1" title="Escenarios mecánicos por tasas base (sin LLM)">Mecánico</span>
+              {% endif %}
             {% else %}
               <span class="text-secondary small">—</span>
             {% endif %}

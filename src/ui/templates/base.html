@@ -105,7 +105,7 @@
                      placeholder="Ir a ticker 360°…" aria-label="Buscar empresa por ticker" />
             </form>
             <span hx-get="/jobs/queue?compact=1" hx-trigger="every 4s" hx-swap="innerHTML">
-              {% with compact=True, queue=llm_queue.queue, answered=llm_queue.answered %}{% include "partials/llm_queue.html" %}{% endwith %}
+              {% with compact=True, queue=llm_queue.queue, answered=llm_queue.answered, llm_enabled=llm_queue.llm_enabled %}{% include "partials/llm_queue.html" %}{% endwith %}
             </span>
             <a href="/jobs" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2">
               <span>Tareas</span>

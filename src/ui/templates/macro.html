@@ -26,7 +26,10 @@
     <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="macro" />
       <input type="hidden" name="explain" value="1" />
-      <button type="submit" class="btn btn-sm btn-outline-primary">Con lectura LLM</button>
+      <button type="submit" class="btn btn-sm btn-outline-primary"
+              {% if not llm_enabled %}disabled title="Modo mecánico activo en Ajustes: activa el modo con LLM para pedir la lectura narrativa"{% endif %}>
+        Con lectura LLM{% if not llm_enabled %} (requiere LLM){% endif %}
+      </button>
     </form>
   </div>
 </div>
