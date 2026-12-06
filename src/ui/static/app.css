@@ -75,10 +75,17 @@ input.form-control-sm {
   padding-right: 0.85rem;
 }
 .navbar-vertical .nav-link-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
   min-width: 0;
+}
+/* Ensure readable wrapping in tables and headers (avoid unreadable truncated words) */
+.table td, .table th {
+  overflow-wrap: break-word;
+}
+.card-title {
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 .navbar-vertical .nav-link .badge {
   position: static !important;

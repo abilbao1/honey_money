@@ -1,139 +1,61 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div hx-get="/jobs/queue" hx-trigger="every 3s" hx-swap="innerHTML">
+<div hx-get="/jobs/queue" hx-trigger="every 4s" hx-swap="innerHTML">
   {% include "partials/llm_queue.html" %}
 </div>
 
 <div class="card mb-3">
-  <div class="card-body py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div>
-      <strong>Actualización rápida (sin LLM):</strong>
-      <span class="text-secondary small">precios en lote, EUR/USD, splits, dividendos propuestos, rentabilidad esperada hoy y Macro.</span>
-    </div>
-    <form hx-post="/jobs/run" hx-target="#jobs-live-panel" hx-swap="innerHTML" class="d-flex align-items-center gap-2">
-      <input type="hidden" name="action" value="update_fast" />
-      <label class="form-check form-check-sm m-0">
-        <input class="form-check-input" type="checkbox" name="offline" value="1" />
-        <span class="form-check-label small">Offline</span>
-      </label>
-      <button type="submit" class="btn btn-primary btn-sm">Lanzar actualización rápida</button>
-    </form>
-  </div>
-</div>
-
-<div class="row row-cards mb-3">
-  <!-- Macro job -->
-  <div class="col-md-6 col-lg-3">
-    <div class="card h-100">
-      <div class="card-header"><h3 class="card-title">Macro</h3></div>
-      <div class="card-body">
-        <form hx-post="/jobs/run" hx-target="#jobs-live-panel" hx-swap="innerHTML">
-          <input type="hidden" name="action" value="macro" />
-          <div class="mb-2">
-            <label class="form-label small">Fecha de corte (opcional)</label>
-            <input type="date" name="cutoff" class="form-control form-control-sm" value="{{ today_iso }}" />
-          </div>
-          <label class="form-check form-check-sm mb-1">
-            <input class="form-check-input" type="checkbox" name="offline" value="1" />
-            <span class="form-check-label small">Modo offline (solo caché)</span>
-          </label>
-          <label class="form-check form-check-sm mb-3">
-            <input class="form-check-input" type="checkbox" name="explain" value="1" {% if not llm_enabled %}disabled{% endif %} />
-            <span class="form-check-label small">Incluir lectura LLM (--explain){% if not llm_enabled %} <span class="text-secondary">(requiere LLM)</span>{% endif %}</span>
-          </label>
-          <button type="submit" class="btn btn-primary btn-sm w-100">Ejecutar Macro</button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Technical job -->
-  <div class="col-md-6 col-lg-3">
-    <div class="card h-100">
-      <div class="card-header"><h3 class="card-title">Análisis Técnico</h3></div>
-      <div class="card-body">
-        <form hx-post="/jobs/run" hx-target="#jobs-live-panel" hx-swap="innerHTML">
-          <input type="hidden" name="action" value="technical" />
-          <div class="mb-2">
-            <label class="form-label small">Tickers (vacío = todas DEEP)</label>
-            <input type="text" name="ticker" class="form-control form-control-sm" placeholder="Ej. DECK ANF" />
-          </div>
-          <div class="mb-2">
-            <label class="form-label small">Fecha de corte</label>
-            <input type="date" name="cutoff" class="form-control form-control-sm" value="{{ today_iso }}" />
-          </div>
-          <label class="form-check form-check-sm mb-1">
-            <input class="form-check-input" type="checkbox" name="offline" value="1" />
-            <span class="form-check-label small">Modo offline</span>
-          </label>
-          <label class="form-check form-check-sm mb-3">
-            <input class="form-check-input" type="checkbox" name="explain" value="1" {% if not llm_enabled %}disabled{% endif %} />
-            <span class="form-check-label small">Guía LLM (--explain){% if not llm_enabled %} <span class="text-secondary">(requiere LLM)</span>{% endif %}</span>
-          </label>
-          <button type="submit" class="btn btn-primary btn-sm w-100">Ejecutar Técnico</button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- DEEP check job -->
-  <div class="col-md-6 col-lg-3">
-    <div class="card h-100">
-      <div class="card-header"><h3 class="card-title">Seguimiento DEEP</h3></div>
-      <div class="card-body">
-        <form hx-post="/jobs/run" hx-target="#jobs-live-panel" hx-swap="innerHTML">
-          <input type="hidden" name="action" value="deep_check" />
-          <div class="mb-2">
-            <label class="form-label small">Tickers (vacío = todas)</label>
-            <input type="text" name="ticker" class="form-control form-control-sm" placeholder="Ej. DECK FHI" />
-          </div>
-          <div class="mb-3">
-            <label class="form-label small">Fecha de corte</label>
-            <input type="date" name="cutoff" class="form-control form-control-sm" value="{{ today_iso }}" />
-          </div>
-          <button type="submit" class="btn btn-primary btn-sm w-100">Lanzar deep check</button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- FAST job -->
-  <div class="col-md-6 col-lg-3">
-    <div class="card h-100">
-      <div class="card-header"><h3 class="card-title">FAST · Screening</h3></div>
-      <div class="card-body">
-        <form hx-post="/jobs/run" hx-target="#jobs-live-panel" hx-swap="innerHTML">
-          <input type="hidden" name="action" value="fast_run" />
-          <div class="mb-2">
-            <label class="form-label small">Estrategia</label>
-            <select name="strategy" class="form-select form-select-sm">
-              {% for s in strategies %}
-                <option value="{{ s.key }}" {% if s.key == 'value-investing' %}selected{% endif %}>{{ s.strategy_id|strategy }} (v{{ s.version }})</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="mb-2">
-            <label class="form-label small">Fecha (solo si offline)</label>
-            <input type="date" name="cutoff" class="form-control form-control-sm" value="{{ today_iso }}" />
-          </div>
-          <label class="form-check form-check-sm mb-3">
-            <input class="form-check-input" type="checkbox" name="offline" value="1" />
-            <span class="form-check-label small">Reproducir offline</span>
-          </label>
-          <button type="submit" class="btn btn-primary btn-sm w-100">Lanzar FAST</button>
-        </form>
-      </div>
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+    <span class="text-secondary">
+      Cada proceso se lanza desde su propia pantalla. Aquí ves el estado en vivo, los registros completos y puedes cancelar tareas en curso.
+    </span>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/macro" class="btn btn-sm btn-outline-secondary">Macro</a>
+      <a href="/fast" class="btn btn-sm btn-outline-secondary">FAST</a>
+      <a href="/deep" class="btn btn-sm btn-outline-secondary">DEEP</a>
+      <a href="/technical" class="btn btn-sm btn-outline-secondary">Análisis técnico</a>
     </div>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-header">
-    <h3 class="card-title">Historial y consola en directo</h3>
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Registros de la consola</h3>
+    <button type="button" class="btn btn-sm btn-outline-secondary"
+            hx-get="/jobs/panel" hx-target="#jobs-live-panel" hx-swap="innerHTML">
+      Refrescar
+    </button>
   </div>
-  <div class="card-body" id="jobs-live-panel" hx-get="/jobs/panel" hx-trigger="every 2s" hx-swap="innerHTML">
+  <div class="card-body" id="jobs-live-panel"
+       hx-get="/jobs/panel"
+       hx-trigger="every 2.5s"
+       hx-swap="innerHTML">
     {% include "partials/jobs_panel.html" %}
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  var savedScroll = {};
+  document.body.addEventListener("htmx:beforeSwap", function(ev) {
+    if (!ev.target || ev.target.id !== "jobs-live-panel") return;
+    savedScroll = {};
+    ev.target.querySelectorAll(".job-console[data-job-id]").forEach(function(el) {
+      var atBottom = (el.scrollHeight - el.scrollTop - el.clientHeight) < 16;
+      savedScroll[el.getAttribute("data-job-id")] = { top: el.scrollTop, atBottom: atBottom };
+    });
+  });
+  document.body.addEventListener("htmx:afterSwap", function(ev) {
+    if (!ev.target || ev.target.id !== "jobs-live-panel") return;
+    ev.target.querySelectorAll(".job-console[data-job-id]").forEach(function(el) {
+      var st = savedScroll[el.getAttribute("data-job-id")];
+      if (!st) return;
+      el.scrollTop = st.atBottom ? el.scrollHeight : st.top;
+    });
+  });
+})();
+</script>
 {% endblock %}

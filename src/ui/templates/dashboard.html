@@ -8,15 +8,18 @@
 <div class="card mb-4">
   <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
     <div class="d-flex flex-wrap align-items-center gap-3">
+      {% set global_busy = active_scopes.get('global:update') %}
       <form hx-post="/jobs/run" hx-target="#home-update-banner" hx-swap="innerHTML" class="d-inline">
         <input type="hidden" name="action" value="update_full" />
         <input type="hidden" name="inline_banner" value="1" />
-        <button type="submit" class="btn btn-primary px-4">Actualizar</button>
+        <button type="submit" class="btn btn-primary px-4" {% if global_busy %}disabled{% endif %}>
+          {% if global_busy %}Actualizando…{% else %}Actualización general{% endif %}
+        </button>
       </form>
       <div class="small text-secondary">
-        Sin LLM · precios, EUR/USD, Macro, disparadores SEC/Insiders, noticias y calendario
+        Sin IA · Macro, empresas seguidas, precios, EUR/USD, niveles técnicos, noticias y calendario
         {% if summary.last_update %}
-          <div>Última foto: <strong>{{ summary.last_update }}</strong></div>
+          <div>Última actualización: <strong>{{ summary.last_update }}</strong></div>
         {% endif %}
       </div>
     </div>
@@ -64,21 +67,34 @@
 {% endif %}
 
 {% set dp = summary.deep_progress %}
+{% if dp.ready_to_read %}
+<div class="card mb-4 border-success">
+  <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+    <div><strong>Análisis DEEP listo para leer:</strong></div>
+    <div class="d-flex flex-wrap gap-2">
+      {% for rr in dp.ready_to_read %}
+        <a href="/deep/{{ rr.id }}" class="btn btn-sm btn-success">Leer análisis de {{ rr.ticker }} ({{ rr.strategy_label }}) →</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if dp.in_progress or dp.paused_in_progress %}
-<!-- DEEP in progress: continue when LLM is active; show paused notice in mechanical mode -->
+<!-- DEEP genuinely in progress -->
 <div class="card mb-4 {% if dp.answered and dp.llm_enabled %}border-primary{% endif %}">
   <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="small">
       {% if dp.in_progress %}
         <strong>DEEP en curso:</strong> {{ dp.in_progress|join(', ') }}.
         {% if dp.answered %}
-          Hay {{ dp.answered }} respuesta(s) del LLM listas para seguir.
+          Hay {{ dp.answered }} respuesta(s) de la IA listas para seguir.
         {% elif dp.waiting %}
-          {{ dp.waiting }} petición(es) por contestar por el asistente de IA; la tarea en marcha las recoge sola.
+          {{ dp.waiting }} petición(es) en curso; la tarea las recoge sola al terminar.
         {% endif %}
       {% endif %}
       {% if dp.paused_in_progress %}
-        <div><strong>DEEP en pausa (necesita LLM):</strong> {{ dp.paused_in_progress|join(', ') }}. Activa el modo con LLM en <a href="/settings">Ajustes</a> para reanudarlos sin perder el avance.</div>
+        <div><strong>DEEP en pausa (necesita IA):</strong> {{ dp.paused_in_progress|join(', ') }}. Activa el modo con IA en <a href="/settings">Ajustes</a> para reanudarlos sin perder el avance.</div>
       {% endif %}
     </div>
     {% if dp.in_progress and dp.llm_enabled and (dp.answered or not dp.waiting) %}
@@ -88,6 +104,27 @@
         <button type="submit" class="btn btn-primary btn-sm">Continuar DEEP</button>
       </form>
     {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if summary.recommended_tasks %}
+<!-- Closed catalog of recommended tasks: links to each process's single execution screen -->
+<div class="card mb-4">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Tareas recomendadas</h3>
+    <span class="text-secondary small">Cada proceso se lanza desde su propia pantalla</span>
+  </div>
+  <div class="list-group list-group-flush">
+    {% for t in summary.recommended_tasks %}
+    <div class="list-group-item py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="small">
+        <span class="fed-pill fed-pill-{{ t.severity or 'amber' }} me-2">{{ t.title }}</span>
+        <span class="text-secondary">{{ t.reason }}</span>
+      </div>
+      <a href="{{ t.url }}" class="btn btn-sm btn-outline-primary">Ir →</a>
+    </div>
+    {% endfor %}
   </div>
 </div>
 {% endif %}
@@ -111,9 +148,9 @@
                 (<span class="{{ 'text-warning' if d.age_days > 45 else '' }}">hace {{ d.age_days }} días</span>)
               {% endif %}
             </div>
-            <div class="small mt-1">
-              <span class="fed-pill fed-pill-green">{{ d.auto }} para DEEP</span>
-              <span class="fed-pill fed-pill-none">{{ d.manual }} elegibles a mano</span>
+            <div class="small mt-1 d-flex flex-wrap gap-1">
+              <span class="fed-pill fed-pill-green">{{ d.auto }} auto (≥ {{ d.auto_threshold|num(0) }})</span>
+              <span class="fed-pill fed-pill-none">{{ d.manual }} manual ({{ d.manual_threshold|num(0) }}–{{ d.auto_threshold|num(0) }})</span>
             </div>
           </a>
         </div>
@@ -184,17 +221,8 @@
         <div class="text-secondary small mt-1">{{ item.detail }}</div>
       </div>
       <div class="d-flex flex-wrap align-items-center gap-2">
-        {% if item.recommends_deep and item.ticker %}
-        <form hx-post="/jobs/run" hx-target="#home-review-job" hx-swap="innerHTML" class="d-inline">
-          <input type="hidden" name="action" value="deep_review" />
-          <input type="hidden" name="ticker" value="{{ item.ticker }}" />
-          <input type="hidden" name="strategy" value="{{ item.strategy_id or '' }}" />
-          <input type="hidden" name="inline_banner" value="1" />
-          <button type="submit" class="btn btn-sm btn-danger">Revisar DEEP</button>
-        </form>
-        {% endif %}
         {% if item.url %}
-          <a href="{{ item.url }}" {% if item.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm btn-outline-primary">{{ item.cta or 'Ver' }} →</a>
+          <a href="{{ item.url }}" {% if item.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm {% if item.recommends_deep %}btn-danger{% else %}btn-outline-primary{% endif %}">{{ item.cta or 'Ver' }} →</a>
         {% endif %}
         {% if item.event_id %}
         <form method="post" action="/monitoring/events/{{ item.event_id }}/status" class="d-inline">
@@ -332,7 +360,7 @@
             </div>
             <span class="num text-secondary">{{ ev.date }}</span>
           </div>
-          <div class="text-secondary small text-truncate">{{ ev.title }}</div>
+          <div class="text-secondary small text-wrap">{{ ev.title }}</div>
         </a>
         {% endfor %}
       </div>

@@ -18,17 +18,20 @@
       </form>
     {% endif %}
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    {% set global_busy = active_scopes.get('global:update') %}
     <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="macro" />
-      <button type="submit" class="btn btn-sm btn-primary">Actualizar Macro hoy</button>
+      <button type="submit" class="btn btn-sm btn-primary" {% if global_busy %}disabled{% endif %}>
+        {% if global_busy %}Actualización general en curso…{% else %}Actualización general (Macro y empresas seguidas){% endif %}
+      </button>
     </form>
     <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="macro" />
       <input type="hidden" name="explain" value="1" />
       <button type="submit" class="btn btn-sm btn-outline-primary"
-              {% if not llm_enabled %}disabled title="Modo mecánico activo en Ajustes: activa el modo con LLM para pedir la lectura narrativa"{% endif %}>
-        Con lectura LLM{% if not llm_enabled %} (requiere LLM){% endif %}
+              {% if not llm_enabled or global_busy %}disabled title="{% if global_busy %}Hay una actualización general en curso{% else %}Modo mecánico activo en Ajustes: activa el modo con LLM para pedir la lectura narrativa{% endif %}"{% endif %}>
+        Con lectura narrativa IA{% if not llm_enabled %} (requiere IA){% endif %}
       </button>
     </form>
   </div>
@@ -36,8 +39,50 @@
 
 <div id="macro-job-status" class="mb-2"></div>
 
+{% if view.last_review_run %}
+{% set rr = view.last_review_run %}
+<div class="card mb-3">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Última comprobación de empresas seguidas ({{ rr.cutoff }})</h3>
+    <div class="d-flex flex-wrap gap-2 small">
+      <span class="fed-pill fed-pill-{{ 'red' if rr.deep_required_count else 'none' }}">{{ rr.deep_required_count }} revisar DEEP</span>
+      <span class="fed-pill fed-pill-{{ 'green' if rr.entry_hit_count else 'none' }}">{{ rr.entry_hit_count }} nivel técnico alcanzado</span>
+      <span class="fed-pill fed-pill-none">{{ rr.price_only_count }} solo ajuste de precio</span>
+    </div>
+  </div>
+  {% if rr.deep_required_items or rr.entry_hit_items or rr.price_only_items %}
+  <div class="card-body py-2 small">
+    {% if rr.deep_required_items %}
+      <div class="mb-2">
+        <strong class="text-danger">Requiere revisar DEEP:</strong>
+        {% for it in rr.deep_required_items %}
+          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=seguimiento" class="badge bg-red-lt text-red text-decoration-none me-1" title="{{ it.detail }}">{{ it.ticker }} ({{ it.strategy_id|strategy }})</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if rr.entry_hit_items %}
+      <div class="mb-2">
+        <strong class="text-success">Nivel de entrada técnico alcanzado (automático):</strong>
+        {% for it in rr.entry_hit_items %}
+          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=tecnico" class="badge bg-green-lt text-green text-decoration-none me-1" title="{{ it.detail }}">{{ it.ticker }} — {{ it.detail }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if rr.price_only_items %}
+      <div class="text-secondary">
+        <strong>Solo ajuste de precio (sin recalcular técnico ni DEEP):</strong>
+        {% for it in rr.price_only_items %}
+          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=seguimiento" class="text-reset text-decoration-none me-2">{{ it.ticker }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if not view.available %}
-  <div class="card"><div class="card-body text-secondary">Todavía no hay informes macro en <code>data/macro/</code>. Pulsa <strong>Actualizar Macro hoy</strong> para generar el primero.</div></div>
+  <div class="card"><div class="card-body text-secondary">Todavía no hay informes macro guardados en la base de datos. Pulsa <strong>Actualización general (Macro y empresas seguidas)</strong> para generar el primero.</div></div>
 {% else %}
 {% set s = view.snap %}
 
@@ -197,7 +242,7 @@
       <tbody>
         {% for sid, info in s.internal_strategies.items() %}
         <tr>
-          <td><strong>{{ sid }}</strong> <span class="badge bg-secondary-lt">v{{ info.strategy_version }}</span></td>
+          <td><strong>{{ sid|strategy }}</strong> <span class="badge bg-secondary-lt">v{{ info.strategy_version }}</span></td>
           <td class="num">{{ info.data_cutoff }}</td>
           <td class="text-end num">{{ info.universe_size }}</td>
           <td class="text-end num">{{ info.survivors }}</td>
@@ -224,7 +269,7 @@
 {% if s.llm_commentary %}
 <div class="card mb-3">
   <div class="card-header">
-    <h3 class="card-title">Lectura narrativa e hitos de cambio (LLM trazado a datos y {{ s.news_count or 0 }} titulares)</h3>
+    <h3 class="card-title">Lectura narrativa e hitos de cambio</h3>
   </div>
   <div class="card-body">
     <p class="mb-3">{{ s.llm_commentary.plain_reading }}</p>

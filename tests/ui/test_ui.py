@@ -107,11 +107,18 @@ def test_fast_gate_and_watchlist_portfolio_settings_end_to_end(tmp_path: Path, m
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
 
     # Seed DB with US companies, DEEP analysis and a pending health proposal
+    from src import state as st
+
     conn = connect(tmp_path / "federales.db")
-    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
-    conn.execute("INSERT INTO company VALUES ('0001018840','ANF','Abercrombie & Fitch','5651','Shops')")
-    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1,'r','VALUE_INVESTING','2.2.0','2026-11-22')")
-    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) VALUES (1,'0000910521',1,'2026-11-22','done','3.0.0','k1',100.0)")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001018840','ANF','Abercrombie & Fitch','5651','Shops')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, run_name, strategy_id, strategy_version, data_cutoff) VALUES (1,'r','2026-11-22_value-investing','VALUE_INVESTING','2.2.0','2026-11-22')")
+    conn.execute(
+        "INSERT INTO fast_company_result (fast_run_id, cik, ticker, name, passed_filter, covered, rank, selected, gate, quality, valuation, combined, ten_k_check, reason, industry) "
+        "VALUES (1,'0000910521','DECK','Deckers Outdoor',1,1,1,1,'auto',92.0,95.0,93.0,'MATCH','auto','NoDur'),"
+        "(1,'0001018840','ANF','Abercrombie & Fitch',1,1,2,0,'manual',87.0,90.0,88.0,'','manual','Shops')"
+    )
+    conn.execute("INSERT INTO analysis (id, cik, strategy_id, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) VALUES (1,'0000910521','VALUE_INVESTING',1,'2026-11-22','done','3.0.0','k1',100.0)")
     conn.execute("INSERT INTO deep_selection VALUES (1,'0000910521',1,92.0,95.0,93.0,'auto')")
     conn.execute("INSERT INTO signal VALUES (1,'net_debt',-100.0,'2026-11-22','nd',NULL)")
     conn.execute("INSERT INTO scenario VALUES (1,'bear',0.25,'fixed',80.0,85.0,90.0,0.08)")
@@ -132,6 +139,7 @@ def test_fast_gate_and_watchlist_portfolio_settings_end_to_end(tmp_path: Path, m
         "INSERT INTO data_quality_proposal (run_dir, strategy_id, cutoff, ticker, cik, category, cause, type, concept, tag, how, status, created_at) "
         "VALUES ('r','VALUE_INVESTING','2026-11-22','ANF','0001018840','missing_capex','Uses own tag','leave_out','capex','','Review only','pending','2026-11-22T10:00:00')"
     )
+    st.sync_all_states(conn, as_of="2026-11-22")
     conn.commit()
     conn.close()
 
@@ -143,22 +151,6 @@ def test_fast_gate_and_watchlist_portfolio_settings_end_to_end(tmp_path: Path, m
     pd.DataFrame([("2026-11-20", 500.0, 500.0, 0.0, 0.0), ("2026-11-22", 505.0, 505.0, 0.0, 0.0)],
                  columns=["date", "close", "adj_close", "dividends", "splits"]).to_csv(cdir / "SPY_market.csv", index=False)
     pd.DataFrame([("2026-11-20", 1.08), ("2026-11-22", 1.10)], columns=["date", "rate"]).to_csv(cdir / "fx_EURUSD.csv", index=False)
-
-    # Synthetic FAST run with Auto (>=90), Manual (80-90) and Blocked (<80)
-    run_dir = tmp_path / "runs" / "2026-11-22_value-investing"
-    run_dir.mkdir(parents=True)
-    (run_dir / "run.json").write_text(json.dumps({
-        "strategy": "value-investing", "strategy_id": "VALUE_INVESTING", "strategy_version": "2.2.0",
-        "data_cutoff": "2026-11-22", "code_commit": "abc12345",
-    }), encoding="utf-8")
-    (run_dir / "company_scores.csv").write_text(
-        "rank,selected,gate,ticker,name,quality,quality_before_penalties,penalty_factor,valuation,combined,"
-        "pillar_profitability,pillar_resilience,pillar_shareholder,pillar_growth,pillar_reinvestment,"
-        "penalties,industry,business_model,life_cycle_adjusted,ten_k_check,reason\n"
-        "1,True,auto,DECK,Deckers Outdoor,92.0,92.0,1.0,95.0,93.0,90,85,82,80,75,,NoDur,Brand,Mature,MATCH,auto\n"
-        "2,False,manual,ANF,Abercrombie & Fitch,87.0,87.0,1.0,90.0,88.0,85,80,80,75,70,,Shops,Retail,Mature,,manual\n",
-        encoding="utf-8",
-    )
 
     client = _client()
     # 1. FAST gate API
@@ -309,14 +301,14 @@ def test_phase5_journal_allocate_and_company_360_ui_flows(tmp_path: Path, monkey
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
 
     conn = connect(tmp_path / "federales.db")
-    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1,'r1','VALUE_INVESTING','2.2.0','2026-01-10')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (2,'r2','MID_LARGE_COMPOUNDER','3.2.0','2026-01-10')")
-    for aid, frid, wval in ((1, 1, 125.0), (2, 2, 132.0)):
+    for aid, frid, sid, wval in ((1, 1, "VALUE_INVESTING", 125.0), (2, 2, "MID_LARGE_COMPOUNDER", 132.0)):
         conn.execute(
-            "INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) "
-            "VALUES (?,'0000910521',?,'2026-01-10','done','3.0.0',?,95.0)",
-            (aid, frid, f"k{aid}"),
+            "INSERT INTO analysis (id, cik, strategy_id, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) "
+            "VALUES (?,'0000910521',?,?,'2026-01-10','done','3.0.0',?,95.0)",
+            (aid, sid, frid, f"k{aid}"),
         )
         conn.execute("INSERT INTO signal VALUES (?,'net_debt',-100.0,'2026-01-10','nd',NULL)", (aid,))
         conn.execute("INSERT INTO scenario VALUES (?,'bear',0.25,'fixed',78.0,84.0,90.0,0.08)", (aid,))
@@ -372,7 +364,7 @@ def test_phase5_journal_allocate_and_company_360_ui_flows(tmp_path: Path, monkey
         "return_to": "/company/DECK?tab=diario",
     }, follow_redirects=False)
     assert r_buy.status_code == 303
-    assert "Foto%20de%20tesis%20congelada" in r_buy.headers["location"]
+    assert "Compra%20registrada" in r_buy.headers["location"]
 
     # 3. 360° view shows strategy selector (2 strategies, VALUE marked as Tu posición), frozen snapshot & custom target weight
     c360 = client.get("/company/DECK?tab=resumen").text.replace("\u00a0", " ")
@@ -422,6 +414,8 @@ def test_phase4_monitoring_calendar_and_diff_ui_flows(tmp_path: Path, monkeypatc
     conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521', 'DECK', 'Deckers Outdoor', '3140', 'NoDur')")
     conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001056288', 'FHI', 'Federated Hermes', '6282', 'Money')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1, 'r1', 'VALUE_INVESTING', '2.2.0', '2026-01-15')")
+    conn.execute("INSERT INTO analysis (id, cik, strategy_id, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) VALUES (1, '0000910521', 'VALUE_INVESTING', 1, '2026-01-15', 'done', '3.0.0', 'k1', 100.0)")
+    conn.execute("INSERT INTO analysis (id, cik, strategy_id, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) VALUES (2, '0001056288', 'VALUE_INVESTING', 1, '2026-01-15', 'done', '3.0.0', 'k2', 40.0)")
     conn.execute("INSERT INTO portfolio_position (cik, ticker, name, strategy_id, status, opened_at) VALUES ('0000910521', 'DECK', 'Deckers Outdoor', 'VALUE_INVESTING', 'open', '2026-01-15')")
     conn.execute("INSERT INTO watchlist_item (cik, ticker, name, strategy_id, status, added_at) VALUES ('0001056288', 'FHI', 'Federated Hermes', 'VALUE_INVESTING', 'active', '2026-01-15')")
 
@@ -483,10 +477,10 @@ def test_track_record_tabs_and_calibration_math(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
 
-    # Seed minimal results.json + report files
+    # Seed minimal results.json + report.html
     sdir = tmp_path / "studies" / "strategy_comparison"
     sdir.mkdir(parents=True)
-    (sdir / "report.md").write_text("# Informe de prueba\n", encoding="utf-8")
+    (sdir / "report.html").write_text("<html><script src='echarts.min.js'></script><body>Informe de prueba</body></html>", encoding="utf-8")
     (sdir / "results.json").write_text(json.dumps({
         "meta": {
             "study_id": "strategy_comparison", "study_version": "1.2.0",
@@ -535,7 +529,7 @@ def test_track_record_tabs_and_calibration_math(tmp_path: Path, monkeypatch):
     conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000001234', 'ACME', 'ACME CORP')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, imported_at) VALUES (1, 'data/runs/2024-12-31_mid-large', 'MID_LARGE_COMPOUNDER', '4.1.0', '2024-12-31', '2024-12-31')")
     conn.execute("INSERT INTO deep_selection (fast_run_id, cik, rank, quality, valuation, combined, reason) VALUES (1, '0000001234', 1, 86.0, 79.0, 84.2, 'auto')")
-    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) VALUES (1, '0000001234', 1, '2024-12-31', 'done', '3.3.0', 'k1', 'abc', 100.0, '2024-12-31', '2024-12-31')")
+    conn.execute("INSERT INTO analysis (id, cik, strategy_id, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) VALUES (1, '0000001234', 'MID_LARGE_COMPOUNDER', 1, '2024-12-31', 'done', '3.3.0', 'k1', 'abc', 100.0, '2024-12-31', '2024-12-31')")
     conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high, implied_return) VALUES (1,'bear',0.25,70,80,90,0.04),(1,'base',0.5,120,130,140,0.14),(1,'bull',0.25,160,180,200,0.22)")
     conn.execute("INSERT INTO projection (analysis_id, scenario, year, period_end, growth, revenue, fcf_margin) VALUES (1,'bear',1,'2025-12-31',0.02,1020,0.14),(1,'base',1,'2025-12-31',0.10,1100,0.18),(1,'bull',1,'2025-12-31',0.18,1180,0.22)")
     conn.execute("INSERT INTO projection (analysis_id, scenario, year, period_end, growth, revenue, fcf_margin) VALUES (1,'bear',2,'2027-12-31',0.02,1040,0.14),(1,'base',2,'2027-12-31',0.10,1210,0.18),(1,'bull',2,'2027-12-31',0.18,1390,0.22)")
@@ -560,8 +554,10 @@ def test_track_record_tabs_and_calibration_math(tmp_path: Path, monkeypatch):
     client = _client()
     h = client.get("/track-record?tab=history")
     assert h.status_code == 200 and "Estudio v1.2.0" in h.text and "risk_factors_change_percentile" in h.text and "Qué no cuadra" in h.text
-    md_resp = client.get("/track-record/report.md")
-    assert md_resp.status_code == 200 and "Informe de prueba" in md_resp.text
+    html_resp = client.get("/track-record/report.html")
+    assert html_resp.status_code == 200 and "Informe de prueba" in html_resp.text
+    ech_resp = client.get("/track-record/echarts.min.js")
+    assert ech_resp.status_code == 200 and len(ech_resp.content) > 1000
 
     f = client.get("/track-record?tab=forward")
     assert f.status_code == 200 and "ACME" in f.text and "+25,0" in f.text and "+15,0" in f.text

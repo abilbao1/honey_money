@@ -18,15 +18,18 @@
   </div>
 
   <div class="d-flex flex-wrap gap-2">
-    <form hx-post="/jobs/run" hx-target="#fast-job-status" hx-swap="innerHTML" class="d-flex align-items-center gap-2">
+    <form hx-post="/jobs/run" hx-target="#fast-job-status" hx-swap="innerHTML" class="d-flex align-items-center gap-2" id="fast-launch-form">
       <input type="hidden" name="action" value="fast_run" />
       <input type="hidden" name="inline_banner" value="1" />
-      <select name="strategy" class="form-select form-select-sm" style="width: auto;">
+      <select name="strategy" id="fast-strategy-select" class="form-select form-select-sm" style="width: auto;">
         {% for s in view.strategies %}
-          <option value="{{ s.key }}" {% if s.key == 'value-investing' %}selected{% endif %}>{{ s.strategy_id|strategy }}</option>
+          {% set is_busy = active_scopes.get('fast:' ~ s.strategy_id) %}
+          <option value="{{ s.key }}" data-sid="{{ s.strategy_id }}" {% if s.key == 'value-investing' %}selected{% endif %}>
+            {{ s.label }}{% if is_busy %} (en curso…){% endif %}
+          </option>
         {% endfor %}
       </select>
-      <button type="submit" class="btn btn-sm btn-primary">Ejecutar FAST hoy</button>
+      <button type="submit" id="fast-launch-btn" class="btn btn-sm btn-primary">Ejecutar FAST hoy</button>
     </form>
   </div>
 </div>
@@ -34,7 +37,7 @@
 <div id="fast-job-status" class="mb-2"></div>
 
 {% if not view.available %}
-  <div class="card"><div class="card-body text-secondary">No se encontraron cortes FAST en <code>data/runs/</code>.</div></div>
+  <div class="card"><div class="card-body text-secondary">No hay cortes FAST guardados todavía en la base de datos. Selecciona una estrategia arriba y pulsa <strong>Ejecutar FAST hoy</strong>.</div></div>
 {% else %}
 <!-- Funnel & Gate KPIs -->
 <div class="row row-deck row-cards mb-3">
@@ -94,11 +97,11 @@
   </div>
 </div>
 
-{% if view.bias_report %}
+{% if view.bias_html %}
 <details class="q-detail">
-  <summary><span>Informe de sesgos del corte (<code>bias_report.md</code>)</span></summary>
+  <summary><span>Informe de sesgos del corte</span></summary>
   <div class="detail-body">
-    <pre class="mb-0 small" style="white-space: pre-wrap;">{{ view.bias_report }}</pre>
+    {{ view.bias_html|safe }}
   </div>
 </details>
 {% endif %}
@@ -106,6 +109,22 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+(function() {
+  var ACTIVE_SCOPES = {{ active_scopes|tojson_safe|safe }};
+  var sel = document.getElementById("fast-strategy-select");
+  var btn = document.getElementById("fast-launch-btn");
+  function syncLaunchBtn() {
+    if (!sel || !btn) return;
+    var opt = sel.options[sel.selectedIndex];
+    var sid = opt ? opt.getAttribute("data-sid") : "";
+    var busy = Boolean(ACTIVE_SCOPES["fast:" + sid]);
+    btn.disabled = busy;
+    btn.textContent = busy ? "FAST en curso…" : "Ejecutar FAST hoy";
+  }
+  if (sel) { sel.addEventListener("change", syncLaunchBtn); syncLaunchBtn(); }
+})();
+</script>
 {% if view.available %}
 <script>
 (function() {
@@ -114,6 +133,7 @@
   var STRAT_ID = {{ view.selected.strategy_id|tojson_safe|safe }};
   var AUTO_T = {{ view.summary.auto_threshold|tojson_safe|safe }};
   var MANUAL_T = {{ view.summary.manual_threshold|tojson_safe|safe }};
+  var ACTIVE_SCOPES = {{ active_scopes|tojson_safe|safe }};
 
   function scorePill(val) {
     if (val === null || val === undefined) return "—";
@@ -128,7 +148,11 @@
     return '<span class="text-secondary small">Bloqueada</span>';
   }
 
-  window.fedSendDeep = function(ticker) {
+  window.fedSendDeep = function(ticker, btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Iniciando…";
+    }
     var form = new FormData();
     form.append("action", "deep_single");
     form.append("run_name", RUN_NAME);
@@ -189,21 +213,32 @@
         formatter: function(cell) { return gateBadge(cell.getRow().getData()); }
       },
       {
-        title: "Acciones", field: "can_send_deep", width: 195, headerSort: false,
+        title: "Acción disponible", field: "allowed_action", width: 210, headerSort: false,
         formatter: function(cell) {
           var row = cell.getRow().getData();
+          var pairBusy = Boolean(ACTIVE_SCOPES["pair:" + row.cik + ":" + STRAT_ID]);
           var btns = [];
-          if (row.can_send_deep) {
-            var lbl = row.deep_id ? "Revisar DEEP" : "Enviar a DEEP";
+          if (pairBusy) {
+            btns.push('<span class="fed-pill fed-pill-amber">En curso…</span>');
+          } else if (row.can_send_deep) {
+            var lbl = row.deep_id ? "Revisar DEEP" : "Analizar DEEP";
             var cls = row.gate === "auto" ? "btn-success" : "btn-outline-primary";
-            btns.push('<button type="button" class="btn btn-sm py-0 px-2 ' + cls + '" onclick="fedSendDeep(\'' + row.ticker + '\')">' + lbl + '</button>');
-          }
-          if (!row.in_watchlist) {
-            btns.push('<button type="button" class="btn btn-sm py-0 px-2 btn-outline-secondary" onclick="fedAddWatchlist(\'' + row.ticker + '\')">+ WL</button>');
+            btns.push('<button type="button" class="btn btn-sm py-0 px-2 ' + cls + '" onclick="fedSendDeep(\'' + row.ticker + '\', this)">' + lbl + '</button>');
+          } else if (row.allowed_action === "run_technical") {
+            var tu = '/technical?ticker=' + encodeURIComponent(row.ticker) + '&strategy=' + encodeURIComponent(STRAT_ID);
+            btns.push('<a href="' + tu + '" class="btn btn-sm py-0 px-2 btn-outline-primary">Calcular técnico →</a>');
+          } else if (row.deep_id) {
+            var du = '/deep/' + row.deep_id;
+            btns.push('<a href="' + du + '" class="btn btn-sm py-0 px-2 btn-outline-secondary">Leer DEEP</a>');
           } else {
+            btns.push('<span class="text-secondary small">Sin acción</span>');
+          }
+          if (row.deep_id && !row.in_watchlist && !row.in_portfolio) {
+            btns.push('<button type="button" class="btn btn-sm py-0 px-2 btn-outline-secondary" onclick="fedAddWatchlist(\'' + row.ticker + '\')">+ WL</button>');
+          } else if (row.in_watchlist) {
             btns.push('<span class="badge bg-azure-lt text-azure">En WL</span>');
           }
-          return '<div class="d-flex gap-1">' + btns.join("") + '</div>';
+          return '<div class="d-flex flex-wrap gap-1 align-items-center">' + btns.join("") + '</div>';
         }
       },
       { title: "Combinado", field: "combined", width: 108, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },

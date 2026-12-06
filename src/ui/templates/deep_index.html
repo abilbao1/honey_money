@@ -7,7 +7,7 @@
       <select name="strategy" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
         <option value="">Todas las estrategias</option>
         {% for st in view.strategies %}
-          <option value="{{ st }}" {% if st == view.strategy_filter %}selected{% endif %}>{{ st }}</option>
+          <option value="{{ st }}" {% if st == view.strategy_filter %}selected{% endif %}>{{ st|strategy }}</option>
         {% endfor %}
       </select>
       <label class="form-check form-switch m-0">
@@ -17,10 +17,8 @@
     </form>
   </div>
   <div class="d-flex gap-2">
-    <form hx-post="/jobs/run" hx-target="#deep-job-status" hx-swap="innerHTML" class="d-inline">
-      <input type="hidden" name="action" value="deep_check" />
-      <button type="submit" class="btn btn-sm btn-primary">Actualizar seguimiento (deep check)</button>
-    </form>
+    <a href="/fast" class="btn btn-sm btn-outline-primary">Elegir candidatas en FAST →</a>
+    <a href="/macro" class="btn btn-sm btn-outline-secondary">Actualización general →</a>
   </div>
 </div>
 
@@ -110,8 +108,8 @@
             : ' <span class="badge bg-green-lt text-green ms-1">Con LLM</span>';
           return '<div><a href="' + u360 + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
             + '<span class="text-secondary small">' + r.name + '</span>'
-            + ' <span class="badge bg-blue-lt text-blue ms-1">' + r.strategy_id + '</span>' + modeBadge + '</div>'
-            + '<div class="text-secondary small text-truncate" style="max-width:420px;">' + (r.headline || "") + '</div>';
+            + ' <span class="badge bg-blue-lt text-blue ms-1">' + (r.strategy_label || r.strategy_id) + '</span>' + modeBadge + '</div>'
+            + '<div class="text-secondary small text-wrap" style="max-width:460px;">' + (r.headline || "") + '</div>';
         }
       },
       { title: "Precio en el análisis", field: "price", width: 92, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },

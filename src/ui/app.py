@@ -16,7 +16,7 @@ from src.portfolio import store as pf_store
 from src.portfolio.market import industry_label, sector_label
 from src.screening.config.settings import settings
 from src.ui import data as D
-from src.ui.jobs import job_manager
+from src.ui.jobs import TaskConflictError, job_manager
 from src.ui.registry import get_module, nav_blocks
 
 
@@ -144,6 +144,9 @@ def create_app() -> FastAPI:
     templates.env.filters["usd"] = _fmt_usd
     templates.env.filters["eur"] = _fmt_eur
     templates.env.filters["num"] = _fmt_num
+    from src.labels import stage_color, stage_label
+    templates.env.filters["stage_label"] = stage_label
+    templates.env.filters["stage_color"] = stage_color
     templates.env.filters["tojson_safe"] = _to_json_safe
 
     def _ctx(request: Request, active: str, page_title: str, **extra: Any) -> Dict[str, Any]:
@@ -155,6 +158,7 @@ def create_app() -> FastAPI:
             "page_title": page_title,
             "nav_blocks": nav_blocks(),
             "running_jobs": job_manager.running_count(),
+            "active_scopes": job_manager.active_scopes(),
             "llm_queue": D.llm_queue_state(job_manager.running_count() > 0),
             "llm_enabled": deep_llm.is_llm_enabled(),
             "llm_mode_label": deep_llm.mode_label(deep_llm.mode()),
@@ -237,28 +241,52 @@ def create_app() -> FastAPI:
         )
 
     @app.post("/deep/{analysis_id}/reconcile")
-    def deep_reconcile_trigger(analysis_id: int, prev: Optional[int] = Form(None)):
+    def deep_reconcile_trigger(request: Request, analysis_id: int, prev: Optional[int] = Form(None)):
         from src.deep import llm as deep_llm, reconcile as REC
 
+        dest = f"/deep/{analysis_id}/diff" + (f"?prev={prev}" if prev else "")
         conn = connect()
         try:
+            row = conn.execute(
+                "SELECT a.id, a.cik, a.strategy_id, c.ticker FROM analysis a JOIN company c ON c.cik = a.cik WHERE a.id = ?",
+                (analysis_id,),
+            ).fetchone()
+            if not row:
+                return _redirect_msg("/deep", err="Análisis DEEP no encontrado.")
+            pid = prev or REC.previous_analysis_id(conn, row["cik"], row["strategy_id"], analysis_id)
+            if not pid:
+                return _redirect_msg(f"/deep/{analysis_id}", err="No existe un análisis anterior de la misma estrategia para comparar.")
+            diff = REC.compute_diff(conn, pid, analysis_id)
+            if not REC.needs_llm_reconciliation(diff):
+                return _redirect_msg(dest, msg="La comparación numérica no detecta cambios relevantes; no hace falta reconciliación con IA.")
             llm_on = deep_llm.is_llm_enabled(conn)
-            res = REC.reconcile(conn, analysis_id, prev_analysis_id=prev, run_llm=llm_on)
-            if not res:
-                return _redirect_msg(f"/deep/{analysis_id}", err="No existe un análisis anterior con LLM de la misma estrategia para conciliar.")
-            st = res["status"]
             if not llm_on:
-                msg = "Modo mecánico activo: solo se actualizan las diferencias calculadas en Python (activa el modo con LLM en Ajustes para pedir la lectura narrativa)."
-            elif st == "waiting":
-                msg = "Petición de conciliación enviada a la cola de deep-llm. Contéstala y recarga esta página."
-            elif st == "done":
-                msg = "Conciliación completada y validada."
-            else:
-                msg = f"Conciliación actualizada (estado: {st})."
-            dest = f"/deep/{analysis_id}/diff" + (f"?prev={prev}" if prev else "")
-            return _redirect_msg(dest, msg=msg)
+                REC.reconcile(conn, analysis_id, prev_analysis_id=pid, run_llm=False)
+                return _redirect_msg(dest, msg="Diferencias numéricas actualizadas (modo mecánico activo).")
+
+            cli_args = ["deep", "reconcile", "--analysis-id", str(analysis_id), "--prev-id", str(pid)]
+            scope = f"pair:{row['cik']}:{row['strategy_id']}"
+            try:
+                job = job_manager.start(
+                    action="deep_reconcile",
+                    label=f"Conciliación DEEP ({row['ticker']})",
+                    cli_args=cli_args,
+                    scope_key=scope,
+                    cik=row["cik"],
+                    strategy_id=row["strategy_id"],
+                    ticker=row["ticker"],
+                    result_url=dest,
+                )
+            except TaskConflictError as exc:
+                if request.headers.get("HX-Request"):
+                    return templates.TemplateResponse(request, "partials/update_banner.html", {"request": request, "conflict_msg": str(exc)})
+                return _redirect_msg(dest, err=str(exc))
+
+            if request.headers.get("HX-Request"):
+                return templates.TemplateResponse(request, "partials/update_banner.html", {"request": request, "job": job.to_dict()})
+            return _redirect_msg(dest, msg=f"Tarea iniciada en segundo plano: Conciliación DEEP ({row['ticker']}).")
         except Exception as exc:
-            return _redirect_msg(f"/deep/{analysis_id}/diff", err=str(exc))
+            return _redirect_msg(dest, err=str(exc))
         finally:
             conn.close()
 
@@ -285,7 +313,7 @@ def create_app() -> FastAPI:
     @app.post("/watchlist/add")
     def watchlist_add(
         ticker: str = Form(...),
-        strategy_id: str = Form("VALUE_INVESTING"),
+        strategy_id: str = Form(""),
         target_price: Optional[str] = Form(None),
         notes: str = Form(""),
         return_to: str = Form("/watchlist"),
@@ -293,14 +321,20 @@ def create_app() -> FastAPI:
         dest = return_to if return_to.startswith("/") else "/watchlist"
         conn = connect()
         try:
+            tk_clean = ticker.strip().upper()
+            sid_clean = strategy_id.strip()
+            if "|" in tk_clean:
+                tk_clean, sid_from_sel = tk_clean.split("|", 1)
+                if not sid_clean:
+                    sid_clean = sid_from_sel
             item = pf_store.add_to_watchlist(
                 conn,
-                ticker_or_cik=ticker,
-                strategy_id=strategy_id,
+                ticker_or_cik=tk_clean,
+                strategy_id=sid_clean or "VALUE_INVESTING",
                 target_price=_opt_float(target_price),
                 notes=notes,
             )
-            return _redirect_msg(dest, msg=f"{item['ticker']} ({item['strategy_id']}) añadida a Watchlist.")
+            return _redirect_msg(dest, msg=f"{item['ticker']} ({D.strategy_label(item['strategy_id'])}) añadida a Watchlist.")
         except Exception as exc:
             return _redirect_msg(dest, err=str(exc))
         finally:
@@ -326,7 +360,7 @@ def create_app() -> FastAPI:
         conn = connect()
         try:
             it = pf_store.archive_watchlist_item(conn, item_id, reason=reason)
-            return _redirect_msg("/watchlist", msg=f"{it['ticker']} archivada (el histórico se conserva).")
+            return _redirect_msg("/watchlist", msg=f"{it['ticker']} archivada de la Watchlist.")
         except Exception as exc:
             return _redirect_msg("/watchlist", err=str(exc))
         finally:
@@ -398,8 +432,9 @@ def create_app() -> FastAPI:
         shares: str = Form(...),
         price_usd: str = Form(...),
         strategy_id: str = Form(""),
+        entry_mode: str = Form(""),
         fx_eurusd: str = Form(""),
-        commission_usd: str = Form("0"),
+        commission_usd: str = Form(""),
         notes: str = Form(""),
         close_reason: str = Form(""),
         exit_reason: str = Form(""),
@@ -410,24 +445,35 @@ def create_app() -> FastAPI:
         dest = return_to if return_to.startswith("/") else "/portfolio"
         conn = connect()
         try:
+            tk_clean = ticker.strip().upper()
+            sid_clean = strategy_id.strip()
+            # Support unified selector value "TICKER|STRATEGY_ID"
+            if "|" in tk_clean:
+                tk_clean, sid_from_sel = tk_clean.split("|", 1)
+                if not sid_clean:
+                    sid_clean = sid_from_sel
+            if entry_mode.strip().lower() == "external":
+                sid_clean = "EXTERNAL"
+
             px = float(price_usd.replace(",", "."))
             if price_confirmed != "1":
-                warn = pf_store.check_trade_price(conn, ticker, trade_date or date.today().isoformat(), px)
+                warn = pf_store.check_trade_price(conn, tk_clean, trade_date or date.today().isoformat(), px)
                 if warn:
                     return _redirect_msg(dest, err=warn["message"] + " No se ha registrado: vuelve a enviarla y confirma el aviso.")
             tw_raw = _opt_float(target_weight_pct)
             tw = (tw_raw / 100.0) if tw_raw is not None else None
             is_sell = str(trade_type or "").strip().upper() == "SELL"
+            comm_opt = _opt_float(commission_usd)
             res = pf_store.record_trade(
                 conn,
-                ticker_or_cik=ticker,
+                ticker_or_cik=tk_clean,
                 trade_type=trade_type,
                 trade_date=trade_date or date.today().isoformat(),
                 shares=float(shares.replace(",", ".")),
                 price_usd=px,
-                strategy_id=strategy_id or None,
+                strategy_id=sid_clean or None,
                 fx_eurusd=_opt_float(fx_eurusd),
-                commission_usd=_opt_float(commission_usd) or 0.0,
+                commission_usd=comm_opt,
                 notes=notes,
                 close_reason=close_reason,
                 exit_reason=exit_reason,
@@ -437,12 +483,9 @@ def create_app() -> FastAPI:
             )
             tr = res["trade"]
             kind_es = "Compra" if tr["trade_type"] == "BUY" else "Venta"
-            snap_msg = ""
-            if tr["trade_type"] == "BUY" and res.get("snapshot"):
-                snap_msg = " Foto de tesis congelada en el Diario." if res["snapshot"].get("has_deep") else " Registrada en el Diario (sin tesis DEEP)."
             return _redirect_msg(
                 dest,
-                msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.{snap_msg}",
+                msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.",
             )
         except Exception as exc:
             return _redirect_msg(dest, err=str(exc))
@@ -454,7 +497,7 @@ def create_app() -> FastAPI:
         conn = connect()
         try:
             pos = pf_store.void_trade(conn, trade_id)
-            return _redirect_msg("/portfolio", msg=f"Operación #{trade_id} anulada en {pos['ticker']} (sin borrado físico).")
+            return _redirect_msg("/portfolio", msg=f"Operación #{trade_id} anulada en {pos['ticker']}.")
         except Exception as exc:
             return _redirect_msg("/portfolio", err=str(exc))
         finally:
@@ -465,7 +508,7 @@ def create_app() -> FastAPI:
         conn = connect()
         try:
             pos = pf_store.assign_position_strategy(conn, position_id, strategy_id)
-            return _redirect_msg("/portfolio", msg=f"Estrategia {pos['strategy_id']} asignada a {pos['ticker']}.")
+            return _redirect_msg("/portfolio", msg=f"Estrategia {D.strategy_label(pos['strategy_id'])} asignada a {pos['ticker']}.")
         except Exception as exc:
             return _redirect_msg("/portfolio", err=str(exc))
         finally:
@@ -747,7 +790,7 @@ def create_app() -> FastAPI:
         conn = connect()
         try:
             n = pf_journal.archive_note(conn, note_id)
-            return _redirect_msg(dest, msg=f"Nota de {n['ticker']} archivada (conservada en base de datos).")
+            return _redirect_msg(dest, msg=f"Nota de {n['ticker']} archivada.")
         except Exception as exc:
             return _redirect_msg(dest, err=str(exc))
         finally:
@@ -857,19 +900,23 @@ def create_app() -> FastAPI:
             ),
         )
 
+    @app.get("/track-record/echarts.min.js")
+    def track_record_echarts_asset():
+        js_path = STATIC_DIR / "vendor" / "echarts.min.js"
+        if not js_path.is_file():
+            raise HTTPException(status_code=404, detail="Recurso no encontrado")
+        return FileResponse(str(js_path), media_type="application/javascript; charset=utf-8")
+
     @app.get("/track-record/report.{ext}")
     def track_record_report_file(ext: str):
         from src.study import track_record as TR
 
-        if ext not in ("md", "html"):
+        if ext != "html":
             raise HTTPException(status_code=404, detail="Formato no disponible")
-        path = TR.study_dir() / f"report.{ext}"
+        path = TR.study_dir() / "report.html"
         if not path.is_file():
             raise HTTPException(status_code=404, detail="Informe aún no generado")
-        media = "text/markdown; charset=utf-8" if ext == "md" else "text/html; charset=utf-8"
-        if ext == "md":
-            return FileResponse(str(path), media_type=media, filename="comparativa_estrategias.md")
-        return FileResponse(str(path), media_type=media)
+        return FileResponse(str(path), media_type="text/html; charset=utf-8")
 
     # --- Upcoming planned modules ---
     @app.get("/upcoming/{slug}", response_class=HTMLResponse)
@@ -900,8 +947,7 @@ def create_app() -> FastAPI:
                 "jobs",
                 "Centro de tareas",
                 jobs=job_manager.list_jobs(),
-                strategies=D.list_strategies(),
-                runs=D.list_fast_runs(),
+                has_running=job_manager.running_count() > 0,
                 **D.llm_queue_state(job_manager.running_count() > 0),
             ),
         )
@@ -919,7 +965,7 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(
             request,
             "partials/jobs_panel.html",
-            {"request": request, "jobs": job_manager.list_jobs()},
+            {"request": request, "jobs": job_manager.list_jobs(), "has_running": job_manager.running_count() > 0},
         )
 
     @app.get("/jobs/badge", response_class=HTMLResponse)
@@ -940,7 +986,8 @@ def create_app() -> FastAPI:
             "partials/update_banner.html",
             {"request": request, "job": job},
         )
-        if job["status"] == "done":
+        # Refresh page automatically on completion EXCEPT DEEP runs (so the "Leer análisis ->" button stays visible)
+        if job["status"] == "done" and job["action"] not in ("deep_single", "deep_review", "deep_resume"):
             resp.headers["HX-Refresh"] = "true"
         return resp
 
@@ -956,6 +1003,8 @@ def create_app() -> FastAPI:
         explain: Optional[str] = Form(None),
         inline_banner: Optional[str] = Form(None),
     ):
+        from src.labels import normalize_strategy_id, strategy_cli_key
+
         is_offline = offline in ("1", "true", "on", "yes")
         is_explain = explain in ("1", "true", "on", "yes")
         clean_cutoff = cutoff.strip()
@@ -966,124 +1015,162 @@ def create_app() -> FastAPI:
         if ticker.strip():
             for tok in re.split(r"[\s,]+", ticker.strip().upper()):
                 if tok:
+                    if "|" in tok:
+                        tok, s_part = tok.split("|", 1)
+                        if not strategy or strategy == "value-investing":
+                            strategy = s_part
                     if not _SAFE_TICKER.match(tok):
                         raise HTTPException(status_code=400, detail=f"Ticker inválido: {tok}")
                     clean_tickers.append(tok)
 
+        norm_sid = normalize_strategy_id(strategy, allow_external=False) if strategy else ""
+        cli_strat = strategy_cli_key(strategy) if strategy else "value-investing"
+
+        def _resolve_cik(tk: str) -> Optional[str]:
+            conn = connect()
+            try:
+                r = conn.execute("SELECT cik FROM company WHERE UPPER(ticker)=? OR cik=? LIMIT 1", (tk.upper(), tk)).fetchone()
+                return r["cik"] if r else None
+            finally:
+                conn.close()
+
         cli_args: List[str]
         label: str
+        scope_key: str
+        job_cik: Optional[str] = None
+        job_sid: Optional[str] = norm_sid or None
+        job_ticker = clean_tickers[0] if len(clean_tickers) == 1 else ""
+
         if action == "update_full":
-            cli_args = ["update"]
+            cli_args = ["macro", "--include-tracked"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
-            label = "Actualización completa (precios, Macro, SEC/Insiders, noticias y calendario)"
+            label = "Actualización general (Macro y empresas seguidas)"
+            scope_key = "global:update"
         elif action == "update_fast":
             cli_args = ["update", "--fast"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
-            label = "Actualización rápida (precios, EUR/USD, rent. esperada y Macro)"
-        elif action == "deep_review":
-            if not clean_tickers:
-                raise HTTPException(status_code=400, detail="Indica un ticker para «Revisar DEEP»")
-            cli_args = ["deep", "review", "--only", *clean_tickers]
-            if strategy and _SAFE_TOKEN.match(strategy):
-                cli_args += ["--strategy", strategy]
-            if clean_cutoff:
-                cli_args += ["--cutoff", clean_cutoff]
-            if is_offline:
-                cli_args.append("--offline")
-            label = f"Revisar DEEP a ciegas ({', '.join(clean_tickers)})"
+            label = "Actualización rápida de precios"
+            scope_key = "global:update"
         elif action == "macro":
-            cli_args = ["macro"]
+            cli_args = ["macro", "--include-tracked"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
             if is_explain:
                 cli_args.append("--explain")
-            label = f"Macro ({clean_cutoff or 'hoy'})" + (" + explicación" if is_explain else "")
+            label = "Actualización general (Macro y empresas seguidas)" + (" con lectura IA" if is_explain else "")
+            scope_key = "global:update"
+        elif action == "deep_review":
+            if not clean_tickers:
+                raise HTTPException(status_code=400, detail="Indica una empresa para revisar DEEP.")
+            job_cik = _resolve_cik(clean_tickers[0])
+            cli_args = ["deep", "review", "--only", *clean_tickers]
+            if norm_sid:
+                cli_args += ["--strategy", norm_sid]
+            if clean_cutoff:
+                cli_args += ["--cutoff", clean_cutoff]
+            if is_offline:
+                cli_args.append("--offline")
+            label = f"Revisar DEEP de {', '.join(clean_tickers)}"
+            scope_key = f"pair:{job_cik or clean_tickers[0]}:{norm_sid or 'ANY'}"
         elif action == "technical":
             cli_args = ["technical"]
             if clean_tickers:
                 cli_args += ["--only", *clean_tickers]
+                job_cik = _resolve_cik(clean_tickers[0])
+            if norm_sid:
+                cli_args += ["--strategy", norm_sid]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
             if is_explain:
                 cli_args.append("--explain")
-            label = "Técnico (" + (", ".join(clean_tickers) if clean_tickers else "todas DEEP") + ")"
-        elif action == "deep_check":
-            cli_args = ["deep", "check"]
-            if clean_cutoff:
-                cli_args += ["--cutoff", clean_cutoff]
-            if clean_tickers:
-                cli_args += ["--only", *clean_tickers]
-            label = "Seguimiento DEEP (" + (", ".join(clean_tickers) if clean_tickers else "todas") + ")"
+            label = "Análisis técnico (" + (", ".join(clean_tickers) if clean_tickers else "todas DEEP") + ")"
+            scope_key = f"pair:{job_cik or clean_tickers[0]}:{norm_sid or 'ANY'}" if clean_tickers else "global:technical"
         elif action == "deep_resume":
             cli_args = ["deep", "resume"]
             if is_offline:
                 cli_args.append("--offline")
-            label = "Continuar DEEP (análisis en curso)"
+            label = "Continuar DEEP"
+            scope_key = "global:deep_resume"
         elif action == "deep_single":
             if not clean_tickers:
-                raise HTTPException(status_code=400, detail="Indica un ticker para analizar en DEEP")
-            if not run_name or not _SAFE_TOKEN.match(run_name):
-                # Find latest FAST run matching strategy if run_name not specified
-                all_runs = D.list_fast_runs()
-                sid = strategy.strip().upper().replace("-", "_")
-                match = next((r for r in all_runs if r["strategy_id"] == sid), all_runs[0] if all_runs else None)
-                if not match:
-                    raise HTTPException(status_code=404, detail="No existe ningún corte FAST disponible")
-                run_path = match["path"]
+                raise HTTPException(status_code=400, detail="Indica una empresa para analizar en DEEP.")
+            job_cik = _resolve_cik(clean_tickers[0])
+            all_runs = D.list_fast_runs()
+            if run_name and _SAFE_TOKEN.match(run_name):
+                match = next((r for r in all_runs if r["name"] == run_name), None)
             else:
-                run_path = str(settings.DATA_DIR / "runs" / run_name)
-                if not Path(run_path).is_dir():
-                    raise HTTPException(status_code=404, detail="Corte FAST no encontrado")
+                match = next((r for r in all_runs if r["strategy_id"] == norm_sid), all_runs[0] if all_runs else None)
+            if not match:
+                raise HTTPException(status_code=404, detail="No existe ningún corte FAST disponible.")
+            run_path = match["path"]
+            job_sid = match["strategy_id"]
             cli_args = ["deep", "--run-dir", run_path, "--only", *clean_tickers]
             if is_offline:
                 cli_args.append("--offline")
-            label = f"DEEP ({', '.join(clean_tickers)})"
+            label = f"DEEP ({', '.join(clean_tickers)} · {D.strategy_label(job_sid)})"
+            scope_key = f"pair:{job_cik or clean_tickers[0]}:{job_sid}"
         elif action == "health_review":
             if not run_name or not _SAFE_TOKEN.match(run_name):
                 raise HTTPException(status_code=400, detail="Nombre de corte inválido")
-            run_path = str(settings.DATA_DIR / "runs" / run_name)
-            if not Path(run_path).is_dir():
-                raise HTTPException(status_code=404, detail="Corte FAST no encontrado")
+            all_runs = D.list_fast_runs()
+            match = next((r for r in all_runs if r["name"] == run_name), None)
+            run_path = match["path"] if match else str(settings.DATA_DIR / "runs" / run_name)
             cli_args = ["health", "--run-dir", run_path, "--review"]
             label = f"Revisión calidad de datos ({run_name})"
+            scope_key = f"health:{run_name}"
         elif action == "fast_run":
-            if not _SAFE_TOKEN.match(strategy):
+            if not _SAFE_TOKEN.match(cli_strat):
                 raise HTTPException(status_code=400, detail="Estrategia inválida")
-            cli_args = ["run", "--strategy", strategy]
+            cli_args = ["run", "--strategy", cli_strat]
             if is_offline:
                 cli_args.append("--offline")
                 cli_args += ["--cutoff", clean_cutoff or date.today().isoformat()]
-            label = f"FAST ({strategy})" + (" offline" if is_offline else " online")
+            label = f"FAST ({D.strategy_label(norm_sid or cli_strat)})"
+            scope_key = f"fast:{cli_strat}"
         elif action == "study_compare":
             cli_args = ["study", "compare", "--workers", "6"]
             if is_offline:
                 cli_args.append("--offline")
-            label = "Comparativa histórica de estrategias" + (" (offline)" if is_offline else " (online)")
+            label = "Comparativa histórica de estrategias"
+            scope_key = "global:study_compare"
         else:
             raise HTTPException(status_code=400, detail=f"Acción no soportada: {action}")
 
-        job = job_manager.start(action=action, label=label, cli_args=cli_args)
-        if request.headers.get("HX-Request"):
-            if inline_banner in ("1", "true", "yes"):
+        try:
+            job = job_manager.start(
+                action=action,
+                label=label,
+                cli_args=cli_args,
+                scope_key=scope_key,
+                cik=job_cik,
+                strategy_id=job_sid,
+                ticker=job_ticker,
+            )
+        except TaskConflictError as exc:
+            if request.headers.get("HX-Request"):
                 return templates.TemplateResponse(
                     request,
                     "partials/update_banner.html",
-                    {"request": request, "job": job.to_dict()},
+                    {"request": request, "conflict_msg": str(exc)},
                 )
+            return JSONResponse({"error": str(exc)}, status_code=409)
+
+        if request.headers.get("HX-Request"):
+            # Point 37: full logs live ONLY in /jobs; every other page receives the compact banner
             return templates.TemplateResponse(
                 request,
-                "partials/jobs_panel.html",
-                {"request": request, "jobs": job_manager.list_jobs(), "flash_job": job.label},
+                "partials/update_banner.html",
+                {"request": request, "job": job.to_dict()},
             )
         return JSONResponse({"job": job.to_dict()})
 
@@ -1093,7 +1180,7 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(
             request,
             "partials/jobs_panel.html",
-            {"request": request, "jobs": job_manager.list_jobs()},
+            {"request": request, "jobs": job_manager.list_jobs(), "has_running": job_manager.running_count() > 0},
         )
 
     return app

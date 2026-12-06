@@ -27,23 +27,23 @@
 
 <div id="wl-update-banner"></div>
 
-<!-- Add to Watchlist compact form -->
+<!-- Add to Watchlist compact form (only companies with finished DEEP) -->
 <div class="card mb-3">
-  <div class="card-header">
-    <h3 class="card-title">Añadir empresa a Watchlist</h3>
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Añadir empresa a Watchlist</h3>
+    <span class="text-secondary small">Requiere análisis DEEP terminado (proporciona techo de precio y rango atractivo)</span>
   </div>
   <div class="card-body py-3">
+    {% if view.eligible_options %}
     <form method="post" action="/watchlist/add" class="row g-2 align-items-end">
       <input type="hidden" name="return_to" value="/watchlist" />
-      <div class="col-6 col-md-2">
-        <label class="form-label small mb-1">Ticker EE. UU.</label>
-        <input type="text" name="ticker" class="form-control form-control-sm text-uppercase" placeholder="Ej. DECK" required />
-      </div>
-      <div class="col-6 col-md-3">
-        <label class="form-label small mb-1">Estrategia</label>
-        <select name="strategy_id" class="form-select form-select-sm">
-          {% for sid, lbl in view.strategy_choices %}
-            <option value="{{ sid }}">{{ lbl }}</option>
+      <div class="col-12 col-md-4">
+        <label class="form-label small mb-1">Empresa con DEEP terminado</label>
+        <select name="ticker" class="form-select form-select-sm" required>
+          {% for opt in view.eligible_options %}
+            <option value="{{ opt.ticker }}|{{ opt.strategy_id }}">
+              {{ opt.ticker }} — {{ opt.name }} ({{ opt.strategy_label }})
+            </option>
           {% endfor %}
         </select>
       </div>
@@ -51,14 +51,19 @@
         <label class="form-label small mb-1">Techo USD (opc.)</label>
         <input type="number" step="0.01" name="target_price" class="form-control form-control-sm" placeholder="Auto DEEP" />
       </div>
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-md-4">
         <label class="form-label small mb-1">Nota breve (opcional)</label>
         <input type="text" name="notes" class="form-control form-control-sm" placeholder="Qué vigilar…" />
       </div>
       <div class="col-12 col-md-2">
-        <button type="submit" class="btn btn-sm btn-outline-primary w-100">+ Añadir</button>
+        <button type="submit" class="btn btn-sm btn-primary w-100">+ Añadir</button>
       </div>
     </form>
+    {% else %}
+      <div class="text-secondary small">
+        No hay empresas adicionales con análisis DEEP terminado disponibles para añadir. Elige candidatas en <a href="/fast">FAST</a> y completa su análisis <a href="/deep">DEEP</a> primero.
+      </div>
+    {% endif %}
   </div>
 </div>
 
@@ -91,7 +96,7 @@
             <div class="fw-bold">
               <a href="/company/{{ w.ticker }}?strategy={{ w.strategy_id }}" class="text-decoration-none">{{ w.ticker }}</a>
             </div>
-            <div class="text-secondary small text-truncate" style="max-width: 190px;">{{ w.name }}</div>
+            <div class="text-secondary small text-wrap" style="max-width: 210px;">{{ w.name }}</div>
             {% if w.notes %}<div class="text-secondary small fst-italic">{{ w.notes }}</div>{% endif %}
           </td>
           <td><span class="badge bg-blue-lt text-blue">{{ w.strategy_label }}</span></td>
@@ -138,19 +143,21 @@
           </td>
           <td class="text-end">
             <div class="d-flex justify-content-end flex-wrap gap-1">
-              <a href="/portfolio?prefill_ticker={{ w.ticker }}&prefill_strategy={{ w.strategy_id }}"
-                 class="btn btn-sm py-0 px-2 btn-outline-success" title="Registrar entrada en Portfolio con esta estrategia">
-                Pasar a Portfolio
+              {% if w.tech_status %}
+                <a href="/portfolio?prefill_ticker={{ w.ticker }}&prefill_strategy={{ w.strategy_id }}"
+                   class="btn btn-sm py-0 px-2 btn-outline-success" title="Registrar entrada en Cartera con esta estrategia">
+                  Pasar a Cartera
+                </a>
+              {% else %}
+                <a href="/technical?ticker={{ w.ticker }}&strategy={{ w.strategy_id }}"
+                   class="btn btn-sm py-0 px-2 btn-outline-primary" title="Calcula el análisis técnico antes de pasar a Cartera">
+                  Calcular técnico →
+                </a>
+              {% endif %}
+              <a href="/company/{{ w.ticker }}?strategy={{ w.strategy_id }}&tab=seguimiento"
+                 class="btn btn-sm py-0 px-2 btn-outline-secondary">
+                Seguimiento
               </a>
-              <form hx-post="/jobs/run" hx-target="#wl-update-banner" hx-swap="innerHTML" class="d-inline">
-                <input type="hidden" name="action" value="deep_single" />
-                <input type="hidden" name="strategy" value="{{ w.strategy_id }}" />
-                <input type="hidden" name="ticker" value="{{ w.ticker }}" />
-                <input type="hidden" name="inline_banner" value="1" />
-                <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-primary" title="Nunca bloqueado para empresas en Watchlist">
-                  Revisar DEEP
-                </button>
-              </form>
               <form method="post" action="/watchlist/{{ w.id }}/archive" class="d-inline">
                 <input type="hidden" name="reason" value="Archivada desde Watchlist" />
                 <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-secondary">Archivar</button>

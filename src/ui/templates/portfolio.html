@@ -136,27 +136,48 @@
   </div>
 </div>
 
-<!-- Minimal-friction trade registration form -->
-<div class="card mb-3">
+<!-- Unified trade registration form (studied investable dropdown + separate external section; auto FX & default commission) -->
+<div class="card mb-3" id="trade-panel">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <h3 class="card-title m-0">Registrar operación (formulario mínimo)</h3>
-    <span class="text-secondary small">Solo necesitas Ticker, Tipo, Fecha, Acciones y Precio USD · Estrategia, EUR/USD y Comisión se autorrellenan</span>
+    <h3 class="card-title m-0">Registrar operación en cartera</h3>
+    <span class="text-secondary small">EUR/USD del cierre y comisión por defecto ({{ view.default_commission_usd|usd(2) }}) automáticos · Splits y dividendos automáticos</span>
   </div>
   <div class="card-body py-3">
+    {% set studied_opts = [] %}
+    {% set seen_opt = [] %}
+    {% for op in view.studied_positions %}
+      {% set _ = studied_opts.append({'ticker': op.ticker, 'strategy_id': op.strategy_id, 'strategy_label': op.strategy_label, 'name': op.name, 'tag': 'en cartera'}) %}
+      {% set _ = seen_opt.append(op.ticker ~ '|' ~ op.strategy_id) %}
+    {% endfor %}
+    {% for inv in view.investable_options %}
+      {% if (inv.ticker ~ '|' ~ inv.strategy_id) not in seen_opt %}
+        {% set _ = studied_opts.append({'ticker': inv.ticker, 'strategy_id': inv.strategy_id, 'strategy_label': inv.strategy_label, 'name': inv.name, 'tag': 'invertible'}) %}
+      {% endif %}
+    {% endfor %}
+
+    {% if studied_opts %}
     <form method="post" action="/portfolio/trade" id="trade-form" class="row g-2 align-items-end" data-price-check>
       <input type="hidden" name="price_confirmed" value="" />
-      <div class="col-6 col-sm-4 col-lg-2">
-        <label class="form-label small mb-1">Ticker EE. UU.</label>
-        <input type="text" name="ticker" id="tf-ticker" value="{{ prefill_ticker }}" class="form-control form-control-sm text-uppercase" placeholder="Ej. DECK" required />
+      <input type="hidden" name="entry_mode" value="studied" />
+      <div class="col-12 col-sm-6 col-lg-3">
+        <label class="form-label small mb-1">Empresa analizada (FAST + DEEP + Técnico)</label>
+        <select name="ticker" id="tf-pair" class="form-select form-select-sm" required>
+          {% for opt in studied_opts %}
+            {% set pair_val = opt.ticker ~ '|' ~ opt.strategy_id %}
+            <option value="{{ pair_val }}" {% if prefill_ticker and prefill_ticker.upper() == opt.ticker.upper() and (not prefill_strategy or prefill_strategy == opt.strategy_id) %}selected{% endif %}>
+              {{ opt.ticker }} · {{ opt.strategy_label }} ({{ opt.tag }})
+            </option>
+          {% endfor %}
+        </select>
       </div>
-      <div class="col-6 col-sm-4 col-lg-2">
+      <div class="col-6 col-sm-3 col-lg-1">
         <label class="form-label small mb-1">Tipo</label>
         <select name="trade_type" id="tf-type" class="form-select form-select-sm">
           <option value="BUY">Compra</option>
           <option value="SELL">Venta</option>
         </select>
       </div>
-      <div class="col-6 col-sm-4 col-lg-2">
+      <div class="col-6 col-sm-3 col-lg-2">
         <label class="form-label small mb-1">Fecha</label>
         <input type="date" name="trade_date" id="tf-date" value="{{ today_iso }}" class="form-control form-control-sm" required />
       </div>
@@ -168,23 +189,11 @@
         <label class="form-label small mb-1">Precio USD</label>
         <input type="number" step="0.01" min="0.01" name="price_usd" id="tf-price" class="form-control form-control-sm num" placeholder="0.00" required />
       </div>
-      <div class="col-6 col-sm-4 col-lg-2">
-        <label class="form-label small mb-1">Estrategia <span id="tf-strat-hint" class="text-secondary"></span></label>
-        <select name="strategy_id" id="tf-strategy" class="form-select form-select-sm">
-          {% for sid, lbl in view.strategy_choices %}
-            <option value="{{ sid }}" {% if prefill_strategy == sid %}selected{% endif %}>{{ lbl }}</option>
-          {% endfor %}
-        </select>
+      <div class="col-12 col-sm-4 col-lg-2" id="tf-target-weight-wrap">
+        <label class="form-label small mb-1">Objetivo % (opc.)</label>
+        <input type="number" step="0.5" min="1" max="50" name="target_weight_pct" class="form-control form-control-sm num" placeholder="Rec. {{ view.default_target_weight_pct }}%" />
       </div>
-      <div class="col-6 col-sm-3 col-lg-2">
-        <label class="form-label small mb-1">EUR/USD</label>
-        <input type="number" step="0.0001" name="fx_eurusd" id="tf-fx" value="{{ '%.4f'|format(pf.fx_eurusd) if pf.fx_eurusd else '' }}" class="form-control form-control-sm num" placeholder="Auto" />
-      </div>
-      <div class="col-6 col-sm-3 col-lg-2">
-        <label class="form-label small mb-1">Comisión $</label>
-        <input type="number" step="0.01" min="0" name="commission_usd" value="0" class="form-control form-control-sm num" />
-      </div>
-      <div class="col-12 col-sm-6 col-lg-3" id="tf-exit-reason-wrap" style="display: none;">
+      <div class="col-12 col-sm-6 col-lg-4" id="tf-exit-reason-wrap" style="display: none;">
         <label class="form-label small mb-1 text-danger">Motivo de salida (obligatorio)</label>
         <select name="exit_reason" id="tf-exit-reason" class="form-select form-select-sm">
           <option value="">Selecciona motivo de salida…</option>
@@ -193,11 +202,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-6 col-sm-6 col-lg-2" id="tf-target-weight-wrap">
-        <label class="form-label small mb-1">Objetivo % (opc.)</label>
-        <input type="number" step="0.5" min="1" max="50" name="target_weight_pct" class="form-control form-control-sm num" placeholder="Rec. {{ view.default_target_weight_pct }}%" />
-      </div>
-      <div class="col-12 col-lg-4">
+      <div class="col-12 col-lg-6">
         <label class="form-label small mb-1">Nota breve (opcional)</label>
         <input type="text" name="notes" class="form-control form-control-sm" placeholder="Nota opcional para el diario…" />
       </div>
@@ -208,39 +213,75 @@
         <span id="tf-autofill-msg" class="small text-secondary"></span>
       </div>
     </form>
+    {% else %}
+      <div class="text-secondary small mb-2">
+        Todavía no hay empresas estudiadas con las tres etapas completadas (FAST + DEEP + Técnico). Cuando completes las tres etapas aparecerán aquí.
+      </div>
+    {% endif %}
 
-    <div class="d-flex flex-wrap gap-3 mt-2 pt-2 border-top small">
-      <details>
-        <summary class="text-secondary" style="cursor: pointer;">+ Registrar split manual</summary>
-        <form method="post" action="/portfolio/split" class="d-flex flex-wrap gap-2 align-items-end mt-2">
-          <input type="text" name="ticker" class="form-control form-control-sm text-uppercase" style="width: 100px;" placeholder="Ticker" required />
-          <input type="date" name="split_date" class="form-control form-control-sm" style="width: 145px;" required />
-          <input type="number" step="any" name="ratio" class="form-control form-control-sm num" style="width: 110px;" placeholder="Ratio (ej. 4)" required />
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Guardar split</button>
-        </form>
-      </details>
-      <details>
-        <summary class="text-secondary" style="cursor: pointer;">+ Registrar dividendo manual</summary>
-        <form method="post" action="/portfolio/dividend/manual" class="d-flex flex-wrap gap-2 align-items-end mt-2">
-          <input type="text" name="ticker" class="form-control form-control-sm text-uppercase" style="width: 95px;" placeholder="Ticker" required />
-          <input type="date" name="ex_date" value="{{ today_iso }}" class="form-control form-control-sm" style="width: 145px;" required />
-          <input type="number" step="0.0001" name="amount_per_share_usd" class="form-control form-control-sm num" style="width: 115px;" placeholder="USD/acc." required />
-          <input type="number" step="any" name="shares_at_ex" class="form-control form-control-sm num" style="width: 105px;" placeholder="Acc. (auto)" />
-          <input type="number" step="0.5" name="withholding_pct" value="15" class="form-control form-control-sm num" style="width: 85px;" title="Retención %" />
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Guardar dividendo</button>
+    <!-- Separate collapsible form for external broker holdings (outside studied pipeline) -->
+    <div class="mt-3 pt-2 border-top small" id="external-trade">
+      <details {% if prefill_ticker and prefill_strategy == 'EXTERNAL' %}open{% endif %}>
+        <summary class="text-secondary fw-semibold" style="cursor: pointer;">+ Añadir operación de empresa externa (sin análisis en el sistema)</summary>
+        <div class="text-secondary mt-1 mb-2">
+          Para reflejar posiciones reales de tu bróker que no han pasado por FAST/DEEP. Se mostrarán separadas de las estudiadas y solo se seguirá su precio y rentabilidad.
+        </div>
+        <form method="post" action="/portfolio/trade" class="row g-2 align-items-end" data-price-check>
+          <input type="hidden" name="price_confirmed" value="" />
+          <input type="hidden" name="entry_mode" value="external" />
+          <input type="hidden" name="strategy_id" value="EXTERNAL" />
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label class="form-label small mb-1">Ticker EE. UU.</label>
+            <input type="text" name="ticker" value="{{ prefill_ticker if prefill_strategy == 'EXTERNAL' else '' }}" class="form-control form-control-sm text-uppercase" placeholder="Ej. AAPL" required />
+          </div>
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label class="form-label small mb-1">Tipo</label>
+            <select name="trade_type" id="tf-ext-type" class="form-select form-select-sm">
+              <option value="BUY">Compra</option>
+              <option value="SELL">Venta</option>
+            </select>
+          </div>
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label class="form-label small mb-1">Fecha</label>
+            <input type="date" name="trade_date" value="{{ today_iso }}" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label class="form-label small mb-1">Acciones</label>
+            <input type="number" step="any" min="0.0001" name="shares" class="form-control form-control-sm num" placeholder="10" required />
+          </div>
+          <div class="col-6 col-sm-3 col-lg-2">
+            <label class="form-label small mb-1">Precio USD</label>
+            <input type="number" step="0.01" min="0.01" name="price_usd" class="form-control form-control-sm num" placeholder="0.00" required />
+          </div>
+          <div class="col-12 col-sm-6 col-lg-3" id="tf-ext-exit-wrap" style="display: none;">
+            <label class="form-label small mb-1 text-danger">Motivo de salida (obligatorio)</label>
+            <select name="exit_reason" id="tf-ext-exit" class="form-select form-select-sm">
+              <option value="">Selecciona motivo…</option>
+              {% for r in view.exit_reasons %}
+                <option value="{{ r.id }}">{{ r.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label small mb-1">Nota breve (opcional)</label>
+            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Nota opcional…" />
+          </div>
+          <div class="col-12 col-lg-2">
+            <button type="submit" class="btn btn-sm btn-outline-primary w-100">Guardar externa</button>
+          </div>
         </form>
       </details>
     </div>
   </div>
 </div>
 
-<!-- Open Positions Table -->
+<!-- Open Positions: Studied companies (never mixed with external holdings) -->
 <div class="card mb-3">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <h3 class="card-title m-0">Posiciones abiertas ({{ pf.open_positions|length }})</h3>
+    <h3 class="card-title m-0">Posiciones estudiadas ({{ view.studied_positions|length }})</h3>
     <span class="text-secondary small">Ordenadas por peso en cartera</span>
   </div>
-  {% if pf.open_positions %}
+  {% if view.studied_positions %}
   <div class="table-responsive">
     <table class="table table-vcenter card-table table-hover">
       <thead>
@@ -258,33 +299,19 @@
         </tr>
       </thead>
       <tbody>
-        {% for p in pf.open_positions %}
+        {% for p in view.studied_positions %}
         <tr>
           <td>
             <div class="fw-bold">
               <a href="/company/{{ p.ticker }}?strategy={{ p.strategy_id }}" class="text-decoration-none">{{ p.ticker }}</a>
             </div>
-            <div class="text-secondary small text-truncate" style="max-width: 175px;">{{ p.name }}</div>
+            <div class="text-secondary small text-wrap" style="max-width: 210px;">{{ p.name }}</div>
             <div class="text-secondary" style="font-size: 0.72rem;">{{ p.industry_ff12|sector }} · {{ p.industry_ff48|industry }}</div>
           </td>
           <td>
-            {% if p.has_deep %}
-              <span class="badge bg-blue-lt text-blue">{{ p.strategy_label }}</span>
-              {% if p.low_reliability %}
-                <span class="badge bg-amber-lt text-amber ms-1" title="Escenarios mecánicos por tasas base (sin LLM)">Mecánico</span>
-              {% endif %}
-            {% else %}
-              <span class="badge bg-secondary-lt text-secondary">Sin tesis DEEP</span>
-              {% if p.strategy_id == 'UNASSIGNED' %}
-              <form method="post" action="/portfolio/position/{{ p.id }}/strategy" class="mt-1 d-flex gap-1">
-                <select name="strategy_id" class="form-select form-select-sm py-0" style="font-size: 0.72rem; width: 120px;">
-                  {% for sid, lbl in view.strategy_choices if sid != 'UNASSIGNED' %}
-                    <option value="{{ sid }}">{{ lbl }}</option>
-                  {% endfor %}
-                </select>
-                <button type="submit" class="btn btn-sm py-0 px-1 btn-outline-secondary" style="font-size: 0.72rem;">Fijar</button>
-              </form>
-              {% endif %}
+            <span class="badge bg-blue-lt text-blue">{{ p.strategy_label }}</span>
+            {% if p.low_reliability %}
+              <span class="badge bg-amber-lt text-amber ms-1" title="Escenarios mecánicos por tasas base (sin IA)">Mecánico</span>
             {% endif %}
           </td>
           <td class="text-end num">
@@ -331,13 +358,7 @@
                 Techo {{ p.max_acceptable_price|usd(2) }} ({{ p.distance_to_max_pct|pct(1, true) }})
               </div>
             {% else %}
-              <form hx-post="/jobs/run" hx-target="#pf-update-banner" hx-swap="innerHTML" class="d-inline">
-                <input type="hidden" name="action" value="deep_single" />
-                <input type="hidden" name="strategy" value="{{ p.strategy_id if p.strategy_id != 'UNASSIGNED' else 'VALUE_INVESTING' }}" />
-                <input type="hidden" name="ticker" value="{{ p.ticker }}" />
-                <input type="hidden" name="inline_banner" value="1" />
-                <button type="submit" class="btn btn-sm py-0 px-2 btn-outline-primary">Analizar DEEP</button>
-              </form>
+              <span class="badge bg-secondary-lt text-secondary">Sin tesis DEEP</span>
             {% endif %}
           </td>
           <td class="text-end num">{{ p.beta|num(2) }}</td>
@@ -348,10 +369,69 @@
   </div>
   {% else %}
   <div class="card-body text-secondary">
-    Aún no tienes posiciones abiertas. Registra tu primera operación arriba para empezar a guardar el histórico desde el día 1.
+    Aún no tienes posiciones estudiadas abiertas. Cuando completes FAST, DEEP y Técnico en una empresa podrás registrarla arriba.
   </div>
   {% endif %}
 </div>
+
+{% if view.external_positions %}
+<!-- External broker holdings (kept cleanly separated from studied positions) -->
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <h3 class="card-title m-0">Posiciones externas — sin análisis ({{ view.external_positions|length }})</h3>
+    <span class="text-secondary small">Seguimiento de precio y rentabilidad real · excluidas de la media DEEP</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table table-hover">
+      <thead>
+        <tr>
+          <th>Empresa</th>
+          <th>Estado</th>
+          <th class="text-end">Acc. / Coste</th>
+          <th class="text-end">Precio hoy</th>
+          <th class="text-end">Valor EUR</th>
+          <th class="text-end">Peso</th>
+          <th class="text-end">Rent. EUR / USD</th>
+          <th class="text-end">Beta</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in view.external_positions %}
+        <tr>
+          <td>
+            <div class="fw-bold">
+              <a href="/company/{{ p.ticker }}?strategy={{ p.strategy_id }}" class="text-decoration-none">{{ p.ticker }}</a>
+            </div>
+            <div class="text-secondary small text-wrap" style="max-width: 210px;">{{ p.name }}</div>
+          </td>
+          <td><span class="badge bg-secondary-lt text-secondary">Externa (sin análisis)</span></td>
+          <td class="text-end num">
+            <div>{{ p.shares|num(2) }}</div>
+            <div class="text-secondary small">{{ p.avg_cost_usd|usd(2) }}</div>
+          </td>
+          <td class="text-end num">
+            <div>{{ p.price_usd|usd(2) }}</div>
+            {% if p.price_date %}<div class="text-secondary" style="font-size: 0.72rem;">{{ p.price_date }}</div>{% endif %}
+          </td>
+          <td class="text-end num">
+            <div class="fw-semibold">{{ p.market_value_eur|eur(2) }}</div>
+            <div class="text-secondary small">{{ p.market_value_usd|usd(0) }}</div>
+          </td>
+          <td class="text-end num"><span class="fed-pill fed-pill-{{ p.concentration_level }}">{{ p.weight|pct(1) }}</span></td>
+          <td class="text-end num">
+            <div class="fw-semibold {% if p.return_eur is not none and p.return_eur >= 0 %}text-success{% elif p.return_eur is not none %}text-danger{% endif %}">
+              {{ p.return_eur|pct(1, true) }} EUR
+            </div>
+            <div class="text-secondary small">{{ p.return_usd|pct(1, true) }} USD</div>
+          </td>
+          <td class="text-end num">{{ p.beta|num(2) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
 <!-- Charts Row: TWR vs SPY + Opportunity Cost (Portfolio & Watchlist) -->
 <div class="row row-cards mb-3">
@@ -566,18 +646,18 @@
 {% block scripts %}
 <script>
 (function() {
-  // 1. Trade form autofill on ticker/date blur
-  var tkInput = document.getElementById("tf-ticker");
+  // 1. Trade form autofill on pair/date change + external form exit reason toggle
+  var pairSel = document.getElementById("tf-pair");
   var dtInput = document.getElementById("tf-date");
   var pxInput = document.getElementById("tf-price");
-  var fxInput = document.getElementById("tf-fx");
-  var stSelect = document.getElementById("tf-strategy");
-  var hintEl = document.getElementById("tf-strat-hint");
   var msgEl = document.getElementById("tf-autofill-msg");
   var typeSel = document.getElementById("tf-type");
   var exitWrap = document.getElementById("tf-exit-reason-wrap");
   var exitSel = document.getElementById("tf-exit-reason");
   var twWrap = document.getElementById("tf-target-weight-wrap");
+  var extType = document.getElementById("tf-ext-type");
+  var extExitWrap = document.getElementById("tf-ext-exit-wrap");
+  var extExit = document.getElementById("tf-ext-exit");
 
   function syncTradeType() {
     if (!typeSel || !exitWrap) return;
@@ -590,9 +670,20 @@
     typeSel.addEventListener("change", syncTradeType);
     syncTradeType();
   }
+  function syncExtType() {
+    if (!extType || !extExitWrap) return;
+    var isSell = extType.value === "SELL";
+    extExitWrap.style.display = isSell ? "" : "none";
+    if (extExit) extExit.required = isSell;
+  }
+  if (extType) {
+    extType.addEventListener("change", syncExtType);
+    syncExtType();
+  }
 
   function runAutofill() {
-    var tk = (tkInput.value || "").trim().toUpperCase();
+    if (!pairSel || !dtInput) return;
+    var tk = (pairSel.value || "").split("|")[0].trim().toUpperCase();
     var dt = dtInput.value || "";
     if (!tk) return;
     fetch("/api/portfolio/autofill?ticker=" + encodeURIComponent(tk) + "&trade_date=" + encodeURIComponent(dt))
@@ -601,25 +692,24 @@
         return r.json();
       })
       .then(function(info) {
-        msgEl.className = "small text-success align-self-center";
-        msgEl.textContent = info.name + " (" + info.industry_label + ")" + (info.has_deep ? " · DEEP disponible" : " · Sin tesis DEEP todavía");
-        if (info.strategy_id && stSelect) {
-          stSelect.value = info.strategy_id;
-          hintEl.textContent = info.strategy_locked ? "(fija)" : "(auto)";
+        if (msgEl) {
+          msgEl.className = "small text-success align-self-center";
+          msgEl.textContent = info.name + " (" + info.industry_label + ")" + (info.fx_eurusd ? " · EUR/USD cierre " + info.fx_eurusd.toFixed(4) : "");
         }
-        if (info.fx_eurusd && !fxInput.dataset.edited) fxInput.value = info.fx_eurusd.toFixed(4);
-        if (info.price_usd && !pxInput.value) pxInput.value = info.price_usd.toFixed(2);
+        if (info.price_usd && pxInput && !pxInput.dataset.edited) pxInput.value = info.price_usd.toFixed(2);
       })
       .catch(function(err) {
-        msgEl.className = "small text-danger align-self-center";
-        msgEl.textContent = err.message;
+        if (msgEl) {
+          msgEl.className = "small text-danger align-self-center";
+          msgEl.textContent = err.message;
+        }
       });
   }
-  if (tkInput) {
-    tkInput.addEventListener("change", runAutofill);
-    dtInput.addEventListener("change", runAutofill);
-    fxInput.addEventListener("input", function() { fxInput.dataset.edited = "1"; });
-    if (tkInput.value) runAutofill();
+  if (pairSel) {
+    pairSel.addEventListener("change", function() { if (pxInput) delete pxInput.dataset.edited; runAutofill(); });
+    if (dtInput) dtInput.addEventListener("change", runAutofill);
+    if (pxInput) pxInput.addEventListener("input", function() { pxInput.dataset.edited = "1"; });
+    runAutofill();
   }
 
   // 2. TWR vs SPY ECharts
@@ -697,17 +787,18 @@
             "Calidad FAST: <strong>" + (m.has_quality ? m.x_quality.toFixed(1) : "n/d") + "</strong> · Riesgo DEEP: " + m.risk_level;
         }
       },
-      legend: { bottom: 0, textStyle: { color: fg } },
-      grid: { top: 20, right: 24, bottom: 42, left: 52 },
-      xAxis: { name: "Calidad FAST", nameLocation: "middle", nameGap: 24, min: 40, max: 100, axisLabel: { color: fg }, splitLine: { lineStyle: { color: grid } } },
-      yAxis: { name: "Rent. esp. hoy %", axisLabel: { color: fg, formatter: "{value} %" }, splitLine: { lineStyle: { color: grid } } },
+      legend: { bottom: 2, itemGap: 18, textStyle: { color: fg, fontSize: 11 } },
+      grid: { top: 28, right: 26, bottom: 68, left: 56 },
+      xAxis: { name: "Calidad FAST", nameLocation: "middle", nameGap: 26, nameTextStyle: { color: fg, fontSize: 11 }, min: 40, max: 100, axisLabel: { color: fg }, splitLine: { lineStyle: { color: grid } } },
+      yAxis: { name: "Rent. esp. hoy %", nameTextStyle: { color: fg, fontSize: 11 }, axisLabel: { color: fg, formatter: "{value} %" }, splitLine: { lineStyle: { color: grid } } },
       series: [
         {
-          name: "Portfolio (tamaño = peso)",
+          name: "Cartera (tamaño = peso)",
           type: "scatter",
           data: pfData,
           symbolSize: function(val) { return Math.max(14, Math.min(42, 10 + (val[2] || 0) * 1.4)); },
-          label: { show: true, position: "top", formatter: function(p) { return p.data.meta.ticker; }, color: fg, fontSize: 11, fontWeight: 600 }
+          label: { show: true, position: "top", distance: 6, formatter: function(p) { return p.data.meta.ticker; }, color: fg, fontSize: 11, fontWeight: 600 },
+          labelLayout: { hideOverlap: true }
         },
         {
           name: "Watchlist",
@@ -715,7 +806,8 @@
           symbol: "diamond",
           symbolSize: 14,
           data: wlData,
-          label: { show: true, position: "top", formatter: function(p) { return p.data.meta.ticker; }, color: fg, fontSize: 11 }
+          label: { show: true, position: "top", distance: 6, formatter: function(p) { return p.data.meta.ticker; }, color: fg, fontSize: 11 },
+          labelLayout: { hideOverlap: true }
         }
       ]
     });

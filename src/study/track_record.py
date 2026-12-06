@@ -345,32 +345,29 @@ def load_forward_registry(
             "beat_spy_pct": (sum(1 for e in se if e > 0) / len(se)) if se else None,
         }
 
-    # Summarize canonical on-disk FAST runs so the user sees what is waiting to enter the DB registry
-    rroot = runs_dir or (settings.DATA_DIR / "runs")
+    # Summarize recent FAST runs strictly from SQLite `fast_run`
     disk_runs: List[Dict[str, Any]] = []
-    if rroot.is_dir():
-        reg_dirs = {str(Path(r["run_dir"]).resolve()).lower() for r in raw_rows if r.get("run_dir")}
-        for p in sorted(rroot.iterdir(), reverse=True):
-            rjson = p / "run.json"
-            if not p.is_dir() or not rjson.is_file() or p.name.startswith("control_"):
-                continue
-            try:
-                meta = json.loads(rjson.read_text(encoding="utf-8"))
-                sid = meta.get("strategy_id") or ""
-                counts = meta.get("counts") or {}
-                disk_runs.append({
-                    "name": p.name,
-                    "cutoff": meta.get("data_cutoff") or "",
-                    "strategy_id": sid,
-                    "strategy_label": STRATEGY_LABELS.get(sid, sid),
-                    "strategy_version": meta.get("strategy_version") or "",
-                    "survivors": counts.get("survivors"),
-                    "auto_deep": counts.get("auto_deep"),
-                    "manual_deep": counts.get("manual_deep"),
-                    "in_db": str(p.resolve()).lower() in reg_dirs,
-                })
-            except Exception:
-                continue
+    try:
+        reg_ids = {int(r["fast_run_id"]) for r in raw_rows if r.get("fast_run_id")}
+        for fr in conn.execute(
+            "SELECT id, run_name, run_dir, strategy_id, strategy_version, data_cutoff, summary_json "
+            "FROM fast_run WHERE is_control = 0 ORDER BY data_cutoff DESC, id DESC LIMIT 12"
+        ).fetchall():
+            meta = json.loads(fr["summary_json"] or "{}") if fr["summary_json"] else {}
+            sid = fr["strategy_id"] or ""
+            disk_runs.append({
+                "name": fr["run_name"] or Path(str(fr["run_dir"] or "")).name,
+                "cutoff": fr["data_cutoff"] or "",
+                "strategy_id": sid,
+                "strategy_label": STRATEGY_LABELS.get(sid, sid),
+                "strategy_version": fr["strategy_version"] or "",
+                "survivors": meta.get("survivors") or meta.get("mandate_passed"),
+                "auto_deep": meta.get("auto_deep") or meta.get("selected"),
+                "manual_deep": meta.get("manual_deep") or meta.get("manual_eligible"),
+                "in_db": int(fr["id"]) in reg_ids,
+            })
+    except sqlite3.OperationalError:
+        pass
 
     return {
         "ref_date": ref_dt,

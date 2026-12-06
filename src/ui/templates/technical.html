@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
+<!-- Top bar: Existing technical plans + Launcher for ANY company with finished DEEP (point 29) -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div class="d-flex flex-wrap gap-2">
     {% for p in view.plans %}
@@ -12,18 +13,36 @@
       </a>
     {% endfor %}
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap align-items-center gap-2">
     {% if view.selected %}
+      {% set sel_scope = 'pair:' ~ view.selected.cik ~ ':' ~ (view.selected.strategy_id or '') %}
+      {% set sel_busy = active_scopes.get(sel_scope) %}
       <a href="/company/{{ view.selected.ticker }}{% if view.selected.strategy_id %}?strategy={{ view.selected.strategy_id }}&tab=tecnico{% else %}?tab=tecnico{% endif %}" class="btn btn-sm btn-outline-primary">Abrir Vista 360°</a>
       <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-inline">
         <input type="hidden" name="action" value="technical" />
         <input type="hidden" name="ticker" value="{{ view.selected.ticker }}" />
-        <button type="submit" class="btn btn-sm btn-primary">Recalcular {{ view.selected.ticker }}</button>
+        <input type="hidden" name="strategy" value="{{ view.selected.strategy_id or '' }}" />
+        <input type="hidden" name="inline_banner" value="1" />
+        <button type="submit" class="btn btn-sm btn-primary" {% if sel_busy %}disabled{% endif %}>
+          {% if sel_busy %}Calculando {{ view.selected.ticker }}…{% else %}Recalcular {{ view.selected.ticker }}{% endif %}
+        </button>
       </form>
-    {% else %}
-      <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-inline">
+    {% endif %}
+    {% if view.eligible_pairs %}
+      <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-flex align-items-center gap-2" id="tech-select-form">
         <input type="hidden" name="action" value="technical" />
-        <button type="submit" class="btn btn-sm btn-primary">Calcular planes técnicos</button>
+        <input type="hidden" name="inline_banner" value="1" />
+        <input type="hidden" name="ticker" id="tech-sel-ticker" value="{{ view.eligible_pairs[0].ticker }}" />
+        <input type="hidden" name="strategy" id="tech-sel-strategy" value="{{ view.eligible_pairs[0].strategy_id }}" />
+        <select id="tech-pair-picker" class="form-select form-select-sm" style="width: auto;">
+          {% for ep in view.eligible_pairs %}
+            <option value="{{ ep.ticker }}|{{ ep.strategy_id }}"
+                    {% if view.requested_pending and ep.ticker == view.requested_pending.ticker and ep.strategy_id == view.requested_pending.strategy_id %}selected{% endif %}>
+              {{ ep.ticker }} · {{ ep.strategy_label }}{% if not ep.current_technical_plan_id %} (pendiente){% elif ep.freshness.technical_expired %} (caducado){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Calcular técnico</button>
       </form>
     {% endif %}
   </div>
@@ -31,8 +50,48 @@
 
 <div id="tech-job-status" class="mb-2"></div>
 
+{% if view.pending_pairs %}
+<div class="card mb-3 border-primary">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+    <h3 class="card-title m-0 small fw-bold">Empresas con DEEP listas para calcular análisis técnico ({{ view.pending_pairs|length }})</h3>
+    <span class="text-secondary small">Solo las empresas con FAST + DEEP + Técnico pasan a invertibles</span>
+  </div>
+  <div class="card-body py-2 d-flex flex-wrap gap-2">
+    {% for pp in view.pending_pairs %}
+      {% set pp_busy = active_scopes.get('pair:' ~ pp.cik ~ ':' ~ pp.strategy_id) %}
+      <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="technical" />
+        <input type="hidden" name="ticker" value="{{ pp.ticker }}" />
+        <input type="hidden" name="strategy" value="{{ pp.strategy_id }}" />
+        <input type="hidden" name="inline_banner" value="1" />
+        <button type="submit" class="btn btn-sm btn-outline-primary" {% if pp_busy %}disabled{% endif %}>
+          {% if pp_busy %}Calculando {{ pp.ticker }}…{% else %}Calcular {{ pp.ticker }} ({{ pp.strategy_label }}){% endif %}
+        </button>
+      </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 {% if not view.available %}
-  <div class="card"><div class="card-body text-secondary">Todavía no hay planes técnicos en <code>data/technical/</code>. Pulsa <strong>Calcular planes técnicos</strong> para generarlos desde tus análisis DEEP.</div></div>
+  {% if view.requested_pending %}
+    <div class="card"><div class="card-body">
+      <div class="mb-2">
+        <strong>{{ view.requested_pending.ticker }} ({{ view.requested_pending.strategy_label }})</strong> ya tiene análisis DEEP terminado, pero todavía no tiene plan técnico calculado.
+      </div>
+      <form hx-post="/jobs/run" hx-target="#tech-job-status" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="technical" />
+        <input type="hidden" name="ticker" value="{{ view.requested_pending.ticker }}" />
+        <input type="hidden" name="strategy" value="{{ view.requested_pending.strategy_id }}" />
+        <input type="hidden" name="inline_banner" value="1" />
+        <button type="submit" class="btn btn-sm btn-primary">Calcular análisis técnico de {{ view.requested_pending.ticker }}</button>
+      </form>
+    </div></div>
+  {% elif not view.eligible_pairs %}
+    <div class="card"><div class="card-body text-secondary">Todavía no hay empresas con análisis DEEP terminado. Para calcular un plan técnico primero hace falta completar FAST y DEEP.</div></div>
+  {% else %}
+    <div class="card"><div class="card-body text-secondary">Todavía no hay planes técnicos guardados. Elige una empresa con DEEP arriba para calcular el primero.</div></div>
+  {% endif %}
 {% else %}
   {% set tech = view %}
   {% include "partials/technical_panel.html" %}
@@ -40,6 +99,20 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+(function() {
+  var picker = document.getElementById("tech-pair-picker");
+  var tkIn = document.getElementById("tech-sel-ticker");
+  var stIn = document.getElementById("tech-sel-strategy");
+  function syncPicker() {
+    if (!picker || !tkIn || !stIn) return;
+    var parts = (picker.value || "").split("|");
+    tkIn.value = parts[0] || "";
+    stIn.value = parts[1] || "";
+  }
+  if (picker) { picker.addEventListener("change", syncPicker); syncPicker(); }
+})();
+</script>
 {% if view.available %}
   {% set tech = view %}
   {% include "partials/technical_chart_js.html" %}

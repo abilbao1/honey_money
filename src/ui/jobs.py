@@ -1,46 +1,136 @@
-"""Lightweight background job manager for launching federales engines from the UI.
+"""SQLite-backed background job manager for launching federales engines from the UI.
 
-Jobs run as isolated subprocesses invoking `src.cli.main` (exact same behavior as CLI,
-safe SQLite access, live stdout/stderr streaming without blocking FastAPI).
+Guarantees enforced with SQLite (`background_task` + `idx_bg_task_active_scope`):
+- Two running tasks on the exact same `scope_key` (e.g. same `(CIK, strategy_id)`) are
+  physically rejected by the database (`TaskConflictError`).
+- Full logs live in `background_task` (shown only in `/jobs`), while pages show a compact banner.
+- Cancellation kills the full process tree on Windows (`taskkill /F /T /PID`) and closes stdout
+  immediately so a cancelled task never hangs waiting forever.
+- When a DEEP task finishes, `result_url` points directly to the finished analysis to read it.
 """
+from __future__ import annotations
+
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import threading
-from typing import Deque, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional
 import uuid
+
+from src.db import connect, db_path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class TaskConflictError(RuntimeError):
+    """Raised when SQLite rejects a second concurrent task on the same scope_key."""
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _hhmmss(iso_ts: Optional[str]) -> str:
+    if not iso_ts:
+        return ""
+    if "T" in iso_ts:
+        try:
+            dt = datetime.fromisoformat(iso_ts).astimezone()
+            return dt.strftime("%H:%M:%S")
+        except Exception:
+            return iso_ts[11:19]
+    return str(iso_ts)
+
+
+def _pid_alive(pid: Optional[int]) -> bool:
+    if not pid or pid <= 0:
+        return False
+    if os.name == "nt":
+        try:
+            res = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            return str(pid) in (res.stdout or "")
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _kill_process_tree(proc: subprocess.Popen) -> None:
+    """Terminates the subprocess and all its children (critical on Windows when agent.py spawns an assistant)."""
+    pid = proc.pid
+    if os.name == "nt" and pid:
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                capture_output=True,
+                timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception:
+            pass
+    try:
+        proc.terminate()
+    except Exception:
+        pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+    try:
+        if proc.stdout is not None:
+            proc.stdout.close()
+    except Exception:
+        pass
 
 
 @dataclass
 class Job:
     id: str
     action: str
+    scope_key: str
     label: str
     command_preview: str
+    cik: Optional[str] = None
+    strategy_id: Optional[str] = None
+    ticker: str = ""
     status: str = "running"  # running | done | error | cancelled
     started_at: str = ""
     finished_at: Optional[str] = None
     return_code: Optional[int] = None
+    result_url: str = ""
     logs: Deque[str] = field(default_factory=lambda: deque(maxlen=400))
     _proc: Optional[subprocess.Popen] = field(default=None, repr=False)
 
-    def to_dict(self) -> Dict[str, object]:
+    def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.id,
             "action": self.action,
+            "scope_key": self.scope_key,
+            "cik": self.cik,
+            "strategy_id": self.strategy_id,
+            "ticker": self.ticker,
             "label": self.label,
             "command_preview": self.command_preview,
             "status": self.status,
-            "started_at": self.started_at,
-            "finished_at": self.finished_at,
+            "started_at": _hhmmss(self.started_at),
+            "finished_at": _hhmmss(self.finished_at) if self.finished_at else None,
             "return_code": self.return_code,
+            "result_url": self.result_url,
             "logs": list(self.logs),
         }
 
@@ -50,22 +140,134 @@ class JobManager:
         self._lock = threading.Lock()
         self._jobs: Dict[str, Job] = {}
         self._order: List[str] = []
+        self._cleaned_stale = False
 
-    def start(self, action: str, label: str, cli_args: List[str]) -> Job:
+    def _cleanup_orphans_once(self) -> None:
+        if self._cleaned_stale:
+            return
+        self._cleaned_stale = True
+        if not db_path().is_file():
+            return
+        try:
+            conn = connect()
+            try:
+                rows = conn.execute(
+                    "SELECT id, pid FROM background_task WHERE status = 'running'"
+                ).fetchall()
+                for r in rows:
+                    if not _pid_alive(r["pid"]):
+                        conn.execute(
+                            "UPDATE background_task SET status='error', finished_at=?, "
+                            "log_text = log_text || '\n--- Proceso interrumpido anteriormente ---' WHERE id=?",
+                            (_now_iso(), r["id"]),
+                        )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            pass
+
+    def _resolve_result_url(self, job: Job) -> str:
+        """Resolves the best link to open when a task finishes (e.g. direct link to read DEEP analysis)."""
+        if job.status != "done":
+            return ""
+        if job.action in ("deep_single", "deep_review", "deep_resume"):
+            try:
+                conn = connect()
+                try:
+                    from src.deep.current import current_analysis
+                    if job.cik and job.strategy_id:
+                        row = current_analysis(conn, job.cik, job.strategy_id)
+                        if row:
+                            return f"/deep/{row['id']}"
+                    if job.ticker:
+                        r = conn.execute(
+                            "SELECT a.id FROM analysis a JOIN company c ON c.cik = a.cik "
+                            "WHERE UPPER(c.ticker) = ? AND a.stage = 'done' ORDER BY a.id DESC LIMIT 1",
+                            (job.ticker.upper(),),
+                        ).fetchone()
+                        if r:
+                            return f"/deep/{r['id']}"
+                    r = conn.execute("SELECT id FROM analysis WHERE stage = 'done' ORDER BY id DESC LIMIT 1").fetchone()
+                    if r:
+                        return f"/deep/{r['id']}"
+                finally:
+                    conn.close()
+            except Exception:
+                return "/deep"
+        if job.action == "deep_reconcile":
+            return job.result_url or "/deep"
+        if job.action == "technical":
+            if job.ticker and job.strategy_id:
+                return f"/technical?ticker={job.ticker}&strategy={job.strategy_id}"
+            if job.ticker:
+                return f"/technical?ticker={job.ticker}"
+            return "/technical"
+        if job.action in ("macro", "update_full", "update_fast"):
+            return "/macro" if job.action == "macro" else "/"
+        if job.action == "fast_run":
+            return "/fast"
+        return job.result_url
+
+    def start(
+        self,
+        action: str,
+        label: str,
+        cli_args: List[str],
+        scope_key: Optional[str] = None,
+        cik: Optional[str] = None,
+        strategy_id: Optional[str] = None,
+        ticker: str = "",
+        result_url: str = "",
+    ) -> Job:
+        self._cleanup_orphans_once()
         job_id = uuid.uuid4().hex[:8]
         preview = "federales " + " ".join(cli_args)
+        scope = scope_key or f"action:{action}"
+        started = _now_iso()
+
+        # Acquire hard SQLite lock via unique partial index `idx_bg_task_active_scope`
+        conn = connect()
+        try:
+            if cik:
+                from src import state as _st
+                _st.ensure_company(conn, cik, ticker or cik)
+            conn.execute(
+                "INSERT INTO background_task "
+                "(id, action, scope_key, cik, strategy_id, ticker, label, command_preview, status, result_url, started_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
+                (job_id, action, scope, cik, strategy_id, ticker.upper(), label, preview, result_url, started),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError:
+            active = conn.execute(
+                "SELECT label, started_at FROM background_task WHERE scope_key = ? AND status = 'running' LIMIT 1",
+                (scope,),
+            ).fetchone()
+            existing_lbl = active["label"] if active else label
+            raise TaskConflictError(
+                f"Ya hay una tarea en curso ({existing_lbl}). Espera a que termine o cancélala en el Centro de tareas."
+            ) from None
+        finally:
+            conn.close()
+
         job = Job(
             id=job_id,
             action=action,
+            scope_key=scope,
+            cik=cik,
+            strategy_id=strategy_id,
+            ticker=ticker.upper(),
             label=label,
             command_preview=preview,
             status="running",
-            started_at=datetime.now().strftime("%H:%M:%S"),
+            started_at=started,
+            result_url=result_url,
         )
         with self._lock:
             self._jobs[job_id] = job
             self._order.insert(0, job_id)
-            if len(self._order) > 25:
+            if len(self._order) > 30:
                 old_id = self._order.pop()
                 self._jobs.pop(old_id, None)
 
@@ -73,70 +275,229 @@ class JobManager:
         thread.start()
         return job
 
+    def _persist_job(self, job: Job, pid: Optional[int] = None) -> None:
+        try:
+            conn = connect()
+            try:
+                log_str = "\n".join(list(job.logs)[-250:])
+                conn.execute(
+                    "UPDATE background_task SET status=?, pid=COALESCE(?, pid), return_code=?, "
+                    "log_text=?, result_url=?, finished_at=? WHERE id=?",
+                    (job.status, pid, job.return_code, log_str, job.result_url, job.finished_at, job.id),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            pass
+
     def _run_worker(self, job: Job, cli_args: List[str]) -> None:
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
         code = "import sys; from src.cli import main; raise SystemExit(main(sys.argv[1:]))"
         cmd = [sys.executable, "-c", code, *cli_args]
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                cwd=str(REPO_ROOT),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                env=env,
+        popen_kwargs: Dict[str, Any] = {
+            "cwd": str(REPO_ROOT),
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "env": env,
+        }
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = (
+                getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                | getattr(subprocess, "CREATE_NO_WINDOW", 0)
             )
+        try:
+            proc = subprocess.Popen(cmd, **popen_kwargs)
             with self._lock:
                 job._proc = proc
+            self._persist_job(job, pid=proc.pid)
+
             assert proc.stdout is not None
-            for line in proc.stdout:
-                with self._lock:
-                    job.logs.append(line.rstrip("\r\n"))
-            rc = proc.wait()
+            line_counter = 0
+            try:
+                for line in proc.stdout:
+                    with self._lock:
+                        if job.status == "cancelled":
+                            break
+                        job.logs.append(line.rstrip("\r\n"))
+                    line_counter += 1
+                    if line_counter % 8 == 0:
+                        self._persist_job(job)
+            except (ValueError, OSError):
+                # stdout closed by cancel()
+                pass
+
+            rc = proc.poll()
+            if rc is None:
+                try:
+                    rc = proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    _kill_process_tree(proc)
+                    rc = -1
+
             with self._lock:
                 job.return_code = rc
                 if job.status == "running":
                     job.status = "done" if rc == 0 else "error"
-                job.finished_at = datetime.now().strftime("%H:%M:%S")
+                if not job.finished_at:
+                    job.finished_at = _now_iso()
                 job._proc = None
+            if job.status == "done":
+                job.result_url = self._resolve_result_url(job)
+            self._persist_job(job)
         except Exception as exc:
             with self._lock:
                 job.logs.append(f"ERROR al lanzar proceso: {exc}")
-                job.status = "error"
+                if job.status == "running":
+                    job.status = "error"
                 job.return_code = -1
-                job.finished_at = datetime.now().strftime("%H:%M:%S")
+                job.finished_at = _now_iso()
                 job._proc = None
+            self._persist_job(job)
 
     def cancel(self, job_id: str) -> bool:
+        self._cleanup_orphans_once()
+        proc_to_kill = None
+        job_obj = None
         with self._lock:
             job = self._jobs.get(job_id)
-            if not job or not job._proc or job.status != "running":
-                return False
-            try:
-                job._proc.terminate()
+            if job and job.status == "running":
                 job.status = "cancelled"
-                job.logs.append("--- Tarea cancelada por el usuario ---")
-                job.finished_at = datetime.now().strftime("%H:%M:%S")
-                return True
-            except Exception:
-                return False
+                job.finished_at = _now_iso()
+                job.logs.append("--- Tarea cancelada ---")
+                proc_to_kill = job._proc
+                job._proc = None
+                job_obj = job
 
-    def list_jobs(self) -> List[Dict[str, object]]:
+        if proc_to_kill is not None:
+            _kill_process_tree(proc_to_kill)
+
+        if job_obj is not None:
+            self._persist_job(job_obj)
+            return True
+
+        # Fallback: cancel an orphan running row in SQLite (e.g. after server reload)
+        try:
+            conn = connect()
+            try:
+                row = conn.execute(
+                    "SELECT id, pid, status FROM background_task WHERE id = ?",
+                    (job_id,),
+                ).fetchone()
+                if row and row["status"] == "running":
+                    if row["pid"] and os.name == "nt":
+                        try:
+                            subprocess.run(
+                                ["taskkill", "/F", "/T", "/PID", str(row["pid"])],
+                                capture_output=True,
+                                timeout=5,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                            )
+                        except Exception:
+                            pass
+                    conn.execute(
+                        "UPDATE background_task SET status='cancelled', finished_at=?, "
+                        "log_text = log_text || '\n--- Tarea cancelada ---' WHERE id=?",
+                        (_now_iso(), job_id),
+                    )
+                    conn.commit()
+                    return True
+            finally:
+                conn.close()
+        except Exception:
+            pass
+        return False
+
+    def _db_rows(self, limit: int = 25) -> List[Dict[str, Any]]:
+        if not db_path().is_file():
+            return []
+        try:
+            conn = connect()
+            try:
+                rows = conn.execute(
+                    "SELECT * FROM background_task ORDER BY started_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+                return [
+                    {
+                        "id": r["id"],
+                        "action": r["action"],
+                        "scope_key": r["scope_key"],
+                        "cik": r["cik"],
+                        "strategy_id": r["strategy_id"],
+                        "ticker": r["ticker"] or "",
+                        "label": r["label"],
+                        "command_preview": r["command_preview"] or "",
+                        "status": r["status"],
+                        "started_at": _hhmmss(r["started_at"]),
+                        "finished_at": _hhmmss(r["finished_at"]) if r["finished_at"] else None,
+                        "return_code": r["return_code"],
+                        "result_url": r["result_url"] or "",
+                        "logs": (r["log_text"] or "").splitlines() if r["log_text"] else [],
+                    }
+                    for r in rows
+                ]
+            finally:
+                conn.close()
+        except Exception:
+            return []
+
+    def list_jobs(self) -> List[Dict[str, Any]]:
+        self._cleanup_orphans_once()
         with self._lock:
-            return [self._jobs[jid].to_dict() for jid in self._order if jid in self._jobs]
+            mem = {jid: self._jobs[jid].to_dict() for jid in self._order if jid in self._jobs}
+            ordered = list(self._order)
+        db_list = self._db_rows(limit=25)
+        out: List[Dict[str, Any]] = []
+        seen = set()
+        for jid in ordered:
+            if jid in mem:
+                out.append(mem[jid])
+                seen.add(jid)
+        for d in db_list:
+            if d["id"] not in seen:
+                out.append(d)
+                seen.add(d["id"])
+        return out[:25]
 
-    def get_job(self, job_id: str) -> Optional[Dict[str, object]]:
+    def get_job(self, job_id: str) -> Optional[Dict[str, Any]]:
+        self._cleanup_orphans_once()
         with self._lock:
             job = self._jobs.get(job_id)
-            return job.to_dict() if job else None
+            if job is not None:
+                return job.to_dict()
+        for d in self._db_rows(limit=40):
+            if d["id"] == job_id:
+                return d
+        return None
 
     def running_count(self) -> int:
+        self._cleanup_orphans_once()
         with self._lock:
-            return sum(1 for j in self._jobs.values() if j.status == "running")
+            mem_ids = {jid for jid, j in self._jobs.items() if j.status == "running"}
+        if not db_path().is_file():
+            return len(mem_ids)
+        try:
+            conn = connect()
+            try:
+                db_ids = {
+                    r["id"]
+                    for r in conn.execute("SELECT id FROM background_task WHERE status = 'running'").fetchall()
+                }
+                return len(mem_ids | db_ids)
+            finally:
+                conn.close()
+        except Exception:
+            return len(mem_ids)
+
+    def active_scopes(self) -> Dict[str, Dict[str, Any]]:
+        """Map `{scope_key: job_dict}` for every currently running task (to disable buttons cleanly)."""
+        return {j["scope_key"]: j for j in self.list_jobs() if j["status"] == "running"}
 
 
 job_manager = JobManager()

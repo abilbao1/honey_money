@@ -5,22 +5,26 @@
 {% endif %}
 
 {% if jobs %}
-  <div class="d-flex flex-column gap-3">
+  <div class="d-flex flex-column gap-3" data-has-running="{{ '1' if has_running else '0' }}">
     {% for j in jobs %}
     <div class="border rounded p-3">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
         <div>
           <strong>{{ j.label }}</strong>
-          <code class="ms-2 small">{{ j.command_preview }}</code>
         </div>
         <div class="d-flex align-items-center gap-2">
           {% if j.status == 'running' %}
             <span class="fed-pill fed-pill-amber">En curso…</span>
-            <form hx-post="/jobs/{{ j.id }}/cancel" hx-target="closest #jobs-live-panel, #dash-jobs-panel" hx-swap="innerHTML" class="d-inline">
+            <form hx-post="/jobs/{{ j.id }}/cancel" hx-target="#jobs-live-panel" hx-swap="innerHTML" class="d-inline">
               <button type="submit" class="btn btn-sm btn-outline-danger py-0">Cancelar</button>
             </form>
           {% elif j.status == 'done' %}
             <span class="fed-pill fed-pill-green">Completada</span>
+            {% if j.result_url %}
+              <a href="{{ j.result_url }}" class="btn btn-sm btn-outline-primary py-0">
+                {% if j.action in ('deep_single', 'deep_review', 'deep_resume') %}Leer análisis →{% else %}Abrir →{% endif %}
+              </a>
+            {% endif %}
           {% elif j.status == 'cancelled' %}
             <span class="fed-pill fed-pill-none">Cancelada</span>
           {% else %}
@@ -30,7 +34,7 @@
         </div>
       </div>
       {% if j.logs %}
-        <div class="job-console">{{ j.logs[-40:]|join('\n') }}</div>
+        <div class="job-console" data-job-id="{{ j.id }}">{{ j.logs[-80:]|join('\n') }}</div>
       {% elif j.status == 'running' %}
         <div class="text-secondary small">Esperando salida del proceso…</div>
       {% endif %}
@@ -38,5 +42,5 @@
     {% endfor %}
   </div>
 {% else %}
-  <div class="text-secondary small">No hay tareas lanzadas en esta sesión.</div>
+  <div class="text-secondary small">No hay tareas registradas todavía.</div>
 {% endif %}

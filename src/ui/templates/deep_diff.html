@@ -20,14 +20,21 @@
     {% endif %}
   </div>
   {% if view.available %}
-  <form method="post" action="/deep/{{ view.new_id }}/reconcile" class="d-inline">
-    <input type="hidden" name="prev" value="{{ view.prev_id }}" />
-    <button type="submit" class="btn btn-sm btn-outline-primary">
-      {% if view.reconciliation.status == 'done' %}Revalidar explicación LLM{% elif view.reconciliation.status == 'waiting' %}Recoger explicación deep-llm{% else %}Generar explicación LLM (reconcile){% endif %}
-    </button>
-  </form>
+    {% if view.needs_llm %}
+    <form hx-post="/deep/{{ view.new_id }}/reconcile" hx-target="#reconcile-job-status" hx-swap="innerHTML" class="d-inline">
+      <input type="hidden" name="prev" value="{{ view.prev_id }}" />
+      <button type="submit" class="btn btn-sm btn-outline-primary"
+              {% if not llm_enabled %}disabled title="Modo mecánico activo: activa el modo con IA en Ajustes para generar explicación"{% endif %}>
+        {% if view.reconciliation.status == 'done' %}Revalidar explicación con IA{% elif view.reconciliation.status == 'waiting' %}Recoger explicación pendiente{% else %}Explicar cambios con IA{% endif %}
+      </button>
+    </form>
+    {% else %}
+      <span class="fed-pill fed-pill-green">Sin cambios materiales · no hace falta conciliación con IA</span>
+    {% endif %}
   {% endif %}
 </div>
+
+<div id="reconcile-job-status" class="mb-2"></div>
 
 {% if not view.available %}
 <div class="card">

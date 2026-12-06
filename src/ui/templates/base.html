@@ -97,7 +97,7 @@
       <header class="navbar navbar-expand-md d-print-none border-bottom">
         <div class="container-fluid fed-container px-3 px-xl-4 d-flex align-items-center justify-content-between gap-3">
           <div class="d-flex align-items-center gap-2 min-w-0">
-            <h2 class="page-title m-0 text-truncate" style="font-size: 1.15rem;">{{ page_title }}</h2>
+            <h2 class="page-title m-0" style="font-size: 1.15rem;">{{ page_title }}</h2>
           </div>
           <div class="navbar-nav flex-row order-md-last align-items-center gap-2 flex-shrink-0">
             <form method="get" action="/company/search" class="d-none d-md-flex align-items-center">
@@ -189,6 +189,34 @@
             form.requestSubmit ? form.requestSubmit() : form.submit();
           });
       });
+    });
+  </script>
+  <script>
+    // Prevent double-clicks on background job launch buttons (point 53) and disable immediately.
+    document.body.addEventListener("htmx:beforeRequest", function(ev) {
+      var elt = ev.detail && ev.detail.elt;
+      if (!elt) return;
+      var form = elt.tagName === "FORM" ? elt : elt.closest("form");
+      if (!form || form.getAttribute("hx-post") !== "/jobs/run") return;
+      var btn = form.querySelector("button[type=submit]");
+      if (btn && !btn.disabled) {
+        btn.dataset.origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Iniciando…";
+      }
+    });
+    document.body.addEventListener("htmx:afterRequest", function(ev) {
+      var elt = ev.detail && ev.detail.elt;
+      if (!elt) return;
+      var form = elt.tagName === "FORM" ? elt : elt.closest("form");
+      if (!form || form.getAttribute("hx-post") !== "/jobs/run") return;
+      var btn = form.querySelector("button[type=submit]");
+      if (btn && ev.detail && !ev.detail.successful) {
+        btn.disabled = false;
+        if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+      } else if (btn && ev.detail && ev.detail.successful) {
+        btn.textContent = "En curso…";
+      }
     });
   </script>
   {% block scripts %}{% endblock %}

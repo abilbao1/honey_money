@@ -32,9 +32,6 @@
       <input type="hidden" name="inline_banner" value="1" />
       <button type="submit" class="btn btn-sm btn-primary">Recalcular estudio (offline)</button>
     </form>
-    {% if study.has_md %}
-      <a href="/track-record/report.md" class="btn btn-sm btn-outline-secondary">Descargar informe MD</a>
-    {% endif %}
     {% if study.has_html %}
       <a href="/track-record/report.html" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Informe HTML completo</a>
     {% endif %}
@@ -634,7 +631,7 @@
             <td>
               <a href="/company/{{ it.ticker }}" class="fw-bold text-decoration-none">{{ it.ticker }}</a>
               {% if it.is_control %}<span class="badge bg-purple-lt text-purple ms-1">control</span>{% endif %}
-              <div class="text-secondary small text-truncate" style="max-width: 150px;">{{ it.name }}</div>
+              <div class="text-secondary small text-wrap" style="max-width: 190px;">{{ it.name }}</div>
             </td>
             <td class="small">{{ it.strategy_label }} <span class="text-secondary">v{{ it.strategy_version }}</span></td>
             <td class="text-end fw-semibold">{{ it.combined|num(1) }}</td>
@@ -670,7 +667,7 @@
   {% if forward.disk_runs %}
   <div class="card">
     <div class="card-header">
-      <h3 class="card-title mb-0">Cortes FAST recientes en disco (<code>data/runs/</code>)</h3>
+      <h3 class="card-title mb-0">Cortes FAST guardados en base de datos</h3>
     </div>
     <div class="table-responsive">
       <table class="table table-sm table-vcenter card-table">

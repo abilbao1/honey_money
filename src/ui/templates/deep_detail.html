@@ -15,24 +15,32 @@
       </select>
     {% endif %}
   </div>
-  <div class="d-flex flex-wrap gap-2">
-    {% if view.reconciliation %}
-      <a href="/deep/{{ view.id }}/diff" class="btn btn-sm btn-outline-warning">Ver qué ha cambiado (#{{ view.reconciliation.prev_analysis_id }} → #{{ view.id }})</a>
-    {% endif %}
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% set ps = view.pair_state %}
+    {% set pair_busy = active_scopes.get('pair:' ~ view.cik ~ ':' ~ view.strategy_id) %}
     {% if view.tech %}
-      <a href="/company/{{ view.ticker }}?strategy={{ view.strategy_id }}&tab=tecnico" class="btn btn-sm btn-outline-primary">Ver plan técnico ({{ view.tech.plan_status|plan_status }})</a>
+      <a href="/company/{{ view.ticker }}?strategy={{ view.strategy_id }}&tab=tecnico" class="btn btn-sm btn-outline-primary">Plan técnico ({{ view.tech.plan_status|plan_status }})</a>
+    {% else %}
+      <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.strategy_id }}" class="btn btn-sm btn-outline-primary">Calcular técnico →</a>
     {% endif %}
-    <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
-      <input type="hidden" name="action" value="deep_review" />
-      <input type="hidden" name="ticker" value="{{ view.ticker }}" />
-      <input type="hidden" name="strategy" value="{{ view.strategy_id }}" />
-      <button type="submit" class="btn btn-sm btn-outline-danger">Revisar DEEP (a ciegas)</button>
-    </form>
-    <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
-      <input type="hidden" name="action" value="deep_check" />
-      <input type="hidden" name="ticker" value="{{ view.ticker }}" />
-      <button type="submit" class="btn btn-sm btn-primary">Actualizar seguimiento ({{ view.ticker }})</button>
-    </form>
+    {% if ps and ps.is_investable %}
+      <a href="/portfolio?prefill_ticker={{ view.ticker }}&prefill_strategy={{ view.strategy_id }}" class="btn btn-sm btn-outline-success">Registrar en Cartera</a>
+    {% endif %}
+    {% if ps and ps.can_rerun_deep %}
+      <form hx-post="/jobs/run" hx-target="#deep-detail-job" hx-swap="innerHTML" class="d-inline">
+        <input type="hidden" name="action" value="deep_review" />
+        <input type="hidden" name="ticker" value="{{ view.ticker }}" />
+        <input type="hidden" name="strategy" value="{{ view.strategy_id }}" />
+        <input type="hidden" name="inline_banner" value="1" />
+        <button type="submit" class="btn btn-sm btn-danger"
+                title="Rehace el análisis desde cero sin ver el anterior para evitar sesgo de anclaje y muestra las diferencias"
+                {% if pair_busy %}disabled{% endif %}>
+          {% if pair_busy %}Revisando DEEP…{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
+        </button>
+      </form>
+    {% else %}
+      <span class="fed-pill fed-pill-green" title="El análisis DEEP está vigente y sin disparadores activos">Análisis vigente</span>
+    {% endif %}
   </div>
 </div>
 

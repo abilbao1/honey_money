@@ -1,25 +1,38 @@
-{% if job.status == 'running' %}
+{% if conflict_msg %}
+<div class="alert alert-warning py-2 px-3 mb-3 small d-flex align-items-center justify-content-between gap-2">
+  <span>{{ conflict_msg }}</span>
+  <a href="/jobs" class="small text-decoration-none flex-shrink-0">Centro de tareas →</a>
+</div>
+{% elif job.status == 'running' %}
 <div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center justify-content-between gap-2"
      hx-get="/jobs/update-banner/{{ job.id }}"
-     hx-trigger="every 1.5s"
+     hx-trigger="every 1.8s"
      hx-swap="outerHTML">
   <div class="d-flex align-items-center gap-2 small">
-    <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
-    <span>
-      <strong>{{ job.label }}</strong> — en curso…
-      {% if job.logs %}<span class="text-secondary ms-1">{{ job.logs[-1] }}</span>{% endif %}
-    </span>
+    <span class="spinner-border spinner-border-sm text-primary flex-shrink-0" role="status"></span>
+    <span>Tarea iniciada en segundo plano: <strong>{{ job.label }}</strong> — en curso…</span>
   </div>
-  <a href="/jobs" class="small text-decoration-none">Ver consola</a>
+  <a href="/jobs" class="small text-decoration-none flex-shrink-0">Ver en Centro de tareas →</a>
 </div>
 {% elif job.status == 'done' %}
-<div class="alert alert-success py-2 px-3 mb-3 small">
-  <strong>{{ job.label }}</strong> completada ({{ job.finished_at }}). Actualizando vista…
+<div class="alert alert-success py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+  <span><strong>{{ job.label }}</strong> completada ({{ job.finished_at }}).</span>
+  <div class="d-flex gap-2">
+    {% if job.result_url %}
+      <a href="{{ job.result_url }}" class="btn btn-sm btn-success py-0">
+        {% if job.action in ('deep_single', 'deep_review', 'deep_resume') %}Leer análisis →{% else %}Ver resultado →{% endif %}
+      </a>
+    {% endif %}
+    <a href="/jobs" class="btn btn-sm btn-outline-secondary py-0">Centro de tareas</a>
+  </div>
+</div>
+{% elif job.status == 'cancelled' %}
+<div class="alert alert-secondary py-2 px-3 mb-3 small">
+  <strong>{{ job.label }}</strong> cancelada ({{ job.finished_at }}).
 </div>
 {% elif job.status == 'error' %}
-<div class="alert alert-danger py-2 px-3 mb-3 small">
-  <strong>Error en {{ job.label }}</strong> (código {{ job.return_code }}).
-  {% if job.logs %}<div class="mt-1"><code>{{ job.logs[-1] }}</code></div>{% endif %}
-  <a href="/jobs" class="d-inline-block mt-1">Ver detalle en Centro de tareas</a>
+<div class="alert alert-danger py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+  <span><strong>Error en {{ job.label }}</strong> (código {{ job.return_code }}).</span>
+  <a href="/jobs" class="btn btn-sm btn-outline-danger py-0">Ver registro en Centro de tareas →</a>
 </div>
 {% endif %}
