@@ -1835,13 +1835,17 @@ def _build_company_tracking(
         ).fetchall():
             st_raw = str(r["last_status"] or "PENDING").upper()
             color = "red" if st_raw in ("TRIGGERED", "MISSED", "BROKEN") else ("green" if st_raw in ("MET", "CONFIRMED", "OK") else "amber")
+            st_es = {
+                "TRIGGERED": "Disparada", "MISSED": "Incumplido", "BROKEN": "Rota",
+                "MET": "Cumplido", "CONFIRMED": "Confirmado", "OK": "Correcto", "PENDING": "Pendiente",
+            }.get(st_raw, st_raw)
             specific_rules.append({
                 "id": r["id"],
                 "kind": r["kind"],
                 "kind_label": "Invalidación" if r["kind"] == "invalidation" else ("Hito" if r["kind"] == "confirm" else f"Señal {r['kind']}"),
                 "description": r["description"],
                 "deadline": r["deadline"],
-                "status": st_raw,
+                "status": st_es,
                 "status_color": color,
                 "last_checked": r["last_checked"],
             })

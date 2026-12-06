@@ -31,7 +31,7 @@
       <input type="hidden" name="explain" value="1" />
       <button type="submit" class="btn btn-sm btn-outline-primary"
               {% if not llm_enabled or global_busy %}disabled title="{% if global_busy %}Hay una actualización general en curso{% else %}Modo mecánico activo en Ajustes: activa el modo con LLM para pedir la lectura narrativa{% endif %}"{% endif %}>
-        Con lectura narrativa IA{% if not llm_enabled %} (requiere IA){% endif %}
+        Con lectura narrativa{% if not llm_enabled %} (requiere LLM){% endif %}
       </button>
     </form>
   </div>

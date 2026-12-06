@@ -132,6 +132,15 @@ input.form-control-sm {
 .fed-pill-blue  { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
 [data-bs-theme="dark"] .fed-pill-blue { background: rgba(59, 130, 246, 0.22); color: #60a5fa; }
 .fed-pill-none  { background: var(--fed-muted-bg); color: var(--fed-muted-fg); }
+.table .fed-pill,
+.fed-pill.num {
+  white-space: nowrap;
+}
+.navbar-vertical .btn-outline-light.active {
+  background-color: rgba(59, 130, 246, 0.25) !important;
+  border-color: rgba(96, 165, 250, 0.55) !important;
+  color: #f8fafc !important;
+}
 
 .fed-dot {
   display: inline-flex;

@@ -1300,11 +1300,13 @@ def cleanup_retention(
         ).fetchall()
     }
 
-    # Protected analysis IDs: referenced by Portfolio/Watchlist, journal_trade_snapshot, or monitoring_event
+    # Protected analysis IDs: FINISHED non-control analyses of Portfolio/Watchlist companies,
+    # or analyses directly referenced by journal_trade_snapshot or monitoring_event.
     protected_aids = {
         int(r["id"])
         for r in conn.execute(
-            "SELECT id FROM analysis WHERE cik IN ("
+            "SELECT a.id FROM analysis a LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+            "WHERE a.stage = 'done' AND COALESCE(f.is_control, 0) = 0 AND a.cik IN ("
             "  SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active'"
             ") "
             "UNION SELECT analysis_id AS id FROM journal_trade_snapshot WHERE analysis_id IS NOT NULL "

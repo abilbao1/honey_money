@@ -273,3 +273,200 @@ def test_retention_cleanup_preserves_tracked_and_llm_cache(tmp_path):
         assert conn.execute("SELECT 1 FROM llm_call WHERE key = 'cache1'").fetchone() is not None
     finally:
         conn.close()
+
+
+def test_point_11_no_recommends_deep_without_deep_analysis(tmp_path):
+    """A tracked company (e.g. external portfolio position) with zero DEEP analyses must never get recommends_deep=1."""
+    from src.monitoring import triggers
+
+    conn = connect(tmp_path / "t.db")
+    try:
+        state.ensure_company(conn, "0001326801", "META", "Meta Platforms", is_external=True)
+        conn.execute(
+            "INSERT INTO portfolio_position (cik, ticker, name, strategy_id, status, opened_at) "
+            "VALUES ('0001326801', 'META', 'Meta Platforms', 'EXTERNAL', 'open', '2026-12-01')"
+        )
+        conn.commit()
+        res = triggers.evaluate_triggers(conn, cutoff="2026-12-06", market_data={}, online=False)
+        assert res["review_run_id"] is not None
+        rows = conn.execute(
+            "SELECT recommends_deep FROM monitoring_event WHERE cik = '0001326801'"
+        ).fetchall()
+        assert all(int(r["recommends_deep"]) == 0 for r in rows)
+    finally:
+        conn.close()
+
+
+def test_point_36_no_average_down_or_pyramiding_above_max_price():
+    """Above max acceptable price with NO_VALID_ENTRY, both allow_average_down and allow_pyramiding must be False."""
+    from src.technical.planner import build_position_plan
+
+    profile = {
+        "ticker": "META",
+        "as_of": "2026-12-06",
+        "analysis_date": "2026-12-06",
+        "current_price": {"close": 750.0, "date": "2026-12-06"},
+        "regime": {"value": "UPTREND", "slope_sma200": 0.05},
+        "extension": {"extension_status": "OVEREXTENDED", "dist_sma50_pct": 0.15, "dist_sma200_pct": 0.25},
+        "volatility": {"atr14": 15.0, "atr14_pct": 0.02, "regime": "normal"},
+        "nearest_support_zones": [{"lower_bound": 620.0, "upper_bound": 640.0, "center": 630.0, "strength": 2}],
+        "zones_containing_price": [],
+        "nearest_resistance_zones": [{"lower_bound": 780.0, "upper_bound": 800.0, "center": 790.0, "strength": 2}],
+        "breakout_level": {"level": 780.0},
+        "relative_strength": {"vs_spy_3m": 0.05},
+        "market_sensitivity": {"beta_2y_weekly": 1.2},
+        "technical_reliability": "high",
+    }
+    deep_ctx = {
+        "analysis_id": 1,
+        "analysis_date": "2026-12-01",
+        "analysis_mode": "llm",
+        "cik": "0001326801",
+        "ticker": "META",
+        "company_name": "Meta Platforms",
+        "strategy_id": "MID_LARGE_COMPOUNDER",
+        "deep_cutoff": "2026-12-01",
+        "valuation": {
+            "maximum_acceptable_price": 599.29,
+            "attractive_price_range": {"low": 465.0, "high": 540.0},
+            "current_fair_value_range": {"low": 500.0, "high": 650.0},
+            "weighted_value": 580.0,
+            "weighted_return": 0.12,
+        },
+        "review": {
+            "thesis_state": "reforzada",
+            "alert_level": 0,
+            "alert_cause": "",
+            "pending_deep_review": False,
+            "pending_review_triggers": [],
+        },
+    }
+    plan = build_position_plan(deep_ctx, profile, macro_contract={"alert_level": 0, "stressed_tranches": False})
+    assert plan["plan_status"] == "NO_VALID_ENTRY"
+    assert plan["allow_average_down"] is False
+    assert plan["allow_pyramiding"] is False
+
+
+def test_point_51_automatic_technical_entry_level_detection(tmp_path):
+    """Price-only update detects automatically when price enters a proposed technical entry level."""
+    import json
+    from src.monitoring.triggers import _check_technical_entry_levels
+
+    conn = connect(tmp_path / "t.db")
+    try:
+        run_id = _seed_fast_and_company(conn, cik="0000910521", ticker="DECK", cutoff="2026-12-01")
+        aid = conn.execute(
+            "INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, facts_as_of, stage, mode, inputs_key, price) "
+            "VALUES ('0000910521', ?, 'VALUE_INVESTING', '2026-12-01', '2026-09-30', 'done', 'llm', 'k1', 110.0)",
+            (run_id,),
+        ).lastrowid
+        plan_json = json.dumps({
+            "plan_status": "WAIT_FOR_PULLBACK",
+            "price_valuation_alignment": {
+                "maximum_acceptable_price": 120.0,
+                "attractive_range": {"low": 90.0, "high": 100.0},
+            },
+            "tranches": [
+                {"id": "Tramo 1", "status": "PENDING", "pct": 0.4, "zone": {"lower_bound": 96.0, "upper_bound": 102.0}},
+            ],
+        })
+        conn.execute(
+            "INSERT INTO technical_plan (cik, strategy_id, ticker, analysis_id, cutoff, plan_status, max_acceptable_price, plan_json) "
+            "VALUES ('0000910521', 'VALUE_INVESTING', 'DECK', ?, '2026-12-01', 'WAIT_FOR_PULLBACK', 120.0, ?)",
+            (aid, plan_json),
+        )
+        conn.commit()
+
+        # Price above zone -> None
+        assert _check_technical_entry_levels(conn, "0000910521", "DECK", "VALUE_INVESTING", aid, 115.0, "2026-12-06") is None
+        # Price enters tranche 1 zone (96-102) -> detected automatically!
+        hit_t = _check_technical_entry_levels(conn, "0000910521", "DECK", "VALUE_INVESTING", aid, 99.0, "2026-12-06")
+        assert hit_t is not None
+        assert hit_t["event_type"] == "technical_entry_level_hit"
+        assert "Tramo 1" in hit_t["detail"]
+        # Price enters attractive range (90-100) outside tranche 1 -> also detected!
+        hit_a = _check_technical_entry_levels(conn, "0000910521", "DECK", "VALUE_INVESTING", aid, 92.0, "2026-12-06")
+        assert hit_a is not None
+        assert "rango atractivo" in hit_a["detail"]
+    finally:
+        conn.close()
+
+
+def test_point_23_strategy_weights_user_setting_and_macro_override(tmp_path, monkeypatch):
+    from src import user_settings
+    from src.macro import config as macro_cfg
+    from src.screening.config.settings import settings
+
+    db_file = tmp_path / "federales.db"
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(user_settings, "db_path", lambda: db_file)
+    conn = connect(db_file)
+    try:
+        # Invalid sum rejected
+        with pytest.raises(ValueError):
+            user_settings.validate("allocation.base_weights", "50 / 50 / 10")
+
+        # Valid split persists to SQLite and overrides macro.config.load()
+        parsed = user_settings.validate("allocation.base_weights", "50 / 30 / 20")
+        user_settings.save(conn, {"allocation.base_weights": parsed})
+        loaded = macro_cfg.load()
+        assert loaded["allocation"]["base_weights"]["VALUE_INVESTING"] == pytest.approx(0.50)
+        assert loaded["allocation"]["base_weights"]["MID_LARGE_COMPOUNDER"] == pytest.approx(0.30)
+        assert loaded["allocation"]["base_weights"]["SMALL_CAP_ASYMMETRY"] == pytest.approx(0.20)
+    finally:
+        conn.close()
+        user_settings.clear_caches()
+
+
+def test_point_6_small_cap_alias_and_point_54_reconcile_guard():
+    from src.deep import reconcile as REC
+    from src.strategy import load
+
+    s1 = load("small")
+    s2 = load("small_cap")
+    s3 = load("small-cap")
+    assert s1["strategy_id"] == s2["strategy_id"] == s3["strategy_id"] == "SMALL_CAP_ASYMMETRY"
+
+    assert REC.needs_llm_reconciliation({"material_changes": []}) is False
+    assert REC.needs_llm_reconciliation({"material_changes": ["Valor ponderado: +18%"]}) is True
+
+
+def test_group_2_job_manager_conflict_lock_and_cancel(tmp_path, monkeypatch):
+    import sys
+    from src.screening.config.settings import settings
+    from src.ui.jobs import JobManager, TaskConflictError
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    connect(tmp_path / "federales.db").close()
+
+    # Launch a short sleep subprocess under a real scope_key, verify duplicate raises TaskConflictError, then cancel
+    jm = JobManager()
+    orig_popen = __import__("subprocess").Popen
+
+    def _sleep_popen(cmd, **kw):
+        return orig_popen([sys.executable, "-c", "import time; time.sleep(15)"], **kw)
+
+    monkeypatch.setattr("src.ui.jobs.subprocess.Popen", _sleep_popen)
+    job = jm.start(
+        action="technical",
+        label="Técnico (ACME)",
+        cli_args=["technical", "--ticker", "ACME"],
+        scope_key="pair:0000123456:VALUE_INVESTING",
+        ticker="ACME",
+    )
+    try:
+        assert "pair:0000123456:VALUE_INVESTING" in jm.active_scopes()
+        with pytest.raises(TaskConflictError):
+            jm.start(
+                action="deep_single",
+                label="DEEP (ACME)",
+                cli_args=["deep"],
+                scope_key="pair:0000123456:VALUE_INVESTING",
+                ticker="ACME",
+            )
+    finally:
+        assert jm.cancel(job.id) is True
+
+    after = jm.get_job(job.id)
+    assert after is not None and after["status"] == "cancelled"
+    assert "pair:0000123456:VALUE_INVESTING" not in jm.active_scopes()

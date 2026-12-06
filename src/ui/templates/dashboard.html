@@ -120,9 +120,9 @@
     <div class="list-group-item py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div class="small">
         <span class="fed-pill fed-pill-{{ t.severity or 'amber' }} me-2">{{ t.title }}</span>
-        <span class="text-secondary">{{ t.reason }}</span>
+        <span class="text-secondary">{{ t.detail }}</span>
       </div>
-      <a href="{{ t.url }}" class="btn btn-sm btn-outline-primary">Ir →</a>
+      <a href="{{ t.url }}" class="btn btn-sm btn-outline-primary">{{ t.cta or 'Ir' }} →</a>
     </div>
     {% endfor %}
   </div>
