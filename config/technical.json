@@ -91,6 +91,17 @@
     "market_sensitivity": {
       "beta_weeks": 104,
       "beta_minimum_observations": 78
+    },
+    "trend_exit": {
+      "default_sma_weeks": 40,
+      "strategy_sma_weeks": {
+        "MID_LARGE_COMPOUNDER": 50,
+        "SMALL_CAP_ASYMMETRY": 40
+      },
+      "support_buffer_atr": 0.5,
+      "distribution_up_down_vol_below": 0.85,
+      "adx_min_trend": 20.0,
+      "slope_negative_below": -0.02
     }
   },
   "valuation_bridge": {

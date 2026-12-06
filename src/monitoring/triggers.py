@@ -613,7 +613,7 @@ def _evaluate_fast_and_overextension_exit(
             "recommends_deep": True,
         })
 
-    # 2. Overextension recommendation (vProf + weekly SMA)
+    # 2. Overextension recommendation — Option 2 (vProf -> technical structural support & end-of-trend signal)
     vprof_th = em.get("overextension_vprof_below")
     sma_w = em.get("overextension_sma_weeks")
     if vprof_th is not None and sma_w and scored is not None:
@@ -623,36 +623,115 @@ def _evaluate_fast_and_overextension_exit(
             vprof = val_d.get("score")
         if vprof is not None and float(vprof) < float(vprof_th):
             sma_info = _weekly_sma_check(stock_df, cutoff, int(sma_w))
-            if sma_info and sma_info["below_sma"]:
+            te_info = _technical_exit_snapshot(ticker, stock_df, cutoff, int(sma_w))
+            te_status = (te_info or {}).get("status")
+            sup_lvl = (te_info or {}).get("structural_support_level")
+            sup_src = (te_info or {}).get("structural_support_source")
+            sup_txt = (
+                f" Soporte estructural de referencia: {F.price(sup_lvl)} ({sup_src})."
+                if sup_lvl is not None else ""
+            )
+            te_broken = te_status == "TREND_BROKEN"
+            below_sma = bool(sma_info and sma_info["below_sma"])
+            if below_sma or te_broken:
+                ev_dt = (sma_info or {}).get("date") or cutoff
+                why_parts = []
+                if below_sma and sma_info:
+                    why_parts.append(f"cierre semanal {F.price(sma_info['close'])} < SMA {int(sma_w)}s ({F.price(sma_info['sma'])})")
+                if te_broken and te_info and te_info.get("signals"):
+                    why_parts.append("fin de tendencia técnico (" + "; ".join(te_info["signals"][:2]) + ")")
                 events.append({
                     "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_exit",
-                    "severity": "trigger", "source": "market", "event_date": sma_info["date"],
-                    "dedup_key": f"overext_exit:{cik}:{sid}:{sma_info['date'][:7]}",
-                    "title": f"{ticker}: sobreextensión confirmada (vProf {float(vprof):.1f} < {float(vprof_th):.0f} y cierre < SMA {int(sma_w)}s)",
+                    "severity": "trigger", "source": "market", "event_date": ev_dt,
+                    "dedup_key": f"overext_exit:{cik}:{sid}:{ev_dt[:7]}",
+                    "title": f"{ticker}: sobreextensión y fin de tendencia (vProf {float(vprof):.1f} < {float(vprof_th):.0f})",
                     "detail": (
                         f"Valoración entre rentables en percentil {float(vprof):.1f} (umbral < {float(vprof_th):.0f}, corte FAST {fast_cut}) "
-                        f"y cierre semanal {F.price(sma_info['close'])} por debajo de su SMA {int(sma_w)} semanas ({F.price(sma_info['sma'])}). "
-                        "Aviso no mecánico: conviene revisar el margen de seguridad y el plan de salida de la posición."
+                        f"con señal técnica confirmada: {'; '.join(why_parts)}.{sup_txt} "
+                        "Aviso no mecánico: conviene revisar el margen de seguridad y el plan de salida en la pestaña Técnico."
                     ),
-                    "payload": {**sma_info, "vprof": float(vprof), "vprof_threshold": float(vprof_th), "fast_cutoff": fast_cut},
+                    "payload": {
+                        **(sma_info or {}),
+                        "vprof": float(vprof),
+                        "vprof_threshold": float(vprof_th),
+                        "fast_cutoff": fast_cut,
+                        "trend_exit_status": te_status,
+                        "structural_support_level": sup_lvl,
+                        "trend_exit_signals": list((te_info or {}).get("signals") or []),
+                    },
                     "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
                     "recommends_deep": False,
                 })
             elif sma_info:
+                early_txt = (
+                    f" Agotamiento técnico temprano detectado ({'; '.join(te_info['signals'][:2])})."
+                    if te_status == "EARLY_WARNING" and te_info and te_info.get("signals")
+                    else ""
+                )
                 events.append({
                     "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_watch",
                     "severity": "context", "source": "market", "event_date": sma_info["date"],
                     "dedup_key": f"overext_watch:{cik}:{sid}:{fast_cut}",
-                    "title": f"{ticker}: valoración sobreextendida (vProf {float(vprof):.1f} < {float(vprof_th):.0f}, en vigilancia)",
+                    "title": f"{ticker}: valoración exigente (vProf {float(vprof):.1f} < {float(vprof_th):.0f}) — fijar soporte en Técnico",
                     "detail": (
-                        f"La valoración entre rentables ({float(vprof):.1f}) está en zona exigente (< {float(vprof_th):.0f}), "
-                        f"pero el cierre semanal ({F.price(sma_info['close'])}) sigue por encima de la SMA {int(sma_w)} semanas ({F.price(sma_info['sma'])})."
+                        f"Valoración entre rentables ({float(vprof):.1f}) en zona exigente (< {float(vprof_th):.0f}); "
+                        f"cierre semanal ({F.price(sma_info['close'])}) aún por encima de la SMA {int(sma_w)} semanas ({F.price(sma_info['sma'])}).{sup_txt}{early_txt} "
+                        "Conviene ejecutar el análisis técnico para fijar el soporte estructural de salida y vigilar el fin de tendencia."
                     ),
-                    "payload": {**sma_info, "vprof": float(vprof), "vprof_threshold": float(vprof_th), "fast_cutoff": fast_cut},
+                    "payload": {
+                        **sma_info,
+                        "vprof": float(vprof),
+                        "vprof_threshold": float(vprof_th),
+                        "fast_cutoff": fast_cut,
+                        "trend_exit_status": te_status,
+                        "structural_support_level": sup_lvl,
+                        "recommends_technical": True,
+                    },
                     "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
                     "recommends_deep": False,
                 })
     return events
+
+
+def _technical_exit_snapshot(
+    ticker: str,
+    stock_df: Optional[pd.DataFrame],
+    cutoff: str,
+    sma_weeks: int,
+) -> Optional[Dict[str, Any]]:
+    """Compute structural support and deterministic end-of-trend state when OHLCV columns are present."""
+    if stock_df is None or stock_df.empty:
+        return None
+    req = {"date", "open", "high", "low", "close", "volume"}
+    if not req.issubset(set(stock_df.columns)):
+        return None
+    sub = stock_df[stock_df["date"] <= cutoff].copy()
+    if len(sub) < 60:
+        return None
+    try:
+        from src.technical.config import load as load_tech_cfg
+        from src.technical.indicators import add_all_indicators, resample_weekly
+        from src.technical.profile import calculate_trend_exit
+        from src.technical.structure import calculate_zones, detect_pivots, evaluate_zone_interactions
+
+        df_d = sub.rename(columns={"date": "datetime"})[["datetime", "open", "high", "low", "close", "volume"]].copy()
+        df_d["datetime"] = pd.to_datetime(df_d["datetime"])
+        cfg = load_tech_cfg()
+        df_feat = add_all_indicators(df_d, cfg)
+        df_wk = resample_weekly(df_d, cutoff=cutoff)
+        s_rules = cfg["rules"]["structure"]
+        last = df_feat.iloc[-1]
+        close_v = float(last["close"])
+        cur_atr = float(last["atr14"]) if pd.notna(last.get("atr14")) and float(last["atr14"]) > 0 else max(close_v * 0.02, 0.01)
+        pivots = detect_pivots(df_feat, int(s_rules["pivot_left_window"]), int(s_rules["pivot_right_window"]))
+        zones = evaluate_zone_interactions(calculate_zones(pivots, cur_atr, s_rules), df_feat, s_rules)
+        valid_zones = [z for z in zones if z["available_from"] <= cutoff]
+        close_r = round(close_v, 2)
+        supports = sorted([z for z in valid_zones if close_r > z["upper_bound"]], key=lambda z: close_r - z["upper_bound"])[:int(s_rules["max_supports"])]
+        broken = sorted([z for z in valid_zones if z.get("recently_broken")], key=lambda z: z["recently_broken"]["date"], reverse=True)[:int(s_rules["max_broken"])]
+        return calculate_trend_exit(df_feat, df_wk, pivots, supports, broken, cur_atr, cfg["rules"], sma_weeks=sma_weeks)
+    except Exception:
+        return None
 
 
 def evaluate_triggers(

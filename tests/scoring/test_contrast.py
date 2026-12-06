@@ -94,3 +94,25 @@ def test_statement_with_quarters_before_the_year_reads_the_annual_column():
     <tr><td>Income from operations</td><td>58,000</td><td></td><td>179,636</td><td>150,000</td></tr></table>"""
     s = parse_statement(page)
     assert s["rows"] == [["Product revenues, net", 780567.0], ["Income from operations", 179636.0]]
+
+
+def test_finance_lease_rou_asset_is_excluded_from_debt_and_post_10k_split_uses_raw_shares(monkeypatch):
+    # INCY: balance sheet lists Finance lease right-of-use assets alongside Finance lease liabilities (current + noncurrent)
+    bs = """<table><tr><th>CONSOLIDATED BALANCE SHEETS - USD ($) $ in Thousands</th><th>Dec. 31, 2025</th></tr>
+    <tr><td>Finance lease right-of-use assets, net</td><td>27,520</td></tr>
+    <tr><td>Finance lease liabilities</td><td>4,516</td></tr>
+    <tr><td>Finance lease liabilities</td><td>30,199</td></tr></table>"""
+    # BKNG: post-10-K 25-for-1 split adjusted annual_value to 815.975M while 10-K prints raw 32.639M
+    inc = """<table><tr><th>Consolidated Statements of Operations - USD ($) $ in Millions</th></tr>
+    <tr><td>Weighted-average number of diluted common shares outstanding (in shares)</td><td>32,639,000</td></tr></table>"""
+
+    class RawShare:
+        raw = 32_639_000.0
+
+    st = {"accession": "A", "statements": [parse_statement(bs), parse_statement(inc)]}
+    comp = _company({"shares_diluted_weighted_avg": 815_975_000.0}, 34_715_000.0, monkeypatch)
+    monkeypatch.setattr(comp, "annual", lambda concept, end: RawShare() if concept == "shares_diluted_weighted_avg" else None)
+    r = contrast.check(comp, st)
+    assert r["figures"]["financial_debt"]["status"] == "MATCH"
+    assert r["figures"]["shares_diluted_weighted_avg"]["status"] == "MATCH"
+    assert r["status"] == "MATCH"

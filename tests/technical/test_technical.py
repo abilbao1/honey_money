@@ -380,3 +380,56 @@ def test_bridge_load_deep_context_uses_unified_split_registry(tmp_path, monkeypa
         conn.close()
         fin_splits.clear_cache()
 
+
+def test_trend_exit_detects_intact_vs_broken_trend_and_option2_plan():
+    from src.technical import report as tech_report
+
+    cfg = tech_cfg.load()
+    dates = pd.bdate_range("2024-06-01", periods=360)
+    # 1. Clean uptrend -> INTACT with structural support & weekly SMA 40w/50w populated
+    up_close = 50.0 * np.exp(0.0022 * np.arange(len(dates)) + 0.03 * np.sin(np.arange(len(dates)) / 10.0))
+    df_up = pd.DataFrame({
+        "datetime": dates,
+        "open": up_close * 0.998,
+        "high": up_close * 1.012,
+        "low": up_close * 0.988,
+        "close": up_close,
+        "volume": np.full(len(dates), 1_000_000.0),
+    })
+    spy = _synth_ohlcv(n=360, seed=9)
+    cutoff = dates[-1].strftime("%Y-%m-%d")
+    prof_up = tech_profile.build_technical_profile("UPCO", df_up, spy, cutoff, cfg=cfg)
+    te_up = prof_up["trend_exit"]
+    assert te_up["status"] == "INTACT"
+    assert te_up["sma_40w"] is not None and te_up["sma_50w"] is not None
+    assert te_up["below_sma_40w"] is False
+    assert te_up["structural_support_level"] is not None
+
+    ctx_sc = _deep_ctx(price=float(up_close[-1]), base_low=float(up_close[-1]) * 0.9, weighted=float(up_close[-1]))
+    ctx_sc["strategy_id"] = "SMALL_CAP_ASYMMETRY"
+    plan_up = planner.build_position_plan(ctx_sc, prof_up, _macro(), cfg=cfg)
+    assert plan_up["exit_monitoring_plan"]["strategy_sma_weeks"] == 40
+    assert plan_up["exit_monitoring_plan"]["trend_exit_status"] == "INTACT"
+    md = tech_report.render_markdown(prof_up, plan_up)
+    assert "Referencias técnicas de salida y fin de tendencia (Opción 2)" in md
+
+    # 2. Rally followed by sharp breakdown with heavy down-volume -> TREND_BROKEN
+    dn_close = up_close.copy()
+    dn_close[-85:] = dn_close[-86] * np.exp(-0.0065 * np.arange(1, 86))
+    vol = np.full(len(dates), 1_000_000.0)
+    vol[-40:] = 2_500_000.0
+    df_dn = pd.DataFrame({
+        "datetime": dates,
+        "open": dn_close * 1.005,
+        "high": dn_close * 1.015,
+        "low": dn_close * 0.985,
+        "close": dn_close,
+        "volume": vol,
+    })
+    prof_dn = tech_profile.build_technical_profile("DNCO", df_dn, spy, cutoff, cfg=cfg)
+    te_dn = prof_dn["trend_exit"]
+    assert te_dn["status"] == "TREND_BROKEN"
+    assert te_dn["below_sma_40w"] is True
+    assert te_dn["pillars_triggered"] >= 2
+
+

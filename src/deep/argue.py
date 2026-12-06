@@ -6,6 +6,7 @@ validator, it is asked again with the list of errors (llm.max_validation_retries
 fails it is stored as invalid and the analysis stops there (run.py), so nothing invalid is published.
 """
 import json
+import re
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
@@ -17,6 +18,75 @@ from src.deep.config import load, prompt
 from src.deep.fmt import signal_value as fmt, unit
 
 
+_DEDUP_STOPWORDS = frozenset({
+    "the", "and", "for", "with", "from", "that", "this", "was", "were", "are", "have", "has", "had",
+    "its", "our", "los", "las", "del", "con", "por", "para", "una", "que", "como", "sus", "sobre",
+    "entre", "pero", "más", "mas", "hasta", "frente",
+})
+
+
+def _norm_text(s: Optional[str]) -> str:
+    return re.sub(r"\W+", " ", (s or "").lower()).strip()
+
+
+def _word_tokens(s: Optional[str]) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9áéíóúñ]{3,}", (s or "").lower()) if w not in _DEDUP_STOPWORDS}
+
+
+def _num_tokens(s: Optional[str]) -> set[str]:
+    return {x.replace(",", ".") for x in re.findall(r"\d+(?:[.,]\d+)?", s or "")}
+
+
+def _dedup_evidence_rows(
+    items: List[Any],
+    key_field: str,
+    text_field: str,
+    latest_10k: str = "",
+    drop_superseded_guide: bool = False,
+) -> List[Any]:
+    """Drop cross-document duplicate facts/data while keeping the newest authoritative filing.
+
+    - Superseded `8-K GUIDE` prose facts filed on or before the latest `10-K` (except `topic == 'guia'`)
+      are omitted from the prompt (all `datum` rows from `8-K GUIDE` remain intact).
+    - Exact/substring quotes across 10-K/10-Q/8-K collapse to the newest filing.
+    - Near-duplicate statements in the same topic/kind collapse ONLY when their numeric sets are compatible
+      (so distinct quarters or distinct product lines are never merged).
+    """
+    kept: List[Any] = []
+    meta: List[Tuple[str, set[str], set[str], set[str], Any]] = []
+    for r in items:
+        if (
+            drop_superseded_guide
+            and r["form"] == "8-K"
+            and r["section"] == "GUIDE"
+            and latest_10k
+            and r["filed_at"] <= latest_10k
+            and r["topic"] != "guia"
+        ):
+            continue
+        nq = _norm_text(r["quote"])
+        ws = _word_tokens(r[text_field])
+        wq = _word_tokens(r["quote"])
+        nu = _num_tokens(r[text_field]) | _num_tokens(r["quote"])
+        k = r[key_field]
+        is_dup = False
+        for knq, kws, kwq, knu, kk in meta:
+            if nq and knq and (nq == knq or (len(nq) >= 40 and nq in knq) or (len(knq) >= 40 and knq in nq)):
+                is_dup = True
+                break
+            if k == kk:
+                sim_s = len(ws & kws) / max(len(ws | kws), 1)
+                sim_q = len(wq & kwq) / max(len(wq | kwq), 1)
+                nums_ok = (not nu and not knu) or (nu and knu and (nu <= knu or knu <= nu))
+                if nums_ok and (sim_s >= 0.55 or sim_q >= 0.60):
+                    is_dup = True
+                    break
+        if not is_dup:
+            kept.append(r)
+            meta.append((nq, ws, wq, nu, k))
+    return kept
+
+
 def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, doc_ids: List[str],
              headlines: Optional[List[Dict[str, Any]]] = None,
              profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -26,21 +96,42 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
     rows = conn.execute(
         f"SELECT f.id, f.topic, f.type, f.statement, f.quote, d.form, d.section, d.filed_at, d.text_path FROM fact f "
         f"JOIN document d ON d.id=f.document_id WHERE f.verified=1 AND f.questionnaire_version=? "
-        f"AND d.filed_at<=? AND d.id IN ({marks}) ORDER BY d.filed_at DESC, f.id",
+        f"AND d.filed_at<=? AND d.id IN ({marks}) "
+        f"ORDER BY d.filed_at DESC, (d.form='10-Q') DESC, (d.form='10-K') DESC, f.id",
         (version, cutoff, *doc_ids)).fetchall()
     data = conn.execute(
         f"SELECT x.id, x.kind, x.fields, x.quote, d.form, d.section, d.filed_at, d.text_path FROM datum x "
         f"JOIN document d ON d.id=x.document_id WHERE x.verified=1 AND x.questionnaire_version=? "
-        f"AND d.filed_at<=? AND d.id IN ({marks}) ORDER BY x.kind, d.filed_at DESC, x.id",
+        f"AND d.filed_at<=? AND d.id IN ({marks}) "
+        f"ORDER BY x.kind, d.filed_at DESC, (d.form='10-Q') DESC, (d.form='10-K') DESC, x.id",
         (version, cutoff, *doc_ids)).fetchall()
+    # Keep all verified rows in `pack` so the validator accepts every verified ID,
+    # while deduplicating and compacting the prompt text sent to the LLM.
     facts = {f"F{r['id']}": (r["statement"], r["quote"]) for r in rows}
     facts.update({f"D{r['id']}": (r["fields"], r["quote"]) for r in data})
     texts: Dict[str, str] = {}
     sources = {k: texts.setdefault(r["text_path"], Path(r["text_path"]).read_text(encoding="utf-8"))
                for k, r in [(f"F{r['id']}", r) for r in rows] + [(f"D{r['id']}", r) for r in data]}
-    lines = [f"F{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['topic']} · {r['type']}] "
-             f"{r['statement']} | «{r['quote']}»" for r in rows]
-    dlines = [f"D{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['kind']}] {r['fields']} | «{r['quote']}»" for r in data]
+
+    tenk_dates = [r["filed_at"] for r in rows if r["form"] == "10-K"]
+    latest_10k = max(tenk_dates) if tenk_dates else ""
+    kept_rows = _dedup_evidence_rows(rows, "topic", "statement", latest_10k=latest_10k, drop_superseded_guide=True)
+    kept_data = _dedup_evidence_rows(data, "kind", "fields", latest_10k=latest_10k, drop_superseded_guide=False)
+
+    lines = []
+    for r in kept_rows:
+        # Include verbatim English quote only when it carries numbers not already in the Spanish statement.
+        extra_nums = _num_tokens(r["quote"]) - _num_tokens(r["statement"])
+        q_part = f" | «{r['quote']}»" if extra_nums else ""
+        lines.append(
+            f"F{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['topic']} · {r['type']}] "
+            f"{r['statement']}{q_part}"
+        )
+    dlines = []
+    for r in kept_data:
+        extra_nums = _num_tokens(r["quote"]) - _num_tokens(r["fields"])
+        q_part = f" | «{r['quote']}»" if extra_nums else ""
+        dlines.append(f"D{r['id']} [{r['form']} {r['section']} {r['filed_at']} · {r['kind']}] {r['fields']}{q_part}")
     sig_rows = conn.execute("SELECT * FROM signal WHERE analysis_id=? ORDER BY name", (analysis_id,)).fetchall()
     signals = {f"S:{s['name']}": s["value"] for s in sig_rows}
     slines = [f"S:{s['name']} = {fmt(s['name'], s['value'])}" + (f" [{s['color'].upper()}]" if s["color"] else "")

@@ -208,6 +208,153 @@ def calculate_compression_and_expansion(df: pd.DataFrame, comp_rules: Dict[str, 
     )
 
 
+def calculate_trend_exit(
+    df_feat: pd.DataFrame,
+    df_weekly: pd.DataFrame,
+    pivots: List[Dict[str, Any]],
+    supports: List[Dict[str, Any]],
+    broken: List[Dict[str, Any]],
+    cur_atr: float,
+    rules: Dict[str, Any],
+    sma_weeks: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Deterministic end-of-trend detector combining 3 independent pillars:
+      1. Structural support breakdown or Lower-High + Lower-Low swing sequence.
+      2. Weekly close below the strategy trend moving average (SMA 40w / 50w).
+      3. Momentum/distribution deterioration (close < SMA50 with falling SMA50 and bearish DI or distribution volume).
+
+    Returns status in {INTACT, EARLY_WARNING, TREND_BROKEN} plus the exact Option 2 exit references:
+      - `structural_support_level` (nearest strong/medium support lower bound - buffer * ATR)
+      - `sma_40w`, `sma_50w`, and the active strategy weekly SMA level.
+    """
+    if df_feat.empty:
+        return {"status": "INSUFFICIENT_DATA", "signals_count": 0, "signals": []}
+
+    te = rules.get("trend_exit") or {}
+    buf_atr = float(te.get("support_buffer_atr", 0.5))
+    dist_vol_th = float(te.get("distribution_up_down_vol_below", 0.85))
+    adx_min = float(te.get("adx_min_trend", 20.0))
+    slope_neg = float(te.get("slope_negative_below", -0.02))
+    active_w = int(sma_weeks or te.get("default_sma_weeks", 40))
+
+    last = df_feat.iloc[-1]
+    c = float(last["close"])
+    s50 = float(last["sma50"]) if pd.notna(last.get("sma50")) else None
+    s50_slope = float(last["sma50_slope_20d_ann"]) if pd.notna(last.get("sma50_slope_20d_ann")) else 0.0
+    adx = float(last["adx14"]) if pd.notna(last.get("adx14")) else 0.0
+    pdi = float(last["adx14_plus_di"]) if pd.notna(last.get("adx14_plus_di")) else 0.0
+    mdi = float(last["adx14_minus_di"]) if pd.notna(last.get("adx14_minus_di")) else 0.0
+    ud_vol = float(last["up_down_volume_ratio_20d"]) if pd.notna(last.get("up_down_volume_ratio_20d")) else 1.0
+
+    # Weekly SMA 40w and 50w on complete weekly closes
+    wk_close = None
+    sma_40w = None
+    sma_50w = None
+    if df_weekly is not None and not df_weekly.empty and "close" in df_weekly.columns:
+        wc = pd.to_numeric(df_weekly["close"], errors="coerce").dropna()
+        if not wc.empty:
+            wk_close = round(float(wc.iloc[-1]), 2)
+            if len(wc) >= 40:
+                sma_40w = round(float(wc.tail(40).mean()), 2)
+            if len(wc) >= 50:
+                sma_50w = round(float(wc.tail(50).mean()), 2)
+
+    active_sma = sma_50w if active_w == 50 else sma_40w
+    if active_sma is None and df_weekly is not None and not df_weekly.empty and "close" in df_weekly.columns:
+        wc = pd.to_numeric(df_weekly["close"], errors="coerce").dropna()
+        if len(wc) >= active_w:
+            active_sma = round(float(wc.tail(active_w).mean()), 2)
+    below_active_sma = bool(wk_close is not None and active_sma is not None and wk_close < active_sma)
+
+    # Structural support reference (Option 2): prefer nearest STRONG/MEDIUM support below price, else nearest support or last LOW pivot
+    strong_sups = [z for z in supports if z.get("strength") in ("STRONG", "MEDIUM")]
+    ref_zone = strong_sups[0] if strong_sups else (supports[0] if supports else None)
+    low_pivots = [p for p in pivots if p.get("pivot_type") == "LOW"]
+    high_pivots = [p for p in pivots if p.get("pivot_type") == "HIGH"]
+
+    if ref_zone is not None:
+        struct_sup_lvl = round(max(0.01, float(ref_zone["lower_bound"]) - buf_atr * cur_atr), 2)
+        struct_sup_src = f"soporte {ref_zone['lower_bound']:.2f}–{ref_zone['upper_bound']:.2f} $ ({ref_zone.get('strength', 'VALID')}) − {buf_atr:g} ATR"
+    elif low_pivots:
+        lp = float(low_pivots[-1]["pivot_price"])
+        struct_sup_lvl = round(max(0.01, lp - buf_atr * cur_atr), 2)
+        struct_sup_src = f"último mínimo relevante {lp:.2f} $ ({low_pivots[-1]['pivot_date']}) − {buf_atr:g} ATR"
+    else:
+        struct_sup_lvl = None
+        struct_sup_src = None
+
+    # Pillar 1: Structural breakdown (broken support zone OR Dow-theory Lower High + Lower Low break)
+    broken_sup = next((z for z in broken if (z.get("recently_broken") or {}).get("role") == "BROKEN_SUPPORT"), None)
+    lower_high = len(high_pivots) >= 2 and float(high_pivots[-1]["pivot_price"]) < float(high_pivots[-2]["pivot_price"])
+    lower_low_break = False
+    if lower_high and low_pivots:
+        last_low_p = float(low_pivots[-1]["pivot_price"])
+        if c < last_low_p - buf_atr * cur_atr:
+            lower_low_break = True
+
+    signals: List[str] = []
+    pillar_structure = False
+    if broken_sup is not None:
+        pillar_structure = True
+        bdt = broken_sup["recently_broken"]["date"]
+        signals.append(
+            f"Ruptura reciente de soporte estructural ({broken_sup['lower_bound']:.2f}–{broken_sup['upper_bound']:.2f} $, {bdt})"
+        )
+    elif lower_low_break:
+        pillar_structure = True
+        signals.append(
+            f"Secuencia de máximos y mínimos decrecientes (pérdida de mínimo relevante {low_pivots[-1]['pivot_price']:.2f} $)"
+        )
+
+    # Pillar 2: Weekly close below strategy trend moving average
+    pillar_weekly_sma = below_active_sma
+    if pillar_weekly_sma:
+        signals.append(
+            f"Cierre semanal ({wk_close:.2f} $) por debajo de la SMA {active_w} semanas ({active_sma:.2f} $)"
+        )
+
+    # Pillar 3: Momentum & distribution deterioration (below falling SMA50 + bearish DI or distribution volume)
+    below_falling_s50 = bool(s50 is not None and c < s50 and s50_slope < slope_neg)
+    bearish_pressure = (adx >= adx_min and mdi > pdi) or (ud_vol < dist_vol_th)
+    pillar_momentum = below_falling_s50 and bearish_pressure
+    if pillar_momentum:
+        why = []
+        if adx >= adx_min and mdi > pdi:
+            why.append(f"presión bajista (-DI {mdi:.1f} > +DI {pdi:.1f}, ADX {adx:.1f})")
+        if ud_vol < dist_vol_th:
+            why.append(f"distribución en volumen (ratio alza/baja {ud_vol:.2f})")
+        signals.append(f"Bajo SMA 50d descendente ({s50:.2f} $) con " + " y ".join(why))
+
+    n_pillars = int(pillar_structure) + int(pillar_weekly_sma) + int(pillar_momentum)
+    if n_pillars >= 2 or (pillar_weekly_sma and lower_high):
+        status = "TREND_BROKEN"
+    elif n_pillars == 1 or (lower_high and below_falling_s50):
+        status = "EARLY_WARNING"
+        if n_pillars == 0:
+            signals.append(f"Máximo decreciente con precio bajo SMA 50d descendente ({s50:.2f} $)")
+    else:
+        status = "INTACT"
+
+    return {
+        "status": status,
+        "signals_count": len(signals),
+        "pillars_triggered": n_pillars,
+        "signals": signals,
+        "weekly_close": wk_close,
+        "sma_40w": sma_40w,
+        "sma_50w": sma_50w,
+        "strategy_sma_weeks": active_w,
+        "strategy_sma_level": active_sma,
+        "below_sma_40w": bool(wk_close is not None and sma_40w is not None and wk_close < sma_40w),
+        "below_sma_50w": bool(wk_close is not None and sma_50w is not None and wk_close < sma_50w),
+        "below_strategy_sma": below_active_sma,
+        "structural_support_level": struct_sup_lvl,
+        "structural_support_source": struct_sup_src,
+        "lower_high_detected": lower_high,
+        "lower_low_break": lower_low_break,
+    }
+
+
 def build_technical_profile(
     ticker: str,
     df_daily_raw: pd.DataFrame,
@@ -271,6 +418,7 @@ def build_technical_profile(
         reverse=True,
     )[:int(s_rules["max_broken"])]
     confluences = find_confluences(valid_zones, last, dd_info, cur_atr, s_rules)
+    trend_exit = calculate_trend_exit(df_feat, df_weekly, pivots, supports, broken, cur_atr, rules)
 
     # All 6 previously-empty sections now populated cleanly!
     trend_block = {
@@ -377,6 +525,7 @@ def build_technical_profile(
         "zones_containing_price": inside,
         "recently_broken_zones": broken,
         "confluence_zones": confluences,
+        "trend_exit": trend_exit,
         "contradictions": contradictions,
         "technical_reliability": reliability,
     }

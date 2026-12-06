@@ -197,6 +197,27 @@ def render_markdown(profile: Dict[str, Any], plan: Dict[str, Any],
         for r in inv["fundamental_invalidation_rules"]:
             L.append(f"  - {r['description']} *(hoy: {r['status']})*")
 
+    emp = plan.get("exit_monitoring_plan") or {}
+    if emp:
+        te_st_es = {
+            "INTACT": "Tendencia intacta",
+            "EARLY_WARNING": "Agotamiento / vigilancia estrecha",
+            "TREND_BROKEN": "Fin de tendencia confirmado",
+            "INSUFFICIENT_DATA": "Datos insuficientes",
+        }.get(emp.get("trend_exit_status", ""), emp.get("trend_exit_status", ""))
+        L += [
+            "",
+            "### Referencias técnicas de salida y fin de tendencia (Opción 2)",
+            "",
+            f"- **Estado de tendencia:** **{te_st_es}** — {emp.get('guidance', '')}",
+            f"- **Nivel 1 — Soporte estructural cercano:** {_usd(emp.get('structural_support_level'))}"
+            + (f" *({emp['structural_support_source']})*" if emp.get("structural_support_source") else ""),
+            f"- **Nivel 2 — Media semanal de la estrategia (SMA {emp.get('strategy_sma_weeks', 40)}s):** "
+            f"{_usd(emp.get('strategy_sma_level'))} *(último cierre semanal: {_usd(emp.get('weekly_close'))})*",
+        ]
+        for sig in emp.get("signals") or []:
+            L.append(f"  - Señal activa: {sig}")
+
     L += ["", "## 6. Escenarios condicionales y avisos", ""]
     for sc in plan["scenarios"]:
         L.append(f"- **{sc['name']}:** Si *{sc['trigger']}* → {sc['action']} *(Invalidación: {sc['invalidation']})*")

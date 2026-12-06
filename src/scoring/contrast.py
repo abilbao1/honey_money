@@ -31,7 +31,10 @@ FIGURES = {
     "total_assets": "total_assets", "shares_diluted_weighted_avg": "shares_diluted_weighted_avg",
 }
 DEBT_LABEL = re.compile(r"debt|notes payable|borrowing|commercial paper|loan|finance lease|convertible|senior notes", re.I)
-NOT_DEBT_LABEL = re.compile(r"operating lease|issuance|repayment|proceeds|payments|interest|discount|cost|receivable|allowance", re.I)
+NOT_DEBT_LABEL = re.compile(
+    r"operating lease|right[- ]of[- ]use|asset|issuance|repayment|proceeds|payments|interest|discount|cost|receivable|allowance",
+    re.I,
+)
 SHARE_LABEL = re.compile(r"weighted|diluted.*shares|shares.*diluted", re.I)
 
 
@@ -62,6 +65,10 @@ def check(c, statements: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             out[name] = {"status": "NOT_IN_CATALOG"}
             continue
         shares = concept.startswith("shares")
+        if shares:
+            raw_fact = c.annual(concept, end)
+            if raw_fact is not None and getattr(raw_fact, "raw", None) is not None:
+                target = float(raw_fact.raw)
         pool = [x for x in lines if SHARE_LABEL.search(x[1]) and "per share" not in x[1].lower()] if shares else lines
         if shares and not pool:
             out[name] = {"status": "NOT_PRESENTED", "value": target}

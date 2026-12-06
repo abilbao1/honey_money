@@ -444,6 +444,34 @@ def build_position_plan(
             "invalidation": "Ruptura fallida o superación del precio máximo aceptable.",
         })
 
+    # 10. End-of-trend / overextension exit references (Option 2: structural support + strategy weekly SMA)
+    te_raw = profile.get("trend_exit") or {}
+    sid_u = str(deep_ctx.get("strategy_id") or "").upper()
+    te_cfg = (c.get("rules") or {}).get("trend_exit") or {}
+    strat_sma_w = int((te_cfg.get("strategy_sma_weeks") or {}).get(sid_u, te_cfg.get("default_sma_weeks", 40)))
+    strat_sma_lvl = te_raw.get("sma_50w") if strat_sma_w == 50 else te_raw.get("sma_40w")
+    wk_c = te_raw.get("weekly_close")
+    below_strat_sma = bool(wk_c is not None and strat_sma_lvl is not None and wk_c < strat_sma_lvl)
+    exit_plan = {
+        "trend_exit_status": te_raw.get("status", "INSUFFICIENT_DATA"),
+        "signals": list(te_raw.get("signals") or []),
+        "structural_support_level": te_raw.get("structural_support_level"),
+        "structural_support_source": te_raw.get("structural_support_source"),
+        "strategy_sma_weeks": strat_sma_w,
+        "strategy_sma_level": strat_sma_lvl,
+        "weekly_close": wk_c,
+        "below_strategy_sma": below_strat_sma,
+        "guidance": (
+            "Fin de tendencia confirmado técnicamente: conviene revisar la salida o reducción de la posición."
+            if te_raw.get("status") == "TREND_BROKEN" or below_strat_sma
+            else (
+                "Señal temprana de agotamiento técnico: vigilar el soporte estructural cercano y evitar perseguir el precio."
+                if te_raw.get("status") == "EARLY_WARNING"
+                else "Tendencia intacta: mantener como referencia de salida el soporte estructural cercano y la media semanal de la estrategia."
+            )
+        ),
+    }
+
     # Overall plan reliability
     tech_rel = profile.get("technical_reliability", "MEDIUM")
     if fundamental_blocked or tech_rel == "LOW":
@@ -511,6 +539,7 @@ def build_position_plan(
                 for r in (deep_ctx.get("invalidation_conditions") or [])
             ],
         },
+        "exit_monitoring_plan": exit_plan,
         "upcoming_events": deep_ctx.get("upcoming_events") or [],
         "scenarios": scenarios,
         "material_warnings": warnings,

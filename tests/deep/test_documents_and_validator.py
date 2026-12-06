@@ -312,3 +312,47 @@ def test_reading_cache_is_scoped_by_strategy_extra_questions(tmp_path, monkeypat
     assert conn.execute("SELECT COUNT(DISTINCT questionnaire_version) FROM fact WHERE document_id='acc:1'").fetchone()[0] == 2
 
 
+def test_argue_evidence_deduplicates_cross_doc_facts_and_compacts_quotes(tmp_path):
+    from src import db
+    from src.deep import argue, read
+
+    conn = db.connect(tmp_path / "e.db")
+    p1 = tmp_path / "tenk.txt"
+    p2 = tmp_path / "tenq.txt"
+    p3 = tmp_path / "guide_old.txt"
+    p1.write_text("Assets in public markets may generally be redeemed on any business day. Revenue was $902.6M.", encoding="utf-8")
+    p2.write_text("Assets in public markets may generally be redeemed on any business day. Q3 EPS was $1.50 vs $1.34.", encoding="utf-8")
+    p3.write_text("Old Q1 press release prose repeated from 2025.", encoding="utf-8")
+    conn.executemany(
+        "INSERT INTO document (id, cik, form, accession, section, items, filed_at, period_end, url, text_path, text_sha256, tokens) "
+        "VALUES (?, '0001', ?, ?, ?, '', ?, ?, 'u', ?, 'sha', 100)",
+        [
+            ("d10k", "10-K", "a1", "7", "2026-02-27", "2025-12-31", str(p1)),
+            ("d10q", "10-Q", "a2", "MDA", "2026-10-30", "2026-09-30", str(p2)),
+            ("dguide", "8-K", "a3", "GUIDE", "2025-07-31", "2025-06-30", str(p3)),
+        ],
+    )
+    ver = read.reading_version(None)
+    conn.execute("INSERT INTO analysis (id, cik, cutoff, stage, deep_config_version, inputs_key, code_commit, price) VALUES (1, '0001', '2026-11-22', 'read', '3.3.0', 'k', 'c', 50.0)")
+    conn.executemany(
+        "INSERT INTO fact (id, document_id, questionnaire_version, topic, type, statement, quote, verified) VALUES (?, ?, ?, ?, 'hecho', ?, ?, 1)",
+        [
+            (1, "d10k", ver, "riesgo", "Los activos en mercados públicos pueden reembolsarse cualquier día hábil.", "Assets in public markets may generally be redeemed on any business day."),
+            (2, "d10q", ver, "riesgo", "Los activos gestionados en mercados públicos pueden ser reembolsados cualquier día hábil.", "Assets in public markets may generally be redeemed on any business day."),
+            (3, "d10q", ver, "ingresos", "En 3T 2026 el BPA diluido subió a 1,50 dólares.", "Q3 EPS was $1.50 vs $1.34."),
+            (4, "dguide", ver, "ingresos", "Prosa vieja de nota de prensa ya recogida en el 10-K.", "Old Q1 press release prose repeated from 2025."),
+        ],
+    )
+    conn.commit()
+    ev = argue.evidence(conn, 1, "0001", "2026-11-22", ["d10k", "d10q", "dguide"])
+    # Duplicate F1 (10-K) collapsed in favor of newer F2 (10-Q); superseded 8-K GUIDE prose F4 dropped
+    assert "F2 " in ev["facts"] and "F1 " not in ev["facts"] and "F4 " not in ev["facts"]
+    # F2 has no numbers missing from statement -> verbatim English quote omitted from prompt
+    assert "Assets in public markets" not in ev["facts"]
+    # F3 has extra number ($1.34) in quote -> quote preserved in prompt
+    assert "F3 " in ev["facts"] and "$1.34" in ev["facts"]
+    # Validator pack still retains all verified facts
+    assert {"F1", "F2", "F3", "F4"} <= set(ev["pack"].facts.keys())
+
+
+
