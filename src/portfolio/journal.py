@@ -137,13 +137,8 @@ def freeze_buy_snapshot(
     }
 
     if strategy_id and strategy_id != "UNASSIGNED":
-        arow = conn.execute(
-            "SELECT a.id, a.cutoff, a.deep_config_version, f.strategy_id, f.strategy_version "
-            "FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' "
-            "ORDER BY (a.cutoff <= ?) DESC, a.id DESC LIMIT 1",
-            (cik, strategy_id, tdate),
-        ).fetchone()
+        from src.deep.current import current_analysis
+        arow = current_analysis(conn, cik, strategy_id, cutoff=tdate) or current_analysis(conn, cik, strategy_id)
         if arow is not None:
             aid = int(arow["id"])
             eval_cutoff = max(tdate, str(arow["cutoff"]))
@@ -409,7 +404,8 @@ def build_company_timeline(
 
     # 1. DEEP finished analyses (+ differential reconciliation if available)
     a_rows = conn.execute(
-        "SELECT a.id, a.cutoff, a.price, a.created_at, COALESCE(f.strategy_id, '') AS strategy_id, "
+        "SELECT a.id, a.cutoff, a.price, a.mode, a.created_at, "
+        "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, "
         "ar.prev_analysis_id, ar.diff_json, r.content AS numbers_json "
         "FROM analysis a "
         "LEFT JOIN fast_run f ON f.id=a.fast_run_id "

@@ -217,11 +217,8 @@ def _default_strategy_for_cik(conn: sqlite3.Connection, cik: str) -> str:
     ).fetchone()
     if pos and pos["strategy_id"]:
         return pos["strategy_id"]
-    deep = conn.execute(
-        "SELECT f.strategy_id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
-        (cik,),
-    ).fetchone()
+    from src.deep.current import current_analysis
+    deep = current_analysis(conn, cik)
     if deep and deep["strategy_id"]:
         return deep["strategy_id"]
     wl = conn.execute(
@@ -247,12 +244,8 @@ def lookup_autofill(
         "SELECT id, strategy_id FROM portfolio_position WHERE cik=? AND status='open' ORDER BY id DESC LIMIT 1",
         (comp["cik"],),
     ).fetchone()
-    has_deep = conn.execute(
-        "SELECT f.strategy_id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.cik=? AND a.stage='done' GROUP BY f.strategy_id",
-        (comp["cik"],),
-    ).fetchall()
-    deep_strategies = [r["strategy_id"] for r in has_deep if r["strategy_id"]]
+    from src.deep.current import current_analyses
+    deep_strategies = sorted({r["strategy_id"] for r in current_analyses(conn, only=[comp["cik"]]) if r["strategy_id"]})
     strategy_id = open_pos["strategy_id"] if open_pos else _default_strategy_for_cik(conn, comp["cik"])
 
     fx_df = fetch_eurusd(max(tdate, date.today().isoformat()), online=online)

@@ -721,7 +721,11 @@ def evaluate_deterministic(
     bull_row = conn.execute("SELECT value_mid FROM scenario WHERE analysis_id=? AND name='bull'", (a["id"],)).fetchone()
     bull_mid = bull_row["value_mid"] if bull_row else None
 
-    prof = strategy_profile(a["strategy_id"])
+    sid = a["strategy_id"] if "strategy_id" in a.keys() else ""
+    if not sid and "fast_run_id" in a.keys() and a["fast_run_id"]:
+        fr = conn.execute("SELECT strategy_id FROM fast_run WHERE id=?", (a["fast_run_id"],)).fetchone()
+        sid = fr["strategy_id"] if fr else ""
+    prof = strategy_profile(sid)
     tests_cfg = (prof.get("checklist") or {}).get("tests") or {}
     orig_rows = {
         r["name"]: {"name": r["name"], "value": r["value"], "color": r["color"]}
@@ -844,20 +848,8 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
     from src.deep import report as R
     from src.deep.fast_reader import read_fast_run
 
-    analyses = conn.execute(
-        "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id FROM analysis a "
-        "JOIN company c ON c.cik=a.cik JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.id IN ("
-        "  SELECT MAX(a2.id) FROM analysis a2 JOIN fast_run f2 ON f2.id=a2.fast_run_id "
-        "  WHERE a2.stage='done' GROUP BY a2.cik, f2.strategy_id"
-        ") ORDER BY c.ticker, f.strategy_id"
-    ).fetchall()
-    if only:
-        wanted = {o.upper() for o in only}
-        analyses = [a for a in analyses if a["ticker"].upper() in wanted or a["cik"] in wanted]
-    if strategy:
-        sid = strategy.strip().upper().replace("-", "_")
-        analyses = [a for a in analyses if (a["strategy_id"] or "").upper() == sid]
+    from src.deep.current import current_analyses
+    analyses = current_analyses(conn, only=only, strategy=strategy)
 
     from src.deep import run as deep_run
     ind_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}

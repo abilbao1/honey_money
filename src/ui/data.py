@@ -486,16 +486,14 @@ def _fast_for_analysis(conn: sqlite3.Connection, fast_run_id: Optional[int], fal
 
 
 def _latest_deep_id_by_pair() -> Dict[Tuple[str, str], int]:
+    from src.deep.current import current_analyses
+
     conn = _connect_if_exists()
     if not conn:
         return {}
     try:
-        rows = conn.execute(
-            "SELECT a.id, UPPER(c.ticker) AS ticker, COALESCE(f.strategy_id, '') AS strategy_id "
-            "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.stage='done' ORDER BY a.id ASC"
-        ).fetchall()
-        return {(r["ticker"], r["strategy_id"]): r["id"] for r in rows}
+        rows = current_analyses(conn)
+        return {(str(r["ticker"] or "").upper(), r["strategy_id"] or ""): int(r["id"]) for r in rows}
     finally:
         conn.close()
 
@@ -545,39 +543,31 @@ def _latest_tech_by_pair() -> Dict[Tuple[str, str], Dict[str, Any]]:
 
 
 def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool = True) -> Dict[str, Any]:
+    from src.deep.current import current_analyses, in_progress_analyses
+
     conn = _connect_if_exists()
     if not conn:
         return {"available": False, "rows": [], "strategies": [], "in_progress": [], "queue": pending_llm_queue()}
     try:
-        all_done = conn.execute(
-            "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.price, a.deep_config_version, "
-            "c.ticker, c.name, c.industry, f.strategy_id, f.strategy_version, f.run_dir "
-            "FROM analysis a "
-            "JOIN company c ON c.cik=a.cik "
-            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.stage='done' ORDER BY a.id ASC"
-        ).fetchall()
+        if latest_only:
+            selected_rows = current_analyses(conn, strategy=strategy_filter or None)
+            strategies = sorted({r["strategy_id"] for r in current_analyses(conn) if r["strategy_id"]})
+        else:
+            all_done = conn.execute(
+                "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.mode, "
+                "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, a.price, a.deep_config_version, "
+                "c.ticker, c.name, c.industry, "
+                "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, "
+                "f.strategy_version, f.run_dir "
+                "FROM analysis a "
+                "JOIN company c ON c.cik=a.cik "
+                "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+                "WHERE a.stage='done' ORDER BY a.id DESC"
+            ).fetchall()
+            strategies = sorted({r["strategy_id"] for r in all_done if r["strategy_id"]})
+            selected_rows = [r for r in all_done if not strategy_filter or r["strategy_id"] == strategy_filter]
 
-        in_prog = conn.execute(
-            "SELECT a.id, c.ticker, c.name, a.cutoff, a.stage, f.strategy_id "
-            "FROM analysis a JOIN company c ON c.cik=a.cik "
-            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.stage!='done' ORDER BY a.id DESC"
-        ).fetchall()
-
-        strategies = sorted({r["strategy_id"] for r in all_done if r["strategy_id"]})
-
-        # Keep latest per (cik, strategy_id) when latest_only=True
-        picked: Dict[Tuple[str, str], sqlite3.Row] = {}
-        ordered_rows: List[sqlite3.Row] = []
-        for r in all_done:
-            if strategy_filter and r["strategy_id"] != strategy_filter:
-                continue
-            if latest_only:
-                picked[(r["cik"], r["strategy_id"] or "")] = r
-            else:
-                ordered_rows.append(r)
-        selected_rows = list(picked.values()) if latest_only else ordered_rows
+        in_prog = in_progress_analyses(conn)
 
         tech_map = _latest_tech_by_pair()
         fast_cache: Dict[int, Any] = {}
@@ -619,6 +609,9 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
                 "strategy_id": r["strategy_id"] or "",
                 "strategy_version": r["strategy_version"] or "",
                 "cutoff": r["cutoff"],
+                "facts_as_of": r["facts_as_of"],
+                "mode": r["mode"] or "llm",
+                "mode_label": deep_llm.mode_label(r["mode"]),
                 "price": r["price"],
                 "weighted_return": w_ret,
                 "weighted_return_color": w_col,
@@ -669,7 +662,9 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
         return None
     try:
         row = conn.execute(
-            "SELECT a.id, a.fast_run_id, a.cutoff, f.strategy_id "
+            "SELECT a.id, a.fast_run_id, a.cutoff, a.mode, "
+            "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, "
+            "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
             "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
             (analysis_id,),
         ).fetchone()
@@ -733,6 +728,9 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
                 "id": rv["id"],
                 "cutoff": rv["cutoff"],
                 "reviewed_at": rv["reviewed_at"],
+                "mode": rv["mode"] if "mode" in rv.keys() else ("llm" if rv["llm_key"] else "mechanical"),
+                "mode_label": deep_llm.mode_label(rv["mode"] if "mode" in rv.keys() else ("llm" if rv["llm_key"] else "mechanical")),
+                "needs_llm_review": bool(rv["needs_llm_review"]) if "needs_llm_review" in rv.keys() else False,
                 "reason": rv["reason"],
                 "thesis_state": rv["thesis_state"],
                 "state_color": HR._state_color(rv["thesis_state"]),
@@ -1400,7 +1398,9 @@ def load_company_360_view(
         ]
         deep_rows = [
             dict(r) for r in conn.execute(
-                "SELECT a.id, a.cutoff, a.price, COALESCE(f.strategy_id, '') AS strategy_id "
+                "SELECT a.id, a.cutoff, a.price, a.mode, "
+                "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, "
+                "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
                 "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
                 "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC",
                 (cik,),
@@ -1471,13 +1471,19 @@ def load_company_360_view(
             cur_px = open_position.get("price_usd")
             px_date = open_position.get("price_date")
 
-        # DEEP analysis for selected strategy (allow picking specific older analysis_id in that strategy)
+        # DEEP analysis for selected strategy (prevalence rule by default; allow picking older version)
+        from src.deep.current import current_analysis as _current_analysis
+
         strat_analyses = [r for r in deep_rows if r["strategy_id"] == sel_strat]
         sel_aid = None
         if analysis_id and any(int(r["id"]) == int(analysis_id) for r in strat_analyses):
             sel_aid = int(analysis_id)
-        elif strat_analyses:
-            sel_aid = int(strat_analyses[0]["id"])
+        else:
+            cur_a = _current_analysis(conn, cik, sel_strat) if sel_strat != "UNASSIGNED" else None
+            if cur_a is not None:
+                sel_aid = int(cur_a["id"])
+            elif strat_analyses:
+                sel_aid = int(strat_analyses[0]["id"])
 
         deep_view = load_deep_company_view(sel_aid) if sel_aid else None
         deep_live = deep_snapshot_for_pair(conn, cik, sel_strat, cur_px, today_iso)
@@ -1621,7 +1627,8 @@ def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = 
         return None
     try:
         cur = conn.execute(
-            "SELECT a.id, a.cik, a.cutoff, c.ticker, c.name, COALESCE(f.strategy_id, '') AS strategy_id "
+            "SELECT a.id, a.cik, a.cutoff, a.mode, c.ticker, c.name, "
+            "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
             "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
             "WHERE a.id=? AND a.stage='done'",
             (new_analysis_id,),
@@ -1630,9 +1637,10 @@ def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = 
             return None
         sid = cur["strategy_id"]
         siblings = conn.execute(
-            "SELECT a.id, a.cutoff, COALESCE(f.strategy_id, '') AS strategy_id FROM analysis a "
-            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.cik=? AND COALESCE(f.strategy_id, '')=? AND a.stage='done' ORDER BY a.id DESC",
+            "SELECT a.id, a.cutoff, a.mode, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
+            "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "WHERE a.cik=? AND COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '')=? "
+            "AND a.stage='done' AND a.mode='llm' ORDER BY a.id DESC",
             (cur["cik"], sid),
         ).fetchall()
 
@@ -1903,16 +1911,22 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
     # Fallback when `calendar_event` has not been synced yet
     events: List[Dict[str, Any]] = []
     try:
-        ms = conn.execute(
-            "SELECT r.deadline, r.description, c.ticker, f.strategy_id, a.id AS analysis_id "
-            "FROM rule r JOIN analysis a ON a.id=r.analysis_id JOIN company c ON c.cik=a.cik "
-            "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE r.kind='confirm' AND r.deadline IS NOT NULL AND r.deadline >= ? AND r.deadline <= ? "
-            "AND a.id IN (SELECT MAX(a2.id) FROM analysis a2 LEFT JOIN fast_run f2 ON f2.id=a2.fast_run_id "
-            " WHERE a2.stage='done' GROUP BY a2.cik, COALESCE(f2.strategy_id, '')) "
-            "ORDER BY r.deadline ASC",
-            (today_iso, horizon),
-        ).fetchall()
+        from src.deep.current import current_analyses as _current_analyses
+        cur_ids = [int(a["id"]) for a in _current_analyses(conn)]
+        if cur_ids:
+            marks = ",".join("?" for _ in cur_ids)
+            ms = conn.execute(
+                "SELECT r.deadline, r.description, c.ticker, "
+                "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, a.id AS analysis_id "
+                "FROM rule r JOIN analysis a ON a.id=r.analysis_id JOIN company c ON c.cik=a.cik "
+                "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+                f"WHERE r.kind='confirm' AND r.deadline IS NOT NULL AND r.deadline >= ? AND r.deadline <= ? "
+                f"AND a.id IN ({marks}) "
+                "ORDER BY r.deadline ASC",
+                (today_iso, horizon, *cur_ids),
+            ).fetchall()
+        else:
+            ms = []
         for r in ms:
             events.append({
                 "date": r["deadline"][:10],

@@ -72,7 +72,11 @@ def _pts(v: Optional[float], sign: bool = False) -> str:
 
 def _load(conn: sqlite3.Connection, aid: int, profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     a = conn.execute(
-        "SELECT a.*, c.ticker, c.name, c.industry, c.sic, f.strategy_id FROM analysis a "
+        "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, a.facts_as_of, "
+        "a.deep_config_version, a.inputs_key, a.code_commit, a.price, a.created_at, a.updated_at, "
+        "c.ticker, c.name, c.industry, c.sic, "
+        "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
+        "FROM analysis a "
         "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
         (aid,),
     ).fetchone()

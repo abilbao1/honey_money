@@ -87,21 +87,13 @@ def latest_done_analysis(
     cik: str,
     strategy_id: str,
 ) -> Optional[sqlite3.Row]:
+    from src.deep.current import current_analysis
+
     if strategy_id and strategy_id != "UNASSIGNED":
-        row = conn.execute(
-            "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id "
-            "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
-            (cik, strategy_id),
-        ).fetchone()
+        row = current_analysis(conn, cik, strategy_id)
         if row is not None:
             return row
-    return conn.execute(
-        "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id "
-        "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
-        (cik,),
-    ).fetchone()
+    return current_analysis(conn, cik)
 
 
 def record_event(conn: sqlite3.Connection, ev: Dict[str, Any]) -> bool:

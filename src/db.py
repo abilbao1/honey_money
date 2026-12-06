@@ -606,8 +606,45 @@ CREATE TABLE user_setting (
 );
 """
 
+SCHEMA_12 = """
+-- 12: Block D — explicit execution mode ('llm' | 'mechanical') on analysis, review and
+--     technical_plan, direct strategy_id and facts_as_of on analysis for deterministic
+--     prevalence (newer financial results always win; on the same results, LLM wins).
+ALTER TABLE analysis ADD COLUMN mode TEXT NOT NULL DEFAULT 'llm' CHECK (mode IN ('llm', 'mechanical'));
+ALTER TABLE analysis ADD COLUMN strategy_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE analysis ADD COLUMN facts_as_of TEXT;
+
+UPDATE analysis SET mode = 'mechanical', stage = 'done' WHERE stage = 'basic';
+UPDATE analysis
+   SET strategy_id = COALESCE((SELECT f.strategy_id FROM fast_run f WHERE f.id = analysis.fast_run_id), '')
+ WHERE strategy_id = '';
+UPDATE analysis
+   SET facts_as_of = COALESCE(
+       (SELECT s.as_of FROM signal s WHERE s.analysis_id = analysis.id AND s.name = 'revenue_ttm' AND s.as_of IS NOT NULL AND s.as_of != ''),
+       (SELECT MAX(d.period_end) FROM document d WHERE d.cik = analysis.cik AND d.form IN ('10-K', '10-Q') AND d.filed_at <= analysis.cutoff AND d.period_end IS NOT NULL AND d.period_end != ''),
+       analysis.cutoff
+   )
+ WHERE facts_as_of IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_analysis_current
+    ON analysis (cik, strategy_id, stage, facts_as_of DESC, mode, cutoff DESC, id DESC);
+
+ALTER TABLE review ADD COLUMN mode TEXT NOT NULL DEFAULT 'llm' CHECK (mode IN ('llm', 'mechanical'));
+ALTER TABLE review ADD COLUMN needs_llm_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_llm_review IN (0, 1));
+UPDATE review
+   SET mode = CASE
+       WHEN llm_key IS NOT NULL THEN 'llm'
+       WHEN text LIKE 'Revisión sin LLM:%' THEN 'mechanical'
+       ELSE 'llm'
+   END;
+
+ALTER TABLE technical_plan ADD COLUMN analysis_mode TEXT NOT NULL DEFAULT 'llm' CHECK (analysis_mode IN ('llm', 'mechanical'));
+UPDATE technical_plan
+   SET analysis_mode = COALESCE((SELECT a.mode FROM analysis a WHERE a.id = technical_plan.analysis_id), 'llm');
+"""
+
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
-              SCHEMA_11]     # applied in order; an applied migration is never edited
+              SCHEMA_11, SCHEMA_12]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

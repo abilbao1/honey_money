@@ -210,7 +210,8 @@ def latest_fast_quality_map() -> Dict[Tuple[str, str], Dict[str, Any]]:
 
 
 _NO_DEEP_KEYS = (
-    "analysis_id", "deep_cutoff", "discount_rate", "expected_return", "expected_return_at_analysis",
+    "analysis_id", "analysis_mode", "low_reliability", "needs_llm_review",
+    "deep_cutoff", "discount_rate", "expected_return", "expected_return_at_analysis",
     "weighted_value", "max_acceptable_price", "attractive_low", "attractive_high", "distance_to_max_pct",
     "thesis_state", "alert_level", "alert_label", "risk_level", "fast_quality_fallback", "tech_status",
     "tech_status_es", "basic", "expected_return_color",
@@ -228,20 +229,22 @@ def no_deep_snapshot() -> Dict[str, Any]:
     return {"has_deep": False, **{k: None for k in _NO_DEEP_KEYS}}
 
 
-def latest_basic_sheet(conn: sqlite3.Connection, cik: str, strategy_id: str) -> Optional[Dict[str, Any]]:
-    """The basic sheet of DEEP without LLM (src/deep/run.basic_sheet) when it is the newest analysis
-    of `(cik, strategy_id)`; None when there is none or a full analysis is newer."""
-    row = conn.execute(
-        "SELECT a.id, a.cutoff, a.stage FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.cik=? AND f.strategy_id=? AND a.stage IN ('done', 'basic') ORDER BY a.id DESC LIMIT 1",
-        (cik, strategy_id),
-    ).fetchone()
-    if not row or row["stage"] != "basic":
-        return None
+def _load_basic_payload(conn: sqlite3.Connection, row: sqlite3.Row) -> Optional[Dict[str, Any]]:
     res = conn.execute("SELECT content FROM result WHERE analysis_id=? AND name='basic'", (row["id"],)).fetchone()
     if not res:
         return None
-    return {**json.loads(res["content"]), "analysis_id": int(row["id"]), "cutoff": row["cutoff"]}
+    return {**json.loads(res["content"]), "analysis_id": int(row["id"]), "cutoff": row["cutoff"], "mode": row["mode"]}
+
+
+def latest_basic_sheet(conn: sqlite3.Connection, cik: str, strategy_id: str) -> Optional[Dict[str, Any]]:
+    """The basic sheet of the current analysis of `(cik, strategy_id)` when it is mechanical;
+    None when there is no analysis or the current one is an LLM analysis."""
+    from src.deep.current import current_analysis
+
+    row = current_analysis(conn, cik, strategy_id)
+    if not row or row["mode"] != "mechanical":
+        return None
+    return _load_basic_payload(conn, row)
 
 
 def deep_snapshot_for_pair(
@@ -252,23 +255,36 @@ def deep_snapshot_for_pair(
     as_of: str,
     splits: Optional[List[Tuple[str, float]]] = None,
 ) -> Dict[str, Any]:
-    """Loads latest finished DEEP analysis for `(cik, strategy_id)` and recalculates expected return
-    at `current_price_usd` without touching or duplicating DEEP valuation formulas."""
+    """Loads current finished DEEP analysis for `(cik, strategy_id)` (LLM or mechanical under
+    the single prevalence rule) and recalculates expected return at `current_price_usd`."""
+    from src.deep.current import current_analysis, pending_llm_triggers
+
     if not strategy_id or strategy_id == "UNASSIGNED":
         return no_deep_snapshot()
 
-    row = conn.execute(
-        "SELECT a.id, a.cik, a.cutoff, a.price, f.strategy_id, f.id AS fast_run_id "
-        "FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' "
-        "ORDER BY a.id DESC LIMIT 1",
-        (cik, strategy_id),
-    ).fetchone()
+    row = current_analysis(conn, cik, strategy_id)
     if not row:
-        return {**no_deep_snapshot(), "basic": latest_basic_sheet(conn, cik, strategy_id)}
+        return no_deep_snapshot()
 
     aid = int(row["id"])
-    ctx = tech_bridge.load_deep_context(conn, aid, as_of)
+    amode = row["mode"] or "llm"
+    is_mech = amode == "mechanical"
+    basic_payload = _load_basic_payload(conn, row) if is_mech else None
+    needs_llm = bool(pending_llm_triggers(conn, cik, strategy_id))
+
+    try:
+        ctx = tech_bridge.load_deep_context(conn, aid, as_of)
+    except ValueError:
+        # Mechanical analysis without calculable valuation scenarios (e.g. missing market price / base rates)
+        return {
+            **no_deep_snapshot(),
+            "analysis_id": aid,
+            "analysis_mode": amode,
+            "low_reliability": is_mech,
+            "needs_llm_review": needs_llm,
+            "deep_cutoff": row["cutoff"],
+            "basic": basic_payload,
+        }
     num_row = conn.execute(
         "SELECT content FROM result WHERE analysis_id=? AND name='numbers'",
         (aid,),
@@ -333,6 +349,9 @@ def deep_snapshot_for_pair(
     return {
         "has_deep": True,
         "analysis_id": aid,
+        "analysis_mode": amode,
+        "low_reliability": is_mech,
+        "needs_llm_review": needs_llm,
         "deep_cutoff": row["cutoff"],
         "discount_rate": pol.discount_rate,
         "expected_return": round(exp_ret, 6) if exp_ret is not None else None,
@@ -350,7 +369,7 @@ def deep_snapshot_for_pair(
         "fast_quality_fallback": fast_q,
         "tech_status": tp["plan_status"] if tp else None,
         "tech_status_es": tech_report.STATUS_ES.get(tp["plan_status"], tp["plan_status"]) if tp else None,
-        "basic": None,
+        "basic": basic_payload,
     }
 
 

@@ -55,11 +55,8 @@ def recompute_live_technical_plan(
     if tp is None or not tp["profile_json"]:
         return {"available": False, "plan": None, "profile": None, "reason": "Sin plan técnico calculado aún"}
 
-    arow = conn.execute(
-        "SELECT a.id FROM analysis a JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.cik=? AND f.strategy_id=? AND a.stage='done' ORDER BY a.id DESC LIMIT 1",
-        (cik, strategy_id),
-    ).fetchone()
+    from src.deep.current import current_analysis
+    arow = current_analysis(conn, cik, strategy_id)
     if arow is None:
         return {"available": False, "plan": None, "profile": None, "reason": "Sin análisis DEEP finalizado"}
 
@@ -68,7 +65,10 @@ def recompute_live_technical_plan(
     if current_price_usd is not None and current_price_usd > 0:
         profile.setdefault("current_price", {})["close"] = round(float(current_price_usd), 2)
 
-    deep_ctx = tech_bridge.load_deep_context(conn, int(arow["id"]), as_of, cfg=tcfg)
+    try:
+        deep_ctx = tech_bridge.load_deep_context(conn, int(arow["id"]), as_of, cfg=tcfg)
+    except ValueError as exc:
+        return {"available": False, "plan": None, "profile": None, "reason": str(exc)}
     mc = macro_contract if macro_contract is not None else tech_bridge.load_macro_contract(as_of, online=False)
 
     plan = tech_planner.build_position_plan(

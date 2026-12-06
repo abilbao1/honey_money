@@ -434,19 +434,10 @@ def load_projection_calibration(
     from src.financials import store
 
     ref_dt = cutoff or date.today().isoformat()
-    analyses = conn.execute(
-        "SELECT a.id, a.cik, a.cutoff, a.deep_config_version, a.price, "
-        "       c.ticker, c.name, f.strategy_id, f.run_dir "
-        "FROM analysis a "
-        "JOIN company c ON c.cik=a.cik "
-        "JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.id IN ("
-        "  SELECT MAX(a2.id) FROM analysis a2 JOIN fast_run f2 ON f2.id=a2.fast_run_id "
-        "  WHERE a2.stage='done' GROUP BY a2.cik, f2.strategy_id"
-        ") ORDER BY a.cutoff DESC, c.ticker"
-    ).fetchall()
+    from src.deep.current import current_analyses
 
-    selected = [dict(a) for a in analyses if include_controls or not _is_control_run(a["run_dir"])]
+    analyses = current_analyses(conn, exclude_controls=not include_controls)
+    selected = sorted([dict(a) for a in analyses], key=lambda a: (a["cutoff"], a["ticker"] or ""), reverse=True)
     closed_rows: List[Dict[str, Any]] = []
     pending_rows: List[Dict[str, Any]] = []
     cf_cache: Dict[str, Any] = {}

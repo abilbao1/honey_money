@@ -495,24 +495,23 @@ def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
     db_path = settings.DATA_DIR / "federales.db"
     if db_path.is_file():
         try:
-            conn = sqlite3.connect(db_path)
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute(
-                "SELECT a.id, c.ticker, a.cutoff, f.strategy_id, r.content "
-                "FROM analysis a JOIN company c ON c.cik=a.cik JOIN fast_run f ON f.id=a.fast_run_id "
-                "LEFT JOIN result r ON r.analysis_id=a.id AND r.name='numbers' "
-                "WHERE a.stage='done' AND a.cutoff<=? "
-                "AND a.id IN (SELECT MAX(id) FROM analysis WHERE stage='done' AND cutoff<=? GROUP BY cik, fast_run_id)",
-                (cutoff, cutoff),
-            ).fetchall()
-            for r in rows:
-                num = json.loads(r["content"]) if r["content"] else {}
+            from src.db import connect as _db_connect
+            from src.deep.current import current_analyses
+
+            conn = _db_connect(db_path)
+            for a in current_analyses(conn, cutoff=cutoff, exclude_controls=True):
+                r = conn.execute(
+                    "SELECT content FROM result WHERE analysis_id=? AND name='numbers'",
+                    (a["id"],),
+                ).fetchone()
+                num = json.loads(r["content"]) if r and r["content"] else {}
                 w_ret = num.get("weighted_return")
                 mos = (num.get("margin_of_safety") or {}).get("weighted")
                 asym = (num.get("comparison") or {}).get("asymmetry")
-                deep_by_strat.setdefault(r["strategy_id"], []).append({
-                    "ticker": r["ticker"],
-                    "cutoff": r["cutoff"],
+                deep_by_strat.setdefault(a["strategy_id"], []).append({
+                    "ticker": a["ticker"],
+                    "cutoff": a["cutoff"],
+                    "mode": a["mode"],
                     "weighted_return": w_ret,
                     "margin_of_safety": mos,
                     "asymmetry": asym,

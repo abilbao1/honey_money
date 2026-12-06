@@ -39,21 +39,10 @@ def previous_analysis_id(
     strategy_id: str,
     before_id: int,
 ) -> Optional[int]:
-    """Returns the most recent finished `analysis.id < before_id` for the same `(cik, strategy_id)`."""
-    if strategy_id:
-        row = conn.execute(
-            "SELECT a.id FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.cik=? AND COALESCE(f.strategy_id, '')=? AND a.stage='done' AND a.id < ? "
-            "ORDER BY a.id DESC LIMIT 1",
-            (cik, strategy_id, before_id),
-        ).fetchone()
-    else:
-        row = conn.execute(
-            "SELECT a.id FROM analysis a WHERE a.cik=? AND a.stage='done' AND a.id < ? "
-            "ORDER BY a.id DESC LIMIT 1",
-            (cik, before_id),
-        ).fetchone()
-    return int(row["id"]) if row else None
+    """Returns the most recent finished LLM `analysis.id < before_id` for `(cik, strategy_id)`
+    (differential reconciliation only compares LLM analyses against each other)."""
+    from src.deep.current import previous_analysis_id as _prev_id
+    return _prev_id(conn, cik, strategy_id, before_id, mode="llm")
 
 
 def _safe_delta(old: Optional[float], new: Optional[float]) -> Optional[float]:
@@ -105,12 +94,14 @@ def compute_diff(conn: sqlite3.Connection, prev_id: int, new_id: int) -> Dict[st
     """Pure Python deterministic diff between two finished analyses of the same `(cik, strategy_id)`."""
     rcfg = load_mon_cfg()["reconcile"]
     row_new = conn.execute(
-        "SELECT a.*, c.ticker, c.name, f.strategy_id FROM analysis a "
+        "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, a.price, a.deep_config_version, "
+        "c.ticker, c.name, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
         "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
         (new_id,),
     ).fetchone()
     row_prev = conn.execute(
-        "SELECT a.*, c.ticker, c.name, f.strategy_id FROM analysis a "
+        "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, a.price, a.deep_config_version, "
+        "c.ticker, c.name, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
         "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
         (prev_id,),
     ).fetchone()
@@ -431,11 +422,12 @@ def reconcile(
 ) -> Optional[Dict[str, Any]]:
     """Computes & persists deterministic diff and optionally runs/enqueues the `reconcile:` LLM stage."""
     row = conn.execute(
-        "SELECT a.id, a.cik, a.cutoff, c.ticker, c.name, f.strategy_id FROM analysis a "
+        "SELECT a.id, a.cik, a.cutoff, a.mode, c.ticker, c.name, "
+        "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
         "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
         (new_analysis_id,),
     ).fetchone()
-    if not row:
+    if not row or row["mode"] != "llm":
         return None
     sid = row["strategy_id"] or ""
     pid = prev_analysis_id or previous_analysis_id(conn, row["cik"], sid, new_analysis_id)
@@ -584,8 +576,9 @@ def load_reconciliation(conn: sqlite3.Connection, new_analysis_id: int) -> Optio
             "updated_at": row["updated_at"],
         }
     a = conn.execute(
-        "SELECT a.cik, f.strategy_id FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-        "WHERE a.id=? AND a.stage='done'",
+        "SELECT a.cik, a.mode, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
+        "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+        "WHERE a.id=? AND a.stage='done' AND a.mode='llm'",
         (new_analysis_id,),
     ).fetchone()
     if not a:

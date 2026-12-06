@@ -285,10 +285,8 @@ def test_evaluate_deterministic_recomputes_catalog_and_slowdown_with_real_busine
                      "scenarios": {}, "weighted_return": 0.14}),),
     )
     conn.commit()
-    a = conn.execute(
-        "SELECT a.*, c.ticker, c.name, f.run_dir, f.strategy_id FROM analysis a "
-        "JOIN company c ON c.cik=a.cik JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=1"
-    ).fetchone()
+    from src.deep.current import current_analysis
+    a = current_analysis(conn, "0000000003", "MID_LARGE_COMPOUNDER")
 
     seen_bm = []
     monkeypatch.setattr(store, "load", lambda cik, cutoff: object())
