@@ -17,7 +17,7 @@ from src.db import db_path
 
 LLM_MODES = {
     "skill": "Con LLM, respondido por el asistente de código (cola de peticiones)",
-    "none": "Sin LLM: ficha básica calculada solo con Python",
+    "none": "Mecánico (sin LLM): escenarios por tasas base en Python (fiabilidad baja)",
 }
 
 # The assistants of the user's subscription that can answer the DEEP queue (config/llm_agent.json).
@@ -44,7 +44,7 @@ SETTINGS: List[Dict[str, Any]] = [
      "help": "Efectivo que tienes para invertir. Cuenta en el capital total: los pesos y la concentración se miden sobre acciones + liquidez."},
     {"key": "deep_llm_mode", "group": "Análisis DEEP", "label": "Modo de análisis por defecto", "kind": "choice",
      "choices": LLM_MODES, "default": None,
-     "help": "Sin LLM, DEEP calcula peligros, fortalezas, valor sin crecimiento y el crecimiento que descuenta el precio, pero no escribe la tesis ni los escenarios (sin techo ni rentabilidad esperada)."},
+     "help": "Decide si las ejecuciones nuevas usan el asistente de IA o trabajan en modo mecánico (solo Python, con escenarios de tasas base P25/P50/P75 y fiabilidad baja)."},
     {"key": "deep_agent", "group": "Análisis DEEP", "label": "Asistente de IA que contesta las peticiones", "kind": "choice",
      "choices": LLM_AGENTS, "default": _AGENT_CFG["default_agent"],
      "help": "Se usa tu suscripción, nunca una API de pago: la app lo lanza sola cuando DEEP, Macro o Técnico piden el LLM. Modelo barato para lecturas y noticias y uno mejor para el resto (config/llm_agent.json)."},

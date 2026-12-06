@@ -279,7 +279,7 @@ def _deep(args, parser) -> None:
             head = names.get(a["heading"], "sin dirección clara")
             print(f"{a['ticker']:6s} {ass['thesis_state']:10s} | nivel {ass['alert_level']} · {ass['alert_label']} "
                   f"({ass['alert_cause']}) | {ass['reason']} | camino/señales: {head}")
-        n = llm.pending()
+        n = llm.pending() if llm.is_llm_enabled() else 0
         if n:
             print(f"{n} petición(es) de revisión esperan respuesta en {llm.queue_dir()} (skill deep-llm); después vuelve a lanzar `deep check`.")
         return
@@ -342,6 +342,8 @@ def _macro(args) -> None:
         )
     elif snap.get("explain_status") == "invalid":
         print("La explicación LLM no pasó la validación y no se publicó:", "; ".join(snap.get("explain_errors") or []))
+    elif snap.get("explain_status") == "skipped_no_llm":
+        print("Lectura LLM omitida: modo mecánico (sin LLM) activo en Ajustes.")
     elif snap.get("explain_status") == "done":
         print(f"Lectura LLM integrada incluida ({snap.get('news_count', 0)} titulares de Finnhub).")
     print(f"Guardado en {md_path} y {json_path}")
@@ -363,6 +365,7 @@ def _technical(args) -> None:
         print("No se encontraron análisis DEEP terminados para los filtros indicados.")
         return
     waiting = 0
+    skipped_no_llm = False
     for r in rows:
         if r["status"] != "ok":
             print(f"{r['ticker']:6s} ERROR: {r['error']}")
@@ -374,6 +377,10 @@ def _technical(args) -> None:
         )
         if r.get("explain_status") == "waiting":
             waiting += 1
+        elif r.get("explain_status") == "skipped_no_llm":
+            skipped_no_llm = True
+    if skipped_no_llm:
+        print("Guía narrativa LLM omitida: modo mecánico (sin LLM) activo en Ajustes.")
     if waiting:
         print(
             f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "

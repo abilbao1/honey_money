@@ -91,7 +91,7 @@ def command(name: str, exe: str, model: str) -> List[str]:
 def answer_queue(echo: Callable[[str], None] = print) -> int:
     """Runs the chosen assistant on the unanswered requests (cheap model for light stages, better
     model for the rest). Returns how many new answers it wrote."""
-    if llm.backend() != "skill":
+    if not llm.is_llm_enabled():
         return 0
     todo = unanswered()
     if not todo:
@@ -137,7 +137,7 @@ def run_until_answered(step: Callable[[], None], echo: Callable[[str], None] = p
     runs the step again (it picks the answers up and may ask the next ones), up to max_rounds."""
     for _ in range(load()["max_rounds"]):
         step()
-        if llm.backend() != "skill" or not unanswered():
+        if not llm.is_llm_enabled() or not unanswered():
             return
         if not answer_queue(echo):
             return

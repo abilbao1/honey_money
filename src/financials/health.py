@@ -322,7 +322,7 @@ def review(conn: sqlite3.Connection, rep: Dict[str, Any], force: bool = False) -
 
     if not (rep["review_due"] or force):
         return {"status": "not_due", "detail": "", "proposals": []}
-    why = no_model()
+    why = no_model(conn)
     if why:
         _set_review(conn, rep, f"skipped: {why}")
         return {"status": "skipped", "detail": why, "proposals": []}
@@ -345,15 +345,15 @@ def review(conn: sqlite3.Connection, rep: Dict[str, Any], force: bool = False) -
             "patterns": answer.get("patterns", [])}
 
 
-def no_model() -> str:
+def no_model(conn: Optional[sqlite3.Connection] = None) -> str:
     """Why there is no model to review with ("" if there is one): the review disabled in config/data_health.json
-    or the mode without LLM. With the LLM, the queue answered by the user's assistant always has one."""
+    or the mechanical mode (no LLM). With the LLM, the queue answered by the user's assistant always has one."""
     from src.deep import llm
 
     if not config()["review"].get("enabled", True):
         return "the review is disabled (config/data_health.json: review.enabled)"
-    if llm.backend() == "none":
-        return "modo sin LLM elegido en Ajustes"
+    if not llm.is_llm_enabled(conn):
+        return "modo mecánico (sin LLM) elegido en Ajustes"
     return ""
 
 

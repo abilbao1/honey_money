@@ -32,11 +32,38 @@ def env_or_config_backend() -> str:
     return os.getenv(cfg["backend_env"], cfg["default_backend"]).strip().lower()
 
 
-def backend() -> str:
-    """skill or none. The mode chosen in Ajustes wins over DEEP_LLM_BACKEND and config/deep.json."""
+def _stored_mode(conn: Optional[sqlite3.Connection] = None) -> Optional[str]:
+    """Reads `deep_llm_mode` from `conn` when provided, else from user_settings.stored()."""
+    if conn is not None:
+        try:
+            row = conn.execute("SELECT value FROM user_setting WHERE key='deep_llm_mode'").fetchone()
+            return json.loads(row["value"]) if row else None
+        except sqlite3.Error:
+            return None
     from src import user_settings
-    mode = user_settings.stored().get("deep_llm_mode") or env_or_config_backend()
-    return mode if mode in ("skill", "none") else "skill"
+    return user_settings.stored().get("deep_llm_mode")
+
+
+def backend(conn: Optional[sqlite3.Connection] = None) -> str:
+    """Single source of truth for the LLM backend: 'skill' or 'none'.
+    Priority: user_setting.deep_llm_mode > DEEP_LLM_BACKEND env > config/deep.json."""
+    chosen = _stored_mode(conn) or env_or_config_backend()
+    return chosen if chosen in ("skill", "none") else "skill"
+
+
+def mode(conn: Optional[sqlite3.Connection] = None) -> str:
+    """Canonical execution mode stored in SQLite: 'llm' or 'mechanical'."""
+    b = backend() if conn is None else backend(conn)
+    return "llm" if b == "skill" else "mechanical"
+
+
+def is_llm_enabled(conn: Optional[sqlite3.Connection] = None) -> bool:
+    """True when the configuration allows invoking the LLM assistant."""
+    return (backend() if conn is None else backend(conn)) == "skill"
+
+
+def mode_label(mode_name: Optional[str]) -> str:
+    return "Mecánico (sin LLM)" if mode_name == "mechanical" else "Con LLM"
 
 
 def queue_dir() -> Path:
@@ -70,13 +97,14 @@ def cached(conn: sqlite3.Connection, key: str) -> Optional[Dict[str, Any]]:
 
 
 def ask(conn: sqlite3.Connection, stage: str, system: str, user: str) -> tuple:
-    """(key, answer); answer is None while the skill has not answered yet."""
+    """(key, answer); answer is None while the skill has not answered yet.
+    In mechanical mode (no LLM), never reads cached LLM answers and never touches the queue."""
+    if not is_llm_enabled(conn):
+        raise Unavailable("modo mecánico (sin LLM) elegido en Ajustes")
     key = _key(stage, system, user)
     hit = cached(conn, key)
     if hit is not None:
         return key, hit
-    if backend() == "none":
-        raise Unavailable("modo sin LLM elegido en Ajustes")
     cpt = load()["reading"]["chars_per_token"]
     q = queue_dir()
     req, resp = q / f"{key}.request.json", q / f"{key}.response.json"

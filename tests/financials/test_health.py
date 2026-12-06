@@ -57,7 +57,7 @@ def test_regressions_and_new_cases_against_the_previous_run(tmp_path):
 def test_without_a_model_the_review_is_skipped(tmp_path, monkeypatch):
     conn = _db()
     rep = _two_runs(tmp_path, conn)
-    monkeypatch.setattr(health, "no_model", lambda: "modo sin LLM elegido en Ajustes")
+    monkeypatch.setattr(health, "no_model", lambda *_a: "modo mecánico (sin LLM) elegido en Ajustes")
     out = health.review(conn, rep, force=True)
     assert out["status"] == "skipped" and "sin LLM" in out["detail"]
     assert conn.execute("SELECT review FROM data_quality_run WHERE run_dir = ?", (rep["run_dir"],)).fetchone()[0].startswith("skipped")
@@ -68,7 +68,7 @@ def test_a_review_stores_pending_proposals_and_deletes_the_reviewed_cases(tmp_pa
 
     conn = _db()
     rep = _two_runs(tmp_path, conn)
-    monkeypatch.setattr(health, "no_model", lambda: "")
+    monkeypatch.setattr(health, "no_model", lambda *_a: "")
     monkeypatch.setattr(health, "review_request", lambda rep: ("s", "u", {"NEE": {"custom:CapitalExpendituresOfFPL"}, "NEW": set()}))
     answer = {"cases": [{"ticker": "NEE", "category": "capex", "cause": "own capex tags",
                          "proposal": {"type": "custom_pattern", "concept": "capex", "tag": "custom:CapitalExpendituresOfFPL"}},

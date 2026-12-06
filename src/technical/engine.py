@@ -16,7 +16,7 @@ from src.db import connect, upsert
 from src.screening.config.settings import settings
 from src.technical.bridge import list_deep_targets, load_deep_context, load_macro_contract
 from src.technical.config import load
-from src.deep.llm import backend as deep_llm_backend
+from src.deep.llm import is_llm_enabled as _is_llm_enabled
 from src.technical.explain import run_explain
 from src.technical.fetch import fetch_daily_ohlcv
 from src.technical.planner import build_position_plan
@@ -79,14 +79,17 @@ def run(
         explain_status = "off"
         explain_key: Optional[str] = None
         explain_errors: List[str] = []
-        if explain and deep_llm_backend() != "none":       # the commentary needs an LLM
-            explain_key, commentary, explain_errors = run_explain(conn, profile, plan, cfg=c)
-            if commentary is not None:
-                explain_status = "done"
-            elif explain_errors:
-                explain_status = "invalid"
+        if explain:
+            if not _is_llm_enabled(conn):
+                explain_status = "skipped_no_llm"
             else:
-                explain_status = "waiting"
+                explain_key, commentary, explain_errors = run_explain(conn, profile, plan, cfg=c)
+                if commentary is not None:
+                    explain_status = "done"
+                elif explain_errors:
+                    explain_status = "invalid"
+                else:
+                    explain_status = "waiting"
 
         bundle = {
             "profile": profile,

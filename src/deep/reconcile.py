@@ -468,7 +468,8 @@ def reconcile(
     llm_key: Optional[str] = None
     summary_obj: Optional[Dict[str, Any]] = None
 
-    if run_llm:
+    from src.deep.llm import is_llm_enabled
+    if run_llm and is_llm_enabled(conn):
         # Gather ONLY facts/data from documents filed strictly after prev_cutoff
         from src.deep.config import strategy_profile
         from src.deep.read import reading_version

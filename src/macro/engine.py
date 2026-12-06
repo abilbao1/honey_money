@@ -16,7 +16,7 @@ import statistics
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.deep import fmt as F
-from src.deep.llm import backend as _llm_backend
+from src.deep.llm import is_llm_enabled as _is_llm_enabled
 from src.macro.config import load
 from src.macro.fetch import SeriesPoints, fetch_finnhub_general, load_all_series
 from src.screening.config.settings import settings
@@ -808,24 +808,27 @@ def run(cutoff: Optional[str] = None, online: bool = True,
     series = load_all_series(cut, online=online)
     snap = evaluate(series, cut)
 
-    if explain and _llm_backend() != "none":       # the commentary needs an LLM
-        from src.db import connect
-        from src.macro.explain import run_explain
-
-        headlines = fetch_finnhub_general(cut, online=online)
-        snap["news_count"] = len(headlines)
-        key, commentary, errors = run_explain(connect(), snap, headlines)
-        if commentary is not None:
-            snap["explain_status"] = "done"
-            snap["explain_llm_key"] = key
-            snap["llm_commentary"] = commentary
-        elif errors:
-            snap["explain_status"] = "invalid"
-            snap["explain_llm_key"] = key
-            snap["explain_errors"] = errors
+    if explain:
+        if not _is_llm_enabled():
+            snap["explain_status"] = "skipped_no_llm"
         else:
-            snap["explain_status"] = "waiting"
-            snap["explain_queue_key"] = key
+            from src.db import connect
+            from src.macro.explain import run_explain
+
+            headlines = fetch_finnhub_general(cut, online=online)
+            snap["news_count"] = len(headlines)
+            key, commentary, errors = run_explain(connect(), snap, headlines)
+            if commentary is not None:
+                snap["explain_status"] = "done"
+                snap["explain_llm_key"] = key
+                snap["llm_commentary"] = commentary
+            elif errors:
+                snap["explain_status"] = "invalid"
+                snap["explain_llm_key"] = key
+                snap["explain_errors"] = errors
+            else:
+                snap["explain_status"] = "waiting"
+                snap["explain_queue_key"] = key
     else:
         snap["explain_status"] = "off"
 
