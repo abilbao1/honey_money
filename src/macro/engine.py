@@ -468,37 +468,39 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
 
 
 def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
-    """Bottom-up thermometer from our own FAST runs (`data/runs/`) and DEEP analyses (`data/federales.db`)."""
-    runs_dir = settings.DATA_DIR / "runs"
-    by_strat: Dict[str, Tuple[Tuple[str, Tuple[int, ...], float], Path, Dict[str, Any]]] = {}
-    if runs_dir.is_dir():
-        for rdir in sorted(runs_dir.iterdir()):
-            if not rdir.is_dir() or rdir.name.startswith("control_"):
-                continue
-            rf, sf = rdir / "run.json", rdir / "company_scores.json"
-            if not (rf.is_file() and sf.is_file()):
-                continue
-            try:
-                rmeta = json.loads(rf.read_text(encoding="utf-8"))
-                dc = str(rmeta.get("data_cutoff") or "")
-                sid = str(rmeta.get("strategy_id") or "")
-                if not sid or (dc and dc > cutoff):
-                    continue
-                rank_key = (dc, _semver_key(rmeta.get("strategy_version")), sf.stat().st_mtime)
-                prev = by_strat.get(sid)
-                if prev is None or rank_key > prev[0]:
-                    by_strat[sid] = (rank_key, rdir, rmeta)
-            except Exception:
-                continue
+    """Bottom-up thermometer from SQLite (`fast_run` + `fast_company_result` and `analysis`)."""
+    out: Dict[str, Dict[str, Any]] = {}
+    db_path = settings.DATA_DIR / "federales.db"
+    if not db_path.is_file():
+        return out
 
     deep_by_strat: Dict[str, List[Dict[str, Any]]] = {}
-    db_path = settings.DATA_DIR / "federales.db"
-    if db_path.is_file():
-        try:
-            from src.db import connect as _db_connect
-            from src.deep.current import current_analyses
+    fast_by_strat: Dict[str, Dict[str, Any]] = {}
+    try:
+        from src.db import connect as _db_connect
+        from src.deep.current import current_analyses
 
-            conn = _db_connect(db_path)
+        conn = _db_connect(db_path)
+        try:
+            for r in conn.execute(
+                "SELECT id, run_name, strategy_id, strategy_version, data_cutoff, summary_json "
+                "FROM fast_run WHERE is_control = 0 AND data_cutoff <= ? "
+                "ORDER BY data_cutoff DESC, id DESC",
+                (cutoff,),
+            ).fetchall():
+                sid = str(r["strategy_id"] or "")
+                if not sid or sid in fast_by_strat:
+                    continue
+                rows = conn.execute(
+                    "SELECT ticker, quality, valuation, combined, gate, selected "
+                    "FROM fast_company_result WHERE fast_run_id = ? AND passed_filter = 1 "
+                    "ORDER BY rank ASC",
+                    (r["id"],),
+                ).fetchall()
+                if not rows:
+                    continue
+                fast_by_strat[sid] = {"run": dict(r), "rows": [dict(x) for x in rows]}
+
             for a in current_analyses(conn, cutoff=cutoff, exclude_controls=True):
                 r = conn.execute(
                     "SELECT content FROM result WHERE analysis_id=? AND name='numbers'",
@@ -516,43 +518,56 @@ def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
                     "margin_of_safety": mos,
                     "asymmetry": asym,
                 })
+        finally:
             conn.close()
-        except Exception:
-            pass
+    except Exception:
+        return out
 
-    out: Dict[str, Dict[str, Any]] = {}
-    for sid, (rkey, rdir, rmeta) in sorted(by_strat.items()):
-        dc = rkey[0]
-        sc = json.loads((rdir / "company_scores.json").read_text(encoding="utf-8"))
-        br = (sc.get("bias_report") or {})
-        sel_br = br.get("selected") or {}
+    for sid in sorted(set(fast_by_strat) | set(deep_by_strat)):
         d_rows = deep_by_strat.get(sid) or []
         d_rets = [x["weighted_return"] for x in d_rows if x.get("weighted_return") is not None]
         d_asyms = [x["asymmetry"] for x in d_rows if x.get("asymmetry") is not None]
-        sel_val_med = sel_br.get("valuation_median")
-        if sel_val_med is None and sc.get("companies"):
-            top15 = sorted(
-                sc["companies"],
-                key=lambda x: -((x.get("selection") or {}).get("combined") or 0.0),
-            )[:15]
-            top_vals = [(x.get("valuation") or {}).get("score") for x in top15 if (x.get("valuation") or {}).get("score") is not None]
-            if top_vals:
-                sel_val_med = round(statistics.median(top_vals), 1)
-        out[sid] = {
-            "strategy_version": rmeta.get("strategy_version"),
-            "data_cutoff": dc,
-            "universe_size": sc.get("universe_size"),
-            "survivors": sc.get("survivors"),
-            "selected_count": len(sc.get("selected") or []),
-            "manual_eligible_count": len(sc.get("manual_eligible") or []),
-            "selected_quality_median": sel_br.get("quality_median"),
-            "selected_valuation_median": sel_val_med,
-            "selected_yields_median": sel_br.get("yields_median") or {},
-            "deep_analysed": len(d_rows),
-            "deep_weighted_return_median": round(statistics.median(d_rets), 4) if d_rets else None,
-            "deep_asymmetry_median": round(statistics.median(d_asyms), 4) if d_asyms else None,
-            "deep_tickers": sorted(x["ticker"] for x in d_rows),
-        }
+        finfo = fast_by_strat.get(sid)
+        if finfo:
+            rmeta = finfo["run"]
+            comps = finfo["rows"]
+            summary = json.loads(rmeta.get("summary_json") or "{}")
+            sel_auto = [c for c in comps if c["gate"] == "auto" or c["selected"]]
+            sel_man = [c for c in comps if c["gate"] == "manual"]
+            top15 = sorted(comps, key=lambda x: -(x.get("combined") or 0.0))[:15]
+            top_vals = [float(x["valuation"]) for x in top15 if x.get("valuation") is not None]
+            top_quals = [float(x["quality"]) for x in top15 if x.get("quality") is not None]
+            out[sid] = {
+                "strategy_version": rmeta.get("strategy_version"),
+                "data_cutoff": rmeta.get("data_cutoff"),
+                "universe_size": summary.get("universe"),
+                "survivors": summary.get("mandate_passed") or len(comps),
+                "selected_count": len(sel_auto),
+                "manual_eligible_count": len(sel_man),
+                "selected_quality_median": round(statistics.median(top_quals), 1) if top_quals else None,
+                "selected_valuation_median": round(statistics.median(top_vals), 1) if top_vals else None,
+                "selected_yields_median": {},
+                "deep_analysed": len(d_rows),
+                "deep_weighted_return_median": round(statistics.median(d_rets), 4) if d_rets else None,
+                "deep_asymmetry_median": round(statistics.median(d_asyms), 4) if d_asyms else None,
+                "deep_tickers": sorted(x["ticker"] for x in d_rows),
+            }
+        else:
+            out[sid] = {
+                "strategy_version": None,
+                "data_cutoff": None,
+                "universe_size": None,
+                "survivors": None,
+                "selected_count": None,
+                "manual_eligible_count": None,
+                "selected_quality_median": None,
+                "selected_valuation_median": None,
+                "selected_yields_median": {},
+                "deep_analysed": len(d_rows),
+                "deep_weighted_return_median": round(statistics.median(d_rets), 4) if d_rets else None,
+                "deep_asymmetry_median": round(statistics.median(d_asyms), 4) if d_asyms else None,
+                "deep_tickers": sorted(x["ticker"] for x in d_rows),
+            }
     return out
 
 
@@ -795,13 +810,13 @@ def evaluate(series: Dict[str, SeriesPoints], cutoff: str,
 
 
 def run(cutoff: Optional[str] = None, online: bool = True,
-        explain: bool = False) -> Tuple[Dict[str, Any], Path, Path]:
-    """Fetches/reads series up to `cutoff`, evaluates market climate and writes JSON + Markdown to `data/macro/`.
-
-    When `explain=True`, also fetches Finnhub general market headlines (1 request, cached) and requests
-    the grounded LLM commentary via the `deep-llm` skill queue (or configured API).
+        explain: bool = False, include_tracked: bool = False) -> Tuple[Dict[str, Any], Path, Path]:
+    """Fetches/reads series up to `cutoff`, evaluates market climate, persists snapshot to SQLite
+    (`macro_snapshot`) and optionally runs the full tracked-companies check (point 51).
     """
+    from src.db import connect as _db_connect
     from src.macro.report import render_markdown
+    from src import state as _state
 
     cut = cutoff or date.today().isoformat()
     series = load_all_series(cut, online=online)
@@ -811,12 +826,15 @@ def run(cutoff: Optional[str] = None, online: bool = True,
         if not _is_llm_enabled():
             snap["explain_status"] = "skipped_no_llm"
         else:
-            from src.db import connect
             from src.macro.explain import run_explain
 
             headlines = fetch_finnhub_general(cut, online=online)
             snap["news_count"] = len(headlines)
-            key, commentary, errors = run_explain(connect(), snap, headlines)
+            conn_ex = _db_connect()
+            try:
+                key, commentary, errors = run_explain(conn_ex, snap, headlines)
+            finally:
+                conn_ex.close()
             if commentary is not None:
                 snap["explain_status"] = "done"
                 snap["explain_llm_key"] = key
@@ -830,6 +848,31 @@ def run(cutoff: Optional[str] = None, online: bool = True,
                 snap["explain_queue_key"] = key
     else:
         snap["explain_status"] = "off"
+
+    conn_m = _db_connect()
+    try:
+        _state.save_macro_snapshot(conn_m, snap)
+        if include_tracked:
+            from src.monitoring.update import run_full_update
+
+            tracked_res = run_full_update(
+                cutoff=cut,
+                online=online,
+                force_refresh=online,
+                refresh_macro=False,
+                conn=conn_m,
+                review_kind="macro_general",
+            )
+            snap["tracked_summary"] = {
+                "targets": tracked_res["monitoring"]["targets"],
+                "price_only": tracked_res["monitoring"].get("price_only", []),
+                "entry_level_hit": tracked_res["monitoring"].get("entry_level_hit", []),
+                "deep_required": tracked_res["monitoring"].get("deep_required", []),
+                "review_run_id": tracked_res["monitoring"].get("review_run_id"),
+            }
+            _state.save_macro_snapshot(conn_m, snap)
+    finally:
+        conn_m.close()
 
     out_dir = settings.DATA_DIR / "macro"
     out_dir.mkdir(parents=True, exist_ok=True)

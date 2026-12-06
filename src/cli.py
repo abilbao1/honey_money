@@ -91,18 +91,21 @@ def main(argv=None) -> int:
     p_score.add_argument("--cutoff", help="Defaults to the cutoff recorded by screen.")
 
     p_deep = sub.add_parser("deep", help="DEEP analysis of the companies a FAST run selects.")
-    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "review", "resume", "baseline", "base-rates"])
+    p_deep.add_argument("action", nargs="?", default="analyse", choices=["analyse", "check", "review", "resume", "reconcile", "baseline", "base-rates"])
     p_deep.add_argument("--run-dir", help="FAST run whose DEEP selection is analysed.")
     p_deep.add_argument("--only", nargs="+", help="Tickers or CIKs to analyse/review (auto, manual 80-90 or Portfolio/Watchlist).")
     p_deep.add_argument("--strategy", help="check / review: optional strategy filter (e.g. VALUE_INVESTING).")
     p_deep.add_argument("--offline", action="store_true", help="Only documents already downloaded.")
     p_deep.add_argument("--cutoff", help="check / review / base-rates: facts filed up to this date (default: today).")
     p_deep.add_argument("--force", action="store_true", help="review: force a fresh blind analysis even on the same cutoff.")
+    p_deep.add_argument("--analysis-id", type=int, help="reconcile: ID of the new DEEP analysis to reconcile.")
+    p_deep.add_argument("--prev-id", type=int, help="reconcile: optional ID of the previous DEEP analysis.")
 
-    p_macro = sub.add_parser("macro", help="Market climate and multi-strategy context (FRED + VIX/SPY + internal FAST/DEEP).")
+    p_macro = sub.add_parser("macro", help="Market climate, multi-strategy context and tracked companies update.")
     p_macro.add_argument("--cutoff", help="Data cutoff YYYY-MM-DD (default: today).")
     p_macro.add_argument("--offline", action="store_true", help="Read only from local cache (no network).")
     p_macro.add_argument("--explain", action="store_true", help="Add plain-Spanish LLM commentary + Finnhub general headlines (via deep-llm skill or API).")
+    p_macro.add_argument("--include-tracked", action="store_true", help="Also update tracked companies (Portfolio + Watchlist) and classify price-only vs DEEP review.")
 
     p_tech = sub.add_parser("technical", help="Technical profile and valuation-constrained entry plan (DEEP + macro + OHLCV).")
     p_tech.add_argument("--only", nargs="+", help="Tickers or CIKs of finished DEEP companies (default: all finished DEEP).")
@@ -305,6 +308,23 @@ def _deep(args, parser) -> None:
             tr_s = f" | disparadores resueltos: {info['triggers_resolved']}" if info.get("triggers_resolved") else ""
             print(f"{tk:6s} {info['stage']:16s} ({info['strategy_id']} · {info['cutoff']}){rec_s}{tr_s}")
         return
+    if args.action == "reconcile":
+        from src.db import connect
+        from src.deep import llm as deep_llm, reconcile as REC
+
+        if not args.analysis_id:
+            parser.error("deep reconcile needs --analysis-id ID")
+        conn = connect()
+        try:
+            llm_on = deep_llm.is_llm_enabled(conn)
+            res = REC.reconcile(conn, args.analysis_id, prev_analysis_id=args.prev_id, run_llm=llm_on)
+            if not res:
+                print("No existe un análisis anterior de la misma estrategia para conciliar.")
+                return
+            print(f"Conciliación #{res['prev_analysis_id']} -> #{res['new_analysis_id']}: {res['status']}")
+        finally:
+            conn.close()
+        return
     if args.action == "base-rates":
         from src.db import connect
         from src.deep import base_rates
@@ -327,7 +347,10 @@ def _macro(args) -> None:
     from src.macro import engine as macro_engine
 
     snap, json_path, md_path = macro_engine.run(
-        cutoff=args.cutoff, online=not args.offline, explain=args.explain
+        cutoff=args.cutoff,
+        online=not args.offline,
+        explain=args.explain,
+        include_tracked=bool(getattr(args, "include_tracked", False)),
     )
     print(snap["deep_context_line"])
     alloc = snap["allocation"]
@@ -335,6 +358,12 @@ def _macro(args) -> None:
     print(f"Orientación dinero nuevo: {w_str}")
     if snap["tactical"]["alert_level"]:
         print(f"Aviso Macro nivel {snap['tactical']['alert_level']} ({snap['tactical']['alert_label']}): {snap['tactical']['note']}")
+    tsum = snap.get("tracked_summary")
+    if tsum:
+        n_po = len(tsum.get("price_only") or [])
+        n_hit = len(tsum.get("entry_level_hit") or [])
+        n_dr = len(tsum.get("deep_required") or [])
+        print(f"Empresas seguidas ({tsum['targets']}): {n_po} solo ajuste de precio, {n_hit} en nivel de entrada técnico, {n_dr} requieren revisar DEEP.")
     if snap.get("explain_status") == "waiting":
         print(
             f"Petición de explicación macro esperando respuesta en {deep_llm.queue_dir()} "
@@ -345,8 +374,8 @@ def _macro(args) -> None:
     elif snap.get("explain_status") == "skipped_no_llm":
         print("Lectura LLM omitida: modo mecánico (sin LLM) activo en Ajustes.")
     elif snap.get("explain_status") == "done":
-        print(f"Lectura LLM integrada incluida ({snap.get('news_count', 0)} titulares de Finnhub).")
-    print(f"Guardado en {md_path} y {json_path}")
+        print("Lectura LLM integrada incluida.")
+    print(f"Corte Macro {snap['cutoff']} guardado en la base de datos.")
 
 
 def _technical(args) -> None:
@@ -389,7 +418,9 @@ def _technical(args) -> None:
 
 
 def _ui(args, parser) -> None:
+    import socket
     import threading
+    import time
     import webbrowser
 
     if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
@@ -397,7 +428,16 @@ def _ui(args, parser) -> None:
     scheme = "https" if args.ssl_certfile else "http"
     url = f"{scheme}://{args.host}:{args.port}/"
     if not args.no_open:
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+        def _open_when_ready() -> None:
+            deadline = time.monotonic() + 30.0
+            while time.monotonic() < deadline:
+                try:
+                    with socket.create_connection((args.host, int(args.port)), timeout=0.4):
+                        webbrowser.open(url)
+                        return
+                except OSError:
+                    time.sleep(0.2)
+        threading.Thread(target=_open_when_ready, daemon=True).start()
     print(f"Federales UI disponible en {url} (Ctrl+C para detener)")
     import uvicorn
 

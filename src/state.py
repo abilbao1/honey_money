@@ -1,0 +1,1419 @@
+"""Single source of truth for per-(CIK, strategy) state, allowed actions, freshness,
+recommended user tasks, file-to-DB migration and retention cleanup.
+
+Rules enforced here (in concert with SCHEMA_13 SQLite constraints):
+- Primary key of the investment workflow is `(cik, strategy_id)` (Portfolio has at most one open
+  position per `cik`, plus optional `EXTERNAL` broker positions outside the study funnel).
+- An unfinished DEEP run (`stage != 'done'`) NEVER advances the stage of `(cik, strategy_id)`.
+- Investable pairs are strictly those with valid FAST + DEEP + Technical.
+- Watchlist requires FAST + DEEP (Technical is optional for Watchlist and required to become
+  investable for Portfolio's recommended dropdown).
+- «Revisar DEEP» is NEVER offered unless a finished DEEP exists AND there is an active trigger,
+  staleness, a newer FAST cut where the company qualifies again, or a major/minor version bump.
+- Version bump rule: major or minor (`X.Y`) marks prior output outdated; patch (`X.Y.Z`) does not.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+import html
+import json
+from pathlib import Path
+import re
+import sqlite3
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+from src.db import upsert
+from src.labels import (
+    VALID_STRATEGIES,
+    action_label,
+    deep_stage_label,
+    normalize_strategy_id,
+    review_kind_label,
+    stage_color,
+    stage_label,
+    strategy_cli_key,
+    strategy_label,
+)
+from src.screening.config.settings import settings
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _today_iso(as_of: Optional[str] = None) -> str:
+    return (as_of or date.today().isoformat())[:10]
+
+
+def _days_between(older_iso: Optional[str], newer_iso: str) -> Optional[int]:
+    if not older_iso:
+        return None
+    try:
+        return (date.fromisoformat(str(newer_iso)[:10]) - date.fromisoformat(str(older_iso)[:10])).days
+    except ValueError:
+        return None
+
+
+def _major_minor(version: Optional[str]) -> Optional[Tuple[int, int]]:
+    if not version:
+        return None
+    nums = [int(x) for x in re.findall(r"\d+", str(version))]
+    if len(nums) >= 2:
+        return (nums[0], nums[1])
+    if len(nums) == 1:
+        return (nums[0], 0)
+    return None
+
+
+def version_outdated(recorded_version: Optional[str], active_version: Optional[str]) -> bool:
+    """True only when major or minor version changed (X.Y); patch bumps (X.Y.Z) keep validity."""
+    rec = _major_minor(recorded_version)
+    act = _major_minor(active_version)
+    if rec is None or act is None:
+        return False
+    return rec < act
+
+
+def freshness_config() -> Dict[str, int]:
+    from src.monitoring.config import load as load_mon_cfg
+
+    f = dict((load_mon_cfg().get("triggers") or {}).get("freshness") or {})
+    return {
+        "macro_max_days": int(f.get("macro_max_days", 7)),
+        "fast_max_days": int(f.get("fast_max_days", 45)),
+        "portfolio_max_days": int(f.get("portfolio_max_days", 180)),
+        "watchlist_max_days": int(f.get("watchlist_max_days", 365)),
+        "candidate_max_days": int(f.get("candidate_max_days", 90)),
+        "technical_max_days": int(f.get("technical_max_days", 14)),
+        "retention_days": int(f.get("retention_days", 14)),
+        "macro_retention_days": int(f.get("macro_retention_days", 90)),
+    }
+
+
+def active_versions() -> Dict[str, Any]:
+    """Current active versions from config/ (FAST per strategy, DEEP config/profiles, Technical, Macro)."""
+    fast_v: Dict[str, str] = {}
+    strat_dir = REPO_ROOT / "config" / "strategies"
+    if strat_dir.is_dir():
+        for p in sorted(strat_dir.glob("*.json")):
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                sid = str(raw.get("strategy_id") or "").upper()
+                if sid:
+                    fast_v[sid] = str(raw.get("strategy_version") or "")
+            except Exception:
+                continue
+
+    deep_cfg_v = ""
+    try:
+        deep_cfg_v = str(json.loads((REPO_ROOT / "config" / "deep.json").read_text(encoding="utf-8")).get("version") or "")
+    except Exception:
+        pass
+
+    tech_cfg_v = ""
+    try:
+        tech_cfg_v = str(json.loads((REPO_ROOT / "config" / "technical.json").read_text(encoding="utf-8")).get("version") or "")
+    except Exception:
+        pass
+
+    macro_cfg_v = ""
+    try:
+        macro_cfg_v = str(json.loads((REPO_ROOT / "config" / "macro.json").read_text(encoding="utf-8")).get("version") or "")
+    except Exception:
+        pass
+
+    return {
+        "fast": fast_v,
+        "deep": deep_cfg_v,
+        "technical": tech_cfg_v,
+        "macro": macro_cfg_v,
+    }
+
+
+def ensure_company(
+    conn: sqlite3.Connection,
+    cik: str,
+    ticker: str = "",
+    name: str = "",
+    sic: str = "",
+    industry: str = "",
+    is_external: bool = False,
+) -> None:
+    """Ensures a row exists in `company` so FK references always hold."""
+    ck = str(cik).strip()
+    existing = conn.execute("SELECT cik, ticker, name, sic, industry, is_external FROM company WHERE cik=?", (ck,)).fetchone()
+    if existing is None:
+        conn.execute(
+            "INSERT INTO company (cik, ticker, name, sic, industry, is_external) VALUES (?, ?, ?, ?, ?, ?)",
+            (ck, (ticker or ck).upper(), name or ticker or ck, sic or "", industry or "", 1 if is_external else 0),
+        )
+    else:
+        new_tk = (ticker or existing["ticker"] or ck).upper()
+        new_nm = name or existing["name"] or new_tk
+        new_sic = sic or existing["sic"] or ""
+        new_ind = industry or existing["industry"] or ""
+        # Once studied in FAST/DEEP, a company is no longer purely external
+        new_ext = existing["is_external"] if is_external else 0
+        if (new_tk, new_nm, new_sic, new_ind, new_ext) != (
+            existing["ticker"], existing["name"], existing["sic"], existing["industry"], existing["is_external"]
+        ):
+            conn.execute(
+                "UPDATE company SET ticker=?, name=?, sic=?, industry=?, is_external=? WHERE cik=?",
+                (new_tk, new_nm, new_sic, new_ind, new_ext, ck),
+            )
+
+
+# ---------------------------------------------------------------------------
+# Syncing `company_strategy_state` (single source of truth)
+# ---------------------------------------------------------------------------
+
+def _latest_fast_run_for_strategy(conn: sqlite3.Connection, strategy_id: str) -> Optional[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM fast_run WHERE strategy_id = ? AND is_control = 0 "
+        "ORDER BY is_latest DESC, data_cutoff DESC, id DESC LIMIT 1",
+        (strategy_id,),
+    ).fetchone()
+
+
+def _resolve_current_analysis_row(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+    cutoff: Optional[str] = None,
+) -> Optional[sqlite3.Row]:
+    """Prevalence rule: newer `facts_as_of` always wins; on same facts, LLM wins over mechanical."""
+    where = ["a.cik = ?", "a.strategy_id = ?", "a.stage = 'done'", "COALESCE(f.is_control, 0) = 0"]
+    params: List[Any] = [cik, strategy_id]
+    if cutoff:
+        where.append("a.cutoff <= ?")
+        params.append(cutoff)
+    return conn.execute(
+        "SELECT a.*, f.strategy_version AS fast_strategy_version "
+        "FROM analysis a LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+        f"WHERE {' AND '.join(where)} "
+        "ORDER BY COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) DESC, "
+        "CASE WHEN a.mode = 'llm' THEN 1 ELSE 0 END DESC, "
+        "a.cutoff DESC, a.id DESC LIMIT 1",
+        tuple(params),
+    ).fetchone()
+
+
+def _resolve_in_progress_analysis_row(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+    current_row: Optional[sqlite3.Row],
+) -> Optional[sqlite3.Row]:
+    row = conn.execute(
+        "SELECT a.* FROM analysis a LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+        "WHERE a.cik = ? AND a.strategy_id = ? AND a.stage != 'done' AND COALESCE(f.is_control, 0) = 0 "
+        "ORDER BY a.id DESC LIMIT 1",
+        (cik, strategy_id),
+    ).fetchone()
+    if row is None:
+        return None
+    if current_row is not None and int(current_row["id"]) > int(row["id"]):
+        cur_facts = current_row["facts_as_of"] or current_row["cutoff"] or ""
+        row_facts = row["facts_as_of"] or row["cutoff"] or ""
+        if current_row["mode"] == row["mode"] or cur_facts > row_facts:
+            return None
+    return row
+
+
+def sync_pair_state(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+    as_of: Optional[str] = None,
+    commit: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Recomputes and persists the single authoritative state row in `company_strategy_state`."""
+    sid = normalize_strategy_id(strategy_id, allow_external=False)
+    if not sid or sid in ("EXTERNAL", "UNASSIGNED"):
+        return None
+    ck = str(cik).strip().zfill(10)
+    today = _today_iso(as_of)
+    fcfg = freshness_config()
+    vers = active_versions()
+
+    # Ensure company row exists if we have evidence anywhere
+    if conn.execute("SELECT 1 FROM company WHERE cik=?", (ck,)).fetchone() is None:
+        return None
+
+    # 1. Latest FAST result for (cik, strategy_id)
+    fast_res = conn.execute(
+        "SELECT fr.*, f.data_cutoff, f.strategy_version "
+        "FROM fast_company_result fr JOIN fast_run f ON f.id = fr.fast_run_id "
+        "WHERE fr.cik = ? AND f.strategy_id = ? AND f.is_control = 0 "
+        "ORDER BY f.is_latest DESC, f.data_cutoff DESC, f.id DESC LIMIT 1",
+        (ck, sid),
+    ).fetchone()
+    if fast_res is None:
+        # Check legacy deep_selection fallback if fast_company_result not populated yet
+        ds = conn.execute(
+            "SELECT ds.*, f.id AS fast_run_id, f.data_cutoff, f.strategy_version "
+            "FROM deep_selection ds JOIN fast_run f ON f.id = ds.fast_run_id "
+            "WHERE ds.cik = ? AND f.strategy_id = ? AND f.is_control = 0 "
+            "ORDER BY f.data_cutoff DESC, f.id DESC LIMIT 1",
+            (ck, sid),
+        ).fetchone()
+    else:
+        ds = None
+
+    latest_fast_run_id = int(fast_res["fast_run_id"]) if fast_res else (int(ds["fast_run_id"]) if ds else None)
+    fast_cutoff = fast_res["data_cutoff"] if fast_res else (ds["data_cutoff"] if ds else None)
+    fast_strat_ver = fast_res["strategy_version"] if fast_res else (ds["strategy_version"] if ds else None)
+    fast_gate = fast_res["gate"] if fast_res else ("auto" if ds else None)
+    fast_combined = fast_res["combined"] if fast_res else (ds["combined"] if ds else None)
+    fast_quality = fast_res["quality"] if fast_res else (ds["quality"] if ds else None)
+    fast_valuation = fast_res["valuation"] if fast_res else (ds["valuation"] if ds else None)
+    fast_vprof = fast_res["vprof"] if fast_res else None
+
+    # 2. Current finished DEEP analysis + any unfinished DEEP analysis
+    cur_deep = _resolve_current_analysis_row(conn, ck, sid)
+    in_prog = _resolve_in_progress_analysis_row(conn, ck, sid, cur_deep)
+    cur_aid = int(cur_deep["id"]) if cur_deep else None
+    in_prog_aid = int(in_prog["id"]) if in_prog else None
+    deep_cutoff = cur_deep["cutoff"] if cur_deep else None
+    deep_cfg_ver = cur_deep["deep_config_version"] if cur_deep else None
+    deep_strat_ver = cur_deep["fast_strategy_version"] if cur_deep else None
+    deep_mode = cur_deep["mode"] if cur_deep else None
+    deep_facts_as_of = (cur_deep["facts_as_of"] or cur_deep["cutoff"]) if cur_deep else None
+
+    # 3. Current Technical plan (must match current_analysis_id to be valid/current)
+    cur_tech = None
+    if cur_aid is not None:
+        cur_tech = conn.execute(
+            "SELECT * FROM technical_plan WHERE cik = ? AND strategy_id = ? AND analysis_id = ? "
+            "ORDER BY cutoff DESC, id DESC LIMIT 1",
+            (ck, sid, cur_aid),
+        ).fetchone()
+    cur_tpid = int(cur_tech["id"]) if cur_tech else None
+    tech_cutoff = cur_tech["cutoff"] if cur_tech else None
+    tech_cfg_ver = cur_tech["config_version"] if cur_tech else None
+    tech_status = cur_tech["plan_status"] if cur_tech else None
+
+    # 4. Portfolio & Watchlist membership
+    pos_open = conn.execute(
+        "SELECT id FROM portfolio_position WHERE cik = ? AND strategy_id = ? AND status = 'open' LIMIT 1",
+        (ck, sid),
+    ).fetchone()
+    pos_closed = conn.execute(
+        "SELECT id FROM portfolio_position WHERE cik = ? AND strategy_id = ? AND status = 'closed' LIMIT 1",
+        (ck, sid),
+    ).fetchone()
+    wl_active = conn.execute(
+        "SELECT id FROM watchlist_item WHERE cik = ? AND strategy_id = ? AND status = 'active' LIMIT 1",
+        (ck, sid),
+    ).fetchone()
+
+    # If the pair has nothing at all, remove stale row if any
+    if not any((latest_fast_run_id, cur_aid, in_prog_aid, cur_tpid, pos_open, pos_closed, wl_active)):
+        conn.execute("DELETE FROM company_strategy_state WHERE cik = ? AND strategy_id = ?", (ck, sid))
+        if commit:
+            conn.commit()
+        return None
+
+    # 5. Stage determination — an unfinished DEEP run NEVER advances an already-reached stage!
+    if pos_open is not None:
+        stage = "portfolio"
+    elif wl_active is not None:
+        stage = "watchlist"
+    elif cur_tpid is not None and cur_aid is not None:
+        stage = "technical_done"
+    elif cur_aid is not None:
+        stage = "deep_done"
+    elif in_prog_aid is not None:
+        stage = "deep_in_progress"
+    elif pos_closed is not None:
+        stage = "exited"
+    elif fast_gate in ("auto", "manual"):
+        stage = "fast_candidate"
+    else:
+        stage = "fast_blocked"
+
+    # 6. Freshness & version checks
+    deep_age = _days_between(deep_cutoff, today)
+    deep_max = (
+        fcfg["portfolio_max_days"] if pos_open is not None
+        else (fcfg["watchlist_max_days"] if wl_active is not None else fcfg["candidate_max_days"])
+    )
+    deep_stale = bool(cur_aid is not None and deep_age is not None and deep_age > deep_max)
+    deep_ver_outdated = bool(
+        cur_aid is not None and version_outdated(deep_strat_ver, vers["fast"].get(sid))
+    )
+
+    tech_age = _days_between(tech_cutoff, today)
+    tech_stale = bool(cur_tpid is not None and tech_age is not None and tech_age > fcfg["technical_max_days"])
+    tech_ver_outdated = bool(cur_tpid is not None and version_outdated(tech_cfg_ver, vers["technical"]))
+
+    # 7. Active objective triggers recommending DEEP (ONLY valid when a finished DEEP exists!)
+    open_deep_triggers = 0
+    if cur_aid is not None:
+        open_deep_triggers = int(conn.execute(
+            "SELECT COUNT(*) FROM monitoring_event "
+            "WHERE cik = ? AND (strategy_id = ? OR strategy_id = '') "
+            "AND recommends_deep = 1 AND status IN ('unread', 'read')",
+            (ck, sid),
+        ).fetchone()[0])
+        # Also check latest review alert >= 2 on this analysis
+        rev = conn.execute(
+            "SELECT alert_level, thesis_state FROM review WHERE analysis_id = ? ORDER BY cutoff DESC, id DESC LIMIT 1",
+            (cur_aid,),
+        ).fetchone()
+        if rev and (int(rev["alert_level"] or 0) >= 2 or str(rev["thesis_state"] or "") in ("debilitada", "rota")):
+            open_deep_triggers = max(open_deep_triggers, 1)
+
+    needs_deep_review = 1 if (cur_aid is not None and (open_deep_triggers > 0 or deep_stale)) else 0
+
+    # `can_rerun_deep`: NEVER always on! Allowed ONLY when:
+    # - there is an active DEEP review need (trigger or staleness), OR
+    # - the company qualified again in a newer FAST cut after the last DEEP, OR
+    # - major/minor strategy/DEEP version bumped.
+    newer_fast_eligible = bool(
+        cur_aid is not None
+        and fast_cutoff
+        and deep_cutoff
+        and fast_cutoff > deep_cutoff
+        and fast_gate in ("auto", "manual")
+    )
+    can_rerun_deep = 1 if (cur_aid is not None and (needs_deep_review or newer_fast_eligible or deep_ver_outdated)) else 0
+
+    if needs_deep_review:
+        review_kind = "deep_required"
+    elif cur_aid is not None and (pos_open is not None or wl_active is not None):
+        review_kind = "price_only"
+    else:
+        review_kind = "none"
+
+    # Investable = passed all 3 stages (FAST + finished DEEP + Technical matching current DEEP)
+    # and neither DEEP nor Technical has expired by age (version bump marks outdated & enables rerun
+    # without erasing/blocking already completed analyses).
+    has_fast_ok = bool(latest_fast_run_id is not None and (fast_gate in ("auto", "manual") or cur_aid is not None))
+    is_investable = 1 if (
+        has_fast_ok
+        and cur_aid is not None
+        and cur_tpid is not None
+        and not deep_stale
+        and not tech_stale
+    ) else 0
+
+    row_data = {
+        "cik": ck,
+        "strategy_id": sid,
+        "stage": stage,
+        "latest_fast_run_id": latest_fast_run_id,
+        "fast_cutoff": fast_cutoff,
+        "fast_strategy_version": fast_strat_ver,
+        "fast_gate": fast_gate,
+        "fast_combined": fast_combined,
+        "fast_quality": fast_quality,
+        "fast_valuation": fast_valuation,
+        "fast_vprof": fast_vprof,
+        "current_analysis_id": cur_aid,
+        "in_progress_analysis_id": in_prog_aid,
+        "deep_cutoff": deep_cutoff,
+        "deep_config_version": deep_cfg_ver,
+        "deep_strategy_version": deep_strat_ver,
+        "deep_mode": deep_mode,
+        "deep_facts_as_of": deep_facts_as_of,
+        "current_technical_plan_id": cur_tpid,
+        "technical_cutoff": tech_cutoff,
+        "technical_config_version": tech_cfg_ver,
+        "technical_plan_status": tech_status,
+        "needs_deep_review": needs_deep_review,
+        "review_kind": review_kind,
+        "can_rerun_deep": can_rerun_deep,
+        "is_investable": is_investable,
+        "updated_at": _now(),
+    }
+    upsert(conn, "company_strategy_state", row_data, ["cik", "strategy_id"])
+    if commit:
+        conn.commit()
+    return row_data
+
+
+def sync_all_states(conn: sqlite3.Connection, as_of: Optional[str] = None) -> int:
+    """Rebuilds `company_strategy_state` for every known `(cik, strategy_id)` pair in SQLite."""
+    pairs = set()
+    queries = (
+        "SELECT fr.cik, f.strategy_id FROM fast_company_result fr JOIN fast_run f ON f.id = fr.fast_run_id WHERE f.is_control = 0",
+        "SELECT ds.cik, f.strategy_id FROM deep_selection ds JOIN fast_run f ON f.id = ds.fast_run_id WHERE f.is_control = 0",
+        "SELECT a.cik, a.strategy_id FROM analysis a LEFT JOIN fast_run f ON f.id = a.fast_run_id WHERE COALESCE(f.is_control, 0) = 0",
+        "SELECT cik, strategy_id FROM technical_plan",
+        "SELECT cik, strategy_id FROM watchlist_item",
+        "SELECT cik, strategy_id FROM portfolio_position WHERE strategy_id != 'EXTERNAL'",
+        "SELECT cik, strategy_id FROM company_strategy_state",
+    )
+    for sql in queries:
+        for r in conn.execute(sql).fetchall():
+            sid = normalize_strategy_id(r["strategy_id"], allow_external=False)
+            if r["cik"] and sid and sid not in ("EXTERNAL", "UNASSIGNED"):
+                pairs.add((str(r["cik"]).zfill(10), sid))
+
+    count = 0
+    for ck, sid in sorted(pairs):
+        if sync_pair_state(conn, ck, sid, as_of=as_of, commit=False) is not None:
+            count += 1
+    conn.commit()
+    return count
+
+
+# ---------------------------------------------------------------------------
+# Single-query reader + single allowed action per (CIK, strategy_id)
+# ---------------------------------------------------------------------------
+
+def enrich_state_row(row: Dict[str, Any], as_of: Optional[str] = None) -> Dict[str, Any]:
+    """Computes freshness flags and the ONE primary allowed action for a state row."""
+    today = _today_iso(as_of)
+    fcfg = freshness_config()
+    vers = active_versions()
+    sid = row["strategy_id"]
+    ticker = (row.get("ticker") or row["cik"]).upper()
+
+    fast_age = _days_between(row.get("fast_cutoff"), today)
+    fast_expired = bool(fast_age is not None and fast_age > fcfg["fast_max_days"])
+    fast_ver_old = version_outdated(row.get("fast_strategy_version"), vers["fast"].get(sid))
+
+    deep_age = _days_between(row.get("deep_cutoff"), today)
+    deep_max = (
+        fcfg["portfolio_max_days"] if row["stage"] == "portfolio"
+        else (fcfg["watchlist_max_days"] if row["stage"] == "watchlist" else fcfg["candidate_max_days"])
+    )
+    deep_expired = bool(row.get("current_analysis_id") and deep_age is not None and deep_age > deep_max)
+    deep_ver_old = bool(
+        row.get("current_analysis_id") and version_outdated(row.get("deep_strategy_version"), vers["fast"].get(sid))
+    )
+
+    tech_age = _days_between(row.get("technical_cutoff"), today)
+    tech_expired = bool(row.get("current_technical_plan_id") and tech_age is not None and tech_age > fcfg["technical_max_days"])
+    tech_ver_old = bool(
+        row.get("current_technical_plan_id") and version_outdated(row.get("technical_config_version"), vers["technical"])
+    )
+
+    # Strict single primary action according to stage order (points 29, 30, 42):
+    # - FAST eligible (no DEEP) -> run_deep (or continue_deep if one is in progress)
+    # - DEEP done, needs review -> review_deep (ONLY if can_rerun_deep == 1)
+    # - DEEP done, no valid Technical -> run_technical (Watchlist is also permitted from DEEP)
+    # - FAST + DEEP + Technical valid -> investable (Cartera or Watchlist) / monitor if already tracked
+    stage = row["stage"]
+    has_deep = bool(row.get("current_analysis_id"))
+    has_in_prog = bool(row.get("in_progress_analysis_id"))
+    has_valid_tech = bool(row.get("current_technical_plan_id") and not tech_expired and not tech_ver_old)
+    needs_rev = bool(row.get("needs_deep_review"))
+    can_rerun = bool(row.get("can_rerun_deep"))
+
+    if has_in_prog and not has_deep:
+        allowed_action = "continue_deep"
+        action_url = f"/deep"
+    elif not has_deep:
+        if row.get("fast_gate") in ("auto", "manual"):
+            allowed_action = "run_deep"
+            action_url = f"/fast"
+        else:
+            allowed_action = "none"
+            action_url = f"/fast"
+    elif needs_rev and can_rerun:
+        allowed_action = "review_deep"
+        action_url = f"/deep/{row['current_analysis_id']}"
+    elif not has_valid_tech:
+        allowed_action = "run_technical"
+        action_url = f"/technical?ticker={ticker}&strategy={sid}"
+    elif stage in ("portfolio", "watchlist"):
+        allowed_action = "monitor"
+        action_url = f"/company/{ticker}?strategy={sid}&tab=seguimiento"
+    else:
+        allowed_action = "investable"
+        action_url = f"/portfolio?prefill_ticker={ticker}&prefill_strategy={sid}"
+
+    return {
+        **row,
+        "ticker": ticker,
+        "strategy_label": strategy_label(sid),
+        "strategy_cli_key": strategy_cli_key(sid),
+        "stage_label": stage_label(stage),
+        "stage_color": stage_color(stage),
+        "review_kind_label": review_kind_label(row.get("review_kind")),
+        "can_add_watchlist": bool(has_deep and not deep_expired),
+        "can_run_technical": bool(has_deep),
+        "can_add_portfolio_recommended": bool(row.get("is_investable")),
+        "allowed_action": allowed_action,
+        "allowed_action_label": action_label(allowed_action),
+        "allowed_action_url": action_url,
+        "freshness": {
+            "fast_age_days": fast_age,
+            "fast_expired": fast_expired,
+            "fast_version_outdated": fast_ver_old,
+            "deep_age_days": deep_age,
+            "deep_max_days": deep_max,
+            "deep_expired": deep_expired,
+            "deep_version_outdated": deep_ver_old,
+            "technical_age_days": tech_age,
+            "technical_max_days": fcfg["technical_max_days"],
+            "technical_expired": tech_expired,
+            "technical_version_outdated": tech_ver_old,
+        },
+    }
+
+
+def get_pair_state(
+    conn: sqlite3.Connection,
+    cik: str,
+    strategy_id: str,
+    as_of: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Single function to read the authoritative state + allowed action of `(cik, strategy_id)`."""
+    sid = normalize_strategy_id(strategy_id, allow_external=False)
+    if not sid or sid in ("EXTERNAL", "UNASSIGNED"):
+        return None
+    ck = str(cik).strip().zfill(10)
+    r = conn.execute(
+        "SELECT s.*, c.ticker, c.name, c.industry, c.sic "
+        "FROM company_strategy_state s JOIN company c ON c.cik = s.cik "
+        "WHERE s.cik = ? AND s.strategy_id = ?",
+        (ck, sid),
+    ).fetchone()
+    if r is None:
+        return None
+    return enrich_state_row(dict(r), as_of=as_of)
+
+
+def list_states(
+    conn: sqlite3.Connection,
+    strategy_id: Optional[str] = None,
+    stage: Optional[str] = None,
+    investable_only: bool = False,
+    with_deep_only: bool = False,
+    as_of: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Lists authoritative `(cik, strategy_id)` states from `company_strategy_state`."""
+    where = ["1=1"]
+    params: List[Any] = []
+    if strategy_id:
+        sid = normalize_strategy_id(strategy_id, allow_external=False)
+        if sid:
+            where.append("s.strategy_id = ?")
+            params.append(sid)
+    if stage:
+        where.append("s.stage = ?")
+        params.append(stage)
+    if investable_only:
+        where.append("s.is_investable = 1")
+    if with_deep_only:
+        where.append("s.current_analysis_id IS NOT NULL")
+    rows = conn.execute(
+        "SELECT s.*, c.ticker, c.name, c.industry, c.sic "
+        "FROM company_strategy_state s JOIN company c ON c.cik = s.cik "
+        f"WHERE {' AND '.join(where)} "
+        "ORDER BY c.ticker, s.strategy_id",
+        tuple(params),
+    ).fetchall()
+    return [enrich_state_row(dict(r), as_of=as_of) for r in rows]
+
+
+def list_investable_pairs(conn: sqlite3.Connection, as_of: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Pairs that have completed FAST + DEEP + valid Technical (eligible for recommended Portfolio dropdown)."""
+    return list_states(conn, investable_only=True, as_of=as_of)
+
+
+def list_watchlist_eligible_pairs(conn: sqlite3.Connection, as_of: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Pairs with a finished DEEP analysis (eligible for Watchlist)."""
+    rows = list_states(conn, with_deep_only=True, as_of=as_of)
+    return [r for r in rows if r["can_add_watchlist"]]
+
+
+# ---------------------------------------------------------------------------
+# Closed catalog of recommended user tasks (points 33, 42, 62)
+# ---------------------------------------------------------------------------
+
+def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Closed catalog of 6 non-nagging user tasks; every item links to its single execution page."""
+    today = _today_iso(as_of)
+    fcfg = freshness_config()
+    vers = active_versions()
+    tasks: List[Dict[str, Any]] = []
+
+    # 1. Revisar Macro (Actualización general) if missing or > macro_max_days
+    macro_row = conn.execute(
+        "SELECT cutoff, alert_level, alert_label, payload_json FROM macro_snapshot ORDER BY cutoff DESC LIMIT 1"
+    ).fetchone()
+    macro_snap = json.loads(macro_row["payload_json"]) if macro_row and macro_row["payload_json"] else None
+    macro_age = _days_between(macro_row["cutoff"], today) if macro_row else None
+    if macro_row is None or (macro_age is not None and macro_age > fcfg["macro_max_days"]):
+        tasks.append({
+            "kind": "macro_update",
+            "priority": 1,
+            "severity": "amber",
+            "title": "Ejecutar Actualización general (Macro y empresas seguidas)",
+            "detail": (
+                "Todavía no hay corte Macro registrado."
+                if macro_row is None
+                else f"El último corte Macro tiene {macro_age} días (recomendado cada {fcfg['macro_max_days']} días)."
+            ),
+            "url": "/macro",
+            "cta": "Ir a Macro",
+        })
+
+    # 2. Actualizar FAST de <Estrategia> if stale (> 45d), version outdated, or suggested by Macro
+    macro_suggested_strats: set = set()
+    if macro_snap:
+        alloc = macro_snap.get("allocation") or {}
+        for sid, info in (alloc.get("strategies") or {}).items():
+            if info.get("suggest_fast") or float(info.get("tilt") or 0.0) >= 0.03:
+                macro_suggested_strats.add(normalize_strategy_id(sid, allow_external=False))
+    for sid in VALID_STRATEGIES:
+        fr = _latest_fast_run_for_strategy(conn, sid)
+        lbl = strategy_label(sid)
+        if fr is None:
+            tasks.append({
+                "kind": "run_fast",
+                "priority": 2,
+                "severity": "blue",
+                "strategy_id": sid,
+                "title": f"Lanzar FAST de {lbl}",
+                "detail": f"Aún no existe ningún corte FAST guardado para {lbl}.",
+                "url": "/fast",
+                "cta": "Ir a FAST",
+            })
+            continue
+        age = _days_between(fr["data_cutoff"], today)
+        ver_old = version_outdated(fr["strategy_version"], vers["fast"].get(sid))
+        reasons = []
+        if age is not None and age > fcfg["fast_max_days"]:
+            reasons.append(f"el último corte tiene {age} días (máx. {fcfg['fast_max_days']})")
+        if ver_old:
+            reasons.append(f"hay una nueva versión de la estrategia (v{vers['fast'].get(sid)})")
+        if sid in macro_suggested_strats and (age is None or age > 14):
+            reasons.append("el entorno Macro señala oportunidad en esta estrategia")
+        if reasons:
+            tasks.append({
+                "kind": "run_fast",
+                "priority": 2,
+                "severity": "amber" if (ver_old or (age or 0) > fcfg["fast_max_days"]) else "blue",
+                "strategy_id": sid,
+                "title": f"Actualizar FAST de {lbl}",
+                "detail": "Conviene rehacer el filtro porque " + " y ".join(reasons) + ".",
+                "url": "/fast",
+                "cta": "Ir a FAST",
+            })
+
+    # 3 & 4 & 5. Per-company tasks from company_strategy_state
+    states = list_states(conn, as_of=today)
+    new_deep_candidates = [s for s in states if s["stage"] == "fast_candidate" and s["fast_gate"] == "auto"]
+    for s in states:
+        if s["needs_deep_review"] and s["current_analysis_id"]:
+            tasks.append({
+                "kind": "review_deep",
+                "priority": 1,
+                "severity": "red",
+                "cik": s["cik"],
+                "ticker": s["ticker"],
+                "strategy_id": s["strategy_id"],
+                "title": f"Revisar DEEP de {s['ticker']} ({s['strategy_label']})",
+                "detail": (
+                    f"Análisis DEEP caducado ({s['freshness']['deep_age_days']} días)."
+                    if s["freshness"]["deep_expired"]
+                    else "Hay disparadores objetivos abiertos sobre esta empresa."
+                ),
+                "url": f"/deep/{s['current_analysis_id']}",
+                "cta": "Abrir DEEP",
+            })
+        elif s["current_analysis_id"] and not s["current_technical_plan_id"]:
+            # Only nudge Technical for companies that have finished DEEP and no plan yet
+            tasks.append({
+                "kind": "run_technical",
+                "priority": 3,
+                "severity": "blue",
+                "cik": s["cik"],
+                "ticker": s["ticker"],
+                "strategy_id": s["strategy_id"],
+                "title": f"Calcular análisis técnico de {s['ticker']} ({s['strategy_label']})",
+                "detail": "DEEP completado; falta el análisis técnico para definir tramos de entrada y pasar a invertible.",
+                "url": f"/technical?ticker={s['ticker']}&strategy={s['strategy_id']}",
+                "cta": "Ir a Análisis técnico",
+            })
+
+    if new_deep_candidates:
+        sample = ", ".join(f"{c['ticker']} ({c['strategy_label']})" for c in new_deep_candidates[:4])
+        extra = f" y {len(new_deep_candidates) - 4} más" if len(new_deep_candidates) > 4 else ""
+        tasks.append({
+            "kind": "run_deep",
+            "priority": 3,
+            "severity": "blue",
+            "title": f"Analizar DEEP ({len(new_deep_candidates)} candidata(s) FAST)",
+            "detail": f"Seleccionadas automáticamente sin DEEP aún: {sample}{extra}.",
+            "url": "/fast",
+            "cta": "Ver candidatas en FAST",
+        })
+
+    # 6. Revisar Watchlist if Macro alert >= 2 (Tensión / Pánico)
+    if macro_row and int(macro_row["alert_level"] or 0) >= 2:
+        wl_cnt = int(conn.execute("SELECT COUNT(*) FROM watchlist_item WHERE status = 'active'").fetchone()[0])
+        if wl_cnt > 0:
+            tasks.append({
+                "kind": "review_watchlist",
+                "priority": 2,
+                "severity": "red" if int(macro_row["alert_level"]) >= 3 else "amber",
+                "title": f"Revisar Watchlist (Macro en {macro_row['alert_label']})",
+                "detail": f"Entorno tenso en mercado; revisa tus {wl_cnt} empresa(s) en Watchlist por si entran en rango atractivo.",
+                "url": "/watchlist",
+                "cta": "Ir a Watchlist",
+            })
+
+    tasks.sort(key=lambda t: (t["priority"], t["title"]))
+    return tasks
+
+
+# ---------------------------------------------------------------------------
+# Importing FAST, Macro & Technical artifacts into SQLite (no more UI disk reads)
+# ---------------------------------------------------------------------------
+
+def _render_bias_html(bias_report: Any, scores_payload: Dict[str, Any], sel_cfg: Dict[str, Any]) -> str:
+    """Renders a compact HTML summary of FAST cohort biases + auto/manual selectable companies."""
+    auto_t = float(sel_cfg.get("auto_threshold", 85))
+    manual_t = float(sel_cfg.get("manual_threshold", 75))
+    qmin = float(sel_cfg.get("min_quality", 60))
+    parts: List[str] = []
+    parts.append(
+        f"<p class='small text-secondary mb-2'>Umbrales activos: calidad mínima <strong>{qmin:g}</strong> · "
+        f"selección automática <strong>≥ {auto_t:g}</strong> · zona manual <strong>{manual_t:g}–{auto_t:g}</strong>.</p>"
+    )
+    if isinstance(bias_report, dict):
+        items = []
+        for k, v in bias_report.items():
+            if isinstance(v, (int, float, str)):
+                items.append(f"<li><strong>{html.escape(str(k))}:</strong> {html.escape(str(v))}</li>")
+            elif isinstance(v, dict):
+                sub = ", ".join(f"{sk}: {sv}" for sk, sv in list(v.items())[:6])
+                items.append(f"<li><strong>{html.escape(str(k))}:</strong> {html.escape(sub)}</li>")
+        if items:
+            parts.append("<ul class='small mb-2'>" + "".join(items) + "</ul>")
+    elif isinstance(bias_report, str) and bias_report.strip():
+        lines = [ln.strip() for ln in bias_report.splitlines() if ln.strip()][:20]
+        parts.append("<ul class='small mb-2'>" + "".join(f"<li>{html.escape(ln.lstrip('#-* '))}</li>" for ln in lines) + "</ul>")
+
+    comps = scores_payload.get("companies") or []
+    sel_rows = []
+    for rec in comps:
+        sel = rec.get("selection") or {}
+        gate = str(sel.get("gate") or ("auto" if sel.get("selected") else "blocked")).lower()
+        if gate in ("auto", "manual"):
+            sel_rows.append((gate, rec.get("ticker", ""), rec.get("name", ""), sel.get("combined"), (rec.get("quality") or {}).get("score")))
+    if sel_rows:
+        parts.append("<div class='small fw-semibold mb-1'>Empresas seleccionables (automáticas y manuales):</div>")
+        parts.append("<ul class='small mb-0'>")
+        for gate, tk, nm, comb, qual in sel_rows[:25]:
+            badge = "Automática" if gate == "auto" else "Manual"
+            c_txt = f"{float(comb):.1f}" if comb is not None else "—"
+            q_txt = f"{float(qual):.1f}" if qual is not None else "—"
+            parts.append(
+                f"<li><strong>{html.escape(str(tk))}</strong> ({html.escape(str(nm))}) — {badge} · combinada {c_txt}, calidad {q_txt}</li>"
+            )
+        parts.append("</ul>")
+    return "\n".join(parts)
+
+
+def _strategy_selection_cfg(strategy_id: str) -> Dict[str, Any]:
+    for p in (REPO_ROOT / "config" / "strategies").glob("*.json"):
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if str(raw.get("strategy_id") or "").upper() == strategy_id.upper():
+            return dict(raw.get("selection") or {})
+    return {"min_quality": 60, "auto_threshold": 85, "manual_threshold": 75, "max_auto_companies": 10}
+
+
+def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[int]:
+    """Imports one FAST run directory (`run.json`, `company_scores.json`, `filter.json`) into SQLite."""
+    rpath = Path(run_dir).resolve()
+    scores_path = rpath / "company_scores.json"
+    if not scores_path.is_file():
+        return None
+    run_meta = json.loads((rpath / "run.json").read_text(encoding="utf-8")) if (rpath / "run.json").is_file() else {}
+    scores = json.loads(scores_path.read_text(encoding="utf-8"))
+
+    raw_sid = run_meta.get("strategy_id") or scores.get("strategy_id") or ""
+    sid = normalize_strategy_id(raw_sid, allow_external=False)
+    if sid not in VALID_STRATEGIES:
+        return None
+    cutoff = str(run_meta.get("data_cutoff") or scores.get("data_cutoff") or rpath.name[:10])[:10]
+    strat_ver = str(run_meta.get("strategy_version") or scores.get("strategy_version") or "")
+    commit_sha = str(run_meta.get("code_commit") or scores.get("code_commit") or "")
+    cf_mod = str(((run_meta.get("companyfacts_zip") or {}).get("sec_last_modified")) or "")
+    is_control = 1 if "control_" in rpath.name.lower() or "control_" in str(rpath).lower() else 0
+
+    sel_cfg = _strategy_selection_cfg(sid)
+    qmin = float(sel_cfg.get("min_quality", 60))
+    auto_t = float(sel_cfg.get("auto_threshold", 85))
+    manual_t = float(sel_cfg.get("manual_threshold", 75))
+    max_auto = int(sel_cfg.get("max_auto_companies", 10))
+
+    # Build funnel counts from filter.json if present
+    filter_counts: Dict[str, Any] = {}
+    filter_by_cik: Dict[str, Dict[str, Any]] = {}
+    fpath = rpath / "filter.json"
+    if fpath.is_file():
+        try:
+            fdata = json.loads(fpath.read_text(encoding="utf-8"))
+            filter_counts = dict(fdata.get("counts") or {})
+            for rec in fdata.get("companies") or []:
+                ck = str(rec.get("cik") or "").zfill(10)
+                if ck:
+                    filter_by_cik[ck] = rec
+        except Exception:
+            pass
+
+    bias_src = scores.get("bias_report")
+    if not bias_src and (rpath / "bias_report.md").is_file():
+        bias_src = (rpath / "bias_report.md").read_text(encoding="utf-8", errors="replace")
+    bias_html = _render_bias_html(bias_src, scores, sel_cfg)
+
+    # Check if run_dir already registered in fast_run
+    existing = conn.execute("SELECT id FROM fast_run WHERE run_dir = ?", (str(rpath),)).fetchone()
+    if existing is None:
+        # Also match by run_name + strategy_id + data_cutoff
+        existing = conn.execute(
+            "SELECT id FROM fast_run WHERE run_name = ? AND strategy_id = ? AND data_cutoff = ?",
+            (rpath.name, sid, cutoff),
+        ).fetchone()
+
+    comps_in = scores.get("companies") or []
+    auto_used = 0
+    prepared: List[Dict[str, Any]] = []
+    seen_ciks: set = set()
+    for idx, rec in enumerate(comps_in, start=1):
+        ck = str(rec.get("cik") or "").zfill(10)
+        if not ck or ck in seen_ciks:
+            continue
+        seen_ciks.add(ck)
+        tk = str(rec.get("ticker") or ck).upper()
+        nm = str(rec.get("name") or tk)
+        q_d = rec.get("quality") or {}
+        v_d = rec.get("valuation") or {}
+        sel_d = rec.get("selection") or {}
+        cls_d = rec.get("classification") or {}
+        ten_k_d = rec.get("ten_k_check") or {}
+        ten_k_st = str(ten_k_d.get("status") if isinstance(ten_k_d, dict) else ten_k_d or "").strip()
+
+        qual = q_d.get("score")
+        comb = sel_d.get("combined")
+        covered = bool(q_d.get("covered", True))
+        if not covered or qual is None or float(qual) < qmin or comb is None or ten_k_st == "BLOCKED":
+            gate = "blocked"
+        elif float(comb) >= auto_t:
+            if auto_used < max_auto:
+                auto_used += 1
+                gate = "auto"
+            else:
+                gate = "manual"
+        elif float(comb) >= manual_t:
+            gate = "manual"
+        else:
+            gate = "blocked"
+
+        pen_list = q_d.get("penalties") or []
+        if isinstance(pen_list, list):
+            pen_txt = "; ".join(
+                f"{p.get('id', '')} {p.get('points', p.get('factor', ''))}".strip()
+                if isinstance(p, dict) else str(p)
+                for p in pen_list
+            )
+        else:
+            pen_txt = str(pen_list or "")
+
+        pillars = {}
+        for pk, pv in (q_d.get("pillars") or {}).items():
+            pillars[pk] = pv.get("score") if isinstance(pv, dict) else pv
+
+        vprof = v_d.get("profitable_score")
+        if vprof is None:
+            vprof = v_d.get("score")
+
+        prepared.append({
+            "cik": ck,
+            "ticker": tk,
+            "name": nm,
+            "sic": str(rec.get("sic") or ""),
+            "industry": str(cls_d.get("industry") or rec.get("industry") or ""),
+            "rank": int(sel_d.get("rank") or idx),
+            "passed_filter": 1,
+            "failure_type": "",
+            "failure_reasons": "",
+            "gate": gate,
+            "selected": 1 if gate == "auto" else 0,
+            "covered": 1 if covered else 0,
+            "quality": float(qual) if qual is not None else None,
+            "quality_before_penalties": float(q_d["before_penalties"]) if q_d.get("before_penalties") is not None else None,
+            "penalty_factor": float(q_d["penalty_factor"]) if q_d.get("penalty_factor") is not None else None,
+            "valuation": float(v_d["score"]) if v_d.get("score") is not None else None,
+            "vprof": float(vprof) if vprof is not None else None,
+            "combined": float(comb) if comb is not None else None,
+            "ten_k_check": ten_k_st,
+            "business_model": str(cls_d.get("business_model") or ""),
+            "life_cycle": str(cls_d.get("life_cycle_adjusted") or cls_d.get("life_cycle") or ""),
+            "penalties": pen_txt,
+            "reason": str(sel_d.get("reason") or ""),
+            "pillars_json": json.dumps(pillars, ensure_ascii=False),
+        })
+
+    # Also keep failed filter rows ONLY for companies already tracked in Portfolio/Watchlist (for exit checks)
+    tracked_ciks = {
+        r["cik"]
+        for r in conn.execute(
+            "SELECT cik FROM portfolio_position WHERE status='open' UNION SELECT cik FROM watchlist_item WHERE status='active'"
+        ).fetchall()
+    }
+    for ck in tracked_ciks:
+        if ck in seen_ciks or ck not in filter_by_cik:
+            continue
+        frec = filter_by_cik[ck]
+        if frec.get("passed"):
+            continue
+        seen_ciks.add(ck)
+        prepared.append({
+            "cik": ck,
+            "ticker": str(frec.get("ticker") or ck).upper(),
+            "name": str(frec.get("name") or frec.get("ticker") or ck),
+            "sic": str(frec.get("sic") or ""),
+            "industry": str(frec.get("industry") or ""),
+            "rank": None,
+            "passed_filter": 0,
+            "failure_type": str(frec.get("failure_type") or "mandate"),
+            "failure_reasons": "; ".join(str(x) for x in (frec.get("reasons") or [])[:4]),
+            "gate": "blocked",
+            "selected": 0,
+            "covered": 0,
+            "quality": None,
+            "quality_before_penalties": None,
+            "penalty_factor": None,
+            "valuation": None,
+            "vprof": None,
+            "combined": None,
+            "ten_k_check": "",
+            "business_model": "",
+            "life_cycle": "",
+            "penalties": "",
+            "reason": "; ".join(str(x) for x in (frec.get("reasons") or [])[:2]),
+            "pillars_json": "{}",
+        })
+
+    summary = {
+        "scored": sum(1 for r in prepared if r["passed_filter"] == 1),
+        "selected": sum(1 for r in prepared if r["gate"] == "auto"),
+        "manual_eligible": sum(1 for r in prepared if r["gate"] == "manual"),
+        "blocked": sum(1 for r in prepared if r["passed_filter"] == 1 and r["gate"] == "blocked"),
+        "auto_threshold": auto_t,
+        "manual_threshold": manual_t,
+        "min_quality": qmin,
+        "max_auto_companies": max_auto,
+        "universe": filter_counts.get("total") or scores.get("universe_size"),
+        "hygiene_passed": filter_counts.get("hygiene_passed"),
+        "mandate_passed": filter_counts.get("passed") or scores.get("survivors"),
+        "distress_blocked": scores.get("distress_blocked"),
+    }
+
+    if existing is None:
+        cur = conn.execute(
+            "INSERT INTO fast_run (run_dir, run_name, strategy_id, strategy_key, strategy_version, "
+            "data_cutoff, code_commit, companyfacts_modified, imported_at, summary_json, bias_html, is_control) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                str(rpath), rpath.name, sid, strategy_cli_key(sid), strat_ver,
+                cutoff, commit_sha, cf_mod, _now(),
+                json.dumps(summary, ensure_ascii=False), bias_html, is_control,
+            ),
+        )
+        run_id = int(cur.lastrowid)
+    else:
+        run_id = int(existing["id"])
+        conn.execute(
+            "UPDATE fast_run SET run_name=?, strategy_id=?, strategy_key=?, strategy_version=?, "
+            "data_cutoff=?, code_commit=?, summary_json=?, bias_html=?, is_control=? WHERE id=?",
+            (
+                rpath.name, sid, strategy_cli_key(sid), strat_ver, cutoff, commit_sha,
+                json.dumps(summary, ensure_ascii=False), bias_html, is_control, run_id,
+            ),
+        )
+
+    for rec in prepared:
+        ensure_company(conn, rec["cik"], rec["ticker"], rec["name"], rec["sic"], rec["industry"], is_external=False)
+        upsert(
+            conn,
+            "fast_company_result",
+            {
+                "fast_run_id": run_id,
+                "cik": rec["cik"],
+                "ticker": rec["ticker"],
+                "name": rec["name"],
+                "rank": rec["rank"],
+                "passed_filter": rec["passed_filter"],
+                "failure_type": rec["failure_type"],
+                "failure_reasons": rec["failure_reasons"],
+                "gate": rec["gate"],
+                "selected": rec["selected"],
+                "covered": rec["covered"],
+                "quality": rec["quality"],
+                "quality_before_penalties": rec["quality_before_penalties"],
+                "penalty_factor": rec["penalty_factor"],
+                "valuation": rec["valuation"],
+                "vprof": rec["vprof"],
+                "combined": rec["combined"],
+                "ten_k_check": rec["ten_k_check"],
+                "industry": rec["industry"],
+                "business_model": rec["business_model"],
+                "life_cycle": rec["life_cycle"],
+                "penalties": rec["penalties"],
+                "reason": rec["reason"],
+                "pillars_json": rec["pillars_json"],
+            },
+            ["fast_run_id", "cik"],
+        )
+
+    # Mark latest non-control run per strategy
+    _refresh_latest_fast_flags(conn)
+    conn.commit()
+    return run_id
+
+
+def _refresh_latest_fast_flags(conn: sqlite3.Connection) -> None:
+    conn.execute("UPDATE fast_run SET is_latest = 0")
+    for sid in VALID_STRATEGIES:
+        row = conn.execute(
+            "SELECT id FROM fast_run WHERE strategy_id = ? AND is_control = 0 "
+            "ORDER BY data_cutoff DESC, id DESC LIMIT 1",
+            (sid,),
+        ).fetchone()
+        if row is not None:
+            conn.execute("UPDATE fast_run SET is_latest = 1 WHERE id = ?", (row["id"],))
+
+
+def _build_macro_charts_from_cache(cutoff: str, max_years: int = 10) -> Dict[str, Any]:
+    """Reads cached FRED/Yahoo macro CSVs once at generation/import time to store chart series in DB."""
+    import csv
+
+    cache_dir = settings.DATA_DIR / "cache" / "macro"
+    if not cache_dir.is_dir():
+        return {}
+    start_iso = (date.fromisoformat(cutoff) - timedelta(days=365 * max_years)).isoformat()
+
+    def _read(fname: str) -> List[List[Any]]:
+        p = cache_dir / fname
+        if not p.is_file():
+            return []
+        pts: List[List[Any]] = []
+        with p.open("r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                dt = (row.get("date") or row.get("datetime") or "").strip()[:10]
+                if not dt or dt < start_iso or dt > cutoff:
+                    continue
+                raw_v = row.get("value") if "value" in row else row.get("close")
+                try:
+                    v = float(raw_v)
+                    if v == v:
+                        pts.append([dt, round(v, 4)])
+                except (TypeError, ValueError):
+                    continue
+        return pts
+
+    spy_all = _read("yahoo_SPY.csv")
+    spy_sma200: List[List[Any]] = []
+    closes: List[float] = []
+    for dt, val in spy_all:
+        closes.append(val)
+        sma = round(sum(closes[-200:]) / 200.0, 2) if len(closes) >= 200 else None
+        spy_sma200.append([dt, sma])
+
+    return {
+        "us10y": _read("fred_DGS10.csv"),
+        "real10y": _read("fred_DFII10.csv"),
+        "hy": _read("fred_BAMLH0A0HYM2.csv"),
+        "bbb": _read("fred_BAMLC0A4CBBB.csv"),
+        "curve": _read("fred_T10Y2Y.csv"),
+        "vix": _read("yahoo_VIX.csv"),
+        "vix3m": _read("yahoo_VIX3M.csv"),
+        "spy": spy_all,
+        "spy_sma200": spy_sma200,
+    }
+
+
+def save_macro_snapshot(
+    conn: sqlite3.Connection,
+    snap: Dict[str, Any],
+    charts: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Persists a macro snapshot and its chart series into `macro_snapshot`."""
+    cutoff = str(snap.get("cutoff") or date.today().isoformat())[:10]
+    tac = snap.get("tactical") or {}
+    ch = charts if charts is not None else _build_macro_charts_from_cache(cutoff)
+    upsert(
+        conn,
+        "macro_snapshot",
+        {
+            "cutoff": cutoff,
+            "macro_config_version": str(snap.get("macro_config_version") or ""),
+            "alert_level": int(tac.get("alert_level") or 0),
+            "alert_label": str(tac.get("alert_label") or ""),
+            "payload_json": snap,
+            "technical_contract_json": snap.get("technical_contract") or {},
+            "charts_json": ch,
+            "explain_json": snap.get("llm_commentary"),
+            "created_at": _now(),
+        },
+        ["cutoff"],
+    )
+    conn.commit()
+
+
+def import_legacy_files_to_db(conn: sqlite3.Connection) -> Dict[str, Any]:
+    """One-shot / idempotent migration of `data/runs/`, `data/macro/` and `data/technical/` into SQLite."""
+    report = {
+        "fast_imported": [],
+        "fast_skipped_control": [],
+        "macro_imported": [],
+        "technical_imported": [],
+        "states_synced": 0,
+    }
+
+    # 1. FAST runs in data/runs/ (skip control_* runs unless already referenced by fast_run)
+    rdir = settings.DATA_DIR / "runs"
+    if rdir.is_dir():
+        for p in sorted(rdir.iterdir()):
+            if not p.is_dir() or not (p / "company_scores.json").is_file():
+                continue
+            if p.name.startswith("control_"):
+                report["fast_skipped_control"].append(p.name)
+                continue
+            rid = import_fast_run_to_db(conn, p)
+            if rid is not None:
+                report["fast_imported"].append(p.name)
+
+    # Also backfill run_name / strategy_key on any pre-existing fast_run rows
+    for fr in conn.execute("SELECT id, run_dir, strategy_id, run_name FROM fast_run").fetchall():
+        rname = fr["run_name"] or Path(str(fr["run_dir"] or "")).name
+        skey = strategy_cli_key(fr["strategy_id"])
+        conn.execute("UPDATE fast_run SET run_name=?, strategy_key=? WHERE id=?", (rname, skey, fr["id"]))
+    _refresh_latest_fast_flags(conn)
+
+    # 2. Macro snapshots in data/macro/*.json
+    mdir = settings.DATA_DIR / "macro"
+    if mdir.is_dir():
+        for p in sorted(mdir.glob("*.json")):
+            try:
+                snap = json.loads(p.read_text(encoding="utf-8"))
+                if not snap.get("cutoff"):
+                    snap["cutoff"] = p.stem
+                save_macro_snapshot(conn, snap)
+                report["macro_imported"].append(p.stem)
+            except Exception:
+                continue
+
+    # 3. Technical plans in data/technical/*.json that aren't in `technical_plan` yet
+    tdir = settings.DATA_DIR / "technical"
+    if tdir.is_dir():
+        for p in sorted(tdir.glob("*.json")):
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                plan = raw.get("plan") or {}
+                prof = raw.get("profile") or {}
+                aid = plan.get("deep_analysis_id")
+                if not aid:
+                    continue
+                arow = conn.execute("SELECT id, cik, strategy_id, mode, stage FROM analysis WHERE id=?", (aid,)).fetchone()
+                if arow is None or arow["stage"] != "done":
+                    continue
+                cut = str(plan.get("analysis_date") or p.stem.split("_", 1)[0])[:10]
+                exists = conn.execute(
+                    "SELECT 1 FROM technical_plan WHERE cik=? AND strategy_id=? AND cutoff=?",
+                    (arow["cik"], arow["strategy_id"], cut),
+                ).fetchone()
+                if exists:
+                    continue
+                align = plan.get("price_valuation_alignment") or {}
+                fc = plan.get("fundamental_context") or {}
+                mc = plan.get("macro_context") or {}
+                upsert(
+                    conn,
+                    "technical_plan",
+                    {
+                        "cik": arow["cik"],
+                        "strategy_id": arow["strategy_id"],
+                        "ticker": str(plan.get("ticker") or "").upper(),
+                        "analysis_id": int(aid),
+                        "analysis_mode": arow["mode"],
+                        "cutoff": cut,
+                        "config_version": str(plan.get("config_version") or ""),
+                        "price": align.get("current_price"),
+                        "max_acceptable_price": align.get("maximum_acceptable_price"),
+                        "plan_status": plan.get("plan_status") or "MONITOR_ONLY",
+                        "regime": (prof.get("regime") or {}).get("value"),
+                        "extension": (prof.get("extension") or {}).get("extension_status"),
+                        "technical_reliability": plan.get("technical_reliability"),
+                        "allow_average_down": 1 if plan.get("allow_average_down") else 0,
+                        "allow_pyramiding": 1 if plan.get("allow_pyramiding") else 0,
+                        "thesis_state": fc.get("thesis_state"),
+                        "alert_level": fc.get("alert_level"),
+                        "macro_alert_level": int(mc.get("alert_level") or 0),
+                        "profile_json": prof,
+                        "plan_json": plan,
+                        "explain_json": raw.get("llm_commentary"),
+                        "created_at": _now(),
+                    },
+                    ["cik", "strategy_id", "cutoff"],
+                )
+                report["technical_imported"].append(p.name)
+            except Exception:
+                continue
+
+    conn.commit()
+    report["states_synced"] = sync_all_states(conn)
+    return report
+
+
+# ---------------------------------------------------------------------------
+# Retention policy cleanup (Decision D3 / point 45)
+# ---------------------------------------------------------------------------
+
+def cleanup_retention(
+    conn: sqlite3.Connection,
+    as_of: Optional[str] = None,
+    dry_run: bool = False,
+) -> Dict[str, Any]:
+    """Applies approved retention policy (D3):
+    - Keeps Portfolio (open & closed), active Watchlist, all DEEP analyses of Portfolio/Watchlist
+      companies, `llm_call` / `reading`, latest FAST cohort per strategy, and Macro <= 90 days.
+    - After `retention_days` (14d), prunes:
+      * non-tracked companies from older FAST cohorts (keeping rows of tracked companies for Seguimiento);
+      * unfinished or untracked DEEP analyses + technical plans older than 14 days;
+      * control runs not linked to tracked companies;
+      * Macro snapshots older than `macro_retention_days` (90d), always keeping the latest one.
+    """
+    today = date.fromisoformat(_today_iso(as_of))
+    fcfg = freshness_config()
+    cutoff_14d = (today - timedelta(days=fcfg["retention_days"])).isoformat()
+    cutoff_macro = (today - timedelta(days=fcfg["macro_retention_days"])).isoformat()
+
+    # Protected CIKs: any company ever in Portfolio or active in Watchlist
+    protected_ciks = {
+        r["cik"]
+        for r in conn.execute(
+            "SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active'"
+        ).fetchall()
+    }
+
+    # Protected analysis IDs: referenced by Portfolio/Watchlist, journal_trade_snapshot, or monitoring_event
+    protected_aids = {
+        int(r["id"])
+        for r in conn.execute(
+            "SELECT id FROM analysis WHERE cik IN ("
+            "  SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active'"
+            ") "
+            "UNION SELECT analysis_id AS id FROM journal_trade_snapshot WHERE analysis_id IS NOT NULL "
+            "UNION SELECT resolved_by_analysis_id AS id FROM monitoring_event WHERE resolved_by_analysis_id IS NOT NULL"
+        ).fetchall()
+    }
+
+    # 1. Untracked or abandoned DEEP analyses older than 14 days
+    stale_analyses = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT a.id, a.cik, a.strategy_id, a.stage, a.cutoff, a.updated_at, COALESCE(f.is_control, 0) AS is_control "
+            "FROM analysis a LEFT JOIN fast_run f ON f.id = a.fast_run_id"
+        ).fetchall()
+        if int(r["id"]) not in protected_aids
+        and (
+            int(r["is_control"]) == 1
+            or (r["stage"] != "done" and str(r["updated_at"] or r["cutoff"] or "")[:10] < cutoff_14d)
+            or (r["cik"] not in protected_ciks and str(r["cutoff"] or "")[:10] < cutoff_14d)
+        )
+    ]
+
+    # 2. Old FAST company results (not latest cohort, not protected CIK, older than 14 days)
+    stale_fast_rows = int(conn.execute(
+        "SELECT COUNT(*) FROM fast_company_result fr "
+        "JOIN fast_run f ON f.id = fr.fast_run_id "
+        "WHERE f.is_latest = 0 AND f.data_cutoff < ? "
+        "AND fr.cik NOT IN (SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active')",
+        (cutoff_14d,),
+    ).fetchone()[0])
+
+    # 3. Old Macro snapshots (> 90 days, never deleting the latest one)
+    latest_macro = conn.execute("SELECT cutoff FROM macro_snapshot ORDER BY cutoff DESC LIMIT 1").fetchone()
+    latest_macro_cut = latest_macro["cutoff"] if latest_macro else ""
+    stale_macros = [
+        r["cutoff"]
+        for r in conn.execute(
+            "SELECT cutoff FROM macro_snapshot WHERE cutoff < ? AND cutoff != ?",
+            (cutoff_macro, latest_macro_cut),
+        ).fetchall()
+    ]
+
+    summary = {
+        "dry_run": dry_run,
+        "cutoff_14d": cutoff_14d,
+        "cutoff_macro": cutoff_macro,
+        "pruned_analyses": [a["id"] for a in stale_analyses],
+        "pruned_fast_company_results": stale_fast_rows,
+        "pruned_macro_snapshots": stale_macros,
+        "pruned_fast_runs": [],
+    }
+
+    if dry_run:
+        return summary
+
+    # Delete stale analyses and their child rows (never touches `llm_call` or `reading`)
+    for a in stale_analyses:
+        aid = int(a["id"])
+        conn.execute("UPDATE company_strategy_state SET current_analysis_id = NULL WHERE current_analysis_id = ?", (aid,))
+        conn.execute("UPDATE company_strategy_state SET in_progress_analysis_id = NULL WHERE in_progress_analysis_id = ?", (aid,))
+        conn.execute(
+            "UPDATE company_strategy_state SET current_technical_plan_id = NULL "
+            "WHERE current_technical_plan_id IN (SELECT id FROM technical_plan WHERE analysis_id = ?)",
+            (aid,),
+        )
+        conn.execute("DELETE FROM technical_plan WHERE analysis_id = ?", (aid,))
+        conn.execute("DELETE FROM analysis_reconciliation WHERE prev_analysis_id = ? OR new_analysis_id = ?", (aid, aid))
+        conn.execute("DELETE FROM review WHERE analysis_id = ?", (aid,))
+        conn.execute("DELETE FROM rule_check WHERE rule_id IN (SELECT id FROM rule WHERE analysis_id = ?)", (aid,))
+        conn.execute("DELETE FROM rule WHERE analysis_id = ?", (aid,))
+        for tbl in ("signal", "argument", "scenario", "assumption", "projection", "result", "narrative"):
+            conn.execute(f"DELETE FROM {tbl} WHERE analysis_id = ?", (aid,))
+        conn.execute("DELETE FROM analysis WHERE id = ?", (aid,))
+
+    # Prune old untracked FAST results
+    conn.execute(
+        "DELETE FROM fast_company_result WHERE fast_run_id IN ("
+        "  SELECT id FROM fast_run WHERE is_latest = 0 AND data_cutoff < ?"
+        ") AND cik NOT IN (SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active')",
+        (cutoff_14d,),
+    )
+
+    # Remove empty non-latest / control fast_run rows no longer referenced by analysis or fast_company_result
+    empty_runs = [
+        int(r["id"])
+        for r in conn.execute(
+            "SELECT f.id FROM fast_run f "
+            "WHERE (f.is_control = 1 OR (f.is_latest = 0 AND f.data_cutoff < ?)) "
+            "AND NOT EXISTS (SELECT 1 FROM analysis a WHERE a.fast_run_id = f.id) "
+            "AND NOT EXISTS (SELECT 1 FROM fast_company_result fr WHERE fr.fast_run_id = f.id)",
+            (cutoff_14d,),
+        ).fetchall()
+    ]
+    for rid in empty_runs:
+        conn.execute("UPDATE company_strategy_state SET latest_fast_run_id = NULL WHERE latest_fast_run_id = ?", (rid,))
+        conn.execute("DELETE FROM deep_selection WHERE fast_run_id = ?", (rid,))
+        conn.execute("DELETE FROM fast_run WHERE id = ?", (rid,))
+    summary["pruned_fast_runs"] = empty_runs
+
+    # Prune old macro snapshots
+    for mcut in stale_macros:
+        conn.execute("DELETE FROM macro_snapshot WHERE cutoff = ?", (mcut,))
+
+    # Prune finished background_task logs older than 14 days
+    conn.execute(
+        "DELETE FROM background_task WHERE status != 'running' AND substr(started_at, 1, 10) < ?",
+        (cutoff_14d,),
+    )
+
+    conn.commit()
+    sync_all_states(conn, as_of=_today_iso(as_of))
+    return summary

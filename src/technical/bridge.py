@@ -254,20 +254,36 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     }
 
 
-def load_macro_contract(cutoff: str, online: bool = False) -> Dict[str, Any]:
-    """Loads `technical_contract` from `data/macro/<cutoff>.json` (or computes from cached macro series)."""
-    macro_file = settings.DATA_DIR / "macro" / f"{cutoff}.json"
-    if macro_file.is_file():
-        try:
-            snap = json.loads(macro_file.read_text(encoding="utf-8"))
-            if snap.get("technical_contract"):
-                return {
-                    **snap["technical_contract"],
-                    "source": str(macro_file),
-                    "deep_context_line": snap.get("deep_context_line", ""),
-                }
-        except Exception:
-            pass
+def load_macro_contract(cutoff: str, online: bool = False, conn: Optional[sqlite3.Connection] = None) -> Dict[str, Any]:
+    """Loads `technical_contract` from SQLite `macro_snapshot` (or evaluates from cached/online macro series)."""
+    own_conn = False
+    if conn is None:
+        from src.db import connect, db_path
+        if db_path().is_file():
+            conn = connect()
+            own_conn = True
+    try:
+        if conn is not None:
+            row = conn.execute(
+                "SELECT cutoff, payload_json, technical_contract_json FROM macro_snapshot "
+                "WHERE cutoff <= ? ORDER BY cutoff DESC LIMIT 1",
+                (cutoff,),
+            ).fetchone()
+            if row is not None:
+                tc = json.loads(row["technical_contract_json"] or "{}")
+                snap = json.loads(row["payload_json"] or "{}")
+                if tc:
+                    return {
+                        **tc,
+                        "source": f"sqlite:macro_snapshot:{row['cutoff']}",
+                        "deep_context_line": snap.get("deep_context_line", ""),
+                    }
+    except Exception:
+        pass
+    finally:
+        if own_conn and conn is not None:
+            conn.close()
+
     # Fallback: evaluate deterministically from cached/online macro series
     series = load_all_series(cutoff, online=online)
     snap = macro_engine.evaluate(series, cutoff, internal={})

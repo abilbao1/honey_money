@@ -51,8 +51,9 @@ class StrategyError(ValueError):
 
 
 def path_of(name: str) -> Path:
-    if name in STRATEGY_FILES:
-        return STRATEGIES_DIR / STRATEGY_FILES[name]
+    alias = {"small-cap": "small", "small_cap": "small", "mid_large": "mid-large", "value_investing": "value-investing"}.get(name, name)
+    if alias in STRATEGY_FILES:
+        return STRATEGIES_DIR / STRATEGY_FILES[alias]
     p = Path(name)
     if p.suffix == ".json" and p.is_file():
         return p.resolve()
@@ -61,7 +62,8 @@ def path_of(name: str) -> Path:
 
 def key_of(name: str) -> str:
     """Short name used in file names: the CLI key, or the file name of a strategy given by path."""
-    return name if name in STRATEGY_FILES else Path(name).stem
+    alias = {"small-cap": "small", "small_cap": "small", "mid_large": "mid-large", "value_investing": "value-investing"}.get(name, name)
+    return alias if alias in STRATEGY_FILES else Path(name).stem
 
 
 def _keys(d: Dict[str, Any], allowed: set, where: str, required: set = frozenset()) -> None:

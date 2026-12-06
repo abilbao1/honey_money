@@ -18,7 +18,8 @@ def _seed_companies(conn):
     ]:
         conn.execute("INSERT INTO company (cik, ticker, name) VALUES (?,?,?)", (cik, tk, name))
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, data_cutoff) VALUES (1, 'r1', 'VALUE_INVESTING', '2026-11-22')")
-    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, inputs_key) VALUES (10, '0000910521', 1, '2026-11-22', 'done', 'k10')")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, inputs_key) VALUES (10, '0000910521', 1, 'VALUE_INVESTING', '2026-11-22', 'done', 'k10')")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, inputs_key) VALUES (11, '0001018840', 1, 'VALUE_INVESTING', '2026-11-22', 'done', 'k11')")
     conn.execute(
         "INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods, description, created_at, deadline, source) "
         "VALUES (10, '0000910521', 'confirm', 'revenue_ttm', '>=', 5700000000, 1, 'Guía ingresos FY27', '2026-11-22', '2026-12-10', 'python')"

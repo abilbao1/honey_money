@@ -1,13 +1,10 @@
-"""Single source of truth for resolving the current DEEP analysis per (CIK, strategy).
+"""Single source of truth for resolving the current DEEP analysis per `(CIK, strategy)`.
 
-Prevalence rule (approved in Block D):
-1. Newer financial results (`facts_as_of`, fallback `cutoff`) always win — a mechanical analysis
-   run after new SEC/XBRL results supersedes an older LLM analysis so stale theses do not linger.
+Reads from `company_strategy_state` when synced (current snapshot, no `cutoff`/`mode` filter)
+and applies the exact same prevalence rule on historical cutoffs or mode-restricted lookups:
+1. Newer financial results (`facts_as_of`, fallback `cutoff`) always win.
 2. On the same financial results (`facts_as_of`), an LLM analysis always wins over a mechanical one.
 3. Ties break by `cutoff` DESC, then `id` DESC.
-
-Every consumer (DEEP tracking, invalidation, reconcile, Technical, Macro, Monitoring, Portfolio,
-Watchlist, Allocator, Journal, Track Record and UI) queries this module instead of writing ad-hoc SQL.
 """
 from __future__ import annotations
 
@@ -15,6 +12,7 @@ import sqlite3
 from typing import Any, Dict, List, Optional, Sequence
 
 from src.deep import llm
+from src.labels import normalize_strategy_id
 
 
 _STRAT_EXPR = "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '')"
@@ -36,7 +34,7 @@ _SELECT_COLS = (
 
 
 def _norm_strategy(strategy_id: Optional[str]) -> str:
-    return (strategy_id or "").strip().upper().replace("-", "_")
+    return normalize_strategy_id(strategy_id, allow_external=False)
 
 
 def current_analysis(
@@ -47,10 +45,26 @@ def current_analysis(
     mode: Optional[str] = None,
 ) -> Optional[sqlite3.Row]:
     """Returns the current finished analysis for `(cik, strategy_id)` under the prevalence rule."""
-    where = ["a.cik = ?", "a.stage = 'done'"]
-    params: List[Any] = [cik]
     sid = _norm_strategy(strategy_id)
-    if sid and sid != "UNASSIGNED":
+    ck = str(cik).strip()
+
+    # Fast path: single lookup through `company_strategy_state` when no historical cutoff/mode filter
+    if sid and not cutoff and not mode:
+        st_row = conn.execute(
+            f"SELECT {_SELECT_COLS} "
+            "FROM company_strategy_state s "
+            "JOIN analysis a ON a.id = s.current_analysis_id "
+            "LEFT JOIN company c ON c.cik = a.cik "
+            "LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+            "WHERE s.cik = ? AND s.strategy_id = ? AND a.stage = 'done' LIMIT 1",
+            (ck, sid),
+        ).fetchone()
+        if st_row is not None:
+            return st_row
+
+    where = ["a.cik = ?", "a.stage = 'done'"]
+    params: List[Any] = [ck]
+    if sid:
         where.append(f"UPPER({_STRAT_EXPR}) = ?")
         params.append(sid)
     if cutoff:
@@ -79,6 +93,43 @@ def current_analyses(
     exclude_controls: bool = False,
 ) -> List[sqlite3.Row]:
     """Returns one current finished analysis per `(cik, strategy_id)` under the prevalence rule."""
+    sid = _norm_strategy(strategy)
+
+    # Fast path through `company_strategy_state` when no cutoff/mode filter and state table populated
+    if not cutoff and not mode:
+        has_state = conn.execute(
+            "SELECT 1 FROM company_strategy_state WHERE current_analysis_id IS NOT NULL LIMIT 1"
+        ).fetchone()
+        if has_state:
+            st_where = ["s.current_analysis_id IS NOT NULL", "a.stage = 'done'"]
+            st_params: List[Any] = []
+            if sid:
+                st_where.append("s.strategy_id = ?")
+                st_params.append(sid)
+            if exclude_controls:
+                st_where.append("COALESCE(f.is_control, 0) = 0 AND instr(COALESCE(f.run_dir, ''), 'control_') = 0")
+            rows = conn.execute(
+                f"SELECT {_SELECT_COLS} "
+                "FROM company_strategy_state s "
+                "JOIN analysis a ON a.id = s.current_analysis_id "
+                "LEFT JOIN company c ON c.cik = a.cik "
+                "LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+                f"WHERE {' AND '.join(st_where)} "
+                "ORDER BY c.ticker, s.strategy_id",
+                tuple(st_params),
+            ).fetchall()
+            # Also ensure no unsynced `analysis` row is missed in minimal unit tests
+            done_pairs = conn.execute(
+                "SELECT COUNT(DISTINCT a.cik || ':' || a.strategy_id) FROM analysis a "
+                "LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+                "WHERE a.stage = 'done'"
+                + (" AND COALESCE(f.is_control, 0) = 0 AND instr(COALESCE(f.run_dir, ''), 'control_') = 0" if exclude_controls else "")
+                + (" AND a.strategy_id = ?" if sid else ""),
+                ((sid,) if sid else ()),
+            ).fetchone()[0]
+            if len(rows) >= int(done_pairs):
+                return _filter_only(rows, only)
+
     where = ["a.stage = 'done'"]
     params: List[Any] = []
     if cutoff:
@@ -88,8 +139,7 @@ def current_analyses(
         where.append("a.mode = ?")
         params.append(mode)
     if exclude_controls:
-        where.append("instr(COALESCE(f.run_dir, ''), 'control_') = 0")
-    sid = _norm_strategy(strategy)
+        where.append("COALESCE(f.is_control, 0) = 0 AND instr(COALESCE(f.run_dir, ''), 'control_') = 0")
     if sid:
         where.append(f"UPPER({_STRAT_EXPR}) = ?")
         params.append(sid)
@@ -106,14 +156,18 @@ def current_analyses(
         "SELECT * FROM ranked WHERE rn = 1 ORDER BY ticker, strategy_id"
     )
     rows = conn.execute(sql, tuple(params)).fetchall()
-    if only:
-        wanted = {x.strip().upper() for x in only if x and x.strip()}
-        wanted_ciks = {x.strip().zfill(10) for x in only if x and x.strip().isdigit()}
-        rows = [
-            r for r in rows
-            if (r["ticker"] or "").upper() in wanted or r["cik"] in wanted_ciks
-        ]
-    return rows
+    return _filter_only(rows, only)
+
+
+def _filter_only(rows: List[sqlite3.Row], only: Optional[Sequence[str]]) -> List[sqlite3.Row]:
+    if not only:
+        return rows
+    wanted = {x.strip().upper() for x in only if x and x.strip()}
+    wanted_ciks = {x.strip().zfill(10) for x in only if x and x.strip().isdigit()}
+    return [
+        r for r in rows
+        if (r["ticker"] or "").upper() in wanted or r["cik"] in wanted_ciks
+    ]
 
 
 def latest_for_mode(
@@ -171,14 +225,14 @@ def superseded_llm_analysis(
 
 def in_progress_analyses(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     """Unfinished analyses (`stage != 'done'`), newest per `(cik, strategy_id)`, excluding control runs
-    and any unfinished row superseded by a newer finished analysis of the same mode (or same/newer
-    results)."""
+    and any unfinished row superseded by a newer finished analysis of the same mode (or newer results)."""
     rows = conn.execute(
         f"SELECT {_SELECT_COLS} "
         "FROM analysis a "
         "LEFT JOIN company c ON c.cik = a.cik "
         "LEFT JOIN fast_run f ON f.id = a.fast_run_id "
         "WHERE a.stage != 'done' "
+        "AND COALESCE(f.is_control, 0) = 0 "
         "AND instr(COALESCE(f.run_dir, ''), 'control_') = 0 "
         "AND NOT EXISTS ("
         "  SELECT 1 FROM analysis b LEFT JOIN fast_run fb ON fb.id = b.fast_run_id "
@@ -214,12 +268,11 @@ def pending_llm_triggers(
     cik: str,
     strategy_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Open DEEP-review triggers for `(cik, strategy_id)` that require reading documents with an LLM
-    (i.e. event types NOT in `triggers.resolvable_without_llm`)."""
+    """Open DEEP-review triggers for `(cik, strategy_id)` that require reading documents with an LLM."""
     numeric = set(resolvable_without_llm_types())
     sid = _norm_strategy(strategy_id)
     try:
-        if sid and sid != "UNASSIGNED":
+        if sid:
             rows = conn.execute(
                 "SELECT id, event_type, event_date, title, detail, url "
                 "FROM monitoring_event "

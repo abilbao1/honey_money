@@ -58,6 +58,7 @@ def test_llm_is_never_asked_in_no_llm_mode(tmp_path, monkeypatch):
 
 def test_screens_read_the_basic_sheet_until_a_full_analysis_exists(tmp_path):
     conn = db.connect(tmp_path / "f.db")
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000000001', 'T1', 'Test 1')")
     db.upsert(conn, "fast_run", {"run_dir": str(tmp_path), "strategy_id": "VALUE_INVESTING", "strategy_version": "1",
                                  "data_cutoff": "2026-11-22", "code_commit": "x", "companyfacts_modified": "",
                                  "imported_at": "2026-11-27"}, ["run_dir"])

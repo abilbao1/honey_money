@@ -36,8 +36,10 @@ def test_new_and_old_databases_reach_the_same_schema(tmp_path):
 
 def test_two_analyses_of_the_same_company_and_run_with_different_inputs(tmp_path):
     conn = db.connect(tmp_path / "t.db")
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('1', 'T1', 'Test 1')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, data_cutoff) VALUES (1, 'r1', 'VALUE_INVESTING', '2026-11-22')")
     for key in ("aaa", "bbb"):
-        conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, inputs_key) VALUES ('1', 1, '2026-11-22', 'done', ?)", (key,))
+        conn.execute("INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, inputs_key) VALUES ('1', 1, 'VALUE_INVESTING', '2026-11-22', 'done', ?)", (key,))
     assert conn.execute("SELECT COUNT(*) FROM analysis").fetchone()[0] == 2
 
 
@@ -46,11 +48,11 @@ def test_multistrategy_pair_preserved_in_technical_plan_and_queries(tmp_path):
     from src.technical import bridge
 
     conn = db.connect(tmp_path / "multi.db")
-    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers','3140','Apparel')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521','DECK','Deckers','3140','Apparel')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1,'r1','MID_LARGE_COMPOUNDER','3.2.0','2026-11-22')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (2,'r2','VALUE_INVESTING','2.2.0','2026-11-22')")
-    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, price) VALUES (1,'0000910521',1,'2026-11-22','done',77.94)")
-    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, price) VALUES (2,'0000910521',2,'2026-11-22','done',77.94)")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, price) VALUES (1,'0000910521',1,'MID_LARGE_COMPOUNDER','2026-11-22','done',77.94)")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, price) VALUES (2,'0000910521',2,'VALUE_INVESTING','2026-11-22','done',77.94)")
     db.upsert(conn, "technical_plan", {"cik": "0000910521", "strategy_id": "MID_LARGE_COMPOUNDER", "ticker": "DECK", "analysis_id": 1, "cutoff": "2026-11-28", "plan_status": "ENTER_INITIAL"}, ["cik", "strategy_id", "cutoff"])
     db.upsert(conn, "technical_plan", {"cik": "0000910521", "strategy_id": "VALUE_INVESTING", "ticker": "DECK", "analysis_id": 2, "cutoff": "2026-11-28", "plan_status": "WAIT_FOR_PULLBACK"}, ["cik", "strategy_id", "cutoff"])
     conn.commit()
@@ -99,7 +101,10 @@ def test_deep_gate_manual_10k_and_portfolio_watchlist_exception(tmp_path, monkey
     ok, src, reason = deep_run._resolve_company_for_deep(conn, fast, low, online=False)
     assert not ok and src == "blocked"
 
-    # 4. Same < 80 company is NEVER blocked once it is in Watchlist or open in Portfolio
+    # 4. Same < 80 company is NEVER blocked once it is in Watchlist or open in Portfolio (with prior DEEP)
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000000003', 'LOW1', 'Low Corp')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, data_cutoff) VALUES (99, 'r_prev', 'VALUE_INVESTING', '2026-06-01')")
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, inputs_key) VALUES ('0000000003', 99, 'VALUE_INVESTING', '2026-06-01', 'done', 'kprev')")
     conn.execute(
         "INSERT INTO watchlist_item (cik, ticker, name, strategy_id, status, added_at) VALUES (?,?,?,?,?,?)",
         ("0000000003", "LOW1", "Low Corp", "VALUE_INVESTING", "active", "2026-11-22"),

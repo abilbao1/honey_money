@@ -67,18 +67,25 @@ def note_tag_label(tag_id: Optional[str], cfg: Optional[Dict[str, Any]] = None) 
     return m.get(tag_id, tag_id)
 
 
-def _latest_macro_context_line() -> str:
-    mdir = settings.DATA_DIR / "macro"
-    if not mdir.is_dir():
-        return ""
-    files = sorted(mdir.glob("*.json"))
-    if not files:
-        return ""
+def _latest_macro_context_line(conn: Optional[sqlite3.Connection] = None) -> str:
+    own_conn = False
+    if conn is None:
+        from src.db import connect, db_path
+        if not db_path().is_file():
+            return ""
+        conn = connect()
+        own_conn = True
     try:
-        snap = json.loads(files[-1].read_text(encoding="utf-8"))
+        row = conn.execute("SELECT payload_json FROM macro_snapshot ORDER BY cutoff DESC LIMIT 1").fetchone()
+        if not row or not row["payload_json"]:
+            return ""
+        snap = json.loads(row["payload_json"])
         return str(snap.get("deep_context_line") or "")
     except Exception:
         return ""
+    finally:
+        if own_conn:
+            conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -94,12 +101,12 @@ def freeze_buy_snapshot(
     moment a BUY trade is recorded. Works cleanly even for positions without DEEP (`has_deep=0`)."""
     cik = str(position["cik"])
     ticker = str(position["ticker"]).upper()
-    strategy_id = str(position.get("strategy_id") or "UNASSIGNED")
+    strategy_id = str(position.get("strategy_id") or "EXTERNAL")
     tdate = str(trade["trade_date"])[:10]
     entry_px = float(trade["price_usd"])
     fx = float(trade["fx_eurusd"])
     now = _now()
-    macro_line = _latest_macro_context_line()
+    macro_line = _latest_macro_context_line(conn)
 
     snap_row: Dict[str, Any] = {
         "trade_id": int(trade["id"]),
@@ -136,7 +143,7 @@ def freeze_buy_snapshot(
         "created_at": now,
     }
 
-    if strategy_id and strategy_id != "UNASSIGNED":
+    if strategy_id and strategy_id not in ("UNASSIGNED", "EXTERNAL"):
         from src.deep.current import current_analysis
         arow = current_analysis(conn, cik, strategy_id, cutoff=tdate) or current_analysis(conn, cik, strategy_id)
         if arow is not None:

@@ -14,6 +14,7 @@
     "default_withholding_rate": 0.15
   },
   "trades": {
+    "default_commission_usd": 0.0,
     "price_tolerance_pct": 0.05
   },
   "risk": {
@@ -64,6 +65,7 @@
     "VALUE_INVESTING": "Value Investing",
     "MID_LARGE_COMPOUNDER": "Compounders",
     "SMALL_CAP_ASYMMETRY": "Small Caps",
-    "UNASSIGNED": "Sin tesis DEEP"
+    "EXTERNAL": "Externa (sin análisis)",
+    "UNASSIGNED": "Externa (sin análisis)"
   }
 }

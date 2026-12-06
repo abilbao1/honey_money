@@ -552,6 +552,9 @@ def analyse(
         key = hashlib.sha256(f"{key}|rev{rev_n}".encode()).hexdigest()[:16]
         row = conn.execute("SELECT id, stage, mode FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()
     if not row:
+        from src import state as _st
+        _st.ensure_company(conn, comp.cik, comp.ticker, comp.name, str(comp.record.get("sic") or ""),
+                           str(comp.classification.get("industry") or ""))
         conn.execute(
             "INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, facts_as_of, stage, mode, "
             "deep_config_version, inputs_key, code_commit, created_at, updated_at) "
@@ -565,7 +568,9 @@ def analyse(
                  (fast.strategy_id, facts_dt, exec_mode, aid))
 
     def stage(name: str) -> str:
+        from src import state as _st
         conn.execute("UPDATE analysis SET stage=?, updated_at=? WHERE id=?", (name, _now(), aid))
+        _st.sync_pair_state(conn, comp.cik, fast.strategy_id, as_of=cutoff, commit=False)
         conn.commit()
         return name
 

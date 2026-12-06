@@ -44,7 +44,7 @@ def recompute_live_technical_plan(
 ) -> Dict[str, Any]:
     """Rebuilds `build_position_plan` in milliseconds from stored `technical_plan.profile_json`
     + fresh DEEP context + live Macro contract + real portfolio weight & user target weight."""
-    if not strategy_id or strategy_id == "UNASSIGNED":
+    if not strategy_id or strategy_id in ("UNASSIGNED", "EXTERNAL"):
         return {"available": False, "plan": None, "profile": None, "reason": "Sin estrategia DEEP asignada"}
 
     tp = conn.execute(
@@ -276,10 +276,10 @@ def evaluate_new_money(
     # Identify which strategies have any active candidate in Portfolio or Watchlist (with DEEP)
     strats_with_deep = set()
     for p in open_positions:
-        if p.get("has_deep") and p.get("strategy_id") and p["strategy_id"] != "UNASSIGNED":
+        if p.get("has_deep") and p.get("strategy_id") and p["strategy_id"] not in ("UNASSIGNED", "EXTERNAL"):
             strats_with_deep.add(p["strategy_id"])
     for w in wl_active:
-        if w.get("has_deep") and w.get("strategy_id") and w["strategy_id"] != "UNASSIGNED":
+        if w.get("has_deep") and w.get("strategy_id") and w["strategy_id"] not in ("UNASSIGNED", "EXTERNAL"):
             strats_with_deep.add(w["strategy_id"])
 
     suggested_weights = dict(alloc_m.get("suggested_weights") or {})
@@ -296,7 +296,7 @@ def evaluate_new_money(
         diff = round(cur_w - target, 4) if target is not None else None
         has_cands = sid in strats_with_deep
 
-        if not has_cands and sid != "UNASSIGNED":
+        if not has_cands and sid not in ("UNASSIGNED", "EXTERNAL"):
             fit_code, fit_label, fit_color = "no_candidates", "Sin candidatas DEEP activas", "none"
         elif is_empty_portfolio or target is None:
             fit_code, fit_label, fit_color = "neutral", "Cartera en construcción", "none"
@@ -345,7 +345,7 @@ def evaluate_new_money(
     def _eval_candidate(rec: Dict[str, Any], source: str) -> None:
         cik = rec["cik"]
         tk = rec["ticker"].upper()
-        sid = rec.get("strategy_id") or "UNASSIGNED"
+        sid = rec.get("strategy_id") or "EXTERNAL"
         if strategy_filter and sid != strategy_filter:
             return
 

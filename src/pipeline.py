@@ -268,6 +268,18 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
     (run_path / "company_scores.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     (run_path / "bias_report.md").write_text(bias.render_markdown(bias_rep, strat, data_cutoff), encoding="utf-8")
     _write_csv(run_path / "company_scores.csv", records, strat)
+    try:
+        from src.db import connect as _db_connect
+        from src import state as _state
+
+        _conn = _db_connect()
+        try:
+            _state.import_fast_run_to_db(_conn, run_path)
+            _state.sync_all_states(_conn, as_of=data_cutoff)
+        finally:
+            _conn.close()
+    except Exception as exc:
+        logger.warning("No se pudo persistir el corte FAST en SQLite: %s", exc)
     logger.info(f"Scored {len(records)} survivors; auto DEEP: {', '.join(out['selected']) or 'none'} "
                 f"(manual eligible: {len(out['manual_eligible'])})")
     return out

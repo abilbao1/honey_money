@@ -211,9 +211,9 @@ def test_explain_validator_and_sqlite_bridge(tmp_path):
     assert "technical_plan" in tables
 
     # Seed minimal DEEP analysis and verify Option A valuation bridge
-    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers','3140','Apparel')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521','DECK','Deckers','3140','Apparel')")
     conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1,'r','VALUE_INVESTING','2.0.0','2026-11-22')")
-    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, price) VALUES (1,'0000910521',1,'2026-11-22','done',77.94)")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, price) VALUES (1,'0000910521',1,'VALUE_INVESTING','2026-11-22','done',77.94)")
     conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high) VALUES (1,'bear',0.25,57.36,62.78,69.72)")
     conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high) VALUES (1,'base',0.50,106.84,121.68,141.82)")
     conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high) VALUES (1,'bull',0.25,140.34,162.86,194.44)")

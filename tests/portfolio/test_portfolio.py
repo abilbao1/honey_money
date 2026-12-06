@@ -14,10 +14,10 @@ from src.screening.config.settings import settings
 
 
 def _seed_companies(conn):
-    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
-    conn.execute("INSERT INTO company VALUES ('0001018840','ANF','Abercrombie & Fitch','5651','Shops')")
-    conn.execute("INSERT INTO company VALUES ('0001056288','FHI','Federated Hermes','6282','Money')")
-    conn.execute("INSERT INTO company VALUES ('0000789019','MSFT','Microsoft Corp','7372','BusEq')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001018840','ANF','Abercrombie & Fitch','5651','Shops')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001056288','FHI','Federated Hermes','6282','Money')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000789019','MSFT','Microsoft Corp','7372','BusEq')")
     conn.commit()
 
 
@@ -27,9 +27,9 @@ def _seed_deep(conn, cik="0000910521", ticker="DECK", strategy_id="VALUE_INVESTI
         (f"r_{cik}_{strategy_id}", strategy_id, "2.2.0", cutoff),
     ).lastrowid
     aid = conn.execute(
-        "INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price) "
-        "VALUES (?,?,?,'done','3.0.0',?,?)",
-        (cik, fr_id, cutoff, f"k_{cik}_{strategy_id}", price),
+        "INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, price) "
+        "VALUES (?,?,?,?,'done','3.0.0',?,?)",
+        (cik, fr_id, strategy_id, cutoff, f"k_{cik}_{strategy_id}", price),
     ).lastrowid
     conn.execute("INSERT INTO deep_selection VALUES (?,?,?,?,?,?,?)", (fr_id, cik, 1, 90.0, 88.0, 89.3, "auto"))
     conn.execute("INSERT INTO signal VALUES (?,?,?,?,?,?)", (aid, "net_debt", -100.0, cutoff, "net debt", None))
@@ -68,7 +68,9 @@ def test_us_only_validation_and_watchlist_multistrategy_archive(tmp_path, monkey
     with pytest.raises(ValueError, match="SEC EDGAR"):
         store.add_to_watchlist(conn, "ITX.MC", "VALUE_INVESTING")
 
-    # Same company allowed in TWO strategies in Watchlist
+    # Same company allowed in TWO strategies in Watchlist (each with its finished DEEP)
+    _seed_deep(conn, cik="0000910521", ticker="DECK", strategy_id="VALUE_INVESTING", cutoff="2026-01-10", price=100.0)
+    _seed_deep(conn, cik="0000910521", ticker="DECK", strategy_id="MID_LARGE_COMPOUNDER", cutoff="2026-01-10", price=100.0)
     w1 = store.add_to_watchlist(conn, "DECK", "VALUE_INVESTING", notes="Value thesis")
     w2 = store.add_to_watchlist(conn, "DECK", "MID_LARGE_COMPOUNDER", notes="Growth thesis")
     assert w1["id"] != w2["id"]
@@ -234,7 +236,7 @@ def test_legacy_unassigned_position_excluded_from_expected_return_and_risk_alert
     # Expected return must equal DECK's expected return ONLY (MSFT excluded!)
     deck_pos = next(p for p in pf["open_positions"] if p["ticker"] == "DECK")
     msft_pos = next(p for p in pf["open_positions"] if p["ticker"] == "MSFT")
-    assert msft_pos["has_deep"] is False and msft_pos["strategy_label"] == "Sin tesis DEEP"
+    assert msft_pos["has_deep"] is False and msft_pos["strategy_label"] == "Externa (sin análisis)"
     assert s["weighted_expected_return"] == pytest.approx(deck_pos["expected_return"], abs=1e-5)
 
     # Weighted beta ~ 1.3 and correlation alert >= 0.85 triggered
@@ -271,6 +273,7 @@ def test_fast_update_offline_persists_day1_snapshots(tmp_path, monkeypatch):
     conn = connect(tmp_path / "federales.db")
     _seed_companies(conn)
     _seed_deep(conn, cik="0000910521", ticker="DECK", strategy_id="VALUE_INVESTING", cutoff="2026-01-10", price=100.0)
+    _seed_deep(conn, cik="0001018840", ticker="ANF", strategy_id="VALUE_INVESTING", cutoff="2026-01-10", price=130.0)
     store.add_to_watchlist(conn, "ANF", "VALUE_INVESTING")
     store.record_trade(conn, "DECK", "BUY", "2026-01-15", shares=5, price_usd=95.0, strategy_id="VALUE_INVESTING", fx_eurusd=1.08)
 

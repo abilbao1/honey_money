@@ -176,37 +176,35 @@ def compute_correlation_matrix(
 # DEEP + Technical + FAST Quality lookup per (cik, strategy_id)
 # ---------------------------------------------------------------------------
 
-def latest_fast_quality_map() -> Dict[Tuple[str, str], Dict[str, Any]]:
-    """Reads latest FAST run per strategy to map `(cik, strategy_id)` -> quality/valuation/combined."""
-    rdir = settings.DATA_DIR / "runs"
-    if not rdir.is_dir():
+def latest_fast_quality_map(conn: Optional[sqlite3.Connection] = None) -> Dict[Tuple[str, str], Dict[str, Any]]:
+    """Reads latest FAST run per strategy from SQLite (`fast_run` + `fast_company_result`)."""
+    own_conn = False
+    if conn is None:
+        from src.db import connect, db_path
+        if not db_path().is_file():
+            return {}
+        conn = connect()
+        own_conn = True
+    try:
+        rows = conn.execute(
+            "SELECT fr.cik, f.strategy_id, fr.quality, fr.valuation, fr.vprof, fr.combined "
+            "FROM fast_company_result fr JOIN fast_run f ON f.id = fr.fast_run_id "
+            "WHERE f.is_latest = 1 AND f.is_control = 0 AND fr.passed_filter = 1"
+        ).fetchall()
+        out: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for r in rows:
+            out[(str(r["cik"]).zfill(10), str(r["strategy_id"]))] = {
+                "quality": r["quality"],
+                "valuation": r["valuation"],
+                "vprof": r["vprof"],
+                "combined": r["combined"],
+            }
+        return out
+    except sqlite3.OperationalError:
         return {}
-    best_run_by_strat: Dict[str, Tuple[str, Path]] = {}
-    for p in rdir.iterdir():
-        if not p.is_dir() or not (p / "company_scores.json").is_file() or not (p / "run.json").is_file():
-            continue
-        try:
-            meta = json.loads((p / "run.json").read_text(encoding="utf-8"))
-            sid = str(meta.get("strategy_id") or "")
-            cut = str(meta.get("data_cutoff") or "")
-            if sid and (sid not in best_run_by_strat or cut >= best_run_by_strat[sid][0]):
-                best_run_by_strat[sid] = (cut, p)
-        except Exception:
-            continue
-
-    out: Dict[Tuple[str, str], Dict[str, Any]] = {}
-    for sid, (_, path) in best_run_by_strat.items():
-        try:
-            payload = json.loads((path / "company_scores.json").read_text(encoding="utf-8"))
-            for c in payload.get("companies") or []:
-                cik = str(c.get("cik") or "").zfill(10)
-                q = (c.get("quality") or {}).get("score")
-                v = (c.get("valuation") or {}).get("score")
-                comb = (c.get("selection") or {}).get("combined")
-                out[(cik, sid)] = {"quality": q, "valuation": v, "combined": comb}
-        except Exception:
-            continue
-    return out
+    finally:
+        if own_conn:
+            conn.close()
 
 
 _NO_DEEP_KEYS = (
@@ -259,7 +257,7 @@ def deep_snapshot_for_pair(
     the single prevalence rule) and recalculates expected return at `current_price_usd`."""
     from src.deep.current import current_analysis, pending_llm_triggers
 
-    if not strategy_id or strategy_id == "UNASSIGNED":
+    if not strategy_id or strategy_id in ("UNASSIGNED", "EXTERNAL"):
         return no_deep_snapshot()
 
     row = current_analysis(conn, cik, strategy_id)
@@ -605,18 +603,25 @@ def _compute_twr_series(
 # Full Portfolio & Watchlist evaluators
 # ---------------------------------------------------------------------------
 
-def _latest_macro_bands() -> Dict[str, float]:
-    mdir = settings.DATA_DIR / "macro"
-    if not mdir.is_dir():
-        return {}
-    files = sorted(mdir.glob("*.json"))
-    if not files:
-        return {}
+def _latest_macro_bands(conn: Optional[sqlite3.Connection] = None) -> Dict[str, float]:
+    own_conn = False
+    if conn is None:
+        from src.db import connect, db_path
+        if not db_path().is_file():
+            return {}
+        conn = connect()
+        own_conn = True
     try:
-        snap = json.loads(files[-1].read_text(encoding="utf-8"))
+        row = conn.execute("SELECT payload_json FROM macro_snapshot ORDER BY cutoff DESC LIMIT 1").fetchone()
+        if not row or not row["payload_json"]:
+            return {}
+        snap = json.loads(row["payload_json"])
         return dict((snap.get("allocation") or {}).get("suggested_weights") or {})
     except Exception:
         return {}
+    finally:
+        if own_conn:
+            conn.close()
 
 
 def evaluate_watchlist(
@@ -632,7 +637,7 @@ def evaluate_watchlist(
     c = cfg or load_portfolio_cfg()
     near_pct = float(c["watchlist"]["near_ceiling_pct"])
     default_tw = float(c["new_money"]["default_target_position_weight"])
-    fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map()
+    fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map(conn)
     fx_now = fx_on_date(fx_df, as_of)
 
     all_rows = [dict(r) for r in conn.execute("SELECT * FROM watchlist_item ORDER BY ticker, strategy_id").fetchall()]
@@ -764,7 +769,7 @@ def evaluate_portfolio(
     c = cfg or load_portfolio_cfg()
     cash_eur = float(user_settings.value("cash_eur") if cash_eur is None else cash_eur)
     rcfg = c["risk"]
-    fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map()
+    fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map(conn)
     fx_now = fx_on_date(fx_df, as_of) or 1.0
 
     positions = [dict(r) for r in conn.execute("SELECT * FROM portfolio_position ORDER BY status DESC, ticker").fetchall()]
@@ -820,7 +825,7 @@ def evaluate_portfolio(
         pid = int(pos["id"])
         cik = pos["cik"]
         tk = pos["ticker"].upper()
-        sid = pos["strategy_id"] or "UNASSIGNED"
+        sid = pos["strategy_id"] or "EXTERNAL"
         splits = splits_by_cik.get(cik, [])
         p_trades = [t for t in trades_by_pos.get(pid, []) if t["trade_date"] <= as_of]
         p_divs = [d for d in divs_by_pos.get(pid, []) if d["status"] == "confirmed" and (d.get("pay_date") or d["ex_date"]) <= as_of]
@@ -1038,7 +1043,7 @@ def evaluate_portfolio(
                 "url": "/portfolio",
             })
 
-        sid = p["strategy_id"] or "UNASSIGNED"
+        sid = p["strategy_id"] or "EXTERNAL"
         st_b = by_strategy.setdefault(sid, {"strategy_id": sid, "label": c["strategies"].get(sid, sid), "value_eur": 0.0, "weight": 0.0, "count": 0})
         st_b["value_eur"] += p["market_value_eur"]
         st_b["weight"] += w_stock

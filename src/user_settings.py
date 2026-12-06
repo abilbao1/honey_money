@@ -48,6 +48,9 @@ SETTINGS: List[Dict[str, Any]] = [
     {"key": "deep_agent", "group": "Análisis DEEP", "label": "Asistente de IA que contesta las peticiones", "kind": "choice",
      "choices": LLM_AGENTS, "default": _AGENT_CFG["default_agent"],
      "help": "Se usa tu suscripción, nunca una API de pago: la app lo lanza sola cuando DEEP, Macro o Técnico piden el LLM. Modelo barato para lecturas y noticias y uno mejor para el resto (config/llm_agent.json)."},
+    {"key": "allocation.base_weights", "file": "macro", "group": "Reparto entre estrategias",
+     "label": "Reparto base entre estrategias (Value / Compounders / Small Caps)", "kind": "strategy_weights",
+     "help": "Porcentajes objetivo entre Value Investing, Compounders y Small Caps (deben sumar 100 %)."},
     {"key": "new_money.default_target_position_weight", "file": "portfolio", "group": "Pesos y concentración",
      "label": "Peso objetivo por empresa", "kind": "pct", "min": 0.01, "max": 0.50,
      "help": "Tamaño de posición que el Asistente de dinero nuevo usa si no fijas otro para esa empresa."},
@@ -69,6 +72,9 @@ SETTINGS: List[Dict[str, Any]] = [
      "help": "Se usan cuando el aviso Macro está en «Tensión» o «Pánico»."},
     {"key": "dividends.default_withholding_rate", "file": "portfolio", "group": "Dividendos y operaciones",
      "label": "Retención de dividendos", "kind": "pct", "min": 0.0, "max": 0.50, "help": ""},
+    {"key": "trades.default_commission_usd", "file": "portfolio", "group": "Dividendos y operaciones",
+     "label": "Comisión por defecto por operación ($)", "kind": "money", "min": 0.0, "max": 500.0,
+     "help": "Se aplica automáticamente al registrar compras o ventas."},
     {"key": "trades.price_tolerance_pct", "file": "portfolio", "group": "Dividendos y operaciones",
      "label": "Aviso si el precio de una operación se aparta del cierre más de", "kind": "pct",
      "min": 0.01, "max": 0.50,
@@ -135,6 +141,20 @@ def validate(key: str, raw: Any) -> Any:
         if raw not in spec["choices"]:
             raise ValueError(f"{spec['label']}: opción no válida.")
         return raw
+    if kind == "strategy_weights":
+        if isinstance(raw, dict):
+            keys = ("VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY")
+            vals = [float(raw[k]) for k in keys]
+        else:
+            parts = [p for p in str(raw).replace(";", "/").split("/") if p.strip()]
+            vals = [_number(p, spec) / 100.0 for p in parts]
+        if len(vals) != 3 or any(v < 0 for v in vals) or abs(sum(vals) - 1.0) > 0.001:
+            raise ValueError(f"{spec['label']}: escribe tres porcentajes que sumen 100 (p. ej. 40 / 40 / 20).")
+        return {
+            "VALUE_INVESTING": round(vals[0], 4),
+            "MID_LARGE_COMPOUNDER": round(vals[1], 4),
+            "SMALL_CAP_ASYMMETRY": round(vals[2], 4),
+        }
     if kind == "tranches":
         parts = [p for p in str(raw).replace(";", "/").split("/") if p.strip()]
         vals = [_number(p, spec) / 100.0 for p in parts]
@@ -194,10 +214,11 @@ def rows() -> List[Dict[str, Any]]:
 
 def clear_caches() -> None:
     """Config loaders cache their file; drop those caches so a saved setting applies at once."""
+    from src.macro import config as mac
     from src.monitoring import config as mon
     from src.portfolio import config as pf
     from src.technical import config as tech
-    for loader in (mon.load, pf.load, tech.load):
+    for loader in (mac.load, mon.load, pf.load, tech.load):
         loader.cache_clear()
 
 
@@ -216,10 +237,11 @@ def _default(spec: Dict[str, Any]) -> Any:
 
 
 def _load_default(file: str) -> Dict[str, Any]:
+    from src.macro import config as mac
     from src.monitoring import config as mon
     from src.portfolio import config as pf
     from src.technical import config as tech
-    path = {"portfolio": pf.CONFIG_FILE, "technical": tech.CONFIG_PATH, "monitoring": mon.CONFIG_PATH}[file]
+    path = {"macro": mac.CONFIG_PATH, "portfolio": pf.CONFIG_FILE, "technical": tech.CONFIG_PATH, "monitoring": mon.CONFIG_PATH}[file]
     return json.loads(path.read_text(encoding="utf-8"))
 
 

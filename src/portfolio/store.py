@@ -35,22 +35,9 @@ def _now() -> str:
 
 
 def normalize_strategy_id(raw: Optional[str]) -> str:
-    if not raw or not str(raw).strip():
-        return "UNASSIGNED"
-    s = str(raw).strip().upper().replace("-", "_")
-    aliases = {
-        "VALUE": "VALUE_INVESTING",
-        "VALUE_INVESTING": "VALUE_INVESTING",
-        "MID_LARGE": "MID_LARGE_COMPOUNDER",
-        "GROWTH": "MID_LARGE_COMPOUNDER",
-        "MID_LARGE_COMPOUNDER": "MID_LARGE_COMPOUNDER",
-        "SMALL": "SMALL_CAP_ASYMMETRY",
-        "SMALL_CAP": "SMALL_CAP_ASYMMETRY",
-        "SMALL_CAP_ASYMMETRY": "SMALL_CAP_ASYMMETRY",
-        "UNASSIGNED": "UNASSIGNED",
-        "SIN_TESIS": "UNASSIGNED",
-    }
-    return aliases.get(s, s)
+    from src.labels import normalize_strategy_id as _norm
+
+    return _norm(raw, allow_external=True)
 
 
 # ---------------------------------------------------------------------------
@@ -113,11 +100,20 @@ def add_to_watchlist(
     notes: str = "",
     target_weight: Optional[float] = None,
 ) -> Dict[str, Any]:
+    from src import state as st
+    from src.deep.current import current_analysis
+
     comp = resolve_us_company(conn, ticker_or_cik)
+    st.ensure_company(conn, comp["cik"], comp["ticker"], comp["name"], comp["sic"], comp["industry_ff48"] or comp["industry_ff12"])
     tw = _validate_target_weight(target_weight)
     sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
-    if sid == "UNASSIGNED":
-        sid = "VALUE_INVESTING"
+    if sid in ("EXTERNAL", "UNASSIGNED", ""):
+        raise ValueError("Para añadir a la Watchlist debes elegir una empresa con análisis DEEP completado.")
+    if current_analysis(conn, comp["cik"], sid) is None:
+        raise ValueError(
+            f"{comp['ticker']} no tiene un análisis DEEP completado en esta estrategia. "
+            "Completa primero DEEP para poder añadirla a la Watchlist."
+        )
 
     existing = conn.execute(
         "SELECT * FROM watchlist_item WHERE cik=? AND strategy_id=?",
@@ -147,6 +143,7 @@ def add_to_watchlist(
             ),
         )
         item_id = cur.lastrowid
+    st.sync_pair_state(conn, comp["cik"], sid, commit=False)
     conn.commit()
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
 
@@ -171,6 +168,8 @@ def update_watchlist_item(
 
 
 def archive_watchlist_item(conn: sqlite3.Connection, item_id: int, reason: str = "") -> Dict[str, Any]:
+    from src import state as st
+
     row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
     if not row:
         raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
@@ -178,11 +177,14 @@ def archive_watchlist_item(conn: sqlite3.Connection, item_id: int, reason: str =
         "UPDATE watchlist_item SET status='archived', archived_at=?, archive_reason=? WHERE id=?",
         (_now(), reason.strip(), item_id),
     )
+    st.sync_pair_state(conn, row["cik"], row["strategy_id"], commit=False)
     conn.commit()
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
 
 
 def reactivate_watchlist_item(conn: sqlite3.Connection, item_id: int) -> Dict[str, Any]:
+    from src import state as st
+
     row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
     if not row:
         raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
@@ -190,6 +192,7 @@ def reactivate_watchlist_item(conn: sqlite3.Connection, item_id: int) -> Dict[st
         "UPDATE watchlist_item SET status='active', archived_at=NULL, archive_reason='' WHERE id=?",
         (item_id,),
     )
+    st.sync_pair_state(conn, row["cik"], row["strategy_id"], commit=False)
     conn.commit()
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
 
@@ -227,7 +230,7 @@ def _default_strategy_for_cik(conn: sqlite3.Connection, cik: str) -> str:
     ).fetchone()
     if wl and wl["strategy_id"]:
         return wl["strategy_id"]
-    return "UNASSIGNED"
+    return "EXTERNAL"
 
 
 def lookup_autofill(
@@ -365,7 +368,7 @@ def record_trade(
     price_usd: float,
     strategy_id: Optional[str] = None,
     fx_eurusd: Optional[float] = None,
-    commission_usd: float = 0.0,
+    commission_usd: Optional[float] = None,
     notes: str = "",
     close_reason: str = "",
     exit_reason: str = "",
@@ -376,6 +379,7 @@ def record_trade(
     """Records a BUY or SELL trade for a US stock (creating/closing its single-strategy position cleanly).
     On BUY, automatically freezes a snapshot of the active DEEP thesis into `journal_trade_snapshot`.
     On SELL, records the structured `exit_reason` tag (required when `require_exit_reason=True`)."""
+    from src import state as st
     from src.portfolio import journal as pf_journal
 
     ttype = str(trade_type or "").strip().upper()
@@ -385,7 +389,8 @@ def record_trade(
     date.fromisoformat(tdate)
     qty = float(shares)
     px = float(price_usd)
-    comm = float(commission_usd or 0.0)
+    default_comm = float((load().get("trades") or {}).get("default_commission_usd", 0.0))
+    comm = float(default_comm if commission_usd is None else commission_usd)
     if not (math.isfinite(qty) and qty > 0):
         raise ValueError("El número de acciones debe ser mayor que 0.")
     if not (math.isfinite(px) and px > 0):
@@ -400,10 +405,15 @@ def record_trade(
         if require_exit_reason:
             clean_exit = pf_journal.validate_exit_reason(raw_exit)
         elif raw_exit:
-            # Accept structured reason id cleanly, or preserve custom legacy text
             clean_exit = raw_exit
 
     comp = resolve_us_company(conn, ticker_or_cik)
+    resolved_sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
+    st.ensure_company(
+        conn, comp["cik"], comp["ticker"], comp["name"], comp["sic"],
+        comp["industry_ff48"] or comp["industry_ff12"],
+        is_external=(resolved_sid == "EXTERNAL"),
+    )
 
     if fx_eurusd is None or fx_eurusd <= 0:
         fx_df = fetch_eurusd(max(tdate, date.today().isoformat()), online=online)
@@ -486,6 +496,8 @@ def record_trade(
     if ttype == "BUY":
         snapshot = pf_journal.freeze_buy_snapshot(conn, trade_dict, pos_dict)
 
+    if pos_dict["strategy_id"] != "EXTERNAL":
+        st.sync_pair_state(conn, comp["cik"], pos_dict["strategy_id"], commit=False)
     conn.commit()
     return {
         "trade": trade_dict,
@@ -496,6 +508,8 @@ def record_trade(
 
 def void_trade(conn: sqlite3.Connection, trade_id: int) -> Dict[str, Any]:
     """Logically voids a trade (no physical delete) and reconciles open/closed position status."""
+    from src import state as st
+
     row = conn.execute("SELECT * FROM portfolio_trade WHERE id=?", (trade_id,)).fetchone()
     if not row:
         raise ValueError(f"Operación {trade_id} no encontrada.")
@@ -518,24 +532,30 @@ def void_trade(conn: sqlite3.Connection, trade_id: int) -> Dict[str, Any]:
             "UPDATE portfolio_position SET status='open', closed_at=NULL WHERE id=?",
             (pos_id,),
         )
+    pos_out = dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone())
+    if pos_out["strategy_id"] != "EXTERNAL":
+        st.sync_pair_state(conn, pos_out["cik"], pos_out["strategy_id"], commit=False)
     conn.commit()
-    return dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (pos_id,)).fetchone())
+    return pos_out
 
 
 def assign_position_strategy(conn: sqlite3.Connection, position_id: int, strategy_id: str) -> Dict[str, Any]:
-    """Assigns a strategy to a legacy UNASSIGNED position (never silently overwrites an assigned thesis)."""
+    """Assigns a strategy to an EXTERNAL position (never silently overwrites an assigned thesis)."""
+    from src import state as st
+
     pos = conn.execute("SELECT * FROM portfolio_position WHERE id=?", (position_id,)).fetchone()
     if not pos:
         raise ValueError(f"Posición {position_id} no encontrada.")
     sid = normalize_strategy_id(strategy_id)
-    if sid == "UNASSIGNED":
+    if sid in ("EXTERNAL", "UNASSIGNED", ""):
         raise ValueError("Debes elegir una estrategia válida.")
-    if pos["strategy_id"] not in ("", "UNASSIGNED") and pos["strategy_id"] != sid:
+    if pos["strategy_id"] not in ("", "UNASSIGNED", "EXTERNAL") and pos["strategy_id"] != sid:
         raise ValueError(
             f"La posición de {pos['ticker']} ya tiene asignada la estrategia {pos['strategy_id']}. "
             "No se cambia la tesis de una posición en curso."
         )
     conn.execute("UPDATE portfolio_position SET strategy_id=? WHERE id=?", (sid, position_id))
+    st.sync_pair_state(conn, pos["cik"], sid, commit=False)
     conn.commit()
     return dict(conn.execute("SELECT * FROM portfolio_position WHERE id=?", (position_id,)).fetchone())
 

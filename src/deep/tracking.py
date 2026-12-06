@@ -851,11 +851,19 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
     from src.deep.fast_reader import read_fast_run
 
     from src.deep.current import current_analyses
+    from src import state as _st
+
     analyses = current_analyses(conn, only=only, strategy=strategy)
+    rr_cur = conn.execute(
+        "INSERT INTO review_run (kind, cutoff, started_at, total_targets) VALUES ('deep_check', ?, ?, ?)",
+        (cutoff, _now(), len(analyses)),
+    )
+    rr_id = int(rr_cur.lastrowid)
 
     from src.deep import run as deep_run
     ind_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}
     out = []
+    price_only_n, deep_req_n, unchanged_n = 0, 0, 0
     for a in analyses:
         rdir = a["run_dir"] or ""
         if rdir not in ind_cache:
@@ -951,5 +959,35 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
             "rules": rows, "milestones": rs_sum,
             "signposts": {k: f"{sum(s == 'TRIGGERED' for s in v)}/{len(v)}" for k, v in by_scenario.items() if v},
         })
+        from src.db import upsert as _upsert
+        if int(assessment["alert_level"] or 0) >= 2:
+            outcome = "deep_required"
+            deep_req_n += 1
+        elif cur_price is not None:
+            outcome = "price_only"
+            price_only_n += 1
+        else:
+            outcome = "unchanged"
+            unchanged_n += 1
+        _upsert(
+            conn,
+            "review_run_item",
+            {
+                "review_run_id": rr_id,
+                "cik": a["cik"],
+                "strategy_id": a["strategy_id"],
+                "ticker": a["ticker"] or a["cik"],
+                "outcome": outcome,
+                "detail": assessment.get("reason") or "",
+                "price_usd": cur_price,
+                "expected_return": w_ret,
+            },
+            ["review_run_id", "cik", "strategy_id"],
+        )
+        _st.sync_pair_state(conn, a["cik"], a["strategy_id"], as_of=cutoff, commit=False)
+    conn.execute(
+        "UPDATE review_run SET finished_at=?, price_only_count=?, deep_required_count=?, unchanged_count=? WHERE id=?",
+        (_now(), price_only_n, deep_req_n, unchanged_n, rr_id),
+    )
     conn.commit()
     return out

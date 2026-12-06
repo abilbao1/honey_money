@@ -16,10 +16,10 @@ from src.technical import config as tech_cfg, profile as tech_profile
 
 
 def _seed_companies(conn):
-    conn.execute("INSERT INTO company VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
-    conn.execute("INSERT INTO company VALUES ('0001018840','ANF','Abercrombie & Fitch','5651','Shops')")
-    conn.execute("INSERT INTO company VALUES ('0001056288','FHI','Federated Hermes','6282','Money')")
-    conn.execute("INSERT INTO company VALUES ('0000789019','MSFT','Microsoft Corp','7372','BusEq')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521','DECK','Deckers Outdoor','3140','NoDur')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001018840','ANF','Abercrombie & Fitch','5651','Shops')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0001056288','FHI','Federated Hermes','6282','Money')")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000789019','MSFT','Microsoft Corp','7372','BusEq')")
     conn.commit()
 
 
@@ -40,9 +40,9 @@ def _seed_deep(
         (f"r_{cik}_{strategy_id}_{cutoff}", strategy_id, "2.2.0", cutoff),
     ).lastrowid
     aid = conn.execute(
-        "INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, price, created_at) "
-        "VALUES (?,?,?,'done','3.0.0',?,?,?)",
-        (cik, fr_id, cutoff, f"k_{cik}_{strategy_id}_{cutoff}_{price}", price, f"{cutoff}T10:00:00"),
+        "INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, price, created_at) "
+        "VALUES (?,?,?,?,'done','3.0.0',?,?,?)",
+        (cik, fr_id, strategy_id, cutoff, f"k_{cik}_{strategy_id}_{cutoff}_{price}", price, f"{cutoff}T10:00:00"),
     ).lastrowid
     conn.execute("INSERT INTO deep_selection VALUES (?,?,?,?,?,?,?)", (fr_id, cik, 1, 91.0, 90.0, 90.6, "auto"))
     conn.execute("INSERT INTO signal VALUES (?,?,?,?,?,?)", (aid, "net_debt", -100.0, cutoff, "net debt", None))

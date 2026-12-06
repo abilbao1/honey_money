@@ -89,15 +89,16 @@ def latest_done_analysis(
 ) -> Optional[sqlite3.Row]:
     from src.deep.current import current_analysis
 
-    if strategy_id and strategy_id != "UNASSIGNED":
-        row = current_analysis(conn, cik, strategy_id)
-        if row is not None:
-            return row
-    return current_analysis(conn, cik)
+    if not strategy_id or strategy_id in ("UNASSIGNED", "EXTERNAL"):
+        return None
+    return current_analysis(conn, cik, strategy_id)
 
 
 def record_event(conn: sqlite3.Connection, ev: Dict[str, Any]) -> bool:
     """Idempotently inserts or refreshes a monitoring event without overwriting user decisions."""
+    from src import state as _st
+
+    _st.ensure_company(conn, ev["cik"], ev.get("ticker", ""))
     existing = conn.execute(
         "SELECT id, status FROM monitoring_event WHERE dedup_key=?",
         (ev["dedup_key"],),
@@ -452,58 +453,132 @@ def _strategy_config_map() -> Dict[str, Dict[str, Any]]:
     return out
 
 
-def _latest_fast_status_by_strategy() -> Dict[str, Dict[str, Any]]:
-    """For each strategy_id, load latest FAST run's scored companies + filter decisions from data/runs/."""
-    from pathlib import Path as _Path
-    from src.screening.config.settings import settings as _settings
-
-    rroot = _settings.DATA_DIR / "runs"
-    if not rroot.is_dir():
-        return {}
-    best: Dict[str, Tuple[str, _Path]] = {}
-    for p in rroot.iterdir():
-        cs = p / "company_scores.json"
-        if not cs.is_file():
-            continue
-        try:
-            meta = json.loads(cs.read_text(encoding="utf-8"))
-            sid = str(meta.get("strategy_id") or "").upper()
-            cut = str(meta.get("data_cutoff") or "")
-            if not sid or not cut:
+def _latest_fast_status_by_strategy(conn: Optional[sqlite3.Connection] = None) -> Dict[str, Dict[str, Any]]:
+    """For each strategy_id, load latest FAST run's scored companies + filter decisions from SQLite."""
+    own_conn = False
+    if conn is None:
+        from src.db import connect, db_path
+        if not db_path().is_file():
+            return {}
+        conn = connect()
+        own_conn = True
+    try:
+        runs = conn.execute(
+            "SELECT id, run_name, strategy_id, data_cutoff FROM fast_run "
+            "WHERE is_latest = 1 AND is_control = 0 ORDER BY data_cutoff DESC, id DESC"
+        ).fetchall()
+        out: Dict[str, Dict[str, Any]] = {}
+        for r in runs:
+            sid = str(r["strategy_id"] or "").upper()
+            if not sid or sid in out:
                 continue
-            prev = best.get(sid)
-            if prev is None or (cut, p.name) > (prev[0], prev[1].name):
-                best[sid] = (cut, p)
-        except Exception:
-            continue
+            rows = conn.execute(
+                "SELECT * FROM fast_company_result WHERE fast_run_id = ?",
+                (r["id"],),
+            ).fetchall()
+            scored_by_cik: Dict[str, Dict[str, Any]] = {}
+            filter_by_cik: Dict[str, Dict[str, Any]] = {}
+            for fr in rows:
+                ck = str(fr["cik"]).zfill(10)
+                if fr["passed_filter"]:
+                    scored_by_cik[ck] = {
+                        "cik": ck,
+                        "ticker": fr["ticker"],
+                        "quality": {"score": fr["quality"]},
+                        "valuation": {"score": fr["valuation"], "profitable_score": fr["vprof"]},
+                        "selection": {"combined": fr["combined"], "gate": fr["gate"]},
+                    }
+                    filter_by_cik[ck] = {"cik": ck, "passed": True}
+                else:
+                    filter_by_cik[ck] = {
+                        "cik": ck,
+                        "passed": False,
+                        "failure_type": fr["failure_type"],
+                        "reasons": [x.strip() for x in (fr["failure_reasons"] or "").split(";") if x.strip()],
+                    }
+            out[sid] = {
+                "cutoff": str(r["data_cutoff"] or ""),
+                "run_name": str(r["run_name"] or ""),
+                "scored": scored_by_cik,
+                "filter": filter_by_cik,
+            }
+        return out
+    except sqlite3.OperationalError:
+        return {}
+    finally:
+        if own_conn and conn is not None:
+            conn.close()
 
-    out: Dict[str, Dict[str, Any]] = {}
-    for sid, (cut, rpath) in best.items():
-        try:
-            cs_data = json.loads((rpath / "company_scores.json").read_text(encoding="utf-8"))
-        except Exception:
+
+def _check_technical_entry_levels(
+    conn: sqlite3.Connection,
+    cik: str,
+    ticker: str,
+    strategy_id: str,
+    analysis_id: int,
+    cur_price: Optional[float],
+    cutoff: str,
+) -> Optional[Dict[str, Any]]:
+    """Checks automatically whether `cur_price` reached any proposed entry level or attractive range
+    in the current Technical plan (without needing to recompute Technical)."""
+    if cur_price is None or cur_price <= 0:
+        return None
+    tp = conn.execute(
+        "SELECT id, cutoff, max_acceptable_price, plan_status, plan_json FROM technical_plan "
+        "WHERE cik = ? AND strategy_id = ? AND analysis_id = ? ORDER BY cutoff DESC, id DESC LIMIT 1",
+        (cik, strategy_id, analysis_id),
+    ).fetchone()
+    if tp is None or not tp["plan_json"]:
+        return None
+    max_p = tp["max_acceptable_price"]
+    if max_p is not None and cur_price > float(max_p):
+        return None
+    try:
+        plan = json.loads(tp["plan_json"])
+    except Exception:
+        return None
+
+    hits: List[str] = []
+    for tr in plan.get("tranches") or []:
+        if tr.get("status") not in ("AVAILABLE", "PENDING"):
             continue
-        scored_by_cik: Dict[str, Dict[str, Any]] = {}
-        for rec in cs_data.get("companies") or []:
-            ck = str(rec.get("cik") or "").zfill(10)
-            scored_by_cik[ck] = rec
-        filter_by_cik: Dict[str, Dict[str, Any]] = {}
-        fpath = rpath / "filter.json"
-        if fpath.is_file():
-            try:
-                fdata = json.loads(fpath.read_text(encoding="utf-8"))
-                for rec in fdata.get("companies") or []:
-                    ck = str(rec.get("cik") or "").zfill(10)
-                    filter_by_cik[ck] = rec
-            except Exception:
-                pass
-        out[sid] = {
-            "cutoff": cut,
-            "run_name": rpath.name,
-            "scored": scored_by_cik,
-            "filter": filter_by_cik,
-        }
-    return out
+        z = tr.get("zone")
+        if z and z.get("lower_bound") is not None and z.get("upper_bound") is not None:
+            lo, hi = float(z["lower_bound"]), float(z["upper_bound"])
+            if lo * 0.99 <= cur_price <= hi * 1.01:
+                hits.append(f"{tr.get('id', 'tramo')} ({F.price(lo)}–{F.price(hi)})")
+
+    align = plan.get("price_valuation_alignment") or {}
+    att = align.get("attractive_range") or {}
+    if not hits and att.get("low") is not None and att.get("high") is not None:
+        if float(att["low"]) <= cur_price <= float(att["high"]):
+            hits.append(f"rango atractivo ({F.price(att['low'])}–{F.price(att['high'])})")
+
+    if not hits:
+        return None
+    return {
+        "cik": cik,
+        "strategy_id": strategy_id,
+        "ticker": ticker,
+        "event_type": "technical_entry_level_hit",
+        "severity": "positive",
+        "source": "market",
+        "event_date": cutoff,
+        "dedup_key": f"tech_lvl:{cik}:{strategy_id}:{tp['id']}:{cutoff[:7]}",
+        "title": f"{ticker}: precio ({F.price(cur_price)}) en nivel de entrada del plan técnico",
+        "detail": (
+            f"Ajuste automático de precio sin cambios fundamentales: ha entrado en {', '.join(hits[:2])} "
+            f"(bajo el techo DEEP de {F.price(max_p)}). El plan técnico del {tp['cutoff']} sigue vigente."
+        ),
+        "payload": {
+            "price_usd": round(cur_price, 2),
+            "max_acceptable_price": max_p,
+            "technical_plan_id": int(tp["id"]),
+            "hits": hits,
+        },
+        "url": f"/company/{ticker}?strategy={strategy_id}&tab=tecnico",
+        "recommends_deep": False,
+    }
 
 
 def _weekly_sma_check(
@@ -736,12 +811,15 @@ def evaluate_triggers(
     body_fetcher=None,
     form4_fetcher=None,
     companyfacts_fetcher=None,
+    review_kind: str = "update",
 ) -> Dict[str, Any]:
-    """Runs all 6 objective triggers + context signals across active Portfolio & Watchlist.
+    """Runs all objective triggers + context signals across active Portfolio & Watchlist.
 
     Network calls are deduplicated per CIK and strictly incremental via `company_sync_state`.
-    Zero LLM calls.
+    Zero LLM calls. Records exact scope in `review_run` + `review_run_item`.
     """
+    from src import state as _st
+
     c = cfg or load_cfg()
     tcfg = c["triggers"]
     sec_cfg = tcfg["sec_events"]
@@ -752,12 +830,21 @@ def evaluate_triggers(
 
     targets = tracked_targets(conn)
     if not targets:
-        return {"targets": 0, "ciks_checked": 0, "new_events": 0, "triggers_active": 0}
+        return {
+            "targets": 0, "ciks_checked": 0, "new_events": 0, "triggers_active": 0,
+            "review_run_id": None, "price_only": [], "entry_level_hit": [], "deep_required": [],
+        }
+
+    rr_cur = conn.execute(
+        "INSERT INTO review_run (kind, cutoff, started_at, total_targets) VALUES (?, ?, ?, ?)",
+        (review_kind if review_kind in ("macro_general", "deep_check", "update") else "update", cutoff, _now(), len(targets)),
+    )
+    review_run_id = int(rr_cur.lastrowid)
 
     bench = mkt_cfg["benchmark_symbol"]
     spy_df = market_data.get(bench)
     strat_cfgs = _strategy_config_map()
-    fast_snaps = _latest_fast_status_by_strategy()
+    fast_snaps = _latest_fast_status_by_strategy(conn)
 
     # Group targets by CIK so SEC EDGAR is fetched ONCE per company
     by_cik: Dict[str, List[Dict[str, Any]]] = {}
@@ -801,6 +888,9 @@ def evaluate_triggers(
         }
         deep_cutoffs = [a["cutoff"] for a in analyses_by_strat.values() if a is not None and a["cutoff"]]
         earliest_deep = min(deep_cutoffs) if deep_cutoffs else None
+        has_any_deep = bool(deep_cutoffs)
+        deep_sids = [sid for sid, a in analyses_by_strat.items() if a is not None]
+        company_ev_sid = deep_sids[0] if len(deep_sids) == 1 else ""
 
         # Check if a fresh 10-K or 10-Q arrived after the earliest DEEP -> refresh per-company companyfacts JSON once!
         tenk_all = [r for r in rows if r.get("form") == "10-K"]
@@ -834,13 +924,13 @@ def evaluate_triggers(
 
             if form in d13_forms:
                 ev = {
-                    "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_13d",
-                    "severity": "trigger", "source": "sec", "event_date": fdate,
+                    "cik": cik, "strategy_id": company_ev_sid, "ticker": ticker, "event_type": "sec_13d",
+                    "severity": "trigger" if has_any_deep else "context", "source": "sec", "event_date": fdate,
                     "dedup_key": f"sec_13d:{cik}:{acc}",
                     "title": f"{ticker}: presentación de {form} (inversor activista > 5 %)",
                     "detail": f"Presentado el {fdate} ante la SEC ({acc}). Conviene revisar el impacto sobre gobierno y asignación de capital.",
                     "payload": {"form": form, "accession": acc},
-                    "url": url, "recommends_deep": True,
+                    "url": url, "recommends_deep": has_any_deep,
                 }
                 new_events += int(record_event(conn, ev))
                 continue
@@ -853,13 +943,13 @@ def evaluate_triggers(
             if crit_hit:
                 labels = ", ".join(f"{it} ({item_labels.get(it, it)})" for it in crit_hit)
                 ev = {
-                    "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_critical",
-                    "severity": "trigger", "source": "sec", "event_date": fdate,
+                    "cik": cik, "strategy_id": company_ev_sid, "ticker": ticker, "event_type": "sec_8k_critical",
+                    "severity": "trigger" if has_any_deep else "context", "source": "sec", "event_date": fdate,
                     "dedup_key": f"sec_8k_crit:{cik}:{acc}",
                     "title": f"{ticker}: {form} crítico — ítem {', '.join(crit_hit)}",
-                    "detail": f"Presentado el {fdate}: {labels}. Evento corporativo material que recomienda revisar DEEP.",
+                    "detail": f"Presentado el {fdate}: {labels}." + (" Evento corporativo material que recomienda revisar DEEP." if has_any_deep else " Evento corporativo material (empresa sin análisis DEEP)."),
                     "payload": {"form": form, "accession": acc, "items": items, "critical_items": crit_hit},
-                    "url": url, "recommends_deep": True,
+                    "url": url, "recommends_deep": has_any_deep,
                 }
                 new_events += int(record_event(conn, ev))
             elif lead_item in item_set:
@@ -867,13 +957,13 @@ def evaluate_triggers(
                 lsig = S.leadership_auditor([{"items": items, "filed_at": fdate, "text": body}]) if body else S.Signal("leadership_auditor_events", 0.0, fdate, "")
                 if (lsig.value or 0.0) >= lead_min_pts:
                     ev = {
-                        "cik": cik, "strategy_id": "", "ticker": ticker, "event_type": "sec_8k_leadership",
-                        "severity": "trigger", "source": "sec", "event_date": fdate,
+                        "cik": cik, "strategy_id": company_ev_sid, "ticker": ticker, "event_type": "sec_8k_leadership",
+                        "severity": "trigger" if has_any_deep else "context", "source": "sec", "event_date": fdate,
                         "dedup_key": f"sec_8k_lead:{cik}:{acc}",
                         "title": f"{ticker}: relevo en alta dirección (CEO/CFO) en {form} 5.02",
-                        "detail": f"Presentado el {fdate}: {lsig.detail}. Recomienda revisar DEEP.",
+                        "detail": f"Presentado el {fdate}: {lsig.detail}." + (" Recomienda revisar DEEP." if has_any_deep else " Solo informativo (sin análisis DEEP)."),
                         "payload": {"form": form, "accession": acc, "items": items, "points": lsig.value, "leadership_detail": lsig.detail},
-                        "url": url, "recommends_deep": True,
+                        "url": url, "recommends_deep": has_any_deep,
                     }
                 elif (lsig.value or 0.0) > 0:
                     ev = {
@@ -915,7 +1005,10 @@ def evaluate_triggers(
             cik, ticker, rows, cutoff, earliest_deep or "", online, c, form4_fetcher=form4_fetcher
         )
         for iev in ins_events:
-            iev.setdefault("strategy_id", "")
+            iev.setdefault("strategy_id", company_ev_sid)
+            if not has_any_deep and iev.get("recommends_deep"):
+                iev["recommends_deep"] = False
+                iev["severity"] = "context"
             new_events += int(record_event(conn, iev))
             if iev["event_type"] == "insider_sale_cluster":
                 _drop_folded_sales(conn, iev, int(c["triggers"]["insiders"]["aggregation_window_days"]))
@@ -1142,7 +1235,92 @@ def evaluate_triggers(
                 }
                 new_events += int(record_event(conn, ev))
 
+            # --- Automatic technical entry-level check (when NO DEEP review is needed: price-only update) ---
+            open_trig_pair = conn.execute(
+                "SELECT COUNT(*) FROM monitoring_event "
+                "WHERE cik = ? AND (strategy_id = ? OR strategy_id = '') "
+                "AND recommends_deep = 1 AND status IN ('unread', 'read')",
+                (cik, sid),
+            ).fetchone()[0]
+            if open_trig_pair == 0:
+                lvl_ev = _check_technical_entry_levels(conn, cik, ticker, sid, aid, cur_price, cutoff)
+                if lvl_ev is not None:
+                    new_events += int(record_event(conn, lvl_ev))
+
+    # Classify each tracked target into review_run_item (point 27 & point 51 separation)
+    price_only_list: List[Dict[str, Any]] = []
+    entry_hit_list: List[Dict[str, Any]] = []
+    deep_req_list: List[Dict[str, Any]] = []
+    unchanged_cnt = 0
+    for t in targets:
+        ck = t["cik"]
+        sid = t["strategy_id"] or "EXTERNAL"
+        tk = t["ticker"]
+        _st.ensure_company(conn, ck, tk, t.get("name", ""), is_external=(sid == "EXTERNAL"))
+        cur_px, _ = _price_on_or_before(market_data.get(tk), cutoff)
+        a_row = latest_done_analysis(conn, ck, sid)
+        open_trig = 0
+        if a_row is not None:
+            open_trig = int(conn.execute(
+                "SELECT COUNT(*) FROM monitoring_event "
+                "WHERE cik = ? AND (strategy_id = ? OR strategy_id = '') "
+                "AND recommends_deep = 1 AND status IN ('unread', 'read')",
+                (ck, sid),
+            ).fetchone()[0])
+        hit_row = conn.execute(
+            "SELECT title FROM monitoring_event WHERE cik = ? AND strategy_id = ? "
+            "AND event_type = 'technical_entry_level_hit' AND event_date = ? AND status IN ('unread', 'read') LIMIT 1",
+            (ck, sid, cutoff),
+        ).fetchone()
+        if open_trig > 0:
+            outcome = "deep_required"
+            detail = f"{open_trig} disparador(es) activo(s) de revisión DEEP"
+            deep_req_list.append({"cik": ck, "ticker": tk, "strategy_id": sid, "detail": detail})
+        elif hit_row is not None:
+            outcome = "entry_level_hit"
+            detail = hit_row["title"]
+            entry_hit_list.append({"cik": ck, "ticker": tk, "strategy_id": sid, "detail": detail, "price_usd": cur_px})
+        elif cur_px is not None:
+            outcome = "price_only"
+            detail = f"Solo ajuste de precio ({F.price(cur_px)})"
+            price_only_list.append({"cik": ck, "ticker": tk, "strategy_id": sid, "price_usd": cur_px})
+        else:
+            outcome = "unchanged"
+            detail = "Sin cambios"
+            unchanged_cnt += 1
+        upsert(
+            conn,
+            "review_run_item",
+            {
+                "review_run_id": review_run_id,
+                "cik": ck,
+                "strategy_id": sid,
+                "ticker": tk,
+                "outcome": outcome,
+                "detail": detail,
+                "price_usd": cur_px,
+                "expected_return": None,
+            },
+            ["review_run_id", "cik", "strategy_id"],
+        )
+
+    conn.execute(
+        "UPDATE review_run SET finished_at=?, price_only_count=?, deep_required_count=?, unchanged_count=?, summary_json=? WHERE id=?",
+        (
+            _now(),
+            len(price_only_list) + len(entry_hit_list),
+            len(deep_req_list),
+            unchanged_cnt,
+            json.dumps({
+                "price_only": [x["ticker"] for x in price_only_list],
+                "entry_level_hit": [x["ticker"] for x in entry_hit_list],
+                "deep_required": [x["ticker"] for x in deep_req_list],
+            }, ensure_ascii=False),
+            review_run_id,
+        ),
+    )
     conn.commit()
+    _st.sync_all_states(conn, as_of=cutoff)
     triggers_active = conn.execute(
         "SELECT COUNT(*) FROM monitoring_event WHERE recommends_deep=1 AND status IN ('unread', 'read')"
     ).fetchone()[0]
@@ -1151,6 +1329,10 @@ def evaluate_triggers(
         "ciks_checked": ciks_checked,
         "new_events": new_events,
         "triggers_active": triggers_active,
+        "review_run_id": review_run_id,
+        "price_only": price_only_list,
+        "entry_level_hit": entry_hit_list,
+        "deep_required": deep_req_list,
     }
 
 

@@ -339,6 +339,9 @@ def test_fast_deterioration_and_overextension_exit_monitoring(tmp_path: Path, mo
     _seed_tracked(conn, cik="0000000001", ticker="VAL1", strategy="VALUE_INVESTING", deep_cutoff="2026-10-01", in_portfolio=True)
     _seed_tracked(conn, cik="0000000002", ticker="CMP1", strategy="MID_LARGE_COMPOUNDER", deep_cutoff="2026-10-01", in_portfolio=True)
     _seed_tracked(conn, cik="0000000003", ticker="CMP2", strategy="MID_LARGE_COMPOUNDER", deep_cutoff="2026-10-01", in_portfolio=True)
+    from src import state as _st
+    _st.import_fast_run_to_db(conn, r_val)
+    _st.import_fast_run_to_db(conn, r_ml)
 
     # 60 weeks of Fridays: CMP1 rallies to 200 then breaks below its 50-week SMA (~150) at 130
     fris = pd.date_range("2025-10-10", periods=60, freq="W-FRI")

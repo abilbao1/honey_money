@@ -12,7 +12,10 @@ PROMPTS_DIR = settings.FEDERALES_ROOT / "config" / "macro_prompts"
 
 @lru_cache(maxsize=1)
 def load() -> Dict[str, Any]:
-    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    from src import user_settings
+
+    cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    return user_settings.apply("macro", cfg)
 
 
 def prompt(name: str) -> str:

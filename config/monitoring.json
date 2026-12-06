@@ -78,8 +78,14 @@
       "short_window_days": 30
     },
     "freshness": {
+      "macro_max_days": 7,
+      "fast_max_days": 45,
       "portfolio_max_days": 180,
-      "watchlist_max_days": 365
+      "watchlist_max_days": 365,
+      "candidate_max_days": 90,
+      "technical_max_days": 14,
+      "retention_days": 14,
+      "macro_retention_days": 90
     },
     "resolvable_without_llm": [
       "new_10k", "two_new_10q", "relative_drop_30d", "relative_drop_since_deep",

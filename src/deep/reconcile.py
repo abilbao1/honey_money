@@ -414,11 +414,19 @@ def _check_reconcile_answer(ans: Dict[str, Any], valid_ids: set) -> List[str]:
     return errors
 
 
+def needs_llm_reconciliation(diff: Optional[Dict[str, Any]]) -> bool:
+    """True only when deterministic comparison found material changes worth an LLM explanation (point 54)."""
+    if not diff:
+        return False
+    return bool(diff.get("material_changes"))
+
+
 def reconcile(
     conn: sqlite3.Connection,
     new_analysis_id: int,
     prev_analysis_id: Optional[int] = None,
     run_llm: bool = True,
+    force_llm: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Computes & persists deterministic diff and optionally runs/enqueues the `reconcile:` LLM stage."""
     row = conn.execute(
@@ -461,7 +469,7 @@ def reconcile(
     summary_obj: Optional[Dict[str, Any]] = None
 
     from src.deep.llm import is_llm_enabled
-    if run_llm and is_llm_enabled(conn):
+    if run_llm and is_llm_enabled(conn) and (force_llm or needs_llm_reconciliation(diff)):
         # Gather ONLY facts/data from documents filed strictly after prev_cutoff
         from src.deep.config import strategy_profile
         from src.deep.read import reading_version

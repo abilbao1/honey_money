@@ -272,8 +272,8 @@ def test_evaluate_deterministic_recomputes_catalog_and_slowdown_with_real_busine
         (str(tmp_path / "missing"),),
     )
     conn.execute(
-        "INSERT INTO analysis (id, cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
-        "VALUES (1, '0000000003', 1, '2026-11-22', 'done', '3.3.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')"
+        "INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price, created_at, updated_at) "
+        "VALUES (1, '0000000003', 1, 'MID_LARGE_COMPOUNDER', '2026-11-22', 'done', '3.3.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')"
     )
     conn.execute("INSERT INTO signal VALUES (1, 'acquisitions_to_revenue_3y', 0.05, '2026-09-30', 'bajo', 'green')")
     conn.execute("INSERT INTO signal VALUES (1, 'structural_slowdown', 0.0, '2026-09-30', 'ok', 'green')")

@@ -10,8 +10,9 @@ def _run(conn, run_dir, sid):
 
 
 def _analysis(conn, cik, rid, stage, key):
-    conn.execute("INSERT INTO analysis (cik, fast_run_id, cutoff, stage, deep_config_version, inputs_key, code_commit, "
-                 "created_at, updated_at) VALUES (?, ?, '2026-11-22', ?, '3', ?, 'x', 'n', 'n')", (cik, rid, stage, key))
+    conn.execute("INSERT OR IGNORE INTO company (cik, ticker, name) VALUES (?, ?, ?)", (cik, cik, cik))
+    conn.execute("INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, code_commit, "
+                 "created_at, updated_at) VALUES (?, ?, 'VALUE_INVESTING', '2026-11-22', ?, '3', ?, 'x', 'n', 'n')", (cik, rid, stage, key))
 
 
 def test_in_progress_skips_obsolete_and_control_runs(tmp_path):

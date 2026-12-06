@@ -104,18 +104,32 @@ def build_position_plan(
     fundamental_blocked = pending_review or thesis_alert_blocked
     fundamental_caution = (alert_level == int(pcfg["caution_alert_level"])) and not fundamental_blocked
 
-    # Approved rule: prohibit averaging down starting at alert_level >= 2 (or weakened/broken/pending review).
-    # Level 1 (amber checklist signal with intact/reinforced thesis) is allowed under stressed 25/37.5/37.5 caution mode.
-    allow_average_down = (not fundamental_blocked) and (thesis_state in ("intacta", "reforzada"))
+    # Filter support zones strictly under maximum_acceptable_price first so permissions stay consistent
+    valid_supports = [
+        z for z in (profile.get("nearest_support_zones") or [])
+        if float(z["upper_bound"]) <= max_p
+    ]
+    inside_zones = [
+        z for z in (profile.get("zones_containing_price") or [])
+        if float(z["upper_bound"]) <= max_p
+    ]
 
-    # 2. Check all 3 pyramiding conditions explicitly
+    # Approved rule: prohibit averaging down starting at alert_level >= 2 (or weakened/broken/pending review),
+    # and NEVER allow averaging down when price > max_p with no valid support zone below max_p (point 36).
+    allow_average_down = (
+        (not fundamental_blocked)
+        and (thesis_state in ("intacta", "reforzada"))
+        and (price <= max_p or bool(valid_supports))
+    )
+
+    # 2. Check all 3 pyramiding conditions explicitly — NEVER allowed above max_acceptable_price!
     py_fund_ok = (thesis_state in pcfg["pyramid_requires_thesis_states"]) and (alert_level == 0) and (not fundamental_blocked)
     py_tech_ok = (regime in pcfg["pyramid_allowed_regimes"]) and (ext_status != "HIGHLY_EXTENDED")
     valid_resistances = [
         z for z in (profile.get("nearest_resistance_zones") or [])
         if float(z["upper_bound"]) <= max_p
     ]
-    py_val_ok = bool(valid_resistances) or (price <= max_p and regime in ("UPTREND", "STRONG_UPTREND"))
+    py_val_ok = (price <= max_p) and (bool(valid_resistances) or regime in ("UPTREND", "STRONG_UPTREND"))
     allow_pyramiding = bool(py_fund_ok and py_tech_ok and py_val_ok and not fundamental_blocked and rem_cap > 0)
 
     pyramid_unmet: List[str] = []
@@ -169,15 +183,7 @@ def build_position_plan(
             + "): se usan los tramos prudentes, con un primer tramo menor, para guardar liquidez ante posibles caídas adicionales."
         )
 
-    # 5. Filter support zones strictly under maximum_acceptable_price
-    valid_supports = [
-        z for z in (profile.get("nearest_support_zones") or [])
-        if float(z["upper_bound"]) <= max_p
-    ]
-    inside_zones = [
-        z for z in (profile.get("zones_containing_price") or [])
-        if float(z["upper_bound"]) <= max_p
-    ]
+    # 5. Support zones strictly under maximum_acceptable_price (computed in step 1 above)
 
     # 6. Determine plan_status, preferred_strategy and mechanical tranches
     tranches: List[Dict[str, Any]] = []

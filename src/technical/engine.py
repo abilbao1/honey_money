@@ -40,7 +40,7 @@ def run(
     if not targets:
         return []
 
-    macro_contract = load_macro_contract(cut, online=online)
+    macro_contract = load_macro_contract(cut, online=online, conn=conn)
     spy_sym = c["data"]["benchmark_symbol"]
     spy_df, spy_prov, _, _ = fetch_daily_ohlcv(spy_sym, cut, online=online, cfg=c)
 
@@ -141,6 +141,8 @@ def run(
             },
             ["cik", "strategy_id", "cutoff"],
         )
+        from src import state as st
+        st.sync_pair_state(conn, deep_ctx["cik"], strat_id, as_of=cut, commit=False)
         conn.commit()
 
         results.append({

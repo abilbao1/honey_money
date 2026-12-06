@@ -643,8 +643,653 @@ UPDATE technical_plan
    SET analysis_mode = COALESCE((SELECT a.mode FROM analysis a WHERE a.id = technical_plan.analysis_id), 'llm');
 """
 
+SCHEMA_13 = """
+-- 13: Phase 6.5 Block C — database as single source of truth:
+--     * Hard constraints: foreign keys, closed CHECK lists, one open portfolio position per CIK,
+--       stage-order triggers (FAST -> DEEP -> Technical, DEEP -> Watchlist) and one running task
+--       per scope_key.
+--     * Central state table `company_strategy_state` keyed by (cik, strategy_id).
+--     * DB tables for FAST runs/results (`fast_company_result`), Macro (`macro_snapshot`),
+--       background tasks (`background_task`) and review run scope (`review_run`, `review_run_item`).
+
+-- 1. Ensure `company` has `is_external` and contains every CIK referenced in existing tables.
+ALTER TABLE company ADD COLUMN is_external INTEGER NOT NULL DEFAULT 0 CHECK (is_external IN (0, 1));
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT cik, COALESCE(NULLIF(ticker, ''), cik), COALESCE(NULLIF(name, ''), ticker, cik),
+       COALESCE(sic, ''), COALESCE(industry_ff48, industry_ff12, ''),
+       CASE WHEN UPPER(COALESCE(strategy_id, '')) IN ('EXTERNAL', 'UNASSIGNED', '') THEN 1 ELSE 0 END
+FROM portfolio_position WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT cik, COALESCE(NULLIF(ticker, ''), cik), COALESCE(NULLIF(name, ''), ticker, cik),
+       COALESCE(sic, ''), COALESCE(industry_ff48, industry_ff12, ''), 0
+FROM watchlist_item WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT DISTINCT cik, cik, cik, '', '', 0 FROM analysis WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT DISTINCT cik, COALESCE(NULLIF(ticker, ''), cik), COALESCE(NULLIF(ticker, ''), cik), '', '', 0
+FROM technical_plan WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT DISTINCT cik, COALESCE(NULLIF(ticker, ''), cik), COALESCE(NULLIF(ticker, ''), cik), '', '', 0
+FROM monitoring_event WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT DISTINCT cik, cik, cik, '', '', 0
+FROM analysis_reconciliation WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT DISTINCT cik, COALESCE(NULLIF(ticker, ''), cik), COALESCE(NULLIF(ticker, ''), cik), '', '', 0
+FROM portfolio_trade WHERE cik IS NOT NULL AND cik != '';
+
+INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry, is_external)
+SELECT DISTINCT cik, COALESCE(NULLIF(ticker, ''), cik), COALESCE(NULLIF(ticker, ''), cik), '', '', 0
+FROM portfolio_dividend WHERE cik IS NOT NULL AND cik != '';
+
+-- 1b. Ensure every fast_run_id referenced by legacy `analysis` exists in `fast_run`.
+INSERT OR IGNORE INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, code_commit, companyfacts_modified, imported_at)
+SELECT DISTINCT a.fast_run_id, 'migrated_run_' || a.fast_run_id,
+       COALESCE(NULLIF(a.strategy_id, ''), 'VALUE_INVESTING'), '', COALESCE(a.cutoff, ''), '', '', ''
+FROM analysis a
+WHERE a.fast_run_id IS NOT NULL AND a.fast_run_id NOT IN (SELECT id FROM fast_run);
+
+-- 2. Extend `fast_run` and add `fast_company_result` so FAST runs live in SQLite.
+ALTER TABLE fast_run ADD COLUMN run_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE fast_run ADD COLUMN strategy_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE fast_run ADD COLUMN summary_json TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE fast_run ADD COLUMN bias_html TEXT NOT NULL DEFAULT '';
+ALTER TABLE fast_run ADD COLUMN is_latest INTEGER NOT NULL DEFAULT 0 CHECK (is_latest IN (0, 1));
+ALTER TABLE fast_run ADD COLUMN is_control INTEGER NOT NULL DEFAULT 0 CHECK (is_control IN (0, 1));
+
+UPDATE fast_run
+   SET strategy_id = CASE UPPER(REPLACE(COALESCE(strategy_id, ''), '-', '_'))
+       WHEN 'VALUE' THEN 'VALUE_INVESTING'
+       WHEN 'VALUE_INVESTING' THEN 'VALUE_INVESTING'
+       WHEN 'MID_LARGE' THEN 'MID_LARGE_COMPOUNDER'
+       WHEN 'MID_LARGE_COMPOUNDER' THEN 'MID_LARGE_COMPOUNDER'
+       WHEN 'SMALL' THEN 'SMALL_CAP_ASYMMETRY'
+       WHEN 'SMALL_CAP' THEN 'SMALL_CAP_ASYMMETRY'
+       WHEN 'SMALL_CAP_ASYMMETRY' THEN 'SMALL_CAP_ASYMMETRY'
+       ELSE COALESCE(NULLIF(strategy_id, ''), 'VALUE_INVESTING')
+   END,
+   is_control = CASE WHEN instr(COALESCE(run_dir, ''), 'control_') > 0 THEN 1 ELSE 0 END;
+
+CREATE TABLE IF NOT EXISTS fast_company_result (
+    fast_run_id INTEGER NOT NULL REFERENCES fast_run(id) ON DELETE CASCADE,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    rank INTEGER,
+    passed_filter INTEGER NOT NULL DEFAULT 1 CHECK (passed_filter IN (0, 1)),
+    failure_type TEXT NOT NULL DEFAULT '',
+    failure_reasons TEXT NOT NULL DEFAULT '',
+    gate TEXT NOT NULL DEFAULT 'blocked' CHECK (gate IN ('auto', 'manual', 'blocked')),
+    selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+    covered INTEGER NOT NULL DEFAULT 1 CHECK (covered IN (0, 1)),
+    quality REAL,
+    quality_before_penalties REAL,
+    penalty_factor REAL,
+    valuation REAL,
+    vprof REAL,
+    combined REAL,
+    ten_k_check TEXT NOT NULL DEFAULT '',
+    industry TEXT NOT NULL DEFAULT '',
+    business_model TEXT NOT NULL DEFAULT '',
+    life_cycle TEXT NOT NULL DEFAULT '',
+    penalties TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    pillars_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (fast_run_id, cik)
+);
+CREATE INDEX IF NOT EXISTS idx_fast_result_cik ON fast_company_result (cik, fast_run_id);
+CREATE INDEX IF NOT EXISTS idx_fast_result_gate ON fast_company_result (fast_run_id, gate, rank);
+
+-- 3. Rebuild `analysis` with FKs and closed CHECK lists.
+CREATE TABLE analysis_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    fast_run_id INTEGER NOT NULL REFERENCES fast_run(id),
+    strategy_id TEXT NOT NULL DEFAULT 'VALUE_INVESTING' CHECK (
+        TRIM(strategy_id) != '' AND UPPER(strategy_id) NOT IN ('EXTERNAL', 'UNASSIGNED')
+    ),
+    cutoff TEXT NOT NULL,
+    facts_as_of TEXT,
+    stage TEXT NOT NULL CHECK (stage IN (
+        'collect', 'reading', 'news', 'growth_bottom_up', 'growth_top_down',
+        'thesis', 'antithesis', 'smell_test', 'write', 'done'
+    )),
+    mode TEXT NOT NULL DEFAULT 'llm' CHECK (mode IN ('llm', 'mechanical')),
+    deep_config_version TEXT,
+    inputs_key TEXT,
+    code_commit TEXT,
+    price REAL,
+    created_at TEXT,
+    updated_at TEXT,
+    UNIQUE (cik, fast_run_id, inputs_key)
+);
+INSERT INTO analysis_new (
+    id, cik, fast_run_id, strategy_id, cutoff, facts_as_of, stage, mode,
+    deep_config_version, inputs_key, code_commit, price, created_at, updated_at
+)
+SELECT
+    a.id,
+    a.cik,
+    a.fast_run_id,
+    CASE UPPER(REPLACE(COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, 'VALUE_INVESTING'), '-', '_'))
+        WHEN 'VALUE' THEN 'VALUE_INVESTING'
+        WHEN 'VALUE_INVESTING' THEN 'VALUE_INVESTING'
+        WHEN 'MID_LARGE' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'MID_LARGE_COMPOUNDER' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'SMALL' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP_ASYMMETRY' THEN 'SMALL_CAP_ASYMMETRY'
+        ELSE COALESCE(NULLIF(a.strategy_id, ''), NULLIF(f.strategy_id, ''), 'VALUE_INVESTING')
+    END,
+    a.cutoff,
+    COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff),
+    CASE WHEN a.stage IN ('collect', 'reading', 'news', 'growth_bottom_up', 'growth_top_down',
+                          'thesis', 'antithesis', 'smell_test', 'write', 'done')
+         THEN a.stage ELSE 'collect' END,
+    CASE WHEN a.mode IN ('llm', 'mechanical') THEN a.mode ELSE 'llm' END,
+    a.deep_config_version,
+    a.inputs_key,
+    a.code_commit,
+    a.price,
+    a.created_at,
+    a.updated_at
+FROM analysis a
+LEFT JOIN fast_run f ON f.id = a.fast_run_id
+WHERE a.fast_run_id IS NOT NULL;
+DROP TABLE analysis;
+ALTER TABLE analysis_new RENAME TO analysis;
+CREATE INDEX IF NOT EXISTS idx_analysis_current
+    ON analysis (cik, strategy_id, stage, facts_as_of DESC, mode, cutoff DESC, id DESC);
+
+-- 4. Rebuild `technical_plan` with NOT NULL analysis_id, FKs and closed CHECK lists.
+CREATE TABLE technical_plan_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    strategy_id TEXT NOT NULL CHECK (TRIM(strategy_id) != '' AND UPPER(strategy_id) NOT IN ('EXTERNAL', 'UNASSIGNED')),
+    ticker TEXT NOT NULL,
+    analysis_id INTEGER NOT NULL REFERENCES analysis(id),
+    analysis_mode TEXT NOT NULL DEFAULT 'llm' CHECK (analysis_mode IN ('llm', 'mechanical')),
+    cutoff TEXT NOT NULL,
+    config_version TEXT,
+    price REAL,
+    max_acceptable_price REAL,
+    plan_status TEXT NOT NULL CHECK (plan_status IN (
+        'ENTER_INITIAL', 'ENTER_PARTIAL', 'WAIT_FOR_PULLBACK', 'WAIT_FOR_BREAKOUT',
+        'MONITOR_ONLY', 'PAUSE_FOR_EVENT', 'NO_VALID_ENTRY', 'REQUIRE_FUNDAMENTAL_REVIEW'
+    )),
+    regime TEXT,
+    extension TEXT,
+    technical_reliability TEXT,
+    allow_average_down INTEGER NOT NULL DEFAULT 0 CHECK (allow_average_down IN (0, 1)),
+    allow_pyramiding INTEGER NOT NULL DEFAULT 0 CHECK (allow_pyramiding IN (0, 1)),
+    thesis_state TEXT,
+    alert_level INTEGER,
+    macro_alert_level INTEGER,
+    profile_json TEXT,
+    plan_json TEXT,
+    explain_json TEXT,
+    created_at TEXT,
+    UNIQUE (cik, strategy_id, cutoff)
+);
+INSERT INTO technical_plan_new (
+    id, cik, strategy_id, ticker, analysis_id, analysis_mode, cutoff, config_version,
+    price, max_acceptable_price, plan_status, regime, extension, technical_reliability,
+    allow_average_down, allow_pyramiding, thesis_state, alert_level, macro_alert_level,
+    profile_json, plan_json, explain_json, created_at
+)
+SELECT
+    tp.id,
+    tp.cik,
+    CASE UPPER(REPLACE(COALESCE(NULLIF(tp.strategy_id, ''), a.strategy_id, 'VALUE_INVESTING'), '-', '_'))
+        WHEN 'VALUE' THEN 'VALUE_INVESTING'
+        WHEN 'VALUE_INVESTING' THEN 'VALUE_INVESTING'
+        WHEN 'MID_LARGE' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'MID_LARGE_COMPOUNDER' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'SMALL' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP_ASYMMETRY' THEN 'SMALL_CAP_ASYMMETRY'
+        ELSE 'VALUE_INVESTING'
+    END,
+    tp.ticker,
+    tp.analysis_id,
+    CASE WHEN tp.analysis_mode IN ('llm', 'mechanical') THEN tp.analysis_mode ELSE COALESCE(a.mode, 'llm') END,
+    tp.cutoff,
+    tp.config_version,
+    tp.price,
+    tp.max_acceptable_price,
+    CASE WHEN tp.plan_status IN (
+        'ENTER_INITIAL', 'ENTER_PARTIAL', 'WAIT_FOR_PULLBACK', 'WAIT_FOR_BREAKOUT',
+        'MONITOR_ONLY', 'PAUSE_FOR_EVENT', 'NO_VALID_ENTRY', 'REQUIRE_FUNDAMENTAL_REVIEW'
+    ) THEN tp.plan_status ELSE 'MONITOR_ONLY' END,
+    tp.regime,
+    tp.extension,
+    tp.technical_reliability,
+    CASE WHEN COALESCE(tp.allow_average_down, 0) != 0 THEN 1 ELSE 0 END,
+    CASE WHEN COALESCE(tp.allow_pyramiding, 0) != 0 THEN 1 ELSE 0 END,
+    tp.thesis_state,
+    tp.alert_level,
+    tp.macro_alert_level,
+    tp.profile_json,
+    tp.plan_json,
+    tp.explain_json,
+    tp.created_at
+FROM technical_plan tp
+JOIN analysis a ON a.id = tp.analysis_id;
+DROP TABLE technical_plan;
+ALTER TABLE technical_plan_new RENAME TO technical_plan;
+CREATE INDEX IF NOT EXISTS idx_technical_plan_pair ON technical_plan (cik, strategy_id, cutoff DESC, id DESC);
+
+-- 5. Rebuild `watchlist_item` with FKs and closed CHECK lists.
+CREATE TABLE watchlist_item_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    strategy_id TEXT NOT NULL CHECK (TRIM(strategy_id) != '' AND UPPER(strategy_id) NOT IN ('EXTERNAL', 'UNASSIGNED')),
+    sic TEXT NOT NULL DEFAULT '',
+    industry_ff12 TEXT NOT NULL DEFAULT '',
+    industry_ff48 TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+    target_price REAL,
+    target_weight REAL,
+    notes TEXT NOT NULL DEFAULT '',
+    added_at TEXT NOT NULL,
+    archived_at TEXT,
+    archive_reason TEXT NOT NULL DEFAULT '',
+    UNIQUE (cik, strategy_id)
+);
+INSERT INTO watchlist_item_new (
+    id, cik, ticker, name, strategy_id, sic, industry_ff12, industry_ff48,
+    status, target_price, target_weight, notes, added_at, archived_at, archive_reason
+)
+SELECT
+    id, cik, ticker, name,
+    CASE UPPER(REPLACE(COALESCE(strategy_id, 'VALUE_INVESTING'), '-', '_'))
+        WHEN 'VALUE' THEN 'VALUE_INVESTING'
+        WHEN 'VALUE_INVESTING' THEN 'VALUE_INVESTING'
+        WHEN 'MID_LARGE' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'MID_LARGE_COMPOUNDER' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'SMALL' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP_ASYMMETRY' THEN 'SMALL_CAP_ASYMMETRY'
+        ELSE 'VALUE_INVESTING'
+    END,
+    sic, industry_ff12, industry_ff48,
+    CASE WHEN status IN ('active', 'archived') THEN status ELSE 'archived' END,
+    target_price, target_weight, notes, added_at, archived_at, archive_reason
+FROM watchlist_item;
+DROP TABLE watchlist_item;
+ALTER TABLE watchlist_item_new RENAME TO watchlist_item;
+
+-- 6. Rebuild `portfolio_position` with FKs, closed CHECKs and ONE open position per CIK.
+CREATE TABLE portfolio_position_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    ticker TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    strategy_id TEXT NOT NULL CHECK (TRIM(strategy_id) != '' AND UPPER(strategy_id) != 'UNASSIGNED'),
+    sic TEXT NOT NULL DEFAULT '',
+    industry_ff12 TEXT NOT NULL DEFAULT '',
+    industry_ff48 TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+    target_weight REAL,
+    opened_at TEXT NOT NULL,
+    closed_at TEXT,
+    close_reason TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO portfolio_position_new (
+    id, cik, ticker, name, strategy_id, sic, industry_ff12, industry_ff48,
+    status, target_weight, opened_at, closed_at, close_reason, notes
+)
+SELECT
+    id, cik, ticker, name,
+    CASE UPPER(REPLACE(COALESCE(strategy_id, ''), '-', '_'))
+        WHEN 'VALUE' THEN 'VALUE_INVESTING'
+        WHEN 'VALUE_INVESTING' THEN 'VALUE_INVESTING'
+        WHEN 'MID_LARGE' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'MID_LARGE_COMPOUNDER' THEN 'MID_LARGE_COMPOUNDER'
+        WHEN 'SMALL' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP' THEN 'SMALL_CAP_ASYMMETRY'
+        WHEN 'SMALL_CAP_ASYMMETRY' THEN 'SMALL_CAP_ASYMMETRY'
+        ELSE 'EXTERNAL'
+    END,
+    sic, industry_ff12, industry_ff48,
+    CASE WHEN status IN ('open', 'closed') THEN status ELSE 'closed' END,
+    target_weight, opened_at, closed_at, close_reason, notes
+FROM portfolio_position;
+DROP TABLE portfolio_position;
+ALTER TABLE portfolio_position_new RENAME TO portfolio_position;
+CREATE INDEX IF NOT EXISTS idx_portfolio_position_cik_status ON portfolio_position (cik, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_portfolio_one_open_per_cik ON portfolio_position (cik) WHERE status = 'open';
+
+-- 7. Rebuild `portfolio_trade`, `portfolio_dividend`, `monitoring_event`, `analysis_reconciliation` with CHECKs & FKs.
+CREATE TABLE portfolio_trade_new (
+    id INTEGER PRIMARY KEY,
+    position_id INTEGER NOT NULL REFERENCES portfolio_position(id),
+    cik TEXT NOT NULL REFERENCES company(cik),
+    ticker TEXT NOT NULL,
+    trade_type TEXT NOT NULL CHECK (trade_type IN ('BUY', 'SELL')),
+    trade_date TEXT NOT NULL,
+    shares REAL NOT NULL CHECK (shares > 0),
+    price_usd REAL NOT NULL CHECK (price_usd > 0),
+    fx_eurusd REAL NOT NULL CHECK (fx_eurusd > 0),
+    commission_usd REAL NOT NULL DEFAULT 0.0 CHECK (commission_usd >= 0),
+    exit_reason TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    voided_at TEXT
+);
+INSERT INTO portfolio_trade_new (
+    id, position_id, cik, ticker, trade_type, trade_date, shares, price_usd,
+    fx_eurusd, commission_usd, exit_reason, notes, created_at, voided_at
+)
+SELECT
+    id, position_id, cik, ticker,
+    CASE WHEN UPPER(trade_type) = 'SELL' THEN 'SELL' ELSE 'BUY' END,
+    trade_date, shares, price_usd, fx_eurusd, COALESCE(commission_usd, 0.0),
+    COALESCE(exit_reason, ''), COALESCE(notes, ''), created_at, voided_at
+FROM portfolio_trade;
+DROP TABLE portfolio_trade;
+ALTER TABLE portfolio_trade_new RENAME TO portfolio_trade;
+CREATE INDEX IF NOT EXISTS idx_portfolio_trade_pos ON portfolio_trade (position_id, trade_date);
+
+CREATE TABLE portfolio_dividend_new (
+    id INTEGER PRIMARY KEY,
+    position_id INTEGER NOT NULL REFERENCES portfolio_position(id),
+    cik TEXT NOT NULL REFERENCES company(cik),
+    ticker TEXT NOT NULL,
+    ex_date TEXT NOT NULL,
+    pay_date TEXT,
+    shares_at_ex REAL NOT NULL,
+    amount_per_share_usd REAL NOT NULL,
+    gross_usd REAL NOT NULL,
+    withholding_rate REAL NOT NULL DEFAULT 0.15,
+    withholding_usd REAL NOT NULL DEFAULT 0.0,
+    net_usd REAL NOT NULL,
+    fx_eurusd REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'confirmed', 'dismissed')),
+    source TEXT NOT NULL DEFAULT 'yahoo',
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    UNIQUE (position_id, ex_date, source)
+);
+INSERT INTO portfolio_dividend_new (
+    id, position_id, cik, ticker, ex_date, pay_date, shares_at_ex, amount_per_share_usd,
+    gross_usd, withholding_rate, withholding_usd, net_usd, fx_eurusd, status, source, created_at, decided_at
+)
+SELECT
+    id, position_id, cik, ticker, ex_date, pay_date, shares_at_ex, amount_per_share_usd,
+    gross_usd, withholding_rate, withholding_usd, net_usd, fx_eurusd,
+    CASE WHEN status IN ('proposed', 'confirmed', 'dismissed') THEN status ELSE 'proposed' END,
+    source, created_at, decided_at
+FROM portfolio_dividend;
+DROP TABLE portfolio_dividend;
+ALTER TABLE portfolio_dividend_new RENAME TO portfolio_dividend;
+CREATE INDEX IF NOT EXISTS idx_portfolio_div_pos ON portfolio_dividend (position_id, status);
+
+CREATE TABLE monitoring_event_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    strategy_id TEXT NOT NULL DEFAULT '',
+    ticker TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK (severity IN ('trigger', 'context', 'positive')),
+    source TEXT NOT NULL,
+    event_date TEXT NOT NULL,
+    detected_at TEXT NOT NULL,
+    dedup_key TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    url TEXT NOT NULL DEFAULT '',
+    recommends_deep INTEGER NOT NULL DEFAULT 0 CHECK (recommends_deep IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'unread' CHECK (status IN ('unread', 'read', 'resolved', 'dismissed')),
+    resolved_by_analysis_id INTEGER REFERENCES analysis(id),
+    decided_at TEXT
+);
+INSERT INTO monitoring_event_new (
+    id, cik, strategy_id, ticker, event_type, severity, source, event_date, detected_at,
+    dedup_key, title, detail, payload_json, url, recommends_deep, status, resolved_by_analysis_id, decided_at
+)
+SELECT
+    id, cik, COALESCE(strategy_id, ''), ticker, event_type,
+    CASE WHEN severity IN ('trigger', 'context', 'positive') THEN severity ELSE 'context' END,
+    source, event_date, detected_at, dedup_key, title, detail, payload_json, url,
+    CASE WHEN recommends_deep != 0 THEN 1 ELSE 0 END,
+    CASE WHEN status IN ('unread', 'read', 'resolved', 'dismissed') THEN status ELSE 'unread' END,
+    resolved_by_analysis_id, decided_at
+FROM monitoring_event;
+DROP TABLE monitoring_event;
+ALTER TABLE monitoring_event_new RENAME TO monitoring_event;
+CREATE INDEX IF NOT EXISTS idx_monitoring_event_status ON monitoring_event (status, recommends_deep, event_date);
+CREATE INDEX IF NOT EXISTS idx_monitoring_event_cik ON monitoring_event (cik, strategy_id, event_date);
+
+CREATE TABLE analysis_reconciliation_new (
+    id INTEGER PRIMARY KEY,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    strategy_id TEXT NOT NULL DEFAULT '',
+    prev_analysis_id INTEGER NOT NULL REFERENCES analysis(id),
+    new_analysis_id INTEGER NOT NULL REFERENCES analysis(id),
+    cutoff TEXT NOT NULL,
+    diff_json TEXT NOT NULL,
+    llm_key TEXT,
+    summary_json TEXT,
+    status TEXT NOT NULL DEFAULT 'python_only' CHECK (status IN ('python_only', 'waiting', 'done', 'invalid')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (prev_analysis_id, new_analysis_id)
+);
+INSERT INTO analysis_reconciliation_new (
+    id, cik, strategy_id, prev_analysis_id, new_analysis_id, cutoff,
+    diff_json, llm_key, summary_json, status, created_at, updated_at
+)
+SELECT
+    id, cik, strategy_id, prev_analysis_id, new_analysis_id, cutoff,
+    diff_json, llm_key, summary_json,
+    CASE WHEN status IN ('python_only', 'waiting', 'done', 'invalid') THEN status ELSE 'python_only' END,
+    created_at, updated_at
+FROM analysis_reconciliation;
+DROP TABLE analysis_reconciliation;
+ALTER TABLE analysis_reconciliation_new RENAME TO analysis_reconciliation;
+CREATE INDEX IF NOT EXISTS idx_reconciliation_new ON analysis_reconciliation (new_analysis_id);
+
+-- 8. Stage-order triggers enforced by SQLite itself.
+-- 8a. DEEP analysis requires an eligible FAST result (unless reviewing an already analysed/tracked pair,
+--     or the fast_run has no fast_company_result rows yet, e.g. lightweight unit fixtures).
+CREATE TRIGGER trg_analysis_requires_fast_ins
+BEFORE INSERT ON analysis
+BEGIN
+    SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM fast_company_result WHERE fast_run_id = NEW.fast_run_id)
+         AND NOT EXISTS (
+             SELECT 1 FROM fast_company_result
+             WHERE fast_run_id = NEW.fast_run_id AND cik = NEW.cik AND gate IN ('auto', 'manual')
+         )
+         AND NOT EXISTS (
+             SELECT 1 FROM analysis
+             WHERE cik = NEW.cik AND strategy_id = NEW.strategy_id AND stage = 'done'
+         )
+         AND NOT EXISTS (
+             SELECT 1 FROM portfolio_position
+             WHERE cik = NEW.cik AND strategy_id = NEW.strategy_id AND status = 'open'
+         )
+         AND NOT EXISTS (
+             SELECT 1 FROM watchlist_item
+             WHERE cik = NEW.cik AND strategy_id = NEW.strategy_id AND status = 'active'
+         )
+        THEN RAISE(ABORT, 'DEEP requiere que la empresa sea elegible en el corte FAST de esa estrategia')
+    END;
+END;
+
+-- 8b. Technical plan requires a finished DEEP analysis of the exact same (cik, strategy_id).
+CREATE TRIGGER trg_technical_requires_deep_done_ins
+BEFORE INSERT ON technical_plan
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM analysis
+            WHERE id = NEW.analysis_id
+              AND cik = NEW.cik
+              AND strategy_id = NEW.strategy_id
+              AND stage = 'done'
+        )
+        THEN RAISE(ABORT, 'El análisis técnico requiere un análisis DEEP completado para (CIK, estrategia)')
+    END;
+END;
+
+CREATE TRIGGER trg_technical_requires_deep_done_upd
+BEFORE UPDATE ON technical_plan
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM analysis
+            WHERE id = NEW.analysis_id
+              AND cik = NEW.cik
+              AND strategy_id = NEW.strategy_id
+              AND stage = 'done'
+        )
+        THEN RAISE(ABORT, 'El análisis técnico requiere un análisis DEEP completado para (CIK, estrategia)')
+    END;
+END;
+
+-- 8c. Active Watchlist item requires a finished DEEP analysis of the exact same (cik, strategy_id).
+CREATE TRIGGER trg_watchlist_requires_deep_done_ins
+BEFORE INSERT ON watchlist_item
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM analysis
+            WHERE cik = NEW.cik
+              AND strategy_id = NEW.strategy_id
+              AND stage = 'done'
+        )
+        THEN RAISE(ABORT, 'La Watchlist requiere un análisis DEEP completado para (CIK, estrategia)')
+    END;
+END;
+
+CREATE TRIGGER trg_watchlist_requires_deep_done_upd
+BEFORE UPDATE ON watchlist_item
+WHEN NEW.status = 'active'
+BEGIN
+    SELECT CASE
+        WHEN NOT EXISTS (
+            SELECT 1 FROM analysis
+            WHERE cik = NEW.cik
+              AND strategy_id = NEW.strategy_id
+              AND stage = 'done'
+        )
+        THEN RAISE(ABORT, 'La Watchlist requiere un análisis DEEP completado para (CIK, estrategia)')
+    END;
+END;
+
+-- 9. Central state table per (CIK, strategy_id).
+CREATE TABLE IF NOT EXISTS company_strategy_state (
+    cik TEXT NOT NULL REFERENCES company(cik),
+    strategy_id TEXT NOT NULL CHECK (TRIM(strategy_id) != '' AND UPPER(strategy_id) NOT IN ('EXTERNAL', 'UNASSIGNED')),
+    stage TEXT NOT NULL CHECK (stage IN (
+        'fast_blocked', 'fast_candidate', 'deep_in_progress', 'deep_done',
+        'technical_done', 'watchlist', 'portfolio', 'exited'
+    )),
+    latest_fast_run_id INTEGER REFERENCES fast_run(id) ON DELETE SET NULL,
+    fast_cutoff TEXT,
+    fast_strategy_version TEXT,
+    fast_gate TEXT CHECK (fast_gate IS NULL OR fast_gate IN ('auto', 'manual', 'blocked')),
+    fast_combined REAL,
+    fast_quality REAL,
+    fast_valuation REAL,
+    fast_vprof REAL,
+    current_analysis_id INTEGER REFERENCES analysis(id) ON DELETE SET NULL,
+    in_progress_analysis_id INTEGER REFERENCES analysis(id) ON DELETE SET NULL,
+    deep_cutoff TEXT,
+    deep_config_version TEXT,
+    deep_strategy_version TEXT,
+    deep_mode TEXT CHECK (deep_mode IS NULL OR deep_mode IN ('llm', 'mechanical')),
+    deep_facts_as_of TEXT,
+    current_technical_plan_id INTEGER REFERENCES technical_plan(id) ON DELETE SET NULL,
+    technical_cutoff TEXT,
+    technical_config_version TEXT,
+    technical_plan_status TEXT,
+    needs_deep_review INTEGER NOT NULL DEFAULT 0 CHECK (needs_deep_review IN (0, 1)),
+    review_kind TEXT NOT NULL DEFAULT 'none' CHECK (review_kind IN ('none', 'price_only', 'deep_required')),
+    can_rerun_deep INTEGER NOT NULL DEFAULT 0 CHECK (can_rerun_deep IN (0, 1)),
+    is_investable INTEGER NOT NULL DEFAULT 0 CHECK (is_investable IN (0, 1)),
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (cik, strategy_id)
+);
+CREATE INDEX IF NOT EXISTS idx_state_stage ON company_strategy_state (stage, strategy_id);
+CREATE INDEX IF NOT EXISTS idx_state_investable ON company_strategy_state (is_investable, strategy_id);
+
+-- 10. Macro snapshots in SQLite (replaces reading data/macro/*.json from the app).
+CREATE TABLE IF NOT EXISTS macro_snapshot (
+    cutoff TEXT PRIMARY KEY,
+    macro_config_version TEXT NOT NULL DEFAULT '',
+    alert_level INTEGER NOT NULL DEFAULT 0 CHECK (alert_level IN (0, 1, 2, 3)),
+    alert_label TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL,
+    technical_contract_json TEXT NOT NULL DEFAULT '{}',
+    charts_json TEXT NOT NULL DEFAULT '{}',
+    explain_json TEXT,
+    created_at TEXT NOT NULL
+);
+
+-- 11. Background tasks persisted in SQLite with hard lock per active scope_key.
+CREATE TABLE IF NOT EXISTS background_task (
+    id TEXT PRIMARY KEY,
+    action TEXT NOT NULL,
+    scope_key TEXT NOT NULL,
+    cik TEXT REFERENCES company(cik),
+    strategy_id TEXT,
+    ticker TEXT NOT NULL DEFAULT '',
+    label TEXT NOT NULL,
+    command_preview TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'done', 'error', 'cancelled')),
+    pid INTEGER,
+    return_code INTEGER,
+    log_text TEXT NOT NULL DEFAULT '',
+    result_url TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bg_task_active_scope ON background_task (scope_key) WHERE status = 'running';
+CREATE INDEX IF NOT EXISTS idx_bg_task_started ON background_task (started_at DESC);
+
+-- 12. Explicit scope of every global/individual review run (point 27).
+CREATE TABLE IF NOT EXISTS review_run (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('macro_general', 'deep_check', 'update')),
+    cutoff TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    total_targets INTEGER NOT NULL DEFAULT 0,
+    price_only_count INTEGER NOT NULL DEFAULT 0,
+    deep_required_count INTEGER NOT NULL DEFAULT 0,
+    unchanged_count INTEGER NOT NULL DEFAULT 0,
+    summary_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS review_run_item (
+    review_run_id INTEGER NOT NULL REFERENCES review_run(id) ON DELETE CASCADE,
+    cik TEXT NOT NULL REFERENCES company(cik),
+    strategy_id TEXT NOT NULL CHECK (TRIM(strategy_id) != '' AND UPPER(strategy_id) != 'UNASSIGNED'),
+    ticker TEXT NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('unchanged', 'price_only', 'entry_level_hit', 'deep_required', 'error')),
+    detail TEXT NOT NULL DEFAULT '',
+    price_usd REAL,
+    expected_return REAL,
+    PRIMARY KEY (review_run_id, cik, strategy_id)
+);
+"""
+
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
-              SCHEMA_11, SCHEMA_12]     # applied in order; an applied migration is never edited
+              SCHEMA_11, SCHEMA_12, SCHEMA_13]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:
@@ -654,8 +1299,16 @@ def db_path() -> Path:
 def migrate(conn: sqlite3.Connection) -> int:
     """Applies the migrations not applied yet (`PRAGMA user_version` counts them); returns the version."""
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    for n, script in enumerate(MIGRATIONS[version:], start=version + 1):
-        conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {n};\nCOMMIT;")
+    if version < len(MIGRATIONS):
+        conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            for n, script in enumerate(MIGRATIONS[version:], start=version + 1):
+                conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {n};\nCOMMIT;")
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
+        fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if fk_errors:
+            raise sqlite3.IntegrityError(f"Foreign key violations after migration: {[tuple(r) for r in fk_errors[:5]]}")
     return len(MIGRATIONS)
 
 
@@ -664,6 +1317,7 @@ def connect(path: Optional[Path] = None) -> sqlite3.Connection:
     p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(p, timeout=120)      # another federales process may be writing
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA foreign_keys = ON")
     migrate(conn)
     return conn

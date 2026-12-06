@@ -32,8 +32,11 @@ def run_full_update(
     force_refresh: bool = True,
     refresh_macro: bool = True,
     conn: Optional[sqlite3.Connection] = None,
+    review_kind: str = "update",
 ) -> Dict[str, Any]:
-    """Runs the complete deterministic update (zero LLM calls) used by `federales update` and Homepage."""
+    """Runs the complete deterministic update (zero LLM calls): Macro + tracked companies + retention."""
+    from src import state as _state
+
     cut = (cutoff or date.today().isoformat())[:10]
     date.fromisoformat(cut)
     own_conn = conn is None
@@ -60,8 +63,8 @@ def run_full_update(
             cfg=pf_cfg,
         )
 
-        logger.info("Evaluando disparadores objetivos (SEC, Insiders, deep check, SPY, caducidad)...")
-        trig_res = evaluate_triggers(db, cut, market_data, online=online, cfg=mon_cfg)
+        logger.info("Comprobando empresas seguidas (SEC, directivos, seguimiento, precios y niveles técnicos)...")
+        trig_res = evaluate_triggers(db, cut, market_data, online=online, cfg=mon_cfg, review_kind=review_kind)
 
         logger.info("Actualizando noticias de contexto (Finnhub)...")
         news_res = sync_company_news(db, cut, online=online, cfg=mon_cfg)
@@ -69,12 +72,15 @@ def run_full_update(
         logger.info("Actualizando calendario unificado (resultados, dividendos e hitos DEEP)...")
         cal_res = sync_calendar(db, cut, market_data=market_data, online=online, cfg=mon_cfg)
 
+        cleanup_res = _state.cleanup_retention(db, as_of=cut)
+
         return {
             **fast_res,
             "mode": "full",
             "monitoring": trig_res,
             "news": news_res,
             "calendar": cal_res,
+            "cleanup": cleanup_res,
             "new_events": trig_res["new_events"],
             "triggers_active": trig_res["triggers_active"],
             "news_added": news_res["articles_added"],

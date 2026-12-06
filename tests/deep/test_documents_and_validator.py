@@ -333,7 +333,9 @@ def test_argue_evidence_deduplicates_cross_doc_facts_and_compacts_quotes(tmp_pat
         ],
     )
     ver = read.reading_version(None)
-    conn.execute("INSERT INTO analysis (id, cik, cutoff, stage, deep_config_version, inputs_key, code_commit, price) VALUES (1, '0001', '2026-11-22', 'read', '3.3.0', 'k', 'c', 50.0)")
+    conn.execute("INSERT OR IGNORE INTO company (cik, ticker, name) VALUES ('0001', 'T1', 'Test 1')")
+    conn.execute("INSERT OR IGNORE INTO fast_run (id, run_dir, strategy_id, data_cutoff) VALUES (1, 'r1', 'VALUE_INVESTING', '2026-11-22')")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, code_commit, price) VALUES (1, '0001', 1, 'VALUE_INVESTING', '2026-11-22', 'reading', '3.3.0', 'k', 'c', 50.0)")
     conn.executemany(
         "INSERT INTO fact (id, document_id, questionnaire_version, topic, type, statement, quote, verified) VALUES (?, ?, ?, ?, 'hecho', ?, ?, 1)",
         [
