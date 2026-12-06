@@ -145,15 +145,16 @@ Objetivo: cerrar toda la lógica de Python y de la base de datos antes del pulid
   - [ ] Sin duplicados en avisos, calendario y noticias cuando una empresa está en dos estrategias (probar con las 2 empresas que ya lo están).
 - [ ] **Bloque C — Estado de cada empresa y contratos en la base de datos:**
   - [ ] Una fila de estado actual por `(CIK, estrategia)`: etapa (candidata FAST → seleccionada → DEEP en curso → DEEP completo / bloqueada → watchlist → cartera → salida), modo (con LLM / básico), análisis vigente y revisión pendiente. Una ejecución a medias nunca avanza la etapa.
-  - [ ] Un único «análisis vigente» por `(CIK, estrategia)` (hoy se recalcula en unos 12 sitios con consultas distintas).
+  - [x] Un único «análisis vigente» por `(CIK, estrategia)` (centralizado en `src/deep/current.py` en el Bloque D; en el Bloque C se adaptará a la tabla única de estado actual sin tocar los módulos consumidores).
   - [ ] Reglas en la base: claves foráneas activadas (`PRAGMA foreign_keys`), estados de lista cerrada (`CHECK`) y unicidades que impidan lo imposible.
   - [ ] La app lee solo de la base: decidir si los cortes FAST, el informe macro y los planes técnicos (hoy leídos de ficheros) se cargan en la base o la base guarda su ubicación.
   - [ ] Parámetros: lo metodológico (umbrales, pesos, reglas de salida) sigue en `config/` versionado en git; las preferencias del usuario en la tabla `user_setting`; cada ejecución guarda la versión de configuración usada.
-- [ ] **Bloque D — DEEP con y sin LLM:**
-  - [ ] Cada seguimiento nace con un modo (con LLM o básico) y sus revisiones son del mismo modo.
-  - [ ] De básico a LLM: análisis con LLM desde cero, que pasa a ser el principal (las fichas básicas quedan como historial).
-  - [ ] Un seguimiento con LLM no vuelve a básico: la parte numérica (`deep check`: rentabilidad recalculada con los escenarios guardados, hitos numéricos) sigue sin LLM; lo que exige leer documentos nuevos queda como «revisión pendiente: necesita LLM».
-  - [ ] Techo y rentabilidad esperada mecánicos para los seguimientos básicos: escenarios por tasas base (P25/P50/P75) con probabilidades Opción A, «fiabilidad baja», usables por el Asistente con aviso.
+- [x] **Bloque D — DEEP con y sin LLM (2026-12-06, `docs/audits/fase6_5_bloque_d.md`):**
+  - [x] Punto único de decisión global (`src/deep/llm.py`: `backend()`, `mode()`, `is_llm_enabled()`, preferencia en Ajustes sobre `config/deep.json`), fuga de caché `llm_call` corregida y avisos explícitos en Macro/Técnico/Health/Reconcile en modo mecánico (`0` ficheros en cola en todas las etapas).
+  - [x] Esquema `SCHEMA_12` (`analysis.mode`, `analysis.strategy_id`, `analysis.facts_as_of`, `review.mode`, `review.needs_llm_review`, `technical_plan.analysis_mode`) y resolutor único de análisis vigente (`src/deep/current.py`) con regla de prevalencia aprobada: **nuevos resultados financieros (`facts_as_of`) ganan siempre** (un mecánico más nuevo sustituye a un LLM antiguo conservándolo en historial); **sobre la misma información financiera manda el LLM**.
+  - [x] Cambio de configuración a mitad de camino: análisis LLM a medias quedan en pausa («Necesita LLM para continuar») sin convertirse a mecánico; de mecánico a LLM se lanza análisis LLM desde cero; seguimiento numérico (`deep check`) sigue sin LLM y los avisos documentales se muestran como «revisión pendiente: necesita LLM». `_inputs_key` selectivo sin invalidar retroactivamente análisis terminados.
+  - [x] Techo y rentabilidad esperada mecánicos por tasas base (`P25/P50/P75`) + probabilidades Opción A (`reliability='low'`), integrados en DEEP, Técnico, Cartera, Asistente y UI con insignias explícitas `Con LLM` / `Mecánico · fiabilidad baja`.
+  - [x] Rondas reales verificadas sin ventana contra **Codex** (`gpt-6-luna` / `gpt-6.2-sol`, añadidos `approval_policy="never"`, `--ephemeral` y recorte de contexto en `agent.prompt()`) y soporte añadido y verificado para **Antigravity (`agy.exe`)** (`gemini-4-hydrogen-medium` / `gemini-4-neon-medium`, `config/llm_agent.json v1.1.0`).
 - [x] **Bloque E — LLM solo por suscripción del usuario (2026-12-05):**
   - [x] Retirado el modo API: paquete `src/llm`, rama API de `src/deep/llm.py`, revisión de datos de `src/financials/health.py`, opción de Ajustes, dependencias (`groq`, `google-genai` y sus arrastres) y claves de `.env.example`.
   - [x] Lanzador `src/deep/agent.py` (`config/llm_agent.json`): cuando DEEP, Macro, Técnico o la revisión de datos dejan peticiones, lanza sin ventana el asistente elegido (Codex por defecto; Claude Code), sin claves de API en su entorno, y repite la tarea hasta vaciar la cola (máximo 6 vueltas). Registro de cada ejecución en `data/deep/agent_logs/`.
@@ -161,7 +162,7 @@ Objetivo: cerrar toda la lógica de Python y de la base de datos antes del pulid
 - [x] **Bloque F — Flecos de FAST y DEEP (2026-12-06):**
   - [x] Contraste 10-K (`src/scoring/contrast.py`): excluido `Finance lease right-of-use assets` de la deuda financiera (`INCY`), uso de acciones originales previas al split (`raw`) en splits posteriores al 10-K (`BKNG`), y verificados como `MATCH` los 6 casos (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`, `INCY`).
   - [x] Tamaño del prompt `thesis:` (`src/deep/argue.py`): deduplicación entre `10-K`, `10-Q` y `8-K` (filtrando prosa vieja de `8-K GUIDE` sin perder sus `datum`) y compactación de citas literales ya reflejadas en el enunciado manteniendo el `pack` completo del validador (`FHI −34 %`, `DECK −46 %`, `ACAD −46 %`).
-- [ ] **Bloque 3 — Auditoría técnica:** contratos entre módulos, limpieza y rendimiento, utilidad de los tests (incluidos los 2 tests de capitalización multiclase que necesitan datos de la SEC sin la marca `local_data`).
+- [ ] **Bloque 3 — Auditoría técnica:** contratos entre módulos, limpieza y rendimiento, utilidad de los tests (incluidos los 2 tests de capitalización multiclase que necesitan datos de la SEC sin la marca `local_data` y aislar `tests/ui/test_ui.py` de `data/federales.db`).
 - [ ] **Bloque 4 — Revisión conjunta de la app:** se mantienen las pantallas y su detalle; centralizar desde dónde se lanzan las tareas (hoy 11 tipos de tarea desde 29 botones en 13 pantallas).
 
 ---

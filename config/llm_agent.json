@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The coding assistant of the user's subscription that answers the DEEP queue (data/deep/queue/) with the project skill deep-llm. No paid API. Light stages go to the cheap model, the rest to the better one.",
   "default_agent": "codex",
   "max_rounds": 6,
@@ -11,9 +11,17 @@
       "executable": "codex",
       "appx_package": "OpenAI.Codex",
       "appx_relative_path": "app/resources/codex.exe",
-      "args": ["exec", "-C", "{project}", "--add-dir", "{queue}", "-s", "workspace-write", "-m", "{model}", "-"],
+      "args": ["exec", "-C", "{project}", "--add-dir", "{queue}", "-s", "workspace-write", "-c", "approval_policy=\"never\"", "--ephemeral", "-m", "{model}", "-"],
       "strip_env": ["OPENAI_API_KEY", "CODEX_API_KEY"],
       "models": {"light": "gpt-6-luna", "strong": "gpt-6.2-sol"}
+    },
+    "antigravity": {
+      "label": "Antigravity (suscripción de Google)",
+      "executable": "agy",
+      "glob": "%USERPROFILE%/.gemini/bin/agy.exe",
+      "args": ["--model", "{model}", "--mode", "accept-edits", "--add-dir", "{queue}", "--output-format", "text", "-p", "{prompt}"],
+      "strip_env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+      "models": {"light": "gemini-4-hydrogen-medium", "strong": "gemini-4-neon-medium"}
     },
     "claude": {
       "label": "Claude Code (suscripción de Claude)",

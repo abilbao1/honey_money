@@ -1,7 +1,7 @@
 """Answers the DEEP queue with the coding assistant of the user's subscription (config/llm_agent.json).
 
 There is no paid API: every LLM request of federales is a file in data/deep/queue/ and the assistant
-(Codex by default, or Claude Code) answers it with the project skill `deep-llm`, run without a window.
+(Codex by default, Antigravity or Claude Code) answers it with the project skill `deep-llm`, run without a window.
 Light stages (readings, news) go to the cheap model and the rest to the better one. API keys are
 removed from the assistant's environment so it always uses the subscription, never paid tokens.
 """
@@ -50,7 +50,8 @@ def executable(name: str) -> Optional[str]:
         try:       # the WindowsApps folder cannot be listed: ask Windows where the package lives
             out = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", f"(Get-AppxPackage -Name {spec['appx_package']}).InstallLocation"],
-                capture_output=True, text=True, timeout=30).stdout.strip().splitlines()
+                capture_output=True, text=True, timeout=30,
+                creationflags=_no_window_flags()).stdout.strip().splitlines()
         except (OSError, subprocess.SubprocessError):
             out = []
         for loc in out:
@@ -76,15 +77,24 @@ def tier(stage: str) -> str:
     return "light" if stage.split(":")[0] in load()["light_stages"] else "strong"
 
 
+def _no_window_flags() -> int:
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+
 def prompt(files: List[Path]) -> str:
     names = "\n".join(f"- {p.name}" for p in files)
-    return (f"Sigue las instrucciones de la skill del proyecto {SKILL} y contesta SOLO estas peticiones de "
-            f"{llm.queue_dir()} (escribe para cada una su <clave>.response.json):\n{names}\n"
+    return (f"Ejecución automática de cola (NO leas PROJECT_MEMORY.md ni ROADMAP.md ni otros documentos del repositorio). "
+            f"Sigue SOLO {SKILL} y contesta estas peticiones de {llm.queue_dir()} "
+            f"escribiendo en disco cada <clave>.response.json y comprobando que el fichero existe:\n{names}\n"
             "No toques nada más: ni el código, ni la base de datos, ni las peticiones. No ejecutes `federales`.")
 
 
-def command(name: str, exe: str, model: str) -> List[str]:
-    vals = {"project": str(ROOT), "queue": str(llm.queue_dir()), "model": model}
+def _uses_prompt_arg(name: str) -> bool:
+    return any("{prompt}" in a for a in load()["agents"][name]["args"])
+
+
+def command(name: str, exe: str, model: str, text: str = "") -> List[str]:
+    vals = {"project": str(ROOT), "queue": str(llm.queue_dir()), "model": model, "prompt": text}
     return [exe] + [a.format(**vals) for a in load()["agents"][name]["args"]]
 
 
@@ -117,11 +127,15 @@ def answer_queue(echo: Callable[[str], None] = print) -> int:
         model = spec["models"][level]
         echo(f"{spec['label']} ({model}) contesta {len(files)} petición(es)…")
         log = log_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{name}-{level}.log"
+        text = prompt(files)
+        uses_arg = _uses_prompt_arg(name)
+        io_kwargs: Dict[str, Any] = {"stdin": subprocess.DEVNULL} if uses_arg else {"input": text}
         with open(log, "w", encoding="utf-8") as out:
             try:
-                res = subprocess.run(command(name, exe, model), input=prompt(files), text=True, encoding="utf-8",
+                res = subprocess.run(command(name, exe, model, text), text=True, encoding="utf-8",
                                      cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT,
-                                     timeout=cfg["timeout_seconds"])
+                                     timeout=cfg["timeout_seconds"], creationflags=_no_window_flags(),
+                                     **io_kwargs)
                 code = res.returncode
             except subprocess.TimeoutExpired:
                 code = "tiempo agotado"
