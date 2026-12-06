@@ -431,5 +431,12 @@ def test_trend_exit_detects_intact_vs_broken_trend_and_option2_plan():
     assert te_dn["status"] == "TREND_BROKEN"
     assert te_dn["below_sma_40w"] is True
     assert te_dn["pillars_triggered"] >= 2
+    from src.monitoring.triggers import _technical_exit_snapshot
+    from src.portfolio.market import _normalize_market_df
+
+    market_bars = _normalize_market_df(df_dn.rename(columns={"datetime": "date"}))
+    monitored = _technical_exit_snapshot("DNCO", market_bars, cutoff, "SMALL_CAP_ASYMMETRY")
+    assert monitored["status"] == te_dn["status"]
+    assert monitored["structural_support_level"] == te_dn["structural_support_level"]
 
 

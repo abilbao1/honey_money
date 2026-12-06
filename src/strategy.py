@@ -25,7 +25,7 @@ STRATEGIES_DIR = Path(__file__).resolve().parents[1] / "config" / "strategies"
 STRATEGY_FILES = {"mid-large": "mid_large.json", "small": "small_cap.json", "value-investing": "value_investing.json"}
 SCHEMA_VERSION = "3"
 TOP_KEYS = {"strategy_id", "strategy_version", "schema_version", "description", "hygiene", "mandate", "quality",
-            "penalties", "valuation", "selection", "exit_monitoring"}
+            "penalties", "valuation", "selection", "exit_monitoring", "use_deep_entry_veto"}
 KEYS = {
     "hygiene": {"description", "exclude_profiles", "exclude_foreign_issuers", "market_cap_usd", "required_metrics",
                 "exclude_sic_codes", "exclude_ciks", "exclude_sic_when"},
@@ -93,7 +93,9 @@ def _curve(points, where: str) -> None:
 
 
 def _check(d: Dict[str, Any], where: str) -> None:
-    _keys(d, TOP_KEYS, where, TOP_KEYS - {"description", "exit_monitoring"})
+    _keys(d, TOP_KEYS, where, TOP_KEYS - {"description", "exit_monitoring", "use_deep_entry_veto"})
+    if "use_deep_entry_veto" in d and not isinstance(d["use_deep_entry_veto"], bool):
+        raise StrategyError(f"{where}.use_deep_entry_veto: must be a boolean")
     if "exit_monitoring" in d:
         _keys(d["exit_monitoring"], KEYS["exit_monitoring"], f"{where} exit_monitoring")
     if str(d["schema_version"]) != SCHEMA_VERSION:

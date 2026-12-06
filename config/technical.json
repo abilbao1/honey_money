@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Deterministic technical analysis, valuation-constrained entry planning, position-management rules and optional LLM commentary for `federales technical`.",
   "data": {
     "provider_priority": ["TWELVE_DATA", "YFINANCE"],
@@ -94,10 +94,6 @@
     },
     "trend_exit": {
       "default_sma_weeks": 40,
-      "strategy_sma_weeks": {
-        "MID_LARGE_COMPOUNDER": 50,
-        "SMALL_CAP_ASYMMETRY": 40
-      },
       "support_buffer_atr": 0.5,
       "distribution_up_down_vol_below": 0.85,
       "adx_min_trend": 20.0,

@@ -46,6 +46,11 @@ def recompute_live_technical_plan(
     + fresh DEEP context + live Macro contract + real portfolio weight & user target weight."""
     if not strategy_id or strategy_id in ("UNASSIGNED", "EXTERNAL"):
         return {"available": False, "plan": None, "profile": None, "reason": "Sin estrategia DEEP asignada"}
+    from src.state import fast_entry_veto
+
+    veto = fast_entry_veto(conn, cik, strategy_id, as_of)
+    if veto:
+        return {"available": False, "plan": None, "profile": None, "reason": f"Veto de entrada FAST: {veto}"}
 
     tp = conn.execute(
         "SELECT * FROM technical_plan WHERE cik=? AND (strategy_id=? OR strategy_id='') "
@@ -393,6 +398,13 @@ def evaluate_new_money(
                 f"Ya está abierta en Portfolio bajo {c['strategies'].get(open_sid, open_sid)} "
                 "(una única estrategia asignada por posición para evitar doble conteo)."
             )
+            return
+
+        from src.state import fast_entry_veto
+
+        veto = fast_entry_veto(conn, cik, sid, cut)
+        if veto:
+            _reject(f"Veto de entrada FAST: {veto}.")
             return
 
         if not has_deep and rec.get("basic"):

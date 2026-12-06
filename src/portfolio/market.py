@@ -246,6 +246,9 @@ def _normalize_market_df(df: Optional[pd.DataFrame]) -> pd.DataFrame:
         "dividends": divs,
         "splits": splits,
     })
+    for column in ("open", "high", "low", "volume"):
+        if column in col_map:
+            clean[column] = _pick(column)
     clean = clean.dropna(subset=["date", "close"])
     clean = clean[clean["close"] > 0]
     clean = clean.drop_duplicates(subset=["date"], keep="last").sort_values("date").reset_index(drop=True)

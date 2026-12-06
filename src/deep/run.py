@@ -19,7 +19,7 @@ import json
 import logging
 import sqlite3
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -1122,6 +1122,12 @@ def _resolve_company_for_deep(
 ) -> Tuple[bool, str, Optional[str]]:
     """Checks FAST -> DEEP gate for a company. Returns (allowed, source, block_reason).
     source is 'auto' | 'manual' | 'review'. For 'manual' (80-90), runs on-the-fly 10-K contrast."""
+    from src.state import fast_entry_veto
+
+    veto = fast_entry_veto(conn, comp.cik, fast.strategy_id, date.today().isoformat())
+    if veto:
+        return False, "blocked", f"{comp.ticker}: veto de entrada FAST ({veto})"
+
     if comp.gate == "auto":
         return True, "auto", None
 
@@ -1208,6 +1214,13 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
             if mr["cik"] not in seen and mr["cik"] in fast.companies:
                 companies.append(fast.companies[mr["cik"]])
                 seen.add(mr["cik"])
+        from src.state import fast_entry_veto
+
+        today = date.today().isoformat()
+        companies = [company for company in companies if not fast_entry_veto(conn, company.cik, fast.strategy_id, today)]
+        if not companies:
+            conn.close()
+            return {}
 
     run_id = _register(conn, fast, companies)
     exec_mode = llm.mode(conn)

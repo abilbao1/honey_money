@@ -55,7 +55,7 @@
           <button type="submit" class="btn btn-sm btn-danger"
                   title="Rehace el análisis desde cero sin ver el anterior para evitar sesgo de anclaje y muestra las diferencias"
                   {% if pair_busy %}disabled{% endif %}>
-            {% if pair_busy %}Revisando DEEP…{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
+            {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
           </button>
         </form>
         {% endif %}
@@ -550,7 +550,11 @@
     </form>
     {% endif %}
   </div>
-  {% if view.tech_panel.available %}
+  {% if ps and ps.entry_veto %}
+    <div class="alert alert-warning">Veto de entrada FAST · {{ ps.entry_veto }}</div>
+  {% elif ps and ps.current_analysis_id and not ps.can_run_technical %}
+    <div class="alert alert-info">Análisis técnico no disponible: faltan escenarios de valoración utilizables.</div>
+  {% elif view.tech_panel.available %}
     {% set tech = view.tech_panel %}
     {% include "partials/technical_panel.html" %}
   {% else %}

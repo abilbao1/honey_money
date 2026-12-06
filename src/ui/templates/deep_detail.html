@@ -18,10 +18,12 @@
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% set ps = view.pair_state %}
     {% set pair_busy = active_scopes.get('pair:' ~ view.cik ~ ':' ~ view.strategy_id) %}
-    {% if view.tech %}
+    {% if view.tech and ps and ps.can_run_technical %}
       <a href="/company/{{ view.ticker }}?strategy={{ view.strategy_id }}&tab=tecnico" class="btn btn-sm btn-outline-primary">Plan técnico ({{ view.tech.plan_status|plan_status }})</a>
-    {% else %}
+    {% elif ps and ps.can_run_technical %}
       <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.strategy_id }}" class="btn btn-sm btn-outline-primary">Calcular técnico →</a>
+    {% elif ps %}
+      <span class="text-secondary">{{ 'Veto de entrada FAST · ' ~ ps.entry_veto if ps.entry_veto else 'Análisis técnico no disponible: faltan escenarios de valoración utilizables' }}</span>
     {% endif %}
     {% if ps and ps.is_investable %}
       <a href="/portfolio?prefill_ticker={{ view.ticker }}&prefill_strategy={{ view.strategy_id }}" class="btn btn-sm btn-outline-success">Registrar en Cartera</a>
@@ -35,7 +37,7 @@
         <button type="submit" class="btn btn-sm btn-danger"
                 title="Rehace el análisis desde cero sin ver el anterior para evitar sesgo de anclaje y muestra las diferencias"
                 {% if pair_busy %}disabled{% endif %}>
-          {% if pair_busy %}Revisando DEEP…{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
+          {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
         </button>
       </form>
     {% else %}

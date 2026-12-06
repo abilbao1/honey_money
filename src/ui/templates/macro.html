@@ -101,7 +101,8 @@
       <div class="card-body p-3">
         <div class="subheader">Bono EE. UU. 10A</div>
         <div class="h2 mb-1 num">{{ s.rates.us10y.value|pts(2) }}</div>
-        <div class="small text-secondary num">3m: {{ s.rates.us10y.change_3m|num(2, true) }} pts · p{{ (s.rates.us10y.percentile_hist * 100)|round(0)|int if s.rates.us10y.percentile_hist is not none else '—' }}</div>
+        {% set percentile = s.rates.us10y.get('percentile_hist') %}
+        <div class="small text-secondary num">3m: {{ s.rates.us10y.change_3m|num(2, true) }} pts · p{{ (percentile * 100)|round(0)|int if percentile is not none else '—' }}</div>
       </div>
     </div>
   </div>

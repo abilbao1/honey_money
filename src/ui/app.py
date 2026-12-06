@@ -10,6 +10,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import Undefined
 
 from src.db import connect
 from src.portfolio import store as pf_store
@@ -33,7 +34,7 @@ _SAFE_TICKER = re.compile(r"^[A-Za-z0-9.-]{1,12}$")
 # ---------------------------------------------------------------------------
 
 def _fmt_pct(v: Any, dec: int = 1, signed: bool = False) -> str:
-    if v is None or v == "":
+    if v is None or isinstance(v, Undefined) or v == "":
         return "—"
     try:
         f = float(v) * 100.0
@@ -44,7 +45,7 @@ def _fmt_pct(v: Any, dec: int = 1, signed: bool = False) -> str:
 
 
 def _fmt_pts(v: Any, dec: int = 2, signed: bool = False) -> str:
-    if v is None or v == "":
+    if v is None or isinstance(v, Undefined) or v == "":
         return "—"
     try:
         f = float(v)
@@ -55,7 +56,7 @@ def _fmt_pts(v: Any, dec: int = 2, signed: bool = False) -> str:
 
 
 def _fmt_usd(v: Any, dec: int = 2, signed: bool = False) -> str:
-    if v is None or v == "":
+    if v is None or isinstance(v, Undefined) or v == "":
         return "—"
     try:
         f = float(v)
@@ -67,7 +68,7 @@ def _fmt_usd(v: Any, dec: int = 2, signed: bool = False) -> str:
 
 
 def _fmt_eur(v: Any, dec: int = 2, signed: bool = False) -> str:
-    if v is None or v == "":
+    if v is None or isinstance(v, Undefined) or v == "":
         return "—"
     try:
         f = float(v)
@@ -79,7 +80,7 @@ def _fmt_eur(v: Any, dec: int = 2, signed: bool = False) -> str:
 
 
 def _fmt_num(v: Any, dec: int = 2, signed: bool = False) -> str:
-    if v is None or v == "":
+    if v is None or isinstance(v, Undefined) or v == "":
         return "—"
     try:
         f = float(v)

@@ -177,6 +177,17 @@ def _latest_fast_run_for_strategy(conn: sqlite3.Connection, strategy_id: str) ->
     ).fetchone()
 
 
+def fast_entry_veto(conn: sqlite3.Connection, cik: str, strategy_id: str, cutoff: str) -> Optional[str]:
+    """Return a proven veto from the latest eligible FAST cut at this date."""
+    row = conn.execute(
+        "SELECT r.failure_reasons FROM fast_company_result r WHERE r.cik=? AND r.failure_type='ENTRY_VETO' "
+        "AND r.fast_run_id=(SELECT id FROM fast_run WHERE strategy_id=? AND is_control=0 AND data_cutoff<=? "
+        "ORDER BY data_cutoff DESC, id DESC LIMIT 1)",
+        (cik, strategy_id, cutoff),
+    ).fetchone()
+    return (row["failure_reasons"] or "Veto de entrada FAST") if row else None
+
+
 def _resolve_current_analysis_row(
     conn: sqlite3.Connection,
     cik: str,
@@ -294,6 +305,7 @@ def sync_pair_state(
     tech_cutoff = cur_tech["cutoff"] if cur_tech else None
     tech_cfg_ver = cur_tech["config_version"] if cur_tech else None
     tech_status = cur_tech["plan_status"] if cur_tech else None
+    veto = fast_entry_veto(conn, ck, sid, today)
 
     # 4. Portfolio & Watchlist membership
     pos_open = conn.execute(
@@ -398,6 +410,9 @@ def sync_pair_state(
         and cur_tpid is not None
         and not deep_stale
         and not tech_stale
+        and not needs_deep_review
+        and not veto
+        and tech_status in ("ENTER_INITIAL", "ENTER_PARTIAL")
     ) else 0
 
     row_data = {
@@ -465,7 +480,7 @@ def sync_all_states(conn: sqlite3.Connection, as_of: Optional[str] = None) -> in
 # Single-query reader + single allowed action per (CIK, strategy_id)
 # ---------------------------------------------------------------------------
 
-def enrich_state_row(row: Dict[str, Any], as_of: Optional[str] = None) -> Dict[str, Any]:
+def enrich_state_row(row: Dict[str, Any], as_of: Optional[str] = None, *, conn=None) -> Dict[str, Any]:
     """Computes freshness flags and the ONE primary allowed action for a state row."""
     today = _today_iso(as_of)
     fcfg = freshness_config()
@@ -504,41 +519,76 @@ def enrich_state_row(row: Dict[str, Any], as_of: Optional[str] = None) -> Dict[s
     has_valid_tech = bool(row.get("current_technical_plan_id") and not tech_expired and not tech_ver_old)
     needs_rev = bool(row.get("needs_deep_review"))
     can_rerun = bool(row.get("can_rerun_deep"))
+    veto = fast_entry_veto(conn, row["cik"], sid, today) if conn is not None else None
+    valuation_available = has_deep
+    upgrade = False
+    if conn is not None and has_deep:
+        valuation_available = bool(conn.execute(
+            "SELECT EXISTS(SELECT 1 FROM scenario WHERE analysis_id=? AND name='base' AND value_low>0) "
+            "OR EXISTS(SELECT 1 FROM result WHERE analysis_id=? AND name='numbers' "
+            "AND json_extract(content, '$.comparison.weighted_value')>0)",
+            (row["current_analysis_id"], row["current_analysis_id"]),
+        ).fetchone()[0])
+        if row.get("deep_mode") == "mechanical" and not has_in_prog:
+            from src.deep.llm import is_llm_enabled
+
+            upgrade = is_llm_enabled(conn)
+    investable = bool(row.get("is_investable") and valuation_available and has_valid_tech and not deep_expired and not needs_rev
+                      and not veto and row.get("technical_plan_status") in ("ENTER_INITIAL", "ENTER_PARTIAL"))
+    if conn is not None and investable:
+        latest_price = conn.execute(
+            "SELECT price_usd FROM tracking_snapshot WHERE cik=? AND as_of BETWEEN ? AND ? "
+            "AND price_usd IS NOT NULL ORDER BY as_of DESC LIMIT 1",
+            (row["cik"], row["technical_cutoff"], today),
+        ).fetchone()
+        if latest_price is not None:
+            ceiling = conn.execute(
+                "SELECT max_acceptable_price FROM technical_plan WHERE id=?", (row["current_technical_plan_id"],),
+            ).fetchone()
+            investable = bool(ceiling and ceiling["max_acceptable_price"] is not None
+                              and latest_price["price_usd"] <= ceiling["max_acceptable_price"])
 
     if has_in_prog and not has_deep:
         allowed_action = "continue_deep"
         action_url = f"/deep"
     elif not has_deep:
-        if row.get("fast_gate") in ("auto", "manual"):
+        if row.get("fast_gate") in ("auto", "manual") and not veto:
             allowed_action = "run_deep"
             action_url = f"/fast"
         else:
             allowed_action = "none"
             action_url = f"/fast"
-    elif needs_rev and can_rerun:
+    elif (needs_rev and can_rerun) or upgrade:
         allowed_action = "review_deep"
         action_url = f"/deep/{row['current_analysis_id']}"
-    elif not has_valid_tech:
+    elif not has_valid_tech and valuation_available and not veto:
         allowed_action = "run_technical"
         action_url = f"/technical?ticker={ticker}&strategy={sid}"
     elif stage in ("portfolio", "watchlist"):
         allowed_action = "monitor"
         action_url = f"/company/{ticker}?strategy={sid}&tab=seguimiento"
-    else:
+    elif investable:
         allowed_action = "investable"
         action_url = f"/portfolio?prefill_ticker={ticker}&prefill_strategy={sid}"
+    else:
+        allowed_action = "none"
+        action_url = f"/company/{ticker}?strategy={sid}&tab=tecnico"
 
     return {
         **row,
         "ticker": ticker,
         "strategy_label": strategy_label(sid),
         "strategy_cli_key": strategy_cli_key(sid),
-        "stage_label": stage_label(stage),
-        "stage_color": stage_color(stage),
+        "stage_label": "Entrada habilitada" if stage == "technical_done" and investable else stage_label(stage),
+        "stage_color": "green" if stage == "technical_done" and investable else stage_color(stage),
         "review_kind_label": review_kind_label(row.get("review_kind")),
         "can_add_watchlist": bool(has_deep and not deep_expired),
-        "can_run_technical": bool(has_deep),
-        "can_add_portfolio_recommended": bool(row.get("is_investable")),
+        "can_run_technical": bool(valuation_available and not veto),
+        "can_rerun_deep": can_rerun or upgrade,
+        "can_upgrade_deep": upgrade,
+        "entry_veto": veto,
+        "is_investable": investable,
+        "can_add_portfolio_recommended": investable,
         "allowed_action": allowed_action,
         "allowed_action_label": action_label(allowed_action),
         "allowed_action_url": action_url,
@@ -577,7 +627,7 @@ def get_pair_state(
     ).fetchone()
     if r is None:
         return None
-    return enrich_state_row(dict(r), as_of=as_of)
+    return enrich_state_row(dict(r), as_of=as_of, conn=conn)
 
 
 def list_states(
@@ -610,7 +660,8 @@ def list_states(
         "ORDER BY c.ticker, s.strategy_id",
         tuple(params),
     ).fetchall()
-    return [enrich_state_row(dict(r), as_of=as_of) for r in rows]
+    states = [enrich_state_row(dict(r), as_of=as_of, conn=conn) for r in rows]
+    return [state for state in states if state["is_investable"]] if investable_only else states
 
 
 def list_investable_pairs(conn: sqlite3.Connection, as_of: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -639,7 +690,6 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
     macro_row = conn.execute(
         "SELECT cutoff, alert_level, alert_label, payload_json FROM macro_snapshot ORDER BY cutoff DESC LIMIT 1"
     ).fetchone()
-    macro_snap = json.loads(macro_row["payload_json"]) if macro_row and macro_row["payload_json"] else None
     macro_age = _days_between(macro_row["cutoff"], today) if macro_row else None
     if macro_row is None or (macro_age is not None and macro_age > fcfg["macro_max_days"]):
         tasks.append({
@@ -657,12 +707,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
         })
 
     # 2. Actualizar FAST de <Estrategia> if stale (> 45d), version outdated, or suggested by Macro
-    macro_suggested_strats: set = set()
-    if macro_snap:
-        alloc = macro_snap.get("allocation") or {}
-        for sid, info in (alloc.get("strategies") or {}).items():
-            if info.get("suggest_fast") or float(info.get("tilt") or 0.0) >= 0.03:
-                macro_suggested_strats.add(normalize_strategy_id(sid, allow_external=False))
+    macro_suggested_strats, transition = _macro_fast_suggestions(conn, macro_row)
     for sid in VALID_STRATEGIES:
         fr = _latest_fast_run_for_strategy(conn, sid)
         lbl = strategy_label(sid)
@@ -685,8 +730,11 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
             reasons.append(f"el último corte tiene {age} días (máx. {fcfg['fast_max_days']})")
         if ver_old:
             reasons.append(f"hay una nueva versión de la estrategia (v{vers['fast'].get(sid)})")
-        if sid in macro_suggested_strats and (age is None or age > 14):
-            reasons.append("el entorno Macro señala oportunidad en esta estrategia")
+        if sid in macro_suggested_strats and (
+            fr["data_cutoff"] < transition["cutoff"]
+            or (fr["data_cutoff"] == transition["cutoff"] and fr["imported_at"] < transition["created_at"])
+        ):
+            reasons.append("cambió el nivel de alerta Macro y subió el peso orientativo de esta estrategia")
         if reasons:
             tasks.append({
                 "kind": "run_fast",
@@ -720,7 +768,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "url": f"/deep/{s['current_analysis_id']}",
                 "cta": "Abrir DEEP",
             })
-        elif s["current_analysis_id"] and not s["current_technical_plan_id"]:
+        elif s["can_run_technical"] and not s["current_technical_plan_id"]:
             # Only nudge Technical for companies that have finished DEEP and no plan yet
             tasks.append({
                 "kind": "run_technical",
@@ -730,7 +778,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "ticker": s["ticker"],
                 "strategy_id": s["strategy_id"],
                 "title": f"Calcular análisis técnico de {s['ticker']} ({s['strategy_label']})",
-                "detail": "DEEP completado; falta el análisis técnico para definir tramos de entrada y pasar a invertible.",
+                "detail": "DEEP completado. El análisis técnico indicará si hay un tramo de entrada disponible.",
                 "url": f"/technical?ticker={s['ticker']}&strategy={s['strategy_id']}",
                 "cta": "Ir a Análisis técnico",
             })
@@ -769,6 +817,24 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
 # ---------------------------------------------------------------------------
 # Importing FAST, Macro & Technical artifacts into SQLite (no more UI disk reads)
 # ---------------------------------------------------------------------------
+
+def _macro_fast_suggestions(conn, latest):
+    if latest is None:
+        return set(), None
+    previous = conn.execute(
+        "SELECT cutoff, payload_json FROM macro_snapshot WHERE cutoff < ? AND alert_level <> ? "
+        "ORDER BY cutoff DESC LIMIT 1", (latest["cutoff"], latest["alert_level"]),
+    ).fetchone()
+    if previous is None:
+        return set(), None
+    transition = conn.execute(
+        "SELECT cutoff, created_at, payload_json FROM macro_snapshot WHERE cutoff > ? AND cutoff <= ? "
+        "ORDER BY cutoff LIMIT 1", (previous["cutoff"], latest["cutoff"]),
+    ).fetchone()
+    before = (json.loads(previous["payload_json"]).get("allocation") or {}).get("suggested_weights") or {}
+    after = (json.loads(transition["payload_json"]).get("allocation") or {}).get("suggested_weights") or {}
+    return {sid for sid in VALID_STRATEGIES if sid in before and sid in after and after[sid] > before[sid]}, transition
+
 
 def _render_bias_html(bias_report: Any, scores_payload: Dict[str, Any], sel_cfg: Dict[str, Any]) -> str:
     """Renders a compact HTML summary of FAST cohort biases + auto/manual selectable companies."""
@@ -926,8 +992,6 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
             pillars[pk] = pv.get("score") if isinstance(pv, dict) else pv
 
         vprof = v_d.get("profitable_score")
-        if vprof is None:
-            vprof = v_d.get("score")
 
         prepared.append({
             "cik": ck,
@@ -963,7 +1027,8 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
             "SELECT cik FROM portfolio_position WHERE status='open' UNION SELECT cik FROM watchlist_item WHERE status='active'"
         ).fetchall()
     }
-    for ck in tracked_ciks:
+    vetoed_ciks = {ck for ck, row in filter_by_cik.items() if row.get("failure_type") == "ENTRY_VETO"}
+    for ck in sorted(tracked_ciks | vetoed_ciks):
         if ck in seen_ciks or ck not in filter_by_cik:
             continue
         frec = filter_by_cik[ck]
@@ -998,6 +1063,7 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
         })
 
     summary = {
+        "vprof_verified": True,
         "scored": sum(1 for r in prepared if r["passed_filter"] == 1),
         "selected": sum(1 for r in prepared if r["gate"] == "auto"),
         "manual_eligible": sum(1 for r in prepared if r["gate"] == "manual"),
@@ -1028,13 +1094,15 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
         run_id = int(existing["id"])
         conn.execute(
             "UPDATE fast_run SET run_name=?, strategy_id=?, strategy_key=?, strategy_version=?, "
-            "data_cutoff=?, code_commit=?, summary_json=?, bias_html=?, is_control=? WHERE id=?",
+            "data_cutoff=?, code_commit=?, imported_at=?, summary_json=?, bias_html=?, is_control=? WHERE id=?",
             (
-                rpath.name, sid, strategy_cli_key(sid), strat_ver, cutoff, commit_sha,
+                rpath.name, sid, strategy_cli_key(sid), strat_ver, cutoff, commit_sha, _now(),
                 json.dumps(summary, ensure_ascii=False), bias_html, is_control, run_id,
             ),
         )
 
+    # A rerun of the same cut replaces its results, including resolved vetoes.
+    conn.execute("DELETE FROM fast_company_result WHERE fast_run_id=?", (run_id,))
     for rec in prepared:
         ensure_company(conn, rec["cik"], rec["ticker"], rec["name"], rec["sic"], rec["industry"], is_external=False)
         upsert(

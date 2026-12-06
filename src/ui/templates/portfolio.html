@@ -151,7 +151,7 @@
     {% endfor %}
     {% for inv in view.investable_options %}
       {% if (inv.ticker ~ '|' ~ inv.strategy_id) not in seen_opt %}
-        {% set _ = studied_opts.append({'ticker': inv.ticker, 'strategy_id': inv.strategy_id, 'strategy_label': inv.strategy_label, 'name': inv.name, 'tag': 'invertible'}) %}
+        {% set _ = studied_opts.append({'ticker': inv.ticker, 'strategy_id': inv.strategy_id, 'strategy_label': inv.strategy_label, 'name': inv.name, 'tag': 'entrada habilitada'}) %}
       {% endif %}
     {% endfor %}
 

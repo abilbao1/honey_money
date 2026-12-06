@@ -356,8 +356,28 @@ def test_fast_deterioration_and_overextension_exit_monitoring(tmp_path: Path, mo
         ev_by_tk.setdefault(r["ticker"], set()).add((r["event_type"], r["severity"]))
 
     assert ("fast_deterioration", "trigger") in ev_by_tk.get("VAL1", set())
-    assert ("overextension_exit", "trigger") in ev_by_tk.get("CMP1", set())
+    assert ("overextension_watch", "context") in ev_by_tk.get("CMP1", set())
     assert ("fast_deterioration", "trigger") not in ev_by_tk.get("CMP1", set())
     assert ("fast_deterioration", "trigger") in ev_by_tk.get("CMP2", set())
+    assert ("overextension_exit", "trigger") not in ev_by_tk.get("CMP1", set())
+    monkeypatch.setattr("src.monitoring.triggers._technical_exit_snapshot", lambda *_: {
+        "status": "TREND_BROKEN", "structural_support_level": 140, "signals": ["Pérdida de soporte"],
+    })
+    evaluate_triggers(conn, "2026-12-05", mkt, online=False, filings_fetcher=lambda *_: [])
+    assert conn.execute(
+        "SELECT COUNT(*) FROM monitoring_event WHERE ticker='CMP1' AND event_type='overextension_exit'"
+    ).fetchone()[0] == 1
+
+    conn.execute("UPDATE fast_company_result SET vprof=NULL WHERE ticker='CMP1'")
+    conn.execute(
+        "UPDATE fast_company_result SET passed_filter=0, failure_type='DATA_QUALITY', "
+        "failure_reasons='beneficio operativo sin dato' WHERE ticker='CMP2'"
+    )
+    evaluate_triggers(conn, "2026-12-05", mkt, online=False, filings_fetcher=lambda *_: [])
+    for ticker, kind in (("CMP1", "overextension_unavailable"), ("CMP2", "fast_data_unavailable")):
+        event = conn.execute(
+            "SELECT severity, recommends_deep FROM monitoring_event WHERE ticker=? AND event_type=?", (ticker, kind),
+        ).fetchone()
+        assert tuple(event) == ("context", 0)
     conn.close()
 

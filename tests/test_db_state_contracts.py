@@ -206,6 +206,7 @@ def test_unfinished_deep_never_advances_stage_and_version_bump_rule(tmp_path):
 
         # Finish DEEP -> deep_done, can add to Watchlist or run Technical, NOT investable yet
         conn.execute("UPDATE analysis SET stage = 'done' WHERE id = ?", (aid,))
+        conn.execute("INSERT INTO scenario VALUES (?,'base',0.5,'fixed',100,110,120,0.12)", (aid,))
         st2 = state.sync_pair_state(conn, "0000333333", "VALUE_INVESTING", as_of="2026-12-06", commit=True)
         assert st2["stage"] == "deep_done"
         assert st2["is_investable"] == 0
@@ -217,8 +218,8 @@ def test_unfinished_deep_never_advances_stage_and_version_bump_rule(tmp_path):
         # Add Technical -> technical_done & is_investable = 1
         conn.execute(
             "INSERT INTO technical_plan (cik, strategy_id, ticker, analysis_id, cutoff, config_version, plan_status) "
-            "VALUES ('0000333333', 'VALUE_INVESTING', 'STEP', ?, '2026-12-05', '1.0.0', 'ENTER_INITIAL')",
-            (aid,),
+            "VALUES ('0000333333', 'VALUE_INVESTING', 'STEP', ?, '2026-12-05', ?, 'ENTER_INITIAL')",
+            (aid, state.active_versions()["technical"]),
         )
         st3 = state.sync_pair_state(conn, "0000333333", "VALUE_INVESTING", as_of="2026-12-06", commit=True)
         assert st3["stage"] == "technical_done"

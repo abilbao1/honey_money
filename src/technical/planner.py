@@ -14,7 +14,7 @@ Hard rules (never overridden by any LLM):
 """
 from typing import Any, Dict, List, Optional
 
-from src.technical.config import load
+from src.technical.config import exit_sma_weeks, load
 
 
 def _alignment(price: float, val: Dict[str, Any]) -> Dict[str, Any]:
@@ -457,9 +457,7 @@ def build_position_plan(
 
     # 10. End-of-trend / overextension exit references (Option 2: structural support + strategy weekly SMA)
     te_raw = profile.get("trend_exit") or {}
-    sid_u = str(deep_ctx.get("strategy_id") or "").upper()
-    te_cfg = (c.get("rules") or {}).get("trend_exit") or {}
-    strat_sma_w = int((te_cfg.get("strategy_sma_weeks") or {}).get(sid_u, te_cfg.get("default_sma_weeks", 40)))
+    strat_sma_w = exit_sma_weeks(c, deep_ctx.get("strategy_id") or "")
     strat_sma_lvl = te_raw.get("sma_50w") if strat_sma_w == 50 else te_raw.get("sma_40w")
     wk_c = te_raw.get("weekly_close")
     below_strat_sma = bool(wk_c is not None and strat_sma_lvl is not None and wk_c < strat_sma_lvl)
@@ -473,8 +471,8 @@ def build_position_plan(
         "weekly_close": wk_c,
         "below_strategy_sma": below_strat_sma,
         "guidance": (
-            "Fin de tendencia confirmado técnicamente: conviene revisar la salida o reducción de la posición."
-            if te_raw.get("status") == "TREND_BROKEN" or below_strat_sma
+            "Fin de tendencia confirmado técnicamente. Contrasta este nivel con la valoración y la regla de salida en Seguimiento."
+            if te_raw.get("status") == "TREND_BROKEN"
             else (
                 "Señal temprana de agotamiento técnico: vigilar el soporte estructural cercano y evitar perseguir el precio."
                 if te_raw.get("status") == "EARLY_WARNING"

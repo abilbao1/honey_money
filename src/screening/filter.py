@@ -14,6 +14,30 @@ from src.screening import rules
 from src.screening.sectors import industry_of, profile_of
 
 
+ENTRY_VETO = "ENTRY_VETO"
+
+
+def apply_entry_veto(rows, profile):
+    """Run the DEEP entry checks that can be resolved from the cutoff's XBRL and peer universe."""
+    from src.deep import signals
+    from src.deep.run import peers
+
+    industries = {r["cik"]: r["veto_industry"] for r in rows if "veto_industry" in r}
+    for row in rows:
+        if not row["passed"]:
+            continue
+        own = row["veto_industry"]
+        label, comparable = peers(row["cik"], industries)
+        measured = row["veto_signals"] + signals.industry_signals(own, comparable, label)
+        slowdown = signals.structural_slowdown(measured)
+        if slowdown is not None:
+            measured.append(slowdown)
+        checks, _ = signals.checklist(measured, profile)
+        hits = signals.entry_veto_hits(checks, profile)
+        if hits:
+            row.update(passed=False, failure_type=ENTRY_VETO, reasons=[hit["label"] for hit in hits])
+
+
 def _hygiene(c, profile: str, hyg: Dict[str, Any], sic: str = ""):
     """(failure type, reason) or None if the company belongs to the universe of the strategy."""
     if profile in hyg.get("exclude_profiles", []):
@@ -86,6 +110,19 @@ def screen_company(t: Dict[str, Any], facts) -> Dict[str, tuple]:
     for sym, market in extra["market"].items():
         c = Company(facts, dict(market, classes_included=t["classes_included"]), sym, extra["cutoff"])
         d = decide(c, extra["sic"].get(sym, ""), extra["strategy"], extra.get("name", {}).get(sym, ""))
+        if extra["strategy"].get("entry_veto_profile") and d["universe"]:
+            from src.deep import signals
+            from src.deep.run import ff48_of
+
+            sic = extra["sic"].get(sym, "")
+            d["veto_industry"] = dict(signals.industry_row({}, facts), sic4=sic, ff48=ff48_of(sic),
+                                      ff12=d["classification"]["industry"])
+            if d["passed"]:
+                d["veto_signals"] = signals.company_signals(facts)
+                acquisitions = c.get("acquisitions_to_revenue_3y")
+                if acquisitions.ok:
+                    d["veto_signals"].append(signals.Signal("acquisitions_to_revenue_3y", acquisitions.value,
+                                                            acquisitions.as_of, acquisitions.note))
         values = c.all_values()
         d["calculated"] = sorted(n for n, v in values.items() if v.ok and "calculated:" in v.note)   # estimated, not reported
         out[sym] = (d, statuses(values))

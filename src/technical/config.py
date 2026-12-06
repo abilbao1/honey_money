@@ -17,3 +17,19 @@ def load() -> Dict[str, Any]:
 
 def prompt(name: str) -> str:
     return (PROMPTS_DIR / name).read_text(encoding="utf-8")
+
+
+def exit_sma_weeks(cfg: Dict[str, Any], strategy_id: str) -> int:
+    from src.labels import strategy_cli_key
+    from src.strategy import load as load_strategy
+
+    rules = (cfg.get("rules") or {}).get("trend_exit") or load()["rules"]["trend_exit"]
+    if strategy_id:
+        try:
+            strategy = load_strategy(strategy_cli_key(strategy_id))
+        except (ValueError, FileNotFoundError):
+            strategy = {}
+        weeks = (strategy.get("exit_monitoring") or {}).get("overextension_sma_weeks")
+        if weeks:
+            return int(weeks)
+    return int(rules["default_sma_weeks"])

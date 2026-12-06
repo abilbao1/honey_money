@@ -464,11 +464,12 @@ def _latest_fast_status_by_strategy(conn: Optional[sqlite3.Connection] = None) -
         own_conn = True
     try:
         runs = conn.execute(
-            "SELECT id, run_name, strategy_id, data_cutoff FROM fast_run "
+            "SELECT id, run_name, strategy_id, data_cutoff, summary_json FROM fast_run "
             "WHERE is_latest = 1 AND is_control = 0 ORDER BY data_cutoff DESC, id DESC"
         ).fetchall()
         out: Dict[str, Dict[str, Any]] = {}
         for r in runs:
+            verified_vprof = bool(json.loads(r["summary_json"] or "{}").get("vprof_verified"))
             sid = str(r["strategy_id"] or "").upper()
             if not sid or sid in out:
                 continue
@@ -485,7 +486,9 @@ def _latest_fast_status_by_strategy(conn: Optional[sqlite3.Connection] = None) -
                         "cik": ck,
                         "ticker": fr["ticker"],
                         "quality": {"score": fr["quality"]},
-                        "valuation": {"score": fr["valuation"], "profitable_score": fr["vprof"]},
+                        "valuation": {"score": fr["valuation"], "profitable_score": (
+                            fr["vprof"] if verified_vprof or fr["vprof"] != fr["valuation"] else None
+                        )},
                         "selection": {"combined": fr["combined"], "gate": fr["gate"]},
                     }
                     filter_by_cik[ck] = {"cik": ck, "passed": True}
@@ -523,12 +526,30 @@ def _check_technical_entry_levels(
     in the current Technical plan (without needing to recompute Technical)."""
     if cur_price is None or cur_price <= 0:
         return None
+    from src.state import fast_entry_veto, freshness_config
+    from src.technical.config import load as load_technical_config
+
+    if fast_entry_veto(conn, cik, strategy_id, cutoff):
+        return None
+    rev = conn.execute(
+        "SELECT thesis_state, alert_level, alert_cause FROM review WHERE analysis_id=? AND cutoff<=? "
+        "ORDER BY cutoff DESC, id DESC LIMIT 1", (analysis_id, cutoff),
+    ).fetchone()
+    if rev and (
+        rev["thesis_state"] in ("debilitada", "rota")
+        or (rev["alert_level"] >= load_technical_config()["planning"]["block_entry_alert_level_from"]
+            and rev["alert_cause"] != "precio")
+    ):
+        return None
     tp = conn.execute(
         "SELECT id, cutoff, max_acceptable_price, plan_status, plan_json FROM technical_plan "
-        "WHERE cik = ? AND strategy_id = ? AND analysis_id = ? ORDER BY cutoff DESC, id DESC LIMIT 1",
-        (cik, strategy_id, analysis_id),
+        "WHERE cik = ? AND strategy_id = ? AND analysis_id = ? AND cutoff <= ? ORDER BY cutoff DESC, id DESC LIMIT 1",
+        (cik, strategy_id, analysis_id, cutoff),
     ).fetchone()
     if tp is None or not tp["plan_json"]:
+        return None
+    if ((date.fromisoformat(cutoff) - date.fromisoformat(tp["cutoff"])).days > freshness_config()["technical_max_days"]
+        or tp["plan_status"] in ("REQUIRE_FUNDAMENTAL_REVIEW", "NO_VALID_ENTRY", "MONITOR_ONLY", "PAUSE_FOR_EVENT")):
         return None
     max_p = tp["max_acceptable_price"]
     if max_p is not None and cur_price > float(max_p):
@@ -565,10 +586,10 @@ def _check_technical_entry_levels(
         "source": "market",
         "event_date": cutoff,
         "dedup_key": f"tech_lvl:{cik}:{strategy_id}:{tp['id']}:{cutoff[:7]}",
-        "title": f"{ticker}: precio ({F.price(cur_price)}) en nivel de entrada del plan técnico",
+        "title": f"{ticker}: precio ({F.price(cur_price)}) en zona del plan técnico",
         "detail": (
             f"Ajuste automático de precio sin cambios fundamentales: ha entrado en {', '.join(hits[:2])} "
-            f"(bajo el techo DEEP de {F.price(max_p)}). El plan técnico del {tp['cutoff']} sigue vigente."
+            f"(bajo el techo DEEP de {F.price(max_p)}). Plan del {tp['cutoff']}: comprueba sus condiciones antes de actuar."
         ),
         "payload": {
             "price_usd": round(cur_price, 2),
@@ -646,17 +667,25 @@ def _evaluate_fast_and_overextension_exit(
 
     # 1. FAST deterioration recommendation (non-mechanical)
     det_reason = None
+    if filt is not None and filt.get("failure_type") == "DATA_QUALITY":
+        return [{
+            "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "fast_data_unavailable",
+            "severity": "context", "source": "fast", "event_date": fast_cut,
+            "dedup_key": f"fast_data:{cik}:{sid}:{fast_cut}",
+            "title": f"{ticker}: datos insuficientes para evaluar permanencia en FAST",
+            "detail": "; ".join(filt.get("reasons") or []) or "El corte no permite aplicar la regla de permanencia.",
+            "payload": {"fast_cutoff": fast_cut},
+            "url": f"/company/{ticker}?strategy={sid}&tab=seguimiento",
+            "recommends_deep": False,
+        }]
     if det_mode == "combined_below":
         th = float(em.get("combined_below", 75.0))
         if scored is not None:
             comb = (scored.get("selection") or {}).get("combined")
             if comb is not None and float(comb) < th:
                 det_reason = f"puntuación combinada FAST {float(comb):.1f} < {th:.0f} (corte {fast_cut})"
-        elif filt is not None and not filt.get("passed"):
-            ftype = filt.get("failure_type") or "filtro"
-            det_reason = f"no supera el filtro FAST ({ftype}, corte {fast_cut})"
     elif det_mode == "quality_or_mandate":
-        if filt is not None and not filt.get("passed"):
+        if filt is not None and filt.get("failure_type") == "ECONOMIC":
             ftype = filt.get("failure_type") or "mandato"
             rs = "; ".join((filt.get("reasons") or [])[:2])
             det_reason = f"incumple mandato/filtro FAST ({ftype}" + (f": {rs}" if rs else "") + f", corte {fast_cut})"
@@ -687,10 +716,18 @@ def _evaluate_fast_and_overextension_exit(
         val_d = scored.get("valuation") or {}
         vprof = val_d.get("profitable_score")
         if vprof is None:
-            vprof = val_d.get("score")
-        if vprof is not None and float(vprof) < float(vprof_th):
+            events.append({
+                "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_unavailable",
+                "severity": "context", "source": "fast", "event_date": fast_cut,
+                "dedup_key": f"overext_data:{cik}:{sid}:{fast_cut}",
+                "title": f"{ticker}: sobreextensión no evaluable sin vProf",
+                "detail": "El corte FAST no aporta una valoración comprobada entre empresas rentables.",
+                "payload": {"fast_cutoff": fast_cut}, "url": f"/company/{ticker}?strategy={sid}&tab=seguimiento",
+                "recommends_deep": False,
+            })
+        elif float(vprof) < float(vprof_th):
             sma_info = _weekly_sma_check(stock_df, cutoff, int(sma_w))
-            te_info = _technical_exit_snapshot(ticker, stock_df, cutoff, int(sma_w))
+            te_info = _technical_exit_snapshot(ticker, stock_df, cutoff, sid)
             te_status = (te_info or {}).get("status")
             sup_lvl = (te_info or {}).get("structural_support_level")
             sup_src = (te_info or {}).get("structural_support_source")
@@ -700,7 +737,7 @@ def _evaluate_fast_and_overextension_exit(
             )
             te_broken = te_status == "TREND_BROKEN"
             below_sma = bool(sma_info and sma_info["below_sma"])
-            if below_sma or te_broken:
+            if te_broken:
                 ev_dt = (sma_info or {}).get("date") or cutoff
                 why_parts = []
                 if below_sma and sma_info:
@@ -729,7 +766,7 @@ def _evaluate_fast_and_overextension_exit(
                     "url": f"/company/{ticker}?tab=tecnico&strategy={sid}",
                     "recommends_deep": False,
                 })
-            elif sma_info:
+            else:
                 early_txt = (
                     f" Agotamiento técnico temprano detectado ({'; '.join(te_info['signals'][:2])})."
                     if te_status == "EARLY_WARNING" and te_info and te_info.get("signals")
@@ -737,16 +774,16 @@ def _evaluate_fast_and_overextension_exit(
                 )
                 events.append({
                     "cik": cik, "strategy_id": sid, "ticker": ticker, "event_type": "overextension_watch",
-                    "severity": "context", "source": "market", "event_date": sma_info["date"],
+                    "severity": "context", "source": "market", "event_date": (sma_info or {}).get("date") or cutoff,
                     "dedup_key": f"overext_watch:{cik}:{sid}:{fast_cut}",
                     "title": f"{ticker}: valoración exigente (vProf {float(vprof):.1f} < {float(vprof_th):.0f}) — fijar soporte en Técnico",
                     "detail": (
                         f"Valoración entre rentables ({float(vprof):.1f}) en zona exigente (< {float(vprof_th):.0f}); "
-                        f"cierre semanal ({F.price(sma_info['close'])}) aún por encima de la SMA {int(sma_w)} semanas ({F.price(sma_info['sma'])}).{sup_txt}{early_txt} "
+                        f"el análisis técnico aún no confirma pérdida de tendencia.{sup_txt}{early_txt} "
                         "Conviene ejecutar el análisis técnico para fijar el soporte estructural de salida y vigilar el fin de tendencia."
                     ),
                     "payload": {
-                        **sma_info,
+                        **(sma_info or {}),
                         "vprof": float(vprof),
                         "vprof_threshold": float(vprof_th),
                         "fast_cutoff": fast_cut,
@@ -764,7 +801,7 @@ def _technical_exit_snapshot(
     ticker: str,
     stock_df: Optional[pd.DataFrame],
     cutoff: str,
-    sma_weeks: int,
+    strategy_id: str,
 ) -> Optional[Dict[str, Any]]:
     """Compute structural support and deterministic end-of-trend state when OHLCV columns are present."""
     if stock_df is None or stock_df.empty:
@@ -772,32 +809,17 @@ def _technical_exit_snapshot(
     req = {"date", "open", "high", "low", "close", "volume"}
     if not req.issubset(set(stock_df.columns)):
         return None
-    sub = stock_df[stock_df["date"] <= cutoff].copy()
-    if len(sub) < 60:
+    sub = stock_df.loc[stock_df["date"] <= cutoff, sorted(req)].dropna()
+    if sub.empty:
         return None
     try:
-        from src.technical.config import load as load_tech_cfg
-        from src.technical.indicators import add_all_indicators, resample_weekly
-        from src.technical.profile import calculate_trend_exit
-        from src.technical.structure import calculate_zones, detect_pivots, evaluate_zone_interactions
+        from src.technical.profile import build_technical_profile
 
-        df_d = sub.rename(columns={"date": "datetime"})[["datetime", "open", "high", "low", "close", "volume"]].copy()
+        df_d = sub.rename(columns={"date": "datetime"})
         df_d["datetime"] = pd.to_datetime(df_d["datetime"])
-        cfg = load_tech_cfg()
-        df_feat = add_all_indicators(df_d, cfg)
-        df_wk = resample_weekly(df_d, cutoff=cutoff)
-        s_rules = cfg["rules"]["structure"]
-        last = df_feat.iloc[-1]
-        close_v = float(last["close"])
-        cur_atr = float(last["atr14"]) if pd.notna(last.get("atr14")) and float(last["atr14"]) > 0 else max(close_v * 0.02, 0.01)
-        pivots = detect_pivots(df_feat, int(s_rules["pivot_left_window"]), int(s_rules["pivot_right_window"]))
-        zones = evaluate_zone_interactions(calculate_zones(pivots, cur_atr, s_rules), df_feat, s_rules)
-        valid_zones = [z for z in zones if z["available_from"] <= cutoff]
-        close_r = round(close_v, 2)
-        supports = sorted([z for z in valid_zones if close_r > z["upper_bound"]], key=lambda z: close_r - z["upper_bound"])[:int(s_rules["max_supports"])]
-        broken = sorted([z for z in valid_zones if z.get("recently_broken")], key=lambda z: z["recently_broken"]["date"], reverse=True)[:int(s_rules["max_broken"])]
-        return calculate_trend_exit(df_feat, df_wk, pivots, supports, broken, cur_atr, cfg["rules"], sma_weeks=sma_weeks)
-    except Exception:
+        return build_technical_profile(ticker, df_d, pd.DataFrame(), cutoff, strategy_id=strategy_id)["trend_exit"]
+    except (ValueError, KeyError) as exc:
+        logger.warning("Cannot evaluate technical exit for %s: %s", ticker, exc)
         return None
 
 

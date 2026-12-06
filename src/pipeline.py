@@ -74,11 +74,20 @@ def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
     zip_path = settings.FACTS_ZIP_PATH
     st = zip_path.stat()
     strat = _strategy(strategy)
+    veto_sources = {}
+    if strat.get("use_deep_entry_veto"):
+        from src.deep.config import load as deep_config, strategy_profile
+
+        veto_sources = {
+            "entry_veto_profile_version": strategy_profile(strat["strategy_id"])["version"],
+            "entry_veto_deep_config_version": deep_config()["version"],
+        }
     return {
         "strategy": strategy,
         "strategy_file": str(path_of(strategy)),
         "strategy_id": strat["strategy_id"],
         "strategy_version": strat["strategy_version"],
+        **veto_sources,
         "data_cutoff": data_cutoff,
         "code_commit": _git("rev-parse", "HEAD"),
         "code_uncommitted_changes": bool(_git("status", "--porcelain", "--", "src", "config")),
@@ -160,7 +169,13 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
     prices = YFinanceProvider().get_market_data([u["symbol"] for u in listed], data_cutoff=data_cutoff)
 
     logger.info("Step 4: catalog metrics, hygiene, mandate and inputs of the score")
+    veto_profile = None
+    if strat.get("use_deep_entry_veto"):
+        from src.deep.config import strategy_profile
+
+        veto_profile = strategy_profile(strat["strategy_id"])
     spec = {"hygiene": strat["hygiene"], "mandate": strat["mandate"], "inputs": specs(strat),
+            "entry_veto_profile": veto_profile,
             "recency": strat["quality"]["recency"], "business_model": strat["quality"]["business_model"]}
     info = {u["symbol"]: u for u in listed}
     extra = {t["filename"]: {"market": {s: prices.get(s, {}) for s in t["symbols"]},
@@ -177,6 +192,10 @@ def _screen(strategy: str, data_cutoff: str, output_dir: str, limit: int) -> Lis
             statuses[sym] = st
 
     rows = [decisions[s] for s in sorted(decisions)]
+    if veto_profile:
+        from src.screening.filter import apply_entry_veto
+
+        apply_entry_veto(rows, veto_profile)
     counts = Counter("PASS" if d["passed"] else d["failure_type"] for d in rows)
     keep = ("ticker", "cik", "name", "sic", "profile", "passed", "failure_type", "reasons", "branches", "missing", "calculated")
     Path(output_dir, "filter.json").write_text(json.dumps(

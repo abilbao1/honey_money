@@ -365,6 +365,7 @@ def build_technical_profile(
     quality_status: str = "VALID",
     quality_warnings: Optional[List[str]] = None,
     cfg: Optional[Dict[str, Any]] = None,
+    strategy_id: str = "",
 ) -> Dict[str, Any]:
     """Builds the complete deterministic technical profile up to `analysis_date` (zero lookahead)."""
     c = cfg or load()
@@ -418,7 +419,11 @@ def build_technical_profile(
         reverse=True,
     )[:int(s_rules["max_broken"])]
     confluences = find_confluences(valid_zones, last, dd_info, cur_atr, s_rules)
-    trend_exit = calculate_trend_exit(df_feat, df_weekly, pivots, supports, broken, cur_atr, rules)
+    from src.technical.config import exit_sma_weeks
+
+    trend_exit = calculate_trend_exit(
+        df_feat, df_weekly, pivots, supports, broken, cur_atr, rules, sma_weeks=exit_sma_weeks(c, strategy_id)
+    )
 
     # All 6 previously-empty sections now populated cleanly!
     trend_block = {

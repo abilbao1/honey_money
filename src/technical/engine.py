@@ -33,6 +33,8 @@ def run(
     strategy: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Runs technical profile + position plan for finished DEEP `(cik, strategy_id)` pairs up to `cutoff`."""
+    from src.state import fast_entry_veto
+
     c = load()
     cut = cutoff or date.today().isoformat()
     conn = connect()
@@ -51,6 +53,9 @@ def run(
     for tgt in targets:
         ticker = tgt["ticker"]
         try:
+            veto = fast_entry_veto(conn, tgt["cik"], tgt["strategy_id"], cut)
+            if veto:
+                raise ValueError(f"Veto de entrada FAST: {veto}")
             deep_ctx = load_deep_context(conn, int(tgt["id"]), cut, cfg=c)
         except ValueError as exc:
             results.append({"ticker": ticker, "strategy_id": tgt.get("strategy_id") or "", "status": "error", "error": str(exc)})
@@ -70,6 +75,7 @@ def run(
             quality_status=q_status,
             quality_warnings=q_warns,
             cfg=c,
+            strategy_id=deep_ctx["strategy_id"],
         )
         plan = build_position_plan(
             deep_ctx=deep_ctx,

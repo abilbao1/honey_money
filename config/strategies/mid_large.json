@@ -579,7 +579,7 @@
     "max_auto_companies": 10
   },
   "exit_monitoring": {
-    "description": "Referencia principal de salida validada en el estudio histórico 2012-2026 (aviso no mecánico en cartera): deterioro por pérdida de calidad mínima o mandato en FAST (S2) y sobreextensión por vProf < 35 confirmada con cierre semanal < SMA 50 semanas.",
+    "description": "Avisos en cartera: deterioro por pérdida de calidad mínima o mandato en FAST (S2) y sobreextensión por vProf < 35 con fin de tendencia confirmado en Técnico, con la SMA de 50 semanas como una de las referencias.",
     "deterioration_mode": "quality_or_mandate",
     "overextension_vprof_below": 35.0,
     "overextension_sma_weeks": 50

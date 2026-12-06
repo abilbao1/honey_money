@@ -388,7 +388,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
         bias_html = (fr_meta["bias_html"] or "") if fr_meta else ""
 
         rows = conn.execute(
-            "SELECT * FROM fast_company_result WHERE fast_run_id = ? AND passed_filter = 1 "
+            "SELECT * FROM fast_company_result WHERE fast_run_id = ? AND (passed_filter = 1 OR failure_type = 'ENTRY_VETO') "
             "ORDER BY COALESCE(rank, 999999), ticker",
             (selected_meta["id"],),
         ).fetchall()
@@ -405,7 +405,9 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
             comb = r["combined"]
             ten_k = (r["ten_k_check"] or "").strip()
             covered = bool(r["covered"])
-            if not covered or qual is None or qual < qmin or comb is None or ten_k == "BLOCKED":
+            pstate = states_by_cik.get(r["cik"])
+            veto = r["failure_reasons"] if r["failure_type"] == "ENTRY_VETO" else (pstate or {}).get("entry_veto")
+            if veto or not covered or qual is None or qual < qmin or comb is None or ten_k == "BLOCKED":
                 gate = "blocked"
             elif comb >= auto_t:
                 if auto_used < max_auto:
@@ -419,7 +421,6 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 gate = "blocked"
 
             pillars = json.loads(r["pillars_json"] or "{}")
-            pstate = states_by_cik.get(r["cik"])
             deep_id = pstate["current_analysis_id"] if pstate else None
             can_rerun = bool(pstate["can_rerun_deep"]) if pstate else False
             in_wl = bool(pstate and pstate["stage"] == "watchlist")
@@ -439,7 +440,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 "quality_before_penalties": r["quality_before_penalties"],
                 "penalty_factor": r["penalty_factor"],
                 "valuation": r["valuation"],
-                "vprof": r["vprof"],
+                "vprof": r["vprof"] if saved_summary.get("vprof_verified") or r["vprof"] != r["valuation"] else None,
                 "combined": comb,
                 "pillar_profitability": pillars.get("profitability"),
                 "pillar_resilience": pillars.get("resilience"),
@@ -451,7 +452,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
                 "business_model": _FAST_TERMS_ES.get(r["business_model"] or "", r["business_model"] or ""),
                 "life_cycle": _FAST_TERMS_ES.get(r["life_cycle"] or "", r["life_cycle"] or ""),
                 "ten_k_check": _FAST_TERMS_ES.get(ten_k, ten_k),
-                "reason": fast_reason_es(r["reason"] or ""),
+                "reason": f"Veto de entrada FAST · {veto}" if veto else fast_reason_es(r["reason"] or ""),
                 "deep_id": deep_id,
                 "in_watchlist": in_wl,
                 "in_portfolio": in_pf,
@@ -464,7 +465,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
             })
 
         funnel: Dict[str, Any] = {
-            "scored": len(companies),
+            "scored": sum(1 for r in rows if r["passed_filter"]),
             "selected": sum(1 for c in companies if c["gate"] == "auto"),
             "manual_eligible": sum(1 for c in companies if c["gate"] == "manual"),
             "blocked": sum(1 for c in companies if c["gate"] == "blocked"),
@@ -1177,6 +1178,9 @@ def load_technical_view(ticker: Optional[str] = None, strategy_id: Optional[str]
     """Loads technical plans from SQLite + lists every DEEP-finished pair eligible for Technical (point 29)."""
     from src import state as st
 
+    from src.labels import normalize_strategy_id
+
+    strategy_id = normalize_strategy_id(strategy_id, allow_external=False) if strategy_id else None
     plans = list_technical_plans()
     for p in plans:
         p["status_color"] = _status_badge_color(p["plan_status"])
@@ -1187,7 +1191,10 @@ def load_technical_view(ticker: Optional[str] = None, strategy_id: Optional[str]
     conn = _connect_if_exists()
     try:
         if conn is not None:
-            eligible_pairs = st.list_states(conn, with_deep_only=True)
+            eligible_pairs = [pair for pair in st.list_states(conn, with_deep_only=True) if pair["can_run_technical"]]
+            plans = [p for p in plans if not st.fast_entry_veto(
+                conn, p["cik"], p["strategy_id"], date.today().isoformat()
+            )]
             pending_pairs = [
                 e for e in eligible_pairs
                 if not e["current_technical_plan_id"] or e["freshness"]["technical_expired"]
@@ -1199,7 +1206,7 @@ def load_technical_view(ticker: Optional[str] = None, strategy_id: Optional[str]
                 (p for p in plans if p["ticker"].upper() == ticker.upper() and (p.get("strategy_id") or "") == strategy_id),
                 None,
             )
-        if selected is None and ticker:
+        if selected is None and ticker and not strategy_id:
             selected = next((p for p in plans if p["ticker"].upper() == ticker.upper()), None)
         if selected is None and plans and not ticker:
             selected = plans[0]
@@ -1241,8 +1248,18 @@ def load_technical_view(ticker: Optional[str] = None, strategy_id: Optional[str]
                 "chart": {},
                 "labels": {},
             }
-        plan = json.loads(row["plan_json"])
-        profile = json.loads(row["profile_json"])
+        from src.portfolio.allocator import recompute_live_technical_plan
+        from src.portfolio.market import fetch_market_batch
+
+        today = date.today().isoformat()
+        ticker_selected = selected["ticker"]
+        prices = fetch_market_batch([ticker_selected], today, online=False).get(ticker_selected)
+        price = float(prices["close"].iloc[-1]) if prices is not None and not prices.empty else None
+        live = recompute_live_technical_plan(
+            conn, selected["cik"], selected["strategy_id"], today, current_price_usd=price,
+        )
+        plan = live["plan"] if live["available"] else json.loads(row["plan_json"])
+        profile = live["profile"] if live["available"] else json.loads(row["profile_json"])
         explain = json.loads(row["explain_json"]) if row["explain_json"] else None
         payload = _build_technical_panel_payload(
             selected["ticker"], selected["cutoff"], profile, plan, explain=explain
@@ -1855,7 +1872,8 @@ def _build_company_tracking(
     if is_studied:
         for fr in conn.execute(
             "SELECT fr.rank, fr.passed_filter, fr.failure_type, fr.failure_reasons, fr.gate, "
-            "fr.quality, fr.valuation, fr.vprof, fr.combined, fr.ten_k_check, "
+            "fr.quality, fr.valuation, CASE WHEN json_extract(f.summary_json, '$.vprof_verified') "
+            "OR fr.vprof <> fr.valuation THEN fr.vprof END AS vprof, fr.combined, fr.ten_k_check, "
             "f.data_cutoff, f.strategy_version, f.run_name "
             "FROM fast_company_result fr JOIN fast_run f ON f.id = fr.fast_run_id "
             "WHERE fr.cik = ? AND f.strategy_id = ? AND f.is_control = 0 "
