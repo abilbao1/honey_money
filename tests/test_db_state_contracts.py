@@ -508,3 +508,19 @@ def test_paths_are_stored_relative_to_data_and_survive_a_folder_move(tmp_path, m
         assert db.stored_path(tmp_path / "outside") == str((tmp_path / "outside").resolve())
     finally:
         conn.close()
+
+
+def test_a_new_rule_never_inherits_the_checks_of_a_deleted_one(tmp_path):
+    conn = connect(tmp_path / "t.db")
+    try:
+        rid = conn.execute("INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods) "
+                           "VALUES (1, '1', 'invalidation', 'gross_margin', '<', 0.3, 2)").lastrowid
+        conn.execute("INSERT INTO rule_check (rule_id, checked_at, cutoff, status, last_values) "
+                     "VALUES (?, '2026-12-01T00:00:00', '2026-12-01', 'TRIGGERED', '[]')", (rid,))
+        conn.execute("DELETE FROM rule WHERE analysis_id = 1")        # what redoing the rules of an analysis does
+        new_id = conn.execute("INSERT INTO rule (analysis_id, cik, kind, metric, operator, threshold, periods) "
+                              "VALUES (1, '1', 'invalidation', 'revenue_yoy', '<', 0.0, 2)").lastrowid
+        assert new_id == rid                                         # SQLite reuses the id of the deleted row
+        assert conn.execute("SELECT COUNT(*) FROM rule_check WHERE rule_id = ?", (new_id,)).fetchone()[0] == 0
+    finally:
+        conn.close()

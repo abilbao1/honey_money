@@ -1299,7 +1299,15 @@ SCHEMA_14 = "\n".join(
     f"WHERE instr(replace({c}, '\\', '/'), '/data/') > 0 "
     f"AND ({_TAIL.format(c=c)} LIKE 'runs/%' OR {_TAIL.format(c=c)} LIKE 'cache/%');"
     for t, c in _PORTABLE_PATHS
-)
+) + """
+-- A rule's checks go with it: rule ids can be reused (no AUTOINCREMENT) and a new rule must never inherit
+-- the status of a deleted one.
+DELETE FROM rule_check WHERE rule_id NOT IN (SELECT id FROM rule);
+CREATE TRIGGER IF NOT EXISTS trg_rule_delete_checks AFTER DELETE ON rule
+BEGIN
+    DELETE FROM rule_check WHERE rule_id = OLD.id;
+END;
+"""
 
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
               SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14]     # applied in order; an applied migration is never edited

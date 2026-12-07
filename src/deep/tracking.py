@@ -354,13 +354,12 @@ def _snapshot_prices(path: Path) -> Dict[str, float]:
     try:
         import pandas as pd
 
-        df = pd.read_parquet(path)
-        col = "symbol" if "symbol" in df.columns else "ticker" if "ticker" in df.columns else None
-        pcol = next((c for c in ("price", "current_price", "close") if c in df.columns), None)
-        if col and pcol:
-            for sym, val in zip(df[col], df[pcol]):
-                if isinstance(sym, str) and pd.notna(val) and float(val) > 0:
-                    prices[sym.upper()] = float(val)
+        # Long format written by `federales fetch market`: one row per (canonical_ticker, field_id)
+        df = pd.read_parquet(path, columns=["canonical_ticker", "field_id", "value"])
+        cur = df[df["field_id"] == "current_price"]
+        for sym, val in zip(cur["canonical_ticker"], cur["value"]):
+            if isinstance(sym, str) and pd.notna(val) and float(val) > 0:
+                prices[sym.upper()] = float(val)
     except Exception:
         pass
     _SNAP_PRICE_CACHE[key] = prices
@@ -369,14 +368,14 @@ def _snapshot_prices(path: Path) -> Dict[str, float]:
 
 def latest_price(ticker: str, cutoff: str, fallback_price: Optional[float],
                  fallback_date: Optional[str]) -> Tuple[Optional[float], Optional[str], str]:
-    """Most recent price <= cutoff from frozen FAST market snapshots (cached per snapshot, no network);
-    falls back to the analysis price if no newer snapshot exists."""
+    """Most recent price <= cutoff from frozen FAST market snapshots (cached per snapshot, no network),
+    never older than the analysis price; falls back to the analysis price if no newer snapshot exists."""
     folder = settings.DATA_DIR / "market_data"
     if folder.is_dir():
         snaps = []
         for p in folder.glob("preliminary_market_data_snapshot_*.parquet"):
             m = re.search(r"(\d{4}-\d{2}-\d{2})\.parquet$", p.name)
-            if m and m.group(1) <= cutoff:
+            if m and m.group(1) <= cutoff and (not fallback_date or m.group(1) >= str(fallback_date)[:10]):
                 snaps.append((m.group(1), p))
         tk = ticker.upper()
         for snap_date, path in sorted(snaps, reverse=True):
@@ -711,6 +710,12 @@ def evaluate_deterministic(
         price_src = f"precio de mercado actualizado ({price_as_of})"
     else:
         cur_price, price_as_of, price_src = latest_price(a["ticker"], cutoff, a["price"], a["cutoff"])
+    # DEEP per-share figures are on the share basis of the analysis cutoff: a later split is undone on the price
+    from src.portfolio.market import split_factor_between
+    from src.portfolio.store import splits_for_cik
+
+    split_fac = split_factor_between(splits_for_cik(conn, a["cik"]), str(a["cutoff"]), str(price_as_of or cutoff))
+    px_basis = cur_price * split_fac if cur_price else cur_price
     nd_row = conn.execute("SELECT value FROM signal WHERE analysis_id=? AND name='net_debt'", (a["id"],)).fetchone()
     net_debt = nd_row["value"] if nd_row else None
     pol_d = num.get("policy") or {}
@@ -718,7 +723,7 @@ def evaluate_deterministic(
     rate = pol_d.get("discount_rate") or strategy_profile(a["strategy_id"])["scenarios"]["discount_rate"]
     pol = V.Policy(rate, pol_d.get("terminal_growth", vcfg["terminal_growth"]),
                    vcfg["explicit_years"], vcfg["fade_years"])
-    w_ret = recalculate_return(base_info, net_debt, num.get("scenarios") or {}, pol, cur_price)
+    w_ret = recalculate_return(base_info, net_debt, num.get("scenarios") or {}, pol, px_basis)
     if w_ret is None:
         w_ret = num.get("weighted_return")
     bull_row = conn.execute("SELECT value_mid FROM scenario WHERE analysis_id=? AND name='bull'", (a["id"],)).fetchone()
@@ -767,9 +772,9 @@ def evaluate_deterministic(
         if raw_gaap:
             fresh_sigs += capital.facts_signals(raw_gaap, cf, cutoff)
         shares_val = base_info.get("shares")
-        if cur_price and shares_val and net_debt is not None and (wanted & deep_run._VALUE_SIGNALS):
+        if px_basis and shares_val and net_debt is not None and (wanted & deep_run._VALUE_SIGNALS):
             fresh_sigs += capital.value_signals(
-                cf, {"price": float(cur_price), "shares": float(shares_val), "net_debt": float(net_debt)},
+                cf, {"price": float(px_basis), "shares": float(shares_val), "net_debt": float(net_debt)},
                 a["ticker"], cutoff, pol.discount_rate,
             )
         fresh_sigs += deep_run.catalog_signals(cf, a["ticker"], cutoff, prof)
@@ -816,7 +821,7 @@ def evaluate_deterministic(
             "new_critical_reds": [],
         }
 
-    assessment = assess_alert(cur_price, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
+    assessment = assess_alert(px_basis, bull_mid, w_ret, pol.discount_rate, inv_triggered, missed, met,
                               path_info, head, has_amber_or_red,
                               new_critical_reds=len(new_crit_labels),
                               new_critical_red_labels=new_crit_labels,

@@ -341,3 +341,23 @@ def test_target_weight_room_counts_the_declared_cash():
     assert allocator._max_amount_for_target_weight(1000.0, 10000.0, 0.0, 0.12) == pytest.approx(227.27, abs=0.01)
     assert allocator._capital_after(10000.0, 10000.0, 3000.0) == 20000.0      # paid from the cash
     assert allocator._capital_after(10000.0, 1000.0, 3000.0) == 13000.0       # 2.000 € of new money
+
+
+def test_entry_snapshot_undoes_a_split_between_deep_and_the_purchase(tmp_path, monkeypatch):
+    """A 4:1 split of the unified registry between the DEEP cutoff and the purchase: buying at 25 $ is
+    buying at 100 $ on the DEEP share basis (the journal used to read only the corporate_split table)."""
+    from src.financials import splits as splits_reg
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    conn = connect(tmp_path / "t.db")
+    _seed_companies(conn)
+    _seed_deep(conn, cik="0000910521", ticker="DECK", strategy_id="VALUE_INVESTING", cutoff="2026-01-10", price=100.0)
+    plain = store.record_trade(conn, "DECK", "BUY", "2026-01-11", shares=1, price_usd=100.0,
+                               strategy_id="VALUE_INVESTING", fx_eurusd=1.10)["snapshot"]["expected_return_at_entry"]
+    monkeypatch.setattr(splits_reg, "portfolio_events",
+                        lambda cik, after="", up_to="", path=None: [{"effective_date": "2026-01-12", "ratio": 4.0}]
+                        if cik == "0000910521" else [])
+    after_split = store.record_trade(conn, "DECK", "BUY", "2026-01-15", shares=4, price_usd=25.0,
+                                     strategy_id="VALUE_INVESTING", fx_eurusd=1.10)["snapshot"]["expected_return_at_entry"]
+    assert plain is not None
+    assert after_split == pytest.approx(plain, abs=1e-6)

@@ -348,3 +348,64 @@ def test_peak_margin_lines_warns_only_when_sharply_above_history():
     assert any("transición reciente desde pérdidas" in ln for ln in turnaround_lines)
 
 
+
+
+def _split_case(tmp_path, monkeypatch):
+    import json
+    from src import db
+    from src.financials import store
+    from src.screening.config.settings import settings
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)          # no unified splits registry: only the table
+    conn = db.connect(tmp_path / "split.db")
+    conn.execute("INSERT INTO company (cik, ticker, name) VALUES ('0000000004', 'SPL', 'SPLIT CORP')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff, imported_at) "
+                 "VALUES (1, 'runs/x', 'MID_LARGE_COMPOUNDER', '4.2.0', '2026-11-22', '2026-11-22T00:00:00Z')")
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, "
+                 "code_commit, price, created_at, updated_at) VALUES (1, '0000000004', 1, 'MID_LARGE_COMPOUNDER', "
+                 "'2026-11-22', 'done', '3.6.0', 'k', 'c', 100.0, '2026-11-22', '2026-11-22')")
+    conn.execute("INSERT INTO signal VALUES (1, 'net_debt', 0.0, '2026-09-30', 'sin deuda', NULL)")
+    conn.execute("INSERT INTO result (analysis_id, name, content) VALUES (1, 'numbers', ?)",
+                 (json.dumps({"base": {"revenue": 1000.0, "margin": 0.2, "shares": 10.0, "price": 100.0, "as_of": "2026-09-30"},
+                              "policy": {"discount_rate": 0.10, "terminal_growth": 0.025},
+                              "scenarios": {"bear": {"revenue_growth": 0.01, "fcf_margin": 0.15, "probability": 0.25},
+                                            "base": {"revenue_growth": 0.06, "fcf_margin": 0.20, "probability": 0.5},
+                                            "bull": {"revenue_growth": 0.10, "fcf_margin": 0.22, "probability": 0.25}},
+                              "weighted_return": 0.12}),))
+    conn.execute("INSERT INTO scenario (analysis_id, name, probability, value_low, value_mid, value_high, implied_return) "
+                 "VALUES (1, 'bull', 0.25, 180.0, 200.0, 220.0, 0.16)")
+    conn.commit()
+    monkeypatch.setattr(store, "load", lambda cik, cutoff: None)
+    monkeypatch.setattr(T.S, "series", lambda cf: {})
+    from src.deep.current import current_analysis
+    return conn, current_analysis(conn, "0000000004", "MID_LARGE_COMPOUNDER")
+
+
+def test_deep_check_undoes_a_later_split_on_the_price(tmp_path, monkeypatch):
+    """After a 4:1 split, 25 $ is the same as 100 $ before it: the recalculated return must not change."""
+    conn, a = _split_case(tmp_path, monkeypatch)
+    before = T.evaluate_deterministic(conn, a, "2026-12-07", price_override=100.0, price_date_override="2026-11-30",
+                                      record_checks=False)
+    conn.execute("INSERT INTO corporate_split (cik, ticker, split_date, ratio, source, created_at) "
+                 "VALUES ('0000000004', 'SPL', '2026-12-01', 4.0, 'manual', '2026-12-01')")
+    after = T.evaluate_deterministic(conn, a, "2026-12-07", price_override=25.0, price_date_override="2026-12-07",
+                                     record_checks=False)
+    assert before["w_ret"] is not None
+    assert after["w_ret"] == pytest.approx(before["w_ret"], abs=1e-9)
+    assert after["cur_price"] == 25.0
+
+
+def test_deep_check_reads_the_market_snapshot_and_never_an_older_one(tmp_path, monkeypatch):
+    import pandas as pd
+
+    conn, a = _split_case(tmp_path, monkeypatch)
+    folder = tmp_path / "market_data"
+    folder.mkdir()
+    for day, px in (("2026-11-20", 90.0), ("2026-12-04", 110.0)):
+        pd.DataFrame([{"cik": "0000000004", "canonical_ticker": "SPL", "data_cutoff": day, "field_id": "current_price", "value": px},
+                      {"cik": "0000000004", "canonical_ticker": "SPL", "data_cutoff": day, "field_id": "beta", "value": 1.1}]
+                     ).to_parquet(folder / f"preliminary_market_data_snapshot_{day}.parquet")
+    T._SNAP_PRICE_CACHE.clear()
+    assert T.latest_price("SPL", "2026-12-07", 100.0, "2026-11-22")[:2] == (110.0, "2026-12-04")
+    # Only a snapshot older than the analysis: the analysis price wins
+    assert T.latest_price("SPL", "2026-12-01", 100.0, "2026-11-22")[:2] == (100.0, "2026-11-22")

@@ -18,6 +18,7 @@ from src.deep import valuation as deep_val
 from src.deep.config import default_profile, load as load_deep_cfg, strategy_profile
 from src.portfolio.config import load as load_portfolio_cfg
 from src.portfolio.market import resolve_us_company, split_factor_between
+from src.portfolio.store import splits_for_cik
 from src.screening.config.settings import settings
 from src.technical import bridge as tech_bridge
 
@@ -183,12 +184,7 @@ def freeze_buy_snapshot(
             )
 
             # Split factor between DEEP cutoff and trade date (if any split happened in between)
-            sp_rows = conn.execute(
-                "SELECT split_date, ratio FROM corporate_split WHERE cik=? ORDER BY split_date ASC",
-                (cik,),
-            ).fetchall()
-            splits = [(str(r["split_date"]), float(r["ratio"])) for r in sp_rows]
-            post_split = split_factor_between(splits, str(arow["cutoff"]), tdate)
+            post_split = split_factor_between(splits_for_cik(conn, cik), str(arow["cutoff"]), tdate)
 
             px_for_recalc = entry_px * post_split
             exp_ret = deep_tracking.recalculate_return(
@@ -702,17 +698,16 @@ def evaluate_closed_positions(
     if not closed_raw:
         return {"positions": [], "by_reason": [], "by_strategy": [], "totals": {"count": 0}}
 
-    splits_rows = conn.execute("SELECT cik, split_date, ratio FROM corporate_split ORDER BY split_date ASC").fetchall()
     splits_by_cik: Dict[str, List[Tuple[str, float]]] = {}
-    for sr in splits_rows:
-        splits_by_cik.setdefault(sr["cik"], []).append((str(sr["split_date"]), float(sr["ratio"])))
 
     evaluated: List[Dict[str, Any]] = []
     for cp in closed_raw:
         pid = int(cp["id"])
         cik = cp["cik"]
         tk = cp["ticker"].upper()
-        splits = splits_by_cik.get(cik, [])
+        if cik not in splits_by_cik:
+            splits_by_cik[cik] = splits_for_cik(conn, cik)
+        splits = splits_by_cik[cik]
 
         trades = [
             dict(r) for r in conn.execute(

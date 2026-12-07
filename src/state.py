@@ -1491,7 +1491,6 @@ def cleanup_retention(
         conn.execute("DELETE FROM technical_plan WHERE analysis_id = ?", (aid,))
         conn.execute("DELETE FROM analysis_reconciliation WHERE prev_analysis_id = ? OR new_analysis_id = ?", (aid, aid))
         conn.execute("DELETE FROM review WHERE analysis_id = ?", (aid,))
-        conn.execute("DELETE FROM rule_check WHERE rule_id IN (SELECT id FROM rule WHERE analysis_id = ?)", (aid,))
         conn.execute("DELETE FROM rule WHERE analysis_id = ?", (aid,))
         for tbl in ("signal", "argument", "scenario", "assumption", "projection", "result", "narrative"):
             conn.execute(f"DELETE FROM {tbl} WHERE analysis_id = ?", (aid,))
