@@ -14,12 +14,14 @@ Rules enforced here (in concert with SCHEMA_13 SQLite constraints):
 """
 from __future__ import annotations
 
+import copy
 from datetime import date, datetime, timedelta, timezone
 import html
 import json
 from pathlib import Path
 import re
 import sqlite3
+from functools import lru_cache
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from src.db import stored_path, upsert
@@ -91,8 +93,20 @@ def freshness_config() -> Dict[str, int]:
     }
 
 
+def _version_files() -> Tuple[Tuple[str, int], ...]:
+    files = sorted((REPO_ROOT / "config" / "strategies").glob("*.json")) + [
+        REPO_ROOT / "config" / n for n in ("deep.json", "technical.json", "macro.json")]
+    return tuple((str(f), f.stat().st_mtime_ns) for f in files if f.is_file())
+
+
 def active_versions() -> Dict[str, Any]:
-    """Current active versions from config/ (FAST per strategy, DEEP config/profiles, Technical, Macro)."""
+    """Current active versions from config/ (FAST per strategy, DEEP config/profiles, Technical, Macro).
+    Read once per change of those files (a full state rebuild asks for them thousands of times)."""
+    return copy.deepcopy(_active_versions(_version_files()))
+
+
+@lru_cache(maxsize=4)
+def _active_versions(_files_key: Tuple[Tuple[str, int], ...]) -> Dict[str, Any]:
     fast_v: Dict[str, str] = {}
     strat_dir = REPO_ROOT / "config" / "strategies"
     if strat_dir.is_dir():
@@ -1407,6 +1421,7 @@ def cleanup_retention(
     fcfg = freshness_config()
     cutoff_14d = (today - timedelta(days=fcfg["retention_days"])).isoformat()
     cutoff_macro = (today - timedelta(days=fcfg["macro_retention_days"])).isoformat()
+    changes_before = conn.total_changes
 
     # Protected CIKs: any company ever in Portfolio or active in Watchlist
     protected_ciks = {
@@ -1532,5 +1547,6 @@ def cleanup_retention(
     )
 
     conn.commit()
-    sync_all_states(conn, as_of=_today_iso(as_of))
+    if conn.total_changes != changes_before:      # the states only change when something was pruned
+        sync_all_states(conn, as_of=_today_iso(as_of))
     return summary

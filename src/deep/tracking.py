@@ -871,11 +871,15 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
 
     from src.deep import run as deep_run
     ind_cache: Dict[str, Optional[Dict[str, Dict[str, Any]]]] = {}
+    # The sector panels only feed the generic checklist of the reviews (off in config/deep.json): skip them
+    needs_panels = bool((load().get("tracking") or {}).get("use_generic_checklist_in_reviews", False))
     out = []
     price_only_n, deep_req_n, unchanged_n = 0, 0, 0
     for a in analyses:
         rdir = a["run_dir"] or ""
-        if rdir not in ind_cache:
+        if not needs_panels:
+            ind_cache[rdir] = None
+        elif rdir not in ind_cache:
             ufile = resolve_path(rdir) / "universe.json" if rdir else None
             try:
                 ind_cache[rdir] = deep_run._industry_rows(resolve_path(rdir), cutoff) if (ufile and ufile.is_file()) else None
