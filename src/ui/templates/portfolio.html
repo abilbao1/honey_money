@@ -17,7 +17,7 @@
     </a>
   </nav>
   <div class="d-flex align-items-center gap-3 pb-2 small text-secondary">
-    <span class="num">EUR/USD <strong class="text-body">{{ pf.fx_eurusd|num(4) }}</strong></span>
+    <span class="num">EUR/USD <strong class="text-body">{{ pf.fx_eurusd|num(4) }}</strong>{% if pf.fx_source == "last_trade" %} <span class="text-warning" title="No hay serie EUR/USD descargada: se usa el tipo de tu última operación. Pulsa «Actualizar».">(tipo de tu última operación)</span>{% elif not pf.fx_eurusd %} <span class="text-warning">(sin tipo de cambio: los importes en EUR no son fiables)</span>{% endif %}</span>
     {% if view.last_update %}<span class="d-none d-sm-inline num">Act. {{ view.last_update }}</span>{% endif %}
     <a href="/allocate" class="btn btn-outline-primary btn-sm">Dinero nuevo →</a>
   </div>

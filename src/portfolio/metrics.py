@@ -399,6 +399,18 @@ def _price_on_or_before(price_map: Dict[str, float], sorted_dates: List[str], ta
     return price_map[ans] if ans is not None else None
 
 
+def _recorded_fx(rows: List[Dict[str, Any]], on_or_before: str, date_key: str) -> Optional[float]:
+    """EUR/USD recorded with the user's own trades/dividends (latest on or before a date): the fallback when
+    there is no EUR/USD series, instead of converting at parity."""
+    best = None
+    for r in rows:
+        dt = str(r.get(date_key) or "")[:10]
+        fx = r.get("fx_eurusd")
+        if dt and dt <= on_or_before and fx and float(fx) > 0 and (best is None or dt >= best[0]):
+            best = (dt, float(fx))
+    return best[1] if best else None
+
+
 def _compute_twr_series(
     positions: List[Dict[str, Any]],
     trades_by_pos: Dict[int, List[Dict[str, Any]]],
@@ -409,7 +421,11 @@ def _compute_twr_series(
     spy_df: Optional[pd.DataFrame],
     as_of: str,
 ) -> Dict[str, Any]:
-    """Computes exact daily-chained TWR in USD and EUR alongside S&P 500 (SPY total return)."""
+    """Exact daily-chained TWR in USD and EUR alongside the S&P 500 (SPY total return).
+
+    Each day: the move of the holdings from the previous close to this close (plus confirmed dividends),
+    then every trade of the day in order, each valued at its own price, so a buy and a sell on the same
+    day measure the return of the money that was really invested in between. Commissions are a loss."""
     all_trades = [t for ts in trades_by_pos.values() for t in ts if not t.get("voided_at") and t["trade_date"] <= as_of]
     if not all_trades:
         return {
@@ -420,7 +436,7 @@ def _compute_twr_series(
     start_date = min(t["trade_date"] for t in all_trades)
     pos_by_id = {int(p["id"]): p for p in positions}
 
-    # Build lookup maps for prices (split-adjusted Close as of `as_of`), SPY adj_close and FX
+    # Lookup maps for prices (split-adjusted Close as of `as_of`), SPY adj_close and FX
     px_maps: Dict[str, Tuple[Dict[str, float], List[str]]] = {}
     date_set = {start_date, as_of}
     for p in positions:
@@ -434,12 +450,11 @@ def _compute_twr_series(
                     date_set.add(d)
     for t in all_trades:
         date_set.add(t["trade_date"])
-    for ds in divs_by_pos.values():
-        for dv in ds:
-            if dv["status"] == "confirmed":
-                dt = dv.get("pay_date") or dv["ex_date"]
-                if start_date <= dt <= as_of:
-                    date_set.add(dt)
+    confirmed = [dv for ds in divs_by_pos.values() for dv in ds if dv["status"] == "confirmed"]
+    for dv in confirmed:
+        dt = dv.get("pay_date") or dv["ex_date"]
+        if start_date <= dt <= as_of:
+            date_set.add(dt)
 
     spy_map = _price_series_map(spy_df, "adj_close")
     spy_dates = sorted(spy_map.keys())
@@ -451,141 +466,109 @@ def _compute_twr_series(
     fx_dates = sorted(fx_map.keys())
     dates = sorted(d for d in date_set if start_date <= d <= as_of)
 
-    # Index trades and confirmed dividends by date
+    def _fx(d: str) -> Optional[float]:
+        return _price_on_or_before(fx_map, fx_dates, d) or _recorded_fx(all_trades, d, "trade_date")
+
     trades_on: Dict[str, List[Dict[str, Any]]] = {}
-    for t in all_trades:
+    for t in sorted(all_trades, key=lambda x: (x["trade_date"], x.get("id") or 0)):
         trades_on.setdefault(t["trade_date"], []).append(t)
-
     divs_on: Dict[str, List[Dict[str, Any]]] = {}
-    for ds in divs_by_pos.values():
-        for dv in ds:
-            if dv["status"] == "confirmed":
-                dt = dv.get("pay_date") or dv["ex_date"]
-                if start_date <= dt <= as_of:
-                    divs_on.setdefault(dt, []).append(dv)
+    for dv in confirmed:
+        dt = dv.get("pay_date") or dv["ex_date"]
+        if start_date <= dt <= as_of:
+            divs_on.setdefault(dt, []).append(dv)
 
-    # Track holdings on `as_of` split-adjusted share basis (matching Yahoo Close which is split-adjusted to `as_of`)
-    holdings_adj: Dict[int, float] = {int(p["id"]): 0.0 for p in positions}
-    last_known_px: Dict[int, float] = {}
+    # Holdings on the `as_of` split-adjusted share basis (matching Yahoo Close, split-adjusted to `as_of`)
+    holdings: Dict[int, float] = {int(p["id"]): 0.0 for p in positions}
+    last_trade_px: Dict[int, float] = {}
 
-    cum_usd = 1.0
-    cum_eur = 1.0
+    def _close(pid: int, d: str) -> Optional[float]:
+        """Close on or before `d`; without market data, the price of the last trade."""
+        pm, sd = px_maps[pos_by_id[pid]["ticker"].upper()]
+        px = _price_on_or_before(pm, sd, d)
+        return px if px is not None else last_trade_px.get(pid)
+
+    def _value(marks: Dict[int, float]) -> float:
+        return sum(sh * marks[pid] for pid, sh in holdings.items() if sh > 1e-9 and marks.get(pid) is not None)
+
+    cum_usd = cum_eur = 1.0
     prev_val_usd = 0.0
-    prev_val_eur = 0.0
+    prev_fx: Optional[float] = None
+    fx_first = _fx(start_date)
     spy_start_usd = _price_on_or_before(spy_map, spy_dates, start_date)
-    fx_start = _price_on_or_before(fx_map, fx_dates, start_date) or 1.0
-    spy_start_eur = (spy_start_usd / fx_start) if spy_start_usd else None
-
+    spy_start_eur = (spy_start_usd / fx_first) if (spy_start_usd and fx_first) else None
     series: List[Dict[str, Any]] = []
 
     for d in dates:
-        fx_d = _price_on_or_before(fx_map, fx_dates, d) or fx_start or 1.0
-
-        def _val_holdings(h_map: Dict[int, float]) -> float:
-            tot = 0.0
-            for pid, sh in h_map.items():
-                if sh <= 1e-9:
-                    continue
-                tk = pos_by_id[pid]["ticker"].upper()
-                pm, sd = px_maps[tk]
-                px = _price_on_or_before(pm, sd, d)
-                if px is None:
-                    px = last_known_px.get(pid)
-                if px is not None:
-                    last_known_px[pid] = px
-                    tot += sh * px
-            return tot
-
-        # Value of prior holdings at day d close (before day d's new trades)
-        val_pre_usd = _val_holdings(holdings_adj)
-        val_pre_eur = val_pre_usd / fx_d
-
-        # Confirmed dividends received on day d (internal return, NOT external flow)
+        fx_d = _fx(d)
+        marks = {pid: _close(pid, d) for pid in holdings}
         day_divs = divs_on.get(d, [])
         div_usd = sum(float(dv["net_usd"]) for dv in day_divs)
-        div_eur = sum(float(dv["net_usd"]) / float(dv["fx_eurusd"] or fx_d) for dv in day_divs)
+        div_eur = sum(float(dv["net_usd"]) / float(dv["fx_eurusd"] or fx_d or 0) for dv in day_divs
+                      if (dv["fx_eurusd"] or fx_d))
 
-        # Apply day d trades (converting each trade's shares to `as_of` split-adjusted share basis)
-        day_trades = trades_on.get(d, [])
-        cf_usd = 0.0
-        cf_eur = 0.0
-        for tr in day_trades:
-            pid = int(tr["position_id"])
-            cik = tr["cik"]
-            fac = split_factor_between(splits_by_cik.get(cik, []), tr["trade_date"], as_of)
-            adj_sh = float(tr["shares"]) * fac
-            gross = float(tr["shares"]) * float(tr["price_usd"])
-            comm = float(tr["commission_usd"] or 0.0)
-            tfx = float(tr["fx_eurusd"] or fx_d)
-            if tr["trade_type"] == "BUY":
-                cost = gross + comm
-                cf_usd += cost
-                cf_eur += cost / tfx
-                holdings_adj[pid] = holdings_adj.get(pid, 0.0) + adj_sh
-                last_known_px[pid] = float(tr["price_usd"]) / fac
-            else:
-                proc = gross - comm
-                cf_usd -= proc
-                cf_eur -= proc / tfx
-                holdings_adj[pid] = max(0.0, holdings_adj.get(pid, 0.0) - adj_sh)
-                last_known_px[pid] = float(tr["price_usd"]) / fac
-
-        val_end_usd = _val_holdings(holdings_adj)
-        val_end_eur = val_end_usd / fx_d
-
-        # Chain subperiod return in USD
+        # 1. Holdings from the previous close to this close (+ dividends): the only step where FX moves
+        val = _value(marks)
         if prev_val_usd > 1e-6:
-            if abs(cf_usd) < 1e-9:
-                f_usd = (val_end_usd + div_usd) / prev_val_usd
-            elif val_end_usd <= 1e-6 and cf_usd < 0:
-                # Full liquidation on day d: return realized from prev_val to sale proceeds + dividends
-                f_usd = (-cf_usd + div_usd) / prev_val_usd
-            else:
-                step1 = (val_pre_usd + div_usd) / prev_val_usd
-                denom2 = val_pre_usd + cf_usd
-                step2 = (val_end_usd / denom2) if denom2 > 1e-6 else 1.0
-                f_usd = step1 * step2
-            if math.isfinite(f_usd) and f_usd > 0:
-                cum_usd *= f_usd
-        elif cf_usd > 1e-6 and val_end_usd > 0:
-            # First day capital enters the portfolio
-            f_usd = (val_end_usd + div_usd) / cf_usd
-            if math.isfinite(f_usd) and f_usd > 0:
-                cum_usd *= f_usd
+            f = (val + div_usd) / prev_val_usd
+            if math.isfinite(f) and f > 0:
+                cum_usd *= f
+            if fx_d and prev_fx:
+                f_e = (val / fx_d + div_eur) / (prev_val_usd / prev_fx)
+                if math.isfinite(f_e) and f_e > 0:
+                    cum_eur *= f_e
 
-        # Chain subperiod return in EUR
-        if prev_val_eur > 1e-6:
-            if abs(cf_eur) < 1e-9:
-                f_eur = (val_end_eur + div_eur) / prev_val_eur
-            elif val_end_eur <= 1e-6 and cf_eur < 0:
-                f_eur = (-cf_eur + div_eur) / prev_val_eur
+        # 2. Trades of the day in order, each at its own price (same factor in USD and EUR: one FX per day)
+        base = val      # value the next sub-period is measured against (includes the commission paid)
+        for tr in trades_on.get(d, []):
+            pid = int(tr["position_id"])
+            fac = split_factor_between(splits_by_cik.get(tr["cik"], []), tr["trade_date"], as_of)
+            px_adj = float(tr["price_usd"]) / fac
+            marks[pid] = px_adj
+            last_trade_px[pid] = px_adj
+            before = _value(marks)
+            if base > 1e-6:
+                f = before / base
+                if math.isfinite(f) and f > 0:
+                    cum_usd *= f
+                    cum_eur *= f
+            comm = float(tr["commission_usd"] or 0.0)
+            shares = float(tr["shares"]) * fac
+            if tr["trade_type"] == "BUY":
+                holdings[pid] = holdings.get(pid, 0.0) + shares
+                base = _value(marks) + comm
             else:
-                step1 = (val_pre_eur + div_eur) / prev_val_eur
-                denom2 = val_pre_eur + cf_eur
-                step2 = (val_end_eur / denom2) if denom2 > 1e-6 else 1.0
-                f_eur = step1 * step2
-            if math.isfinite(f_eur) and f_eur > 0:
-                cum_eur *= f_eur
-        elif cf_eur > 1e-6 and val_end_eur > 0:
-            f_eur = (val_end_eur + div_eur) / cf_eur
-            if math.isfinite(f_eur) and f_eur > 0:
-                cum_eur *= f_eur
+                if before > 1e-6 and comm:
+                    f = (before - comm) / before
+                    if math.isfinite(f) and f > 0:
+                        cum_usd *= f
+                        cum_eur *= f
+                holdings[pid] = max(0.0, holdings.get(pid, 0.0) - shares)
+                base = _value(marks)
 
-        prev_val_usd = val_end_usd
-        prev_val_eur = val_end_eur
+        # 3. Traded positions from their last trade price to this close
+        marks = {pid: _close(pid, d) for pid in holdings}
+        val_end = _value(marks)
+        if trades_on.get(d) and base > 1e-6 and val_end > 0:
+            f = val_end / base
+            if math.isfinite(f) and f > 0:
+                cum_usd *= f
+                cum_eur *= f
+
+        prev_val_usd = val_end
+        prev_fx = fx_d or prev_fx
 
         spy_px = _price_on_or_before(spy_map, spy_dates, d)
         spy_r_usd = (spy_px / spy_start_usd - 1.0) if (spy_px and spy_start_usd) else None
-        spy_r_eur = ((spy_px / fx_d) / spy_start_eur - 1.0) if (spy_px and spy_start_eur) else None
-
+        spy_r_eur = ((spy_px / fx_d) / spy_start_eur - 1.0) if (spy_px and spy_start_eur and fx_d) else None
         series.append({
             "date": d,
             "portfolio_twr_usd": round(cum_usd - 1.0, 6),
-            "portfolio_twr_eur": round(cum_eur - 1.0, 6),
+            "portfolio_twr_eur": round(cum_eur - 1.0, 6) if fx_d else None,
             "spy_twr_usd": round(spy_r_usd, 6) if spy_r_usd is not None else None,
             "spy_twr_eur": round(spy_r_eur, 6) if spy_r_eur is not None else None,
-            "value_usd": round(val_end_usd, 2),
-            "value_eur": round(val_end_eur, 2),
+            "value_usd": round(val_end, 2),
+            "value_eur": round(val_end / fx_d, 2) if fx_d else None,
         })
 
     last = series[-1] if series else {}
@@ -598,10 +581,6 @@ def _compute_twr_series(
         "series": series,
     }
 
-
-# ---------------------------------------------------------------------------
-# Full Portfolio & Watchlist evaluators
-# ---------------------------------------------------------------------------
 
 def _latest_macro_bands(conn: Optional[sqlite3.Connection] = None) -> Dict[str, float]:
     own_conn = False
@@ -787,8 +766,6 @@ def evaluate_portfolio(
     cash_eur = float(user_settings.value("cash_eur") if cash_eur is None else cash_eur)
     rcfg = c["risk"]
     fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map(conn)
-    fx_now = fx_on_date(fx_df, as_of) or 1.0
-
     positions = [dict(r) for r in conn.execute("SELECT * FROM portfolio_position ORDER BY status DESC, ticker").fetchall()]
     all_trades = [
         dict(r) for r in conn.execute(
@@ -807,6 +784,14 @@ def evaluate_portfolio(
     divs_by_pos: Dict[int, List[Dict[str, Any]]] = {}
     for dv in all_divs:
         divs_by_pos.setdefault(int(dv["position_id"]), []).append(dv)
+
+    # EUR/USD of the cutoff; without the series, the rate recorded with the user's last trade (flagged),
+    # never parity. Without either there is nothing in EUR to value but the cash.
+    fx_now = fx_on_date(fx_df, as_of)
+    fx_source = "series" if fx_now else None
+    if not fx_now:
+        fx_now = _recorded_fx([t for t in all_trades if t["trade_date"] <= as_of], as_of, "trade_date")
+        fx_source = "last_trade" if fx_now else None
 
     from src.financials import splits as splits_reg
     from src.portfolio.store import splits_for_cik
@@ -896,13 +881,13 @@ def evaluate_portfolio(
         is_open = pos["status"] == "open" and held_shares > 1e-6
 
         mkt_u = (held_shares * eff_px) if (is_open and eff_px is not None) else 0.0
-        mkt_e = mkt_u / fx_now if fx_now > 0 else 0.0
+        mkt_e = mkt_u / fx_now if fx_now else 0.0
         unreal_u = (mkt_u - cost_basis_usd) if is_open else 0.0
         unreal_e = (mkt_e - cost_basis_eur) if is_open else 0.0
 
         total_pl_u = unreal_u + realized_usd + div_u
         total_pl_e = unreal_e + realized_eur + div_e
-        stock_eff_e = (unreal_u + realized_usd) / fx_now if fx_now > 0 else 0.0
+        stock_eff_e = (unreal_u + realized_usd) / fx_now if fx_now else 0.0
         fx_eff_e = total_pl_e - stock_eff_e - div_e
 
         ret_usd = (total_pl_u / pos_buy_usd) if pos_buy_usd > 1e-6 else None
@@ -995,7 +980,7 @@ def evaluate_portfolio(
     w_red = float(rcfg["position_weight_red"])
     sec_alert = float(rcfg["sector_weight_alert"])
     default_tw = float(c["new_money"]["default_target_position_weight"])
-    cash_usd = cash_eur * fx_now
+    cash_usd = cash_eur * fx_now if fx_now else 0.0
     capital_usd = total_value_usd + cash_usd
 
     for p in open_positions:
@@ -1148,7 +1133,7 @@ def evaluate_portfolio(
     total_unreal_eur = total_value_eur - total_cost_open_eur
     total_pl_usd = total_unreal_usd + total_realized_usd + total_div_net_usd
     total_pl_eur = total_unreal_eur + total_realized_eur + total_div_net_eur
-    stock_effect_eur = (total_unreal_usd + total_realized_usd) / fx_now if fx_now > 0 else 0.0
+    stock_effect_eur = (total_unreal_usd + total_realized_usd) / fx_now if fx_now else 0.0
     fx_effect_eur = total_pl_eur - stock_effect_eur - total_div_net_eur
 
     weighted_exp_ret = round(deep_ret_num / deep_w_sum, 6) if deep_w_sum > 1e-6 else None
@@ -1160,7 +1145,8 @@ def evaluate_portfolio(
 
     return {
         "as_of": as_of,
-        "fx_eurusd": round(fx_now, 4),
+        "fx_eurusd": round(fx_now, 4) if fx_now else None,
+        "fx_source": fx_source,
         "summary": {
             "open_count": len(open_positions),
             "closed_count": len(closed_positions),

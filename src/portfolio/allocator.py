@@ -178,9 +178,9 @@ def evaluate_new_money(
     if ccy not in ("EUR", "USD"):
         ccy = "EUR"
     amt = float(amount) if (amount is not None and math.isfinite(float(amount)) and float(amount) > 0) else 0.0
-    fx = float(portfolio_view.get("fx_eurusd") or 1.0)
+    fx = float(portfolio_view.get("fx_eurusd") or 0.0)
     if fx <= 0:
-        fx = 1.0
+        raise ValueError("Falta el tipo de cambio EUR/USD: pulsa «Actualizar» para descargarlo antes de repartir dinero nuevo.")
     amount_eur = round(amt if ccy == "EUR" else amt / fx, 2)
     amount_usd = round(amt * fx if ccy == "EUR" else amt, 2)
 

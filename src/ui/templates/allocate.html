@@ -44,7 +44,7 @@
 </div>
 
 {% if not view.available or not r %}
-  <div class="card"><div class="card-body text-secondary">Todavía no hay datos locales cargados.</div></div>
+  <div class="card"><div class="card-body text-secondary">{{ view.message or "Todavía no hay datos locales cargados." }}</div></div>
 {% else %}
 
 <!-- 2. Condensed Contexto Macro bar (shared partial) -->

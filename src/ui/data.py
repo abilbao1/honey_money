@@ -1516,6 +1516,15 @@ def load_allocate_view(
             strategy_filter=strategy_filter or None,
             cfg=cfg,
         )
+    except ValueError as exc:
+        return {
+            "available": False,
+            "message": str(exc),
+            "result": None,
+            "last_update": last_update,
+            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k not in ("UNASSIGNED", "EXTERNAL")],
+        }
+    else:
         return {
             "available": True,
             "result": res,

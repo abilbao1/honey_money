@@ -151,6 +151,70 @@ def test_twr_immune_to_external_deposit_and_counts_dividends(tmp_path, monkeypat
     assert pf["summary"]["dividends_net_usd"] == pytest.approx(22.0, abs=0.01)
 
 
+
+def _days(rows):
+    return {"SPY": _mk_df([(d, 500.0, 500.0, 0.0, 0.0) for d, _ in rows])}
+
+
+def test_twr_same_day_round_trip_and_partial_sale(tmp_path, monkeypatch):
+    """A buy and a sell on the same day measure the money really invested in between (it used to net the
+    flows and turn a 250 $ loss on 2,000 $ into -42 %); a partial sale keeps the return of what stays."""
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    conn = connect(tmp_path / "t.db")
+    _seed_companies(conn)
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000320193','AAPL','Apple','3571','BusEq')")
+    conn.commit()
+    store.record_trade(conn, "DECK", "BUY", "2026-12-04", shares=5, price_usd=80.31, strategy_id="VALUE_INVESTING",
+                       fx_eurusd=1.08, commission_usd=0.0)
+    store.record_trade(conn, "AAPL", "BUY", "2026-12-07", shares=5, price_usd=400.0, strategy_id="EXTERNAL",
+                       fx_eurusd=1.08, commission_usd=0.0)
+    store.record_trade(conn, "AAPL", "SELL", "2026-12-07", shares=5, price_usd=350.0, strategy_id="EXTERNAL",
+                       fx_eurusd=1.08, commission_usd=0.0, close_reason="error_analisis", exit_reason="error_analisis")
+    days = [("2026-12-04", 0), ("2026-12-07", 0)]
+    mkt = {**_days(days),
+           "DECK": _mk_df([("2026-12-04", 80.31, 80.31, 0.0, 0.0), ("2026-12-07", 76.6, 76.6, 0.0, 0.0)]),
+           "AAPL": _mk_df([("2026-12-04", 350.0, 350.0, 0.0, 0.0), ("2026-12-07", 347.93, 347.93, 0.0, 0.0)])}
+    fx = _fx_df([("2026-12-04", 1.08), ("2026-12-07", 1.08)])
+    s = metrics.evaluate_portfolio(conn, mkt, fx, mkt["SPY"], "2026-12-07")["summary"]
+    deck = 383.0 / 401.55
+    trip = (383.0 + 1750.0) / (383.0 + 2000.0)
+    assert s["twr_usd"] == pytest.approx(deck * trip - 1.0, abs=1e-4)
+    assert s["twr_eur"] == pytest.approx(deck * trip - 1.0, abs=1e-4)
+
+    # Partial sale: 10 @ 100, +10 % and sell half at 110, +10 % more -> 21 %
+    conn2 = connect(tmp_path / "t2.db")
+    _seed_companies(conn2)
+    store.record_trade(conn2, "ANF", "BUY", "2026-01-02", shares=10, price_usd=100.0, strategy_id="VALUE_INVESTING",
+                       fx_eurusd=1.0, commission_usd=0.0)
+    store.record_trade(conn2, "ANF", "SELL", "2026-01-05", shares=5, price_usd=110.0, strategy_id="VALUE_INVESTING",
+                       fx_eurusd=1.0, commission_usd=0.0, exit_reason="rebalanceo")
+    days = [("2026-01-02", 0), ("2026-01-05", 0), ("2026-01-06", 0)]
+    mkt2 = {**_days(days), "ANF": _mk_df([("2026-01-02", 100.0, 100.0, 0.0, 0.0), ("2026-01-05", 110.0, 110.0, 0.0, 0.0),
+                                          ("2026-01-06", 121.0, 121.0, 0.0, 0.0)])}
+    s2 = metrics.evaluate_portfolio(conn2, mkt2, _fx_df([("2026-01-02", 1.0)]), mkt2["SPY"], "2026-01-06")["summary"]
+    assert s2["twr_usd"] == pytest.approx(0.21, abs=1e-4)
+
+
+def test_twr_eur_follows_the_exchange_rate_and_missing_series_never_means_parity(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    conn = connect(tmp_path / "t.db")
+    _seed_companies(conn)
+    store.record_trade(conn, "DECK", "BUY", "2026-01-02", shares=10, price_usd=100.0, strategy_id="VALUE_INVESTING",
+                       fx_eurusd=1.0, commission_usd=0.0)
+    days = [("2026-01-02", 0), ("2026-01-05", 0)]
+    mkt = {**_days(days), "DECK": _mk_df([("2026-01-02", 100.0, 100.0, 0.0, 0.0), ("2026-01-05", 100.0, 100.0, 0.0, 0.0)])}
+    s = metrics.evaluate_portfolio(conn, mkt, _fx_df([("2026-01-02", 1.0), ("2026-01-05", 1.25)]), mkt["SPY"], "2026-01-05")["summary"]
+    assert s["twr_usd"] == pytest.approx(0.0, abs=1e-6)
+    assert s["twr_eur"] == pytest.approx(1.0 / 1.25 - 1.0, abs=1e-6)       # the dollar fell 20 % against the euro
+
+    # Without any EUR/USD series: the rate of the user's own trade, flagged; never 1:1
+    conn.execute("UPDATE portfolio_trade SET fx_eurusd = 1.2")
+    conn.commit()
+    pf = metrics.evaluate_portfolio(conn, mkt, _fx_df([]), mkt["SPY"], "2026-01-05")
+    assert pf["fx_eurusd"] == pytest.approx(1.2) and pf["fx_source"] == "last_trade"
+    assert pf["summary"]["total_value_eur"] == pytest.approx(1000.0 / 1.2, abs=0.01)
+
+
 def test_split_adjustment_and_dividend_15pct_proposal_and_deep_recalc(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     conn = connect(tmp_path / "t.db")
