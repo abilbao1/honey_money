@@ -7,8 +7,9 @@ reused when all of these match:
 
 - the CRC-32 of the company's entry in companyfacts.zip (changes when the SEC updates it);
 - the latest filing date visible at the cutoff;
-- the code signature (source files, pinned requirements and config/financial_data.json), so any
-  change of the code or of the tag list recomputes everything.
+- the code signature (the source files the extraction imports, pinned requirements and
+  config/financial_data.json), so a change of the extraction or of the tag list recomputes everything,
+  while a change elsewhere (UI, portfolio, DEEP...) keeps the cache.
 
 One file per company: data/cache/sec_facts/financial_data_v<version>/<CIK>.pkl.
 """
@@ -33,42 +34,51 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXTRACTED_TAXONOMIES = ("dei", "us-gaap", "ifrs-full", "custom")   # custom: own tags of the reports (src/fetch/sec_xbrl.py)
 
 
+# The extraction starts here; the signature covers these modules and every src module they import.
+EXTRACTION_ENTRY = ("src.financials.store",)
+
+
+def _module_file(name: str) -> Optional[Path]:
+    p = REPO_ROOT.joinpath(*name.split("."))
+    for f in (p.with_suffix(".py"), p / "__init__.py"):
+        if f.is_file():
+            return f
+    return None
+
+
+def extraction_sources() -> List[Path]:
+    """The source files the extracted facts can depend on: the import closure of EXTRACTION_ENTRY inside src/
+    (imports inside functions included). A change elsewhere (UI, portfolio, DEEP...) keeps the cache."""
+    import ast
+
+    seen: Dict[str, Path] = {}
+    stack = list(EXTRACTION_ENTRY)
+    while stack:
+        name = stack.pop()
+        if name in seen:
+            continue
+        f = _module_file(name)
+        if f is None:
+            continue
+        seen[name] = f
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("src"):
+                stack.append(node.module)
+                stack.extend(f"{node.module}.{a.name}" for a in node.names)
+            elif isinstance(node, ast.Import):
+                stack.extend(a.name for a in node.names if a.name.startswith("src"))
+    return sorted(set(seen.values()))
+
+
 @lru_cache(maxsize=1)
 def code_signature() -> str:
-    """sha256 of the Python sources, the pinned requirements and the tag list (cache key)."""
+    """sha256 of the sources of the extraction, the pinned requirements and the tag list (cache key)."""
     h = hashlib.sha256()
-    files = sorted((REPO_ROOT / "src").rglob("*.py")) + [REPO_ROOT / "requirements.txt",
-                                                        REPO_ROOT / "config" / "financial_data.json"]
+    files = extraction_sources() + [REPO_ROOT / "requirements.txt", REPO_ROOT / "config" / "financial_data.json"]
     for f in files:
         h.update(str(f.relative_to(REPO_ROOT)).encode())
         h.update(f.read_bytes())
     return h.hexdigest()
-
-
-def filed_dates(company_facts: Dict[str, Any]) -> List[str]:
-    """Sorted distinct filing dates (YYYY-MM-DD) of the facts the extraction reads."""
-    dates = set()
-    facts = company_facts.get("facts", {})
-    for tax in EXTRACTED_TAXONOMIES:
-        for node in facts.get(tax, {}).values():
-            if not isinstance(node, dict):
-                continue
-            for items in node.get("units", {}).values():
-                for item in items:
-                    filed = str(item.get("filed") or "")[:10]
-                    if filed:
-                        dates.add(filed)
-    return sorted(dates)
-
-
-def visible_max(dates: Sequence[str], data_cutoff: Optional[str]) -> str:
-    """Latest filing date <= cutoff ("" if none); without a cutoff every fact is visible."""
-    if not dates:
-        return ""
-    if not data_cutoff:
-        return dates[-1]
-    i = bisect_right(dates, str(data_cutoff)[:10])
-    return dates[i - 1] if i else ""
 
 
 class FactsCache:

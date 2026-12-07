@@ -1,12 +1,62 @@
 import logging
 import pandas as pd
-from typing import List, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from src.screening.offline import OfflineIsolationError
 
 
 
 logger = logging.getLogger(__name__)
+
+
+def _clean_num(val):
+    if val is None or pd.isna(val):
+        return None
+    return float(val)
+
+
+def _clean_str(val):
+    if val is None or pd.isna(val):
+        return None
+    s = str(val).strip()
+    return s if s else None
+
+
+def _by_ticker(df: pd.DataFrame, wanted: set, cutoff_date: str) -> Dict[str, dict]:
+    """One pass over the long snapshot (one row per ticker and field) into {ticker: market data}."""
+    cols = {c: df[c].tolist() for c in ("canonical_ticker", "field_id", "value", "effective_at", "currency", "status",
+                                        "terminal_market_status", "share_class") if c in df.columns}
+    n = len(cols["canonical_ticker"])
+    rows: Dict[str, Dict[str, Any]] = {}
+    for i in range(n):
+        tk = str(cols["canonical_ticker"][i])
+        if tk not in wanted:
+            continue
+        r = rows.setdefault(tk, {"first": i, "value": {}, "eff": {}, "cur": {}, "status": {}, "classes": {}})
+        fid, val = cols["field_id"][i], cols["value"][i]
+        r["value"][fid] = val
+        r["eff"][fid] = cols["effective_at"][i]
+        if "currency" in cols:
+            r["cur"][fid] = cols["currency"][i]
+        if "status" in cols:
+            r["status"][fid] = cols["status"][i]
+        if fid == "class_price" and val is not None and not pd.isna(val):
+            r["classes"][str(cols["share_class"][i])] = float(val)
+    out: Dict[str, dict] = {}
+    for tk, r in rows.items():
+        term = (_clean_str(cols["terminal_market_status"][r["first"]]) if "terminal_market_status" in cols
+                else _clean_str(r["status"].get("current_price")))
+        out[tk] = {
+            "class_prices": r["classes"],
+            "price": _clean_num(r["value"].get("current_price")),
+            "adv20d": _clean_num(r["value"].get("adv_20d")),
+            "beta": _clean_num(r["value"].get("beta")),
+            "price_currency": _clean_str(r["cur"].get("current_price")) or "USD",
+            "price_effective_at": _clean_str(r["eff"].get("current_price")) or (cutoff_date or ""),
+            "terminal_market_status": term,
+            "price_source": "FROZEN_MARKET_DATA_SNAPSHOT",
+        }
+    return out
 
 
 class YFinanceProvider:
@@ -41,55 +91,7 @@ class YFinanceProvider:
 
                     if not df_cutoff.empty:
                         logger.info(f"Loading market data from frozen snapshot: {p}")
-                        results = {}
-                        grouped = {
-                            str(canon_ticker): grp
-                            for canon_ticker, grp in df_cutoff.groupby("canonical_ticker", sort=False)
-                        }
-
-                        def _clean_num(val):
-                            if val is None or pd.isna(val):
-                                return None
-                            return float(val)
-
-                        def _clean_str(val):
-                            if val is None or pd.isna(val):
-                                return None
-                            s = str(val).strip()
-                            return s if s else None
-
-                        for t in tickers:
-                            t_rows = grouped.get(str(t))
-                            if t_rows is not None and not t_rows.empty:
-                                field_map = dict(zip(t_rows["field_id"], t_rows["value"]))
-                                eff_map = dict(zip(t_rows["field_id"], t_rows["effective_at"]))
-                                curr_map = (
-                                    dict(zip(t_rows["field_id"], t_rows["currency"]))
-                                    if "currency" in t_rows.columns
-                                    else {}
-                                )
-                                status_map = (
-                                    dict(zip(t_rows["field_id"], t_rows["status"]))
-                                    if "status" in t_rows.columns
-                                    else {}
-                                )
-                                term_status = (
-                                    _clean_str(t_rows["terminal_market_status"].iloc[0])
-                                    if "terminal_market_status" in t_rows.columns
-                                    else _clean_str(status_map.get("current_price"))
-                                )
-                                classes = t_rows[t_rows["field_id"] == "class_price"]
-                                results[t] = {
-                                    "class_prices": {str(r.share_class): float(r.value) for r in classes.itertuples()
-                                                     if r.value is not None and not pd.isna(r.value)},
-                                    "price": _clean_num(field_map.get("current_price")),
-                                    "adv20d": _clean_num(field_map.get("adv_20d")),
-                                    "beta": _clean_num(field_map.get("beta")),
-                                    "price_currency": _clean_str(curr_map.get("current_price")) or "USD",
-                                    "price_effective_at": _clean_str(eff_map.get("current_price")) or (cutoff_date or ""),
-                                    "terminal_market_status": term_status,
-                                    "price_source": "FROZEN_MARKET_DATA_SNAPSHOT",
-                                }
+                        results = _by_ticker(df_cutoff, set(map(str, tickers)), cutoff_date)
                         missing = sorted(t for t in tickers if t != "SPY" and t not in results)
                         if missing:
                             # Securities without a price (e.g. newly listed) are screened as unpriced, not fatal.
