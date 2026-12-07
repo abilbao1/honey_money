@@ -14,6 +14,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src.db import db_path
+from src.labels import VALID_STRATEGIES, STRATEGY_SPECS
+
+STRATEGY_LABELS_DEFAULT = {s["strategy_id"]: s["default_label"] for s in STRATEGY_SPECS}
 
 LLM_MODES = {
     "skill": "Con LLM, respondido por el asistente de código (cola de peticiones)",
@@ -143,18 +146,15 @@ def validate(key: str, raw: Any) -> Any:
         return raw
     if kind == "strategy_weights":
         if isinstance(raw, dict):
-            keys = ("VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY")
-            vals = [float(raw[k]) for k in keys]
+            vals = [float(raw[k]) for k in VALID_STRATEGIES]
         else:
             parts = [p for p in str(raw).replace(";", "/").split("/") if p.strip()]
             vals = [_number(p, spec) / 100.0 for p in parts]
-        if len(vals) != 3 or any(v < 0 for v in vals) or abs(sum(vals) - 1.0) > 0.001:
-            raise ValueError(f"{spec['label']}: escribe tres porcentajes que sumen 100 (p. ej. 40 / 40 / 20).")
-        return {
-            "VALUE_INVESTING": round(vals[0], 4),
-            "MID_LARGE_COMPOUNDER": round(vals[1], 4),
-            "SMALL_CAP_ASYMMETRY": round(vals[2], 4),
-        }
+        n = len(VALID_STRATEGIES)
+        if len(vals) != n or any(v < 0 for v in vals) or abs(sum(vals) - 1.0) > 0.001:
+            raise ValueError(f"{spec['label']}: escribe {n} porcentajes que sumen 100, uno por estrategia "
+                             "en este orden: " + " / ".join(STRATEGY_LABELS_DEFAULT[k] for k in VALID_STRATEGIES) + ".")
+        return {k: round(v, 4) for k, v in zip(VALID_STRATEGIES, vals)}
     if kind == "tranches":
         parts = [p for p in str(raw).replace(";", "/").split("/") if p.strip()]
         vals = [_number(p, spec) / 100.0 for p in parts]

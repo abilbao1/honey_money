@@ -530,7 +530,7 @@ def create_app(
             item = pf_store.add_to_watchlist(
                 conn,
                 ticker_or_cik=tk_clean,
-                strategy_id=sid_clean or "VALUE_INVESTING",
+                strategy_id=sid_clean,
                 target_price=_opt_float(target_price),
                 notes=notes,
             )

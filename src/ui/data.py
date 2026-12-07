@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import connect, resolve_path
+from src.labels import VALID_STRATEGIES
 from src.scoring.selection import gate_for, selection_config
 from src.deep import fmt as F
 from src.deep import html_report as HR
@@ -286,7 +287,8 @@ def list_fast_runs() -> List[Dict[str, Any]]:
             "f.data_cutoff, f.code_commit, f.is_latest "
             "FROM fast_run f "
             "WHERE f.is_control = 0 AND EXISTS (SELECT 1 FROM fast_company_result fr WHERE fr.fast_run_id = f.id) "
-            "ORDER BY f.data_cutoff DESC, (f.strategy_id = 'VALUE_INVESTING') DESC, f.id DESC"
+            "ORDER BY f.data_cutoff DESC, (f.strategy_id = ?) DESC, f.id DESC",
+            (VALID_STRATEGIES[0],),
         ).fetchall()
         out = []
         for r in rows:
@@ -445,7 +447,7 @@ def _stub_fast_run(run_dir: str, strategy_id: str, strategy_version: str, cutoff
     """Fallback when the original FAST run directory is no longer on disk (e.g. archived/control)."""
     return SimpleNamespace(
         run_dir=Path(run_dir),
-        strategy_id=strategy_id or "VALUE_INVESTING",
+        strategy_id=strategy_id or VALID_STRATEGIES[0],
         strategy_version=strategy_version or "",
         data_cutoff=cutoff or "",
         get=lambda _key: SimpleNamespace(
@@ -459,10 +461,10 @@ def _stub_fast_run(run_dir: str, strategy_id: str, strategy_version: str, cutoff
 def _fast_for_analysis(conn: sqlite3.Connection, fast_run_id: Optional[int], fallback_cutoff: str) -> Any:
     """Builds a FastRun-compatible view strictly from SQLite (`fast_run` + `fast_company_result`)."""
     if fast_run_id is None:
-        return _stub_fast_run("unknown", "VALUE_INVESTING", "", fallback_cutoff)
+        return _stub_fast_run("unknown", VALID_STRATEGIES[0], "", fallback_cutoff)
     row = conn.execute("SELECT * FROM fast_run WHERE id=?", (fast_run_id,)).fetchone()
     if not row:
-        return _stub_fast_run("unknown", "VALUE_INVESTING", "", fallback_cutoff)
+        return _stub_fast_run("unknown", VALID_STRATEGIES[0], "", fallback_cutoff)
     by_key: Dict[str, Any] = {}
     for fr in conn.execute("SELECT * FROM fast_company_result WHERE fast_run_id=?", (fast_run_id,)).fetchall():
         pillars = json.loads(fr["pillars_json"] or "{}")
@@ -496,7 +498,7 @@ def _fast_for_analysis(conn: sqlite3.Connection, fast_run_id: Optional[int], fal
 
     return SimpleNamespace(
         run_dir=resolve_path(row["run_dir"]) if row["run_dir"] else Path("sqlite"),
-        strategy_id=row["strategy_id"] or "VALUE_INVESTING",
+        strategy_id=row["strategy_id"] or VALID_STRATEGIES[0],
         strategy_version=row["strategy_version"] or "",
         data_cutoff=row["data_cutoff"] or fallback_cutoff,
         get=_get,
@@ -2410,8 +2412,7 @@ def load_user_settings_view() -> Dict[str, Any]:
             return " / ".join(F.num(x * 100, 1).removesuffix(",0") for x in v)
         if kind == "strategy_weights":
             if isinstance(v, dict):
-                keys = ("VALUE_INVESTING", "MID_LARGE_COMPOUNDER", "SMALL_CAP_ASYMMETRY")
-                return " / ".join(F.num(float(v.get(k, 0.0)) * 100, 1).removesuffix(",0") for k in keys)
+                return " / ".join(F.num(float(v.get(k, 0.0)) * 100, 1).removesuffix(",0") for k in VALID_STRATEGIES)
             return str(v)
         if kind == "money":
             return F.num(v, 2).removesuffix(",00")
@@ -2575,7 +2576,8 @@ def _discover() -> List[Dict[str, Any]]:
             "SELECT f.id, f.run_dir, f.run_name, f.strategy_id, f.data_cutoff "
             "FROM fast_run f "
             "WHERE f.is_control = 0 AND EXISTS (SELECT 1 FROM fast_company_result fr WHERE fr.fast_run_id = f.id) "
-            "ORDER BY f.is_latest DESC, f.data_cutoff DESC, (f.strategy_id = 'VALUE_INVESTING') DESC, f.id DESC"
+            "ORDER BY f.is_latest DESC, f.data_cutoff DESC, (f.strategy_id = ?) DESC, f.id DESC",
+            (VALID_STRATEGIES[0],),
         ).fetchall()
         latest_by_sid: List[sqlite3.Row] = []
         seen = set()

@@ -7,25 +7,29 @@ from __future__ import annotations
 
 from typing import Dict, Optional
 
-# Canonical strategy keys (CLI / config file stem / DB strategy_id)
+# Canonical strategy keys (CLI / config file stem / DB strategy_id / short marker name): the only list of the
+# strategies in the code; everything else derives from it.
 STRATEGY_SPECS = (
     {
         "strategy_id": "VALUE_INVESTING",
         "cli_key": "value-investing",
         "config_file": "value_investing.json",
         "default_label": "Value Investing",
+        "short": "value",
     },
     {
         "strategy_id": "MID_LARGE_COMPOUNDER",
         "cli_key": "mid-large",
         "config_file": "mid_large.json",
         "default_label": "Compounders",
+        "short": "growth",
     },
     {
         "strategy_id": "SMALL_CAP_ASYMMETRY",
         "cli_key": "small",
         "config_file": "small_cap.json",
         "default_label": "Small Caps",
+        "short": "small",
     },
 )
 

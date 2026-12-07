@@ -15,17 +15,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.deep import numbers as N
 from src.deep import signals as S
+from src.labels import CLI_KEY_BY_STRATEGY
 from src.portfolio.config import load as load_portfolio_cfg
 from src.screening.config.settings import settings
 
 # One display name per strategy, from config/portfolio.json (the three investable strategies only).
 STRATEGY_LABELS = {k: v for k, v in load_portfolio_cfg()["strategies"].items() if k != "UNASSIGNED"}
 
-STRATEGY_SLUGS = {
-    "VALUE_INVESTING": "value-investing",
-    "MID_LARGE_COMPOUNDER": "mid-large",
-    "SMALL_CAP_ASYMMETRY": "small",
-}
+STRATEGY_SLUGS = dict(CLI_KEY_BY_STRATEGY)
 
 
 def study_dir() -> Path:
