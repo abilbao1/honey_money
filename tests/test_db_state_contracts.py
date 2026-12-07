@@ -471,3 +471,40 @@ def test_group_2_job_manager_conflict_lock_and_cancel(tmp_path, monkeypatch):
     after = jm.get_job(job.id)
     assert after is not None and after["status"] == "cancelled"
     assert "pair:0000123456:VALUE_INVESTING" not in jm.active_scopes()
+
+
+def test_paths_are_stored_relative_to_data_and_survive_a_folder_move(tmp_path, monkeypatch):
+    """Absolute paths written before SCHEMA_14 (old project folder) become relative to data/, and a
+    document text is read again after the project moves to another folder."""
+    from src import db
+    from src.deep import collect
+    from src.screening.config.settings import settings
+
+    path = tmp_path / "t.db"
+    old = sqlite3.connect(path)
+    for n, script in enumerate(db.MIGRATIONS[:13], start=1):
+        old.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {n};\nCOMMIT;")
+    old.execute("INSERT INTO fast_run (run_dir, strategy_id) VALUES (?, 'VALUE_INVESTING')",
+                (r"C:\old\federales\data\runs\2026-12-07_value-investing",))
+    old.execute("INSERT INTO fast_run (run_dir, strategy_id) VALUES (?, 'VALUE_INVESTING')", (r"C:\tmp\scratch_run",))
+    old.execute("INSERT INTO document (id, cik, text_path) VALUES ('acc:1', '1', ?)",
+                (r"C:\old\federales\data\cache\deep\text\acc_1.txt",))
+    old.commit()
+    old.close()
+
+    new_data = tmp_path / "honey_money" / "data"
+    (new_data / "cache" / "deep" / "text").mkdir(parents=True)
+    (new_data / "cache" / "deep" / "text" / "acc_1.txt").write_text("texto del 10-K", encoding="utf-8")
+    monkeypatch.setattr(settings, "DATA_DIR", new_data)
+
+    conn = connect(path)
+    try:
+        runs = [r["run_dir"] for r in conn.execute("SELECT run_dir FROM fast_run ORDER BY id")]
+        assert runs == ["runs/2026-12-07_value-investing", r"C:\tmp\scratch_run"]
+        assert conn.execute("SELECT text_path FROM document").fetchone()[0] == "cache/deep/text/acc_1.txt"
+        assert collect.text_of(conn, "acc:1") == "texto del 10-K"
+        assert db.stored_path(new_data / "runs" / "2026-12-07_value-investing") == runs[0]
+        assert db.resolve_path(runs[0]) == new_data / "runs" / "2026-12-07_value-investing"
+        assert db.stored_path(tmp_path / "outside") == str((tmp_path / "outside").resolve())
+    finally:
+        conn.close()

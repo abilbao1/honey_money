@@ -22,7 +22,7 @@ import re
 import sqlite3
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from src.db import upsert
+from src.db import stored_path, upsert
 from src.labels import (
     VALID_STRATEGIES,
     action_label,
@@ -1088,7 +1088,7 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
     bias_html = _render_bias_html(bias_src, scores, sel_cfg)
 
     # Check if run_dir already registered in fast_run
-    existing = conn.execute("SELECT id FROM fast_run WHERE run_dir = ?", (str(rpath),)).fetchone()
+    existing = conn.execute("SELECT id FROM fast_run WHERE run_dir = ?", (stored_path(rpath),)).fetchone()
     if existing is None:
         # Also match by run_name + strategy_id + data_cutoff
         existing = conn.execute(
@@ -1237,7 +1237,7 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
             "data_cutoff, code_commit, companyfacts_modified, imported_at, summary_json, bias_html, is_control) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                str(rpath), rpath.name, sid, strategy_cli_key(sid), strat_ver,
+                stored_path(rpath), rpath.name, sid, strategy_cli_key(sid), strat_ver,
                 cutoff, commit_sha, cf_mod, _now(),
                 json.dumps(summary, ensure_ascii=False), bias_html, is_control,
             ),

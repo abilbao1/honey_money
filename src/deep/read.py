@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.db import upsert
+from src.db import resolve_path, upsert
 from src.deep import documents as D
 from src.deep import llm
 from src.deep.collect import text_of
@@ -58,7 +58,7 @@ def plan(conn: sqlite3.Connection, doc: sqlite3.Row,
     version = reading_version(profile)
     text = text_of(conn, doc["id"])
     max_chars = cfg["reading"]["chunk_tokens"] * cfg["reading"]["chars_per_token"]
-    changes = Path(doc["text_path"]).with_suffix(".changes.json")
+    changes = resolve_path(doc["text_path"]).with_suffix(".changes.json")
     if _prior_read(conn, doc, version) and changes.is_file():
         statuses = json.loads(changes.read_text(encoding="utf-8"))
         paras = D.paragraphs(text, cfg["documents"]["min_paragraph_chars"])

@@ -12,7 +12,7 @@ import sqlite3
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.db import connect
+from src.db import connect, resolve_path
 from src.deep import fmt as F
 from src.deep import html_report as HR
 from src.deep import llm as deep_llm
@@ -514,7 +514,7 @@ def _fast_for_analysis(conn: sqlite3.Connection, fast_run_id: Optional[int], fal
         )
 
     return SimpleNamespace(
-        run_dir=Path(str(row["run_dir"] or "sqlite")),
+        run_dir=resolve_path(row["run_dir"]) if row["run_dir"] else Path("sqlite"),
         strategy_id=row["strategy_id"] or "VALUE_INVESTING",
         strategy_version=row["strategy_version"] or "",
         data_cutoff=row["data_cutoff"] or fallback_cutoff,

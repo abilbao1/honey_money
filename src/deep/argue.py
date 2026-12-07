@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.db import upsert
+from src.db import resolve_path, upsert
 from src.deep import fmt as F, llm, read, validate
 from src.deep.config import load, prompt
 from src.deep.fmt import signal_value as fmt, unit
@@ -110,7 +110,7 @@ def evidence(conn: sqlite3.Connection, analysis_id: int, cik: str, cutoff: str, 
     facts = {f"F{r['id']}": (r["statement"], r["quote"]) for r in rows}
     facts.update({f"D{r['id']}": (r["fields"], r["quote"]) for r in data})
     texts: Dict[str, str] = {}
-    sources = {k: texts.setdefault(r["text_path"], Path(r["text_path"]).read_text(encoding="utf-8"))
+    sources = {k: texts.setdefault(r["text_path"], resolve_path(r["text_path"]).read_text(encoding="utf-8"))
                for k, r in [(f"F{r['id']}", r) for r in rows] + [(f"D{r['id']}", r) for r in data]}
 
     tenk_dates = [r["filed_at"] for r in rows if r["form"] == "10-K"]

@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.db import resolve_path
 from src.deep import base_rates as BR
 from src.deep import fmt as F
 from src.deep import invalidation as INV
@@ -745,7 +746,7 @@ def evaluate_deterministic(
         if bm is None and "run_dir" in a.keys() and a["run_dir"]:
             try:
                 from src.deep.fast_reader import read_fast_run
-                rp = Path(a["run_dir"])
+                rp = resolve_path(a["run_dir"])
                 if rp.is_dir():
                     fr = read_fast_run(rp)
                     match = next((c for c in fr.companies if c.cik == a["cik"]), None)
@@ -867,9 +868,9 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
     for a in analyses:
         rdir = a["run_dir"] or ""
         if rdir not in ind_cache:
-            ufile = Path(rdir) / "universe.json" if rdir else None
+            ufile = resolve_path(rdir) / "universe.json" if rdir else None
             try:
-                ind_cache[rdir] = deep_run._industry_rows(Path(rdir), cutoff) if (ufile and ufile.is_file()) else None
+                ind_cache[rdir] = deep_run._industry_rows(resolve_path(rdir), cutoff) if (ufile and ufile.is_file()) else None
             except Exception:
                 ind_cache[rdir] = None
         ev = evaluate_deterministic(conn, a, cutoff, record_checks=True, industry_rows=ind_cache[rdir])
@@ -947,9 +948,9 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
                      path_json, tmpl, filled, llm_key, rev_mode, needs_llm),
                 )
             conn.commit()
-        if (a["mode"] if "mode" in a.keys() else "llm") == "llm" and a["run_dir"] and Path(a["run_dir"]).is_dir():
+        if (a["mode"] if "mode" in a.keys() else "llm") == "llm" and a["run_dir"] and resolve_path(a["run_dir"]).is_dir():
             try:
-                R.write(conn, a["id"], read_fast_run(a["run_dir"]))
+                R.write(conn, a["id"], read_fast_run(str(resolve_path(a["run_dir"]))))
             except Exception:
                 pass
         out.append({

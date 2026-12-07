@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from src.db import upsert
+from src.db import resolve_path, stored_path, upsert
 from src.deep import documents as D
 from src.deep.config import load
 from src.fetch.sec_http import fetch_sec_bytes
@@ -239,7 +239,7 @@ def collect(conn: sqlite3.Connection, cik: str, cutoff: str, online: bool) -> Li
             "id": doc_id, "cik": cik, "form": r["form"], "accession": acc, "section": sec,
             "items": r["items"], "filed_at": r["filingDate"], "period_end": r["reportDate"],
             "url": f"{ARCHIVES}/{int(cik)}/{acc.replace('-', '')}/{r['primaryDocument']}",
-            "text_path": str(path), "text_sha256": sha,
+            "text_path": stored_path(path), "text_sha256": sha,
             "tokens": len(body) // cpt, "prior_id": prior_id, "changed_share": share,
         }, ["id"])
         if not role.endswith("prior"):
@@ -250,4 +250,4 @@ def collect(conn: sqlite3.Connection, cik: str, cutoff: str, online: bool) -> Li
 
 def text_of(conn: sqlite3.Connection, doc_id: str) -> str:
     row = conn.execute("SELECT text_path FROM document WHERE id=?", (doc_id,)).fetchone()
-    return Path(row["text_path"]).read_text(encoding="utf-8")
+    return resolve_path(row["text_path"]).read_text(encoding="utf-8")

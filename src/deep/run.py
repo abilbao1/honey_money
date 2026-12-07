@@ -24,7 +24,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from src.db import connect, upsert
+from src.db import connect, resolve_path, stored_path, upsert
 from src.deep import (argue, base_rates, capital, fmt as F, growth as G, insiders, llm, news, numbers as N, read, report, segments,
                       signals as S, stated, tracking, valuation as V, write)
 from src.deep.baseline import percentile_of
@@ -53,12 +53,12 @@ def _now() -> str:
 
 def _register(conn: sqlite3.Connection, fast: FastRun, companies: List[FastCompanyResult]) -> int:
     meta = json.loads((fast.run_dir / "run.json").read_text(encoding="utf-8"))
-    upsert(conn, "fast_run", {"run_dir": str(fast.run_dir.resolve()), "strategy_id": fast.strategy_id,
+    upsert(conn, "fast_run", {"run_dir": stored_path(fast.run_dir), "strategy_id": fast.strategy_id,
                               "strategy_version": fast.strategy_version, "data_cutoff": fast.data_cutoff,
                               "code_commit": meta.get("code_commit"),
                               "companyfacts_modified": (meta.get("companyfacts_zip") or {}).get("sec_last_modified"),
                               "imported_at": _now()}, ["run_dir"])
-    run_id = conn.execute("SELECT id FROM fast_run WHERE run_dir=?", (str(fast.run_dir.resolve()),)).fetchone()["id"]
+    run_id = conn.execute("SELECT id FROM fast_run WHERE run_dir=?", (stored_path(fast.run_dir),)).fetchone()["id"]
     for c in companies:
         upsert(conn, "company", {"cik": c.cik, "ticker": c.ticker, "name": c.name, "sic": c.record.get("sic"),
                                  "industry": c.classification.get("industry")}, ["cik"])
@@ -1163,7 +1163,7 @@ def _resolve_company_for_deep(
             conn,
             "deep_manual_request",
             {
-                "run_dir": str(fast.run_dir.resolve()),
+                "run_dir": stored_path(fast.run_dir),
                 "strategy_id": fast.strategy_id,
                 "cik": comp.cik,
                 "ticker": comp.ticker,
@@ -1201,7 +1201,7 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
                     conn,
                     "deep_manual_request",
                     {
-                        "run_dir": str(fast.run_dir.resolve()),
+                        "run_dir": stored_path(fast.run_dir),
                         "strategy_id": fast.strategy_id,
                         "cik": comp.cik,
                         "ticker": comp.ticker,
@@ -1222,7 +1222,7 @@ def run(run_dir: str, only: Optional[List[str]] = None, online: bool = True) -> 
         companies = list(fast.deep_selected())
         manual_rows = conn.execute(
             "SELECT cik FROM deep_manual_request WHERE run_dir=?",
-            (str(fast.run_dir.resolve()),),
+            (stored_path(fast.run_dir),),
         ).fetchall()
         seen = {c.cik for c in companies}
         for mr in manual_rows:
@@ -1299,8 +1299,9 @@ def resume(online: bool = True) -> Dict[str, str]:
             res = review(only=[tk], strategy=a["strategy_id"], cutoff=a["cutoff"], online=online)
             out.update({k: info["stage"] for k, info in res.items()})
     for run_dir, ciks in by_run.items():
-        if Path(run_dir).is_dir():
-            out.update(run(run_dir, only=ciks, online=online))
+        rdir = resolve_path(run_dir)
+        if rdir.is_dir():
+            out.update(run(str(rdir), only=ciks, online=online))
     return out
 
 
@@ -1315,11 +1316,7 @@ def _latest_fast_for_strategy(conn: sqlite3.Connection, strategy_id: str) -> Tup
         (sid,),
     ).fetchone()
     if row:
-        rdir = Path(row["run_dir"])
-        if not (rdir / "company_scores.json").is_file():
-            alt = _settings.DATA_DIR / "runs" / rdir.name
-            if (alt / "company_scores.json").is_file():
-                rdir = alt
+        rdir = resolve_path(row["run_dir"])
         if (rdir / "company_scores.json").is_file():
             return read_fast_run(str(rdir)), int(row["id"])
 

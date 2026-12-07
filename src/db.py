@@ -1288,12 +1288,44 @@ CREATE TABLE IF NOT EXISTS review_run_item (
 );
 """
 
+# Paths inside data/ are stored relative to it, so the database keeps working when the project folder moves
+# (stored_path / resolve_path). Converts the absolute paths written before.
+_PORTABLE_PATHS = (("fast_run", "run_dir"), ("document", "text_path"), ("data_quality_run", "run_dir"),
+                   ("data_quality_case", "run_dir"), ("data_quality_proposal", "run_dir"),
+                   ("deep_manual_request", "run_dir"))
+_TAIL = "substr(replace({c}, '\\', '/'), instr(replace({c}, '\\', '/'), '/data/') + 6)"
+SCHEMA_14 = "\n".join(
+    f"UPDATE OR IGNORE {t} SET {c} = {_TAIL.format(c=c)} "
+    f"WHERE instr(replace({c}, '\\', '/'), '/data/') > 0 "
+    f"AND ({_TAIL.format(c=c)} LIKE 'runs/%' OR {_TAIL.format(c=c)} LIKE 'cache/%');"
+    for t, c in _PORTABLE_PATHS
+)
+
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
-              SCHEMA_11, SCHEMA_12, SCHEMA_13]     # applied in order; an applied migration is never edited
+              SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:
     return settings.DATA_DIR / "federales.db"
+
+
+def stored_path(path: Any) -> str:
+    """How a path is stored in SQLite: relative to data/ (posix) when inside it, else absolute.
+    A relative input that does not exist from the working folder is taken as already relative to data/."""
+    p = Path(path)
+    if not p.is_absolute() and not p.exists():
+        p = settings.DATA_DIR / p
+    p = p.resolve()
+    try:
+        return p.relative_to(settings.DATA_DIR.resolve()).as_posix()
+    except ValueError:
+        return str(p)
+
+
+def resolve_path(stored: Optional[str]) -> Path:
+    """The real path of a value stored with `stored_path`."""
+    p = Path(stored or "")
+    return p if p.is_absolute() else settings.DATA_DIR / p
 
 
 def migrate(conn: sqlite3.Connection) -> int:

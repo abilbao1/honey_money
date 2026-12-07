@@ -27,6 +27,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.db import stored_path
+
 CONFIG_FILE = Path(__file__).resolve().parents[2] / "config" / "data_health.json"
 REASON = re.compile(r"^(?P<metric>[a-z0-9_]+) missing \((?P<status>[A-Z_]+)(?::\s*(?P<note>.*))?\)?$")
 FINANCIAL_DATA = CONFIG_FILE.parent / "financial_data.json"
@@ -88,7 +90,7 @@ def record(conn: sqlite3.Connection, run_dir: str, strategy_id: str) -> int:
     """Stores the DATA_QUALITY cases of a screened run (replacing those of the same run directory)."""
     _ready(conn)
     f = json.loads((Path(run_dir) / "filter.json").read_text(encoding="utf-8"))
-    run_dir = str(Path(run_dir).resolve())
+    run_dir = stored_path(run_dir)
     rows = cases(f)
     measured = sorted(c["cik"] for c in f["companies"] if c["failure_type"] in ("", "ECONOMIC"))
     missing = sorted({r["cik"] for r in rows})
@@ -113,7 +115,7 @@ def _run_cases(conn, run_dir: str) -> List[Dict[str, Any]]:
 def report(conn: sqlite3.Connection, run_dir: str) -> Dict[str, Any]:
     """New cases, regressions and categories of a recorded run against the previous recorded run of its strategy."""
     _ready(conn)
-    run_dir = str(Path(run_dir).resolve())
+    run_dir = stored_path(run_dir)
     row = conn.execute("SELECT strategy_id, cutoff FROM data_quality_run WHERE run_dir = ?", (run_dir,)).fetchone()
     if row is None:
         raise ValueError(f"{run_dir}: not recorded (run `federales health --run-dir {run_dir}` after a full screen)")

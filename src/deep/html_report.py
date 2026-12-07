@@ -14,6 +14,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.db import stored_path
 from src.deep import fmt as F
 from src.deep import report as R
 from src.deep import write as W
@@ -569,7 +570,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
 
 def index_html(conn: sqlite3.Connection, fast, profile: Optional[Dict[str, Any]] = None) -> str:
     """Cutoff index page with all latest finished analyses of the FAST run, ordered by weighted return."""
-    run_row = conn.execute("SELECT id FROM fast_run WHERE run_dir=?", (str(fast.run_dir.resolve()),)).fetchone()
+    run_row = conn.execute("SELECT id FROM fast_run WHERE run_dir=?", (stored_path(fast.run_dir),)).fetchone()
     if not run_row:
         return _page(f"DEEP — {fast.run_dir.name}", "<section class='card'><h1>Sin análisis</h1></section>")
     rows = conn.execute("SELECT id, cik FROM analysis WHERE fast_run_id=? AND stage='done' ORDER BY id",
