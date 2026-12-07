@@ -619,8 +619,16 @@ def create_app(
     def api_portfolio_price_check(ticker: str, trade_date: str = "", price_usd: str = ""):
         conn = connect()
         try:
-            warn = pf_store.check_trade_price(conn, ticker, trade_date or date.today().isoformat(),
-                                              float(price_usd.replace(",", ".")))
+            tk_clean = ticker.strip().upper().split("|", 1)[0]
+            td = trade_date or date.today().isoformat()
+            px = float(price_usd.replace(",", "."))
+            warn = pf_store.check_trade_price(conn, tk_clean, td, px, online=False)
+            if warn is None and not os.getenv("PYTEST_CURRENT_TEST"):
+                # Brand-new external ticker not yet in local cache: fetch close once online so BUY is checked like SELL
+                try:
+                    warn = pf_store.check_trade_price(conn, tk_clean, td, px, online=True)
+                except Exception:
+                    warn = None
             return JSONResponse({"warning": warn["message"] if warn else None})
         except ValueError:
             return JSONResponse({"warning": None})     # the trade form reports invalid input itself
@@ -681,7 +689,13 @@ def create_app(
                 except ValueError:
                     pass
             if price_confirmed != "1":
-                warn = pf_store.check_trade_price(conn, tk_clean, trade_date or date.today().isoformat(), px)
+                td_chk = trade_date or date.today().isoformat()
+                warn = pf_store.check_trade_price(conn, tk_clean, td_chk, px, online=False)
+                if warn is None and not os.getenv("PYTEST_CURRENT_TEST"):
+                    try:
+                        warn = pf_store.check_trade_price(conn, tk_clean, td_chk, px, online=True)
+                    except Exception:
+                        warn = None
                 if warn:
                     return _redirect_msg(dest, err=warn["message"] + " No se ha registrado: vuelve a enviarla y confirma el aviso.")
             tw_raw = _opt_float(target_weight_pct)

@@ -292,8 +292,9 @@ def test_real_local_data_screens_render_completely():
         ("/company/DECK", "Vista 360°"),
         ("/company/DECK?tab=deep", "chart-deep-scenarios"),
         (f"/company/DECK?tab=tecnico{deck_tech_q}", "tv-chart"),
+        ("/company/DECK?tab=seguimiento", "Semáforo de hitos"),
         ("/company/DECK?tab=novedades", "Noticias de contexto"),
-        ("/company/DECK?tab=diario", "Semáforo de hitos"),
+        ("/company/DECK?tab=diario", "Línea temporal completa desde el día 1"),
     ):
         r5 = client.get(u5)
         assert r5.status_code == 200, f"{u5} failed with {r5.status_code}"

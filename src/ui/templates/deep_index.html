@@ -133,66 +133,60 @@
 
   var table = new Tabulator("#deep-table", {
     data: ROWS,
-    layout: "fitDataStretch",
+    layout: "fitColumns",
     columnDefaults: { headerTooltip: true },
     initialSort: [{ column: "display_rank", dir: "asc" }],
     columns: [
       { title: "#", field: "display_rank", width: 48, hozAlign: "right", sorter: "number" },
       {
-        title: "Empresa y tesis", field: "ticker", minWidth: 260,
+        title: "Empresa y tesis", field: "ticker", minWidth: 210, widthGrow: 2,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
           var modeBadge = r.mode === 'mechanical'
-            ? ' <span class="badge bg-amber-lt text-amber ms-1">Mecánico</span>'
-            : ' <span class="badge bg-green-lt text-green ms-1">Con IA</span>';
-          return '<div><a href="' + u360 + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
-            + '<span class="text-secondary small">' + r.name + '</span>'
-            + ' <span class="badge bg-blue-lt text-blue ms-1">' + (r.strategy_label || r.strategy_id) + '</span>' + modeBadge + '</div>'
-            + '<div class="text-secondary small text-wrap" style="max-width:440px;">' + (r.headline || "") + '</div>';
+            ? '<span class="badge bg-amber-lt text-amber">Mecánico</span>'
+            : '<span class="badge bg-green-lt text-green">Con IA</span>';
+          return '<div class="d-flex flex-wrap align-items-center gap-1 mb-1">'
+            + '<a href="' + u360 + '" class="fw-bold text-decoration-none">' + r.ticker + '</a>'
+            + '<span class="badge bg-blue-lt text-blue">' + (r.strategy_label || r.strategy_id) + '</span>'
+            + modeBadge + '</div>'
+            + '<div class="text-secondary small text-wrap" style="line-height:1.35;">' + (r.headline || r.name || "") + '</div>';
         }
       },
-      { title: "Precio en el análisis", headerTooltip: "Precio en la fecha del análisis DEEP", field: "price", width: 145, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },
       {
-        title: "Rent. pond.", headerTooltip: "Rentabilidad anual esperada ponderada por escenarios", field: "weighted_return", width: 118, hozAlign: "right", sorter: "number",
+        title: "Rent.", headerTooltip: "Rentabilidad anual esperada ponderada por escenarios", field: "weighted_return", width: 92, hozAlign: "right", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
           return '<span class="fed-pill fed-pill-' + (r.weighted_return_color || "none") + ' num">' + pctStr(r.weighted_return, false) + '</span>';
         }
       },
       {
-        title: "Valor pond.", headerTooltip: "Valor estimado ponderado por acción y potencial", field: "weighted_value", width: 138, hozAlign: "right", sorter: "number",
+        title: "Valor / Precio", headerTooltip: "Valor estimado ponderado (potencial) y precio en la fecha del análisis", field: "weighted_value", width: 138, hozAlign: "right", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
-          return '<span class="num">' + usdStr(r.weighted_value, 0) + '</span> <span class="text-secondary small num">' + pctStr(r.weighted_change, true) + '</span>';
+          return '<div class="num fw-semibold">' + usdStr(r.weighted_value, 0) + ' <span class="text-secondary small fw-normal">' + pctStr(r.weighted_change, true) + '</span></div>'
+            + '<div class="text-secondary small num">P: ' + usdStr(r.price, 2) + '</div>';
         }
       },
       {
-        title: "Riesgo", headerTooltip: "Nivel de riesgo según señales de peligro", field: "risk_level", width: 118,
+        title: "Riesgo", headerTooltip: "Nivel de riesgo y fortalezas estructurales cumplidas", field: "risk_level", width: 96,
         formatter: function(cell) {
           var r = cell.getRow().getData();
-          return '<span class="fed-pill fed-pill-' + (r.risk_color || "none") + '">' + r.risk_level + '</span>';
+          var fort = r.strengths_total ? ('<div class="text-secondary small num mt-1">Fort. ' + r.strengths_met + '/' + r.strengths_total + '</div>') : '';
+          return '<div><span class="fed-pill fed-pill-' + (r.risk_color || "none") + '">' + r.risk_level + '</span></div>' + fort;
         }
       },
       {
-        title: "Fort.", headerTooltip: "Fortalezas estructurales cumplidas", field: "strengths_met", width: 78, hozAlign: "center", sorter: "number",
-        formatter: function(cell) {
-          var r = cell.getRow().getData();
-          if (!r.strengths_total) return "—";
-          return '<span class="num fw-semibold">' + r.strengths_met + '/' + r.strengths_total + '</span>';
-        }
-      },
-      {
-        title: "Seguimiento", headerTooltip: "Estado de la tesis y nivel de alerta actual", field: "review_state", width: 142,
+        title: "Estado", headerTooltip: "Estado de la tesis y nivel de alerta actual", field: "review_state", width: 102,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           if (!r.review_state) return '<span class="fed-pill fed-pill-none">sin revisar</span>';
-          return '<span class="fed-pill fed-pill-' + r.review_state_color + '">' + r.review_state + '</span> '
-            + '<span class="fed-pill fed-pill-' + r.alert_color + '">N' + r.alert_level + '</span>';
+          return '<div class="d-flex flex-wrap gap-1"><span class="fed-pill fed-pill-' + r.review_state_color + '">' + r.review_state + '</span>'
+            + '<span class="fed-pill fed-pill-' + r.alert_color + '">N' + r.alert_level + '</span></div>';
         }
       },
       {
-        title: "10 preguntas", field: "q_colors", width: 150, headerSort: false,
+        title: "10 preguntas", field: "q_colors", width: 136, headerSort: false,
         formatter: function(cell) {
           var cols = cell.getValue() || [];
           return '<div class="hm-q10-grid">' + cols.map(function(col, i) {
@@ -201,15 +195,15 @@
         }
       },
       {
-        title: "Acciones", field: "id", width: 175, headerSort: false,
+        title: "Acciones", field: "id", width: 112, headerSort: false,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
-          var html = '<a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">Leer DEEP</a>';
+          var html = '<div class="d-flex flex-column gap-1"><a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">Leer DEEP</a>';
           if (r.has_technical) {
-            html += ' <a href="/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=tecnico" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
+            html += '<a href="/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=tecnico" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
           }
-          return html;
+          return html + '</div>';
         }
       }
     ]

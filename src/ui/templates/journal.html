@@ -7,7 +7,7 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <form method="get" action="/journal" class="d-flex flex-wrap align-items-center gap-2">
     <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
-           class="form-control form-control-sm text-uppercase" style="width: 135px;" placeholder="Filtrar ticker…" />
+           class="form-control form-control-sm text-uppercase" style="width: 150px;" placeholder="Buscar empresa…" />
     <datalist id="journal-tickers">
       {% for tk in view.known_tickers %}<option value="{{ tk }}"></option>{% endfor %}
     </datalist>

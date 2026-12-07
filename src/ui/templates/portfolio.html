@@ -287,7 +287,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-6 col-sm-3 col-lg-1">
+      <div class="col-6 col-sm-3 col-lg-2">
         <label class="form-label small mb-1">Tipo</label>
         <select name="trade_type" id="tf-type" class="form-select form-select-sm">
           <option value="BUY">Compra</option>
@@ -322,8 +322,8 @@
       <div class="col-12 col-sm-6 col-lg-3" id="tf-cash-source-wrap">
         <label class="form-label small mb-1" id="tf-cash-source-lbl">Origen del capital</label>
         <select name="cash_source" id="tf-cash-source" class="form-select form-select-sm">
-          <option value="new_money">Dinero nuevo (no modifica liquidez)</option>
-          <option value="liquidity">Usar liquidez declarada ({{ s.cash_eur|eur(0) }})</option>
+          <option value="new_money">Dinero nuevo</option>
+          <option value="liquidity">Usar liquidez ({{ s.cash_eur|eur(0) }})</option>
         </select>
       </div>
       <div class="col-12 col-lg-5">
@@ -389,8 +389,8 @@
           <div class="col-12 col-sm-6 col-lg-3">
             <label class="form-label small mb-1" id="tf-ext-cash-lbl">Origen del capital</label>
             <select name="cash_source" id="tf-ext-cash" class="form-select form-select-sm">
-              <option value="new_money">Dinero nuevo (no modifica liquidez)</option>
-              <option value="liquidity">Usar liquidez declarada ({{ s.cash_eur|eur(0) }})</option>
+              <option value="new_money">Dinero nuevo</option>
+              <option value="liquidity">Usar liquidez ({{ s.cash_eur|eur(0) }})</option>
             </select>
           </div>
           <div class="col-12 col-lg-3">
@@ -673,8 +673,8 @@
   function syncCashLabels(isSell, lblEl, selEl) {
     if (!lblEl || !selEl || selEl.options.length < 2) return;
     lblEl.textContent = isSell ? "Destino del importe" : "Origen del capital";
-    selEl.options[0].textContent = isSell ? "No añadir a liquidez declarada" : "Dinero nuevo (no modifica liquidez)";
-    selEl.options[1].textContent = isSell ? "Sumar a la liquidez declarada" : "Usar liquidez declarada";
+    selEl.options[0].textContent = isSell ? "Retirar (no suma a liquidez)" : "Dinero nuevo";
+    selEl.options[1].textContent = isSell ? "Sumar a liquidez" : "Usar liquidez";
   }
 
   function syncTradeType() {
@@ -704,8 +704,8 @@
       .then(function(r) { return r.ok ? r.json() : r.json().then(function(e) { throw new Error(e.detail || "No encontrado"); }); })
       .then(function(info) {
         if (msgEl) {
-          msgEl.className = "small text-success";
-          msgEl.textContent = info.name + " (" + info.industry_label + ")" + (info.fx_eurusd ? " · EUR/USD cierre " + info.fx_eurusd.toFixed(4) : "");
+          msgEl.className = "small text-secondary";
+          msgEl.textContent = "Referencia del día para el formulario: " + info.name + (info.price_usd ? " · cierre " + info.price_usd.toFixed(2).replace(".", ",") + " $" : "") + (info.fx_eurusd ? " · EUR/USD " + info.fx_eurusd.toFixed(4).replace(".", ",") : "");
         }
         if (info.price_usd && pxInput && !pxInput.dataset.edited) pxInput.value = info.price_usd.toFixed(2);
       })

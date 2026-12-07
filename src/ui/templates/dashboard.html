@@ -385,7 +385,7 @@
   <div class="d-flex align-items-center justify-content-between mb-2">
     <div>
       <span class="hm-eyebrow">Filtro FAST</span>
-      <h3 class="m-0" style="font-size:1.05rem;font-weight:700;">Descubrir</h3>
+      <h3 class="hm-section-title m-0" style="font-size:1.04rem;">Descubrir</h3>
     </div>
     <a href="/fast" class="small text-decoration-none">Explorar todas en FAST →</a>
   </div>
@@ -420,7 +420,7 @@
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div>
       <span class="hm-eyebrow">Seguimiento automático</span>
-      <h3 class="card-title m-0">Última comprobación de empresas seguidas ({{ rr.cutoff }})</h3>
+      <h3 class="card-title m-0">Comprobación de empresas seguidas</h3>
     </div>
     <div class="d-flex flex-wrap gap-2 small">
       <span class="fed-pill fed-pill-{{ 'red' if rr.deep_required_items else 'green' }}">{{ rr.deep_required_items|length }} revisar DEEP</span>
@@ -604,7 +604,7 @@
                 {{ ev.status_es or ('Confirmada' if ev.status == 'confirmed' else 'Estimada') }}
               </span>
             </div>
-            <span class="num text-secondary">{{ ev.date }}</span>
+            <span class="num text-secondary text-nowrap flex-shrink-0">{{ ev.date }}</span>
           </div>
           <div class="text-secondary small text-wrap mt-1">{{ ev.title }}</div>
         </a>

@@ -169,9 +169,15 @@
             </div>
           </div>
         {% endfor %}
-        {% if s.allocation.reasons %}
+        {% set macro_reasons = [] %}
+        {% for r in s.allocation.reasons or [] %}
+          {% if 'termómetro interno' not in (r|lower) and 'termometro interno' not in (r|lower) %}
+            {% set _ = macro_reasons.append(r) %}
+          {% endif %}
+        {% endfor %}
+        {% if macro_reasons %}
         <ul class="small text-secondary ps-3 mb-2">
-          {% for r in s.allocation.reasons %}
+          {% for r in macro_reasons %}
             {% set short_r = r.split('→')[0].split('(')[0]|trim %}
             {% set tail_r = r.split('→')[1]|trim if '→' in r else '' %}
             <li class="mb-1">
@@ -182,7 +188,7 @@
         <details class="small">
           <summary class="text-secondary" style="cursor:pointer;">Ver explicación detallada</summary>
           <ul class="text-secondary ps-3 mt-2 mb-0">
-            {% for r in s.allocation.reasons %}<li class="mb-1">{{ r }}</li>{% endfor %}
+            {% for r in macro_reasons %}<li class="mb-1">{{ r }}</li>{% endfor %}
           </ul>
         </details>
         {% endif %}
@@ -228,51 +234,6 @@
     </div>
   </div>
 </div>
-
-<!-- Internal FAST/DEEP Strategy Comparison -->
-{% if s.internal_strategies %}
-<div class="card mb-3">
-  <div class="card-header"><h3 class="card-title m-0">Termómetro interno de estrategias</h3></div>
-  <div class="table-responsive">
-    <table class="table table-vcenter card-table">
-      <thead>
-        <tr>
-          <th>Estrategia</th>
-          <th>Corte</th>
-          <th class="text-end">Universo</th>
-          <th class="text-end">Supervivientes</th>
-          <th class="text-end">Selección DEEP</th>
-          <th class="text-end">Calidad med.</th>
-          <th class="text-end">Valoración med.</th>
-          <th class="text-end">Rent. DEEP med.</th>
-          <th>Analizadas</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for sid, info in s.internal_strategies.items() %}
-        <tr>
-          <td><strong>{{ sid|strategy }}</strong> <span class="fed-pill fed-pill-none ms-1" style="font-size:0.68rem;">v{{ info.strategy_version }}</span></td>
-          <td class="num">{{ info.data_cutoff }}</td>
-          <td class="text-end num">{{ info.universe_size }}</td>
-          <td class="text-end num">{{ info.survivors }}</td>
-          <td class="text-end num">{{ info.selected_count }}</td>
-          <td class="text-end num">{{ info.selected_quality_median|num(1) }}</td>
-          <td class="text-end num">{{ info.selected_valuation_median|num(1) }}</td>
-          <td class="text-end num">{{ info.deep_weighted_return_median|pct(1) }}</td>
-          <td>
-            {% for t in info.deep_tickers %}
-              <a href="/company/{{ t }}?strategy={{ sid }}" class="fed-pill fed-pill-green text-decoration-none me-1">{{ t }}</a>
-            {% else %}
-              <span class="text-secondary small">—</span>
-            {% endfor %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-{% endif %}
 
 {% endif %}
 {% endblock %}

@@ -703,8 +703,9 @@
   {% endif %}
 
 {% else %}
-<!-- ==================== TAB 3: SEGUIMIENTO REAL (+ CALIBRACIÓN DEEP) ==================== -->
+<!-- ==================== TAB 3: SEGUIMIENTO REAL (+ CALIBRACIÓN DEEP COMPACTA) ==================== -->
   {% set fs = forward.summary %}
+  {% set cs = calibration.summary %}
   <div class="hm-callout mb-3 small">
     <div>
       <strong>Auditoría sin sesgo de supervivencia:</strong> cada selección FAST queda congelada con su fecha de corte, puntuación y precio, se analice después o no.
@@ -746,6 +747,29 @@
         <div class="h1 mb-0 num" id="fwd-kpi-beat">{{ fs.beat_spy_pct|pct(0) }}</div>
         <div class="text-secondary small mt-1">Último cierre SPY: {{ forward.spy_price_date or "sin caché" }}</div>
       </div></div>
+    </div>
+  </div>
+
+  <!-- Compact DEEP projection calibration bar integrated in header -->
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong>Calibración de proyecciones DEEP</strong>
+        {{ info_tip('tr-cal', 'Contrasta los ingresos y el margen FCF − SBC proyectados por el modelo DEEP frente a los estados financieros reales que publique cada empresa en la SEC al cerrar el ejercicio (independiente del ruido bursátil a corto plazo).') }}
+        {% if cs.closed_count > 0 %}
+          <span class="fed-pill fed-pill-green num">{{ cs.closed_count }} cierres</span>
+          <span class="text-secondary num">Error med. ingresos: <strong class="text-body">{{ cs.median_rev_error_pct|pct(1, true) }}</strong></span>
+          <span class="text-secondary num">· Error med. margen: <strong class="text-body">{{ cs.median_margin_error_pts|pct(1, true) }}</strong></span>
+          <span class="text-secondary num">· En banda: <strong class="text-body">{{ cs.in_band_rev_pct|pct(0) }}</strong></span>
+        {% else %}
+          <span class="fed-pill fed-pill-none num">0 cierres comprobados</span>
+          <span class="text-secondary num">{{ cs.pending_count }} periodos abiertos ({{ calibration.total_analyses }} fichas DEEP){% if cs.next_period_end %} · próximo cierre: <strong class="text-body">{{ cs.next_period_end }}</strong>{% endif %}</span>
+        {% endif %}
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="#calibracion" class="btn btn-sm btn-outline-secondary py-0">Ver detalle</a>
+        <a href="/deep" class="btn btn-sm btn-outline-secondary py-0">Sesgo en DEEP →</a>
+      </div>
     </div>
   </div>
 
@@ -854,68 +878,24 @@
     </div>
   </div>
 
-  <!-- Integrated DEEP Projection Calibration section (optimism watch moved to /deep) -->
-  {% set cs = calibration.summary %}
-  <div id="calibracion" class="pt-2">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-      <div>
-        <h2 class="h3 mb-0">Calibración de proyecciones DEEP</h2>
-        <p class="text-secondary small mb-0">
-          Contrasta cada año proyectado (bajista / normal / alcista) con los ingresos y el margen FCF − SBC reales que publique la empresa en la SEC.
-        </p>
+  <!-- Collapsible DEEP Projection Calibration detail (auto-expanded once closed periods exist) -->
+  <details class="card mb-3" id="calibracion" {% if calibration.closed %}open{% endif %}>
+    <summary class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2" style="cursor:pointer;">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="card-title mb-0">Calibración de proyecciones DEEP (ingresos y margen FCF − SBC)</span>
+        <span class="fed-pill fed-pill-none num">{{ cs.closed_count }} cerrados · {{ cs.pending_count }} pendientes</span>
       </div>
-      <a href="/deep" class="btn btn-sm btn-outline-secondary">Ver vigilancia de sesgo en DEEP →</a>
-    </div>
-
-    <div class="row row-cards mb-3">
-      <div class="col-sm-6 col-xl-3">
-        <div class="card h-100"><div class="card-body">
-          <div class="subheader">Periodos comprobados</div>
-          <div class="h1 mb-0 num">{{ cs.closed_count }}</div>
-          <div class="text-secondary small mt-1">{{ cs.pending_count }} abiertos · {{ calibration.total_analyses }} fichas DEEP</div>
-        </div></div>
-      </div>
-      <div class="col-sm-6 col-xl-3">
-        <div class="card h-100"><div class="card-body">
-          <div class="subheader">Error mediano en ingresos</div>
-          <div class="h1 mb-0 num">{{ cs.median_rev_error_pct|pct(1, true) }}</div>
-          <div class="text-secondary small mt-1">Negativo = proyección optimista</div>
-        </div></div>
-      </div>
-      <div class="col-sm-6 col-xl-3">
-        <div class="card h-100"><div class="card-body">
-          <div class="subheader">Error mediano en margen</div>
-          <div class="h1 mb-0 num">{{ cs.median_margin_error_pts|pct(1, true) }}</div>
-          <div class="text-secondary small mt-1">Puntos de margen FCF − SBC real vs normal</div>
-        </div></div>
-      </div>
-      <div class="col-sm-6 col-xl-3">
-        <div class="card h-100"><div class="card-body">
-          <div class="subheader">Real dentro de banda</div>
-          <div class="h1 mb-0 num">{{ cs.in_band_rev_pct|pct(0) }}</div>
-          <div class="text-secondary small mt-1">
-            {% if cs.next_period_end %}Próximo cierre: <strong class="num">{{ cs.next_period_end }}</strong>{% else %}Sin cierres pendientes{% endif %}
-          </div>
-        </div></div>
-      </div>
-    </div>
-
-    {% if calibration.closed %}
-      <div class="card mb-3">
-        <div class="card-header">
-          <h3 class="card-title mb-0">Error de proyección por periodo cerrado (real − normal)</h3>
+      <span class="text-secondary small">Desplegar ▾</span>
+    </summary>
+    <div class="card-body">
+      {% if calibration.closed %}
+        <div class="mb-3">
+          <div class="small fw-semibold mb-2">Error de proyección por periodo cerrado (real − normal)</div>
+          <div id="chart-calibration" style="height: 240px;"></div>
         </div>
-        <div class="card-body">
-          <div id="chart-calibration" style="height: 260px;"></div>
-        </div>
-      </div>
 
-      <div class="card mb-3">
-        <div class="card-header">
-          <h3 class="card-title mb-0">Periodos cerrados y contrastados con la SEC</h3>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-sm table-vcenter card-table">
+        <div class="table-responsive mb-3">
+          <table class="table table-sm table-vcenter">
             <thead>
               <tr>
                 <th>Ticker</th>
@@ -952,55 +932,49 @@
             </tbody>
           </table>
         </div>
-      </div>
-    {% else %}
-      <div class="card mb-3">
-        <div class="card-body small text-secondary">
+      {% else %}
+        <div class="small text-secondary mb-3">
           Aún no ha vencido ningún ejercicio proyectado en los análisis DEEP reales
           {% if cs.next_period_end %}(el primer Año 1 cierra el <strong class="num">{{ cs.next_period_end }}</strong>){% endif %}.
           Cuando se publiquen los nuevos informes en la SEC, esta tabla se completará automáticamente sin repetir llamadas a la IA.
         </div>
-      </div>
-    {% endif %}
+      {% endif %}
 
-    {% if calibration.pending_y1 %}
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title mb-0">Próximos cierres de Año 1 pendientes de comprobación</h3>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-sm table-vcenter card-table">
-          <thead>
-            <tr>
-              <th>Ticker</th>
-              <th>Estrategia</th>
-              <th>Cierre Año 1</th>
-              <th class="text-end">Ingr. bajista (M$)</th>
-              <th class="text-end">Ingr. normal (M$)</th>
-              <th class="text-end">Ingr. alcista (M$)</th>
-              <th class="text-end">Margen normal</th>
-              <th class="text-end">Días restantes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for r in calibration.pending_y1 %}
-            <tr>
-              <td><a href="/deep/{{ r.analysis_id }}" class="fw-bold text-decoration-none">{{ r.ticker }}</a></td>
-              <td class="small">{{ r.strategy_label }}</td>
-              <td class="text-nowrap num">{{ r.period_end }}</td>
-              <td class="text-end text-secondary num">{{ (r.bear_rev / 1e6)|num(0) if r.bear_rev else "—" }}</td>
-              <td class="text-end fw-semibold num">{{ (r.base_rev / 1e6)|num(0) if r.base_rev else "—" }}</td>
-              <td class="text-end text-secondary num">{{ (r.bull_rev / 1e6)|num(0) if r.bull_rev else "—" }}</td>
-              <td class="text-end num">{{ r.base_margin|pct(1) }}</td>
-              <td class="text-end num">{{ r.days_to_close if r.days_to_close is not none else "—" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% if calibration.pending_y1 %}
+        <div class="small fw-semibold mb-2">Próximos cierres de Año 1 pendientes de comprobación</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-vcenter mb-0">
+            <thead>
+              <tr>
+                <th>Ticker</th>
+                <th>Estrategia</th>
+                <th>Cierre Año 1</th>
+                <th class="text-end">Ingr. bajista (M$)</th>
+                <th class="text-end">Ingr. normal (M$)</th>
+                <th class="text-end">Ingr. alcista (M$)</th>
+                <th class="text-end">Margen normal</th>
+                <th class="text-end">Días restantes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in calibration.pending_y1 %}
+              <tr>
+                <td><a href="/deep/{{ r.analysis_id }}" class="fw-bold text-decoration-none">{{ r.ticker }}</a></td>
+                <td class="small">{{ r.strategy_label }}</td>
+                <td class="text-nowrap num">{{ r.period_end }}</td>
+                <td class="text-end text-secondary num">{{ (r.bear_rev / 1e6)|num(0) if r.bear_rev else "—" }}</td>
+                <td class="text-end fw-semibold num">{{ (r.base_rev / 1e6)|num(0) if r.base_rev else "—" }}</td>
+                <td class="text-end text-secondary num">{{ (r.bull_rev / 1e6)|num(0) if r.bull_rev else "—" }}</td>
+                <td class="text-end num">{{ r.base_margin|pct(1) }}</td>
+                <td class="text-end num">{{ r.days_to_close if r.days_to_close is not none else "—" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
     </div>
-    {% endif %}
-  </div>
+  </details>
 {% endif %}
 
 {% endblock %}

@@ -508,3 +508,21 @@ def test_weekly_review_dismiss_deep_read_news_filter_and_liquidity(tmp_path: Pat
     )
     assert r_buy_liq.status_code == 303 and "err=" not in r_buy_liq.headers["location"]
     assert user_settings.value("cash_eur") == pytest.approx(4000.0)
+
+    # 7. Vista 360º Seguimiento has 3 unified blocks (no bear/base/bull noise), Diario keeps graphic timeline
+    seg_html = client.get("/company/AAPL?strategy=VALUE_INVESTING&tab=seguimiento").text
+    assert "Criterios de salida de" in seg_html
+    assert "Reglas de invalidación" in seg_html
+    assert "Semáforo de hitos de confirmación" in seg_html
+    assert "Línea temporal de cambios" not in seg_html
+
+    dia_html = client.get("/company/AAPL?strategy=VALUE_INVESTING&tab=diario").text
+    assert "hm-timeline" in dia_html
+    assert "Línea temporal completa desde el día 1" in dia_html
+
+    # 8. Diario global search placeholder & Macro no internal thermometer
+    j_html = client.get("/journal").text
+    assert "Buscar empresa…" in j_html
+    assert "Filtrar ticker" not in j_html
+    m_html = client.get("/macro").text
+    assert "Termómetro interno" not in m_html

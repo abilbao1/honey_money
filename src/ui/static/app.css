@@ -58,7 +58,7 @@
   --tblr-muted: var(--hm-ink-muted);
   --tblr-card-border-radius: var(--hm-radius);
   --tblr-font-sans-serif: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --hm-font-display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Inter", system-ui, sans-serif;
+  --hm-font-display: var(--tblr-font-sans-serif);
 
   accent-color: var(--hm-brand);
   scrollbar-color: var(--hm-border-strong) transparent;
@@ -173,25 +173,22 @@ body {
 .card-header .card-title {
   min-width: 0;
   font-family: var(--hm-font-display);
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   font-weight: 600;
-  font-stretch: 90%;
-  letter-spacing: 0.005em;
-  line-height: 1.24;
+  letter-spacing: -0.012em;
+  line-height: 1.28;
   overflow-wrap: break-word;
   white-space: normal;
 }
 h2, h3, h4, .hm-section-title {
   font-family: var(--hm-font-display);
   font-weight: 600;
-  font-stretch: 90%;
-  letter-spacing: 0.005em;
+  letter-spacing: -0.012em;
 }
 .hm-subhead {
   font-family: var(--hm-font-display);
-  font-size: 0.94rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  font-stretch: 92%;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--hm-ink);
@@ -199,7 +196,7 @@ h2, h3, h4, .hm-section-title {
   padding-left: 0.65rem;
   margin-top: 1.35rem;
   margin-bottom: 0.7rem;
-  line-height: 1.25;
+  line-height: 1.28;
 }
 .hm-subhead:first-child {
   margin-top: 0;
@@ -267,11 +264,10 @@ h2, h3, h4, .hm-section-title {
 }
 .hm-topbar .page-title {
   font-family: var(--hm-font-display);
-  font-size: 1.32rem;
+  font-size: 1.18rem;
   font-weight: 600;
-  font-stretch: 90%;
-  letter-spacing: 0.005em;
-  line-height: 1.2;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
   color: var(--hm-ink);
 }
 

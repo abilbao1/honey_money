@@ -1,51 +1,8 @@
-{# Reusable Tab 5: Diario de inversión e Hitos (semáforo + línea temporal + notas + post-venta). #}
+{# Tab 6: Diario de inversión (notas personales + post-venta + línea temporal gráfica desde el día 1).
+   Hitos de confirmación y reglas de invalidación centralizados en la pestaña 3. Seguimiento. #}
 <div class="row row-cards mb-3">
-  <!-- Milestones Traffic Light -->
-  <div class="col-lg-5">
-    <div class="card mb-3">
-      <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Semáforo de hitos ({{ view.selected_strategy_label }})</h3>
-        {% if view.milestones.confirm %}
-        <div class="d-flex gap-1 small">
-          <span class="fed-pill fed-pill-green">{{ view.milestones.counts.met }} ✓</span>
-          <span class="fed-pill fed-pill-amber">{{ view.milestones.counts.pending }} ⏳</span>
-          <span class="fed-pill fed-pill-red">{{ view.milestones.counts.missed }} ✖</span>
-        </div>
-        {% endif %}
-      </div>
-      <div class="card-body">
-        {% if view.milestones.confirm %}
-          <div class="d-flex flex-column gap-2 mb-3">
-            {% for m in view.milestones.confirm %}
-            <div class="border rounded p-2 small">
-              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                <span class="fed-pill fed-pill-{{ m.color }}">{{ m.status_es }}</span>
-                <span class="text-secondary num">Límite: {{ m.deadline or '—' }}</span>
-              </div>
-              <div class="fw-medium">{{ m.description }}</div>
-              {% if m.rationale %}<div class="text-secondary" style="font-size: 0.78rem;">{{ m.rationale }}</div>{% endif %}
-            </div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="text-secondary small mb-3">Sin hitos de confirmación DEEP registrados para esta estrategia.</div>
-        {% endif %}
-
-        {% if view.milestones.invalidation %}
-          <div class="small fw-bold text-secondary mb-2">Reglas de invalidación</div>
-          <div class="d-flex flex-column gap-2">
-            {% for r in view.milestones.invalidation %}
-            <div class="border rounded p-2 small d-flex justify-content-between align-items-start gap-2">
-              <span>{{ r.description }}</span>
-              <span class="fed-pill fed-pill-{{ r.color }} flex-shrink-0">{{ r.status_es }}</span>
-            </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      </div>
-    </div>
-
-    <!-- Add Personal Dated Note -->
+  <!-- Left column: Personal Notes + Closed Post-Sale -->
+  <div class="col-lg-4">
     <div class="card mb-3">
       <div class="card-header"><h3 class="card-title m-0">Añadir nota personal fechada</h3></div>
       <div class="card-body">
@@ -76,6 +33,13 @@
       </div>
     </div>
 
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3 small d-flex align-items-center justify-content-between gap-2">
+        <span class="text-secondary">Los hitos e invalidaciones DEEP están centralizados en <strong>Seguimiento</strong>.</span>
+        <a href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=seguimiento" class="btn btn-sm btn-outline-secondary py-0 flex-shrink-0">Abrir →</a>
+      </div>
+    </div>
+
     {% if view.company_closed %}
     <div class="card">
       <div class="card-header"><h3 class="card-title m-0">Posiciones cerradas anteriores (post-venta)</h3></div>
@@ -99,92 +63,96 @@
     {% endif %}
   </div>
 
-  <!-- Unified Day-1 Timeline -->
-  <div class="col-lg-7">
+  <!-- Right column: Graphic vertical Day-1 Timeline -->
+  <div class="col-lg-8">
     <div class="card">
-      <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Línea temporal completa desde el día 1 ({{ view.timeline|length }})</h3>
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <span class="hm-eyebrow">Registro cronológico</span>
+          <h3 class="card-title m-0">Línea temporal completa desde el día 1 ({{ view.timeline|length }})</h3>
+        </div>
         <a href="/journal?ticker={{ view.ticker }}" class="btn btn-sm btn-outline-secondary">Abrir Diario global →</a>
       </div>
-      {% if view.timeline %}
-      <div class="list-group list-group-flush">
-        {% for ev in view.timeline %}
-        <div class="list-group-item py-3">
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <span class="fed-pill fed-pill-{{ ev.color }}">{{ ev.badge }}</span>
-              {% if ev.strategy_label %}
-                <span class="badge bg-secondary-lt text-secondary">{{ ev.strategy_label }}</span>
-              {% endif %}
-              <strong class="small">{{ ev.title }}</strong>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <span class="text-secondary small num">{{ ev.date }}</span>
-              {% if ev.note_id %}
-              <form method="post" action="/journal/note/{{ ev.note_id }}/archive" class="d-inline">
-                <input type="hidden" name="return_to" value="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario" />
-                <button type="submit" class="btn btn-sm py-0 px-1 btn-ghost-secondary" title="Archivar nota">Archivar</button>
-              </form>
-              {% endif %}
-            </div>
-          </div>
-          <div class="small text-secondary">{{ ev.detail }}</div>
-          {% if ev.extra_text %}
-            <div class="small mt-1">{{ ev.extra_text }}</div>
-          {% endif %}
-          {% if ev.url %}
-            <div class="mt-1"><a href="{{ ev.url }}" {% if ev.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="small">Abrir detalle →</a></div>
-          {% endif %}
-
-          {% if ev.snapshot %}
-          {% set sn = ev.snapshot %}
-          <details class="mt-2 border rounded p-2 bg-body-tertiary">
-            <summary class="small fw-semibold" style="cursor: pointer;">
-              Foto congelada de tesis el día de la entrada ({{ sn.trade_date }})
-              {% if sn.has_deep %}
-                · Valor est. {{ sn.weighted_value_usd|usd(2) }} · Rent. esp. entrada {{ sn.expected_return_at_entry|pct(1) }}
-              {% else %}
-                · Sin tesis DEEP en esa fecha
-              {% endif %}
-            </summary>
-            <div class="small mt-2">
-              {% if sn.has_deep %}
-                {% if sn.thesis_headline %}<div class="mb-1"><strong>Tesis congelada:</strong> {{ sn.thesis_headline }}</div>{% endif %}
-                <div class="num text-secondary mb-1">
-                  Análisis #{{ sn.analysis_id }} (corte {{ sn.deep_cutoff }}) ·
-                  Entrada: {{ sn.entry_price_usd|usd(2) }} ·
-                  Techo DEEP: {{ sn.max_acceptable_price_usd|usd(2) }} ·
-                  Rango: {{ sn.bear_mid_usd|usd(0) }} / {{ sn.base_mid_usd|usd(0) }} / {{ sn.bull_mid_usd|usd(0) }} ·
-                  Estado: {{ sn.thesis_state_at_entry }} (N{{ sn.alert_level_at_entry }})
-                  {% if sn.strengths_summary %} · Fortalezas {{ sn.strengths_summary }}{% endif %}
-                </div>
-                {% if sn.milestones %}
-                <div class="mt-1">
-                  <strong>Hitos y reglas vigentes ese día ({{ sn.milestones|length }}):</strong>
-                  <ul class="mb-0 ps-3">
-                    {% for ms in sn.milestones %}
-                      <li>[{{ ms.kind }} · {{ ms.status_at_entry }}] {{ ms.description }}{% if ms.deadline %} (límite {{ ms.deadline }}){% endif %}</li>
-                    {% endfor %}
-                  </ul>
-                </div>
+      <div class="card-body">
+        {% if view.timeline %}
+        <ul class="hm-timeline small">
+          {% for ev in view.timeline %}
+          <li class="hm-timeline-item">
+            <span class="hm-timeline-dot is-{{ ev.color or 'none' }}"></span>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+              <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                <span class="num text-secondary">{{ ev.date }}</span>
+                <span class="fed-pill fed-pill-{{ ev.color or 'none' }}" style="font-size:0.68rem;">{{ ev.badge }}</span>
+                {% if ev.strategy_label %}
+                  <span class="badge bg-secondary-lt text-secondary">{{ ev.strategy_label }}</span>
                 {% endif %}
-              {% else %}
-                <div class="text-secondary">Entrada registrada sin análisis DEEP activo en esa fecha.</div>
-              {% endif %}
-              {% if sn.macro_context_line %}
-                <div class="text-secondary mt-1 fst-italic">{{ sn.macro_context_line }}</div>
-              {% endif %}
+                <strong class="text-body">{{ ev.title }}</strong>
+              </div>
+              <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                {% if ev.url %}
+                  <a href="{{ ev.url }}" {% if ev.url.startswith('http') %}target="_blank" rel="noopener"{% endif %} class="btn btn-sm py-0 px-2 btn-outline-secondary">Ver →</a>
+                {% endif %}
+                {% if ev.note_id %}
+                <form method="post" action="/journal/note/{{ ev.note_id }}/archive" class="d-inline">
+                  <input type="hidden" name="return_to" value="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario" />
+                  <button type="submit" class="btn btn-sm py-0 px-1 btn-ghost-secondary" title="Archivar nota">Archivar</button>
+                </form>
+                {% endif %}
+              </div>
             </div>
-          </details>
-          {% endif %}
+            {% if ev.detail %}<div class="text-secondary">{{ ev.detail }}</div>{% endif %}
+            {% if ev.extra_text %}<div class="mt-1">{{ ev.extra_text }}</div>{% endif %}
+
+            {% if ev.snapshot %}
+            {% set sn = ev.snapshot %}
+            <details class="mt-2 border rounded p-2" style="background:var(--hm-surface-subtle);">
+              <summary class="small fw-semibold" style="cursor: pointer;">
+                Foto congelada de tesis el día de la entrada ({{ sn.trade_date }})
+                {% if sn.has_deep %}
+                  · Valor est. {{ sn.weighted_value_usd|usd(2) }} · Rent. esp. entrada {{ sn.expected_return_at_entry|pct(1) }}
+                {% else %}
+                  · Sin tesis DEEP en esa fecha
+                {% endif %}
+              </summary>
+              <div class="small mt-2">
+                {% if sn.has_deep %}
+                  {% if sn.thesis_headline %}<div class="mb-1"><strong>Tesis congelada:</strong> {{ sn.thesis_headline }}</div>{% endif %}
+                  <div class="num text-secondary mb-1">
+                    Análisis #{{ sn.analysis_id }} (corte {{ sn.deep_cutoff }}) ·
+                    Entrada: {{ sn.entry_price_usd|usd(2) }} ·
+                    Techo DEEP: {{ sn.max_acceptable_price_usd|usd(2) }} ·
+                    Rango: {{ sn.bear_mid_usd|usd(0) }} / {{ sn.base_mid_usd|usd(0) }} / {{ sn.bull_mid_usd|usd(0) }} ·
+                    Estado: {{ sn.thesis_state_at_entry }} (N{{ sn.alert_level_at_entry }})
+                    {% if sn.strengths_summary %} · Fortalezas {{ sn.strengths_summary }}{% endif %}
+                  </div>
+                  {% if sn.milestones %}
+                  <div class="mt-1">
+                    <strong>Hitos y reglas vigentes ese día ({{ sn.milestones|length }}):</strong>
+                    <ul class="mb-0 ps-3">
+                      {% for ms in sn.milestones %}
+                        <li>[{{ ms.kind }} · {{ ms.status_at_entry }}] {{ ms.description }}{% if ms.deadline %} (límite {{ ms.deadline }}){% endif %}</li>
+                      {% endfor %}
+                    </ul>
+                  </div>
+                  {% endif %}
+                {% else %}
+                  <div class="text-secondary">Entrada registrada sin análisis DEEP activo en esa fecha.</div>
+                {% endif %}
+                {% if sn.macro_context_line %}
+                  <div class="text-secondary mt-1 fst-italic">{{ sn.macro_context_line }}</div>
+                {% endif %}
+              </div>
+            </details>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="small text-secondary">
+          Aún no hay eventos registrados para {{ view.ticker }}. En cuanto registres una operación, nota o análisis DEEP, su historial quedará documentado aquí automáticamente desde el día 1.
         </div>
-        {% endfor %}
+        {% endif %}
       </div>
-      {% else %}
-      <div class="card-body small text-secondary">
-        Aún no hay eventos registrados para {{ view.ticker }}. En cuanto registres una compra, nota o análisis DEEP, su historial quedará documentado aquí automáticamente desde el día 1.
-      </div>
-      {% endif %}
     </div>
   </div>
 </div>
