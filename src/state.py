@@ -87,7 +87,7 @@ def freshness_config() -> Dict[str, int]:
         "watchlist_max_days": int(f.get("watchlist_max_days", 365)),
         "candidate_max_days": int(f.get("candidate_max_days", 90)),
         "technical_max_days": int(f.get("technical_max_days", 14)),
-        "retention_days": int(f.get("retention_days", 14)),
+        "retention_days": int(f.get("retention_days", 45)),
         "macro_retention_days": int(f.get("macro_retention_days", 90)),
     }
 
@@ -480,11 +480,19 @@ def sync_all_states(conn: sqlite3.Connection, as_of: Optional[str] = None) -> in
 # Single-query reader + single allowed action per (CIK, strategy_id)
 # ---------------------------------------------------------------------------
 
-def enrich_state_row(row: Dict[str, Any], as_of: Optional[str] = None, *, conn=None) -> Dict[str, Any]:
+def enrich_state_row(
+    row: Dict[str, Any],
+    as_of: Optional[str] = None,
+    *,
+    conn=None,
+    _fcfg: Optional[Dict[str, int]] = None,
+    _vers: Optional[Dict[str, Any]] = None,
+    _llm_enabled: Optional[bool] = None,
+) -> Dict[str, Any]:
     """Computes freshness flags and the ONE primary allowed action for a state row."""
     today = _today_iso(as_of)
-    fcfg = freshness_config()
-    vers = active_versions()
+    fcfg = _fcfg if _fcfg is not None else freshness_config()
+    vers = _vers if _vers is not None else active_versions()
     sid = row["strategy_id"]
     ticker = (row.get("ticker") or row["cik"]).upper()
 
@@ -530,9 +538,12 @@ def enrich_state_row(row: Dict[str, Any], as_of: Optional[str] = None, *, conn=N
             (row["current_analysis_id"], row["current_analysis_id"]),
         ).fetchone()[0])
         if row.get("deep_mode") == "mechanical" and not has_in_prog:
-            from src.deep.llm import is_llm_enabled
+            if _llm_enabled is not None:
+                upgrade = _llm_enabled
+            else:
+                from src.deep.llm import is_llm_enabled
 
-            upgrade = is_llm_enabled(conn)
+                upgrade = is_llm_enabled(conn)
     investable = bool(row.get("is_investable") and valuation_available and has_valid_tech and not deep_expired and not needs_rev
                       and not veto and row.get("technical_plan_status") in ("ENTER_INITIAL", "ENTER_PARTIAL"))
     if conn is not None and investable:
@@ -660,7 +671,15 @@ def list_states(
         "ORDER BY c.ticker, s.strategy_id",
         tuple(params),
     ).fetchall()
-    states = [enrich_state_row(dict(r), as_of=as_of, conn=conn) for r in rows]
+    fcfg = freshness_config()
+    vers = active_versions()
+    from src.deep.llm import is_llm_enabled
+
+    llm_on = is_llm_enabled(conn)
+    states = [
+        enrich_state_row(dict(r), as_of=as_of, conn=conn, _fcfg=fcfg, _vers=vers, _llm_enabled=llm_on)
+        for r in rows
+    ]
     return [state for state in states if state["is_investable"]] if investable_only else states
 
 
@@ -747,10 +766,19 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "cta": "Ir a FAST",
             })
 
-    # 3 & 4 & 5. Per-company tasks from company_strategy_state
-    states = list_states(conn, as_of=today)
-    new_deep_candidates = [s for s in states if s["stage"] == "fast_candidate" and s["fast_gate"] == "auto"]
-    for s in states:
+    # 3 & 4 & 5. Per-company tasks from company_strategy_state (targeted queries: avoid hydrating 1,300+ rows)
+    deep_states = list_states(conn, with_deep_only=True, as_of=today)
+    auto_cand_rows = conn.execute(
+        "SELECT s.cik, s.strategy_id, c.ticker "
+        "FROM company_strategy_state s JOIN company c ON c.cik = s.cik "
+        "WHERE s.stage = 'fast_candidate' AND s.fast_gate = 'auto' "
+        "ORDER BY COALESCE(s.fast_combined, 0) DESC, c.ticker, s.strategy_id"
+    ).fetchall()
+    new_deep_candidates = [
+        {"cik": r["cik"], "ticker": (r["ticker"] or r["cik"]).upper(), "strategy_label": strategy_label(r["strategy_id"])}
+        for r in auto_cand_rows
+    ]
+    for s in deep_states:
         if s["needs_deep_review"] and s["current_analysis_id"]:
             tasks.append({
                 "kind": "review_deep",
@@ -769,19 +797,47 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "cta": "Abrir DEEP",
             })
         elif s["can_run_technical"] and not s["current_technical_plan_id"]:
-            # Only nudge Technical for companies that have finished DEEP and no plan yet
-            tasks.append({
-                "kind": "run_technical",
-                "priority": 3,
-                "severity": "blue",
-                "cik": s["cik"],
-                "ticker": s["ticker"],
-                "strategy_id": s["strategy_id"],
-                "title": f"Calcular análisis técnico de {s['ticker']} ({s['strategy_label']})",
-                "detail": "DEEP completado. El análisis técnico indicará si hay un tramo de entrada disponible.",
-                "url": f"/technical?ticker={s['ticker']}&strategy={s['strategy_id']}",
-                "cta": "Ir a Análisis técnico",
-            })
+            # 2-stage Watchlist harmony: skip nagging for Technical when price is clearly above DEEP ceiling (> +5%)
+            aid_cur = s["current_analysis_id"]
+            skip_far_above = False
+            if aid_cur:
+                px_r = conn.execute(
+                    "SELECT price_usd FROM tracking_snapshot WHERE cik=? AND price_usd IS NOT NULL "
+                    "ORDER BY as_of DESC LIMIT 1",
+                    (s["cik"],),
+                ).fetchone()
+                cur_px = float(px_r["price_usd"]) if px_r else None
+                if cur_px is None:
+                    a_px = conn.execute("SELECT price FROM analysis WHERE id=?", (aid_cur,)).fetchone()
+                    cur_px = float(a_px["price"]) if (a_px and a_px["price"]) else None
+                sc_b = conn.execute(
+                    "SELECT value_low FROM scenario WHERE analysis_id=? AND name='base' LIMIT 1", (aid_cur,)
+                ).fetchone()
+                num_w = conn.execute(
+                    "SELECT json_extract(content, '$.comparison.weighted_value') AS wv "
+                    "FROM result WHERE analysis_id=? AND name='numbers' LIMIT 1", (aid_cur,)
+                ).fetchone()
+                ceils = [
+                    float(x) for x in (
+                        sc_b["value_low"] if sc_b else None,
+                        num_w["wv"] if num_w else None,
+                    ) if x is not None and float(x) > 0
+                ]
+                if cur_px and ceils and cur_px > min(ceils) * 1.05:
+                    skip_far_above = True
+            if not skip_far_above:
+                tasks.append({
+                    "kind": "run_technical",
+                    "priority": 3,
+                    "severity": "blue",
+                    "cik": s["cik"],
+                    "ticker": s["ticker"],
+                    "strategy_id": s["strategy_id"],
+                    "title": f"Calcular análisis técnico de {s['ticker']} ({s['strategy_label']})",
+                    "detail": "DEEP completado y cerca o bajo precio máximo. El análisis técnico propone los tramos de entrada.",
+                    "url": f"/technical?ticker={s['ticker']}&strategy={s['strategy_id']}",
+                    "cta": "Ir a Análisis técnico",
+                })
 
     if new_deep_candidates:
         sample = ", ".join(f"{c['ticker']} ({c['strategy_label']})" for c in new_deep_candidates[:4])
@@ -796,7 +852,7 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
             "cta": "Ver candidatas en FAST",
         })
 
-    # 6. Revisar Watchlist if Macro alert >= 2 (Tensión / Pánico)
+    # 6. Volatility notice linking to Watchlist when Macro alert >= 2 (Tensión / Pánico)
     if macro_row and int(macro_row["alert_level"] or 0) >= 2:
         wl_cnt = int(conn.execute("SELECT COUNT(*) FROM watchlist_item WHERE status = 'active'").fetchone()[0])
         if wl_cnt > 0:
@@ -804,10 +860,10 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                 "kind": "review_watchlist",
                 "priority": 2,
                 "severity": "red" if int(macro_row["alert_level"]) >= 3 else "amber",
-                "title": f"Revisar Watchlist (Macro en {macro_row['alert_label']})",
-                "detail": f"Entorno tenso en mercado; revisa tus {wl_cnt} empresa(s) en Watchlist por si entran en rango atractivo.",
+                "title": f"Volatilidad alta ({macro_row['alert_label']}) · abrir Watchlist",
+                "detail": f"Aviso informativo: el mercado está tenso; consulta tus {wl_cnt} empresa(s) en Watchlist por si alguna ha bajado a precio atractivo.",
                 "url": "/watchlist",
-                "cta": "Ir a Watchlist",
+                "cta": "Abrir Watchlist",
             })
 
     tasks.sort(key=lambda t: (t["priority"], t["title"]))
@@ -836,29 +892,125 @@ def _macro_fast_suggestions(conn, latest):
     return {sid for sid in VALID_STRATEGIES if sid in before and sid in after and after[sid] > before[sid]}, transition
 
 
+_BIAS_GROUP_LABELS = {
+    "universe": "Universo",
+    "survivors": "Supervivientes",
+    "scored": "Puntuadas",
+    "selected": "Seleccionadas",
+    "top_decile": "Top 10 %",
+    "top_10": "Top 10",
+    "top_20": "Top 20",
+    "top_30": "Top 30",
+    "manual": "Zona manual",
+    "blocked": "Descartadas",
+}
+
+_BIAS_METRIC_LABELS: Dict[str, Tuple[str, str]] = {
+    "count": ("Número de empresas", "int"),
+    "market_cap_usd_median": ("Capitalización mediana", "musd"),
+    "revenue_ttm_median": ("Ingresos 12m (mediana)", "musd"),
+    "revenue_cagr_3y_median": ("Crecimiento ingresos 3a (mediana)", "pct"),
+    "revenue_growth_ttm_yoy_median": ("Crecimiento ingresos 12m (mediana)", "pct"),
+    "roic_median": ("ROIC mediano", "pct"),
+    "operating_margin_median": ("Margen operativo mediano", "pct"),
+    "fcf_margin_median": ("Margen FCF mediano", "pct"),
+    "dividend_payers_share": ("Empresas con dividendo", "pct"),
+    "dividend_yield_median": ("Rentabilidad por dividendo (mediana)", "pct"),
+    "dividend_yield_mean": ("Rentabilidad por dividendo (media)", "pct"),
+    "shareholder_yield_median": ("Retorno al accionista (mediana)", "pct"),
+    "shareholder_yield_mean": ("Retorno al accionista (media)", "pct"),
+    "quality_median": ("Calidad mediana", "num1"),
+    "valuation_median": ("Valoración mediana", "num1"),
+    "combined_median": ("Puntuación combinada mediana", "num1"),
+    "net_debt_to_ebitda_median": ("Deuda neta / EBITDA (mediana)", "num1"),
+    "beta_median": ("Beta mediana", "num2"),
+    "age_years_median": ("Antigüedad cotizada (años)", "num1"),
+    "profitability_share": ("Empresas rentables", "pct"),
+    "positive_fcf_share": ("Con flujo de caja positivo", "pct"),
+}
+
+
+def _fmt_bias_val(key: str, val: Any, kind: str = "auto") -> str:
+    if val is None or val == "":
+        return "—"
+    if isinstance(val, bool):
+        return "Sí" if val else "No"
+    if isinstance(val, (int, float)):
+        fv = float(val)
+        if kind == "int" or key.endswith("_count") or key == "count":
+            return f"{int(round(fv)):,}".replace(",", ".")
+        if kind == "musd" or "market_cap" in key or ("usd" in key and abs(fv) >= 1e5):
+            return f"{fv / 1e6:,.0f} M$".replace(",", ".")
+        if kind == "pct" or key.endswith(("_share", "_pct", "_yield_median", "_margin_median", "_cagr_3y_median", "_yoy_median")):
+            return f"{fv * 100:.1f} %".replace(".", ",")
+        if kind == "num2":
+            return f"{fv:.2f}".replace(".", ",")
+        if kind == "num1":
+            return f"{fv:.1f}".replace(".", ",")
+        return f"{fv:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    if isinstance(val, dict):
+        pairs = []
+        for sk, sv in list(val.items())[:5]:
+            s_txt = f"{float(sv) * 100:.1f} %".replace(".", ",") if isinstance(sv, float) and 0 <= sv <= 1 else str(sv)
+            pairs.append(f"{sk}: {s_txt}")
+        return " · ".join(pairs)
+    return str(val)
+
+
 def _render_bias_html(bias_report: Any, scores_payload: Dict[str, Any], sel_cfg: Dict[str, Any]) -> str:
-    """Renders a compact HTML summary of FAST cohort biases + auto/manual selectable companies."""
+    """Renders a clean Spanish comparison table of FAST cohort statistics + selectable companies."""
     auto_t = float(sel_cfg.get("auto_threshold", 85))
     manual_t = float(sel_cfg.get("manual_threshold", 75))
     qmin = float(sel_cfg.get("min_quality", 60))
-    parts: List[str] = []
-    parts.append(
-        f"<p class='small text-secondary mb-2'>Umbrales activos: calidad mínima <strong>{qmin:g}</strong> · "
+    parts: List[str] = [
+        f"<p class='small text-secondary mb-3'>Umbrales activos: calidad mínima <strong>{qmin:g}</strong> · "
         f"selección automática <strong>≥ {auto_t:g}</strong> · zona manual <strong>{manual_t:g}–{auto_t:g}</strong>.</p>"
-    )
+    ]
     if isinstance(bias_report, dict):
-        items = []
+        cohort_keys = [k for k, v in bias_report.items() if isinstance(v, dict) and k in _BIAS_GROUP_LABELS]
+        if not cohort_keys:
+            cohort_keys = [
+                k for k, v in bias_report.items()
+                if isinstance(v, dict) and any(isinstance(sv, (int, float)) for sv in v.values())
+            ]
+        if cohort_keys:
+            metric_keys: List[str] = []
+            for ck in cohort_keys:
+                for mk, mv in bias_report[ck].items():
+                    if isinstance(mv, (int, float, bool)) or mv is None:
+                        if mk not in metric_keys:
+                            metric_keys.append(mk)
+            if metric_keys:
+                parts.append("<div class='table-responsive mb-3'><table class='table table-sm align-middle mb-0'>")
+                parts.append("<thead><tr><th>Indicador</th>")
+                for ck in cohort_keys:
+                    col_lbl = _BIAS_GROUP_LABELS.get(ck, ck.replace("_", " ").capitalize())
+                    parts.append(f"<th class='text-end'>{html.escape(col_lbl)}</th>")
+                parts.append("</tr></thead><tbody>")
+                for mk in metric_keys:
+                    mlbl, mkind = _BIAS_METRIC_LABELS.get(mk, (mk.replace("_", " ").capitalize(), "auto"))
+                    parts.append(f"<tr><td class='small'>{html.escape(mlbl)}</td>")
+                    for ck in cohort_keys:
+                        cell = _fmt_bias_val(mk, bias_report[ck].get(mk), mkind)
+                        parts.append(f"<td class='text-end small num'>{html.escape(cell)}</td>")
+                    parts.append("</tr>")
+                parts.append("</tbody></table></div>")
+
+        # Remaining scalar or sector breakdown highlights
+        extras: List[str] = []
         for k, v in bias_report.items():
+            if k in cohort_keys or k in ("strategy_id", "data_cutoff", "generated_at"):
+                continue
+            lbl, kind = _BIAS_METRIC_LABELS.get(k, (k.replace("_", " ").capitalize(), "auto"))
             if isinstance(v, (int, float, str)):
-                items.append(f"<li><strong>{html.escape(str(k))}:</strong> {html.escape(str(v))}</li>")
-            elif isinstance(v, dict):
-                sub = ", ".join(f"{sk}: {sv}" for sk, sv in list(v.items())[:6])
-                items.append(f"<li><strong>{html.escape(str(k))}:</strong> {html.escape(sub)}</li>")
-        if items:
-            parts.append("<ul class='small mb-2'>" + "".join(items) + "</ul>")
+                extras.append(f"<li><strong>{html.escape(lbl)}:</strong> {html.escape(_fmt_bias_val(k, v, kind))}</li>")
+            elif isinstance(v, dict) and v:
+                extras.append(f"<li><strong>{html.escape(lbl)}:</strong> {html.escape(_fmt_bias_val(k, v, kind))}</li>")
+        if extras:
+            parts.append("<ul class='small mb-3'>" + "".join(extras[:10]) + "</ul>")
     elif isinstance(bias_report, str) and bias_report.strip():
         lines = [ln.strip() for ln in bias_report.splitlines() if ln.strip()][:20]
-        parts.append("<ul class='small mb-2'>" + "".join(f"<li>{html.escape(ln.lstrip('#-* '))}</li>" for ln in lines) + "</ul>")
+        parts.append("<ul class='small mb-3'>" + "".join(f"<li>{html.escape(ln.lstrip('#-* '))}</li>" for ln in lines) + "</ul>")
 
     comps = scores_payload.get("companies") or []
     sel_rows = []
@@ -868,16 +1020,18 @@ def _render_bias_html(bias_report: Any, scores_payload: Dict[str, Any], sel_cfg:
         if gate in ("auto", "manual"):
             sel_rows.append((gate, rec.get("ticker", ""), rec.get("name", ""), sel.get("combined"), (rec.get("quality") or {}).get("score")))
     if sel_rows:
-        parts.append("<div class='small fw-semibold mb-1'>Empresas seleccionables (automáticas y manuales):</div>")
-        parts.append("<ul class='small mb-0'>")
+        parts.append("<div class='small fw-semibold mb-2'>Empresas seleccionables (automáticas y manuales)</div>")
+        parts.append("<div class='table-responsive'><table class='table table-sm align-middle mb-0'>")
+        parts.append("<thead><tr><th>Empresa</th><th>Puerta</th><th class='text-end'>Combinada</th><th class='text-end'>Calidad</th></tr></thead><tbody>")
         for gate, tk, nm, comb, qual in sel_rows[:25]:
-            badge = "Automática" if gate == "auto" else "Manual"
-            c_txt = f"{float(comb):.1f}" if comb is not None else "—"
-            q_txt = f"{float(qual):.1f}" if qual is not None else "—"
+            badge = "<span class='pill pill-green'>Automática</span>" if gate == "auto" else "<span class='pill pill-blue'>Manual</span>"
+            c_txt = f"{float(comb):.1f}".replace(".", ",") if comb is not None else "—"
+            q_txt = f"{float(qual):.1f}".replace(".", ",") if qual is not None else "—"
             parts.append(
-                f"<li><strong>{html.escape(str(tk))}</strong> ({html.escape(str(nm))}) — {badge} · combinada {c_txt}, calidad {q_txt}</li>"
+                f"<tr><td class='small'><strong>{html.escape(str(tk))}</strong> <span class='text-secondary'>{html.escape(str(nm))}</span></td>"
+                f"<td>{badge}</td><td class='text-end small num'>{c_txt}</td><td class='text-end small num'>{q_txt}</td></tr>"
             )
-        parts.append("</ul>")
+        parts.append("</tbody></table></div>")
     return "\n".join(parts)
 
 

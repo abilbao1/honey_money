@@ -195,6 +195,11 @@ def _market(cik: str, ticker: str, cutoff: str, cf) -> Optional[Dict[str, float]
     c = Company(cf, dict(market, classes_included=classes), ticker, cutoff)
     price, cap, nd = c.value("price"), c.value("market_cap"), c.value("net_debt")
     rev, fcf = c.value("revenue_ttm"), c.value("fcf_after_sbc_ttm")
+    if fcf is None and rev and c.value("operating_cash_flow_ttm") is not None:
+        # Issuers like HRMY only report capex annually in 10-K: check numbers._fcf_sbc fallback
+        fcf_ttm = S.ttm(N._fcf_sbc(cf))
+        if fcf_ttm is not None:
+            fcf = fcf_ttm[1]
     if not (price and cap and rev and fcf is not None and nd is not None):
         return None
     return {"price": price, "shares": cap / price, "net_debt": nd}
@@ -969,6 +974,16 @@ def analyse(
         return stage("write")
     if errors:
         return _stop(stage("write"), comp.ticker, "el texto de la ficha", errors)
+    has_base_sc = bool(conn.execute(
+        "SELECT 1 FROM scenario WHERE analysis_id=? AND name='base' LIMIT 1", (aid,)
+    ).fetchone())
+    if b is None or not has_base_sc:
+        return _stop(
+            stage("numbers"),
+            comp.ticker,
+            "la valoración",
+            ["Faltan datos de mercado o flujo de caja para calcular escenarios y proyecciones; no se marca como completado."],
+        )
     stage("done")
     report.write(conn, aid, fast)
     return "done"

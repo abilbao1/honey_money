@@ -92,6 +92,16 @@ def set_company_target_weight(
     }
 
 
+def _sync_calendar_offline_safe(conn: sqlite3.Connection) -> None:
+    """Refreshes local `calendar_event` rows for tracked companies without network I/O."""
+    try:
+        from src.monitoring.calendar import sync_calendar
+
+        sync_calendar(conn, cutoff=date.today().isoformat(), online=False)
+    except Exception:
+        pass
+
+
 def add_to_watchlist(
     conn: sqlite3.Connection,
     ticker_or_cik: str,
@@ -102,6 +112,7 @@ def add_to_watchlist(
 ) -> Dict[str, Any]:
     from src import state as st
     from src.deep.current import current_analysis
+    from src.labels import strategy_label
 
     comp = resolve_us_company(conn, ticker_or_cik)
     st.ensure_company(conn, comp["cik"], comp["ticker"], comp["name"], comp["sic"], comp["industry_ff48"] or comp["industry_ff12"])
@@ -109,6 +120,15 @@ def add_to_watchlist(
     sid = normalize_strategy_id(strategy_id) if strategy_id else _default_strategy_for_cik(conn, comp["cik"])
     if sid in ("EXTERNAL", "UNASSIGNED", ""):
         raise ValueError("Para añadir a la Watchlist debes elegir una empresa con análisis DEEP completado.")
+    already_open = conn.execute(
+        "SELECT id FROM portfolio_position WHERE cik=? AND strategy_id=? AND status='open' LIMIT 1",
+        (comp["cik"], sid),
+    ).fetchone()
+    if already_open is not None:
+        raise ValueError(
+            f"{comp['ticker']} ya está abierta en tu Cartera bajo {strategy_label(sid)}. "
+            "No hace falta añadirla a la Watchlist con la misma estrategia."
+        )
     if current_analysis(conn, comp["cik"], sid) is None:
         raise ValueError(
             f"{comp['ticker']} no tiene un análisis DEEP completado en esta estrategia. "
@@ -145,6 +165,7 @@ def add_to_watchlist(
         item_id = cur.lastrowid
     st.sync_pair_state(conn, comp["cik"], sid, commit=False)
     conn.commit()
+    _sync_calendar_offline_safe(conn)
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
 
 
@@ -179,21 +200,32 @@ def archive_watchlist_item(conn: sqlite3.Connection, item_id: int, reason: str =
     )
     st.sync_pair_state(conn, row["cik"], row["strategy_id"], commit=False)
     conn.commit()
+    _sync_calendar_offline_safe(conn)
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
 
 
 def reactivate_watchlist_item(conn: sqlite3.Connection, item_id: int) -> Dict[str, Any]:
     from src import state as st
+    from src.labels import strategy_label
 
     row = conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone()
     if not row:
         raise ValueError(f"Elemento de Watchlist {item_id} no encontrado.")
+    already_open = conn.execute(
+        "SELECT id FROM portfolio_position WHERE cik=? AND strategy_id=? AND status='open' LIMIT 1",
+        (row["cik"], row["strategy_id"]),
+    ).fetchone()
+    if already_open is not None:
+        raise ValueError(
+            f"{row['ticker']} ya está abierta en tu Cartera bajo {strategy_label(row['strategy_id'])}."
+        )
     conn.execute(
         "UPDATE watchlist_item SET status='active', archived_at=NULL, archive_reason='' WHERE id=?",
         (item_id,),
     )
     st.sync_pair_state(conn, row["cik"], row["strategy_id"], commit=False)
     conn.commit()
+    _sync_calendar_offline_safe(conn)
     return dict(conn.execute("SELECT * FROM watchlist_item WHERE id=?", (item_id,)).fetchone())
 
 

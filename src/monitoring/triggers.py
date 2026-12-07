@@ -559,9 +559,21 @@ def _check_technical_entry_levels(
     except Exception:
         return None
 
+    # Check if the user ALREADY holds an open position for this CIK so we don't keep alerting on Tramo 1 / initial range
+    open_pos = conn.execute(
+        "SELECT id, strategy_id FROM portfolio_position WHERE cik=? AND status='open' LIMIT 1",
+        (cik,),
+    ).fetchone()
+    has_open_position = open_pos is not None
+    # Avoid firing duplicate initial-entry alert for a Watchlist copy of a CIK already held under another strategy
+    if open_pos is not None and open_pos["strategy_id"] and open_pos["strategy_id"] != strategy_id:
+        return None
+
     hits: List[str] = []
     for tr in plan.get("tranches") or []:
         if tr.get("status") not in ("AVAILABLE", "PENDING"):
+            continue
+        if has_open_position and tr.get("type") == "INITIAL":
             continue
         z = tr.get("zone")
         if z and z.get("lower_bound") is not None and z.get("upper_bound") is not None:
@@ -571,7 +583,7 @@ def _check_technical_entry_levels(
 
     align = plan.get("price_valuation_alignment") or {}
     att = align.get("attractive_range") or {}
-    if not hits and att.get("low") is not None and att.get("high") is not None:
+    if not hits and not has_open_position and att.get("low") is not None and att.get("high") is not None:
         if float(att["low"]) <= cur_price <= float(att["high"]):
             hits.append(f"rango atractivo ({F.price(att['low'])}–{F.price(att['high'])})")
 

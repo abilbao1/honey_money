@@ -119,6 +119,8 @@ def main(argv=None) -> int:
     p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
     p_ui.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
     p_ui.add_argument("--no-open", action="store_true", help="Do not open the browser automatically.")
+    p_ui.add_argument("--no-auto-update", action="store_true", help="Do not launch automatic startup update (Macro + tracked companies).")
+    p_ui.add_argument("--no-auto-shutdown", action="store_true", help="Keep server running after all browser tabs close.")
     p_ui.add_argument("--ssl-certfile", help="Optional TLS certificate path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--ssl-keyfile", help="Optional TLS private key path for local HTTPS (e.g. from mkcert).")
     p_ui.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development).")
@@ -438,7 +440,7 @@ def _ui(args, parser) -> None:
                 except OSError:
                     time.sleep(0.2)
         threading.Thread(target=_open_when_ready, daemon=True).start()
-    print(f"Federales UI disponible en {url} (Ctrl+C para detener)")
+    print(f"Honey Money disponible en {url} (Ctrl+C para detener)")
     import uvicorn
 
     kwargs = {
@@ -455,7 +457,24 @@ def _ui(args, parser) -> None:
     else:
         from src.ui.app import create_app
 
-        uvicorn.run(create_app(), **kwargs)
+        server_holder = {}
+
+        def _request_exit() -> None:
+            srv = server_holder.get("server")
+            if srv is not None:
+                srv.should_exit = True
+
+        app = create_app(
+            auto_update=not bool(getattr(args, "no_auto_update", False)),
+            auto_shutdown=not bool(getattr(args, "no_auto_shutdown", False)),
+            shutdown_enabled=True,
+            shutdown_callback=_request_exit,
+        )
+        cfg_kwargs = {k: v for k, v in kwargs.items() if k != "reload"}
+        config = uvicorn.Config(app, **cfg_kwargs)
+        server = uvicorn.Server(config)
+        server_holder["server"] = server
+        server.run()
 
 
 def _update(args) -> None:

@@ -115,6 +115,7 @@ class Job:
     result_url: str = ""
     logs: Deque[str] = field(default_factory=lambda: deque(maxlen=400))
     _proc: Optional[subprocess.Popen] = field(default=None, repr=False)
+    _pre_queue_reqs: set = field(default_factory=set, repr=False)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -251,6 +252,13 @@ class JobManager:
         finally:
             conn.close()
 
+        try:
+            from src.deep import llm as _deep_llm
+            _qd = _deep_llm.queue_dir()
+            pre_reqs = {p.name for p in _qd.glob("*.request.json")} if _qd.is_dir() else set()
+        except Exception:
+            pre_reqs = set()
+
         job = Job(
             id=job_id,
             action=action,
@@ -263,6 +271,7 @@ class JobManager:
             status="running",
             started_at=started,
             result_url=result_url,
+            _pre_queue_reqs=pre_reqs,
         )
         with self._lock:
             self._jobs[job_id] = job
@@ -274,6 +283,25 @@ class JobManager:
         thread = threading.Thread(target=self._run_worker, args=(job, cli_args), daemon=True)
         thread.start()
         return job
+
+    def _cleanup_queue_files(self, job: Job, drop_new_requests: bool = False) -> None:
+        """Prunes orphan `.response.json` files and (on cancellation) pending requests created by this job."""
+        if not db_path().is_file():
+            return
+        try:
+            from src.deep import llm as _deep_llm
+            qd = _deep_llm.queue_dir()
+            drop_set = None
+            if drop_new_requests and qd.is_dir():
+                cur_reqs = {p.name for p in qd.glob("*.request.json")}
+                drop_set = cur_reqs - set(job._pre_queue_reqs or set())
+            conn = connect()
+            try:
+                _deep_llm.prune_orphan_queue_files(conn, drop_request_names=drop_set)
+            finally:
+                conn.close()
+        except Exception:
+            pass
 
     def _persist_job(self, job: Job, pid: Optional[int] = None) -> None:
         try:
@@ -349,6 +377,7 @@ class JobManager:
                 job._proc = None
             if job.status == "done":
                 job.result_url = self._resolve_result_url(job)
+            self._cleanup_queue_files(job, drop_new_requests=(job.status == "cancelled"))
             self._persist_job(job)
         except Exception as exc:
             with self._lock:
@@ -378,6 +407,7 @@ class JobManager:
             _kill_process_tree(proc_to_kill)
 
         if job_obj is not None:
+            self._cleanup_queue_files(job_obj, drop_new_requests=True)
             self._persist_job(job_obj)
             return True
 

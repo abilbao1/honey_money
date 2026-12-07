@@ -1,8 +1,9 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The coding assistant of the user's subscription that answers the DEEP queue (data/deep/queue/) with the project skill deep-llm. No paid API. Light stages go to the cheap model, the rest to the better one.",
   "default_agent": "codex",
-  "max_rounds": 6,
+  "max_rounds": 10,
+  "max_zero_retries": 2,
   "timeout_seconds": 3600,
   "light_stages": ["reading", "news"],
   "agents": {
@@ -11,7 +12,7 @@
       "executable": "codex",
       "appx_package": "OpenAI.Codex",
       "appx_relative_path": "app/resources/codex.exe",
-      "args": ["exec", "-C", "{project}", "--add-dir", "{queue}", "-s", "workspace-write", "-c", "approval_policy=\"never\"", "--ephemeral", "-m", "{model}", "-"],
+      "args": ["exec", "-C", "{project}", "--add-dir", "{queue}", "-s", "workspace-write", "-c", "approval_policy=\"never\"", "-c", "model_reasoning_effort=\"medium\"", "--ephemeral", "-m", "{model}", "-"],
       "strip_env": ["OPENAI_API_KEY", "CODEX_API_KEY"],
       "models": {"light": "gpt-6-luna", "strong": "gpt-6.2-sol"}
     },

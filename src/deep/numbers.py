@@ -6,6 +6,7 @@ The LLM only proposes (year1_growth, half_life_years, fcf_margin) of each scenar
 revenue_growth, fcf_margin), with citations; everything here is computed from them and from companyfacts.
 """
 from dataclasses import replace
+from datetime import date
 import sqlite3
 import statistics
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,9 +20,75 @@ from src.financials.facts import CompanyFacts
 NAMES = ("price", "bear", "base", "bull")
 
 
+_ANNUAL_CAPEX_FALLBACK_MAX_DAYS = 540
+
+
+def _annual_capex_fallback_value(cf: CompanyFacts) -> Optional[Tuple[str, float]]:
+    """Latest annual capex `(period_end, value)` for issuers that omit quarterly capex in 10-Q filings."""
+    ann_map = getattr(cf, "annual", None)
+    if not isinstance(ann_map, dict):
+        return None
+    cap_dict = ann_map.get("capex")
+    if not isinstance(cap_dict, dict) or not cap_dict:
+        return None
+    best: Optional[Tuple[str, float]] = None
+    for end_key, fact in cap_dict.items():
+        try:
+            end_str = str(getattr(fact, "end", None) or end_key)[:10]
+            raw_val = getattr(fact, "val", fact)
+            if raw_val is None:
+                continue
+            val = float(raw_val)
+        except Exception:
+            continue
+        if best is None or end_str > best[0]:
+            best = (end_str, val)
+    return best
+
+
+def _fcf_sbc_with_meta(cf: CompanyFacts) -> Tuple[List[Tuple[str, float]], Optional[Dict[str, Any]]]:
+    """Quarterly `operating_cash_flow - capex - sbc`.
+
+    When an issuer reports fresh quarterly OCF (e.g. Harmony Biosciences / HRMY) but only discloses
+    capex annually in its 10-K, recent missing quarters fall back to `latest_annual_capex / 4` as
+    long as the annual capex end date is within 18 months (`_ANNUAL_CAPEX_FALLBACK_MAX_DAYS`).
+    Companies with explicit quarterly capex are completely untouched.
+    """
+    ocf = quarters(cf, "operating_cash_flow")
+    capex = dict(quarters(cf, "capex"))
+    sbc = dict(quarters(cf, "stock_based_compensation"))
+    ann = _annual_capex_fallback_value(cf)
+    ann_date = None
+    if ann is not None:
+        try:
+            ann_date = date.fromisoformat(ann[0])
+        except ValueError:
+            ann_date = None
+
+    out: List[Tuple[str, float]] = []
+    fallback_quarters = 0
+    for e, v in ocf:
+        if e in capex:
+            out.append((e, v - capex[e] - sbc.get(e, 0.0)))
+        elif ann is not None and ann_date is not None:
+            try:
+                gap = (date.fromisoformat(str(e)[:10]) - ann_date).days
+            except ValueError:
+                gap = _ANNUAL_CAPEX_FALLBACK_MAX_DAYS + 1
+            if 0 < gap <= _ANNUAL_CAPEX_FALLBACK_MAX_DAYS:
+                out.append((e, v - (ann[1] / 4.0) - sbc.get(e, 0.0)))
+                fallback_quarters += 1
+    meta = (
+        {"annual_capex": ann[1], "annual_as_of": ann[0], "quarters_prorated": fallback_quarters}
+        if fallback_quarters > 0 and ann is not None
+        else None
+    )
+    return out, meta
+
+
 def _fcf_sbc(cf: CompanyFacts) -> List[Tuple[str, float]]:
-    capex, sbc = dict(quarters(cf, "capex")), dict(quarters(cf, "stock_based_compensation"))
-    return [(e, v - capex.get(e, 0.0) - sbc.get(e, 0.0)) for e, v in quarters(cf, "operating_cash_flow") if e in capex]
+    rows, _ = _fcf_sbc_with_meta(cf)
+    return rows
 
 
 def history(cf: CompanyFacts, tax: float) -> Dict[str, Optional[float]]:
@@ -52,11 +119,21 @@ def history(cf: CompanyFacts, tax: float) -> Dict[str, Optional[float]]:
 def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_offs: Dict[str, Any],
          share_change: Optional[float], tax: float) -> Tuple[V.Base, List[Signal]]:
     """Starting point and the signals of the starting margin (reported and without one-offs)."""
-    rev, cash = ttm(quarters(cf, "revenue")), ttm(_fcf_sbc(cf))
+    fcf_rows, capex_fb = _fcf_sbc_with_meta(cf)
+    rev, cash = ttm(quarters(cf, "revenue")), ttm(fcf_rows)
     lo, hi = load()["valuation"]["share_change_bounds"]
     h = history(cf, tax)
     margin = cash[1] / rev[1]
     sigs = []
+    if capex_fb is not None:
+        sigs.append(Signal(
+            "fcf_after_sbc_margin_ttm",
+            margin,
+            rev[0],
+            f"(FCF − remuneración en acciones) / ingresos, 12 meses · "
+            f"capex trimestral ausente en {capex_fb['quarters_prorated']} trimestre(s) reciente(s): "
+            f"prorrateado del último 10-K ({capex_fb['annual_capex'] / 1e6:,.2f} M$ a {capex_fb['annual_as_of']})",
+        ))
     if one_offs["items"]:
         margin += one_offs["after_tax"] / rev[1]
         sigs.append(Signal("fcf_after_sbc_margin_adjusted", margin, rev[0],

@@ -300,76 +300,178 @@ def build_position_plan(
             })
     else:
         # Valid entry window below maximum_acceptable_price!
-        plan_status = "ENTER_INITIAL" if pos_pct == 0.0 else "ENTER_PARTIAL"
-        preferred_strategy = "STAGGERED_VALUE_ACCUMULATION" if is_stressed else "HYBRID_ENTRY"
-
-        if macro_level and align["status"] in ("IN_ATTRACTIVE_RANGE", "BELOW_ATTRACTIVE_RANGE"):
-            warnings.append(
-                "Oportunidad en vigilancia: clima macro tenso con precio en rango atractivo y tesis intacta; "
-                "se propone entrada escalonada empezando con tramo prudente."
-            )
-
-        init_conds = [
-            f"Precio actual ({price:.2f} $) dentro de límite de valoración (máx. {max_p:.2f} $)",
-            f"Tesis '{thesis_state}' (alerta {alert_level}) y extensión '{ext_status}'",
-        ]
-        if inside_zones:
-            z0 = inside_zones[0]
-            init_conds.append(f"Precio actualmente apoyado dentro de zona {z0['lower_bound']:.2f}–{z0['upper_bound']:.2f} $")
-
-        tranches.append({
-            "id": "TRAMO_1_INICIAL",
-            "type": "INITIAL",
-            "allocation_pct_of_target": tranche_weights[0],
-            "zone": (
-                {"lower_bound": inside_zones[0]["lower_bound"], "upper_bound": inside_zones[0]["upper_bound"], "strength": inside_zones[0].get("strength")}
-                if inside_zones else None
-            ),
-            "conditions": init_conds,
-            "status": "AVAILABLE",
-        })
-
-        # Remaining 2 tranches: distinct support pullbacks at least 0.35 ATR below current price
+        first_target_w = raw_weights[0] if raw_weights else 0.40
+        # Consider initial tranche filled once the open position covers >= 80% of Tramo 1 (handles whole-share rounding)
+        tranche1_filled = pos_pct >= (first_target_w * 0.80) and pos_pct > 0.0
         distinct_supports = [
             sup for sup in valid_supports
             if (price - float(sup["upper_bound"])) >= 0.35 * atr
         ] or valid_supports
-        for idx, sup in enumerate(distinct_supports[:2], start=1):
-            w_t = tranche_weights[idx] if idx < len(tranche_weights) else 0.0
-            tranches.append({
-                "id": f"TRAMO_{idx + 1}_SOPORTE",
-                "type": "AVERAGE_DOWN" if pos_pct > 0 else "PULLBACK",
-                "allocation_pct_of_target": w_t if allow_average_down else 0.0,
-                "zone": {"lower_bound": sup["lower_bound"], "upper_bound": sup["upper_bound"], "strength": sup.get("strength")},
-                "conditions": (
-                    [
-                        f"Llegada a zona de soporte {sup['lower_bound']:.2f}–{sup['upper_bound']:.2f} $ ({sup.get('strength')})",
-                        "Confirmar en el seguimiento DEEP que la tesis sigue intacta (alerta < 2)",
-                    ]
-                    if allow_average_down
-                    else ["Promediación bloqueada mientras persista alerta fundamental"]
-                ),
-                "status": "PENDING" if allow_average_down else "BLOCKED",
-            })
 
-        # If fewer than 2 supports exist below price, keep remaining capacity reserved for pullback or pyramiding
-        allocated = sum(t["allocation_pct_of_target"] for t in tranches)
-        unallocated = round(max(0.0, rem_cap - allocated), 4)
-        if unallocated >= 0.05:
+        if tranche1_filled:
+            # Tramo 1 already executed in portfolio: do NOT advertise it as AVAILABLE again!
+            filled_t1 = round(min(pos_pct, first_target_w), 4)
             tranches.append({
-                "id": "TRAMO_RESERVA",
-                "type": "PYRAMID" if allow_pyramiding else "PULLBACK",
-                "allocation_pct_of_target": unallocated,
+                "id": "TRAMO_1_INICIAL",
+                "type": "INITIAL",
+                "allocation_pct_of_target": 0.0,
+                "filled_pct_of_target": filled_t1,
+                "planned_pct_of_target": round(first_target_w, 4),
                 "zone": (
-                    {"lower_bound": valid_resistances[0]["lower_bound"], "upper_bound": valid_resistances[0]["upper_bound"]}
-                    if (allow_pyramiding and valid_resistances) else None
+                    {"lower_bound": inside_zones[0]["lower_bound"], "upper_bound": inside_zones[0]["upper_bound"], "strength": inside_zones[0].get("strength")}
+                    if inside_zones else None
                 ),
                 "conditions": [
-                    "Reserva de capital para apoyo en nueva estructura de soporte o futura piramidación con tesis reforzada",
-                    f"Siempre por debajo del techo de valoración ({max_p:.2f} $)",
+                    f"Ejecutado en cartera ({pos_pct:.0%} del objetivo cubierto; pendiente {rem_cap:.0%}).",
                 ],
-                "status": "PENDING",
+                "status": "FILLED",
             })
+
+            # Distribute remaining capacity proportionally over subsequent support tranches
+            tail_raw = raw_weights[1:] if len(raw_weights) > 1 else [1.0]
+            tail_sum = sum(tail_raw) or 1.0
+            rem_weights = [round(rem_cap * (w / tail_sum), 4) for w in tail_raw]
+
+            cum_filled = first_target_w
+            any_support_hit = False
+            for idx, sup in enumerate(distinct_supports[:2], start=1):
+                w_raw_step = raw_weights[idx] if idx < len(raw_weights) else 0.0
+                cum_next = cum_filled + w_raw_step
+                lo_s, hi_s = float(sup["lower_bound"]), float(sup["upper_bound"])
+                in_sup = (lo_s * 0.99 <= price <= hi_s * 1.01)
+                if pos_pct >= (cum_next * 0.90) and w_raw_step > 0:
+                    tranches.append({
+                        "id": f"TRAMO_{idx + 1}_SOPORTE",
+                        "type": "AVERAGE_DOWN",
+                        "allocation_pct_of_target": 0.0,
+                        "filled_pct_of_target": round(w_raw_step, 4),
+                        "zone": {"lower_bound": lo_s, "upper_bound": hi_s, "strength": sup.get("strength")},
+                        "conditions": [
+                            f"Tramo cubierto en cartera ({pos_pct:.0%} del objetivo acumulado).",
+                        ],
+                        "status": "FILLED",
+                    })
+                else:
+                    w_t = rem_weights[idx - 1] if (idx - 1) < len(rem_weights) else 0.0
+                    is_avail = bool(allow_average_down and in_sup)
+                    if is_avail:
+                        any_support_hit = True
+                    tranches.append({
+                        "id": f"TRAMO_{idx + 1}_SOPORTE",
+                        "type": "AVERAGE_DOWN",
+                        "allocation_pct_of_target": w_t if allow_average_down else 0.0,
+                        "zone": {"lower_bound": lo_s, "upper_bound": hi_s, "strength": sup.get("strength")},
+                        "conditions": (
+                            [
+                                f"Llegada a zona de soporte {lo_s:.2f}–{hi_s:.2f} $ ({sup.get('strength')})",
+                                "Confirmar en el seguimiento DEEP que la tesis sigue intacta (alerta < 2)",
+                            ]
+                            if allow_average_down
+                            else ["Promediación bloqueada mientras persista alerta fundamental"]
+                        ),
+                        "status": ("AVAILABLE" if is_avail else "PENDING") if allow_average_down else "BLOCKED",
+                    })
+                cum_filled = cum_next
+
+            allocated = sum(t["allocation_pct_of_target"] for t in tranches if t["status"] in ("AVAILABLE", "PENDING"))
+            unallocated = round(max(0.0, rem_cap - allocated), 4)
+            if unallocated >= 0.05:
+                tranches.append({
+                    "id": "TRAMO_RESERVA",
+                    "type": "PYRAMID" if allow_pyramiding else "PULLBACK",
+                    "allocation_pct_of_target": unallocated,
+                    "zone": (
+                        {"lower_bound": valid_resistances[0]["lower_bound"], "upper_bound": valid_resistances[0]["upper_bound"]}
+                        if (allow_pyramiding and valid_resistances) else None
+                    ),
+                    "conditions": [
+                        "Reserva de capital para apoyo en nueva estructura de soporte o futura piramidación con tesis reforzada",
+                        f"Siempre por debajo del techo de valoración ({max_p:.2f} $)",
+                    ],
+                    "status": "PENDING",
+                })
+
+            if any_support_hit:
+                plan_status = "ENTER_PARTIAL"
+                preferred_strategy = "SUPPORT_ADDITION"
+            else:
+                plan_status = "WAIT_FOR_PULLBACK"
+                preferred_strategy = "WAIT_NEXT_SUPPORT_TRANCHE"
+                warnings.append(
+                    f"Tramo inicial ya ejecutado en cartera ({pos_pct:.0%} del objetivo): "
+                    "esperar retroceso a un soporte inferior para añadir los siguientes tramos."
+                )
+        else:
+            plan_status = "ENTER_INITIAL" if pos_pct == 0.0 else "ENTER_PARTIAL"
+            preferred_strategy = "STAGGERED_VALUE_ACCUMULATION" if is_stressed else "HYBRID_ENTRY"
+
+            if macro_level and align["status"] in ("IN_ATTRACTIVE_RANGE", "BELOW_ATTRACTIVE_RANGE"):
+                warnings.append(
+                    "Oportunidad en vigilancia: clima macro tenso con precio en rango atractivo y tesis intacta; "
+                    "se propone entrada escalonada empezando con tramo prudente."
+                )
+
+            t1_alloc = tranche_weights[0] if pos_pct == 0.0 else round(max(0.0, first_target_w - pos_pct), 4)
+            init_conds = [
+                f"Precio actual ({price:.2f} $) dentro de límite de valoración (máx. {max_p:.2f} $)",
+                f"Tesis '{thesis_state}' (alerta {alert_level}) y extensión '{ext_status}'",
+            ]
+            if pos_pct > 0.0:
+                init_conds.append(f"Ya tienes {pos_pct:.0%} del objetivo; falta {t1_alloc:.0%} para completar el tramo 1.")
+            if inside_zones:
+                z0 = inside_zones[0]
+                init_conds.append(f"Precio actualmente apoyado dentro de zona {z0['lower_bound']:.2f}–{z0['upper_bound']:.2f} $")
+
+            tranches.append({
+                "id": "TRAMO_1_INICIAL",
+                "type": "INITIAL",
+                "allocation_pct_of_target": t1_alloc,
+                "filled_pct_of_target": round(pos_pct, 4) if pos_pct > 0.0 else 0.0,
+                "zone": (
+                    {"lower_bound": inside_zones[0]["lower_bound"], "upper_bound": inside_zones[0]["upper_bound"], "strength": inside_zones[0].get("strength")}
+                    if inside_zones else None
+                ),
+                "conditions": init_conds,
+                "status": "AVAILABLE",
+            })
+
+            # Remaining 2 tranches: distinct support pullbacks at least 0.35 ATR below current price
+            for idx, sup in enumerate(distinct_supports[:2], start=1):
+                w_t = tranche_weights[idx] if idx < len(tranche_weights) else 0.0
+                tranches.append({
+                    "id": f"TRAMO_{idx + 1}_SOPORTE",
+                    "type": "AVERAGE_DOWN" if pos_pct > 0 else "PULLBACK",
+                    "allocation_pct_of_target": w_t if allow_average_down else 0.0,
+                    "zone": {"lower_bound": sup["lower_bound"], "upper_bound": sup["upper_bound"], "strength": sup.get("strength")},
+                    "conditions": (
+                        [
+                            f"Llegada a zona de soporte {sup['lower_bound']:.2f}–{sup['upper_bound']:.2f} $ ({sup.get('strength')})",
+                            "Confirmar en el seguimiento DEEP que la tesis sigue intacta (alerta < 2)",
+                        ]
+                        if allow_average_down
+                        else ["Promediación bloqueada mientras persista alerta fundamental"]
+                    ),
+                    "status": "PENDING" if allow_average_down else "BLOCKED",
+                })
+
+            # If fewer than 2 supports exist below price, keep remaining capacity reserved for pullback or pyramiding
+            allocated = sum(t["allocation_pct_of_target"] for t in tranches)
+            unallocated = round(max(0.0, rem_cap - allocated), 4)
+            if unallocated >= 0.05:
+                tranches.append({
+                    "id": "TRAMO_RESERVA",
+                    "type": "PYRAMID" if allow_pyramiding else "PULLBACK",
+                    "allocation_pct_of_target": unallocated,
+                    "zone": (
+                        {"lower_bound": valid_resistances[0]["lower_bound"], "upper_bound": valid_resistances[0]["upper_bound"]}
+                        if (allow_pyramiding and valid_resistances) else None
+                    ),
+                    "conditions": [
+                        "Reserva de capital para apoyo en nueva estructura de soporte o futura piramidación con tesis reforzada",
+                        f"Siempre por debajo del techo de valoración ({max_p:.2f} $)",
+                    ],
+                    "status": "PENDING",
+                })
 
     # 7. Pyramiding plan block (explicitly showing all 3 gates)
     pyramid_level = round(float(valid_resistances[0]["upper_bound"]), 2) if valid_resistances else None

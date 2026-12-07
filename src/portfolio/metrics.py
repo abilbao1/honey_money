@@ -645,6 +645,10 @@ def evaluate_watchlist(
     archived_items: List[Dict[str, Any]] = []
     alerts: List[Dict[str, Any]] = []
 
+    open_pos_by_cik = {
+        str(r["cik"]): str(r["strategy_id"] or "EXTERNAL")
+        for r in conn.execute("SELECT cik, strategy_id FROM portfolio_position WHERE status='open'").fetchall()
+    }
     for it in all_rows:
         tk = it["ticker"].upper()
         cik = it["cik"]
@@ -677,6 +681,15 @@ def evaluate_watchlist(
             zone, zone_color, zone_label = "basic_only", "none", "Ficha básica sin LLM: sin techo"
 
         dist_eff = round(px / eff_ceiling - 1.0, 4) if (px is not None and eff_ceiling and eff_ceiling > 0) else None
+        max_p_val = deep.get("max_acceptable_price")
+        above_max = bool(px is not None and max_p_val is not None and max_p_val > 0 and px > max_p_val)
+        open_sid = open_pos_by_cik.get(cik)
+        in_pf_same = bool(open_sid and open_sid == sid)
+        in_pf_other = (
+            {"strategy_id": open_sid, "strategy_label": c["strategies"].get(open_sid, open_sid)}
+            if (open_sid and open_sid != sid)
+            else None
+        )
         raw_tw = it.get("target_weight")
         eff_tw = float(raw_tw) if (raw_tw is not None and float(raw_tw) > 0) else default_tw
         enriched = {
@@ -693,8 +706,12 @@ def evaluate_watchlist(
             "expected_return": deep.get("expected_return"),
             "expected_return_color": deep.get("expected_return_color"),
             "discount_rate": deep.get("discount_rate"),
-            "max_acceptable_price": deep.get("max_acceptable_price"),
+            "max_acceptable_price": max_p_val,
             "effective_ceiling": eff_ceiling,
+            "above_max_price": above_max,
+            "in_portfolio": bool(open_sid),
+            "in_portfolio_same_strategy": in_pf_same,
+            "in_portfolio_other_strategy": in_pf_other,
             "attractive_low": att_lo,
             "attractive_high": att_hi,
             "distance_to_max_pct": dist_eff,

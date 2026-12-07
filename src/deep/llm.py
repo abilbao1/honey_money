@@ -142,3 +142,54 @@ def answered() -> int:
     """Answers the skill has written that no DEEP run has picked up yet."""
     q = queue_dir()
     return len(list(q.glob("*.response.json"))) if q.is_dir() else 0
+
+
+def prune_orphan_queue_files(
+    conn: Optional[sqlite3.Connection] = None,
+    drop_request_names: Optional[set] = None,
+) -> Dict[str, int]:
+    """Deletes stale/orphan queue files:
+    - `.response.json` whose `.request.json` no longer exists (leftovers already superseded or tiny failures),
+    - `.request.json` / `.response.json` whose `key` is already cached in `llm_call`,
+    - optional explicit `.request.json` names produced by a cancelled job.
+    """
+    q = queue_dir()
+    if not q.is_dir():
+        return {"removed_requests": 0, "removed_responses": 0}
+    rem_req = 0
+    rem_resp = 0
+    req_keys = {p.name.replace(".request.json", "") for p in q.glob("*.request.json")}
+    cached_keys = set()
+    if conn is not None:
+        all_keys = req_keys | {p.name.replace(".response.json", "") for p in q.glob("*.response.json")}
+        if all_keys:
+            marks = ",".join("?" for _ in all_keys)
+            try:
+                rows = conn.execute(f"SELECT key FROM llm_call WHERE key IN ({marks})", tuple(all_keys)).fetchall()
+                cached_keys = {str(r["key"]) for r in rows}
+            except sqlite3.Error:
+                cached_keys = set()
+
+    for p in list(q.glob("*.response.json")):
+        key = p.name.replace(".response.json", "")
+        if key not in req_keys or key in cached_keys:
+            try:
+                p.unlink(missing_ok=True)
+                rem_resp += 1
+            except OSError:
+                pass
+
+    for p in list(q.glob("*.request.json")):
+        key = p.name.replace(".request.json", "")
+        if key in cached_keys or (drop_request_names and p.name in drop_request_names):
+            try:
+                p.unlink(missing_ok=True)
+                rem_req += 1
+                resp = q / f"{key}.response.json"
+                if resp.is_file():
+                    resp.unlink(missing_ok=True)
+                    rem_resp += 1
+            except OSError:
+                pass
+
+    return {"removed_requests": rem_req, "removed_responses": rem_resp}

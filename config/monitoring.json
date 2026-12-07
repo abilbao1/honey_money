@@ -84,7 +84,7 @@
       "watchlist_max_days": 365,
       "candidate_max_days": 90,
       "technical_max_days": 14,
-      "retention_days": 14,
+      "retention_days": 45,
       "macro_retention_days": 90
     },
     "resolvable_without_llm": [

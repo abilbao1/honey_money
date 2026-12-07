@@ -1,12 +1,19 @@
 """FastAPI application for the local federales web interface."""
-from datetime import date
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
-from typing import Any, Dict, List, Optional
+import signal
+import sqlite3
+import tempfile
+import threading
+import time
+from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import quote
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -94,7 +101,59 @@ _STATES_ES = {
     "estres": "estrés", "panico": "pánico", "ensanchandose": "ensanchándose", "estrechandose": "estrechándose",
     "empinandose_tras_inversion": "empinándose tras una inversión", "sin_dato": "sin dato", "correccion": "corrección",
     "bajo_media_200": "bajo la media de 200 sesiones", "mercado_bajista": "mercado bajista", "invertida": "invertida",
+    "altos": "alto", "bajos": "bajo", "medios": "medio", "neutral": "normal", "moderados": "moderado",
 }
+
+_TERMS_ES = {
+    "HIGH": "Alta",
+    "MEDIUM": "Media",
+    "LOW": "Baja",
+    "STRONG": "Fuerte",
+    "WEAK": "Débil",
+    "MODERATE": "Moderada",
+    "AVAILABLE": "Disponible",
+    "PENDING": "Pendiente",
+    "FILLED": "Ejecutado",
+    "BLOCKED": "Bloqueada",
+    "NORMAL": "Normal",
+    "EXTENDED": "Extendida",
+    "HIGHLY_EXTENDED": "Muy extendida",
+    "OVEREXTENDED": "Sobreextendida",
+    "OVERSOLD": "Sobreventa",
+    "BROKEN_RESISTANCE": "Resistencia rota",
+    "BROKEN_SUPPORT": "Soporte roto",
+    "OUTPERFORMING": "Superando al índice",
+    "UNDERPERFORMING": "Por debajo del índice",
+    "INLINE": "En línea con el índice",
+    "UPTREND": "Tendencia alcista",
+    "STRONG_UPTREND": "Tendencia alcista fuerte",
+    "DOWNTREND": "Tendencia bajista",
+    "STRONG_DOWNTREND": "Tendencia bajista fuerte",
+    "RANGE": "Rango lateral",
+    "TRANSITION": "Transición",
+    "TREND_BROKEN": "Fin de tendencia",
+    "EARLY_WARNING": "Aviso temprano",
+    "INTACT": "Tendencia intacta",
+    "INSUFFICIENT_DATA": "Sin datos suficientes",
+    "INITIAL": "Inicial",
+    "PULLBACK": "Retroceso",
+    "AVERAGE_DOWN": "Promediación",
+    "PYRAMID": "Piramidación",
+    "green": "Verde",
+    "amber": "Ámbar",
+    "red": "Rojo",
+    "none": "Sin dato",
+    "GREEN": "Verde",
+    "AMBER": "Ámbar",
+    "RED": "Rojo",
+}
+
+
+def _fmt_term_es(v: Any) -> str:
+    s = str(v or "").strip()
+    if not s:
+        return "—"
+    return _TERMS_ES.get(s, _TERMS_ES.get(s.upper(), s.replace("_", " ")))
 
 
 def _fmt_state(v: Any) -> str:
@@ -128,8 +187,69 @@ def _redirect_msg(url: str, msg: str = "", err: str = "") -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="Federales", docs_url=None, redoc_url=None)
+def create_app(
+    auto_update: bool = False,
+    auto_shutdown: bool = False,
+    shutdown_enabled: bool = False,
+    shutdown_callback: Optional[Callable[[], None]] = None,
+    heartbeat_timeout_seconds: float = 65.0,
+) -> FastAPI:
+    hb_state: Dict[str, Any] = {
+        "last_seen": None,
+        "stop_event": threading.Event(),
+        "shutdown_triggered": False,
+    }
+
+    def _trigger_shutdown() -> None:
+        if hb_state["shutdown_triggered"]:
+            return
+        hb_state["shutdown_triggered"] = True
+        hb_state["stop_event"].set()
+        if shutdown_callback is not None:
+            shutdown_callback()
+        elif shutdown_enabled or auto_shutdown:
+            try:
+                os.kill(os.getpid(), signal.SIGTERM)
+            except OSError:
+                pass
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        # Clean orphaned LLM queue files gently at real startup
+        if auto_update:
+            try:
+                from src.db import db_path
+                from src.deep import llm as _deep_llm
+                if db_path().is_file():
+                    with connect() as _c:
+                        _deep_llm.prune_orphan_queue_files(_c)
+                if "global:update" not in job_manager.active_scopes():
+                    job_manager.start(
+                        action="update_full",
+                        label="Actualización automática inicial (Macro y seguidas)",
+                        cli_args=["macro", "--include-tracked"],
+                        scope_key="global:update",
+                    )
+            except Exception:
+                pass
+        if auto_shutdown:
+            def _watch_heartbeat() -> None:
+                stop_ev = hb_state["stop_event"]
+                while not stop_ev.wait(5.0):
+                    last_ts = hb_state["last_seen"]
+                    if last_ts is None:
+                        continue
+                    idle = time.monotonic() - float(last_ts)
+                    if idle >= float(heartbeat_timeout_seconds) and job_manager.running_count() == 0:
+                        _trigger_shutdown()
+                        return
+            threading.Thread(target=_watch_heartbeat, daemon=True, name="hm-heartbeat").start()
+        try:
+            yield
+        finally:
+            hb_state["stop_event"].set()
+
+    app = FastAPI(title="Honey Money", docs_url=None, redoc_url=None, lifespan=_lifespan)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -138,6 +258,7 @@ def create_app() -> FastAPI:
     templates.env.filters["industry"] = industry_label
     templates.env.filters["strategy"] = D.strategy_label
     templates.env.filters["state"] = _fmt_state
+    templates.env.filters["term_es"] = _fmt_term_es
     from src.user_settings import NO_LLM_BLIND_SPOTS
     templates.env.globals["no_llm_blind_spots"] = NO_LLM_BLIND_SPOTS
     templates.env.filters["plan_status"] = _fmt_plan_status
@@ -163,20 +284,40 @@ def create_app() -> FastAPI:
             "llm_queue": D.llm_queue_state(job_manager.running_count() > 0),
             "llm_enabled": deep_llm.is_llm_enabled(),
             "llm_mode_label": deep_llm.mode_label(deep_llm.mode()),
+            "auto_shutdown_enabled": bool(auto_shutdown),
+            "shutdown_enabled": bool(shutdown_enabled or auto_shutdown),
             "today_iso": date.today().isoformat(),
             "flash_msg": request.query_params.get("msg", ""),
             "flash_err": request.query_params.get("err", ""),
             **extra,
         }
 
-    # --- Minimalist Dashboard (4 clean blocks) ---
+    # --- App lifecycle: browser heartbeat & explicit shutdown ---
+    @app.post("/api/heartbeat")
+    def api_heartbeat():
+        hb_state["last_seen"] = time.monotonic()
+        return JSONResponse({
+            "ok": True,
+            "auto_shutdown": bool(auto_shutdown),
+            "running_jobs": job_manager.running_count(),
+        })
+
+    @app.post("/api/shutdown")
+    def api_shutdown():
+        if not (shutdown_enabled or auto_shutdown or shutdown_callback is not None):
+            return JSONResponse({"ok": True, "simulated": True, "message": "Cierre simulado en modo de prueba."})
+        threading.Timer(0.25, _trigger_shutdown).start()
+        return JSONResponse({"ok": True, "message": "Cerrando Honey Money… ya puedes cerrar esta pestaña."})
+
+    # --- Dashboard (2 tabs: Resumen & Desde tu última revisión) ---
     @app.get("/", response_class=HTMLResponse)
-    def dashboard(request: Request):
+    def dashboard(request: Request, tab: str = "resumen"):
+        active_tab = tab if tab in ("resumen", "revision") else "resumen"
         summary = D.load_dashboard_summary()
         return templates.TemplateResponse(
             request,
             "dashboard.html",
-            _ctx(request, "dashboard", "Inicio", summary=summary),
+            _ctx(request, "dashboard", "Inicio", summary=summary, active_tab=active_tab),
         )
 
     # --- Macro ---
@@ -213,14 +354,54 @@ def create_app() -> FastAPI:
     @app.get("/deep", response_class=HTMLResponse)
     def deep_index(request: Request, strategy: Optional[str] = None, all_versions: bool = False):
         view = D.list_deep_analyses(strategy_filter=strategy or None, latest_only=not all_versions)
+        optimism_watch: List[Dict[str, Any]] = []
+        try:
+            from src.study import track_record as TR
+            with connect() as _c:
+                cal = TR.load_projection_calibration(_c, include_controls=False)
+                optimism_watch = list(cal.get("upside_notes") or [])
+        except Exception:
+            optimism_watch = []
         return templates.TemplateResponse(
             request,
             "deep_index.html",
-            _ctx(request, "deep", "DEEP · Análisis fundamental", view=view, all_versions=all_versions),
+            _ctx(
+                request,
+                "deep",
+                "DEEP · Análisis fundamental",
+                view=view,
+                all_versions=all_versions,
+                optimism_watch=optimism_watch,
+            ),
         )
 
     @app.get("/deep/{analysis_id}", response_class=HTMLResponse)
     def deep_detail(request: Request, analysis_id: int):
+        """Renders the DEEP sheet directly inside the unified Vista 360° (HTTP 200, no separate layout)."""
+        conn = connect()
+        try:
+            row = conn.execute(
+                "SELECT a.id, a.cik, a.strategy_id, a.cutoff, c.ticker "
+                "FROM analysis a JOIN company c ON c.cik = a.cik WHERE a.id = ?",
+                (analysis_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="Análisis DEEP no encontrado")
+        tok = (row["ticker"] or row["cik"]).upper()
+        view_360 = D.load_company_360_view(
+            ticker_or_cik=tok,
+            strategy_id=row["strategy_id"] or None,
+            analysis_id=analysis_id,
+            active_tab="deep",
+        )
+        if view_360 and view_360.get("deep_view"):
+            return templates.TemplateResponse(
+                request,
+                "company_360.html",
+                _ctx(request, "deep", f"{view_360['ticker']} — DEEP ({row['cutoff']})", view=view_360),
+            )
         view = D.load_deep_company_view(analysis_id)
         if not view:
             raise HTTPException(status_code=404, detail="Análisis DEEP no encontrado")
@@ -378,13 +559,15 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
-    # --- Portfolio (Phase 3) ---
+    # --- Portfolio (2 tabs: Posiciones & Rentabilidad y análisis) ---
     @app.get("/portfolio", response_class=HTMLResponse)
     def portfolio_page(
         request: Request,
+        tab: str = "posiciones",
         prefill_ticker: str = "",
         prefill_strategy: str = "",
     ):
+        active_tab = tab if tab in ("posiciones", "rentabilidad") else "posiciones"
         view = D.load_portfolio_view()
         return templates.TemplateResponse(
             request,
@@ -394,6 +577,7 @@ def create_app() -> FastAPI:
                 "portfolio",
                 "Portfolio · Cartera",
                 view=view,
+                active_tab=active_tab,
                 prefill_ticker=prefill_ticker.upper(),
                 prefill_strategy=prefill_strategy,
             ),
@@ -457,13 +641,32 @@ def create_app() -> FastAPI:
                 sid_clean = "EXTERNAL"
 
             px = float(price_usd.replace(",", "."))
+            is_sell = str(trade_type or "").strip().upper() == "SELL"
+            if not is_sell and entry_mode.strip().lower() != "external" and sid_clean and sid_clean != "EXTERNAL":
+                from src.portfolio.metrics import deep_snapshot_for_pair
+                from src.portfolio.market import resolve_us_company
+                try:
+                    comp_chk = resolve_us_company(conn, tk_clean)
+                    has_open = conn.execute(
+                        "SELECT 1 FROM portfolio_position WHERE cik=? AND status='open' LIMIT 1",
+                        (comp_chk["cik"],),
+                    ).fetchone()
+                    if has_open is None:
+                        snap_chk = deep_snapshot_for_pair(conn, comp_chk["cik"], sid_clean, px, trade_date or date.today().isoformat())
+                        max_p_chk = snap_chk.get("max_acceptable_price")
+                        if max_p_chk is not None and px > float(max_p_chk):
+                            return _redirect_msg(
+                                dest,
+                                err=f"{tk_clean} supera su precio máximo aceptable DEEP ({_fmt_usd(max_p_chk)} frente a {_fmt_usd(px)}). No se puede añadir como nueva entrada de estrategia.",
+                            )
+                except ValueError:
+                    pass
             if price_confirmed != "1":
                 warn = pf_store.check_trade_price(conn, tk_clean, trade_date or date.today().isoformat(), px)
                 if warn:
                     return _redirect_msg(dest, err=warn["message"] + " No se ha registrado: vuelve a enviarla y confirma el aviso.")
             tw_raw = _opt_float(target_weight_pct)
             tw = (tw_raw / 100.0) if tw_raw is not None else None
-            is_sell = str(trade_type or "").strip().upper() == "SELL"
             comm_opt = _opt_float(commission_usd)
             res = pf_store.record_trade(
                 conn,
@@ -584,14 +787,15 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
-    # --- Settings · Data Quality (`federales health`, Task 3.6) ---
+    # --- Settings (2 tabs: Tus ajustes & Calidad de datos SEC) ---
     @app.get("/settings", response_class=HTMLResponse)
-    def settings_page(request: Request):
+    def settings_page(request: Request, tab: str = "general"):
+        active_tab = tab if tab in ("general", "datos") else "general"
         view = D.load_settings_health_view()
         return templates.TemplateResponse(
             request,
             "settings.html",
-            _ctx(request, "settings", "Ajustes", view=view, user=D.load_user_settings_view()),
+            _ctx(request, "settings", "Ajustes", view=view, user=D.load_user_settings_view(), active_tab=active_tab),
         )
 
     @app.post("/settings/user")
@@ -631,8 +835,87 @@ def create_app() -> FastAPI:
         return Response(
             content=backup_bytes(),
             media_type="application/vnd.sqlite3",
-            headers={"Content-Disposition": f'attachment; filename="federales_{date.today().isoformat()}.db"'},
+            headers={"Content-Disposition": f'attachment; filename="honey_money_{date.today().isoformat()}.db"'},
         )
+
+    @app.post("/settings/restore")
+    async def settings_restore(backup_file: UploadFile = File(...)):
+        """Validates an uploaded SQLite backup, saves a safety copy of the current DB and restores it."""
+        from src import state as st
+        from src.db import db_path, migrate
+
+        if job_manager.running_count() > 0:
+            return _redirect_msg(
+                "/settings",
+                err="Hay una tarea en curso. Espera a que termine o cancélala antes de restaurar una copia.",
+            )
+        raw = await backup_file.read()
+        if not raw or len(raw) < 100 or not raw.startswith(b"SQLite format 3\x00"):
+            return _redirect_msg("/settings", err="El fichero subido no es una base de datos SQLite válida.")
+
+        required_tables = {"company", "analysis", "portfolio_position", "watchlist_item"}
+        tmp_path: Optional[Path] = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix="hm_restore_", suffix=".db", delete=False) as tf:
+                tf.write(raw)
+                tmp_path = Path(tf.name)
+
+            # Integrity + schema check on uploaded file
+            src_conn = sqlite3.connect(str(tmp_path))
+            try:
+                chk = src_conn.execute("PRAGMA integrity_check").fetchone()
+                if not chk or str(chk[0]).lower() != "ok":
+                    return _redirect_msg("/settings", err="La copia de seguridad está dañada (falló integrity_check).")
+                tables = {
+                    str(r[0]) for r in src_conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                }
+                missing = sorted(required_tables - tables)
+                if missing:
+                    return _redirect_msg(
+                        "/settings",
+                        err=f"La copia no corresponde a esta aplicación (faltan tablas: {', '.join(missing)}).",
+                    )
+
+                target = db_path()
+                target.parent.mkdir(parents=True, exist_ok=True)
+                safety_note = ""
+                if target.is_file():
+                    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+                    safety = target.with_name(f"federales.pre_restore_{stamp}.bak")
+                    cur_conn = sqlite3.connect(str(target))
+                    bak_conn = sqlite3.connect(str(safety))
+                    try:
+                        cur_conn.backup(bak_conn)
+                    finally:
+                        bak_conn.close()
+                        cur_conn.close()
+                    safety_note = f" Copia previa guardada en {safety.name}."
+
+                dst_conn = sqlite3.connect(str(target))
+                try:
+                    src_conn.backup(dst_conn)
+                finally:
+                    dst_conn.close()
+            finally:
+                src_conn.close()
+
+            # Apply any pending migrations & sync state cleanly
+            with connect(db_path()) as c_new:
+                migrate(c_new)
+                st.sync_all_states(c_new)
+            return _redirect_msg("/settings", msg=f"Copia restaurada correctamente.{safety_note}")
+        except sqlite3.DatabaseError as exc:
+            return _redirect_msg("/settings", err=f"No se pudo leer la base de datos: {exc}")
+        except Exception as exc:
+            return _redirect_msg("/settings", err=f"Error al restaurar la copia: {exc}")
+        finally:
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     @app.post("/settings/health/proposal/{proposal_id}/decide")
     def settings_health_decide(
@@ -666,15 +949,17 @@ def create_app() -> FastAPI:
         finally:
             conn.close()
 
-    # --- News, Events & Unified Calendar (Phase 4) ---
+    # --- News & Unified Calendar (2 separate tabs: Noticias | Calendario) ---
     @app.get("/news", response_class=HTMLResponse)
     def news_calendar_page(
         request: Request,
+        tab: str = "noticias",
         scope: str = "all",
         event_type: str = "all",
         agenda_days: int = 30,
         show_resolved: bool = False,
     ):
+        active_tab = tab if tab in ("noticias", "calendario") else "noticias"
         clean_scope = scope if scope in ("all", "portfolio", "watchlist") else "all"
         clean_type = event_type if event_type in ("all", "earnings", "dividend", "milestone") else "all"
         view = D.load_news_calendar_view(
@@ -686,7 +971,7 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(
             request,
             "news_calendar.html",
-            _ctx(request, "news", "Noticias, eventos y calendario", view=view),
+            _ctx(request, "news", "Noticias y calendario", view=view, active_tab=active_tab),
         )
 
     @app.get("/api/calendar/events")
@@ -873,7 +1158,13 @@ def create_app() -> FastAPI:
     ):
         from src.study import track_record as TR
 
-        active_tab = tab if tab in ("history", "forward", "calibration") else "history"
+        # Map legacy `calibration` tab cleanly into `forward` (Seguimiento real)
+        if tab == "calibration":
+            active_tab = "forward"
+        elif tab in ("history", "methodology", "forward"):
+            active_tab = tab
+        else:
+            active_tab = "history"
         include_ctrl = bool(controls)
         study_view = TR.load_study_summary()
         conn = connect()
@@ -1059,14 +1350,17 @@ def create_app() -> FastAPI:
             label = "Actualización rápida de precios"
             scope_key = "global:update"
         elif action == "macro":
+            from src.deep import llm as _deep_llm
+            # Follow Ajustes LLM mode automatically when explain is not explicitly forced off
+            use_explain = _deep_llm.is_llm_enabled() if explain is None else is_explain
             cli_args = ["macro", "--include-tracked"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
-            if is_explain:
+            if use_explain:
                 cli_args.append("--explain")
-            label = "Actualización general (Macro y empresas seguidas)" + (" con lectura IA" if is_explain else "")
+            label = "Actualizar Macro" + (" (con lectura IA)" if use_explain else " (mecánico)")
             scope_key = "global:update"
         elif action == "deep_review":
             if not clean_tickers:
@@ -1137,7 +1431,7 @@ def create_app() -> FastAPI:
                 cli_args.append("--offline")
                 cli_args += ["--cutoff", clean_cutoff or date.today().isoformat()]
             label = f"FAST ({D.strategy_label(norm_sid or cli_strat)})"
-            scope_key = f"fast:{cli_strat}"
+            scope_key = f"fast:{norm_sid or cli_strat}"
         elif action == "study_compare":
             cli_args = ["study", "compare", "--workers", "6"]
             if is_offline:
@@ -1173,6 +1467,12 @@ def create_app() -> FastAPI:
                 "partials/update_banner.html",
                 {"request": request, "job": job.to_dict()},
             )
+        ref = request.headers.get("Referer") or ""
+        if ref and "accept" in {k.lower() for k in request.headers.keys()} and "text/html" in (request.headers.get("Accept") or ""):
+            from urllib.parse import urlparse
+            parsed = urlparse(ref)
+            safe_path = parsed.path or "/"
+            return _redirect_msg(safe_path, msg=f"Tarea iniciada en segundo plano: {label}.")
         return JSONResponse({"job": job.to_dict()})
 
     @app.post("/jobs/{job_id}/cancel", response_class=HTMLResponse)

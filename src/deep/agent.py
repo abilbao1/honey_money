@@ -148,12 +148,27 @@ def answer_queue(echo: Callable[[str], None] = print) -> int:
 
 def run_until_answered(step: Callable[[], None], echo: Callable[[str], None] = print) -> None:
     """Runs a federales step; while it leaves requests in the queue, lets the assistant answer them and
-    runs the step again (it picks the answers up and may ask the next ones), up to max_rounds."""
-    for _ in range(load()["max_rounds"]):
+    runs the step again (it picks the answers up and may ask the next ones), up to max_rounds.
+
+    Automatically retries up to `max_zero_retries` consecutive times when an assistant pass finishes
+    with 0 newly written answers (avoids forcing the user to click multiple times on transient misses).
+    """
+    cfg = load()
+    max_rounds = int(cfg.get("max_rounds", 10))
+    max_zero_retries = int(cfg.get("max_zero_retries", 2))
+    zero_streak = 0
+    for _ in range(max_rounds):
         step()
         if not llm.is_llm_enabled() or not unanswered():
             return
-        if not answer_queue(echo):
+        answered_now = answer_queue(echo)
+        if answered_now > 0:
+            zero_streak = 0
+            continue
+        zero_streak += 1
+        if zero_streak > max_zero_retries:
+            echo(f"El asistente no contestó nuevas peticiones tras {zero_streak} intentos; se detiene la cola.")
             return
+        echo(f"  Reintentando automáticamente ({zero_streak}/{max_zero_retries}) las peticiones pendientes…")
     if unanswered():
-        echo(f"Quedan {len(unanswered())} peticiones tras {load()['max_rounds']} vueltas; vuelve a lanzar la tarea.")
+        echo(f"Quedan {len(unanswered())} peticiones tras {max_rounds} vueltas; vuelve a lanzar la tarea.")
