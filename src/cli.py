@@ -53,6 +53,7 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
+from typing import List
 
 from src import pipeline
 from src.deep import fmt as F
@@ -189,7 +190,11 @@ def main(argv=None) -> int:
     elif args.command == "macro":
         _with_agent(lambda: _macro(args), args)
     elif args.command == "technical":
-        _with_agent(lambda: _technical(args), args)
+        failed: list = []
+        _with_agent(lambda: failed.__setitem__(slice(None), _technical(args)), args)
+        if failed:
+            print(f"Técnico terminó con error en {len(failed)} empresa(s): {', '.join(failed)}.")
+            return 1
     elif args.command == "ui":
         _ui(args, parser)
     elif args.command == "update":
@@ -380,7 +385,8 @@ def _macro(args) -> None:
     print(f"Corte Macro {snap['cutoff']} guardado en la base de datos.")
 
 
-def _technical(args) -> None:
+def _technical(args) -> List[str]:
+    """Prints the plans; returns the tickers that ended in error (the command then exits with code 1)."""
     from src.deep import llm as deep_llm
     from src.technical import engine as tech_engine
 
@@ -394,7 +400,7 @@ def _technical(args) -> None:
     )
     if not rows:
         print("No se encontraron análisis DEEP terminados para los filtros indicados.")
-        return
+        return []
     waiting = 0
     skipped_no_llm = False
     for r in rows:
@@ -417,6 +423,7 @@ def _technical(args) -> None:
             f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "
             "(skill deep-llm); después vuelve a lanzar `federales technical ... --explain --offline`."
         )
+    return [r["ticker"] for r in rows if r["status"] != "ok"]
 
 
 def _ui(args, parser) -> None:

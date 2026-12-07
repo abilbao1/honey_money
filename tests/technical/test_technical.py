@@ -452,3 +452,32 @@ def test_trend_exit_detects_intact_vs_broken_trend_and_option2_plan():
     assert monitored["structural_support_level"] == te_dn["structural_support_level"]
 
 
+
+
+def test_technical_command_exits_with_error_when_a_company_fails(monkeypatch, capsys):
+    """A background task reads the exit code: a company without a plan must not look finished."""
+    from src import cli
+    from src.deep import agent
+    from src.technical import engine as tech_engine
+
+    monkeypatch.setattr(agent, "run_until_answered", lambda step: step())
+    monkeypatch.setattr(tech_engine, "run", lambda **kw: [{"status": "error", "ticker": "HRMY", "error": "sin escenarios"}])
+    assert cli.main(["technical", "--offline"]) == 1
+    assert "HRMY" in capsys.readouterr().out
+    monkeypatch.setattr(tech_engine, "run", lambda **kw: [])
+    assert cli.main(["technical", "--offline"]) == 0
+
+
+
+def test_trend_exit_uses_the_weekly_window_the_strategy_asks_for():
+    from src.technical import config as tcfg
+    from src.technical.profile import calculate_trend_exit
+
+    closes = [float(x) for x in range(1, 61)]                 # 60 weekly closes 1..60
+    weekly = pd.DataFrame({"close": closes})
+    feat = pd.DataFrame([{"close": 60.0, "sma50": 55.0, "sma50_slope_20d_ann": 0.1, "adx14": 25.0,
+                          "adx14_plus_di": 30.0, "adx14_minus_di": 10.0, "up_down_volume_ratio_20d": 1.2}])
+    for weeks in (40, 45, 50):
+        out = calculate_trend_exit(feat, weekly, [], [], [], 1.0, tcfg.load(), sma_weeks=weeks)
+        assert out["strategy_sma_weeks"] == weeks
+        assert out["strategy_sma_level"] == pytest.approx(sum(closes[-weeks:]) / weeks, abs=0.01)

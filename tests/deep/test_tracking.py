@@ -409,3 +409,15 @@ def test_deep_check_reads_the_market_snapshot_and_never_an_older_one(tmp_path, m
     assert T.latest_price("SPL", "2026-12-07", 100.0, "2026-11-22")[:2] == (110.0, "2026-12-04")
     # Only a snapshot older than the analysis: the analysis price wins
     assert T.latest_price("SPL", "2026-12-01", 100.0, "2026-11-22")[:2] == (100.0, "2026-11-22")
+
+
+
+def test_deep_check_on_a_past_cutoff_never_reviews_a_later_analysis(tmp_path, monkeypatch):
+    conn, a = _split_case(tmp_path, monkeypatch)
+    conn.execute("INSERT INTO analysis (id, cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, "
+                 "code_commit, price, created_at, updated_at) VALUES (2, '0000000004', 1, 'MID_LARGE_COMPOUNDER', "
+                 "'2026-12-05', 'done', '3.6.0', 'k2', 'c', 100.0, '2026-12-05', '2026-12-05')")
+    conn.execute("INSERT INTO result (analysis_id, name, content) SELECT 2, name, content FROM result WHERE analysis_id = 1")
+    conn.commit()
+    reviewed = [r["analysis_id"] for r in T.check(conn, "2026-12-01", only=["SPL"])]
+    assert reviewed == [1]

@@ -859,7 +859,10 @@ def check(conn: sqlite3.Connection, cutoff: str, only: Optional[List[str]] = Non
     from src.deep.current import current_analyses
     from src import state as _st
 
-    analyses = current_analyses(conn, only=only, strategy=strategy)
+    # A past cutoff sees the analyses as they were then (never one made later)
+    historical = cutoff < datetime.now(timezone.utc).date().isoformat()
+    analyses = current_analyses(conn, cutoff=cutoff if historical else None, only=only, strategy=strategy,
+                                exclude_controls=historical)
     rr_cur = conn.execute(
         "INSERT INTO review_run (kind, cutoff, started_at, total_targets) VALUES ('deep_check', ?, ?, ?)",
         (cutoff, _now(), len(analyses)),

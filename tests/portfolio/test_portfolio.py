@@ -215,6 +215,35 @@ def test_twr_eur_follows_the_exchange_rate_and_missing_series_never_means_parity
     assert pf["summary"]["total_value_eur"] == pytest.approx(1000.0 / 1.2, abs=0.01)
 
 
+
+def test_a_past_date_sees_the_portfolio_and_the_deep_as_they_were(tmp_path, monkeypatch):
+    """Evaluating on a past date never uses a DEEP made later, and a position sold later was still open."""
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    conn = connect(tmp_path / "t.db")
+    _seed_companies(conn)
+    first = _seed_deep(conn, cutoff="2026-01-10", price=100.0)
+    later = conn.execute(
+        "INSERT INTO analysis (cik, fast_run_id, strategy_id, cutoff, stage, deep_config_version, inputs_key, price) "
+        "SELECT cik, fast_run_id, strategy_id, '2026-03-10', 'done', deep_config_version, 'k_later', price "
+        "FROM analysis WHERE id = ?", (first,)).lastrowid
+    for tbl in ("signal", "scenario", "result"):
+        cols = [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})") if r[1] != "analysis_id"]
+        conn.execute(f"INSERT INTO {tbl} (analysis_id, {', '.join(cols)}) SELECT ?, {', '.join(cols)} FROM {tbl} "
+                     "WHERE analysis_id = ?", (later, first))
+    conn.commit()
+    store.record_trade(conn, "DECK", "BUY", "2026-01-12", shares=10, price_usd=100.0, strategy_id="VALUE_INVESTING",
+                       fx_eurusd=1.0, commission_usd=0.0)
+    store.record_trade(conn, "DECK", "SELL", "2026-03-20", shares=10, price_usd=120.0, strategy_id="VALUE_INVESTING",
+                       fx_eurusd=1.0, commission_usd=0.0, exit_reason="rebalanceo")
+    days = ["2026-01-12", "2026-02-02", "2026-03-20"]
+    mkt = {"DECK": _mk_df([(d, px, px, 0.0, 0.0) for d, px in zip(days, (100.0, 110.0, 120.0))]),
+           "SPY": _mk_df([(d, 500.0, 500.0, 0.0, 0.0) for d in days])}
+    pf = metrics.evaluate_portfolio(conn, mkt, _fx_df([("2026-01-12", 1.0)]), mkt["SPY"], "2026-02-02")
+    assert [p["ticker"] for p in pf["open_positions"]] == ["DECK"]
+    assert pf["summary"]["total_value_usd"] == pytest.approx(1100.0, abs=0.01)
+    assert pf["open_positions"][0]["analysis_id"] == first
+
+
 def test_split_adjustment_and_dividend_15pct_proposal_and_deep_recalc(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     conn = connect(tmp_path / "t.db")

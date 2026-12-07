@@ -259,8 +259,8 @@ def calculate_trend_exit(
             if len(wc) >= 50:
                 sma_50w = round(float(wc.tail(50).mean()), 2)
 
-    active_sma = sma_50w if active_w == 50 else sma_40w
-    if active_sma is None and df_weekly is not None and not df_weekly.empty and "close" in df_weekly.columns:
+    active_sma = None          # the window the strategy asks for (any number of weeks, not only 40 or 50)
+    if df_weekly is not None and not df_weekly.empty and "close" in df_weekly.columns:
         wc = pd.to_numeric(df_weekly["close"], errors="coerce").dropna()
         if len(wc) >= active_w:
             active_sma = round(float(wc.tail(active_w).mean()), 2)

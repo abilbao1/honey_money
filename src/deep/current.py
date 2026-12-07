@@ -43,8 +43,10 @@ def current_analysis(
     strategy_id: Optional[str] = None,
     cutoff: Optional[str] = None,
     mode: Optional[str] = None,
+    exclude_controls: bool = False,
 ) -> Optional[sqlite3.Row]:
-    """Returns the current finished analysis for `(cik, strategy_id)` under the prevalence rule."""
+    """Returns the current finished analysis for `(cik, strategy_id)` under the prevalence rule
+    (with `cutoff`, as it was on that date: nothing analysed later)."""
     sid = _norm_strategy(strategy_id)
     ck = str(cik).strip()
 
@@ -73,6 +75,8 @@ def current_analysis(
     if mode:
         where.append("a.mode = ?")
         params.append(mode)
+    if exclude_controls:
+        where.append("COALESCE(f.is_control, 0) = 0 AND instr(COALESCE(f.run_dir, ''), 'control_') = 0")
     sql = (
         f"SELECT {_SELECT_COLS} "
         "FROM analysis a "

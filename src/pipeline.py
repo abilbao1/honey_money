@@ -298,7 +298,8 @@ def score(run_dir: str, data_cutoff: Optional[str] = None, fetch_statements: boo
         finally:
             _conn.close()
     except Exception as exc:
-        logger.warning("No se pudo persistir el corte FAST en SQLite: %s", exc)
+        # The app reads FAST only from SQLite: a run it cannot see is a failed run, not a finished one
+        raise RuntimeError(f"El corte FAST se calculó en {run_path} pero no se pudo guardar en la base de datos: {exc}") from exc
     logger.info(f"Scored {len(records)} survivors; auto DEEP: {', '.join(out['selected']) or 'none'} "
                 f"(manual eligible: {len(out['manual_eligible'])})")
     return out

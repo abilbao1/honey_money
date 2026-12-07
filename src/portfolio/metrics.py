@@ -260,7 +260,8 @@ def deep_snapshot_for_pair(
     if not strategy_id or strategy_id in ("UNASSIGNED", "EXTERNAL"):
         return no_deep_snapshot()
 
-    row = current_analysis(conn, cik, strategy_id)
+    historical = as_of < date.today().isoformat()     # a past date sees the DEEP as it was then
+    row = current_analysis(conn, cik, strategy_id, cutoff=as_of if historical else None, exclude_controls=historical)
     if not row:
         return no_deep_snapshot()
 
@@ -878,7 +879,7 @@ def evaluate_portfolio(
 
         px, px_date = latest_close(market_data.get(tk), cutoff=as_of)
         eff_px = px if px is not None else last_trade_price_adj
-        is_open = pos["status"] == "open" and held_shares > 1e-6
+        is_open = held_shares > 1e-6          # on `as_of` (a position closed later was still open then)
 
         mkt_u = (held_shares * eff_px) if (is_open and eff_px is not None) else 0.0
         mkt_e = mkt_u / fx_now if fx_now else 0.0
