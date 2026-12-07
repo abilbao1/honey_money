@@ -11,7 +11,8 @@ debt also matches the sum of the debt lines of the balance sheet. Each figure en
     MISMATCH         the closest line differs by more: the figure must be reviewed
     NOT_PRESENTED    the statements have no line of that kind (e.g. diluted shares only in the notes)
     NOT_IN_CATALOG   the extraction has no value
-    NONE_REPORTED    (debt) the balance sheet reports no financial debt
+    NONE_REPORTED    (debt) neither the extraction nor the balance sheet has financial debt (a balance sheet with
+                     debt lines the extraction lacks is a MISMATCH)
 FCF is also contrasted: operating cash flow − capex of the extraction against the same difference of the lines
 found for them. The company ends as
     BLOCKED          a figure of `block_figures` (config/financial_data.json: ten_k_contrast) is a MISMATCH: it does
@@ -36,6 +37,10 @@ NOT_DEBT_LABEL = re.compile(
     re.I,
 )
 SHARE_LABEL = re.compile(r"weighted|diluted.*shares|shares.*diluted", re.I)
+# Figures whose sign is their meaning (a loss is not a profit of the same size). A statement may present a
+# loss as a positive number under a "loss" label; any other line must have the sign of the figure.
+SIGNED = {"operating_income", "net_income", "operating_cash_flow"}
+LOSS_LABEL = re.compile(r"\bloss", re.I)
 
 
 def latest_accession(c) -> Optional[str]:
@@ -48,6 +53,12 @@ def latest_accession(c) -> Optional[str]:
 
 def _matches(target: float, value: float, unit: float) -> bool:
     return abs(abs(value) - abs(target)) <= max(0.5 * unit, param("ten_k_contrast")["tolerance"] * abs(target))
+
+
+def _same_sign(target: float, value: float, label: str) -> bool:
+    if target == 0 or value == 0 or (target > 0) == (value > 0):
+        return True
+    return target < 0 < value and bool(LOSS_LABEL.search(label))
 
 
 def check(c, statements: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -70,6 +81,8 @@ def check(c, statements: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             if raw_fact is not None and getattr(raw_fact, "raw", None) is not None:
                 target = float(raw_fact.raw)
         pool = [x for x in lines if SHARE_LABEL.search(x[1]) and "per share" not in x[1].lower()] if shares else lines
+        if name in SIGNED:
+            pool = [x for x in pool if _same_sign(target, x[2], x[1])]
         if shares and not pool:
             out[name] = {"status": "NOT_PRESENTED", "value": target}
             continue
@@ -77,14 +90,19 @@ def check(c, statements: Optional[Dict[str, Any]]) -> Dict[str, Any]:
                 if _matches(target, v * (s["share_scale"] if shares else s["scale"]), s["share_scale"] if shares else s["scale"])]
         out[name] = _result(target, hits, pool, shares, close)
     debt = c.annual_debt(end).total
-    if debt is None:
+    balance = [s for s in statements["statements"] if ("balance" in s["title"].lower() or "financial condition"
+                                                      in s["title"].lower()) and "parenthetical" not in s["title"].lower()]
+    parts = [(label, v * balance[0]["scale"]) for label, v in balance[0]["rows"]
+             if v and DEBT_LABEL.search(label) and not NOT_DEBT_LABEL.search(label)] if balance else []
+    if debt is None and parts:
+        # The extraction has no debt but the balance sheet shows debt lines: not "no debt" but a gap to review
+        out["financial_debt"] = {"status": "MISMATCH", "value": None, "gap": None,
+                                 "closest": [[label[:100], val] for label, val in parts[:2]],
+                                 "reason": "the balance sheet shows debt the extraction does not have"}
+    elif debt is None:
         out["financial_debt"] = {"status": "NONE_REPORTED"}
     else:
         hits = [label for s, label, v in lines if _matches(debt, v * s["scale"], s["scale"])]
-        balance = [s for s in statements["statements"] if ("balance" in s["title"].lower() or "financial condition"
-                                                          in s["title"].lower()) and "parenthetical" not in s["title"].lower()]
-        parts = [(label, v * balance[0]["scale"]) for label, v in balance[0]["rows"]
-                 if DEBT_LABEL.search(label) and not NOT_DEBT_LABEL.search(label)] if balance else []
         debt_lines = list(lines)
         if parts:
             total = sum(v for _, v in parts)

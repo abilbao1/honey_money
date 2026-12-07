@@ -116,3 +116,36 @@ def test_finance_lease_rou_asset_is_excluded_from_debt_and_post_10k_split_uses_r
     assert r["figures"]["financial_debt"]["status"] == "MATCH"
     assert r["figures"]["shares_diluted_weighted_avg"]["status"] == "MATCH"
     assert r["status"] == "MATCH"
+
+
+def test_a_loss_never_matches_a_profit_of_the_same_size(monkeypatch):
+    """CRWD-like: an operating loss of 293.3 must not match a positive line of the same magnitude; it matches
+    the loss line in parentheses or a 'loss' line presented as a positive number."""
+    def income(line):
+        return {"accession": "A", "statements": [parse_statement(
+            "<table><tr><th>Statements of Operations - USD ($) $ in Millions</th></tr>"
+            "<tr><td>Total revenue</td><td>4,812.0</td></tr>"
+            f"{line}<tr><td>Net loss</td><td>(162.5)</td></tr></table>")]}
+    vals = {"revenue": 4_812e6, "operating_income": -293.3e6, "net_income": -162.5e6}
+    profit = income("<tr><td>Stock-based compensation expense</td><td>293.3</td></tr>")
+    r = contrast.check(_company(vals, None, monkeypatch), profit)
+    assert r["figures"]["operating_income"]["status"] == "MISMATCH" and r["status"] == "BLOCKED"
+    for line in ("<tr><td>Income (loss) from operations</td><td>(293.3)</td></tr>",
+                 "<tr><td>Loss from operations</td><td>293.3</td></tr>"):
+        r = contrast.check(_company(vals, None, monkeypatch), income(line))
+        assert r["figures"]["operating_income"]["status"] == "MATCH", line
+        assert r["figures"]["net_income"]["status"] == "MATCH"
+
+
+def test_debt_on_the_balance_sheet_that_the_extraction_lacks_is_flagged(monkeypatch):
+    """HUBS-like: convertible notes on the balance sheet but no debt in the extraction is not 'no debt'."""
+    bs = """<table><tr><th>Consolidated Balance Sheets - USD ($) $ in Thousands</th><th>Dec. 31, 2025</th></tr>
+    <tr><td>Total assets</td><td>3,854,200</td></tr>
+    <tr><td>Convertible senior notes</td><td>458,200</td></tr></table>"""
+    st = {"accession": "A", "statements": [parse_statement(bs)]}
+    r = contrast.check(_company({"total_assets": 3_854.2e6}, None, monkeypatch), st)
+    assert r["figures"]["financial_debt"]["status"] == "MISMATCH"
+    assert r["status"] == "MISMATCH" and r["blocking"] == []       # a warning: debt is not a blocking figure
+    no_debt = {"accession": "A", "statements": [parse_statement(bs.replace(
+        "<tr><td>Convertible senior notes</td><td>458,200</td></tr>", ""))]}
+    assert contrast.check(_company({"total_assets": 3_854.2e6}, None, monkeypatch), no_debt)["figures"]["financial_debt"]["status"] == "NONE_REPORTED"
