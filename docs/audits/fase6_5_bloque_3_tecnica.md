@@ -395,3 +395,29 @@ Rama `claude/plan-auditoria-tecnica-438142`, commits locales sin push:
   - catálogo de estrategias leído de `config/`;
   - cierre o limpieza automática de análisis DEEP a medias que llevan semanas parados.
 - **Bloque B (seguimiento multiestrategia):** no se ha auditado aquí la duplicación de avisos, calendario y noticias con DECK y META en dos estrategias; sigue pendiente en su bloque.
+
+## 7. Pasos 3 y 4 (rendimiento y unificación)
+
+**Hecho, con las decisiones del usuario:** umbrales y lecciones pasan a `config/`, se borra la caché antigua y un DEEP se sigue marcando como leído al abrirlo.
+
+| Commit | Qué |
+|---|---|
+| `40bf2ac`, `26a2aba` | **A1:** la firma de la caché SEC solo depende de los 17 módulos que importa la extracción. **A2:** leer el fichero de precios del corte pasa de ~11 s a 0,1 s, con resultado idéntico en 5 instantáneas. |
+| `972cb69` | **C10:** `deep check` sin los paneles sectoriales que no usa (37 s menos; los 6 resultados son idénticos). **C11:** las versiones de `config/` se leen una vez y la limpieza solo reconstruye el estado si borra algo; `update` pasa de 7 a 4 s con el mismo estado. |
+| — | **O10:** borradas `data/cache/sec_facts/financial_data_v3…v8` (7,7 GB). |
+| `1ff3b6f` | **A4:** una sola puerta FAST → DEEP (`gate_for`) en lugar de 4 copias. **A6:** el calendario lee sus días de `config/`. 47 valores por defecto duplicados retirados. El Diario usa la tasa de la estrategia. |
+| `9cd3c83` | **O13 + C8:** umbrales técnicos, lecciones post-venta, tolerancia de zona, camino bajista y deuda 1,5× pasan a `config/` con el mismo valor (versiones de parche). Un veto de entrada ya no cuenta como fallo de Técnico. |
+| `cded655` | Catálogo de estrategias en un solo registro (`labels.STRATEGY_SPECS`). |
+| `5395ef1` | Tests del umbral de salida FAST y del cambio material en la conciliación. |
+
+**Verificación final**
+- **Suite diaria:** 430 pasan y 6 se saltan.
+- **Prueba de sensibilidad:** detecta 12 de 12 errores; una copia limpia sin `data/` pasa entera.
+- **FAST golden:** las 3 estrategias dan resultados idénticos al código original `dbbe9ed` (calidad, valoración, puerta, selección y contraste).
+- **Técnico:** planes idénticos con el código original.
+- **Pantallas:** las 19 responden con 200.
+- **Pendiente:** no se repitió la suite completa con `--slow` después de los pasos 3 y 4.
+
+**No hecho, con motivo**
+- **A5 (caché de precios única):** los contratos no coinciden. FAST guarda cierre sin ajustar y splits de 6.121 símbolos; Cartera necesita dividendos y el cierre ajustado por dividendos; Técnico necesita apertura, máximo, mínimo, cierre y volumen. Unificarlas exige rediseñar el formato de datos de FAST. Propuesto para la Fase 7.
+- **Decisiones metodológicas pendientes:** `macro.thresholds.credit.bbb_stress`, `deep.tracking.return_amber_above_rate_plus` y `deep.signals.margin_history_quarters` están en `config/` pero nunca se conectaron al código. Hay que decidir si se conectan o se retiran.
