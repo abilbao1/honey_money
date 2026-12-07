@@ -6,16 +6,12 @@
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% if view.available %}
       <form method="get" action="/macro" class="d-flex align-items-center gap-2">
+        <input type="hidden" name="years" value="{{ view.years }}" />
         <select name="cutoff" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
           {% for c in view.cutoffs %}
             <option value="{{ c }}" {% if c == view.selected %}selected{% endif %}>Corte {{ c }}</option>
           {% endfor %}
         </select>
-        <div class="btn-group btn-group-sm" role="group">
-          {% for y in (1, 3, 5, 10) %}
-            <a href="/macro?cutoff={{ view.selected }}&years={{ y }}" class="btn {% if view.years == y %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ y }}A</a>
-          {% endfor %}
-        </div>
       </form>
     {% endif %}
   </div>
@@ -207,7 +203,21 @@
   </div>
 </div>
 
-<!-- Interactive Apache ECharts -->
+<!-- Interactive Apache ECharts + interval selector scoped directly to the charts -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 mt-1" id="macro-charts">
+  <div>
+    <span class="hm-eyebrow">Series históricas</span>
+    <h3 class="hm-section-title m-0" style="font-size:1.04rem;">Evolución de los indicadores</h3>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="small text-secondary">Intervalo:</span>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Intervalo temporal de los gráficos">
+      {% for y in (1, 3, 5, 10) %}
+        <a href="/macro?cutoff={{ view.selected }}&years={{ y }}#macro-charts" class="btn {% if view.years == y %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ y }}A</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
 <div class="row row-cards mb-3">
   <div class="col-lg-6">
     <div class="card">

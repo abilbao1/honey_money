@@ -414,49 +414,6 @@
 {% endif %}
 
 <!-- ROW 3: Requiere tu atención + Tareas + Próximos 15 días -->
-{% set rr = summary.last_review_run %}
-{% if rr %}
-<div class="card mb-4">
-  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div>
-      <span class="hm-eyebrow">Seguimiento automático</span>
-      <h3 class="card-title m-0">Comprobación de empresas seguidas</h3>
-    </div>
-    <div class="d-flex flex-wrap gap-2 small">
-      <span class="fed-pill fed-pill-{{ 'red' if rr.deep_required_items else 'green' }}">{{ rr.deep_required_items|length }} revisar DEEP</span>
-      <span class="fed-pill fed-pill-{{ 'green' if rr.entry_hit_items else 'none' }}">{{ rr.entry_hit_items|length }} nivel de entrada</span>
-      <span class="fed-pill fed-pill-none">{{ rr.price_only_items|length }} solo ajuste de precio</span>
-    </div>
-  </div>
-  {% if rr.deep_required_items or rr.entry_hit_items or rr.price_only_items %}
-  <div class="card-body py-2 px-3 small">
-    {% if rr.deep_required_items %}
-      <div class="mb-2">
-        <strong class="text-danger">Requieren revisar DEEP:</strong>
-        {% for it in rr.deep_required_items %}
-          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=seguimiento" class="fed-pill fed-pill-red text-decoration-none ms-1">{{ it.ticker }}</a>
-        {% endfor %}
-      </div>
-    {% endif %}
-    {% if rr.entry_hit_items %}
-      <div class="mb-2">
-        <strong class="text-success">En zona de entrada del plan técnico:</strong>
-        {% for it in rr.entry_hit_items %}
-          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=tecnico" class="fed-pill fed-pill-green text-decoration-none ms-1">{{ it.ticker }} ({{ it.price_usd|usd(2) }})</a>
-        {% endfor %}
-      </div>
-    {% endif %}
-    {% if rr.price_only_items %}
-      <div class="text-secondary">
-        <strong>Solo ajuste de precio:</strong>
-        {% for it in rr.price_only_items %}<a href="/company/{{ it.ticker }}" class="text-decoration-none text-secondary">{{ it.ticker }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
-      </div>
-    {% endif %}
-  </div>
-  {% endif %}
-</div>
-{% endif %}
-
 <div class="row row-cards">
   <div class="col-lg-8">
     {% if summary.recommended_tasks %}
