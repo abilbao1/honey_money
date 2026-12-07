@@ -221,7 +221,7 @@ def calculate_drawdowns(df_daily: pd.DataFrame, rules: Dict[str, Any]) -> Dict[s
 
 
 def calculate_relative_strength(df_daily: pd.DataFrame, spy_daily: pd.DataFrame,
-                                windows: list) -> Dict[str, Any]:
+                                windows: list, signal_pct: float) -> Dict[str, Any]:
     """Relative strength (excess return & ratio slope) vs real SPY over configured windows."""
     if df_daily.empty or spy_daily.empty:
         return {"status": "INSUFFICIENT_DATA", "benchmark": "SPY"}
@@ -256,9 +256,9 @@ def calculate_relative_strength(df_daily: pd.DataFrame, spy_daily: pd.DataFrame,
     ex63 = out.get("excess_return_63d")
     ex126 = out.get("excess_return_126d")
     if ex63 is not None and ex126 is not None:
-        if ex63 > 0.03 and ex126 > 0.03:
+        if ex63 > signal_pct and ex126 > signal_pct:
             out["summary"] = "OUTPERFORMING"
-        elif ex63 < -0.03 and ex126 < -0.03:
+        elif ex63 < -signal_pct and ex126 < -signal_pct:
             out["summary"] = "UNDERPERFORMING"
         else:
             out["summary"] = "INLINE"

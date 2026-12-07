@@ -1427,8 +1427,9 @@ def _debt_funded_payout(c: Company) -> Value:
     nd_oi = c.get("net_debt_to_operating_income")
     if not nd_oi.ok:
         return Value(0.0, OK, c.cutoff, "net_debt_to_operating_income unavailable: not flagged")
-    if nd_oi.value <= 1.5:
-        return Value(0.0, OK, nd_oi.as_of, f"net_debt/OI {nd_oi.value:.2f}x <= 1.5x")
+    dfp = param("debt_funded_payout")
+    if nd_oi.value <= dfp["leverage_above"]:
+        return Value(0.0, OK, nd_oi.as_of, f"net_debt/OI {nd_oi.value:.2f}x <= {dfp['leverage_above']:g}x")
     div, rep = c.get("dividends_paid_ttm"), c.get("share_repurchases_ttm")
     payout = (div.value if div.ok else 0.0) + (rep.value if rep.ok else 0.0)
     if payout <= 0:
@@ -1437,7 +1438,8 @@ def _debt_funded_payout(c: Company) -> Value:
     if not fcf.ok:
         return fcf
     if fcf.value <= 0:
-        return Value(3.0, OK, fcf.as_of, "payout with non-positive FCF and net_debt/OI > 1.5x")
+        return Value(dfp["non_positive_fcf_value"], OK, fcf.as_of,
+                     f"payout with non-positive FCF and net_debt/OI > {dfp['leverage_above']:g}x")
     return Value(payout / fcf.value, OK, fcf.as_of, f"payout/FCF with net_debt/OI={nd_oi.value:.2f}x")
 
 

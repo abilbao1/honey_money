@@ -52,10 +52,12 @@ def run(
 
     for tgt in targets:
         ticker = tgt["ticker"]
+        veto = fast_entry_veto(conn, tgt["cik"], tgt["strategy_id"], cut)
+        if veto:      # the strategy keeps it out: an expected outcome, not a failure
+            results.append({"ticker": ticker, "strategy_id": tgt.get("strategy_id") or "", "status": "vetoed",
+                            "error": f"Veto de entrada FAST: {veto}"})
+            continue
         try:
-            veto = fast_entry_veto(conn, tgt["cik"], tgt["strategy_id"], cut)
-            if veto:
-                raise ValueError(f"Veto de entrada FAST: {veto}")
             deep_ctx = load_deep_context(conn, int(tgt["id"]), cut, cfg=c)
         except ValueError as exc:
             results.append({"ticker": ticker, "strategy_id": tgt.get("strategy_id") or "", "status": "error", "error": str(exc)})

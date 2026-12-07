@@ -660,7 +660,8 @@ def _post_sale_window(
     }
 
 
-def _classify_exit_outcome(w6: Dict[str, Any], w12: Dict[str, Any], wnow: Dict[str, Any]) -> Dict[str, str]:
+def _classify_exit_outcome(w6: Dict[str, Any], w12: Dict[str, Any], wnow: Dict[str, Any],
+                           lessons: Dict[str, float]) -> Dict[str, str]:
     """Pure deterministic label evaluating post-sale evolution (stock + excess vs S&P 500)."""
     ref = w12 if (w12.get("ready") and w12.get("stock_return") is not None) else (
         w6 if (w6.get("ready") and w6.get("stock_return") is not None) else wnow
@@ -672,9 +673,10 @@ def _classify_exit_outcome(w6: Dict[str, Any], w12: Dict[str, Any], wnow: Dict[s
         return {"code": "no_data", "label": "Sin datos post-venta todavía", "color": "none"}
 
     suffix = " (parcial < 6 m)" if is_partial else (" (12 m)" if ref is w12 else " (6 m)")
-    if (exc is not None and exc <= -0.05) or s_ret <= -0.10:
+    if (exc is not None and exc <= lessons["timely_excess_max"]) or s_ret <= lessons["timely_return_max"]:
         return {"code": "timely", "label": f"Salida acertada{suffix}", "color": "green"}
-    if (exc is not None and exc >= 0.10 and s_ret >= 0.05) or (exc is None and s_ret >= 0.20):
+    if ((exc is not None and exc >= lessons["early_excess_min"] and s_ret >= lessons["early_return_min"])
+            or (exc is None and s_ret >= lessons["early_return_no_benchmark_min"])):
         return {"code": "early", "label": f"Salida prematura{suffix}", "color": "amber"}
     return {"code": "neutral", "label": f"En línea con el mercado{suffix}", "color": "none"}
 
@@ -758,7 +760,7 @@ def evaluate_closed_positions(
         w6 = _post_sale_window(stock_df, spy_df, close_dt, exit_px_adj, as_of, h6)
         w12 = _post_sale_window(stock_df, spy_df, close_dt, exit_px_adj, as_of, h12)
         wnow = _post_sale_window(stock_df, spy_df, close_dt, exit_px_adj, as_of, None)
-        outcome = _classify_exit_outcome(w6, w12, wnow)
+        outcome = _classify_exit_outcome(w6, w12, wnow, c["journal"]["lessons"])
 
         evaluated.append({
             **cp,

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Deterministic technical analysis, valuation-constrained entry planning, position-management rules and optional LLM commentary for `federales technical`.",
   "data": {
     "provider_priority": ["TWELVE_DATA", "YFINANCE"],
@@ -33,7 +33,8 @@
       "adv_window": 20,
       "sma_window": 60
     },
-    "relative_strength_windows": [21, 63, 126, 252]
+    "relative_strength_windows": [21, 63, 126, 252],
+    "relative_strength_signal_pct": 0.03
   },
   "rules": {
     "trend": {
@@ -41,7 +42,8 @@
       "crosses_window": 20,
       "frequent_crossing_threshold": 4,
       "high_vol_atr_pct": 0.05,
-      "high_vol_adx_below": 15.0
+      "high_vol_adx_below": 15.0,
+      "adx_strong_trend": 20.0
     },
     "extension": {
       "highly_extended_sma20_atr": 2.5,
@@ -104,7 +106,8 @@
     "description": "Maps DEEP scenarios into entry constraints (Option A approved 2026-11-28).",
     "max_price_source": "base_value_low_capped_by_weighted",
     "attractive_high_weighted_multiplier": 0.80,
-    "attractive_low_source": "bear_value_mid"
+    "attractive_low_source": "bear_value_mid",
+    "attractive_low_fallback_multiplier": 0.75
   },
   "planning": {
     "default_tranches_pct": [0.40, 0.30, 0.30],
@@ -116,7 +119,12 @@
     "event_pause_sessions": 5,
     "risk_stop_atr_multiplier": 2.0,
     "high_gap_risk_p95_pct": 0.05,
-    "high_atr_pct_warning": 0.045
+    "high_atr_pct_warning": 0.045,
+    "fallback_atr_pct": 0.02,
+    "min_unallocated_tranche": 0.05,
+    "tranche_filled_share": 0.80,
+    "next_tranche_filled_share": 0.90,
+    "support_min_distance_atr": 0.35
   },
   "explain": {
     "max_validation_retries": 1,

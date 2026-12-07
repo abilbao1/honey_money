@@ -53,7 +53,7 @@ def build_position_plan(
     pcfg = c["planning"]
 
     price = float(profile["current_price"]["close"])
-    atr = float((profile.get("volatility") or {}).get("atr14") or max(price * 0.02, 0.01))
+    atr = float((profile.get("volatility") or {}).get("atr14") or max(price * pcfg["fallback_atr_pct"], 0.01))
     atr_pct = float((profile.get("volatility") or {}).get("atr14_pct") or 0.0)
     regime = (profile.get("regime") or {}).get("value", "RANGE")
     ext_status = (profile.get("extension") or {}).get("extension_status", "NORMAL")
@@ -239,7 +239,7 @@ def build_position_plan(
             })
         allocated = sum(t["allocation_pct_of_target"] for t in tranches)
         unallocated = round(max(0.0, rem_cap - allocated), 4)
-        if valid_supports and unallocated >= 0.05:
+        if valid_supports and unallocated >= pcfg["min_unallocated_tranche"]:
             tranches.append({
                 "id": "TRAMO_RESERVA",
                 "type": "PULLBACK",
@@ -286,7 +286,7 @@ def build_position_plan(
             })
         allocated = sum(t["allocation_pct_of_target"] for t in tranches)
         unallocated = round(max(0.0, rem_cap - allocated), 4)
-        if unallocated >= 0.05:
+        if unallocated >= pcfg["min_unallocated_tranche"]:
             tranches.append({
                 "id": "TRAMO_RESERVA",
                 "type": "PULLBACK",
@@ -302,10 +302,10 @@ def build_position_plan(
         # Valid entry window below maximum_acceptable_price!
         first_target_w = raw_weights[0] if raw_weights else 0.40
         # Consider initial tranche filled once the open position covers >= 80% of Tramo 1 (handles whole-share rounding)
-        tranche1_filled = pos_pct >= (first_target_w * 0.80) and pos_pct > 0.0
+        tranche1_filled = pos_pct >= (first_target_w * pcfg["tranche_filled_share"]) and pos_pct > 0.0
         distinct_supports = [
             sup for sup in valid_supports
-            if (price - float(sup["upper_bound"])) >= 0.35 * atr
+            if (price - float(sup["upper_bound"])) >= pcfg["support_min_distance_atr"] * atr
         ] or valid_supports
 
         if tranche1_filled:
@@ -339,7 +339,7 @@ def build_position_plan(
                 cum_next = cum_filled + w_raw_step
                 lo_s, hi_s = float(sup["lower_bound"]), float(sup["upper_bound"])
                 in_sup = (lo_s * 0.99 <= price <= hi_s * 1.01)
-                if pos_pct >= (cum_next * 0.90) and w_raw_step > 0:
+                if pos_pct >= (cum_next * pcfg["next_tranche_filled_share"]) and w_raw_step > 0:
                     tranches.append({
                         "id": f"TRAMO_{idx + 1}_SOPORTE",
                         "type": "AVERAGE_DOWN",
@@ -375,7 +375,7 @@ def build_position_plan(
 
             allocated = sum(t["allocation_pct_of_target"] for t in tranches if t["status"] in ("AVAILABLE", "PENDING"))
             unallocated = round(max(0.0, rem_cap - allocated), 4)
-            if unallocated >= 0.05:
+            if unallocated >= pcfg["min_unallocated_tranche"]:
                 tranches.append({
                     "id": "TRAMO_RESERVA",
                     "type": "PYRAMID" if allow_pyramiding else "PULLBACK",
@@ -457,7 +457,7 @@ def build_position_plan(
             # If fewer than 2 supports exist below price, keep remaining capacity reserved for pullback or pyramiding
             allocated = sum(t["allocation_pct_of_target"] for t in tranches)
             unallocated = round(max(0.0, rem_cap - allocated), 4)
-            if unallocated >= 0.05:
+            if unallocated >= pcfg["min_unallocated_tranche"]:
                 tranches.append({
                     "id": "TRAMO_RESERVA",
                     "type": "PYRAMID" if allow_pyramiding else "PULLBACK",

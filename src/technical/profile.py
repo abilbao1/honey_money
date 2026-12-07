@@ -71,10 +71,10 @@ def calculate_regime(df: pd.DataFrame, rules: Dict[str, Any]) -> Dict[str, Any]:
         if len(s50_signs) > 1:
             crosses50 = int((s50_signs.diff().dropna() != 0).sum())
 
-    is_strong_up = (c > s20 > s50 > s200) and s50_rising and s200_rising and adx >= 20 and pdi > mdi
+    is_strong_up = (c > s20 > s50 > s200) and s50_rising and s200_rising and adx >= rules["adx_strong_trend"] and pdi > mdi
     is_up = (c > s50 > s200) and not s200_falling and not is_strong_up
     is_up_pullback = (s50 > s200) and (s200_rising or s200_flat) and (c < s20) and (c >= s50 - 0.5 * atr)
-    is_strong_dn = (c < s20 < s50 < s200) and s50_falling and s200_falling and adx >= 20 and mdi > pdi
+    is_strong_dn = (c < s20 < s50 < s200) and s50_falling and s200_falling and adx >= rules["adx_strong_trend"] and mdi > pdi
     is_dn = (c < s50 < s200) and not s200_rising and not is_strong_dn
     is_dn_rally = (s50 < s200) and (s200_falling or s200_flat) and (c > s20) and (c <= s200) and not is_up
 
@@ -105,7 +105,7 @@ def calculate_regime(df: pd.DataFrame, rules: Dict[str, Any]) -> Dict[str, Any]:
         (supporting if "UP" in regime else contradictory).append("SMA50 por encima de SMA200")
     else:
         (supporting if "DOWN" in regime else contradictory).append("SMA50 por debajo de SMA200")
-    if adx >= 20:
+    if adx >= rules["adx_strong_trend"]:
         supporting.append(f"ADX en {adx:.1f} confirma fuerza direccional")
     else:
         contradictory.append(f"ADX bajo ({adx:.1f}) indica poca fuerza direccional")
@@ -392,12 +392,13 @@ def build_technical_profile(
     comp, exp = calculate_compression_and_expansion(df_feat, rules["compression"], rules["expansion"])
     ret_info = calculate_returns(df_feat, rules["returns"])
     dd_info = calculate_drawdowns(df_feat, rules["drawdowns"])
-    rs_info = calculate_relative_strength(df_d, spy_d, c["indicators"]["relative_strength_windows"])
+    rs_info = calculate_relative_strength(df_d, spy_d, c["indicators"]["relative_strength_windows"],
+                                         c["indicators"]["relative_strength_signal_pct"])
     ms_info = calculate_market_sensitivity(df_weekly, spy_weekly, rules["market_sensitivity"])
 
     # Pivots, zones, real interactions, broken zones, confluences
     s_rules = rules["structure"]
-    cur_atr = float(last["atr14"]) if pd.notna(last.get("atr14")) and float(last["atr14"]) > 0 else max(close_v * 0.02, 0.01)
+    cur_atr = float(last["atr14"]) if pd.notna(last.get("atr14")) and float(last["atr14"]) > 0 else max(close_v * c["planning"]["fallback_atr_pct"], 0.01)
     pivots = detect_pivots(df_feat, int(s_rules["pivot_left_window"]), int(s_rules["pivot_right_window"]))
     zones = calculate_zones(pivots, cur_atr, s_rules)
     zones = evaluate_zone_interactions(zones, df_feat, s_rules)

@@ -2,6 +2,7 @@
   "version": "9",
   "description": "Single source of the financial data extraction from companyfacts.zip: which XBRL tags are each concept, in order of precedence, and the parameters of the extraction. For each concept and period the first tag of the list that has a value wins; tags are never added together, except the 'parts' of a concept when none of its total tags is reported. 'custom_patterns': regular expressions on the local name of a company's own tags (read from the XBRL of its reports, src/fetch/sec_xbrl.py); a matching tag counts as a total after the standard ones, unless it matches 'custom_exclude'; with 'custom_sum' several matching tags of one report are added (a company that splits the concept in lines, as NEE its capex). 'kind': flow (amount over a period), instant (balance at a date), shares_avg (weighted average shares over a period), shares_instant (shares outstanding at a date), per_share (amount per share over a period, never added up), per_share_instant (amount per share at a date).",
   "parameters": {
+    "debt_funded_payout": {"leverage_above": 1.5, "non_positive_fcf_value": 3.0},
     "staleness_tolerance_days": 100,
     "revenue_growth_spike_floor": 0.05,
     "annual_history_years": 6,

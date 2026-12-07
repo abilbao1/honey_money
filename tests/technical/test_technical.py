@@ -481,3 +481,14 @@ def test_trend_exit_uses_the_weekly_window_the_strategy_asks_for():
         out = calculate_trend_exit(feat, weekly, [], [], [], 1.0, tcfg.load()["rules"], sma_weeks=weeks)
         assert out["strategy_sma_weeks"] == weeks
         assert out["strategy_sma_level"] == pytest.approx(sum(closes[-weeks:]) / weeks, abs=0.01)
+
+
+def test_an_entry_veto_is_not_a_failure_of_the_command(monkeypatch):
+    from src import cli
+    from src.deep import agent
+    from src.technical import engine as tech_engine
+
+    monkeypatch.setattr(agent, "run_until_answered", lambda step: step())
+    monkeypatch.setattr(tech_engine, "run", lambda **kw: [{"status": "vetoed", "ticker": "HRMY",
+                                                          "error": "Veto de entrada FAST: margen bruto cayendo"}])
+    assert cli.main(["technical", "--offline"]) == 0

@@ -585,7 +585,8 @@ def _check_technical_entry_levels(
         z = tr.get("zone")
         if z and z.get("lower_bound") is not None and z.get("upper_bound") is not None:
             lo, hi = float(z["lower_bound"]), float(z["upper_bound"])
-            if lo * 0.99 <= cur_price <= hi * 1.01:
+            tol = float(load_cfg()["triggers"]["entry_zone_tolerance_pct"])
+            if lo * (1 - tol) <= cur_price <= hi * (1 + tol):
                 tid = str(tr.get("id") or "zona")
                 tlbl = _TRANCHE_LABELS.get(tid, tid.replace("TRAMO_SOPORTE_", "Soporte "))
                 hits.append(f"{tlbl} ({F.price(lo)}–{F.price(hi)})")

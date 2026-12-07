@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Configuration for Portfolio, Watchlist, Investment Journal, New Money Assistant, fast market updates, dividend withholding defaults and portfolio risk alerts.",
   "base_currency": "EUR",
   "market": {
@@ -36,6 +36,14 @@
     "optimistic_base_upside": 0.45
   },
   "journal": {
+    "lessons": {
+      "description": "Post-sale lesson: timely exit if the stock then lagged the S&P 500 by timely_excess_max or fell timely_return_max; early exit if it beat the S&P 500 by early_excess_min while rising early_return_min (or rose early_return_no_benchmark_min without benchmark).",
+      "timely_excess_max": -0.05,
+      "timely_return_max": -0.10,
+      "early_excess_min": 0.10,
+      "early_return_min": 0.05,
+      "early_return_no_benchmark_min": 0.20
+    },
     "exit_reasons": [
       {"id": "tesis_debilitada_rota", "label": "Tesis debilitada / rota"},
       {"id": "precio_sobre_valor", "label": "Precio por encima de valor"},

@@ -837,7 +837,10 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
                         num_w["wv"] if num_w else None,
                     ) if x is not None and float(x) > 0
                 ]
-                if cur_px and ceils and cur_px > min(ceils) * 1.05:
+                from src.portfolio.config import load as load_portfolio_cfg
+
+                near = float(load_portfolio_cfg()["watchlist"]["near_ceiling_pct"])   # same margin as Watchlist
+                if cur_px and ceils and cur_px > min(ceils) * (1.0 + near):
                     skip_far_above = True
             if not skip_far_above:
                 tasks.append({

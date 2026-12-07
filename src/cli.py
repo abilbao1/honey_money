@@ -404,6 +404,9 @@ def _technical(args) -> List[str]:
     waiting = 0
     skipped_no_llm = False
     for r in rows:
+        if r["status"] == "vetoed":
+            print(f"{r['ticker']:6s} sin plan: {r['error']}")
+            continue
         if r["status"] != "ok":
             print(f"{r['ticker']:6s} ERROR: {r['error']}")
             continue
@@ -423,7 +426,7 @@ def _technical(args) -> List[str]:
             f"{waiting} petición(es) técnicas esperando respuesta en {deep_llm.queue_dir()} "
             "(skill deep-llm); después vuelve a lanzar `federales technical ... --explain --offline`."
         )
-    return [r["ticker"] for r in rows if r["status"] != "ok"]
+    return [r["ticker"] for r in rows if r["status"] not in ("ok", "vetoed")]
 
 
 def _ui(args, parser) -> None:

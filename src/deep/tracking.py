@@ -289,6 +289,7 @@ def coherence_table(sc: Dict[str, Dict[str, Any]], b: V.Base, res: Dict[str, Any
 def compare_path(base_info: Dict[str, Any], proj: Dict[str, List[Dict[str, Any]]],
                  ser: Dict[str, List[Tuple[str, float]]]) -> Dict[str, Any]:
     """Compares actual quarterly TTM revenue and FCF-SBC margin against the interpolated bear/base/bull paths."""
+    tcfg = load()["tracking"]
     as_of = base_info.get("as_of")
     rev0, m0 = base_info.get("revenue"), base_info.get("margin")
     if not (as_of and rev0 and m0 is not None and all(proj.get(k) for k in SCENARIOS)):
@@ -307,13 +308,13 @@ def compare_path(base_info: Dict[str, Any], proj: Dict[str, List[Dict[str, Any]]
         ra, ma = rev_map[d], m_map[d]
         exp = {k: interpolate(as_of, rev0, m0, proj[k], d) for k in SCENARIOS}
         rev_scale = max(abs(exp["base"][0] - exp["bear"][0]), 0.05 * exp["base"][0], 1.0)
-        m_scale = max(abs(exp["base"][1] - exp["bear"][1]), 0.02)
+        m_scale = max(abs(exp["base"][1] - exp["bear"][1]), tcfg["path_margin_scale_min"])
         dists = {k: (abs(ra - exp[k][0]) / rev_scale + abs(ma - exp[k][1]) / m_scale) / 2 for k in SCENARIOS}
         closest = min(dists, key=dists.get)
         # Below bear: both below bear, or weighted score clearly below bear
         score_rev = (ra - exp["bear"][0]) / rev_scale
         score_m = (ma - exp["bear"][1]) / m_scale
-        below_bear = (ra < exp["bear"][0] and ma < exp["bear"][1]) or (score_rev + score_m < -0.5)
+        below_bear = (ra < exp["bear"][0] and ma < exp["bear"][1]) or (score_rev + score_m < tcfg["path_below_bear_score"])
         q_rows.append({
             "period_end": d, "actual_revenue": ra, "actual_margin": ma,
             "expected": {k: {"revenue": exp[k][0], "margin": exp[k][1]} for k in SCENARIOS},
@@ -415,9 +416,9 @@ def recalculate_return(base_info: Dict[str, Any], net_debt: Optional[float], sc_
 
 def _invalidation_group_summary(metrics: Optional[List[str]], cfg: Dict[str, Any]) -> Dict[str, Any]:
     """Classify triggered company-specific invalidation metrics into demand vs profitability/cash groups."""
-    groups = cfg.get("invalidation_cross_groups") or {}
-    dem_set = set(groups.get("demanda") or ("revenue_yoy", "revenue_ttm_yoy", "gross_profit_yoy", "forward_book_yoy"))
-    prof_set = set(groups.get("rentabilidad_caja") or ("gross_margin", "operating_margin", "fcf_after_sbc_margin_ttm"))
+    groups = cfg["invalidation_cross_groups"]
+    dem_set = set(groups["demanda"])
+    prof_set = set(groups["rentabilidad_caja"])
     uniq = list(dict.fromkeys(metrics or []))
     dem = [m for m in uniq if m in dem_set]
     prof = [m for m in uniq if m in prof_set]
