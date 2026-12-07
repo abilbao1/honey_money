@@ -23,7 +23,7 @@
     {% endif %}
   </form>
   <div class="text-secondary small">
-    Memoria automática desde el día 1 · Foto DEEP congelada al entrar · Post-venta vs S&amp;P 500
+    Motivos de salida, evaluación post-venta frente al S&amp;P 500 y tus notas personales
   </div>
 </div>
 
@@ -179,52 +179,11 @@
   {% endif %}
 </div>
 
-<!-- 3. Frozen Buy Snapshots + Personal Dated Notes -->
+<!-- 3. Personal Dated Notes (kept; frozen entry snapshots card removed per user request) -->
 <div class="row row-cards align-items-start">
-  <div class="col-lg-7">
-    <div class="card">
-      <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Fotos congeladas al entrar ({{ view.snapshots|length }})</h3>
-        <span class="text-secondary small">Inmutables desde el día de cada compra</span>
-      </div>
-      {% if view.snapshots %}
-      <div class="list-group list-group-flush">
-        {% for sn in view.snapshots %}
-        <div class="list-group-item py-3 small">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
-            <div>
-              <a href="/company/{{ sn.ticker }}?strategy={{ sn.strategy_id }}&tab=diario" class="fw-bold text-decoration-none">{{ sn.ticker }}</a>
-              <span class="badge bg-blue-lt text-blue ms-1">{{ sn.strategy_label }}</span>
-              <span class="num text-secondary ms-1">{{ sn.shares|num(2) }} acc. @ {{ sn.entry_price_usd|usd(2) }}</span>
-            </div>
-            <span class="num text-secondary">{{ sn.trade_date }}</span>
-          </div>
-          {% if sn.has_deep %}
-            {% if sn.thesis_headline %}<div class="mb-1">{{ sn.thesis_headline }}</div>{% endif %}
-            <div class="num text-secondary">
-              Valor est.: <strong>{{ sn.weighted_value_usd|usd(2) }}</strong> ·
-              Techo: {{ sn.max_acceptable_price_usd|usd(2) }} ·
-              Rent. esp. entrada: <strong>{{ sn.expected_return_at_entry|pct(1) }}</strong> ·
-              Hitos congelados: {{ sn.milestones|length }}
-            </div>
-          {% else %}
-            <div class="text-secondary">Compra registrada sin tesis DEEP activa en esa fecha.</div>
-          {% endif %}
-          {% if sn.trade_notes %}<div class="fst-italic text-secondary mt-1">«{{ sn.trade_notes }}»</div>{% endif %}
-        </div>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="card-body small text-secondary">
-        Cada compra registrada en <a href="/portfolio">Portfolio</a> congela automáticamente aquí la tesis, valoración e hitos vigentes ese día.
-      </div>
-      {% endif %}
-    </div>
-  </div>
-
   <div class="col-lg-5">
-    <div class="card mb-3">
-      <div class="card-header"><h3 class="card-title m-0">Añadir nota personal fechada</h3></div>
+    <div class="card">
+      <div class="card-header"><h3 class="card-title m-0">Añadir nota personal</h3></div>
       <div class="card-body">
         <form method="post" action="/journal/note" class="row g-2">
           <input type="hidden" name="return_to" value="/journal" />
@@ -246,7 +205,7 @@
             </select>
           </div>
           <div class="col-12">
-            <textarea name="content" rows="2" class="form-control form-control-sm" placeholder="Nota personal fechada sobre esta empresa…" required></textarea>
+            <textarea name="content" rows="3" class="form-control form-control-sm" placeholder="Nota personal fechada sobre esta empresa…" required></textarea>
           </div>
           <div class="col-12 text-end">
             <button type="submit" class="btn btn-sm btn-primary">Guardar nota</button>
@@ -254,7 +213,9 @@
         </form>
       </div>
     </div>
+  </div>
 
+  <div class="col-lg-7">
     <div class="card">
       <div class="card-header"><h3 class="card-title m-0">Notas personales ({{ view.notes|length }})</h3></div>
       {% if view.notes %}
@@ -264,7 +225,7 @@
           <div class="d-flex justify-content-between align-items-center mb-1">
             <div>
               <a href="/company/{{ n.ticker }}?tab=diario" class="fw-bold text-decoration-none">{{ n.ticker }}</a>
-              <span class="badge bg-secondary-lt text-secondary ms-1">{{ n.tag_label }}</span>
+              <span class="fed-pill fed-pill-none ms-1" style="font-size:0.68rem;">{{ n.tag_label }}</span>
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="num text-secondary">{{ n.note_date }}</span>

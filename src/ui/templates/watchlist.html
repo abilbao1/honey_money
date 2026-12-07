@@ -5,33 +5,24 @@
 {% if m and m.tactical.alert_level %}
 <div class="alert {% if m.tactical.alert_level >= 3 %}alert-danger{% else %}alert-warning{% endif %} d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="alert">
   <div>
-    <strong>Aviso Macro «{{ m.tactical.alert_label }}» (nivel {{ m.tactical.alert_level }} de 3) · {{ view.macro.selected }}:</strong> {{ m.tactical.note }}
+    <strong>Aviso Macro «{{ m.tactical.alert_label }}» (nivel {{ m.tactical.alert_level }} de 3):</strong> {{ m.tactical.note }}
   </div>
-  <a href="/macro" class="btn btn-sm btn-outline-warning">Ver clima Macro</a>
+  <a href="/macro" class="btn btn-sm btn-outline-secondary">Ver informe Macro →</a>
 </div>
 {% endif %}
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div class="text-secondary small">
-    Seguimiento por <strong>(CIK, estrategia)</strong> · Solo empresas estadounidenses cubiertas por SEC EDGAR.
-    {% if view.last_update %} · Última actualización: <strong>{{ view.last_update }}</strong>{% endif %}
-  </div>
-  <div class="d-flex flex-wrap gap-2">
-    <form hx-post="/jobs/run" hx-target="#wl-update-banner" hx-swap="innerHTML" class="d-inline">
-      <input type="hidden" name="action" value="update_fast" />
-      <input type="hidden" name="inline_banner" value="1" />
-      <button type="submit" class="btn btn-primary btn-sm">Actualizar precios y rentabilidades</button>
-    </form>
+    Empresas con análisis DEEP en vigilancia de precio
+    {% if view.last_update %} · Actualizado: <strong class="text-body num">{{ view.last_update }}</strong>{% endif %}
   </div>
 </div>
 
-<div id="wl-update-banner"></div>
-
-<!-- Add to Watchlist compact form (only companies with finished DEEP) -->
+<!-- Add to Watchlist compact form (2 stages: FAST + DEEP) -->
 <div class="card mb-3">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h3 class="card-title m-0">Añadir empresa a Watchlist</h3>
-    <span class="text-secondary small">Requiere análisis DEEP terminado (proporciona techo de precio y rango atractivo)</span>
+    <span class="text-secondary small">Requiere análisis DEEP completado</span>
   </div>
   <div class="card-body py-3">
     {% if view.eligible_options %}
@@ -49,7 +40,7 @@
       </div>
       <div class="col-6 col-md-2">
         <label class="form-label small mb-1">Techo USD (opc.)</label>
-        <input type="number" step="0.01" name="target_price" class="form-control form-control-sm" placeholder="Auto DEEP" />
+        <input type="number" step="0.01" name="target_price" class="form-control form-control-sm num" placeholder="Auto DEEP" />
       </div>
       <div class="col-6 col-md-4">
         <label class="form-label small mb-1">Nota breve (opcional)</label>
@@ -61,7 +52,7 @@
     </form>
     {% else %}
       <div class="text-secondary small">
-        No hay empresas adicionales con análisis DEEP terminado disponibles para añadir. Elige candidatas en <a href="/fast">FAST</a> y completa su análisis <a href="/deep">DEEP</a> primero.
+        No hay empresas adicionales con análisis DEEP disponibles. Selecciona candidatas en <a href="/fast">FAST</a> y completa su análisis <a href="/deep">DEEP</a>.
       </div>
     {% endif %}
   </div>
@@ -70,8 +61,8 @@
 <!-- Active Watchlist table -->
 <div class="card mb-3">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <h3 class="card-title m-0">Empresas en vigilancia activa ({{ view.watchlist.active|length }})</h3>
-    <span class="text-secondary small">Ordenadas por rentabilidad esperada hoy (DEEP)</span>
+    <h3 class="card-title m-0">Vigilancia activa ({{ view.watchlist.active|length }})</h3>
+    <span class="text-secondary small">Ordenadas por rentabilidad esperada hoy</span>
   </div>
   {% if view.watchlist.active %}
   <div class="table-responsive">
@@ -81,25 +72,33 @@
           <th>Empresa</th>
           <th>Estrategia</th>
           <th class="text-end">Precio hoy</th>
-          <th class="text-end">Techo / Rango</th>
+          <th class="text-end">Techo DEEP</th>
           <th class="text-end">Rent. esp. hoy</th>
           <th>Zona</th>
-          <th>Tesis DEEP</th>
-          <th>Técnico</th>
+          <th>Tesis</th>
+          <th>Análisis técnico</th>
           <th class="text-end">Acciones</th>
         </tr>
       </thead>
       <tbody>
         {% for w in view.watchlist.active %}
+        {% set is_over_max = w.above_max_price or (w.distance_to_max_pct is not none and w.distance_to_max_pct > 0) %}
         <tr>
           <td>
-            <div class="fw-bold">
-              <a href="/company/{{ w.ticker }}?strategy={{ w.strategy_id }}" class="text-decoration-none">{{ w.ticker }}</a>
+            <div class="d-flex flex-wrap align-items-center gap-1">
+              <a href="/company/{{ w.ticker }}?strategy={{ w.strategy_id }}" class="fw-bold text-decoration-none">{{ w.ticker }}</a>
+              {% if w.in_portfolio_same_strategy %}
+                <span class="fed-pill fed-pill-green" style="font-size:0.68rem;">En Cartera</span>
+              {% elif w.in_portfolio_other_strategy %}
+                <span class="fed-pill fed-pill-gold" style="font-size:0.68rem;" title="Ya tienes posición abierta en Cartera bajo {{ w.in_portfolio_other_strategy.strategy_label }}">
+                  En Cartera ({{ w.in_portfolio_other_strategy.strategy_label }})
+                </span>
+              {% endif %}
             </div>
             <div class="text-secondary small text-wrap" style="max-width: 210px;">{{ w.name }}</div>
             {% if w.notes %}<div class="text-secondary small fst-italic">{{ w.notes }}</div>{% endif %}
           </td>
-          <td><span class="badge bg-blue-lt text-blue">{{ w.strategy_label }}</span></td>
+          <td><span class="fed-pill fed-pill-blue">{{ w.strategy_label }}</span></td>
           <td class="text-end num">
             <div>{{ w.price_usd|usd(2) }}</div>
             {% if w.price_date %}<div class="text-secondary" style="font-size: 0.72rem;">{{ w.price_date }}</div>{% endif %}
@@ -107,7 +106,7 @@
           <td class="text-end num">
             <div>{{ w.effective_ceiling|usd(2) }}</div>
             {% if w.distance_to_max_pct is not none %}
-              <div class="small {% if w.distance_to_max_pct <= 0 %}text-success{% else %}text-secondary{% endif %}">
+              <div class="small {% if w.distance_to_max_pct <= 0 %}text-success fw-medium{% else %}text-secondary{% endif %}">
                 {{ w.distance_to_max_pct|pct(1, true) }}
               </div>
             {% endif %}
@@ -118,17 +117,17 @@
                 {{ w.expected_return|pct(1) }}
               </span>
             {% else %}
-              <span class="badge bg-secondary-lt text-secondary">Sin tesis DEEP</span>
+              <span class="text-secondary small">—</span>
             {% endif %}
           </td>
           <td><span class="fed-pill fed-pill-{{ w.zone_color }}">{{ w.zone_label }}</span></td>
           <td>
             {% if w.has_deep %}
-              <span class="fed-pill {% if (w.alert_level or 0) >= 3 %}fed-pill-red{% elif (w.alert_level or 0) >= 2 %}fed-pill-amber{% else %}fed-pill-green{% endif %}">
+              <span class="fed-pill {% if (w.alert_level or 0) >= 2 %}fed-pill-red{% elif (w.alert_level or 0) == 1 %}fed-pill-amber{% else %}fed-pill-green{% endif %}">
                 {{ w.thesis_state }} ({{ w.alert_level }})
               </span>
               {% if w.low_reliability %}
-                <span class="badge bg-amber-lt text-amber ms-1" title="Escenarios mecánicos por tasas base (sin LLM)">Mecánico</span>
+                <span class="fed-pill fed-pill-amber ms-1" style="font-size:0.68rem;">Mecánico</span>
               {% endif %}
             {% else %}
               <span class="text-secondary small">—</span>
@@ -137,21 +136,27 @@
           <td>
             {% if w.tech_status %}
               <a href="/company/{{ w.ticker }}?strategy={{ w.strategy_id }}&tab=tecnico" class="small text-decoration-none">{{ w.tech_status_es }}</a>
+            {% elif is_over_max %}
+              <span class="text-secondary small">Esperar precio</span>
             {% else %}
-              <span class="text-secondary small">—</span>
+              <span class="text-secondary small">Pendiente</span>
             {% endif %}
           </td>
           <td class="text-end">
-            <div class="d-flex justify-content-end flex-wrap gap-1">
-              {% if w.tech_status %}
+            <div class="d-flex justify-content-end flex-nowrap gap-1">
+              {% if is_over_max %}
+                <span class="small text-secondary align-self-center me-1" title="No se permite pasar a Cartera mientras cotice sobre el precio máximo de DEEP">Sobre techo</span>
+              {% elif w.in_portfolio_same_strategy %}
+                <a href="/portfolio" class="btn btn-sm py-0 px-2 btn-outline-secondary">Ver en Cartera</a>
+              {% elif w.tech_status %}
                 <a href="/portfolio?prefill_ticker={{ w.ticker }}&prefill_strategy={{ w.strategy_id }}"
-                   class="btn btn-sm py-0 px-2 btn-outline-success" title="Registrar entrada en Cartera con esta estrategia">
+                   class="btn btn-sm py-0 px-2 btn-primary" title="Registrar entrada en Cartera">
                   Pasar a Cartera
                 </a>
               {% else %}
                 <a href="/technical?ticker={{ w.ticker }}&strategy={{ w.strategy_id }}"
-                   class="btn btn-sm py-0 px-2 btn-outline-primary" title="Calcula el análisis técnico antes de pasar a Cartera">
-                  Calcular técnico →
+                   class="btn btn-sm py-0 px-2 btn-outline-primary" title="Precio en rango: calcula el análisis técnico para ver tramos de entrada">
+                  Análisis técnico →
                 </a>
               {% endif %}
               <a href="/company/{{ w.ticker }}?strategy={{ w.strategy_id }}&tab=seguimiento"
@@ -170,16 +175,15 @@
     </table>
   </div>
   {% else %}
-  <div class="card-body text-secondary">
-    Aún no tienes empresas en tu Watchlist. Puedes añadir una arriba o directamente con el botón <strong>+ WL</strong> desde la pantalla de <a href="/fast">FAST</a>.
+  <div class="card-body text-secondary small">
+    Aún no tienes empresas en tu Watchlist. Completa un análisis <a href="/deep">DEEP</a> para añadirla arriba.
   </div>
   {% endif %}
 </div>
 
-<!-- Archived Watchlist (no physical deletion) -->
 {% if view.watchlist.archived %}
 <details class="q-detail">
-  <summary><span>Archivadas ({{ view.watchlist.archived|length }}) — histórico conservado sin borrado</span></summary>
+  <summary><span>Archivadas ({{ view.watchlist.archived|length }})</span></summary>
   <div class="detail-body p-0">
     <div class="table-responsive">
       <table class="table table-vcenter table-sm mb-0">
@@ -196,7 +200,7 @@
           {% for a in view.watchlist.archived %}
           <tr>
             <td><strong>{{ a.ticker }}</strong> <span class="text-secondary small">{{ a.name }}</span></td>
-            <td><span class="badge bg-secondary-lt">{{ a.strategy_label }}</span></td>
+            <td><span class="fed-pill fed-pill-none">{{ a.strategy_label }}</span></td>
             <td class="num small">{{ a.archived_at[:10] if a.archived_at else '—' }}</td>
             <td class="small text-secondary">{{ a.archive_reason or '—' }}</td>
             <td class="text-end">

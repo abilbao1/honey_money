@@ -272,16 +272,28 @@ def test_phase5_alert_level1_caution_price_alert_pending_review_and_target_weigh
         {"lower_bound": round(price * 0.88, 2), "upper_bound": round(price * 0.92, 2), "strength": "STRONG"},
     ]
 
-    # 1. Level 1 amber alert (intact thesis, like DECK): allows averaging down in caution mode (25% first tranche)
+    # 1a. Level 1 amber alert (intact thesis, like DECK): when Tramo 1 (25%) is NOT yet filled (12.5% held), allows completing Tramo 1
     ctx_l1 = _deep_ctx(price=price, base_low=price * 1.3, weighted=price * 1.4, thesis_state="intacta", alert_level=1, alert_label="Signos de debilidad")
     ctx_l1["review"]["alert_cause"] = "tesis"
+    p_l1_part = planner.build_position_plan(ctx_l1, prof, _macro(), portfolio_weight=0.015, target_position_weight=0.12, cfg=cfg)
+    assert p_l1_part["plan_status"] == "ENTER_PARTIAL"
+    assert p_l1_part["allow_average_down"] is True
+    assert p_l1_part["stressed_regime"] is True
+    assert p_l1_part["current_position_pct"] == pytest.approx(0.125)
+    assert p_l1_part["remaining_capacity_pct"] == pytest.approx(0.875)
+    assert p_l1_part["tranches"][0]["status"] == "AVAILABLE"
+    assert p_l1_part["tranches"][0]["allocation_pct_of_target"] == pytest.approx(0.125)  # completes 25% first tranche
+
+    # 1b. When Tramo 1 is already covered (50% held >= 25% * 0.80), marks Tramo 1 FILLED and waits for pullback to support
     p_l1 = planner.build_position_plan(ctx_l1, prof, _macro(), portfolio_weight=0.06, target_position_weight=0.12, cfg=cfg)
-    assert p_l1["plan_status"] == "ENTER_PARTIAL"
+    assert p_l1["plan_status"] == "WAIT_FOR_PULLBACK"
     assert p_l1["allow_average_down"] is True
     assert p_l1["stressed_regime"] is True
     assert p_l1["current_position_pct"] == pytest.approx(0.50)
     assert p_l1["remaining_capacity_pct"] == pytest.approx(0.50)
-    assert p_l1["tranches"][0]["allocation_pct_of_target"] == pytest.approx(0.125)  # 25% of 50% remaining
+    assert p_l1["tranches"][0]["status"] == "FILLED"
+    assert p_l1["tranches"][0]["allocation_pct_of_target"] == pytest.approx(0.0)
+    assert sum(t["allocation_pct_of_target"] for t in p_l1["tranches"][1:]) == pytest.approx(0.50)
 
     # 2. Pure price alert (alert_cause='precio', intact thesis) does NOT block when price is now below max_p
     ctx_px = _deep_ctx(price=price, base_low=price * 1.3, weighted=price * 1.4, thesis_state="intacta", alert_level=2, alert_label="Salida posible")

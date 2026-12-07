@@ -80,9 +80,9 @@ def test_empty_data_dir_renders_all_pages_cleanly(tmp_path: Path, monkeypatch):
     home = client.get("/").text
     assert "No es asesoramiento financiero" in home
     assert "Requiere tu atención" in home
-    assert "Pulso del Portfolio" in home
+    assert "Tu Cartera" in home
     assert "Próximos 15 días" in home
-    assert "Actualizar" in home
+    assert "Honey Money" in home
 
 
 def test_static_vendor_assets_are_served_locally():
@@ -178,10 +178,12 @@ def test_fast_gate_and_watchlist_portfolio_settings_end_to_end(tmp_path: Path, m
     }, follow_redirects=False)
     assert r_buy.status_code == 303
     pf_html = client.get("/portfolio").text
-    assert "DECK" in pf_html and "chart-opportunity" in pf_html and "Efecto empresa" in pf_html
+    assert "DECK" in pf_html
+    pf_perf = client.get("/portfolio?tab=rentabilidad").text
+    assert "chart-opportunity" in pf_perf and "Desglose EUR" in pf_perf and "Empresa" in pf_perf
 
-    # 4. Settings Data Quality shows pending proposal & accepts leave_out cleanly
-    st_html = client.get("/settings").text
+    # 4. Settings Data Quality tab shows pending proposal & accepts leave_out cleanly
+    st_html = client.get("/settings?tab=datos").text
     assert "ANF" in st_html and "Uses own tag" in st_html
     r_dec = client.post("/settings/health/proposal/1/decide", data={"action": "accept", "prop_type": "leave_out"}, follow_redirects=False)
     assert r_dec.status_code == 303
@@ -229,7 +231,8 @@ def test_real_local_data_screens_render_completely():
         ("/deep", "deep-table"),
         ("/watchlist", "Watchlist"),
         ("/portfolio", "Registrar operación"),
-        ("/settings", "config/financial_data.json"),
+        ("/settings", "Tus ajustes"),
+        ("/settings?tab=datos", "Calidad de datos SEC"),
     ):
         resp = client.get(url)
         assert resp.status_code == 200, f"{url} returned {resp.status_code}"
@@ -269,11 +272,13 @@ def test_real_local_data_screens_render_completely():
     assert len(tech_view["chart"]["sma200"]) > 50
     assert any(pl["title"] == "Máx. aceptable DEEP" for pl in tech_view["chart"]["price_lines"])
 
-    # Phase 4 routes on real DB
+    # Phase 4 routes on real DB (Noticias & Calendario are separate tabs)
     r_news = client.get("/news")
     assert r_news.status_code == 200
-    assert "federales-calendar" in r_news.text
-    assert "fullcalendar.min.js" in r_news.text
+    r_cal = client.get("/news?tab=calendario")
+    assert r_cal.status_code == 200
+    assert "federales-calendar" in r_cal.text
+    assert "fullcalendar.min.js" in r_cal.text
 
     r_diff = client.get(f"/deep/{row['id']}/diff")
     assert r_diff.status_code == 200
@@ -398,7 +403,7 @@ def test_phase5_journal_allocate_and_company_360_ui_flows(tmp_path: Path, monkey
     j_html = client.get("/journal").text
     assert "Precio por encima de valor" in j_html
     assert "Seguimiento inicial limpio." in j_html
-    assert "Tesis DECK congelada" in j_html
+    assert "Fotos congeladas al entrar" not in j_html
 
 
 
@@ -446,16 +451,16 @@ def test_phase4_monitoring_calendar_and_diff_ui_flows(tmp_path: Path, monkeypatc
 
     client = _client()
     home = client.get("/").text
-    assert "DECK: nuevo 10-K" in home
-    assert "Revisar DEEP" in home
-    assert "DECK: compra insider" in home
-    assert "Sin novedades" in home  # FHI has no events
     assert "DECK: resultados T3" in home
+    home_rev = client.get("/?tab=revision").text
+    assert "DECK: nuevo 10-K" in home_rev
+    assert "Revisar DEEP" in home_rev
+    assert "DECK: compra insider" in home_rev
+    assert "Sin cambios:" in home_rev and "FHI" in home_rev  # FHI has no events
 
     news = client.get("/news").text
-    assert "DECK: nuevo 10-K" in news
     assert "Deckers launches new Hoka line" in news
-    assert "nunca disparan" in news
+    assert "Ver avisos y cambios en Inicio" in news
 
     cal_json = client.get("/api/calendar/events").json()
     assert len(cal_json) == 1
@@ -553,7 +558,9 @@ def test_track_record_tabs_and_calibration_math(tmp_path: Path, monkeypatch):
 
     client = _client()
     h = client.get("/track-record?tab=history")
-    assert h.status_code == 200 and "Estudio v1.2.0" in h.text and "risk_factors_change_percentile" in h.text and "Qué no cuadra" in h.text
+    assert h.status_code == 200 and "Estudio v1.2.0" in h.text
+    hm = client.get("/track-record?tab=methodology")
+    assert hm.status_code == 200 and "risk_factors_change_percentile" in hm.text and "Qué no cuadra" in hm.text
     html_resp = client.get("/track-record/report.html")
     assert html_resp.status_code == 200 and "Informe de prueba" in html_resp.text
     ech_resp = client.get("/track-record/echarts.min.js")

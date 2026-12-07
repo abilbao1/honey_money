@@ -52,10 +52,11 @@
           <input type="hidden" name="ticker" value="{{ view.ticker }}" />
           <input type="hidden" name="strategy" value="{{ view.selected_strategy }}" />
           <input type="hidden" name="inline_banner" value="1" />
-          <button type="submit" class="btn btn-sm btn-danger"
-                  title="Rehace el análisis desde cero sin ver el anterior para evitar sesgo de anclaje y muestra las diferencias"
+          <button type="submit"
+                  class="btn btn-sm {% if ps.needs_deep_review %}btn-danger{% elif ps.can_upgrade_deep %}btn-outline-primary{% else %}btn-outline-secondary{% endif %}"
+                  title="{% if ps.needs_deep_review %}Hay un disparador activo o el análisis ha caducado: rehace DEEP desde cero y muestra diferencias{% elif ps.can_upgrade_deep %}Mejora el análisis mecánico ejecutando la lectura completa con IA{% else %}Hay una versión más reciente de la estrategia o un corte FAST nuevo; opcional{% endif %}"
                   {% if pair_busy %}disabled{% endif %}>
-            {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
+            {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% elif ps.needs_deep_review %}Revisar DEEP de {{ view.ticker }}{% else %}Actualizar DEEP{% endif %}
           </button>
         </form>
         {% endif %}
@@ -98,49 +99,43 @@
 
 <div id="c360-job-banner" class="mb-2"></div>
 
-<!-- 6 Internal Tabs Navigation -->
-<ul class="nav nav-tabs mb-3 flex-nowrap" style="overflow-x: auto; overflow-y: hidden;">
-  <li class="nav-item flex-shrink-0">
-    <a class="nav-link {% if view.active_tab == 'resumen' %}active fw-bold{% endif %}"
-       href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=resumen">
-      1. Resumen
-    </a>
-  </li>
-  <li class="nav-item flex-shrink-0">
-    <a class="nav-link {% if view.active_tab == 'seguimiento' %}active fw-bold{% endif %}"
-       href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=seguimiento">
-      2. Seguimiento
-      {% if view.tracking.specific_rules %}<span class="badge bg-secondary-lt text-secondary ms-1">{{ view.tracking.specific_rules|length }}</span>{% endif %}
-    </a>
-  </li>
-  <li class="nav-item flex-shrink-0">
-    <a class="nav-link {% if view.active_tab == 'deep' %}active fw-bold{% endif %}"
-       href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=deep">
-      3. DEEP (10 preg.)
-      {% if view.deep_view %}<span class="badge bg-blue-lt text-blue ms-1">#{{ view.deep_view.id }}</span>{% endif %}
-    </a>
-  </li>
-  <li class="nav-item flex-shrink-0">
-    <a class="nav-link {% if view.active_tab == 'tecnico' %}active fw-bold{% endif %}"
-       href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=tecnico">
-      4. Técnico
-    </a>
-  </li>
-  <li class="nav-item flex-shrink-0">
-    <a class="nav-link {% if view.active_tab == 'novedades' %}active fw-bold{% endif %}"
-       href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=novedades">
-      5. Novedades y SEC
-      {% if view.pending_triggers %}<span class="badge bg-red text-white ms-1">{{ view.pending_triggers|length }}</span>{% endif %}
-    </a>
-  </li>
-  <li class="nav-item flex-shrink-0">
-    <a class="nav-link {% if view.active_tab == 'diario' %}active fw-bold{% endif %}"
-       href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario">
-      6. Diario e Hitos
-      {% if view.timeline %}<span class="badge bg-secondary-lt text-secondary ms-1">{{ view.timeline|length }}</span>{% endif %}
-    </a>
-  </li>
-</ul>
+<!-- 6 Internal Tabs Navigation (DEEP before Seguimiento) -->
+<nav class="hm-tabs" role="tablist" aria-label="Secciones de {{ view.ticker }}">
+  <a class="hm-tab {% if view.active_tab == 'resumen' %}active{% endif %}"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=resumen"
+     role="tab" aria-selected="{{ 'true' if view.active_tab == 'resumen' else 'false' }}">
+    1. Resumen
+  </a>
+  <a class="hm-tab {% if view.active_tab == 'deep' %}active{% endif %}"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=deep"
+     role="tab" aria-selected="{{ 'true' if view.active_tab == 'deep' else 'false' }}">
+    2. DEEP (10 preg.)
+    {% if view.deep_view %}<span class="hm-tab-count">#{{ view.deep_view.id }}</span>{% endif %}
+  </a>
+  <a class="hm-tab {% if view.active_tab == 'seguimiento' %}active{% endif %}"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=seguimiento"
+     role="tab" aria-selected="{{ 'true' if view.active_tab == 'seguimiento' else 'false' }}">
+    3. Seguimiento
+    {% if view.tracking.specific_rules %}<span class="hm-tab-count">{{ view.tracking.specific_rules|length }}</span>{% endif %}
+  </a>
+  <a class="hm-tab {% if view.active_tab == 'tecnico' %}active{% endif %}"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=tecnico"
+     role="tab" aria-selected="{{ 'true' if view.active_tab == 'tecnico' else 'false' }}">
+    4. Técnico
+  </a>
+  <a class="hm-tab {% if view.active_tab == 'novedades' %}active{% endif %}"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=novedades"
+     role="tab" aria-selected="{{ 'true' if view.active_tab == 'novedades' else 'false' }}">
+    5. Novedades y SEC
+    {% if view.pending_triggers %}<span class="hm-tab-count" style="background:var(--fed-red-bg);color:var(--fed-red);">{{ view.pending_triggers|length }}</span>{% endif %}
+  </a>
+  <a class="hm-tab {% if view.active_tab == 'diario' %}active{% endif %}"
+     href="/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=diario"
+     role="tab" aria-selected="{{ 'true' if view.active_tab == 'diario' else 'false' }}">
+    6. Diario
+    {% if view.timeline %}<span class="hm-tab-count">{{ view.timeline|length }}</span>{% endif %}
+  </a>
+</nav>
 
 <!-- TAB 1: RESUMEN Y MI POSICIÓN -->
 {% if view.active_tab == 'resumen' %}
@@ -361,71 +356,130 @@
   </div>
 </div>
 
-<!-- TAB 2: SEGUIMIENTO (point 41: señales DEEP, historial FAST, estado de tesis, línea temporal) -->
+<!-- TAB 3: SEGUIMIENTO (signals prioritized, non-wrapping pills, unified 3-level legend, clean timeline) -->
 {% elif view.active_tab == 'seguimiento' %}
 {% set tr = view.tracking %}
 {% set ps = tr.pair_state %}
+{% set all_rules = tr.specific_rules or [] %}
+{% set urgent_rules = [] %}
+{% set other_rules = [] %}
+{% for rl in all_rules %}
+  {% if rl.status_color in ('red', 'amber') or loop.index <= 5 %}
+    {% set _ = urgent_rules.append(rl) %}
+  {% else %}
+    {% set _ = other_rules.append(rl) %}
+  {% endif %}
+{% endfor %}
+
+<!-- Compact unified status strip + 3-level severity legend -->
+<div class="card mb-3">
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <strong>Estado actual:</strong>
+      {% if ps %}<span class="fed-pill fed-pill-{{ ps.stage_color }}">{{ ps.stage_label }}</span>{% endif %}
+      {% if dl.has_deep %}
+        <span class="fed-pill fed-pill-{{ 'red' if (dl.alert_level or 0) >= 2 else ('amber' if (dl.alert_level or 0) == 1 else 'green') }}">
+          Tesis {{ dl.thesis_state or 'intacta' }} · Alerta {{ dl.alert_level or 0 }}
+        </span>
+      {% endif %}
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 text-secondary">
+      <span>Escala:</span>
+      <span class="fed-pill fed-pill-green" style="font-size:0.68rem;">Normal</span>
+      <span class="fed-pill fed-pill-amber" style="font-size:0.68rem;">Vigilancia</span>
+      <span class="fed-pill fed-pill-red" style="font-size:0.68rem;">Crítico</span>
+    </div>
+  </div>
+</div>
+
 <div class="row row-cards mb-3">
-  <div class="col-lg-6">
+  <div class="{% if tr.reviews %}col-lg-7{% else %}col-12{% endif %}">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Señales específicas de DEEP</h3>
-        <span class="text-secondary small">Invalidaciones e hitos definidos para {{ view.ticker }}</span>
+        <div>
+          <h3 class="card-title m-0">Señales clave de seguimiento</h3>
+          <div class="text-secondary small">Invalidaciones e hitos más relevantes para {{ view.ticker }}</div>
+        </div>
+        {% if all_rules %}
+          <span class="fed-pill fed-pill-none">{{ urgent_rules|length }} de {{ all_rules|length }}</span>
+        {% endif %}
       </div>
-      {% if tr.specific_rules %}
-      <div class="list-group list-group-flush small">
-        {% for rl in tr.specific_rules %}
-        <div class="list-group-item py-2 d-flex flex-wrap align-items-start justify-content-between gap-2">
-          <div class="flex-grow-1">
-            <span class="badge bg-secondary-lt text-secondary me-1">{{ rl.kind_label }}</span>
+      {% if urgent_rules %}
+      <div class="small">
+        {% for rl in urgent_rules %}
+        <div class="hm-signal-row">
+          <div class="hm-signal-body">
+            <span class="fed-pill fed-pill-none me-1" style="font-size:0.68rem;">{{ rl.kind_label }}</span>
             <span>{{ rl.description }}</span>
-            {% if rl.deadline %}<span class="text-secondary ms-1">(plazo {{ rl.deadline }})</span>{% endif %}
+            {% if rl.deadline %}<span class="text-secondary ms-1 num">({{ rl.deadline }})</span>{% endif %}
           </div>
-          <span class="fed-pill fed-pill-{{ rl.status_color }}">{{ rl.status }}</span>
+          <div class="hm-signal-status">
+            {% set sc_col = 'red' if rl.status_color == 'red' else ('amber' if rl.status_color == 'amber' else ('green' if rl.status_color == 'green' else 'none')) %}
+            <span class="fed-pill fed-pill-{{ sc_col }}">{{ rl.status }}</span>
+          </div>
         </div>
         {% endfor %}
       </div>
+      {% if other_rules %}
+      <div class="card-footer py-2">
+        <details>
+          <summary class="small text-secondary fw-medium" style="cursor:pointer;">
+            Ver todas las señales ({{ other_rules|length }} más)
+          </summary>
+          <div class="mt-2 small border rounded" style="background:var(--hm-surface);">
+            {% for rl in other_rules %}
+            <div class="hm-signal-row">
+              <div class="hm-signal-body">
+                <span class="fed-pill fed-pill-none me-1" style="font-size:0.68rem;">{{ rl.kind_label }}</span>
+                <span>{{ rl.description }}</span>
+                {% if rl.deadline %}<span class="text-secondary ms-1 num">({{ rl.deadline }})</span>{% endif %}
+              </div>
+              <div class="hm-signal-status">
+                <span class="fed-pill fed-pill-{{ rl.status_color }}">{{ rl.status }}</span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </details>
+      </div>
+      {% endif %}
       {% else %}
       <div class="card-body small text-secondary">Todavía no hay señales específicas de DEEP registradas para esta estrategia.</div>
       {% endif %}
     </div>
   </div>
 
-  <div class="col-lg-6">
+  {% if tr.reviews %}
+  <div class="col-lg-5">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Estado de la tesis y revisiones</h3>
-        {% if ps %}<span class="fed-pill fed-pill-{{ ps.stage_color }}">{{ ps.stage_label }}</span>{% endif %}
+        <h3 class="card-title m-0">Revisiones de tesis ({{ tr.reviews|length }})</h3>
       </div>
-      {% if tr.reviews %}
       <div class="list-group list-group-flush small">
         {% for rv in tr.reviews %}
         <div class="list-group-item py-2">
           <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
             <div>
-              <strong>{{ rv.thesis_state }}</strong>
+              <strong>{{ rv.thesis_state|capitalize }}</strong>
               <span class="fed-pill fed-pill-{{ 'red' if (rv.alert_level or 0) >= 2 else ('amber' if (rv.alert_level or 0) == 1 else 'green') }} ms-1">
-                Nivel {{ rv.alert_level }} · {{ rv.alert_label }}
+                {% if (rv.alert_level or 0) >= 2 %}Crítico{% elif (rv.alert_level or 0) == 1 %}Vigilancia{% else %}Normal{% endif %} · N{{ rv.alert_level }}
               </span>
             </div>
-            <span class="num text-secondary">{{ rv.cutoff }} · {{ rv.price|usd(2) }} · rent. {{ rv.implied_return|pct(1) }}</span>
+            <span class="num text-secondary">{{ rv.cutoff }} · {{ rv.price|usd(2) }}</span>
           </div>
           {% if rv.reason %}<div class="text-secondary">{{ rv.reason }}</div>{% endif %}
         </div>
         {% endfor %}
       </div>
-      {% else %}
-      <div class="card-body small text-secondary">Sin revisiones de tesis registradas todavía. Se actualizan automáticamente al ejecutar la Actualización general.</div>
-      {% endif %}
     </div>
   </div>
+  {% endif %}
 </div>
 
 <!-- FAST history -->
 <div class="card mb-3">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <h3 class="card-title m-0">Valoración y ejecuciones FAST ({{ view.selected_strategy_label }})</h3>
-    <span class="text-secondary small">Histórico guardado para esta empresa</span>
+    <h3 class="card-title m-0">Historial FAST ({{ view.selected_strategy_label }})</h3>
   </div>
   {% if tr.fast_history %}
   <div class="table-responsive">
@@ -458,7 +512,7 @@
           <td class="text-end num">{{ fh.quality|num(1) }}</td>
           <td class="text-end num">{{ fh.valuation|num(1) }}</td>
           <td class="text-end num">{{ fh.vprof|num(1) }}</td>
-          <td>{{ fh.ten_k_check or '—' }}</td>
+          <td>{% if fh.ten_k_check == 'MATCH' %}<span class="fed-pill fed-pill-green">Coincide</span>{% elif fh.ten_k_check and fh.ten_k_check != 'None' %}{{ fh.ten_k_check }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -469,35 +523,62 @@
   {% endif %}
 </div>
 
-<!-- Unified chronological process timeline -->
+<!-- Clean vertical timeline (hover for full detail) -->
 <div class="card">
   <div class="card-header d-flex align-items-center justify-content-between">
-    <h3 class="card-title m-0">Línea temporal de procesos y cambios</h3>
-    <span class="text-secondary small">Cuándo se ejecutó cada proceso y qué cambió</span>
+    <h3 class="card-title m-0">Línea temporal de cambios</h3>
+    <span class="text-secondary small">Pasa el ratón por cada hito para ver el detalle</span>
   </div>
-  {% if tr.process_timeline %}
-  <div class="list-group list-group-flush small">
-    {% for ev in tr.process_timeline %}
-    <div class="list-group-item py-2 d-flex flex-wrap align-items-start justify-content-between gap-2">
-      <div>
-        <span class="fed-pill fed-pill-{{ ev.color or 'none' }} me-2">{{ ev.process }}</span>
-        <strong>{{ ev.title }}</strong>
-        {% if ev.detail %}<div class="text-secondary mt-1">{{ ev.detail }}</div>{% endif %}
-      </div>
-      <div class="d-flex align-items-center gap-2">
-        <span class="num text-secondary">{{ ev.date }}</span>
-        {% if ev.url %}<a href="{{ ev.url }}" class="btn btn-sm py-0 px-2 btn-outline-primary">Abrir →</a>{% endif %}
-      </div>
-    </div>
-    {% endfor %}
+  <div class="card-body">
+    {% if tr.process_timeline %}
+    <ul class="hm-timeline small">
+      {% for ev in tr.process_timeline[:8] %}
+      <li class="hm-timeline-item" {% if ev.detail %}title="{{ ev.detail }}"{% endif %}>
+        <span class="hm-timeline-dot is-{{ ev.color or 'none' }}"></span>
+        <div class="d-flex align-items-center justify-content-between gap-2 flex-nowrap">
+          <div class="min-w-0">
+            <span class="num text-secondary me-2">{{ ev.date }}</span>
+            <span class="fed-pill fed-pill-{{ ev.color or 'none' }} me-1" style="font-size:0.68rem;">{{ ev.process }}</span>
+            <strong class="text-body">{{ ev.title }}</strong>
+          </div>
+          {% if ev.url %}
+            <a href="{{ ev.url }}" class="btn btn-sm py-0 px-2 btn-outline-secondary flex-shrink-0">Ver →</a>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if tr.process_timeline|length > 8 %}
+    <details class="mt-3 small">
+      <summary class="text-secondary" style="cursor:pointer;">Ver historial anterior ({{ tr.process_timeline|length - 8 }} eventos)</summary>
+      <ul class="hm-timeline mt-2">
+        {% for ev in tr.process_timeline[8:] %}
+        <li class="hm-timeline-item" {% if ev.detail %}title="{{ ev.detail }}"{% endif %}>
+          <span class="hm-timeline-dot is-{{ ev.color or 'none' }}"></span>
+          <span class="num text-secondary me-2">{{ ev.date }}</span>
+          <span class="fw-medium">{{ ev.process }}</span> · {{ ev.title }}
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% else %}
+    <div class="text-secondary small">Aún no hay cambios registrados en la línea temporal.</div>
+    {% endif %}
   </div>
-  {% else %}
-  <div class="card-body small text-secondary">Aún no hay procesos registrados en la línea temporal.</div>
-  {% endif %}
 </div>
 
-<!-- TAB 3: DEEP (10 PREGUNTAS + HISTORIAL) -->
+<!-- TAB 2: DEEP (10 PREGUNTAS + HISTORIAL) -->
 {% elif view.active_tab == 'deep' %}
+  {% if ps and ps.entry_veto %}
+    <div class="alert alert-warning py-2 px-3 small mb-3">
+      <strong>Veto de entrada FAST:</strong> {{ ps.entry_veto }}
+    </div>
+  {% elif ps and ps.current_analysis_id and not ps.can_run_technical %}
+    <div class="alert alert-info py-2 px-3 small mb-3">
+      Análisis técnico no disponible: faltan escenarios de valoración utilizables.
+    </div>
+  {% endif %}
   {% if view.deep_view %}
     {% if view.strat_analyses|length > 1 %}
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -545,7 +626,7 @@
       <input type="hidden" name="strategy" value="{{ view.selected_strategy }}" />
       <input type="hidden" name="inline_banner" value="1" />
       <button type="submit" class="btn btn-sm btn-primary" {% if pair_busy %}disabled{% endif %}>
-        {% if pair_busy %}Calculando técnico…{% else %}Recalcular análisis técnico{% endif %}
+        {% if pair_busy %}Calculando análisis técnico…{% else %}Recalcular análisis técnico{% endif %}
       </button>
     </form>
     {% endif %}

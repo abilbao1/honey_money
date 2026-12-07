@@ -161,13 +161,12 @@ Objetivo: cerrar toda la lógica de Python y de la base de datos antes del pulid
   - [x] Contraste 10-K (`src/scoring/contrast.py`): excluido `Finance lease right-of-use assets` de la deuda financiera (`INCY`), uso de acciones originales previas al split (`raw`) en splits posteriores al 10-K (`BKNG`), y verificados como `MATCH` los 6 casos (`BKNG`, `RMBS`, `ACAD`, `CODA`, `FRSH`, `INCY`).
   - [x] Tamaño del prompt `thesis:` (`src/deep/argue.py`): deduplicación entre `10-K`, `10-Q` y `8-K` (filtrando prosa vieja de `8-K GUIDE` sin perder sus `datum`) y compactación de citas literales ya reflejadas en el enunciado manteniendo el `pack` completo del validador (`FHI −34 %`, `DECK −46 %`, `ACAD −46 %`).
 - [ ] **Bloque 3 — Auditoría técnica:** contratos entre módulos, limpieza y rendimiento, utilidad de los tests (incluidos los 2 tests de capitalización multiclase que necesitan datos de la SEC sin la marca `local_data` y aislar `tests/ui/test_ui.py` de `data/federales.db`).
-- [ ] **Bloque 4 — Rediseño visual de pantallas (Grupo 4):**
-  - [ ] Portada simplificada: quitar «Pulso del Portfolio», dejar «Descubrir», «Requiere tu atención» y resumen macro con enlace, pestaña con resumen desde última revisión y disparadores (empresa y motivo) y texto claro del botón actualizar.
-  - [ ] Cabecera: foto y nombre; buscador «Buscar empresa» en minúsculas.
-  - [ ] Noticias y calendario en pestañas separadas, sin «solo contexto» y con eventos de Watchlist en el calendario.
-  - [ ] Cartera en dos pestañas: principal (posiciones en lista y gráfico circular, valor, rentabilidad, desglose y futuro) y rentabilidad (reparto, beta e historial); simplificar «30 % de 12 % rec.» y acortar títulos.
-  - [ ] Asistente de dinero nuevo: pesos por estrategia en gráfico lateral; macro y liquidez en una línea.
-  - [ ] Ficha DEEP y Técnico: quitar texto repetido entre resumen y preguntas, mostrar señales que dispara DEEP, ampliar ventana de noticias/SEC, limpiar formato del informe técnico, formatear en tabla española el informe de sesgos FAST y traducir las pocas etiquetas técnicas aún en inglés (`HIGH`, `MEDIUM`, `BLOCKED`, `OUTPERFORMING` y colores en `/deep/{id}/diff`).
+- [x] **Bloque 4 — Rediseño visual de pantallas «Honey Money», correcciones críticas y ciclo de vida (2026-12-07, `docs/audits/fase6_5_bloque_4_redesign.md`):**
+  - [x] Identidad visual **Honey Money** (`src/ui/static/logo.jpg`, paleta verde billete + miel en modo claro y oscuro, `Buscar empresa` con botón explícito, retirada de insignia `IA: X lista(s)`, tooltips accesibles `(i)`, aviso legal en 1 línea). Se conserva `federales` internamente hasta renombrar el repo en GitHub.
+  - [x] Portada (`/`, 10× más rápida: `414 ms` frío / `~413–462 ms` navegador) en 2 pestañas (`Resumen` con `Tu Cartera` y gráfico circular, `Escenario Macro`, `Descubrir`, `Requiere tu atención`, `Próximos 15 días` | `Desde tu última revisión`).
+  - [x] Arranque con actualización automática en segundo plano (`macro --include-tracked`, `--no-auto-update`), botón único en `/macro` siguiendo Ajustes LLM, retirada de «Actualizar precios» redundantes, cierre limpio doble (botón «Cerrar aplicación» + heartbeat automático `--no-auto-shutdown`) y restauración de copia SQLite validada (`POST /settings/restore`).
+  - [x] Watchlist en 2 etapas (FAST + DEEP, sin insistir en Técnico por encima de techo × 1,05), bloqueo de duplicados `(CIK, estrategia)` ya en Cartera, ocultación y bloqueo en servidor de nuevas compras estudiadas sobre precio máximo DEEP, sincronización local del calendario, Tramo 1 consciente de la posición abierta (`Cubierto` / `Parcial`), respaldo de capex anual `10-K` para `HRMY`, retención DEEP ampliada a **45 días**, Codex con `model_reasoning_effort="medium"`, `max_rounds=10` + reintentos automáticos y poda de cola huérfana.
+  - [x] Rediseño de `/fast`, `/deep`, `/deep/{id}` (integrado en Vista 360°), `/deep/{id}/diff`, `/company/{ticker}` (6 pestañas reordenadas y `Seguimiento` limpio), `/technical` (IA arriba y español completo), `/watchlist`, `/portfolio` (2 pestañas y tabla combinada), `/allocate`, `/news` (`Noticias` | `Calendario` separadas), `/journal` (sin «Fotos congeladas al entrar»), `/settings` (2 pestañas) y `/track-record` (3 pestañas con controles interactivos corregidos).
 - [ ] **Grupo 5 — Calibración metodológica a revisar (tras usar la app con datos reales):**
   - [ ] Revisar si el umbral de caída relativa frente al S&P 500 (`−15 %` en 30 días / `−20 %` desde último DEEP) genera demasiado ruido en empresas volátiles.
   - [ ] Definir el criterio exacto para proponer reejecutar FAST automáticamente tras un cambio relevante del entorno Macro.
@@ -197,6 +196,8 @@ Objetivo: dejar el repositorio limpio, seguro y comprensible para publicarlo en 
 
 ## Backlog (sin fecha)
 
+- Empresas externas en cartera fuera de EE. UU. / multidivisa (requiere moneda de cotización y tipo de cambio histórico por divisa).
+- Prueba de estrés en base de datos aislada de pruebas (flujos con y sin LLM, bordes de interfaz y concurrencia).
 - Inspección de los 6-K de emisores extranjeros (solo si se amplía el alcance fuera de EE. UU.).
 - DEEP v2: series sectoriales de FRED, fuentes específicas de sector (FDA, contratos públicos), remuneración de la dirección (DEF 14A).
 - Estrategias específicas para financieras, REIT y biotech clínica.

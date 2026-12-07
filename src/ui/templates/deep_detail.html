@@ -21,7 +21,7 @@
     {% if view.tech and ps and ps.can_run_technical %}
       <a href="/company/{{ view.ticker }}?strategy={{ view.strategy_id }}&tab=tecnico" class="btn btn-sm btn-outline-primary">Plan técnico ({{ view.tech.plan_status|plan_status }})</a>
     {% elif ps and ps.can_run_technical %}
-      <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.strategy_id }}" class="btn btn-sm btn-outline-primary">Calcular técnico →</a>
+      <a href="/technical?ticker={{ view.ticker }}&strategy={{ view.strategy_id }}" class="btn btn-sm btn-outline-primary">Calcular análisis técnico →</a>
     {% elif ps %}
       <span class="text-secondary">{{ 'Veto de entrada FAST · ' ~ ps.entry_veto if ps.entry_veto else 'Análisis técnico no disponible: faltan escenarios de valoración utilizables' }}</span>
     {% endif %}
@@ -34,10 +34,11 @@
         <input type="hidden" name="ticker" value="{{ view.ticker }}" />
         <input type="hidden" name="strategy" value="{{ view.strategy_id }}" />
         <input type="hidden" name="inline_banner" value="1" />
-        <button type="submit" class="btn btn-sm btn-danger"
-                title="Rehace el análisis desde cero sin ver el anterior para evitar sesgo de anclaje y muestra las diferencias"
+        <button type="submit"
+                class="btn btn-sm {% if ps.needs_deep_review %}btn-danger{% elif ps.can_upgrade_deep %}btn-outline-primary{% else %}btn-outline-secondary{% endif %}"
+                title="Rehace el análisis desde cero y muestra las diferencias"
                 {% if pair_busy %}disabled{% endif %}>
-          {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% else %}Revisar DEEP de {{ view.ticker }}{% endif %}
+          {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% elif ps.needs_deep_review %}Revisar DEEP de {{ view.ticker }}{% else %}Actualizar DEEP{% endif %}
         </button>
       </form>
     {% else %}

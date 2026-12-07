@@ -1,0 +1,416 @@
+"""Focused behavioral tests for Honey Money redesign contracts, bugfixes, queue hygiene, and app lifecycle."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from src import db, state as st
+from src.deep import agent as deep_agent
+from src.deep import llm as deep_llm
+from src.deep import numbers as deep_numbers
+from src.financials.facts import CompanyFacts, Fact
+from src.monitoring.config import load as load_mon_cfg
+from src.portfolio import store as pf_store
+from src.screening.config.settings import settings
+from src.ui.app import create_app
+
+
+def _mk_fact(end: str, val: float, form: str = "10-Q", start: str = "") -> Fact:
+    return Fact(
+        end=end,
+        val=val,
+        filed=end,
+        form=form,
+        start=start or end,
+        accn=f"acc-{end}",
+        tag="TestTag",
+    )
+
+
+def _seed_basic_deep(
+    conn: sqlite3.Connection,
+    *,
+    cik: str,
+    ticker: str,
+    name: str,
+    strategy_id: str,
+    analysis_id: int,
+    fast_run_id: int,
+    price: float,
+    base_low: float,
+    weighted_value: float,
+    cutoff: str = "2026-12-01",
+    with_technical: bool = False,
+) -> None:
+    conn.execute(
+        "INSERT OR IGNORE INTO company (cik, ticker, name, sic, industry) VALUES (?, ?, ?, '3140', 'NoDur')",
+        (cik, ticker, name),
+    )
+    conn.execute(
+        "INSERT OR IGNORE INTO fast_run (id, run_dir, run_name, strategy_id, strategy_version, data_cutoff) "
+        "VALUES (?, ?, ?, ?, '2.2.0', ?)",
+        (fast_run_id, f"r{fast_run_id}", f"{cutoff}_{strategy_id}", strategy_id, cutoff),
+    )
+    conn.execute(
+        "INSERT INTO analysis (id, cik, strategy_id, fast_run_id, cutoff, stage, mode, deep_config_version, inputs_key, price) "
+        "VALUES (?, ?, ?, ?, ?, 'done', 'llm', '3.0.0', ?, ?)",
+        (analysis_id, cik, strategy_id, fast_run_id, cutoff, f"k{analysis_id}", price),
+    )
+    conn.execute(
+        "INSERT INTO scenario VALUES (?, 'bear', 0.25, 'fixed', ?, ?, ?, 0.05)",
+        (analysis_id, base_low * 0.75, base_low * 0.80, base_low * 0.85),
+    )
+    conn.execute(
+        "INSERT INTO scenario VALUES (?, 'base', 0.50, 'fixed', ?, ?, ?, 0.12)",
+        (analysis_id, base_low, base_low * 1.10, base_low * 1.20),
+    )
+    conn.execute(
+        "INSERT INTO scenario VALUES (?, 'bull', 0.25, 'fixed', ?, ?, ?, 0.17)",
+        (analysis_id, base_low * 1.30, base_low * 1.40, base_low * 1.50),
+    )
+    conn.execute(
+        "INSERT INTO result VALUES (?, 'numbers', ?)",
+        (
+            analysis_id,
+            json.dumps({
+                "base": {"revenue": 1000.0, "margin": 0.20, "shares": 10.0, "as_of": "2026-09-30", "price": price},
+                "policy": {"discount_rate": 0.09, "terminal_growth": 0.025},
+                "scenarios": {
+                    "bear": {"probability": 0.25, "revenue_growth": 0.02, "fcf_margin": 0.15},
+                    "base": {"probability": 0.50, "revenue_growth": 0.08, "fcf_margin": 0.20},
+                    "bull": {"probability": 0.25, "revenue_growth": 0.14, "fcf_margin": 0.24},
+                },
+                "comparison": {"weighted_value": weighted_value},
+                "weighted_return": 0.12,
+            }),
+        ),
+    )
+    if with_technical:
+        plan_obj = {
+            "plan_status": "ENTER_INITIAL",
+            "plan_label": "Entrada inicial disponible",
+            "max_acceptable_price": min(base_low, weighted_value),
+            "allow_average_down": True,
+            "allow_pyramiding": False,
+            "tranches": [],
+            "material_warnings": [],
+        }
+        prof_obj = {
+            "analysis_date": cutoff,
+            "current_price": {"close": price, "date": cutoff},
+            "regime": {"value": "UPTREND"},
+            "extension": {"extension_status": "NORMAL"},
+            "volatility": {"atr_pct": 0.02},
+            "nearest_support_zones": [],
+        }
+        conn.execute(
+            "INSERT INTO technical_plan (cik, strategy_id, ticker, analysis_id, analysis_mode, cutoff, config_version, "
+            "price, max_acceptable_price, plan_status, regime, extension, technical_reliability, allow_average_down, "
+            "allow_pyramiding, thesis_state, alert_level, macro_alert_level, profile_json, plan_json, explain_json, created_at) "
+            "VALUES (?, ?, ?, ?, 'llm', ?, '1.1.0', ?, ?, 'ENTER_INITIAL', 'UPTREND', 'NORMAL', 'HIGH', 1, 0, 'intacta', 0, 0, ?, ?, NULL, ?)",
+            (cik, strategy_id, ticker, analysis_id, cutoff, price, min(base_low, weighted_value), json.dumps(prof_obj), json.dumps(plan_obj), cutoff),
+        )
+
+
+def test_config_retention_and_codex_effort():
+    mcfg = load_mon_cfg()
+    assert int(mcfg["triggers"]["freshness"]["retention_days"]) == 45
+
+    acfg = deep_agent.load()
+    assert int(acfg["max_rounds"]) == 10
+    assert int(acfg["max_zero_retries"]) == 2
+    codex_args = acfg["agents"]["codex"]["args"]
+    assert any("model_reasoning_effort" in str(a) and "medium" in str(a) for a in codex_args)
+
+
+def test_annual_capex_proration_fallback_and_quarterly_untouched():
+    q_dates = ["2026-09-30", "2026-06-30", "2026-03-31", "2025-12-31"]
+    rev = [_mk_fact(d, 250_000_000.0) for d in q_dates]
+    ocf = [_mk_fact(d, 80_000_000.0) for d in q_dates]
+    sbc = [_mk_fact(d, 10_000_000.0) for d in q_dates]
+
+    # Case 1: full quarterly capex present -> NO fallback
+    cap_full = [_mk_fact(d, 5_000_000.0) for d in q_dates]
+    cf_full = CompanyFacts(
+        cik="0001111111", standard="US-GAAP", currency="USD", filer_category="large",
+        latest_period_end="2026-09-30", fiscal_years=["2025-12-31"],
+        quarters={"revenue": rev, "operating_cash_flow": ocf, "capex": cap_full, "stock_based_compensation": sbc},
+        annual={"capex": {"2025-12-31": _mk_fact("2025-12-31", 20_000_000.0, form="10-K")}},
+        instants={},
+    )
+    rows_full, meta_full = deep_numbers._fcf_sbc_with_meta(cf_full)
+    assert meta_full is None
+    assert len(rows_full) == 4
+    assert sum(v for _, v in rows_full) == pytest.approx(260_000_000.0)
+
+    # Case 2: HRMY-like missing 2026 quarterly capex -> prorates 10-K capex / 4
+    cap_partial = [_mk_fact("2025-12-31", 4_000_000.0)]
+    cf_miss = CompanyFacts(
+        cik="0001802665", standard="US-GAAP", currency="USD", filer_category="large",
+        latest_period_end="2026-09-30", fiscal_years=["2025-12-31"],
+        quarters={"revenue": rev, "operating_cash_flow": ocf, "capex": cap_partial, "stock_based_compensation": sbc},
+        annual={"capex": {"2025-12-31": _mk_fact("2025-12-31", 4_000_000.0, form="10-K")}},
+        instants={},
+    )
+    rows_miss, meta_miss = deep_numbers._fcf_sbc_with_meta(cf_miss)
+    assert meta_miss is not None
+    assert meta_miss["quarters_prorated"] == 3
+    assert meta_miss["annual_capex"] == pytest.approx(4_000_000.0)
+    # 4 * (80 - 10) = 280M minus (4M actual Q4 + 3 * 1M prorated) = 273M
+    assert sum(v for _, v in rows_miss) == pytest.approx(273_000_000.0)
+    b, sigs = deep_numbers.base(
+        cf_miss, 35.0, 10_000_000.0, 0.0,
+        {"items": [], "after_tax": 0.0, "tax_rate": 0.21},
+        share_change=0.0, tax=0.21,
+    )
+    assert b.margin == pytest.approx(0.273)
+    assert any(s.name == "fcf_after_sbc_margin_ttm" and "prorrateado del último 10-K" in s.detail for s in sigs)
+
+    # Case 3: stale 10-K older than 540 days -> does NOT fabricate fallback
+    cf_stale = CompanyFacts(
+        cik="0001802666", standard="US-GAAP", currency="USD", filer_category="large",
+        latest_period_end="2026-09-30", fiscal_years=["2023-12-31"],
+        quarters={"revenue": rev, "operating_cash_flow": ocf, "capex": cap_partial, "stock_based_compensation": sbc},
+        annual={"capex": {"2023-12-31": _mk_fact("2023-12-31", 4_000_000.0, form="10-K")}},
+        instants={},
+    )
+    rows_stale, meta_stale = deep_numbers._fcf_sbc_with_meta(cf_stale)
+    assert meta_stale is None
+    assert len(rows_stale) == 1
+
+
+def test_prune_orphan_queue_files_and_agent_retry(tmp_path: Path, monkeypatch):
+    q = tmp_path / "deep" / "queue"
+    q.mkdir(parents=True)
+    monkeypatch.setattr(deep_llm, "queue_dir", lambda: q)
+
+    conn = db.connect(tmp_path / "federales.db")
+    conn.execute(
+        "INSERT INTO llm_call (key, stage, backend, provider, model, created_at, response) "
+        "VALUES ('cached_k', 'thesis:AAA', 'queue', 'openai', 'codex', '2026-12-01T00:00:00Z', '{}')"
+    )
+    conn.commit()
+
+    # Orphan response (no request), cached pair, pending pair to keep, cancelled request to drop
+    (q / "orphan.response.json").write_text("{}", encoding="utf-8")
+    (q / "cached_k.request.json").write_text(json.dumps({"key": "cached_k"}), encoding="utf-8")
+    (q / "cached_k.response.json").write_text("{}", encoding="utf-8")
+    (q / "keep_me.request.json").write_text(json.dumps({"key": "keep_me"}), encoding="utf-8")
+    (q / "drop_me.request.json").write_text(json.dumps({"key": "drop_me"}), encoding="utf-8")
+
+    stats = deep_llm.prune_orphan_queue_files(conn=conn, drop_request_names={"drop_me.request.json"})
+    conn.close()
+    assert stats["removed_responses"] == 2
+    assert stats["removed_requests"] == 2
+    assert (q / "keep_me.request.json").is_file()
+    assert not (q / "orphan.response.json").exists()
+    assert not (q / "cached_k.request.json").exists()
+    assert not (q / "drop_me.request.json").exists()
+
+    # Agent retries on transient 0-answer pass before succeeding
+    monkeypatch.setattr(deep_llm, "is_llm_enabled", lambda conn=None: True)
+    monkeypatch.setattr(deep_agent, "load", lambda: {"max_rounds": 6, "max_zero_retries": 2})
+    answers_seq = iter([0, 1])
+    pending_left = {"open": True}
+    calls = {"steps": 0, "answer_queue": 0}
+
+    def fake_step():
+        calls["steps"] += 1
+
+    def fake_unanswered():
+        return ["x"] if pending_left["open"] else []
+
+    def fake_answer_queue(echo):
+        calls["answer_queue"] += 1
+        n = next(answers_seq, 0)
+        if n > 0:
+            pending_left["open"] = False
+        return n
+
+    monkeypatch.setattr(deep_agent, "unanswered", fake_unanswered)
+    monkeypatch.setattr(deep_agent, "answer_queue", fake_answer_queue)
+    deep_agent.run_until_answered(fake_step, echo=lambda _: None)
+    assert calls["answer_queue"] == 2
+    assert calls["steps"] == 3
+
+
+def test_heartbeat_and_shutdown_endpoints(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+
+    # Default test mode: simulated safe shutdown
+    client_sim = TestClient(create_app())
+    hb = client_sim.post("/api/heartbeat")
+    assert hb.status_code == 200 and hb.json().get("ok") is True
+    sd = client_sim.post("/api/shutdown")
+    assert sd.status_code == 200 and sd.json().get("simulated") is True
+
+    # Explicit shutdown callback invoked when enabled
+    fired = threading.Event()
+    client_live = TestClient(create_app(shutdown_enabled=True, shutdown_callback=fired.set))
+    sd_live = client_live.post("/api/shutdown")
+    assert sd_live.status_code == 200 and sd_live.json().get("ok") is True
+    assert fired.wait(timeout=2.0)
+
+
+def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+
+    live_path = tmp_path / "federales.db"
+    c_live = db.connect(live_path)
+    c_live.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000000001', 'OLD', 'Old Co', '3140', 'NoDur')")
+    c_live.commit()
+    c_live.close()
+
+    client = TestClient(create_app())
+
+    # 1. Rejects non-SQLite bytes
+    r_bad = client.post(
+        "/settings/restore",
+        files={"backup_file": ("notadb.txt", b"hello world not sqlite" * 10, "application/octet-stream")},
+        follow_redirects=False,
+    )
+    assert r_bad.status_code == 303 and "err=" in r_bad.headers["location"]
+
+    # 2. Rejects valid SQLite missing required core tables
+    empty_sqlite = tmp_path / "empty_other.db"
+    sc = sqlite3.connect(empty_sqlite)
+    sc.execute("CREATE TABLE foo (id INTEGER PRIMARY KEY)")
+    sc.commit()
+    sc.close()
+    r_missing = client.post(
+        "/settings/restore",
+        files={"backup_file": ("other.db", empty_sqlite.read_bytes(), "application/octet-stream")},
+        follow_redirects=False,
+    )
+    assert r_missing.status_code == 303 and "err=" in r_missing.headers["location"]
+
+    # 3. Restores valid backup and preserves safety .pre_restore_*.bak copy
+    good_bak = tmp_path / "good_backup.db"
+    c_bak = db.connect(good_bak)
+    c_bak.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000000002', 'REST', 'Restored Co', '3140', 'NoDur')")
+    c_bak.commit()
+    c_bak.close()
+
+    r_ok = client.post(
+        "/settings/restore",
+        files={"backup_file": ("honey_money_2026-12-07.db", good_bak.read_bytes(), "application/octet-stream")},
+        follow_redirects=False,
+    )
+    assert r_ok.status_code == 303 and "msg=" in r_ok.headers["location"]
+    baks = list(tmp_path.glob("*.pre_restore_*.bak"))
+    assert len(baks) == 1
+
+    c_after = db.connect(live_path)
+    tickers = {r[0] for r in c_after.execute("SELECT ticker FROM company").fetchall()}
+    c_after.close()
+    assert "REST" in tickers and "OLD" not in tickers
+
+
+def test_watchlist_duplicate_guard_above_max_price_and_two_stage_tasks(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+
+    cdir = tmp_path / "cache" / "portfolio"
+    cdir.mkdir(parents=True)
+    pd.DataFrame([("2026-12-01", 100.0, 100.0, 0.0, 0.0)], columns=["date", "close", "adj_close", "dividends", "splits"]).to_csv(cdir / "DECK_market.csv", index=False)
+    pd.DataFrame([("2026-12-01", 150.0, 150.0, 0.0, 0.0)], columns=["date", "close", "adj_close", "dividends", "splits"]).to_csv(cdir / "PRIC_market.csv", index=False)
+    pd.DataFrame([("2026-12-01", 1.10)], columns=["date", "rate"]).to_csv(cdir / "fx_EURUSD.csv", index=False)
+
+    conn = db.connect(tmp_path / "federales.db")
+    # DECK: in range (price 100 <= max 120) under two strategies; open in VALUE_INVESTING
+    _seed_basic_deep(conn, cik="0000910521", ticker="DECK", name="Deckers", strategy_id="VALUE_INVESTING", analysis_id=1, fast_run_id=1, price=100.0, base_low=120.0, weighted_value=125.0, with_technical=True)
+    _seed_basic_deep(conn, cik="0000910521", ticker="DECK", name="Deckers", strategy_id="MID_LARGE_COMPOUNDER", analysis_id=2, fast_run_id=2, price=100.0, base_low=120.0, weighted_value=125.0, with_technical=False)
+    # PRIC: over max acceptable price (price 150 > max 110), NO technical -> 2-stage Watchlist allowed, no technical nag!
+    _seed_basic_deep(conn, cik="0000910599", ticker="PRIC", name="Pricey Co", strategy_id="VALUE_INVESTING", analysis_id=3, fast_run_id=1, price=150.0, base_low=110.0, weighted_value=112.0, with_technical=False)
+    conn.execute(
+        "INSERT INTO portfolio_position (cik, ticker, name, strategy_id, status, opened_at) "
+        "VALUES ('0000910521', 'DECK', 'Deckers', 'VALUE_INVESTING', 'open', '2026-12-01')"
+    )
+    # Insert macro snapshot with tension alert to verify renamed volatility task
+    conn.execute(
+        "INSERT INTO macro_snapshot (cutoff, macro_config_version, alert_level, alert_label, payload_json, created_at) "
+        "VALUES ('2026-12-01', '1.0.0', 2, 'Tensión', '{}', '2026-12-01T00:00:00Z')"
+    )
+    conn.commit()
+    st.sync_all_states(conn)
+
+    # Duplicate exact (cik, strategy_id) already open in portfolio is rejected
+    with pytest.raises(ValueError):
+        pf_store.add_to_watchlist(conn, "DECK", "VALUE_INVESTING")
+
+    # Different strategy on same cik IS allowed and annotated as in_portfolio_other_strategy
+    pf_store.add_to_watchlist(conn, "DECK", "MID_LARGE_COMPOUNDER")
+    # PRIC (2 stages only, no technical) IS allowed in Watchlist
+    pf_store.add_to_watchlist(conn, "PRIC", "VALUE_INVESTING")
+
+    from src.ui import data as ui_data
+    wl = ui_data.load_watchlist_view()["watchlist"]
+    by_key = {(x["ticker"], x["strategy_id"]): x for x in wl["active"]}
+    other_pos = by_key[("DECK", "MID_LARGE_COMPOUNDER")]["in_portfolio_other_strategy"]
+    assert other_pos and other_pos["strategy_id"] == "VALUE_INVESTING"
+    assert by_key[("PRIC", "VALUE_INVESTING")]["above_max_price"] is True
+
+    # recommended_tasks: skips run_technical nag for PRIC (150 > 110 * 1.05), renames macro volatility task
+    tasks = st.recommended_tasks(conn)
+    assert not any(t.get("kind") == "run_technical" and t.get("ticker") == "PRIC" for t in tasks)
+    macro_wl = [t for t in tasks if t.get("kind") == "review_watchlist"]
+    assert macro_wl and "Volatilidad alta" in macro_wl[0]["title"]
+    conn.close()
+
+    client = TestClient(create_app())
+    wl_html = client.get("/watchlist").text
+    assert "En Cartera" in wl_html
+    assert "PRIC" in wl_html
+    # Pasar a Cartera hidden for PRIC above max price
+    assert "/portfolio?prefill=PRIC" not in wl_html
+
+    # Server-side guard blocks buying a new studied position above DEEP max acceptable price
+    r_buy = client.post(
+        "/portfolio/trade",
+        data={
+            "ticker": "PRIC", "trade_type": "BUY", "trade_date": "2026-12-01",
+            "shares": "5", "price_usd": "150.0", "strategy_id": "VALUE_INVESTING", "fx_eurusd": "1.10",
+        },
+        follow_redirects=False,
+    )
+    assert r_buy.status_code == 303 and "err=" in r_buy.headers["location"]
+
+    # /deep/{id} renders inside Vista 360° (HTTP 200)
+    r_d = client.get("/deep/1")
+    assert r_d.status_code == 200 and "Seguimiento" in r_d.text
+
+    # /technical?ticker=MISSING shows specific empty message even though DECK has a plan
+    r_tm = client.get("/technical?ticker=ANF")
+    assert r_tm.status_code == 200 and "ANF" in r_tm.text and "no tiene plan de análisis técnico guardado todavía" in r_tm.text
+
+
+def test_deep_diff_single_notice_and_spanish_colors(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+
+    conn = db.connect(tmp_path / "federales.db")
+    _seed_basic_deep(conn, cik="0000910521", ticker="DECK", name="Deckers", strategy_id="VALUE_INVESTING", analysis_id=10, fast_run_id=1, price=100.0, base_low=120.0, weighted_value=125.0, cutoff="2026-11-01")
+    _seed_basic_deep(conn, cik="0000910521", ticker="DECK", name="Deckers", strategy_id="VALUE_INVESTING", analysis_id=11, fast_run_id=1, price=101.0, base_low=120.0, weighted_value=125.0, cutoff="2026-12-01")
+    from src.deep import reconcile as REC
+    diff_obj = REC.compute_diff(conn, 10, 11)
+    diff_obj["material_changes"] = []
+    diff_obj["checklist"]["changed_signals"] = [{"label": "Deuda", "from": "green", "to": "amber", "severity": "critical"}]
+    conn.execute(
+        "INSERT INTO analysis_reconciliation (cik, strategy_id, prev_analysis_id, new_analysis_id, cutoff, diff_json, status, created_at, updated_at) "
+        "VALUES ('0000910521', 'VALUE_INVESTING', 10, 11, '2026-12-01', ?, 'python_only', '2026-12-01', '2026-12-01')",
+        (json.dumps(diff_obj),),
+    )
+    conn.commit()
+    conn.close()
+
+    client = TestClient(create_app())
+    html = client.get("/deep/11/diff").text
+    assert html.count("Sin cambios materiales") == 1
+    assert "Verde" in html and "Ámbar" in html

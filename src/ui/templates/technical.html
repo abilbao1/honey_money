@@ -42,7 +42,7 @@
             </option>
           {% endfor %}
         </select>
-        <button type="submit" class="btn btn-sm btn-outline-primary">Calcular técnico</button>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Calcular análisis técnico</button>
       </form>
     {% endif %}
   </div>
@@ -87,10 +87,18 @@
         <button type="submit" class="btn btn-sm btn-primary">Calcular análisis técnico de {{ view.requested_pending.ticker }}</button>
       </form>
     </div></div>
+  {% elif view.requested_ticker and view.plans %}
+    <div class="card"><div class="card-body">
+      <strong>{{ view.requested_ticker }}</strong> no tiene plan de análisis técnico guardado todavía
+      {% if not view.requested_pending %} (primero necesita completar FAST y DEEP){% endif %}.
+      <div class="small text-secondary mt-2">
+        Puedes consultar cualquiera de los {{ view.plans|length }} planes guardados arriba o <a href="/technical">ver el plan más reciente →</a>.
+      </div>
+    </div></div>
   {% elif not view.eligible_pairs %}
-    <div class="card"><div class="card-body text-secondary">Todavía no hay empresas con análisis DEEP terminado. Para calcular un plan técnico primero hace falta completar FAST y DEEP.</div></div>
+    <div class="card"><div class="card-body text-secondary">Todavía no hay empresas con análisis DEEP terminado. Para calcular un análisis técnico primero hace falta completar FAST y DEEP.</div></div>
   {% else %}
-    <div class="card"><div class="card-body text-secondary">Todavía no hay planes técnicos guardados. Elige una empresa con DEEP arriba para calcular el primero.</div></div>
+    <div class="card"><div class="card-body text-secondary">Todavía no hay planes de análisis técnico guardados. Elige una empresa con DEEP arriba para calcular el primero.</div></div>
   {% endif %}
 {% else %}
   {% set tech = view %}

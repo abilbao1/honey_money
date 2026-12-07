@@ -49,8 +49,8 @@
 {% endif %}
 
 {% if view.in_progress %}
-<div class="card">
-  <div class="card-header"><h3 class="card-title">Análisis en curso / incompletos ({{ view.in_progress|length }})</h3></div>
+<div class="card mb-3">
+  <div class="card-header"><h3 class="card-title m-0">Análisis en curso ({{ view.in_progress|length }})</h3></div>
   <div class="table-responsive">
     <table class="table table-sm card-table">
       <thead><tr><th>ID</th><th>Ticker</th><th>Empresa</th><th>Estrategia</th><th>Modo</th><th>Corte</th><th>Etapa actual</th></tr></thead>
@@ -60,12 +60,12 @@
           <td class="num">#{{ ip.id }}</td>
           <td><strong>{{ ip.ticker }}</strong></td>
           <td>{{ ip.name }}</td>
-          <td><span class="badge bg-secondary-lt">{{ ip.strategy_id|strategy }}</span></td>
-          <td><span class="fed-pill {% if ip.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">{{ 'Mecánico' if ip.mode == 'mechanical' else 'Con LLM' }}</span></td>
+          <td><span class="fed-pill fed-pill-none">{{ ip.strategy_id|strategy }}</span></td>
+          <td><span class="fed-pill {% if ip.mode == 'mechanical' %}fed-pill-amber{% else %}fed-pill-blue{% endif %}">{{ 'Mecánico' if ip.mode == 'mechanical' else 'Con IA' }}</span></td>
           <td class="num">{{ ip.cutoff }}</td>
           <td>
             <span class="fed-pill fed-pill-amber">{{ ip.stage }}</span>
-            {% if ip.paused_needs_llm %}<span class="fed-pill fed-pill-red ms-1">En pausa: necesita LLM</span>{% endif %}
+            {% if ip.paused_needs_llm %}<span class="fed-pill fed-pill-red ms-1">En pausa: requiere IA</span>{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -73,6 +73,45 @@
     </table>
   </div>
 </div>
+{% endif %}
+
+{% if optimism_watch %}
+<details class="q-detail">
+  <summary>
+    <span>Vigilancia preventiva de sesgo optimista ({{ optimism_watch|length }})</span>
+    <span class="text-secondary small fw-normal ms-2">Distancia del rango estimado al precio de corte</span>
+  </summary>
+  <div class="detail-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter mb-0">
+        <thead>
+          <tr>
+            <th>Ticker</th>
+            <th>Estrategia</th>
+            <th>Corte</th>
+            <th class="text-end">Precio corte</th>
+            <th class="text-end">Bajista vs precio</th>
+            <th class="text-end">Normal vs precio</th>
+            <th class="text-end">Alcista vs precio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in optimism_watch %}
+          <tr>
+            <td><a href="/deep/{{ u.analysis_id }}" class="fw-bold text-decoration-none">{{ u.ticker }}</a></td>
+            <td class="small">{{ u.strategy_label }}</td>
+            <td class="num small">{{ u.cutoff }}</td>
+            <td class="text-end num">{{ u.price|usd(2) }}</td>
+            <td class="text-end num text-danger">{{ u.bear_vs_price|pct(1, true) }}</td>
+            <td class="text-end num fw-semibold {% if u.base_optimistic %}text-warning{% endif %}">{{ u.base_vs_price|pct(1, true) }}</td>
+            <td class="text-end num text-success">{{ u.bull_vs_price|pct(1, true) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</details>
 {% endif %}
 {% endblock %}
 
@@ -95,47 +134,48 @@
   var table = new Tabulator("#deep-table", {
     data: ROWS,
     layout: "fitDataStretch",
+    columnDefaults: { headerTooltip: true },
     initialSort: [{ column: "display_rank", dir: "asc" }],
     columns: [
-      { title: "#", field: "display_rank", width: 52, hozAlign: "right", sorter: "number" },
+      { title: "#", field: "display_rank", width: 48, hozAlign: "right", sorter: "number" },
       {
-        title: "Empresa y tesis", field: "ticker", minWidth: 270,
+        title: "Empresa y tesis", field: "ticker", minWidth: 260,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
           var modeBadge = r.mode === 'mechanical'
-            ? ' <span class="badge bg-amber-lt text-amber ms-1">Mecánico · fiab. baja</span>'
-            : ' <span class="badge bg-green-lt text-green ms-1">Con LLM</span>';
+            ? ' <span class="badge bg-amber-lt text-amber ms-1">Mecánico</span>'
+            : ' <span class="badge bg-green-lt text-green ms-1">Con IA</span>';
           return '<div><a href="' + u360 + '" class="fw-bold text-decoration-none">' + r.ticker + '</a> '
             + '<span class="text-secondary small">' + r.name + '</span>'
             + ' <span class="badge bg-blue-lt text-blue ms-1">' + (r.strategy_label || r.strategy_id) + '</span>' + modeBadge + '</div>'
-            + '<div class="text-secondary small text-wrap" style="max-width:460px;">' + (r.headline || "") + '</div>';
+            + '<div class="text-secondary small text-wrap" style="max-width:440px;">' + (r.headline || "") + '</div>';
         }
       },
-      { title: "Precio en el análisis", field: "price", width: 92, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },
+      { title: "Precio en el análisis", headerTooltip: "Precio en la fecha del análisis DEEP", field: "price", width: 145, hozAlign: "right", sorter: "number", formatter: function(c) { return '<span class="num">' + usdStr(c.getValue(), 2) + '</span>'; } },
       {
-        title: "Rent. pond.", field: "weighted_return", width: 112, hozAlign: "right", sorter: "number",
+        title: "Rent. pond.", headerTooltip: "Rentabilidad anual esperada ponderada por escenarios", field: "weighted_return", width: 118, hozAlign: "right", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
           return '<span class="fed-pill fed-pill-' + (r.weighted_return_color || "none") + ' num">' + pctStr(r.weighted_return, false) + '</span>';
         }
       },
       {
-        title: "Valor pond.", field: "weighted_value", width: 120, hozAlign: "right", sorter: "number",
+        title: "Valor pond.", headerTooltip: "Valor estimado ponderado por acción y potencial", field: "weighted_value", width: 138, hozAlign: "right", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
           return '<span class="num">' + usdStr(r.weighted_value, 0) + '</span> <span class="text-secondary small num">' + pctStr(r.weighted_change, true) + '</span>';
         }
       },
       {
-        title: "Riesgo", field: "risk_level", width: 120,
+        title: "Riesgo", headerTooltip: "Nivel de riesgo según señales de peligro", field: "risk_level", width: 118,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           return '<span class="fed-pill fed-pill-' + (r.risk_color || "none") + '">' + r.risk_level + '</span>';
         }
       },
       {
-        title: "Fort.", field: "strengths_met", width: 74, hozAlign: "center", sorter: "number",
+        title: "Fort.", headerTooltip: "Fortalezas estructurales cumplidas", field: "strengths_met", width: 78, hozAlign: "center", sorter: "number",
         formatter: function(cell) {
           var r = cell.getRow().getData();
           if (!r.strengths_total) return "—";
@@ -143,7 +183,7 @@
         }
       },
       {
-        title: "Seguimiento", field: "review_state", width: 130,
+        title: "Seguimiento", headerTooltip: "Estado de la tesis y nivel de alerta actual", field: "review_state", width: 142,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           if (!r.review_state) return '<span class="fed-pill fed-pill-none">sin revisar</span>';
@@ -152,7 +192,7 @@
         }
       },
       {
-        title: "10 preguntas", field: "q_colors", width: 255, headerSort: false,
+        title: "10 preguntas", field: "q_colors", width: 268, headerSort: false,
         formatter: function(cell) {
           var cols = cell.getValue() || [];
           return '<div class="d-flex gap-1 flex-wrap">' + cols.map(function(col, i) {
@@ -161,11 +201,11 @@
         }
       },
       {
-        title: "Acciones", field: "id", width: 145, headerSort: false,
+        title: "Acciones", field: "id", width: 175, headerSort: false,
         formatter: function(cell) {
           var r = cell.getRow().getData();
           var u360 = '/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=deep&analysis_id=' + r.id;
-          var html = '<a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">360°</a>';
+          var html = '<a href="' + u360 + '" class="btn btn-sm btn-outline-primary py-0 px-2">Leer DEEP</a>';
           if (r.has_technical) {
             html += ' <a href="/company/' + encodeURIComponent(r.ticker) + '?strategy=' + encodeURIComponent(r.strategy_id || '') + '&tab=tecnico" class="btn btn-sm btn-outline-secondary py-0 px-2">Técnico</a>';
           }

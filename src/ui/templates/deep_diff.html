@@ -19,8 +19,7 @@
       </form>
     {% endif %}
   </div>
-  {% if view.available %}
-    {% if view.needs_llm %}
+  {% if view.available and view.needs_llm %}
     <form hx-post="/deep/{{ view.new_id }}/reconcile" hx-target="#reconcile-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="prev" value="{{ view.prev_id }}" />
       <button type="submit" class="btn btn-sm btn-outline-primary"
@@ -28,9 +27,6 @@
         {% if view.reconciliation.status == 'done' %}Revalidar explicación con IA{% elif view.reconciliation.status == 'waiting' %}Recoger explicación pendiente{% else %}Explicar cambios con IA{% endif %}
       </button>
     </form>
-    {% else %}
-      <span class="fed-pill fed-pill-green">Sin cambios materiales · no hace falta conciliación con IA</span>
-    {% endif %}
   {% endif %}
 </div>
 
@@ -59,24 +55,22 @@
         </div>
       </div>
       <div>
-        {% if not view.needs_llm %}
-          <span class="fed-pill fed-pill-green">Comparación determinista · sin cambios materiales</span>
-        {% elif rec.status == 'done' and rec.summary %}
+        {% if view.needs_llm and rec.status == 'done' and rec.summary %}
           {% set vd = rec.summary.verdict %}
           <span class="fed-pill {% if vd == 'mejora' %}fed-pill-green{% elif vd == 'deterioro' %}fed-pill-red{% elif vd == 'cambio_de_criterio' %}fed-pill-amber{% else %}fed-pill-none{% endif %}">
             Veredicto: {{ vd|replace('_', ' ') }}
           </span>
-        {% elif rec.status == 'waiting' %}
+        {% elif view.needs_llm and rec.status == 'waiting' %}
           <span class="fed-pill fed-pill-amber">Explicación con IA pendiente</span>
-        {% else %}
-          <span class="fed-pill fed-pill-none">Comparación determinista (Python)</span>
+        {% elif view.needs_llm %}
+          <span class="fed-pill fed-pill-none">Comparación numérica</span>
         {% endif %}
       </div>
     </div>
 
     {% if d.material_changes %}
     <div class="mt-3">
-      <div class="subheader mb-1">Cambios materiales detectados por Python</div>
+      <div class="subheader mb-1">Cambios materiales detectados</div>
       <ul class="mb-0 small">
         {% for mc in d.material_changes %}
           <li>{{ mc }}</li>
@@ -85,7 +79,7 @@
     </div>
     {% else %}
     <div class="alert alert-success py-2 px-3 small mt-3 mb-0">
-      Sin cambios materiales en valoración, supuestos, peligros, fortalezas ni colores de las 10 preguntas.
+      Sin cambios materiales en valoración, supuestos, peligros, fortalezas ni colores de las 10 preguntas. No hace falta conciliación con IA.
     </div>
     {% endif %}
   </div>
@@ -275,9 +269,9 @@
             <td>{{ q.num }}</td>
             <td class="fw-medium">{{ q.title }}</td>
             <td>
-              <span class="fed-pill fed-pill-{{ q.color_prev or 'none' }}">{{ q.color_prev or '—' }}</span>
+              <span class="fed-pill fed-pill-{{ q.color_prev or 'none' }}">{{ q.color_prev|term_es if q.color_prev else '—' }}</span>
               →
-              <span class="fed-pill fed-pill-{{ q.color_new or 'none' }}">{{ q.color_new or '—' }}</span>
+              <span class="fed-pill fed-pill-{{ q.color_new or 'none' }}">{{ q.color_new|term_es if q.color_new else '—' }}</span>
             </td>
             <td>{% if q.color_changed %}<strong>Cambió</strong>{% else %}<span class="text-secondary">Igual</span>{% endif %}</td>
           </tr>

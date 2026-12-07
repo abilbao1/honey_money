@@ -18,32 +18,34 @@
 <!-- Header & Summary Card -->
 <div class="card mb-3">
   <div class="card-body">
-    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-2">
-      <div>
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
+      <div class="min-w-0">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
           <h2 class="m-0">{{ deep.ticker }} — {{ deep.name }}</h2>
           {% if deep.mode == 'mechanical' %}
-            <span class="fed-pill fed-pill-amber">Mecánico (sin LLM) · fiabilidad baja</span>
+            <span class="fed-pill fed-pill-amber">Mecánico · fiabilidad baja</span>
           {% else %}
-            <span class="fed-pill fed-pill-blue">Con LLM</span>
+            <span class="fed-pill fed-pill-green">Con IA</span>
           {% endif %}
         </div>
-        <div class="text-secondary small d-flex flex-wrap gap-3">
-          <span>CIK <code>{{ deep.cik }}</code></span>
-          <span>Corte {{ deep.cutoff }}</span>
-          {% if deep.facts_as_of %}<span>Datos al {{ deep.facts_as_of }}</span>{% endif %}
-          <span>{{ deep.strategy_id|strategy }} {{ deep.strategy_version }}</span>
-          {% if deep.fast_rank %}<span>Puesto {{ deep.fast_rank }} en FAST</span>{% endif %}
-          <span>Análisis #{{ deep.id }} · config {{ deep.config_version }}</span>
+        <div class="text-secondary small d-flex flex-wrap gap-2">
+          <span>{{ deep.strategy_id|strategy }} v{{ deep.strategy_version }}</span>
+          <span>·</span>
+          <span>Corte <strong class="text-body num">{{ deep.cutoff }}</strong></span>
+          {% if deep.facts_as_of %}<span>·</span><span>Datos al <span class="num">{{ deep.facts_as_of }}</span></span>{% endif %}
+          {% if deep.fast_rank %}<span>·</span><span>Puesto {{ deep.fast_rank }} en FAST</span>{% endif %}
+          <span>·</span>
+          <span class="num">#{{ deep.id }}</span>
         </div>
       </div>
-      <div class="text-end">
-        <div class="text-secondary small">Precio en la fecha del análisis ({{ deep.cutoff }})</div>
-        <div class="h2 mb-0 num">{{ deep.price|usd(2) }}</div>
-        {% if view is defined and view.price_usd is not none and view.price_date and view.price_date != deep.cutoff %}
-          <div class="text-secondary small num">Hoy ({{ view.price_date }}): {{ view.price_usd|usd(2) }}</div>
-        {% endif %}
-        <div class="text-secondary small">El texto y las cifras del análisis usan el precio de su fecha.</div>
+      <div class="d-flex align-items-center gap-3 flex-shrink-0 px-3 py-2 rounded" style="background:var(--hm-surface-subtle);border:1px solid var(--hm-border);">
+        <div class="text-md-end">
+          <div class="hm-kpi-label" style="font-size:0.66rem;">Precio del análisis ({{ deep.cutoff }})</div>
+          <div class="h2 mb-0 num">{{ deep.price|usd(2) }}</div>
+          {% if view is defined and view.price_usd is not none and view.price_date and view.price_date != deep.cutoff %}
+            <div class="text-secondary small num">Hoy: <strong>{{ view.price_usd|usd(2) }}</strong></div>
+          {% endif %}
+        </div>
       </div>
     </div>
 
@@ -74,16 +76,16 @@
       {% endif %}
     </div>
 
-    <!-- 10 Questions Grid -->
-    <div class="row row-cards">
+    <!-- 10 Questions Grid (balanced 2-column rhythm) -->
+    <div class="row row-deck g-3">
       {% for q in deep.questions %}
       <div class="col-md-6">
-        <div class="q-item {% if q.color %}c-{{ q.color }}{% endif %} h-100">
-          <div class="d-flex align-items-center gap-2 fw-bold mb-1">
+        <div class="q-item {% if q.color %}c-{{ q.color }}{% endif %}">
+          <div class="d-flex align-items-center gap-2 fw-bold mb-2">
             <span class="fed-dot fed-pill-{{ q.color or 'none' }}">{{ q.num }}</span>
             <span>{{ q.title }}</span>
           </div>
-          <div class="small">{{ q.body_html|safe }}</div>
+          <div class="small" style="line-height:1.55;">{{ q.body_html|safe }}</div>
         </div>
       </div>
       {% endfor %}

@@ -1,85 +1,36 @@
 {% extends "base.html" %}
+{% from "partials/macros.html" import info_tip %}
 
 {% block content %}
-<form method="post" action="/settings/user" class="card mb-3">
-  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <h3 class="card-title m-0">Tus ajustes</h3>
-    <span class="text-secondary small">Se guardan solo en este ordenador (en <code>data/</code>), no en git. Vacío = valor por defecto.</span>
-  </div>
-  <div class="card-body">
-    {% for group, items in user.groups.items() %}
-      <div class="subheader mb-2 {% if not loop.first %}mt-3{% endif %}">{{ group }}</div>
-      <div class="row g-3">
-        {% for s in items %}
-          <div class="col-12 col-md-6 col-xl-4">
-            <label class="form-label small mb-1" for="us-{{ loop.index }}-{{ s.key }}">
-              {{ s.label }}{% if s.overridden %} <span class="badge bg-blue-lt text-blue ms-1">cambiado</span>{% endif %}
-            </label>
-            {% if s.kind == 'choice' %}
-              <select name="{{ s.key }}" id="us-{{ loop.index }}-{{ s.key }}" class="form-select form-select-sm">
-                {% for val, lbl in s.choices.items() %}
-                  <option value="{{ val }}" {% if s.value == val %}selected{% endif %}>{{ lbl }}</option>
-                {% endfor %}
-              </select>
-            {% else %}
-              <div class="input-group input-group-sm">
-                <input type="text" inputmode="decimal" name="{{ s.key }}" id="us-{{ loop.index }}-{{ s.key }}"
-                       value="{{ s.shown }}" placeholder="{{ s.default_shown }}" class="form-control num" />
-                {% if s.unit %}<span class="input-group-text">{{ s.unit }}</span>{% endif %}
-              </div>
-            {% endif %}
-            {% if s.key == 'deep_llm_mode' %}
-              <div class="alert {{ 'alert-warning' if s.value == 'none' else 'alert-secondary' }} py-2 px-3 small mt-2 mb-1">
-                <strong>Sin LLM no se detecta:</strong>
-                <ul class="mb-1 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
-                Sí se mantienen las compras y ventas de directivos (Form 4) y la medida de cuánto cambia el texto de riesgos del 10-K.
-              </div>
-            {% endif %}
-            <div class="form-hint small">
-              {% if s.help %}{{ s.help }} {% endif %}
-              {% if s.kind != 'choice' and s.default_shown %}Por defecto: {{ s.default_shown }}{% if s.unit %} {{ s.unit }}{% endif %}.{% endif %}
-            </div>
-          </div>
-        {% endfor %}
-      </div>
-    {% endfor %}
-  </div>
-  <div class="card-footer d-flex flex-wrap gap-2 justify-content-between">
-    <button type="submit" class="btn btn-primary btn-sm">Guardar ajustes</button>
-    <button type="submit" formaction="/settings/user/reset" class="btn btn-outline-danger btn-sm"
-            {% if not user.any_overridden %}disabled title="Ya estás usando los valores por defecto"{% endif %}
-            onclick="return confirm('¿Volver a todos los valores por defecto? Se borran tus ajustes (también la liquidez).');">Restablecer valores por defecto</button>
-  </div>
-</form>
+{% set cur_tab = active_tab|default('general') %}
 
-<div class="card mb-4">
-  <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div>
-      <h3 class="card-title m-0">Copia de seguridad</h3>
-      <div class="text-secondary small">Descarga tu base de datos (cartera, operaciones, diario, Watchlist, análisis y ajustes) en un único fichero con la fecha de hoy.</div>
-    </div>
-    <a href="/settings/backup" class="btn btn-outline-primary btn-sm">Descargar copia de seguridad</a>
-  </div>
-</div>
+<!-- 2 clean tabs: Tus ajustes | Calidad de datos SEC -->
+<nav class="hm-tabs" role="tablist" aria-label="Secciones de ajustes">
+  <a href="/settings?tab=general" class="hm-tab {% if cur_tab == 'general' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'general' else 'false' }}">
+    Tus ajustes
+  </a>
+  <a href="/settings?tab=datos" class="hm-tab {% if cur_tab == 'datos' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'datos' else 'false' }}">
+    Calidad de datos SEC
+    {% if view.pending_proposals %}
+      <span class="hm-tab-count" style="background:var(--fed-amber-bg);color:var(--fed-amber);">{{ view.pending_proposals|length }}</span>
+    {% endif %}
+  </a>
+</nav>
 
-<h2 class="h3 mt-4 mb-1">Avanzado · Calidad de los datos SEC</h2>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-  <div class="text-secondary small">
-    Mantenimiento de la extracción SEC (<code>federales health</code>) · Versión actual de
-    <code>config/financial_data.json</code>: <strong>v{{ view.financial_data_version }}</strong>
-  </div>
+{% if cur_tab == 'datos' %}
+<!-- ==================== TAB 2: CALIDAD DE DATOS SEC ==================== -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small text-secondary">
+  <span>Versión de catálogo de extracción SEC: <strong class="text-body">v{{ view.financial_data_version }}</strong></span>
   {% if view.no_model_why %}
-    <span class="badge bg-secondary-lt text-secondary">Revisión LLM: {{ view.no_model_why }}</span>
+    <span class="fed-pill fed-pill-none">Revisión con IA: {{ view.no_model_why }}</span>
   {% endif %}
 </div>
 
-<div id="settings-job-banner"></div>
+<div id="settings-job-banner" class="mb-2"></div>
 
-<!-- Pending LLM Proposals (Accept, Adjust & Accept, or Reject) -->
 <div class="card mb-4">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h3 class="card-title m-0">Propuestas pendientes de etiquetas XBRL ({{ view.pending_proposals|length }})</h3>
-    <span class="text-secondary small">Al aceptar una etiqueta sube la versión de <code>config/financial_data.json</code> y la próxima ejecución volverá a extraer</span>
   </div>
   {% if view.pending_proposals %}
   <div class="list-group list-group-flush">
@@ -88,17 +39,16 @@
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
         <div>
           <strong class="fs-4">{{ p.ticker }}</strong>
-          <span class="badge bg-blue-lt text-blue ms-1">{{ p.strategy_id|strategy }}</span>
-          <span class="badge bg-amber-lt text-amber ms-1">{{ p.category_label }}</span>
-          <span class="text-secondary small ms-2">Corte {{ p.cutoff }}</span>
+          <span class="fed-pill fed-pill-blue ms-1">{{ p.strategy_id|strategy }}</span>
+          <span class="fed-pill fed-pill-amber ms-1">{{ p.category_label }}</span>
+          <span class="text-secondary small ms-2 num">{{ p.cutoff }}</span>
         </div>
-        <span class="text-secondary small">Propuesta #{{ p.id }}</span>
+        <span class="text-secondary small num">#{{ p.id }}</span>
       </div>
       <div class="small mb-2">
-        <strong>Causa detectada:</strong> {{ p.cause or '—' }}
-        {% if p.how %}<div class="text-secondary mt-1">Cómo aplicarlo: {{ p.how }}</div>{% endif %}
+        <strong>Causa:</strong> {{ p.cause or '—' }}
+        {% if p.how %}<div class="text-secondary mt-1">{{ p.how }}</div>{% endif %}
       </div>
-
       <form method="post" action="/settings/health/proposal/{{ p.id }}/decide" class="row g-2 align-items-end mt-1">
         <div class="col-md-2">
           <label class="form-label small mb-1">Tipo</label>
@@ -118,11 +68,11 @@
           </select>
         </div>
         <div class="col-md-4">
-          <label class="form-label small mb-1">Etiqueta citada (editable antes de aceptar)</label>
+          <label class="form-label small mb-1">Etiqueta citada</label>
           <input type="text" name="tag" value="{{ p.tag or '' }}" class="form-control form-control-sm font-monospace" />
         </div>
         <div class="col-md-3 d-flex gap-2">
-          <button type="submit" name="action" value="accept" class="btn btn-sm btn-success flex-grow-1">Aceptar</button>
+          <button type="submit" name="action" value="accept" class="btn btn-sm btn-primary flex-grow-1">Aceptar</button>
           <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger">Rechazar</button>
         </div>
       </form>
@@ -130,13 +80,12 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="card-body text-secondary">
-    No hay propuestas pendientes del LLM en este momento.
+  <div class="card-body text-secondary small">
+    No hay propuestas pendientes en este momento.
   </div>
   {% endif %}
 </div>
 
-<!-- Latest health reports by strategy -->
 <div class="row row-cards mb-4">
   {% if view.runs %}
     {% for r in view.runs %}
@@ -144,14 +93,14 @@
       <div class="card h-100">
         <div class="card-header d-flex flex-wrap align-items-start justify-content-between gap-2">
           <div class="min-w-0">
-            <h3 class="card-title m-0 text-break" style="font-size: 0.98rem;">{{ r.strategy_id|strategy }}</h3>
-            <div class="text-secondary small">Corte {{ r.cutoff }} (ant.: {{ r.previous_cutoff or 'ninguno' }})</div>
+            <h3 class="card-title m-0" style="font-size: 0.96rem;">{{ r.strategy_id|strategy }}</h3>
+            <div class="text-secondary small num">Corte {{ r.cutoff }}</div>
           </div>
           <span class="fed-pill fed-pill-{{ r.review_color }}">{{ r.review_status_es }}</span>
         </div>
         <div class="card-body">
           <div class="d-flex justify-content-between small mb-2">
-            <span>Empresas sin dato: <strong class="num">{{ r.companies }}</strong></span>
+            <span>Sin dato: <strong class="num">{{ r.companies }}</strong></span>
             <span>Regresiones: <strong class="num {% if r.regressions_count > 0 %}text-danger{% endif %}">{{ r.regressions_count }}</strong></span>
           </div>
           {% if r.categories %}
@@ -172,9 +121,8 @@
           {% endif %}
           {% if r.regressions %}
           <div class="small text-danger mb-2">
-            Regresiones:
             {% for reg in r.regressions[:5] %}
-              <span class="badge bg-red-lt text-red me-1">{{ reg.ticker }} ({{ reg.metric }})</span>
+              <span class="fed-pill fed-pill-red me-1" style="font-size:0.68rem;">{{ reg.ticker }} ({{ reg.metric }})</span>
             {% endfor %}
           </div>
           {% endif %}
@@ -183,8 +131,8 @@
             <input type="hidden" name="run_name" value="{{ r.run_name }}" />
             <input type="hidden" name="inline_banner" value="1" />
             <button type="submit" class="btn btn-sm btn-outline-primary w-100"
-                    {% if not llm_enabled %}disabled title="Modo mecánico activo: activa el modo con LLM para lanzar la revisión de calidad con IA"{% endif %}>
-              Lanzar revisión LLM (health){% if not llm_enabled %} — requiere LLM{% endif %}
+                    {% if not llm_enabled %}disabled title="Activa el modo con LLM para lanzar la revisión de calidad con IA"{% endif %}>
+              Revisar calidad con IA{% if not llm_enabled %} (requiere LLM){% endif %}
             </button>
           </form>
         </div>
@@ -193,19 +141,19 @@
     {% endfor %}
   {% else %}
   <div class="col-12">
-    <div class="card"><div class="card-body text-secondary">Todavía no hay ejecuciones registradas en <code>data_quality_run</code>.</div></div>
+    <div class="card"><div class="card-body text-secondary small">Todavía no hay informes de calidad de datos registrados.</div></div>
   </div>
   {% endif %}
 </div>
 
 {% if view.decided_proposals %}
 <details class="q-detail">
-  <summary><span>Historial reciente de propuestas decididas ({{ view.decided_proposals|length }})</span></summary>
+  <summary><span>Historial de propuestas decididas ({{ view.decided_proposals|length }})</span></summary>
   <div class="detail-body p-0">
     <div class="table-responsive">
       <table class="table table-sm table-vcenter mb-0">
         <thead>
-          <tr><th>#</th><th>Ticker</th><th>Categoría</th><th>Tipo / Concepto / Etiqueta</th><th>Estado</th><th>Fecha</th></tr>
+          <tr><th>#</th><th>Ticker</th><th>Categoría</th><th>Etiqueta</th><th>Estado</th><th>Fecha</th></tr>
         </thead>
         <tbody>
           {% for d in view.decided_proposals %}
@@ -223,5 +171,94 @@
     </div>
   </div>
 </details>
+{% endif %}
+
+{% else %}
+<!-- ==================== TAB 1: TUS AJUSTES (compact with (i) toggletips) ==================== -->
+<form method="post" action="/settings/user" class="card mb-4">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Preferencias</h3>
+    <span class="text-secondary small">Pasa o pulsa en <strong>(i)</strong> para ver la explicación y el valor por defecto</span>
+  </div>
+  <div class="card-body">
+    {% for group, items in user.groups.items() %}
+      <div class="hm-eyebrow mb-2 {% if not loop.first %}mt-4 pt-3 border-top{% endif %}">{{ group }}</div>
+      <div class="row g-3">
+        {% for s in items %}
+          {% set tip_def = (s.default_shown ~ (' ' ~ s.unit if s.unit else '')) if (s.kind != 'choice' and s.default_shown) else '' %}
+          {% set tip_txt = s.help or 'Deja el campo vacío para volver al valor por defecto.' %}
+          <div class="col-12 col-md-6 col-xl-4">
+            <label class="form-label small fw-medium mb-1 d-flex align-items-center flex-wrap gap-1" for="us-{{ s.key }}">
+              <span>{{ s.label }}</span>
+              {% if s.help or tip_def %}
+                {{ info_tip('tip-set-' ~ s.key, tip_txt, tip_def) }}
+              {% endif %}
+              {% if s.overridden %}<span class="fed-pill fed-pill-gold ms-auto" style="font-size:0.65rem;padding:0.08rem 0.42rem;">personalizado</span>{% endif %}
+            </label>
+            {% if s.kind == 'choice' %}
+              <select name="{{ s.key }}" id="us-{{ s.key }}" class="form-select form-select-sm">
+                {% for val, lbl in s.choices.items() %}
+                  <option value="{{ val }}" {% if s.value == val %}selected{% endif %}>{{ lbl }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <div class="input-group input-group-sm">
+                <input type="text" inputmode="decimal" name="{{ s.key }}" id="us-{{ s.key }}"
+                       value="{{ s.shown }}" placeholder="{{ s.default_shown }}" class="form-control num" />
+                {% if s.unit %}<span class="input-group-text">{{ s.unit }}</span>{% endif %}
+              </div>
+            {% endif %}
+            {% if s.key == 'deep_llm_mode' and s.value == 'none' %}
+              <details class="mt-1 small">
+                <summary class="text-warning" style="cursor:pointer;">Qué no se detecta sin LLM</summary>
+                <ul class="text-secondary mt-1 mb-0 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
+              </details>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="card-footer d-flex flex-wrap gap-2 justify-content-between">
+    <button type="submit" class="btn btn-primary btn-sm px-3">Guardar ajustes</button>
+    <button type="submit" formaction="/settings/user/reset" class="btn btn-outline-danger btn-sm"
+            {% if not user.any_overridden %}disabled title="Ya estás usando los valores por defecto"{% endif %}
+            onclick="return confirm('¿Restablecer todos los valores por defecto? También se reiniciará la liquidez.');">
+      Restablecer por defecto
+    </button>
+  </div>
+</form>
+
+<!-- Backup download + restore -->
+<div class="row row-cards">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column justify-content-between gap-3">
+        <div>
+          <h3 class="card-title mb-1">Descargar copia de seguridad</h3>
+          <div class="text-secondary small">Guarda en un fichero <code>.db</code> tu cartera, operaciones, Watchlist, análisis, diario y ajustes.</div>
+        </div>
+        <div>
+          <a href="/settings/backup" class="btn btn-outline-primary btn-sm">Descargar copia (.db)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column justify-content-between gap-3">
+        <div>
+          <h3 class="card-title mb-1">Restaurar copia de seguridad</h3>
+          <div class="text-secondary small">Comprueba la integridad del fichero y guarda automáticamente un respaldo de tu base actual antes de reemplazarla.</div>
+        </div>
+        <form method="post" action="/settings/restore" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2"
+              onsubmit="return confirm('¿Restaurar esta copia de seguridad? Se guardará antes un respaldo automático de tus datos actuales.');">
+          <input type="file" name="backup_file" accept=".db,.sqlite,.sqlite3" class="form-control form-control-sm" style="max-width:260px;" required />
+          <button type="submit" class="btn btn-primary btn-sm">Restaurar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

@@ -23,9 +23,9 @@
         {% if fc.get('analysis_mode') == 'mechanical' %}
           <span class="fed-pill fed-pill-amber">Base DEEP: Mecánico (fiabilidad baja)</span>
         {% else %}
-          <span class="fed-pill fed-pill-blue">Base DEEP: Con LLM</span>
+          <span class="fed-pill fed-pill-green">Base DEEP: Con IA</span>
         {% endif %}
-        <span class="fed-pill fed-pill-none">Fiabilidad técnica: {{ pl.technical_reliability }}</span>
+        <span class="fed-pill fed-pill-none">Fiabilidad del análisis técnico: {{ pl.technical_reliability|term_es }}</span>
       </div>
     </div>
 
@@ -80,6 +80,42 @@
   </div>
 </div>
 
+<!-- Prominent Top Callout: LLM Conclusions + Material Warnings -->
+{% if tech.explain or pl.material_warnings %}
+<div class="hm-callout {% if pl.required_reviews %}is-red{% elif pl.material_warnings %}is-amber{% endif %} mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <span class="hm-eyebrow" style="color:inherit;">Conclusiones y avisos clave del análisis técnico</span>
+    {% if tech.explain %}<span class="fed-pill fed-pill-green" style="font-size:0.68rem;">Lectura con IA</span>{% endif %}
+  </div>
+  {% if tech.explain %}
+    {% set summary_txt = tech.explain.get('executive_summary') or tech.explain.get('execution_summary') %}
+    {% if summary_txt %}
+      <p class="mb-2 fw-medium" style="font-size:0.96rem;line-height:1.55;">{{ summary_txt }}</p>
+    {% endif %}
+    {% if tech.explain.get('execution_guidance') %}
+      <ul class="small mb-2 ps-3">
+        {% for step in tech.explain.get('execution_guidance') %}
+          <li class="mb-1">{{ step }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if tech.explain.get('main_risk_to_watch') %}
+      <div class="small text-secondary mb-2"><strong>Principal riesgo a vigilar:</strong> {{ tech.explain.get('main_risk_to_watch') }}</div>
+    {% endif %}
+  {% endif %}
+  {% if pl.material_warnings %}
+    <div class="small {% if tech.explain %}pt-2 mt-2 border-top{% endif %}">
+      <strong class="d-block mb-1">Avisos activos del plan:</strong>
+      <ul class="mb-0 ps-3">
+        {% for w in pl.material_warnings %}
+          <li class="mb-1">{{ w|replace('BROKEN_RESISTANCE', 'Resistencia rota')|replace('BROKEN_SUPPORT', 'Soporte roto')|replace('HIGHLY_EXTENDED', 'Muy extendida')|replace('OVEREXTENDED', 'Sobreextendida')|replace('EXTENDED', 'Extendida')|replace('review_watchlist', 'volatilidad alta') }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+
 <!-- TradingView Lightweight Charts -->
 <div class="card mb-3">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -106,19 +142,26 @@
         {% if pl.tranches %}
         <div class="d-flex flex-column gap-3">
           {% for tr in pl.tranches %}
-          <div class="border rounded p-3">
+          {% set tr_label = tr.id|replace('TRAMO_1_INICIAL', 'Tramo 1 · Inicial')|replace('TRAMO_1_POST_EVENTO', 'Tramo 1 · Tras evento')|replace('TRAMO_2_SOPORTE', 'Tramo 2 · Soporte')|replace('TRAMO_3_SOPORTE', 'Tramo 3 · Soporte')|replace('TRAMO_RESERVA', 'Tramo reserva')|replace('TRAMO_SOPORTE_', 'Tramo soporte ')|replace('TRANCHE_BLOCKED', 'Entrada bloqueada') %}
+          <div class="border rounded p-3" {% if tr.status == 'FILLED' %}style="background:var(--hm-surface-subtle);opacity:0.9;"{% endif %}>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
               <div>
-                <strong>{{ tr.id }}</strong>
-                <span class="badge bg-blue-lt text-blue ms-1 num">{{ tr.allocation_pct_of_target|pct(1) }}</span>
+                <strong>{{ tr_label }}</strong>
+                {% if tr.status == 'FILLED' %}
+                  <span class="fed-pill fed-pill-green ms-1 num">Cubierto ({{ (tr.filled_pct_of_target or 0)|pct(0) }})</span>
+                {% elif tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}
+                  <span class="fed-pill fed-pill-blue ms-1 num">Cubierto {{ tr.filled_pct_of_target|pct(0) }} · falta {{ tr.allocation_pct_of_target|pct(1) }}</span>
+                {% else %}
+                  <span class="badge bg-blue-lt text-blue ms-1 num">{{ tr.allocation_pct_of_target|pct(1) }}</span>
+                {% endif %}
                 {% if tr.zone %}
-                  <span class="text-secondary small ms-2 num">Zona: {{ tr.zone.lower_bound|usd(2) }} – {{ tr.zone.upper_bound|usd(2) }} ({{ tr.zone.strength }})</span>
+                  <span class="text-secondary small ms-2 num">Zona: {{ tr.zone.lower_bound|usd(2) }} – {{ tr.zone.upper_bound|usd(2) }}{% if tr.zone.strength %} ({{ tr.zone.strength|term_es }}){% endif %}</span>
                 {% endif %}
               </div>
-              <span class="fed-pill {% if tr.status == 'AVAILABLE' %}fed-pill-green{% elif tr.status == 'PENDING' %}fed-pill-amber{% else %}fed-pill-red{% endif %}">{{ tr.status }}</span>
+              <span class="fed-pill {% if tr.status == 'FILLED' %}fed-pill-blue{% elif tr.status == 'AVAILABLE' and tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}fed-pill-blue{% elif tr.status == 'AVAILABLE' %}fed-pill-green{% elif tr.status == 'PENDING' %}fed-pill-amber{% else %}fed-pill-red{% endif %}">{% if tr.status == 'AVAILABLE' and tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}Parcial{% else %}{{ tr.status|term_es }}{% endif %}</span>
             </div>
             <ul class="small mb-0 ps-3">
-              {% for cond in tr.conditions %}<li>{{ cond }}</li>{% endfor %}
+              {% for cond in tr.conditions %}<li>{{ cond|replace('STRONG', 'Fuerte')|replace('MEDIUM', 'Media')|replace('WEAK', 'Débil')|replace('NORMAL', 'normal')|replace('EXTENDED', 'extendida')|replace('deep check', 'seguimiento DEEP') }}</li>{% endfor %}
             </ul>
           </div>
           {% endfor %}
@@ -136,7 +179,7 @@
       <div class="card-body">
         {% set pyr = pl.pyramiding_plan %}
         <div class="mb-2">
-          <span class="fed-pill {% if pyr.allowed %}fed-pill-green{% else %}fed-pill-none{% endif %}">Estado: {{ pyr.status }}</span>
+          <span class="fed-pill {% if pyr.allowed %}fed-pill-green{% else %}fed-pill-none{% endif %}">Estado: {{ pyr.status|term_es }}</span>
           {% if pyr.candidate_resistance %}
             <span class="text-secondary small ms-2 num">Resistencia candidata: {{ pyr.candidate_resistance|usd(2) }}</span>
           {% endif %}
@@ -200,12 +243,12 @@
       <div class="table-responsive">
         <table class="table table-sm card-table small">
           <tbody>
-            <tr><th>Régimen</th><td><strong>{{ tech.labels.regime }}</strong> (fiabilidad {{ pr.regime.reliability }})</td></tr>
+            <tr><th>Régimen</th><td><strong>{{ tech.labels.regime }}</strong> (fiabilidad {{ pr.regime.reliability|term_es }})</td></tr>
             <tr><th>Medias móviles</th><td class="num">SMA20 {{ pr.trend.sma20|usd(2) }} · SMA50 {{ pr.trend.sma50|usd(2) }} · SMA200 {{ pr.trend.sma200|usd(2) }}</td></tr>
             <tr><th>Momento y extensión</th><td class="num">RSI-14 {{ pr.momentum.rsi14|num(1) }} · ADX-14 {{ pr.momentum.adx14|num(1) }} · {{ tech.labels.extension }}</td></tr>
             <tr><th>Volatilidad</th><td class="num">ATR-14 {{ pr.volatility.atr14|usd(2) }} ({{ pr.volatility.atr14_pct|pct(2) }}) · Vol 20d {{ pr.volatility.realized_volatility_20d|pct(1) }}</td></tr>
-            <tr><th>Drawdowns</th><td class="num">Desde máx 52s: {{ pr.drawdowns.drawdown_from_52w_high|pct(1, true) }} · Máx 3a: {{ pr.drawdowns.max_drawdown_3y|pct(1, true) }}</td></tr>
-            <tr><th>Fuerza relativa vs SPY</th><td class="num">3m {{ pr.relative_strength.excess_return_63d|pct(1, true) }} · 6m {{ pr.relative_strength.excess_return_126d|pct(1, true) }} · 12m {{ pr.relative_strength.excess_return_252d|pct(1, true) }} ({{ pr.relative_strength.summary }})</td></tr>
+            <tr><th>Caídas máximas</th><td class="num">Desde máx. 52s: {{ pr.drawdowns.drawdown_from_52w_high|pct(1, true) }} · Máx. 3a: {{ pr.drawdowns.max_drawdown_3y|pct(1, true) }}</td></tr>
+            <tr><th>Fuerza relativa vs SPY</th><td class="num">3m {{ pr.relative_strength.excess_return_63d|pct(1, true) }} · 6m {{ pr.relative_strength.excess_return_126d|pct(1, true) }} · 12m {{ pr.relative_strength.excess_return_252d|pct(1, true) }} ({{ pr.relative_strength.summary|term_es }})</td></tr>
             <tr><th>Beta y correlación (2a)</th><td class="num">Beta {{ pr.market_sensitivity.beta_2y_weekly|num(2) }} · Corr. {{ pr.market_sensitivity.market_correlation_2y|num(2) }}</td></tr>
           </tbody>
         </table>
@@ -215,15 +258,8 @@
 
   <div class="col-lg-6">
     <div class="card h-100">
-      <div class="card-header"><h3 class="card-title">Escenarios operativos y avisos</h3></div>
+      <div class="card-header"><h3 class="card-title">Escenarios operativos</h3></div>
       <div class="card-body">
-        {% if pl.material_warnings %}
-          <div class="alert alert-warning py-2 px-3 small">
-            <ul class="mb-0 ps-3">
-              {% for w in pl.material_warnings %}<li>{{ w }}</li>{% endfor %}
-            </ul>
-          </div>
-        {% endif %}
         <div class="table-responsive">
           <table class="table table-sm small mb-0">
             <thead><tr><th>Escenario</th><th>Disparador</th><th>Acción</th></tr></thead>
@@ -242,12 +278,3 @@
     </div>
   </div>
 </div>
-
-{% if tech.explain %}
-<div class="card">
-  <div class="card-header"><h3 class="card-title">Guía narrativa de ejecución (LLM trazado)</h3></div>
-  <div class="card-body small">
-    <p>{{ tech.explain.get('execution_summary', '') }}</p>
-  </div>
-</div>
-{% endif %}
