@@ -86,11 +86,7 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     from src.portfolio.market import split_factor_between
     from src.portfolio.store import splits_for_cik
 
-    post_split = 1.0
-    try:
-        post_split = split_factor_between(splits_for_cik(conn, a["cik"]), str(a["cutoff"]), cutoff)
-    except sqlite3.OperationalError:
-        pass
+    post_split = split_factor_between(splits_for_cik(conn, a["cik"]), str(a["cutoff"]), cutoff)
 
     def _adj(v: Optional[float]) -> Optional[float]:
         return round(float(v) / post_split, 2) if v is not None else None
@@ -114,18 +110,14 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     ).fetchone()
 
     # Active unresolved triggers recommending "Revisar DEEP" (Phase 4 monitoring_event)
-    pending_triggers: List[str] = []
-    try:
-        tr_rows = conn.execute(
-            "SELECT title FROM monitoring_event "
-            "WHERE cik = ? AND (strategy_id = ? OR strategy_id = '') "
-            "AND recommends_deep = 1 AND status IN ('unread', 'read') "
-            "ORDER BY event_date DESC, id DESC",
-            (a["cik"], a["strategy_id"] or ""),
-        ).fetchall()
-        pending_triggers = [str(r["title"]) for r in tr_rows if r["title"]]
-    except sqlite3.OperationalError:
-        pending_triggers = []
+    tr_rows = conn.execute(
+        "SELECT title FROM monitoring_event "
+        "WHERE cik = ? AND (strategy_id = ? OR strategy_id = '') "
+        "AND recommends_deep = 1 AND status IN ('unread', 'read') "
+        "ORDER BY event_date DESC, id DESC",
+        (a["cik"], a["strategy_id"] or ""),
+    ).fetchall()
+    pending_triggers = [str(r["title"]) for r in tr_rows if r["title"]]
 
     # Invalidation rules and confirmation milestones + latest status
     rule_rows = conn.execute(
@@ -139,7 +131,7 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     milestones = [dict(r) for r in rule_rows if r["kind"] == "confirm"]
 
     triggered_inv = sum(1 for r in invalidation_rules if r.get("status") == "TRIGGERED")
-    met_milestones = sum(1 for r in milestones if r.get("status") in ("MET", "CONFIRMED", "OK"))
+    met_milestones = sum(1 for r in milestones if r.get("status") == "MET")
 
     if rev_row is not None:
         thesis_state = rev_row["thesis_state"] or "intacta"

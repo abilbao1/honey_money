@@ -218,9 +218,25 @@ def test_cli_ui_requires_both_ssl_args():
 
 
 @pytest.mark.local_data
-def test_real_local_data_screens_render_completely():
-    if not (settings.DATA_DIR / "federales.db").is_file():
+def test_real_local_data_screens_render_completely(tmp_path, monkeypatch):
+    real_db = settings.DATA_DIR / "federales.db"
+    if not real_db.is_file():
         pytest.skip("Local data/federales.db not present")
+
+    # Work on a copy: opening pages may write (e.g. a DEEP opened is marked as read).
+    import sqlite3
+
+    from src import db as db_mod
+    from src.ui import jobs as jobs_mod
+
+    copy = tmp_path / "federales.db"
+    src_conn = sqlite3.connect(f"file:{real_db.as_posix()}?mode=ro", uri=True)
+    dst_conn = sqlite3.connect(copy)
+    src_conn.backup(dst_conn)
+    dst_conn.close()
+    src_conn.close()
+    monkeypatch.setattr(db_mod, "db_path", lambda: copy)
+    monkeypatch.setattr(jobs_mod, "db_path", lambda: copy)
 
     client = _client()
 

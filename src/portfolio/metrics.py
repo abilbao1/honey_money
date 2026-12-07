@@ -808,9 +808,6 @@ def evaluate_portfolio(
     for dv in all_divs:
         divs_by_pos.setdefault(int(dv["position_id"]), []).append(dv)
 
-    all_splits = [
-        dict(r) for r in conn.execute("SELECT * FROM corporate_split ORDER BY split_date ASC").fetchall()
-    ]
     from src.financials import splits as splits_reg
     from src.portfolio.store import splits_for_cik
 
@@ -1218,7 +1215,6 @@ def evaluate_portfolio(
         "trades": list(reversed(all_trades)),
         "proposed_dividends": proposed_dividends,
         "confirmed_dividends": confirmed_dividends,
-        "splits": all_splits,
         "by_strategy": strategy_rows,
         "by_sector_ff12": sector_ff12_rows,
         "by_sector_ff48": sector_ff48_rows,

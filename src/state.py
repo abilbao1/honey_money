@@ -26,7 +26,6 @@ from src.db import upsert
 from src.labels import (
     VALID_STRATEGIES,
     action_label,
-    deep_stage_label,
     normalize_strategy_id,
     review_kind_label,
     stage_color,
@@ -1384,111 +1383,6 @@ def save_macro_snapshot(
         ["cutoff"],
     )
     conn.commit()
-
-
-def import_legacy_files_to_db(conn: sqlite3.Connection) -> Dict[str, Any]:
-    """One-shot / idempotent migration of `data/runs/`, `data/macro/` and `data/technical/` into SQLite."""
-    report = {
-        "fast_imported": [],
-        "fast_skipped_control": [],
-        "macro_imported": [],
-        "technical_imported": [],
-        "states_synced": 0,
-    }
-
-    # 1. FAST runs in data/runs/ (skip control_* runs unless already referenced by fast_run)
-    rdir = settings.DATA_DIR / "runs"
-    if rdir.is_dir():
-        for p in sorted(rdir.iterdir()):
-            if not p.is_dir() or not (p / "company_scores.json").is_file():
-                continue
-            if p.name.startswith("control_"):
-                report["fast_skipped_control"].append(p.name)
-                continue
-            rid = import_fast_run_to_db(conn, p)
-            if rid is not None:
-                report["fast_imported"].append(p.name)
-
-    # Also backfill run_name / strategy_key on any pre-existing fast_run rows
-    for fr in conn.execute("SELECT id, run_dir, strategy_id, run_name FROM fast_run").fetchall():
-        rname = fr["run_name"] or Path(str(fr["run_dir"] or "")).name
-        skey = strategy_cli_key(fr["strategy_id"])
-        conn.execute("UPDATE fast_run SET run_name=?, strategy_key=? WHERE id=?", (rname, skey, fr["id"]))
-    _refresh_latest_fast_flags(conn)
-
-    # 2. Macro snapshots in data/macro/*.json
-    mdir = settings.DATA_DIR / "macro"
-    if mdir.is_dir():
-        for p in sorted(mdir.glob("*.json")):
-            try:
-                snap = json.loads(p.read_text(encoding="utf-8"))
-                if not snap.get("cutoff"):
-                    snap["cutoff"] = p.stem
-                save_macro_snapshot(conn, snap)
-                report["macro_imported"].append(p.stem)
-            except Exception:
-                continue
-
-    # 3. Technical plans in data/technical/*.json that aren't in `technical_plan` yet
-    tdir = settings.DATA_DIR / "technical"
-    if tdir.is_dir():
-        for p in sorted(tdir.glob("*.json")):
-            try:
-                raw = json.loads(p.read_text(encoding="utf-8"))
-                plan = raw.get("plan") or {}
-                prof = raw.get("profile") or {}
-                aid = plan.get("deep_analysis_id")
-                if not aid:
-                    continue
-                arow = conn.execute("SELECT id, cik, strategy_id, mode, stage FROM analysis WHERE id=?", (aid,)).fetchone()
-                if arow is None or arow["stage"] != "done":
-                    continue
-                cut = str(plan.get("analysis_date") or p.stem.split("_", 1)[0])[:10]
-                exists = conn.execute(
-                    "SELECT 1 FROM technical_plan WHERE cik=? AND strategy_id=? AND cutoff=?",
-                    (arow["cik"], arow["strategy_id"], cut),
-                ).fetchone()
-                if exists:
-                    continue
-                align = plan.get("price_valuation_alignment") or {}
-                fc = plan.get("fundamental_context") or {}
-                mc = plan.get("macro_context") or {}
-                upsert(
-                    conn,
-                    "technical_plan",
-                    {
-                        "cik": arow["cik"],
-                        "strategy_id": arow["strategy_id"],
-                        "ticker": str(plan.get("ticker") or "").upper(),
-                        "analysis_id": int(aid),
-                        "analysis_mode": arow["mode"],
-                        "cutoff": cut,
-                        "config_version": str(plan.get("config_version") or ""),
-                        "price": align.get("current_price"),
-                        "max_acceptable_price": align.get("maximum_acceptable_price"),
-                        "plan_status": plan.get("plan_status") or "MONITOR_ONLY",
-                        "regime": (prof.get("regime") or {}).get("value"),
-                        "extension": (prof.get("extension") or {}).get("extension_status"),
-                        "technical_reliability": plan.get("technical_reliability"),
-                        "allow_average_down": 1 if plan.get("allow_average_down") else 0,
-                        "allow_pyramiding": 1 if plan.get("allow_pyramiding") else 0,
-                        "thesis_state": fc.get("thesis_state"),
-                        "alert_level": fc.get("alert_level"),
-                        "macro_alert_level": int(mc.get("alert_level") or 0),
-                        "profile_json": prof,
-                        "plan_json": plan,
-                        "explain_json": raw.get("llm_commentary"),
-                        "created_at": _now(),
-                    },
-                    ["cik", "strategy_id", "cutoff"],
-                )
-                report["technical_imported"].append(p.name)
-            except Exception:
-                continue
-
-    conn.commit()
-    report["states_synced"] = sync_all_states(conn)
-    return report
 
 
 # ---------------------------------------------------------------------------

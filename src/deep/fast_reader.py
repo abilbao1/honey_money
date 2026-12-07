@@ -111,10 +111,5 @@ class FastRun:
         """Companies the strategy automatically sends to DEEP, in order of rank."""
         return tuple(sorted((r for r in self.companies.values() if r.deep_selected), key=lambda r: r.rank or 999999))
 
-    def deep_manual_eligible(self) -> Tuple[FastCompanyResult, ...]:
-        """Companies in the manual zone (80 <= combined < 90 or capped auto), in order of rank."""
-        return tuple(sorted((r for r in self.companies.values() if r.gate == "manual"), key=lambda r: r.rank or 999999))
-
-
 def read_fast_run(run_dir: str) -> FastRun:
     return FastRun(run_dir)

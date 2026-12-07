@@ -14,13 +14,26 @@ LOCAL_SNAPSHOTS = [
 ]
 
 
+def pytest_addoption(parser):
+    parser.addoption("--slow", action="store_true", default=False,
+                     help="Also run the exhaustive slow tests (phase-closing audit).")
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "local_data: needs the local SEC / market snapshots in data/ (skipped when absent)"
     )
+    config.addinivalue_line(
+        "markers", "slow: exhaustive test of minutes; only runs with --slow (phase-closing audit)"
+    )
 
 
 def pytest_collection_modifyitems(config, items):
+    if not config.getoption("--slow"):
+        skip_slow = pytest.mark.skip(reason="slow test: run with --slow")
+        for item in items:
+            if "slow" in item.keywords:
+                item.add_marker(skip_slow)
     if all(p.exists() for p in LOCAL_SNAPSHOTS):
         return
     skip = pytest.mark.skip(reason="local data snapshots not present in data/")

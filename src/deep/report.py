@@ -173,10 +173,6 @@ def return_color(r: Optional[float], rate: float) -> Optional[str]:
             else "amber" if r > rate + qc["implied_return_amber_above_rate_plus"] else "red")
 
 
-def _reds(d, profile: Optional[Dict[str, Any]] = None) -> int:
-    return sum(1 for _, s in _checklist(d, profile) if s and s["color"] == "red")
-
-
 def _segments(d) -> List[sqlite3.Row]:
     return sorted((s for n, s in d["sig"].items() if n.startswith("segment:")), key=lambda s: s["name"])
 

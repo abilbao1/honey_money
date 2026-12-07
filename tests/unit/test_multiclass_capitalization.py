@@ -218,6 +218,7 @@ def test_case_5_same_cik_multiple_tickers_and_deduplication():
     assert any(x["symbol"] == "DCBG" and x["reason"] == "DEBT_NOTE" for x in dcom_entry["excluded_non_common_securities"])
 
 
+@pytest.mark.local_data
 def test_case_6_real_hei_heia_sec_facts():
     """
     Test Case 6: Real SEC facts for HEICO CORP (CIK 0000046619, HEI-A / HEI).
@@ -249,6 +250,7 @@ def test_case_6_real_hei_heia_sec_facts():
     assert m_reconciled.issuer_market_cap == expected_heico_cap
 
 
+@pytest.mark.local_data
 def test_case_7_real_goog_googl_sec_facts_and_zero_company_specific_rules():
     """
     Test Case 7: Real SEC facts for Alphabet Inc. (CIK 0001652044, GOOGL / GOOG).

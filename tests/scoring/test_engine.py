@@ -407,6 +407,7 @@ def test_every_filter_parameter_has_an_effect(name):
     assert not _without_effect(strat, ("hygiene", "mandate"), lambda s: _filter_run(s, base), ref)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", ["mid-large", "small", "value-investing"])
 def test_every_score_parameter_has_an_effect(name):
     strat = copy.deepcopy(load(name))

@@ -31,7 +31,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # ---------------------------------------------------------------------------
 
 def _db_path() -> Path:
-    return settings.DATA_DIR / "federales.db"
+    from src import db
+
+    return db.db_path()
 
 
 def _connect_if_exists() -> Optional[sqlite3.Connection]:
@@ -49,32 +51,6 @@ def _safe_float(v: Any) -> Optional[float]:
         return None if f != f else f
     except (TypeError, ValueError):
         return None
-
-
-def _read_series_csv(path: Path, cutoff: Optional[str], years: int = 3) -> List[Tuple[str, float]]:
-    if not path.is_file():
-        return []
-    start_iso = ""
-    if cutoff and years > 0:
-        try:
-            start_iso = (date.fromisoformat(cutoff) - timedelta(days=365 * years)).isoformat()
-        except ValueError:
-            start_iso = ""
-    pts: List[Tuple[str, float]] = []
-    with path.open("r", encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            dt = (row.get("date") or row.get("datetime") or "").strip()[:10]
-            if not dt:
-                continue
-            if start_iso and dt < start_iso:
-                continue
-            if cutoff and dt > cutoff:
-                continue
-            val = _safe_float(row.get("value") if "value" in row else row.get("close"))
-            if val is not None:
-                pts.append((dt, round(val, 4)))
-    return pts
 
 
 def strategy_label(strategy_id: Optional[str]) -> str:
@@ -149,19 +125,6 @@ def pending_llm_queue() -> List[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # Macro (100 % from SQLite `macro_snapshot`)
 # ---------------------------------------------------------------------------
-
-def list_macro_cutoffs() -> List[str]:
-    conn = _connect_if_exists()
-    if conn is None:
-        return []
-    try:
-        rows = conn.execute("SELECT cutoff FROM macro_snapshot ORDER BY cutoff DESC").fetchall()
-        return [str(r["cutoff"]) for r in rows]
-    except sqlite3.OperationalError:
-        return []
-    finally:
-        conn.close()
-
 
 def _slice_series(pts: List[Any], cutoff: str, years: int) -> List[Tuple[str, Any]]:
     if not pts:
@@ -557,44 +520,6 @@ def _fast_for_analysis(conn: sqlite3.Connection, fast_run_id: Optional[int], fal
         data_cutoff=row["data_cutoff"] or fallback_cutoff,
         get=_get,
     )
-
-
-def _latest_deep_id_by_pair() -> Dict[Tuple[str, str], int]:
-    from src.deep.current import current_analyses
-
-    conn = _connect_if_exists()
-    if not conn:
-        return {}
-    try:
-        rows = current_analyses(conn)
-        return {(str(r["ticker"] or "").upper(), r["strategy_id"] or ""): int(r["id"]) for r in rows}
-    finally:
-        conn.close()
-
-
-def _tracked_sets(strategy_id: str) -> Tuple[set, set]:
-    conn = _connect_if_exists()
-    if not conn:
-        return set(), set()
-    try:
-        wl = {
-            str(r["ticker"]).upper()
-            for r in conn.execute(
-                "SELECT ticker FROM watchlist_item WHERE strategy_id=? AND status='active'",
-                (strategy_id,),
-            ).fetchall()
-        }
-        pf = {
-            str(r["ticker"]).upper()
-            for r in conn.execute(
-                "SELECT ticker FROM portfolio_position WHERE status='open'"
-            ).fetchall()
-        }
-        return wl, pf
-    except sqlite3.OperationalError:
-        return set(), set()
-    finally:
-        conn.close()
 
 
 def _latest_tech_by_pair() -> Dict[Tuple[str, str], Dict[str, Any]]:
@@ -1360,7 +1285,7 @@ def _load_portfolio_and_watchlist(as_of: Optional[str] = None) -> Tuple[Dict[str
                 "weighted_beta": None, "beta_coverage_weight": 0.0, "proposed_dividends_count": 0,
             },
             "open_positions": [], "closed_positions": [], "trades": [],
-            "proposed_dividends": [], "confirmed_dividends": [], "splits": [],
+            "proposed_dividends": [], "confirmed_dividends": [],
             "by_strategy": [], "by_sector_ff12": [], "by_sector_ff48": [],
             "correlation": {"tickers": [], "matrix": {}, "alerts": []},
             "twr_series": [], "alerts": [],

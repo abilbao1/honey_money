@@ -22,11 +22,6 @@ from src.macro.fetch import SeriesPoints, fetch_finnhub_general, load_all_series
 from src.screening.config.settings import settings
 
 
-def _semver_key(ver: Any) -> Tuple[int, ...]:
-    nums = [int(x) for x in re.findall(r"\d+", str(ver or ""))]
-    return tuple(nums) if nums else (0,)
-
-
 def _value_days_ago(pts: SeriesPoints, n_trading_days: int, is_weekly: bool) -> Optional[float]:
     if not pts:
         return None
@@ -470,8 +465,9 @@ def _evaluate_tactical(vix_s: Dict[str, Any], vix3m_s: Dict[str, Any],
 def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
     """Bottom-up thermometer from SQLite (`fast_run` + `fast_company_result` and `analysis`)."""
     out: Dict[str, Dict[str, Any]] = {}
-    db_path = settings.DATA_DIR / "federales.db"
-    if not db_path.is_file():
+    from src import db
+
+    if not db.db_path().is_file():
         return out
 
     deep_by_strat: Dict[str, List[Dict[str, Any]]] = {}
@@ -480,7 +476,7 @@ def internal_strategies(cutoff: str) -> Dict[str, Dict[str, Any]]:
         from src.db import connect as _db_connect
         from src.deep.current import current_analyses
 
-        conn = _db_connect(db_path)
+        conn = _db_connect()
         try:
             for r in conn.execute(
                 "SELECT id, run_name, strategy_id, strategy_version, data_cutoff, summary_json "

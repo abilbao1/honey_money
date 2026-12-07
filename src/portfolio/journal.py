@@ -374,7 +374,7 @@ def load_company_milestones(conn: sqlite3.Connection, analysis_id: Optional[int]
         d = dict(r)
         st = (d.get("status") or "").upper()
         if d["kind"] == "confirm":
-            if st in ("MET", "CONFIRMED", "OK"):
+            if st == "MET":
                 d["color"], d["status_es"] = "green", "Cumplido"
                 counts["met"] += 1
             elif st in ("MISSED", "FAILED"):

@@ -40,6 +40,7 @@ def test_cache_reused_only_when_visible_facts_are_the_same(tmp_path):
     assert FactsCache("financial_data_v2", root=tmp_path).get("CIK0000000001.json", 123, "2024-06-30") is None
 
 
+@pytest.mark.slow
 @pytest.mark.local_data
 def test_cached_extraction_equals_fresh_extraction_at_another_cutoff(tmp_path, monkeypatch):
     """Facts extracted at one cutoff and reused at another equal a fresh extraction there."""
@@ -71,6 +72,7 @@ def test_cached_extraction_equals_fresh_extraction_at_another_cutoff(tmp_path, m
     assert 0 < len(hits) < len(universe)
 
 
+@pytest.mark.slow
 @pytest.mark.local_data
 def test_incremental_run_equals_full_run(tmp_path, monkeypatch):
     """screen + score with a warm cache write exactly the same files as from scratch."""

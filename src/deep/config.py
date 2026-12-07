@@ -45,15 +45,6 @@ def default_profile() -> Dict[str, Any]:
     return next(iter(idx.values()))[1]
 
 
-def profile_files(profile: Dict[str, Any]) -> List[Path]:
-    """Files that affect the fingerprint (inputs_key) of one strategy profile."""
-    files: List[Path] = []
-    sid = profile.get("strategy_id")
-    if sid and sid in _profiles_index():
-        files.append(_profiles_index()[sid][0])
-    return files
-
-
 def _collect_cond_signals(cond: Dict[str, Any], out: Set[str]) -> None:
     if "any_of" in cond:
         for sub in cond["any_of"]:

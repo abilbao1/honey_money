@@ -66,25 +66,6 @@ STAGE_COLORS: Dict[str, str] = {
     "exited": "none",
 }
 
-DEEP_STAGE_LABELS: Dict[str, str] = {
-    "collect": "Recogiendo documentos",
-    "reading": "Leyendo informes SEC",
-    "news": "Analizando noticias",
-    "growth_bottom_up": "Estimando crecimiento (abajo arriba)",
-    "growth_top_down": "Estimando crecimiento (sector)",
-    "thesis": "Construyendo tesis",
-    "antithesis": "Construyendo antítesis",
-    "smell_test": "Prueba de coherencia",
-    "write": "Redactando ficha",
-    "done": "Completado",
-}
-
-FAST_GATE_LABELS: Dict[str, str] = {
-    "auto": "Selección automática",
-    "manual": "Elegible manualmente",
-    "blocked": "No elegible",
-}
-
 ACTION_LABELS: Dict[str, str] = {
     "run_deep": "Analizar DEEP",
     "continue_deep": "Continuar DEEP",
@@ -167,17 +148,9 @@ def stage_color(stage: Optional[str]) -> str:
     return STAGE_COLORS.get(str(stage or ""), "none")
 
 
-def deep_stage_label(stage: Optional[str]) -> str:
-    return DEEP_STAGE_LABELS.get(str(stage or ""), str(stage or "—"))
-
-
 def action_label(action: Optional[str]) -> str:
     return ACTION_LABELS.get(str(action or ""), str(action or "—"))
 
 
 def review_kind_label(kind: Optional[str]) -> str:
     return REVIEW_KIND_LABELS.get(str(kind or ""), str(kind or "—"))
-
-
-def fast_gate_label(gate: Optional[str]) -> str:
-    return FAST_GATE_LABELS.get(str(gate or ""), str(gate or "—"))

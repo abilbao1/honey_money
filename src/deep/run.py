@@ -29,7 +29,7 @@ from src.deep import (argue, base_rates, capital, fmt as F, growth as G, insider
                       signals as S, stated, tracking, valuation as V, write)
 from src.deep.baseline import percentile_of
 from src.deep.collect import collect, text_of
-from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load, profile_files, profile_signals, strategy_profile
+from src.deep.config import CONFIG_FILE, PROMPTS_DIR, ROOT, load, profile_signals, strategy_profile
 from src.deep.fast_reader import FastCompanyResult, FastRun, read_fast_run
 from src.deep.invalidation import evaluate, record
 from src.screening.config.settings import settings

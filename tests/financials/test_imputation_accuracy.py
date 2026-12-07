@@ -40,6 +40,7 @@ def _share(errors, limit):
     return sum(e <= limit for e in errors) / len(errors)
 
 
+@pytest.mark.slow
 def test_operating_income_calculated_without_its_line():
     from src.financials.metrics import OPINC_INPUTS, derive_operating_income
 

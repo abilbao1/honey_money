@@ -59,7 +59,7 @@ docs/<modulo>/     diseño de un módulo, si hace falta (corto)
 
 - Python ≥ 3.11. Identificadores y comentarios en inglés; documentación y comunicación con el usuario en español.
 - Funciones pequeñas y legibles. Modelos de datos con pydantic donde haya un contrato real entre etapas, no por defecto.
-- Dependencias: usar las ya presentes (pandas, pyarrow, pydantic, httpx/requests, edgartools, tenacity…). Una nueva solo si ahorra código propio claramente, y se dice en el informe.
+- Dependencias: usar las ya presentes (pandas, pyarrow, pydantic, httpx/requests, yfinance, fastapi…). Una nueva solo si ahorra código propio claramente, y se dice en el informe.
 - `requirements.txt` en UTF-8, sincronizado con `pyproject.toml`.
 - Secretos solo en `.env`, nunca en el código ni en git. Toda variable nueva se añade a `.env.example`.
 
