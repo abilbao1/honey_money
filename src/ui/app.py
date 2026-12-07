@@ -375,9 +375,25 @@ def create_app(
             ),
         )
 
+    @app.post("/deep/mark-read")
+    def deep_mark_read(analysis_ids: str = Form(""), return_to: str = Form("/")):
+        from src.monitoring.triggers import mark_deep_read
+
+        dest = return_to if return_to.startswith("/") else "/"
+        ids = [int(tok) for tok in re.split(r"[\s,]+", analysis_ids.strip()) if tok.isdigit()]
+        if ids:
+            conn = connect()
+            try:
+                mark_deep_read(conn, ids)
+            finally:
+                conn.close()
+        return RedirectResponse(dest, status_code=303)
+
     @app.get("/deep/{analysis_id}", response_class=HTMLResponse)
     def deep_detail(request: Request, analysis_id: int):
         """Renders the DEEP sheet directly inside the unified Vista 360° (HTTP 200, no separate layout)."""
+        from src.monitoring.triggers import mark_deep_read
+
         conn = connect()
         try:
             row = conn.execute(
@@ -385,6 +401,8 @@ def create_app(
                 "FROM analysis a JOIN company c ON c.cik = a.cik WHERE a.id = ?",
                 (analysis_id,),
             ).fetchone()
+            if row:
+                mark_deep_read(conn, [int(row["id"])])
         finally:
             conn.close()
         if not row:
@@ -624,6 +642,7 @@ def create_app(
         close_reason: str = Form(""),
         exit_reason: str = Form(""),
         target_weight_pct: str = Form(""),
+        cash_source: str = Form("new_money"),
         price_confirmed: str = Form(""),
         return_to: str = Form("/portfolio"),
     ):
@@ -687,9 +706,26 @@ def create_app(
             )
             tr = res["trade"]
             kind_es = "Compra" if tr["trade_type"] == "BUY" else "Venta"
+            cash_note = ""
+            if str(cash_source or "").strip().lower() == "liquidity":
+                from src import user_settings
+
+                row_cash = conn.execute("SELECT value FROM user_setting WHERE key='cash_eur'").fetchone()
+                cur_cash = float(json.loads(row_cash["value"])) if row_cash and row_cash["value"] else float(user_settings.value("cash_eur") or 0.0)
+                fx_used = float(tr.get("fx_eurusd") or 1.0)
+                gross_usd = float(tr["shares"]) * float(tr["price_usd"])
+                comm_usd = float(tr.get("commission_usd") or 0.0)
+                if tr["trade_type"] == "BUY":
+                    delta_eur = (gross_usd + comm_usd) / fx_used if fx_used > 0 else 0.0
+                    new_cash = round(max(0.0, cur_cash - delta_eur), 2)
+                else:
+                    delta_eur = max(0.0, gross_usd - comm_usd) / fx_used if fx_used > 0 else 0.0
+                    new_cash = round(cur_cash + delta_eur, 2)
+                user_settings.save(conn, {"cash_eur": new_cash})
+                cash_note = f" Liquidez actualizada a {_fmt_eur(new_cash, 0)}."
             return _redirect_msg(
                 dest,
-                msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.",
+                msg=f"{kind_es} registrada: {_fmt_num(tr['shares'], 4).rstrip('0').rstrip(',')} acc. de {tr['ticker']} a {_fmt_usd(tr['price_usd'])}.{cash_note}",
             )
         except Exception as exc:
             return _redirect_msg(dest, err=str(exc))
@@ -1122,6 +1158,11 @@ def create_app(
         )
         if not view:
             raise HTTPException(status_code=404, detail=f"Empresa «{tok}» no encontrada en el universo estadounidense.")
+        if view.get("active_tab") == "deep" and view.get("selected_analysis_id"):
+            from src.monitoring.triggers import mark_deep_read
+
+            with connect() as _c_read:
+                mark_deep_read(_c_read, [int(view["selected_analysis_id"])])
         return templates.TemplateResponse(
             request,
             "company_360.html",

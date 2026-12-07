@@ -569,6 +569,13 @@ def _check_technical_entry_levels(
     if open_pos is not None and open_pos["strategy_id"] and open_pos["strategy_id"] != strategy_id:
         return None
 
+    _TRANCHE_LABELS = {
+        "TRAMO_1_INICIAL": "Zona inicial",
+        "TRAMO_1_POST_EVENTO": "Zona tras evento",
+        "TRAMO_2_SOPORTE": "Soporte 1",
+        "TRAMO_3_SOPORTE": "Soporte 2",
+        "TRAMO_RESERVA": "Zona reserva",
+    }
     hits: List[str] = []
     for tr in plan.get("tranches") or []:
         if tr.get("status") not in ("AVAILABLE", "PENDING"):
@@ -579,7 +586,9 @@ def _check_technical_entry_levels(
         if z and z.get("lower_bound") is not None and z.get("upper_bound") is not None:
             lo, hi = float(z["lower_bound"]), float(z["upper_bound"])
             if lo * 0.99 <= cur_price <= hi * 1.01:
-                hits.append(f"{tr.get('id', 'tramo')} ({F.price(lo)}–{F.price(hi)})")
+                tid = str(tr.get("id") or "zona")
+                tlbl = _TRANCHE_LABELS.get(tid, tid.replace("TRAMO_SOPORTE_", "Soporte "))
+                hits.append(f"{tlbl} ({F.price(lo)}–{F.price(hi)})")
 
     align = plan.get("price_valuation_alignment") or {}
     att = align.get("attractive_range") or {}
@@ -598,10 +607,10 @@ def _check_technical_entry_levels(
         "source": "market",
         "event_date": cutoff,
         "dedup_key": f"tech_lvl:{cik}:{strategy_id}:{tp['id']}:{cutoff[:7]}",
-        "title": f"{ticker}: precio ({F.price(cur_price)}) en zona del plan técnico",
+        "title": f"{ticker}: precio ({F.price(cur_price)}) en zona de interés del plan técnico",
         "detail": (
-            f"Ajuste automático de precio sin cambios fundamentales: ha entrado en {', '.join(hits[:2])} "
-            f"(bajo el techo DEEP de {F.price(max_p)}). Plan del {tp['cutoff']}: comprueba sus condiciones antes de actuar."
+            f"Ajuste automático de precio sin cambios fundamentales: ha alcanzado {', '.join(hits[:2])} "
+            f"(bajo el techo DEEP de {F.price(max_p)}). Referencia del plan inicial del {tp['cutoff']}."
         ),
         "payload": {
             "price_usd": round(cur_price, 2),
@@ -1418,3 +1427,33 @@ def mark_weekly_reviewed(conn: sqlite3.Connection, as_of: Optional[str] = None) 
 def get_last_weekly_review(conn: sqlite3.Connection) -> Optional[str]:
     row = conn.execute("SELECT value FROM monitoring_meta WHERE key='last_weekly_review_at'").fetchone()
     return row["value"] if row else None
+
+
+def get_read_deep_ids(conn: sqlite3.Connection) -> set:
+    """Returns the set of DEEP analysis IDs already opened or dismissed from the Home 'ready to read' banner."""
+    try:
+        row = conn.execute("SELECT value FROM monitoring_meta WHERE key='deep_read_ids'").fetchone()
+        if not row or not row["value"]:
+            return set()
+        raw = json.loads(row["value"])
+        return {int(x) for x in raw if str(x).isdigit()} if isinstance(raw, list) else set()
+    except Exception:
+        return set()
+
+
+def mark_deep_read(conn: sqlite3.Connection, analysis_ids: Sequence[int]) -> set:
+    """Marks one or more DEEP analysis IDs as read so the Home 'ready to read' banner clears automatically."""
+    ids = {int(x) for x in analysis_ids if x is not None}
+    if not ids:
+        return get_read_deep_ids(conn)
+    cur = get_read_deep_ids(conn) | ids
+    # Keep bounded to the most recent 200 IDs
+    kept = sorted(cur)[-200:]
+    upsert(
+        conn,
+        "monitoring_meta",
+        {"key": "deep_read_ids", "value": json.dumps(kept), "updated_at": _now()},
+        ["key"],
+    )
+    conn.commit()
+    return set(kept)

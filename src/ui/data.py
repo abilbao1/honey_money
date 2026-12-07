@@ -1569,7 +1569,7 @@ def load_allocate_view(
             "available": False,
             "result": None,
             "last_update": None,
-            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k != "UNASSIGNED"],
+            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k not in ("UNASSIGNED", "EXTERNAL")],
         }
     try:
         bench = cfg["market"]["benchmark_symbol"]
@@ -1595,7 +1595,7 @@ def load_allocate_view(
             "available": True,
             "result": res,
             "last_update": last_update,
-            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k != "UNASSIGNED"],
+            "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k not in ("UNASSIGNED", "EXTERNAL")],
         }
     finally:
         conn.close()
@@ -1799,12 +1799,18 @@ def load_company_360_view(
         ]
         history_events = [e for e in mon_rows if e["status"] in ("resolved", "dismissed")][:20]
 
-        news_rows = [
+        from src.monitoring.news import is_relevant_company_news
+
+        raw_news_rows = [
             dict(r) for r in conn.execute(
-                "SELECT * FROM company_news WHERE cik=? ORDER BY published_at DESC, id DESC LIMIT 25",
+                "SELECT * FROM company_news WHERE cik=? ORDER BY published_at DESC, id DESC LIMIT 40",
                 (cik,),
             ).fetchall()
         ]
+        news_rows = [
+            nr for nr in raw_news_rows
+            if is_relevant_company_news(nr.get("headline", ""), nr.get("summary", ""), ticker, comp.get("name"))
+        ][:20]
         cal_end = (date.fromisoformat(today_iso) + timedelta(days=180)).isoformat()
         cal_rows = [
             dict(r) for r in conn.execute(
@@ -2162,22 +2168,42 @@ def _load_weekly_summary(conn: sqlite3.Connection, today_iso: str) -> Dict[str, 
 
     default_days = int(load_mon_cfg()["weekly_summary"]["default_days"])
     last_mark = get_last_weekly_review(conn)
+    has_ts = bool(last_mark and "T" in str(last_mark))
     since_iso = last_mark[:10] if last_mark else (date.fromisoformat(today_iso) - timedelta(days=default_days)).isoformat()
-    label = f"Desde tu última revisión ({since_iso})" if last_mark else f"Últimos {default_days} días (desde {since_iso})"
+    since_ts = str(last_mark) if has_ts else f"{since_iso}T00:00:00+00:00"
+    if last_mark:
+        mark_disp = f"{last_mark[:10]} {last_mark[11:16]} UTC" if has_ts and len(last_mark) >= 16 else since_iso
+        label = f"Desde tu última revisión ({mark_disp})"
+    else:
+        label = f"Últimos {default_days} días (desde {since_iso})"
 
     rows = conn.execute(
-        "SELECT * FROM monitoring_event WHERE (event_date >= ? OR SUBSTR(detected_at, 1, 10) >= ?) "
-        "ORDER BY recommends_deep DESC, event_date DESC, id DESC",
-        (since_iso, since_iso),
+        "SELECT * FROM monitoring_event ORDER BY recommends_deep DESC, event_date DESC, id DESC"
     ).fetchall()
     ev_list = []
+    resolved = []
     for r in rows:
         d = dict(r)
         d["strategy_label"] = strategy_label(d.get("strategy_id")) if d.get("strategy_id") else ""
-        ev_list.append(d)
+        det_at = str(d.get("detected_at") or "")
+        dec_at = str(d.get("decided_at") or "")
+        ev_dt = str(d.get("event_date") or "")
+
+        if has_ts:
+            is_new_active = (det_at > since_ts) if det_at else (ev_dt > since_iso)
+            is_in_period_closed = (dec_at > since_ts) if dec_at else is_new_active
+        else:
+            is_new_active = (ev_dt >= since_iso) or (det_at[:10] >= since_iso)
+            is_in_period_closed = is_new_active or (dec_at[:10] >= since_iso)
+
+        if d["status"] in ("resolved", "dismissed"):
+            if is_in_period_closed:
+                resolved.append(d)
+        elif is_new_active:
+            ev_list.append(d)
+
     triggers = [e for e in ev_list if e["recommends_deep"] and e["status"] in ("unread", "read")]
-    context = [e for e in ev_list if not e["recommends_deep"] and e["status"] != "dismissed"]
-    resolved = [e for e in ev_list if e["status"] == "resolved"]
+    context = [e for e in ev_list if not e["recommends_deep"] and e["status"] in ("unread", "read")]
 
     tracked = tracked_targets(conn)
     active_ciks = {e["cik"] for e in triggers + context}
@@ -2631,6 +2657,9 @@ def _deep_progress() -> Dict[str, Any]:
 
         ready_to_read: List[Dict[str, Any]] = []
         if conn is not None:
+            from src.monitoring.triggers import get_read_deep_ids
+
+            read_ids = get_read_deep_ids(conn)
             since_iso = (date.today() - timedelta(days=7)).isoformat()
             recent_rows = conn.execute(
                 "SELECT a.id, a.cik, c.ticker, a.strategy_id, a.cutoff, a.updated_at "
@@ -2638,17 +2667,20 @@ def _deep_progress() -> Dict[str, Any]:
                 "LEFT JOIN fast_run f ON f.id = a.fast_run_id "
                 "WHERE a.stage = 'done' AND COALESCE(f.is_control, 0) = 0 "
                 "AND SUBSTR(COALESCE(a.updated_at, a.cutoff), 1, 10) >= ? "
-                "ORDER BY COALESCE(a.updated_at, a.cutoff) DESC, a.id DESC LIMIT 6",
+                "ORDER BY COALESCE(a.updated_at, a.cutoff) DESC, a.id DESC LIMIT 12",
                 (since_iso,),
             ).fetchall()
             seen_pairs = set()
             for rr in recent_rows:
+                aid = int(rr["id"])
                 pair = (rr["cik"], rr["strategy_id"])
                 if pair in seen_pairs:
                     continue
                 seen_pairs.add(pair)
+                if aid in read_ids:
+                    continue
                 ready_to_read.append({
-                    "id": int(rr["id"]),
+                    "id": aid,
                     "ticker": (rr["ticker"] or rr["cik"]).upper(),
                     "strategy_id": rr["strategy_id"],
                     "strategy_label": strategy_label(rr["strategy_id"]),
@@ -2816,6 +2848,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
 
     return {
         "macro": macro,
+        "last_review_run": macro.get("last_review_run"),
         "last_update": last_update,
         "recommended_tasks": recommended_tasks,
         "attention": attention,

@@ -319,7 +319,14 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-12 col-lg-6">
+      <div class="col-12 col-sm-6 col-lg-3" id="tf-cash-source-wrap">
+        <label class="form-label small mb-1" id="tf-cash-source-lbl">Origen del capital</label>
+        <select name="cash_source" id="tf-cash-source" class="form-select form-select-sm">
+          <option value="new_money">Dinero nuevo (no modifica liquidez)</option>
+          <option value="liquidity">Usar liquidez declarada ({{ s.cash_eur|eur(0) }})</option>
+        </select>
+      </div>
+      <div class="col-12 col-lg-5">
         <label class="form-label small mb-1">Nota breve (opcional)</label>
         <input type="text" name="notes" class="form-control form-control-sm" placeholder="Nota opcional para el diario…" />
       </div>
@@ -379,7 +386,14 @@
               {% endfor %}
             </select>
           </div>
-          <div class="col-12 col-lg-4">
+          <div class="col-12 col-sm-6 col-lg-3">
+            <label class="form-label small mb-1" id="tf-ext-cash-lbl">Origen del capital</label>
+            <select name="cash_source" id="tf-ext-cash" class="form-select form-select-sm">
+              <option value="new_money">Dinero nuevo (no modifica liquidez)</option>
+              <option value="liquidity">Usar liquidez declarada ({{ s.cash_eur|eur(0) }})</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-3">
             <label class="form-label small mb-1">Nota breve (opcional)</label>
             <input type="text" name="notes" class="form-control form-control-sm" placeholder="Nota opcional…" />
           </div>
@@ -651,12 +665,25 @@
   var extExitWrap = document.getElementById("tf-ext-exit-wrap");
   var extExit = document.getElementById("tf-ext-exit");
 
+  var cashLbl = document.getElementById("tf-cash-source-lbl");
+  var cashSel = document.getElementById("tf-cash-source");
+  var extCashLbl = document.getElementById("tf-ext-cash-lbl");
+  var extCashSel = document.getElementById("tf-ext-cash");
+
+  function syncCashLabels(isSell, lblEl, selEl) {
+    if (!lblEl || !selEl || selEl.options.length < 2) return;
+    lblEl.textContent = isSell ? "Destino del importe" : "Origen del capital";
+    selEl.options[0].textContent = isSell ? "No añadir a liquidez declarada" : "Dinero nuevo (no modifica liquidez)";
+    selEl.options[1].textContent = isSell ? "Sumar a la liquidez declarada" : "Usar liquidez declarada";
+  }
+
   function syncTradeType() {
     if (!typeSel || !exitWrap) return;
     var isSell = typeSel.value === "SELL";
     exitWrap.style.display = isSell ? "" : "none";
     if (exitSel) exitSel.required = isSell;
     if (twWrap) twWrap.style.display = isSell ? "none" : "";
+    syncCashLabels(isSell, cashLbl, cashSel);
   }
   if (typeSel) { typeSel.addEventListener("change", syncTradeType); syncTradeType(); }
   function syncExtType() {
@@ -664,6 +691,7 @@
     var isSell = extType.value === "SELL";
     extExitWrap.style.display = isSell ? "" : "none";
     if (extExit) extExit.required = isSell;
+    syncCashLabels(isSell, extCashLbl, extCashSel);
   }
   if (extType) { extType.addEventListener("change", syncExtType); syncExtType(); }
 
@@ -719,10 +747,19 @@
       legend: { bottom: 0, type: "scroll", textStyle: { color: dark ? "#cbd5e1" : "#4e4840", fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
       series: [{
         type: "pie",
-        radius: ["48%", "78%"],
+        radius: ["42%", "64%"],
         center: ["50%", "44%"],
+        avoidLabelOverlap: true,
         itemStyle: { borderColor: dark ? "#171c19" : "#ffffff", borderWidth: 2, borderRadius: 5 },
-        label: { show: true, formatter: "{b}\n{d}%", fontSize: 10, color: dark ? "#e2e8f0" : "#1b1916" },
+        label: {
+          show: true,
+          formatter: "{b}\n{d}%",
+          fontSize: 10,
+          lineHeight: 13,
+          overflow: "none",
+          color: dark ? "#e2e8f0" : "#1b1916"
+        },
+        labelLine: { length: 8, length2: 10, smooth: 0.2 },
         color: ["#166534", "#b47818", "#0f766e", "#2563eb", "#7c3aed", "#c2410c", dark ? "#475569" : "#cfc5b4"],
         data: data
       }]

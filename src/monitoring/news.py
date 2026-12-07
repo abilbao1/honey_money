@@ -12,9 +12,10 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import sqlite3
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 import requests
 
@@ -25,6 +26,108 @@ from src.screening.config.settings import settings
 
 logger = logging.getLogger(__name__)
 FINNHUB_NEWS_URL = "https://finnhub.io/api/v1/company-news"
+
+# Common corporate suffixes & generic words excluded when extracting distinctive company name tokens
+_CORP_STOPWORDS: Set[str] = {
+    "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "plc",
+    "llc", "lp", "nv", "sa", "ag", "se", "holdings", "holding", "group", "international",
+    "enterprises", "enterprise", "industries", "industry", "technologies", "technology",
+    "solutions", "services", "service", "systems", "system", "partners", "partner",
+    "financial", "capital", "global", "american", "america", "usa", "us", "class", "common",
+    "stock", "shares", "platforms", "platform", "biosciences", "pharmaceuticals",
+    "pharmaceutical", "therapeutics", "outdoor", "brands", "brand", "stores", "store",
+    "communications", "networks", "network", "labs", "laboratory", "laboratories",
+    "energy", "resources", "properties", "trust", "reit", "bank", "bancorp", "insurance",
+    "healthcare", "health", "medical", "media", "entertainment", "products", "foods",
+    "food", "retail", "holdings", "the", "of", "and", "for", "new", "world", "first",
+    "national", "united", "general", "standard", "pacific", "atlantic", "northern",
+    "southern", "eastern", "western", "central", "digital", "advanced", "integrated",
+}
+
+# Short/common English words that coincide with tickers: require market syntax ($TICKER / NASDAQ: TICKER)
+_AMBIGUOUS_TICKERS: Set[str] = {
+    "A", "AI", "ALL", "AN", "APP", "ARE", "AT", "BE", "BIG", "BOX", "BUY", "BY", "CAN",
+    "CAR", "CASH", "COST", "DO", "FAST", "FOR", "FUN", "GAS", "GO", "GOOD", "HAS", "HE",
+    "HIGH", "HOME", "HOPE", "IN", "IS", "IT", "LIFE", "LOVE", "LOW", "MAN", "ME", "MY",
+    "NET", "NEW", "NO", "NOW", "OF", "ON", "ONE", "OR", "OUT", "PAY", "PLAY", "REAL",
+    "RUN", "SAFE", "SEE", "SO", "TECH", "TO", "TOP", "TRUE", "TWO", "UP", "US", "WAY",
+    "WE", "WELL", "WORK", "AIR", "BEST", "CORE", "DATA", "GOLD", "GROW", "HOLD", "NEXT",
+    "OPEN", "PEAK", "PLUS", "POST", "PRO", "PURE", "SAVE", "TEAM", "TIME", "TURN", "VAST",
+}
+
+# Well-known consumer brands owned by parent companies whose headlines often cite the brand
+_KNOWN_BRAND_ALIASES: Dict[str, List[str]] = {
+    "AAPL": ["apple", "iphone", "ipad", "macbook", "airpods", "tim cook"],
+    "META": ["meta", "facebook", "instagram", "whatsapp", "zuckerberg"],
+    "GOOGL": ["alphabet", "google", "youtube", "waymo", "deepmind"],
+    "GOOG": ["alphabet", "google", "youtube", "waymo", "deepmind"],
+    "AMZN": ["amazon", "aws", "prime video"],
+    "MSFT": ["microsoft", "azure", "xbox", "copilot"],
+    "DECK": ["deckers", "hoka", "ugg", "teva"],
+    "BKNG": ["booking holdings", "booking.com", "priceline", "kayak", "opentable"],
+    "FHI": ["federated hermes"],
+}
+
+
+def _name_match_terms(ticker: str, company_name: Optional[str]) -> List[str]:
+    """Derives distinctive lowercase brand/name phrases from a ticker and SEC company name."""
+    tk = str(ticker or "").strip().upper()
+    terms: List[str] = []
+    for alias in _KNOWN_BRAND_ALIASES.get(tk, []):
+        if alias not in terms:
+            terms.append(alias)
+
+    raw = re.sub(r"[^A-Za-z0-9&\-\s'.]", " ", str(company_name or "")).strip()
+    if raw:
+        # Remove trailing punctuation / legal suffixes cleanly
+        words = [w.strip(".'-").lower() for w in raw.split() if w.strip(".'-")]
+        cleaned = [w for w in words if w not in _CORP_STOPWORDS and len(w) >= 2]
+        if len(cleaned) >= 2:
+            phrase = " ".join(cleaned[:2])
+            if len(phrase) >= 5 and phrase not in terms:
+                terms.append(phrase)
+        if cleaned:
+            lead = cleaned[0]
+            # Primary single-word name stem (e.g. "apple", "incyte", "deckers", "rambus", "acadia")
+            if len(lead) >= 4 and lead not in terms:
+                terms.append(lead)
+        elif words:
+            # Fallback if all words were in stopwords (rare, e.g. "General Electric")
+            phrase = " ".join(words[:2])
+            if len(phrase) >= 5 and phrase not in terms:
+                terms.append(phrase)
+    return terms
+
+
+def is_relevant_company_news(
+    headline: str,
+    summary: str,
+    ticker: str,
+    company_name: Optional[str] = None,
+) -> bool:
+    """Deterministic relevance filter rejecting generic market/macro/ETF syndication noise.
+
+    A Finnhub/Yahoo article is kept only if the headline explicitly references the company's
+    ticker (with market framing for short/common words) or a distinctive company/brand name.
+    """
+    hl = str(headline or "").strip()
+    if not hl:
+        return False
+    tk = str(ticker or "").strip().upper()
+    if tk:
+        # Explicit market-qualified ticker always counts: $AAPL, (AAPL), NASDAQ: AAPL, NYSE: AAPL
+        if re.search(rf"(?:\$|[\(\[:\s](?:NASDAQ|NYSE|AMEX)\s*:\s*|\(){re.escape(tk)}(?:[\)\],\s:]|$)", hl, flags=re.IGNORECASE):
+            return True
+        # Standalone uppercase ticker for unambiguous 3+ char symbols
+        if len(tk) >= 3 and tk not in _AMBIGUOUS_TICKERS:
+            if re.search(rf"(?<![A-Za-z0-9]){re.escape(tk)}(?![A-Za-z0-9])", hl):
+                return True
+
+    hl_low = hl.lower()
+    for term in _name_match_terms(tk, company_name):
+        if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", hl_low):
+            return True
+    return False
 
 
 def _now() -> str:
@@ -160,6 +263,9 @@ def sync_company_news(
             headline = str(item.get("headline") or "").strip()
             if not headline:
                 continue
+            raw_summary = " ".join(str(item.get("summary") or "").split())[:sum_chars]
+            if not is_relevant_company_news(headline, raw_summary, ticker, info.get("name")):
+                continue
             ts = item.get("datetime")
             try:
                 pub_dt = datetime.fromtimestamp(int(ts), tz=timezone.utc).date().isoformat() if ts else cutoff
@@ -172,7 +278,7 @@ def sync_company_news(
                 continue
             seen_norm.add(norm)
             dkey = f"{cik}:{hashlib.sha256(norm.encode('utf-8')).hexdigest()[:20]}"
-            summary = " ".join(str(item.get("summary") or "").split())[:sum_chars]
+            summary = raw_summary
             cur = conn.execute(
                 "INSERT OR IGNORE INTO company_news "
                 "(cik, ticker, published_at, source, headline, summary, url, category, dedup_key, fetched_at) "
@@ -253,6 +359,8 @@ def grouped_recent_news(
             "cik": cik, "ticker": r["ticker"], "name": r["ticker"],
             "in_portfolio": False, "in_watchlist": False,
         }
+        if not is_relevant_company_news(r["headline"], r["summary"], meta["ticker"], meta.get("name")):
+            continue
         g = groups.setdefault(cik, {
             **meta,
             "has_active_trigger": cik in trigger_ciks,

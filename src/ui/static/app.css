@@ -58,6 +58,7 @@
   --tblr-muted: var(--hm-ink-muted);
   --tblr-card-border-radius: var(--hm-radius);
   --tblr-font-sans-serif: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --hm-font-display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Inter", system-ui, sans-serif;
 
   accent-color: var(--hm-brand);
   scrollbar-color: var(--hm-border-strong) transparent;
@@ -171,10 +172,37 @@ body {
 }
 .card-header .card-title {
   min-width: 0;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-family: var(--hm-font-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  font-stretch: 90%;
+  letter-spacing: 0.005em;
+  line-height: 1.24;
   overflow-wrap: break-word;
   white-space: normal;
+}
+h2, h3, h4, .hm-section-title {
+  font-family: var(--hm-font-display);
+  font-weight: 600;
+  font-stretch: 90%;
+  letter-spacing: 0.005em;
+}
+.hm-subhead {
+  font-family: var(--hm-font-display);
+  font-size: 0.94rem;
+  font-weight: 600;
+  font-stretch: 92%;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--hm-ink);
+  border-left: 3px solid var(--hm-brand);
+  padding-left: 0.65rem;
+  margin-top: 1.35rem;
+  margin-bottom: 0.7rem;
+  line-height: 1.25;
+}
+.hm-subhead:first-child {
+  margin-top: 0;
 }
 .card-footer {
   background-color: var(--hm-surface-subtle);
@@ -238,9 +266,12 @@ body {
   padding-block: 0.35rem;
 }
 .hm-topbar .page-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-family: var(--hm-font-display);
+  font-size: 1.32rem;
+  font-weight: 600;
+  font-stretch: 90%;
+  letter-spacing: 0.005em;
+  line-height: 1.2;
   color: var(--hm-ink);
 }
 
@@ -306,14 +337,16 @@ body {
   color: #f8f5ef;
 }
 .hm-brand-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   object-fit: cover;
-  object-position: center 22%;
+  object-position: center;
   border: 2px solid rgba(245, 184, 65, 0.65);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
   flex-shrink: 0;
+  background: #231d18;
+  image-rendering: -webkit-optimize-contrast;
 }
 .hm-brand-name {
   font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
@@ -522,6 +555,9 @@ body {
   line-height: 1.45;
   text-transform: none;
   letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: left;
   box-shadow: var(--hm-shadow-md);
   margin: 0;
 }
@@ -896,4 +932,60 @@ details.q-detail[open] > summary {
 .fc .fc-event.fc-ev-estimated {
   border-style: dashed !important;
   opacity: 0.88;
+}
+
+/* DEEP 10-question exact 5x2 grid */
+.hm-q10-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: 4px;
+  justify-content: start;
+}
+
+/* Spacious DEEP scenarios table (Modern Web Guidance responsive table rhythm) */
+.hm-scenario-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.hm-scenario-table th,
+.hm-scenario-table td {
+  padding: 0.62rem 0.72rem;
+  border-bottom: 1px solid var(--hm-border);
+  vertical-align: middle;
+}
+.hm-scenario-table th {
+  background: var(--hm-surface-subtle);
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--hm-ink-muted);
+  white-space: nowrap;
+}
+.hm-scenario-table td.num,
+.hm-scenario-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hm-scenario-table tbody tr:hover td {
+  background: var(--hm-surface-subtle);
+}
+.hm-scenario-footnote {
+  font-size: 0.76rem;
+  color: var(--hm-ink-muted);
+  margin-top: 0.55rem;
+  line-height: 1.45;
+}
+.hm-scenario-tip {
+  border-bottom: 1px dotted var(--hm-border-strong);
+  cursor: help;
+}
+
+/* Prevent subpixel blur on ECharts HTML tooltips */
+.hm-echarts-tip {
+  -webkit-font-smoothing: subpixel-antialiased;
+  text-rendering: geometricPrecision;
+  will-change: auto !important;
 }

@@ -168,12 +168,15 @@
 
     {% if wk and wk.resolved %}
     <details class="q-detail mt-3">
-      <summary><span>Avisos resueltos en este periodo ({{ wk.resolved|length }})</span></summary>
+      <summary><span>Avisos resueltos u ocultados en este periodo ({{ wk.resolved|length }})</span></summary>
       <div class="detail-body p-0">
         <div class="list-group list-group-flush">
           {% for ev in wk.resolved %}
-          <div class="list-group-item small d-flex justify-content-between gap-2">
-            <div><strong>{{ ev.ticker }}</strong> — {{ ev.title }}</div>
+          <div class="list-group-item small d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <span class="fed-pill fed-pill-none me-1" style="font-size:0.68rem;">{{ 'Resuelto' if ev.status == 'resolved' else 'Ocultado' }}</span>
+              <strong>{{ ev.ticker }}</strong> — {{ ev.title }}
+            </div>
             <span class="text-secondary num">{{ ev.event_date }}</span>
           </div>
           {% endfor %}
@@ -210,15 +213,21 @@
 <div class="card mb-4" style="border-left:4px solid var(--fed-green);">
   <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
     <div>
-      <span class="hm-eyebrow d-block" style="color:var(--fed-green);">Recientes</span>
+      <span class="hm-eyebrow d-block" style="color:var(--fed-green);">Recientes · sin leer</span>
       <strong>Análisis DEEP listos para leer</strong>
+      <span class="text-secondary ms-1">(se oculta al abrir cada ficha)</span>
     </div>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
       {% for rr in dp.ready_to_read %}
         <a href="/deep/{{ rr.id }}" class="btn btn-sm btn-primary">
           {{ rr.ticker }} · {{ rr.strategy_label }} →
         </a>
       {% endfor %}
+      <form method="post" action="/deep/mark-read" class="d-inline">
+        <input type="hidden" name="analysis_ids" value="{{ dp.ready_to_read|map(attribute='id')|join(',') }}" />
+        <input type="hidden" name="return_to" value="/" />
+        <button type="submit" class="btn btn-sm btn-ghost-secondary" title="Marcar todos como leídos">Ocultar</button>
+      </form>
     </div>
   </div>
 </div>
@@ -405,12 +414,58 @@
 {% endif %}
 
 <!-- ROW 3: Requiere tu atención + Tareas + Próximos 15 días -->
+{% set rr = summary.last_review_run %}
+{% if rr %}
+<div class="card mb-4">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <span class="hm-eyebrow">Seguimiento automático</span>
+      <h3 class="card-title m-0">Última comprobación de empresas seguidas ({{ rr.cutoff }})</h3>
+    </div>
+    <div class="d-flex flex-wrap gap-2 small">
+      <span class="fed-pill fed-pill-{{ 'red' if rr.deep_required_items else 'green' }}">{{ rr.deep_required_items|length }} revisar DEEP</span>
+      <span class="fed-pill fed-pill-{{ 'green' if rr.entry_hit_items else 'none' }}">{{ rr.entry_hit_items|length }} nivel de entrada</span>
+      <span class="fed-pill fed-pill-none">{{ rr.price_only_items|length }} solo ajuste de precio</span>
+    </div>
+  </div>
+  {% if rr.deep_required_items or rr.entry_hit_items or rr.price_only_items %}
+  <div class="card-body py-2 px-3 small">
+    {% if rr.deep_required_items %}
+      <div class="mb-2">
+        <strong class="text-danger">Requieren revisar DEEP:</strong>
+        {% for it in rr.deep_required_items %}
+          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=seguimiento" class="fed-pill fed-pill-red text-decoration-none ms-1">{{ it.ticker }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if rr.entry_hit_items %}
+      <div class="mb-2">
+        <strong class="text-success">En zona de entrada del plan técnico:</strong>
+        {% for it in rr.entry_hit_items %}
+          <a href="/company/{{ it.ticker }}?strategy={{ it.strategy_id }}&tab=tecnico" class="fed-pill fed-pill-green text-decoration-none ms-1">{{ it.ticker }} ({{ it.price_usd|usd(2) }})</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if rr.price_only_items %}
+      <div class="text-secondary">
+        <strong>Solo ajuste de precio:</strong>
+        {% for it in rr.price_only_items %}<a href="/company/{{ it.ticker }}" class="text-decoration-none text-secondary">{{ it.ticker }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
 <div class="row row-cards">
   <div class="col-lg-8">
     {% if summary.recommended_tasks %}
     <div class="card mb-4">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Siguientes pasos recomendados</h3>
+        <div>
+          <span class="hm-eyebrow">Flujo operativo</span>
+          <h3 class="card-title m-0">Siguientes pasos recomendados</h3>
+        </div>
       </div>
       <div class="list-group list-group-flush">
         {% for t in summary.recommended_tasks %}
@@ -428,7 +483,10 @@
 
     <div class="card">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Requiere tu atención</h3>
+        <div>
+          <span class="hm-eyebrow">Bandeja prioritaria</span>
+          <h3 class="card-title m-0">Requiere tu atención</h3>
+        </div>
         <div class="d-flex align-items-center gap-2">
           {% if summary.needs_review %}
             <span class="fed-pill fed-pill-red">{{ summary.needs_review|length }} revisión</span>
@@ -529,7 +587,10 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Próximos 15 días</h3>
+        <div>
+          <span class="hm-eyebrow">Agenda cercana</span>
+          <h3 class="card-title m-0">Próximos 15 días</h3>
+        </div>
         <a href="/news?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario →</a>
       </div>
       {% if summary.upcoming_15d %}
@@ -591,8 +652,9 @@
       },
       series: [{
         type: "pie",
-        radius: ["54%", "82%"],
-        center: ["33%", "50%"],
+        radius: ["52%", "80%"],
+        center: ["36%", "50%"],
+        minAngle: 10,
         avoidLabelOverlap: false,
         itemStyle: { borderColor: dark ? "#171c19" : "#ffffff", borderWidth: 2, borderRadius: 4 },
         label: { show: false },

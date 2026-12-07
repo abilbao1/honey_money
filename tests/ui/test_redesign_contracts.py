@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from src import db, state as st
+from src import db, state as st, user_settings
 from src.deep import agent as deep_agent
 from src.deep import llm as deep_llm
 from src.deep import numbers as deep_numbers
@@ -261,6 +261,7 @@ def test_heartbeat_and_shutdown_endpoints(tmp_path: Path, monkeypatch):
 def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(user_settings, "db_path", lambda: tmp_path / "federales.db")
 
     live_path = tmp_path / "federales.db"
     c_live = db.connect(live_path)
@@ -316,6 +317,7 @@ def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch
 def test_watchlist_duplicate_guard_above_max_price_and_two_stage_tasks(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(user_settings, "db_path", lambda: tmp_path / "federales.db")
 
     cdir = tmp_path / "cache" / "portfolio"
     cdir.mkdir(parents=True)
@@ -394,6 +396,7 @@ def test_watchlist_duplicate_guard_above_max_price_and_two_stage_tasks(tmp_path:
 def test_deep_diff_single_notice_and_spanish_colors(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(user_settings, "db_path", lambda: tmp_path / "federales.db")
 
     conn = db.connect(tmp_path / "federales.db")
     _seed_basic_deep(conn, cik="0000910521", ticker="DECK", name="Deckers", strategy_id="VALUE_INVESTING", analysis_id=10, fast_run_id=1, price=100.0, base_low=120.0, weighted_value=125.0, cutoff="2026-11-01")
@@ -414,3 +417,94 @@ def test_deep_diff_single_notice_and_spanish_colors(tmp_path: Path, monkeypatch)
     html = client.get("/deep/11/diff").text
     assert html.count("Sin cambios materiales") == 1
     assert "Verde" in html and "Ámbar" in html
+
+
+def test_weekly_review_dismiss_deep_read_news_filter_and_liquidity(tmp_path: Path, monkeypatch):
+    from datetime import date as _date
+    from src.monitoring.news import is_relevant_company_news
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(user_settings, "db_path", lambda: tmp_path / "federales.db")
+
+    # 1. Company news relevance filter blocks generic Yahoo/Finnhub syndication noise
+    assert is_relevant_company_news("Zacks Industry Outlook Highlights Dell and Apple", "", "AAPL", "Apple Inc.") is True
+    assert is_relevant_company_news("Bitcoin rises to $46.5k after encryption fears spark crypto crash", "", "AAPL", "Apple Inc.") is False
+    assert is_relevant_company_news("The Best 3 ETFs to Buy for 2027 That Don't Lean on AI Stocks", "", "AAPL", "Apple Inc.") is False
+    assert is_relevant_company_news("Google Should Be the Winner in AI Agents. Meta’s Muse Is Winning Instead", "", "AAPL", "Apple Inc.") is False
+    assert is_relevant_company_news("Google Should Be the Winner in AI Agents. Meta’s Muse Is Winning Instead", "", "META", "Meta Platforms, Inc.") is True
+    assert is_relevant_company_news("HOKA sales surge drives Deckers Outdoor quarter", "", "DECK", "Deckers Outdoor Corp") is True
+
+    today = _date.today().isoformat()
+    conn = db.connect(tmp_path / "federales.db")
+    _seed_basic_deep(
+        conn, cik="0000320193", ticker="AAPL", name="Apple Inc.", strategy_id="VALUE_INVESTING",
+        analysis_id=50, fast_run_id=1, price=200.0, base_low=240.0, weighted_value=250.0, cutoff=today, with_technical=True,
+    )
+    conn.execute("UPDATE analysis SET updated_at=? WHERE id=50", (f"{today}T09:00:00+00:00",))
+    # Seed 1 already-resolved alert and 1 active context alert detected today
+    conn.execute(
+        "INSERT INTO monitoring_event (id, cik, strategy_id, ticker, event_type, severity, source, event_date, detected_at, dedup_key, title, detail, status, recommends_deep, decided_at) "
+        "VALUES (101, '0000320193', 'VALUE_INVESTING', 'AAPL', 'insider_sale_ceo_cfo', 'trigger', 'sec', ?, ?, 'k101', 'AAPL resuelto previo', 'det', 'resolved', 1, ?)",
+        (today, f"{today}T08:00:00+00:00", f"{today}T08:30:00+00:00"),
+    )
+    conn.execute(
+        "INSERT INTO monitoring_event (id, cik, strategy_id, ticker, event_type, severity, source, event_date, detected_at, dedup_key, title, detail, status, recommends_deep) "
+        "VALUES (102, '0000320193', 'VALUE_INVESTING', 'AAPL', 'sec_8k_context', 'context', 'sec', ?, ?, 'k102', 'AAPL 8-K informativo', 'det', 'unread', 0)",
+        (today, f"{today}T09:00:00+00:00"),
+    )
+    user_settings.save(conn, {"cash_eur": 5000.0})
+    conn.commit()
+    conn.close()
+
+    client = TestClient(create_app())
+
+    # 2. Home shows unread recent DEEP, then clears automatically upon opening /deep/50
+    home_before = client.get("/").text
+    assert "Análisis DEEP listos para leer" in home_before and "/deep/50" in home_before
+    assert client.get("/deep/50").status_code == 200
+    home_after = client.get("/").text
+    assert "Análisis DEEP listos para leer" not in home_after
+
+    # 3. Hiding alert 102 keeps BOTH 101 (resolved) and 102 (dismissed) in closed drawer
+    r_hide = client.post("/monitoring/events/102/status", data={"status": "dismissed", "return_to": "/?tab=revision"}, follow_redirects=False)
+    assert r_hide.status_code == 303
+    rev_after_hide = client.get("/?tab=revision").text
+    assert "AAPL resuelto previo" in rev_after_hide and "AAPL 8-K informativo" in rev_after_hide
+    assert "Avisos resueltos u ocultados en este periodo (2)" in rev_after_hide
+
+    # 4. Marking weekly review clears all alerts detected prior to the review timestamp
+    r_mark = client.post("/monitoring/weekly-reviewed", data={"return_to": "/?tab=revision"}, follow_redirects=False)
+    assert r_mark.status_code == 303
+    rev_after_mark = client.get("/?tab=revision").text
+    assert "Sin novedades relevantes ni disparadores" in rev_after_mark
+    assert "AAPL 8-K informativo" not in rev_after_mark
+
+    # 5. /allocate excludes EXTERNAL from strategy selector
+    alloc_html = client.get("/allocate?amount=1000").text
+    assert 'value="EXTERNAL"' not in alloc_html
+
+    # 6. Portfolio trade with cash_source=liquidity updates cash_eur cleanly (and new_money leaves it intact)
+    r_buy_new = client.post(
+        "/portfolio/trade",
+        data={
+            "ticker": "AAPL|VALUE_INVESTING", "trade_type": "BUY", "trade_date": today,
+            "shares": "5", "price_usd": "200.0", "fx_eurusd": "1.0", "commission_usd": "0",
+            "cash_source": "new_money", "price_confirmed": "1",
+        },
+        follow_redirects=False,
+    )
+    assert r_buy_new.status_code == 303 and "err=" not in r_buy_new.headers["location"]
+    assert user_settings.value("cash_eur") == pytest.approx(5000.0)
+
+    r_buy_liq = client.post(
+        "/portfolio/trade",
+        data={
+            "ticker": "AAPL|VALUE_INVESTING", "trade_type": "BUY", "trade_date": today,
+            "shares": "5", "price_usd": "200.0", "fx_eurusd": "1.0", "commission_usd": "0",
+            "cash_source": "liquidity", "price_confirmed": "1",
+        },
+        follow_redirects=False,
+    )
+    assert r_buy_liq.status_code == 303 and "err=" not in r_buy_liq.headers["location"]
+    assert user_settings.value("cash_eur") == pytest.approx(4000.0)

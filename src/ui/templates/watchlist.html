@@ -2,14 +2,10 @@
 
 {% block content %}
 {% set m = view.macro.snap if view.macro.available else None %}
-{% if m and m.tactical.alert_level %}
-<div class="alert {% if m.tactical.alert_level >= 3 %}alert-danger{% else %}alert-warning{% endif %} d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="alert">
-  <div>
-    <strong>Aviso Macro «{{ m.tactical.alert_label }}» (nivel {{ m.tactical.alert_level }} de 3):</strong> {{ m.tactical.note }}
-  </div>
-  <a href="/macro" class="btn btn-sm btn-outline-secondary">Ver informe Macro →</a>
-</div>
-{% endif %}
+{% set macro_ctx = m %}
+{% set macro_bar_show_link = True %}
+{% set macro_bar_show_note = True %}
+{% include "partials/macro_context_bar.html" %}
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div class="text-secondary small">

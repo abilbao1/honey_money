@@ -1,0 +1,54 @@
+{# Reusable compact Contexto Macro bar (unified style across Dinero nuevo, Watchlist and Macro).
+   Expects `macro_ctx` dict (either allocator `r.macro` or raw `macro_snapshot` `snap`),
+   optional `macro_bar_show_link` (bool, default True), optional `macro_bar_show_note` (bool, default False). #}
+{% set _mc = macro_ctx %}
+{% if _mc %}
+  {% set _is_snap = (_mc.tactical is defined) %}
+  {% set _avail = True if _is_snap else (_mc.available|default(False)) %}
+  {% set _lvl = (_mc.tactical.alert_level if _is_snap else _mc.alert_level)|default(0) %}
+  {% set _lbl = (_mc.tactical.alert_label if _is_snap else _mc.alert_label)|default('Normal') %}
+  {% set _us10y = (_mc.rates.us10y.value if _is_snap and _mc.rates is defined else _mc.us10y) %}
+  {% set _hy = (_mc.credit.hy_oas.value if _is_snap and _mc.credit is defined else _mc.hy_oas) %}
+  {% set _vix = (_mc.tactical.vix.value if _is_snap and _mc.tactical.vix is defined else _mc.vix) %}
+  {% set _tranche = (None if _is_snap else _mc.tranche_scheme_label) %}
+  {% set _note = (_mc.tactical.note if _is_snap else _mc.get('note')) %}
+{% else %}
+  {% set _avail = False %}
+  {% set _lvl = 0 %}
+  {% set _lbl = 'Normal' %}
+  {% set _us10y = None %}
+  {% set _hy = None %}
+  {% set _vix = None %}
+  {% set _tranche = None %}
+  {% set _note = None %}
+{% endif %}
+<div class="card mb-3 {% if _lvl and _lvl >= 3 %}border-danger{% elif _lvl %}border-warning{% endif %}">
+  <div class="card-body py-2 px-3 small">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <strong>Contexto Macro</strong>
+        {% if _avail %}
+          {% if _lvl %}
+            <span class="fed-pill fed-pill-{{ 'red' if _lvl >= 3 else 'amber' }}">{{ _lbl }} (N{{ _lvl }}/3)</span>
+          {% else %}
+            <span class="fed-pill fed-pill-green">Normal</span>
+          {% endif %}
+          <span class="text-secondary num">10A {{ _us10y|pts(2) }} · HY {{ _hy|pts(2) }} · VIX {{ _vix|num(1) }}</span>
+          {% if _tranche %}
+            <span class="fed-pill fed-pill-blue">Tramos: {{ _tranche }}</span>
+          {% endif %}
+        {% else %}
+          <span class="text-secondary">Sin corte Macro reciente</span>
+        {% endif %}
+      </div>
+      {% if macro_bar_show_link|default(True) %}
+        <a href="/macro" class="btn btn-sm btn-outline-secondary py-0">Ver Macro →</a>
+      {% endif %}
+    </div>
+    {% if macro_bar_show_note|default(False) and _lvl %}
+      <div class="text-secondary mt-2 pt-2 border-top">
+        <strong>Aviso Macro «{{ _lbl }}» (nivel {{ _lvl }} de 3):</strong> {{ _note or '' }}
+      </div>
+    {% endif %}
+  </div>
+</div>

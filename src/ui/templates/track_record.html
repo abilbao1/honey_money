@@ -27,7 +27,7 @@
   }
 </style>
 
-<!-- Header bar (no recalculate button in UI; remains CLI-only) -->
+<!-- Header bar (no recalculate button in UI; standalone outdated HTML link folded into this view) -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% if study.available %}
@@ -37,9 +37,6 @@
       <span class="text-secondary small">Validación histórica y seguimiento real hacia adelante</span>
     {% endif %}
   </div>
-  {% if study.has_html %}
-    <a href="/track-record/report.html" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">Informe HTML completo ↗</a>
-  {% endif %}
 </div>
 
 <!-- 3 clean Honey Money tabs -->
@@ -73,19 +70,63 @@
     {% set spy_dd = (k.spy.max_drawdown if k and k.spy else None) %}
     {% set spy_sh = (k.spy.sharpe if k and k.spy else None) %}
 
-    <p class="text-secondary small mb-3">
-      Simulación semanal (2012–2026) que aplica las reglas de Honey Money usando únicamente los estados financieros publicados en la SEC hasta cada viernes, sin mirar al futuro, incluyendo costes de operación y liquidez real en espera.
-      <a href="/track-record?tab=methodology" class="ms-1">Ver metodología y sesgos →</a>
-    </p>
+    <!-- Connecting editorial narrative from strategy_comparison study -->
+    <div class="card mb-3">
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <span class="hm-eyebrow">Lectura ejecutiva · 2012–2026</span>
+          <h3 class="card-title m-0">Qué demuestra el estudio histórico del motor</h3>
+        </div>
+        <a href="/track-record?tab=methodology" class="btn btn-sm btn-outline-secondary">Metodología y sesgos →</a>
+      </div>
+      <div class="card-body small" style="line-height:1.6;">
+        <p class="mb-2">
+          Para comprobar si las reglas de <strong>Honey Money</strong> aportan ventaja real antes de usarlas en vivo, se simuló cada viernes entre <strong>{{ study.meta.start_date }}</strong> y <strong>{{ study.meta.end_date }}</strong>
+          ({{ study.meta.years|num(1) }} años) usando únicamente estados financieros presentados en la SEC antes de cada fecha, costes reales por operación y liquidez ociosa real:
+          <strong>{{ study.meta.counts.listed_with_snaps or 0 }}</strong> empresas cotizadas y <strong>{{ study.meta.counts.delisted_with_snaps or 0 }}</strong> desaparecidas auditadas.
+        </p>
+        <div class="row g-3 mt-1">
+          <div class="col-md-4">
+            <div class="p-3 rounded h-100" style="background:var(--hm-surface-subtle);border:1px solid var(--hm-border);">
+              <div class="fw-semibold mb-1" style="color:var(--hm-brand);">1. Por qué la política aprobada</div>
+              <div class="text-secondary">
+                Combinar <strong>Value ≥ 85</strong>, <strong>Compounders ≥ 80</strong> y <strong>Small Caps ≥ 80</strong> con veto automático DEEP (E2) y reparto mensual por <strong>Bandas Macro</strong>
+                alcanza un <strong>{{ k.a1_macro.cagr|pct(1) }}</strong> anual en A1{% if spy_cagr is not none %} (<strong>{{ (k.a1_macro.cagr - spy_cagr)|pct(1, true) }}</strong> frente al S&amp;P 500){% endif %}
+                con menor caída máxima que el índice ({{ k.a1_macro.max_drawdown|pct(1) }} vs {{ spy_dd|pct(1) }}).
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="p-3 rounded h-100" style="background:var(--hm-surface-subtle);border:1px solid var(--hm-border);">
+              <div class="fw-semibold mb-1" style="color:var(--hm-brand);">2. Complementariedad de las 3 estrategias</div>
+              <div class="text-secondary">
+                <strong>Value Investing</strong> amortigua mercados difíciles (2018 y 2022) y rota por precio/calidad; <strong>Compounders</strong> sostiene negocios ganadores hasta que se deterioran o sobreextienden;
+                <strong>Small Caps</strong> añade asimetría alcista bajo un veto estricto de entrada (0 rojas en alertas letales).
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="p-3 rounded h-100" style="background:var(--hm-surface-subtle);border:1px solid var(--hm-border);">
+              <div class="fw-semibold mb-1" style="color:var(--hm-brand);">3. Cómo leer los gráficos de abajo</div>
+              <div class="text-secondary">
+                Usa la barra de controles para comparar <strong>A1 (efectivo esperando en letras BIL)</strong> frente a <strong>A2 (esperando en S&amp;P 500)</strong>,
+                y baja a <em>Detalle por estrategia</em> para ver qué aporta cada regla de entrada y salida.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Interactive controls bar -->
     <div class="card mb-3">
       <div class="card-body py-2 px-3">
         <div class="d-flex flex-wrap align-items-center gap-3">
-          <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary tr-rec-chip active" id="btn-rec" title="Combinación aprobada: Value ≥ 85, Compounders ≥ 80, Small ≥ 80 con veto DEEP (E2)">
+          <div class="d-flex align-items-center gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary tr-rec-chip active" id="btn-rec" title="Combinación elegida para producción: Value ≥ 85, Compounders ≥ 80, Small ≥ 80 con veto DEEP (E2)">
               Política aprobada
             </button>
+            {{ info_tip('tr-rec', 'Activa la combinación elegida tras el estudio histórico para producción: Value Investing ≥ 85, Compounders ≥ 80 y Small Caps ≥ 80, con veto automático DEEP (E2) y bandas Macro. Si pulsas un Umbral o Escalón uniforme, pasas a modo exploración.') }}
           </div>
           <div class="d-flex align-items-center gap-2">
             <span class="tr-ctrl-label">Umbral {{ info_tip('tr-th', 'Puntuación mínima FAST para todas las estrategias. Al pulsar un umbral pasas de la política aprobada mixta a ese umbral uniforme.') }}</span>
@@ -104,14 +145,14 @@
             </div>
           </div>
           <div class="d-flex align-items-center gap-2">
-            <span class="tr-ctrl-label">Liquidez</span>
+            <span class="tr-ctrl-label">Liquidez {{ info_tip('tr-liq', 'Destino del efectivo que queda sin invertir mientras no hay suficientes candidatas (máx. 10 posiciones): A1 lo remunera en letras del Tesoro a corto plazo (BIL, escenario realista) y A2 lo aparca en el S&P 500 (SPY) para medir el puro acierto de selección sin lastre de efectivo.') }}</span>
             <div class="btn-group btn-group-sm" role="group" id="ctrl-mode" aria-label="Destino de liquidez ociosa">
               <button type="button" class="btn btn-primary" data-val="a1">A1 · BIL</button>
               <button type="button" class="btn btn-outline-secondary" data-val="a2">A2 · SPY</button>
             </div>
           </div>
           <div class="d-flex align-items-center gap-2">
-            <span class="tr-ctrl-label">Escala</span>
+            <span class="tr-ctrl-label">Escala {{ info_tip('tr-scale', 'Escala vertical de las curvas de capital: Logarítmica (recomendada en 15 años, donde una misma subida porcentual ocupa siempre la misma altura) o Lineal (en múltiplos directos de capital inicial).') }}</span>
             <div class="btn-group btn-group-sm" role="group" id="ctrl-scale" aria-label="Escala vertical">
               <button type="button" class="btn btn-primary" data-val="log">Log</button>
               <button type="button" class="btn btn-outline-secondary" data-val="value">Lineal</button>
@@ -320,10 +361,13 @@
     </div>
     {% endif %}
 
-    <!-- Deep-dive by strategy -->
+    <!-- Deep-dive by strategy (combined tables + visual chart + concise narrative takeaways) -->
     <div class="card mb-3">
       <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <h3 class="card-title mb-0">Detalle por estrategia</h3>
+        <div>
+          <span class="hm-eyebrow">Desglose analítico</span>
+          <h3 class="card-title mb-0">Detalle por estrategia</h3>
+        </div>
         <div class="btn-group btn-group-sm" id="ctrl-strat-detail">
           <button type="button" class="btn btn-primary" data-val="value-investing">Value Investing</button>
           <button type="button" class="btn btn-outline-secondary" data-val="mid-large">Compounders</button>
@@ -331,10 +375,12 @@
         </div>
       </div>
       <div class="card-body">
-        <div id="strat-detail-meta" class="hm-callout mb-3 small"></div>
+        <div id="strat-detail-meta" class="hm-callout mb-4 small"></div>
 
-        <h4 class="subheader mb-2">1. Aporte de cada escalón (A1/A2 y PME mismo dólar/fecha)</h4>
-        <div class="table-responsive mb-3">
+        <!-- Section 1: Escalones + Fixed-horizon control side by side -->
+        <h4 class="hm-subhead">1. Aporte de cada escalón (FAST → Veto DEEP → DEEP completo)</h4>
+        <p class="small text-secondary mb-3" id="strat-esc-narrative"></p>
+        <div class="table-responsive mb-4">
           <table class="table table-sm table-vcenter" id="tbl-escalones">
             <thead>
               <tr>
@@ -355,20 +401,26 @@
           </table>
         </div>
 
-        <h4 class="subheader mb-2">2. Matriz de reglas de salida y doble llave (<code>vProf</code> + SMA semanal)</h4>
-        <div class="table-responsive mb-3">
-          <table class="table table-sm table-vcenter" id="tbl-exit-matrix">
+        <!-- Section 2: Exit rules visual comparison chart + full-width clean table -->
+        <h4 class="hm-subhead">2. Reglas de salida y doble llave (<code>vProf</code> + SMA semanal)</h4>
+        <p class="small text-secondary mb-3" id="strat-exit-narrative"></p>
+        <div class="p-3 rounded border mb-3" style="background:var(--hm-surface-subtle);">
+          <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-1">
+            <span class="small fw-semibold">Comparativa visual · A1 CAGR por regla de salida</span>
+            <span class="text-secondary" style="font-size:0.74rem;">Verde = regla aprobada en producción · línea discontinua = S&amp;P 500</span>
+          </div>
+          <div id="chart-exit-matrix" style="height: 190px;"></div>
+        </div>
+        <div class="table-responsive mb-4">
+          <table class="table table-sm table-vcenter mb-0" id="tbl-exit-matrix">
             <thead>
               <tr>
                 <th>Regla de entrada y salida</th>
                 <th class="text-end">A1 CAGR</th>
                 <th class="text-end">α SPY</th>
-                <th class="text-end">α 12–18</th>
-                <th class="text-end">α 19–26</th>
                 <th class="text-end">A2 CAGR</th>
                 <th class="text-end">Caída máx.</th>
                 <th class="text-end">Sharpe</th>
-                <th class="text-end">Liq.</th>
                 <th class="text-end">Ops</th>
                 <th class="text-end">PME (sin T3)</th>
                 <th class="text-end">Acierto 36m</th>
@@ -378,28 +430,49 @@
           </table>
         </div>
 
-        <div class="row row-cards">
-          <div class="col-lg-5">
-            <h4 class="subheader mb-2" id="hdr-surv">3. Estrés de empresas desaparecidas</h4>
+        <!-- Section 3 & 4: Survivorship stress + Fixed horizon check + Best/Worst trades -->
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <h4 class="hm-subhead" id="hdr-surv">3. Estrés de empresas desaparecidas</h4>
             <div class="small text-secondary mb-2" id="surv-summary"></div>
-            <div class="table-responsive">
-              <table class="table table-sm table-vcenter" id="tbl-surv">
+            <div class="table-responsive mb-3">
+              <table class="table table-sm table-vcenter mb-0" id="tbl-surv">
                 <thead>
                   <tr>
                     <th>Hipótesis en desaparecidas</th>
                     <th class="text-end">A1 CAGR</th>
                     <th class="text-end">A2 CAGR</th>
                     <th class="text-end">Caída máx.</th>
-                    <th class="text-end">Entradas</th>
+                    <th class="text-end">Ent.</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
               </table>
             </div>
+
+            <div class="mt-3 pt-2 border-top">
+              <div class="small fw-semibold mb-1">Control sin regla de salida (mantener 1, 3 y 5 años)</div>
+              <div class="table-responsive">
+                <table class="table table-sm table-vcenter mb-0 small" id="tbl-fixed-horizons">
+                  <thead>
+                    <tr>
+                      <th>Horizonte</th>
+                      <th class="text-end">Ops</th>
+                      <th class="text-end">Ret. medio</th>
+                      <th class="text-end">Mediana</th>
+                      <th class="text-end">Acierto SPY</th>
+                      <th class="text-end">PME SPY</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <div class="col-lg-7">
-            <h4 class="subheader mb-2" id="hdr-trades">4. Mejores y peores operaciones</h4>
-            <div class="row g-2">
+          <div class="col-lg-6">
+            <h4 class="hm-subhead" id="hdr-trades">4. Mejores y peores operaciones</h4>
+            <p class="small text-secondary mb-2">Muestra real de entradas históricas del escalón seleccionado (incluye posiciones abiertas al cierre del estudio).</p>
+            <div class="row g-3">
               <div class="col-md-6">
                 <div class="table-responsive">
                   <table class="table table-sm table-vcenter" id="tbl-top-trades">
@@ -421,6 +494,31 @@
         </div>
       </div>
     </div>
+
+    <!-- Collapsible reference indices table (folded from standalone HTML report) -->
+    <details class="card mb-3">
+      <summary class="card-header d-flex justify-content-between align-items-center" style="cursor:pointer;">
+        <span class="card-title mb-0">Referencia de índices y bonos en el mismo periodo (2012–2026)</span>
+        <span class="text-secondary small">Desplegar ▾</span>
+      </summary>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table small" id="tbl-benchmarks">
+          <thead>
+            <tr>
+              <th>Índice</th>
+              <th class="text-end">CAGR</th>
+              <th class="text-end">Volatilidad</th>
+              <th class="text-end">Sharpe</th>
+              <th class="text-end">Caída máx.</th>
+              <th class="text-end">2018</th>
+              <th class="text-end">2020</th>
+              <th class="text-end">2022</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
   {% endif %}
 
 {% elif cur_tab == 'methodology' %}
@@ -527,7 +625,7 @@
     {% if study.excluded_signals %}
     <div class="card mb-3">
       <div class="card-header">
-        <h3 class="card-title mb-0">Señales de DEEP excluidas o parciales en el estudio mecánico</h3>
+        <h3 class="card-title mb-0">Señales DEEP excluidas del estudio</h3>
       </div>
       <div class="table-responsive">
         <table class="table table-sm table-vcenter card-table">
@@ -544,7 +642,9 @@
             <tr>
               <td><code>{{ ex.signal }}</code></td>
               <td><span class="fed-pill fed-pill-none">{{ ex.severity|term_es }}</span></td>
-              <td class="small">{{ (ex.strategies or [])|join(", ") }}</td>
+              <td class="small">
+                {% for sid in ex.strategies or [] %}{{ sid|strategy }}{% if not loop.last %}, {% endif %}{% endfor %}
+              </td>
               <td class="small text-secondary">{{ ex.reason }}</td>
             </tr>
             {% endfor %}
@@ -557,7 +657,7 @@
     {% if study.recommended_combined %}
     <details class="card mb-3">
       <summary class="card-header d-flex justify-content-between align-items-center" style="cursor:pointer;">
-        <span class="card-title mb-0">Anexo: comparativa con pesos fijos (40/40/20 e iguales 33/33/33)</span>
+        <span class="card-title mb-0">Anexo: comparativa con pesos fijos</span>
         <span class="text-secondary small">Desplegar ▾</span>
       </summary>
       <div class="table-responsive">
@@ -606,12 +706,14 @@
 <!-- ==================== TAB 3: SEGUIMIENTO REAL (+ CALIBRACIÓN DEEP) ==================== -->
   {% set fs = forward.summary %}
   <div class="hm-callout mb-3 small">
-    <strong>Auditoría sin sesgo de supervivencia:</strong> cada selección FAST queda congelada con su fecha de corte, puntuación y precio, se analice después o no.
-    Si una misma empresa cumple los criterios de más de una estrategia, aparece una fila por cada estrategia con su peso independiente.
+    <div>
+      <strong>Auditoría sin sesgo de supervivencia:</strong> cada selección FAST queda congelada con su fecha de corte, puntuación y precio, se analice después o no.
+      Si una misma empresa cumple los criterios de más de una estrategia, aparece una fila por cada estrategia con su peso independiente.
+    </div>
     {% if fs.total == 0 %}
-      Todavía no hay selecciones reales registradas.
+      <div class="text-secondary mt-1">Todavía no hay selecciones reales registradas.</div>
     {% elif fs.recent_sample %}
-      <span class="text-secondary">Muestra reciente (máximo <strong>{{ fs.max_days_held }}</strong> días desde {{ fs.min_cutoff }}): los retornos serán significativos tras varios trimestres.</span>
+      <div class="text-secondary mt-1">Los retornos serán significativos tras varios trimestres.</div>
     {% endif %}
   </div>
 
@@ -1324,6 +1426,26 @@
         (ep.note ? "<br/><span class='text-secondary'>" + escHtml(ep.note) + "</span>" : "");
     }
 
+    var STRAT_NARRATIVES = {
+      "value-investing": {
+        esc: "En Value Investing (umbral aprobado ≥ 85), el filtro FAST ya selecciona empresas rentables a múltiplos atractivos; añadir el veto de señales rojas DEEP reduce trampas de valor y mantiene una consistencia superior al 90 % a 5 años.",
+        exit: "La regla aprobada (combined < 75) funciona mejor en Value que esperar deterioro profundo: al ser empresas descontadas, rotar cuando el precio recupera su valor o baja la puntuación captura mejor el ciclo."
+      },
+      "mid-large": {
+        esc: "En Compounders (umbral aprobado ≥ 80), ampliar el corte de 85 a 80 reduce la liquidez ociosa del 44 % al 5 % y eleva drásticamente el CAGR compuesto sin degradar la calidad media de la cartera.",
+        exit: "Mantener ganadoras mientras conserven calidad y mandato (S2), y vigilar sobreextensión solo cuando vProf < 35 combinado con pérdida de la media de 50 semanas, evita vender demasiado pronto a las mejores compuestas."
+      },
+      "small": {
+        esc: "En Small & Micro Caps (umbral aprobado ≥ 80), el veto estricto de entrada (0 rojas en las 3 alertas letales) aporta un salto directo en rentabilidad anual (+1,4/+1,5 pp en A1/A2) al filtrar balances frágiles antes de entrar.",
+        exit: "Como las empresas pequeñas sufren caídas más rápidas, la regla aprobada combina salida por calidad/mandato con la doble llave de sobreextensión (vProf < 50 + SMA 40 semanas) para proteger plusvalías."
+      }
+    };
+    var sn = STRAT_NARRATIVES[state.strat] || { esc: "", exit: "" };
+    var escNarEl = document.getElementById("strat-esc-narrative");
+    if (escNarEl) escNarEl.textContent = sn.esc;
+    var exitNarEl = document.getElementById("strat-exit-narrative");
+    if (exitNarEl) exitNarEl.textContent = sn.exit;
+
     var thMap = (s.thresholds || {})[activeTh] || {};
 
     // 1. Escalones
@@ -1353,12 +1475,12 @@
       }).join("");
     }
 
-    // 2. Exit matrix
+    // 2. Exit matrix (table + paired ECharts bar chart)
     var tbEm = document.querySelector("#tbl-exit-matrix tbody");
     var emRows = (s.exit_matrix || {})[activeTh] || (s.exit_matrix || {})[String(ep.threshold || "80")] || [];
     if (tbEm) {
       if (!emRows.length) {
-        tbEm.innerHTML = "<tr><td colspan='12' class='text-center text-secondary py-3'>No se evalúa matriz de salidas para umbral ≥ " + escHtml(activeTh) + " (muy pocas operaciones).</td></tr>";
+        tbEm.innerHTML = "<tr><td colspan='9' class='text-center text-secondary py-3'>No se evalúa matriz de salidas para umbral ≥ " + escHtml(activeTh) + " (muy pocas operaciones).</td></tr>";
       } else {
         tbEm.innerHTML = emRows.map(function(r) {
           var isRef = (r.label || "").indexOf("ref. aprobada") >= 0;
@@ -1369,12 +1491,9 @@
             "<td class='" + (isRef ? "fw-semibold" : "") + "'>" + escHtml(r.label) + "</td>" +
             "<td class='text-end fw-bold num'>" + fmtPct(r.a1_cagr) + "</td>" +
             "<td class='text-end num " + cls + "'>" + fmtPct(r.a1_alpha_spy, 1, true) + "</td>" +
-            "<td class='text-end num'>" + fmtPct(r.a1_alpha_12_18, 1, true) + "</td>" +
-            "<td class='text-end num'>" + fmtPct(r.a1_alpha_19_26, 1, true) + "</td>" +
             "<td class='text-end num'>" + fmtPct(r.a2_cagr) + "</td>" +
             "<td class='text-end num'>" + fmtPct(r.a1_max_dd) + "</td>" +
             "<td class='text-end num'>" + fmtNum(r.a1_sharpe, 2) + "</td>" +
-            "<td class='text-end num'>" + fmtPct(r.avg_cash_pct, 0) + "</td>" +
             "<td class='text-end num'>" + (r.n_trades != null ? r.n_trades : "—") + "</td>" +
             "<td class='text-end num'>" + fmtNum(r.pme_spy, 2) + " <span class='text-secondary'>(" + fmtNum(r.pme_spy_no_top3, 2) + ")</span></td>" +
             "<td class='text-end num'>" + acc36 + "</td>" +
@@ -1383,8 +1502,67 @@
       }
     }
 
-    // 3. Survivorship + 4. Top/Worst trades — reacts dynamically to activeEsc (E1 / E2 / E3)!
+    var cEm = initChart("chart-exit-matrix");
+    if (cEm) {
+      var col = tc();
+      var spyCagrPct = Number((((((DATA.benchmarks || {}).SPY || {}).metrics || {}).cagr || 0) * 100).toFixed(1));
+      if (emRows.length) {
+        var shortLbl = function(txt) {
+          return String(txt || "").replace(" (ref. aprobada)", " ★").replace("Veto <2r + ", "").replace("Veto 0r + ", "");
+        };
+        cEm.setOption({
+          backgroundColor: "transparent",
+          tooltip: {
+            trigger: "axis", axisPointer: { type: "shadow" },
+            formatter: function(params) {
+              var idx = params[0].dataIndex;
+              var r = emRows[idx];
+              return "<strong>" + escHtml(r.label) + "</strong><br/>A1 CAGR: <strong>" + fmtPct(r.a1_cagr) + "</strong> (α SPY " + fmtPct(r.a1_alpha_spy, 1, true) + ")<br/>Caída máx.: " + fmtPct(r.a1_max_dd) + " · Sharpe " + fmtNum(r.a1_sharpe, 2);
+            }
+          },
+          grid: { left: 12, right: 48, top: 26, bottom: 24, containLabel: true },
+          xAxis: { type: "value", axisLabel: { color: col.text, fontSize: 11, formatter: "{value}%" }, splitLine: { lineStyle: { color: col.grid } } },
+          yAxis: { type: "category", inverse: true, data: emRows.map(function(r) { return shortLbl(r.label); }), axisLabel: { color: col.text, fontSize: 11, width: 280, overflow: "truncate" } },
+          series: [{
+            type: "bar", barWidth: 16,
+            data: emRows.map(function(r) {
+              var isRef = (r.label || "").indexOf("ref. aprobada") >= 0;
+              return {
+                value: Number(((r.a1_cagr || 0) * 100).toFixed(1)),
+                itemStyle: { color: isRef ? col.emerald : col.muted, opacity: isRef ? 0.95 : 0.65, borderRadius: [0, 4, 4, 0] }
+              };
+            }),
+            label: { show: true, position: "right", fontSize: 11, color: col.text, formatter: function(p) { return String(p.value).replace(".", ",") + " %"; } },
+            markLine: spyCagrPct ? {
+              symbol: "none", silent: true,
+              lineStyle: { color: col.honey, type: "dashed", width: 1.5 },
+              label: { formatter: "SPY " + String(spyCagrPct).replace(".", ",") + " %", color: col.honey, fontSize: 11, fontWeight: 600, position: "end", distance: 4 },
+              data: [{ xAxis: spyCagrPct }]
+            } : undefined
+          }]
+        });
+      }
+    }
+
+    // 3. Survivorship + Fixed horizons + 4. Top/Worst trades — reacts dynamically to activeEsc (E1 / E2 / E3)!
     var escBlock = thMap[activeEsc] || thMap["e2_deep_entry"] || {};
+    var tbFh = document.querySelector("#tbl-fixed-horizons tbody");
+    if (tbFh) {
+      var fh = escBlock.fixed_horizons || {};
+      var hKeys = ["1y", "3y", "5y"].filter(function(k) { return fh[k]; });
+      tbFh.innerHTML = hKeys.map(function(k) {
+        var o = fh[k];
+        var spyB = (o.benchmarks || {}).SPY || {};
+        return "<tr>" +
+          "<td class='fw-semibold'>" + escHtml(k.replace("y", " año" + (k === "1y" ? "" : "s"))) + "</td>" +
+          "<td class='text-end num'>" + (o.n_trades != null ? o.n_trades : "—") + "</td>" +
+          "<td class='text-end num fw-semibold'>" + fmtPct(o.mean_return, 1, true) + "</td>" +
+          "<td class='text-end num'>" + fmtPct(o.median_return, 1, true) + "</td>" +
+          "<td class='text-end num'>" + fmtPct(spyB.beat_rate, 0) + "</td>" +
+          "<td class='text-end num'>" + fmtNum(spyB.pme, 2) + "</td>" +
+        "</tr>";
+      }).join("") || "<tr><td colspan='6' class='text-secondary text-center'>Sin datos de control</td></tr>";
+    }
     var hdrSurv = document.getElementById("hdr-surv");
     if (hdrSurv) hdrSurv.textContent = "3. Estrés de empresas desaparecidas (" + escLbl + ")";
     var hdrTr = document.getElementById("hdr-trades");
@@ -1431,6 +1609,32 @@
     fillTrades("#tbl-worst-trades", escBlock.trades_sample_worst);
   }
 
+  function renderBenchmarksTable() {
+    var tb = document.querySelector("#tbl-benchmarks tbody");
+    if (!tb) return;
+    var bms = DATA.benchmarks || {};
+    var order = ["SPY", "QQQ", "RSP", "VTV", "IJR", "IWM", "IEF", "BIL", "SHY"];
+    var labels = {
+      SPY: "S&P 500 (SPY)", QQQ: "Nasdaq-100 (QQQ)", RSP: "S&P 500 Igual Peso (RSP)",
+      VTV: "Value EE. UU. (VTV)", IJR: "S&P 600 SmallCap (IJR)", IWM: "Russell 2000 (IWM)",
+      IEF: "Bonos EE. UU. 7–10a (IEF)", BIL: "Letras Tesoro 1–3m (BIL)", SHY: "Bonos Tesoro 1–3a (SHY)"
+    };
+    tb.innerHTML = order.filter(function(k) { return bms[k] && bms[k].metrics; }).map(function(k) {
+      var m = bms[k].metrics || {};
+      var cy = m.calendar_years || {};
+      return "<tr>" +
+        "<td class='fw-semibold'>" + escHtml(labels[k] || k) + "</td>" +
+        "<td class='text-end fw-bold num'>" + fmtPct(m.cagr) + "</td>" +
+        "<td class='text-end num'>" + fmtPct(m.volatility) + "</td>" +
+        "<td class='text-end num'>" + fmtNum(m.sharpe, 2) + "</td>" +
+        "<td class='text-end num'>" + fmtPct(m.max_drawdown) + "</td>" +
+        "<td class='text-end num'>" + fmtPct(cy["2018"], 1, true) + "</td>" +
+        "<td class='text-end num'>" + fmtPct(cy["2020"], 1, true) + "</td>" +
+        "<td class='text-end num'>" + fmtPct(cy["2022"], 1, true) + "</td>" +
+      "</tr>";
+    }).join("");
+  }
+
   function renderAll() {
     syncControlStyles();
     renderKpis();
@@ -1439,6 +1643,7 @@
     renderCalendarChart();
     renderMacroWeightsChart();
     renderStrategyDetail();
+    renderBenchmarksTable();
   }
 
   var btnRec = document.getElementById("btn-rec");

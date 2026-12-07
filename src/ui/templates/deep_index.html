@@ -192,10 +192,10 @@
         }
       },
       {
-        title: "10 preguntas", field: "q_colors", width: 268, headerSort: false,
+        title: "10 preguntas", field: "q_colors", width: 150, headerSort: false,
         formatter: function(cell) {
           var cols = cell.getValue() || [];
-          return '<div class="d-flex gap-1 flex-wrap">' + cols.map(function(col, i) {
+          return '<div class="hm-q10-grid">' + cols.map(function(col, i) {
             return '<span class="fed-dot fed-pill-' + (col || "none") + '">' + (i + 1) + '</span>';
           }).join("") + '</div>';
         }

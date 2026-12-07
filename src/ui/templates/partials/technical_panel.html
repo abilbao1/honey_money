@@ -33,14 +33,32 @@
       <div class="alert alert-danger py-2 px-3 small mb-2"><strong>Revisión obligatoria:</strong> {{ req }}</div>
     {% endfor %}
 
+    {% set active_zones = [] %}
+    {% for tr in pl.tranches or [] %}
+      {% if tr.zone and tr.zone.lower_bound is not none and tr.zone.upper_bound is not none %}
+        {% if al.current_price is not none and (tr.zone.lower_bound * 0.99) <= al.current_price <= (tr.zone.upper_bound * 1.01) %}
+          {% set _ = active_zones.append(tr) %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+
+    {% if active_zones %}
+    <div class="alert alert-success py-2 px-3 small mb-3">
+      <strong>Zona de interés alcanzada hoy ({{ al.current_price|usd(2) }}):</strong>
+      {% for az in active_zones %}
+        {% set az_lbl = az.id|replace('TRAMO_1_INICIAL', 'Zona inicial')|replace('TRAMO_1_POST_EVENTO', 'Zona tras evento')|replace('TRAMO_2_SOPORTE', 'Soporte 1')|replace('TRAMO_3_SOPORTE', 'Soporte 2')|replace('TRAMO_RESERVA', 'Zona reserva')|replace('TRAMO_SOPORTE_', 'Soporte ') %}
+        <span class="fed-pill fed-pill-green ms-1">{{ az_lbl }} ({{ az.zone.lower_bound|usd(2) }}–{{ az.zone.upper_bound|usd(2) }})</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% if pl.get('portfolio_weight') is not none and pl.get('target_position_weight') is not none %}
     <div class="alert alert-info py-2 px-3 small mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div>
-        <strong>Tramos ajustados a tu posición real:</strong>
-        Peso en cartera <strong class="num">{{ pl.get('portfolio_weight')|pct(1) }}</strong> ·
-        Llenado respecto a tu peso objetivo (<span class="num">{{ pl.get('target_position_weight')|pct(1) }}</span>):
-        <strong class="num">{{ pl.current_position_pct|pct(0) }}</strong>
-        (capacidad restante: <strong class="num">{{ pl.remaining_capacity_pct|pct(0) }}</strong>).
+        <strong>Plan inicial de referencia y zonas de interés:</strong>
+        los tramos sirven como mapa orientativo de soportes (no hace falta ejecutarlos al 100&nbsp;%).
+        Tu posición actual ocupa <strong class="num">{{ pl.get('portfolio_weight')|pct(1) }}</strong> de la cartera
+        (objetivo <span class="num">{{ pl.get('target_position_weight')|pct(1) }}</span> · llenado <strong class="num">{{ pl.current_position_pct|pct(0) }}</strong>).
       </div>
     </div>
     {% endif %}
@@ -137,28 +155,35 @@
 <div class="row row-cards mb-3">
   <div class="col-lg-7">
     <div class="card h-100">
-      <div class="card-header"><h3 class="card-title">Plan de entrada escalonado por tramos</h3></div>
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h3 class="card-title m-0">Zonas de interés del plan inicial</h3>
+        <span class="text-secondary small">Referencias orientativas · alertas al tocar zona</span>
+      </div>
       <div class="card-body">
         {% if pl.tranches %}
         <div class="d-flex flex-column gap-3">
           {% for tr in pl.tranches %}
-          {% set tr_label = tr.id|replace('TRAMO_1_INICIAL', 'Tramo 1 · Inicial')|replace('TRAMO_1_POST_EVENTO', 'Tramo 1 · Tras evento')|replace('TRAMO_2_SOPORTE', 'Tramo 2 · Soporte')|replace('TRAMO_3_SOPORTE', 'Tramo 3 · Soporte')|replace('TRAMO_RESERVA', 'Tramo reserva')|replace('TRAMO_SOPORTE_', 'Tramo soporte ')|replace('TRANCHE_BLOCKED', 'Entrada bloqueada') %}
-          <div class="border rounded p-3" {% if tr.status == 'FILLED' %}style="background:var(--hm-surface-subtle);opacity:0.9;"{% endif %}>
+          {% set tr_label = tr.id|replace('TRAMO_1_INICIAL', 'Tramo 1 · Zona inicial')|replace('TRAMO_1_POST_EVENTO', 'Tramo 1 · Tras evento')|replace('TRAMO_2_SOPORTE', 'Tramo 2 · Soporte')|replace('TRAMO_3_SOPORTE', 'Tramo 3 · Soporte')|replace('TRAMO_RESERVA', 'Tramo reserva')|replace('TRAMO_SOPORTE_', 'Tramo soporte ')|replace('TRANCHE_BLOCKED', 'Entrada bloqueada') %}
+          {% set in_zone = (tr.zone and tr.zone.lower_bound is not none and tr.zone.upper_bound is not none and al.current_price is not none and (tr.zone.lower_bound * 0.99) <= al.current_price <= (tr.zone.upper_bound * 1.01)) %}
+          <div class="border rounded p-3 {% if in_zone %}border-success{% endif %}" {% if in_zone %}style="background:var(--hm-brand-soft);"{% elif tr.status == 'FILLED' %}style="background:var(--hm-surface-subtle);opacity:0.9;"{% endif %}>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
               <div>
                 <strong>{{ tr_label }}</strong>
+                {% if in_zone %}
+                  <span class="fed-pill fed-pill-green ms-1">En zona hoy</span>
+                {% endif %}
                 {% if tr.status == 'FILLED' %}
-                  <span class="fed-pill fed-pill-green ms-1 num">Cubierto ({{ (tr.filled_pct_of_target or 0)|pct(0) }})</span>
+                  <span class="fed-pill fed-pill-none ms-1 num">Referencia ya cubierta ({{ (tr.filled_pct_of_target or 0)|pct(0) }})</span>
                 {% elif tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}
-                  <span class="fed-pill fed-pill-blue ms-1 num">Cubierto {{ tr.filled_pct_of_target|pct(0) }} · falta {{ tr.allocation_pct_of_target|pct(1) }}</span>
+                  <span class="fed-pill fed-pill-blue ms-1 num">Llevas {{ tr.filled_pct_of_target|pct(0) }} · ref. restante {{ tr.allocation_pct_of_target|pct(1) }}</span>
                 {% else %}
-                  <span class="badge bg-blue-lt text-blue ms-1 num">{{ tr.allocation_pct_of_target|pct(1) }}</span>
+                  <span class="badge bg-blue-lt text-blue ms-1 num">Ref. {{ tr.allocation_pct_of_target|pct(1) }}</span>
                 {% endif %}
                 {% if tr.zone %}
                   <span class="text-secondary small ms-2 num">Zona: {{ tr.zone.lower_bound|usd(2) }} – {{ tr.zone.upper_bound|usd(2) }}{% if tr.zone.strength %} ({{ tr.zone.strength|term_es }}){% endif %}</span>
                 {% endif %}
               </div>
-              <span class="fed-pill {% if tr.status == 'FILLED' %}fed-pill-blue{% elif tr.status == 'AVAILABLE' and tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}fed-pill-blue{% elif tr.status == 'AVAILABLE' %}fed-pill-green{% elif tr.status == 'PENDING' %}fed-pill-amber{% else %}fed-pill-red{% endif %}">{% if tr.status == 'AVAILABLE' and tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}Parcial{% else %}{{ tr.status|term_es }}{% endif %}</span>
+              <span class="fed-pill {% if in_zone %}fed-pill-green{% elif tr.status == 'FILLED' %}fed-pill-none{% elif tr.status == 'AVAILABLE' %}fed-pill-green{% elif tr.status == 'PENDING' %}fed-pill-amber{% else %}fed-pill-red{% endif %}">{% if in_zone %}Zona activa{% elif tr.status == 'AVAILABLE' and tr.filled_pct_of_target and tr.filled_pct_of_target > 0 %}Parcial{% else %}{{ tr.status|term_es }}{% endif %}</span>
             </div>
             <ul class="small mb-0 ps-3">
               {% for cond in tr.conditions %}<li>{{ cond|replace('STRONG', 'Fuerte')|replace('MEDIUM', 'Media')|replace('WEAK', 'Débil')|replace('NORMAL', 'normal')|replace('EXTENDED', 'extendida')|replace('deep check', 'seguimiento DEEP') }}</li>{% endfor %}
@@ -167,7 +192,7 @@
           {% endfor %}
         </div>
         {% else %}
-          <div class="text-secondary small">No hay tramos de entrada habilitados en el estado actual ({{ pl.plan_status|plan_status }}).</div>
+          <div class="text-secondary small">No hay zonas de interés habilitadas en el estado actual ({{ pl.plan_status|plan_status }}).</div>
         {% endif %}
       </div>
     </div>

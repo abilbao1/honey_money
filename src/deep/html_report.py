@@ -315,30 +315,40 @@ def _scenario_table_html(d: Dict[str, Any]) -> str:
     rows0 = proj.get("base") or []
     span = f"{R._month(rows0[0]['period_end'])} a {R._month(rows0[4]['period_end'])}" if len(rows0) >= 5 else "años 1-5"
     trs = []
+    footnotes: List[str] = []
     by = num.get("reverse_by_rate") or {}
     if "price" in sc:
         gs = " / ".join(R._pct(g) for g in by.values())
         rates = "/".join(F.num(float(r) * 100, 0) for r in by)
         trs.append(f"<tr><td><em>{_esc(R.SCEN['price'])}</em></td><td class='num'>—</td>"
-                   f"<td class='num'>{_esc(gs)} (tasa {_esc(rates)} %)</td><td class='num'>—</td>"
+                   f"<td class='num' title='Tasa de descuento: {_esc(rates)} %'><span class='hm-scenario-tip'>{_esc(gs)}</span></td><td class='num'>—</td>"
                    f"<td class='num'>{_esc(F.pct(sc['price']['fcf_margin']))}</td>"
-                   f"<td class='num'><strong>{_esc(F.price(price, 0))}</strong> (el precio)</td>"
+                   f"<td class='num'><strong>{_esc(F.price(price, 0))}</strong></td>"
                    f"<td class='num'>—</td><td class='num'>—</td><td class='num'>—</td>"
                    f"<td class='num'>{_esc(R._pct(num['policy']['discount_rate']))}</td></tr>")
+        footnotes.append(f"<em>Lo que exige el precio</em> muestra el crecimiento anual implícito a tasas de descuento del {_esc(rates)} %.")
     for k in ("bear", "base", "bull"):
         if k not in sc:
             continue
         x, s = sc[k], d["scen"][k]
         r = proj.get(k) or []
         rev5 = F.usd(r[4]["revenue"]) if len(r) >= 5 else "?"
-        eps1 = F.price(r[0]["eps"], 2) if r and r[0]["eps"] is not None else "sin dato"
+        eps1 = F.price(r[0]["eps"], 2) if r and r[0]["eps"] is not None else "—"
         pe = f"{F.num(x['pe_today'], 1)} / {F.num(x['pe_justified'], 1)}" if x.get("pe_today") else "—"
         val_rng = f"{F.num(s['value_low'], 0)} – <strong>{F.num(s['value_mid'], 0)}</strong> – {F.num(s['value_high'], 0)} $"
-        g_cell = (f"{F.pct(x['revenue_growth'])} <span style='color:var(--muted)'>(A1 {F.pct(x['year1_growth'])}, VM {F.num(x['half_life_years'], 1)}a)</span>"
-                  if x.get("half_life_years") is not None else _esc(F.pct(x["revenue_growth"])))
+        g_main = _esc(F.pct(x["revenue_growth"]))
+        tip_parts: List[str] = []
+        if x.get("half_life_years") is not None:
+            tip_parts.append(f"Año 1: {F.pct(x['year1_growth'])}, convergencia en {F.num(x['half_life_years'], 1)} años")
         pol_tg = (num.get("policy") or {}).get("terminal_growth")
         if x.get("terminal_growth") is not None and pol_tg is not None and abs(x["terminal_growth"] - pol_tg) > 1e-6:
-            g_cell += f" <span style='color:var(--muted)'>· term. {_esc(F.pct(x['terminal_growth']))}</span>"
+            tip_parts.append(f"crecimiento terminal {F.pct(x['terminal_growth'])}")
+        if tip_parts:
+            tip_txt = "; ".join(tip_parts)
+            g_cell = f"<span class='hm-scenario-tip' title='{_esc(tip_txt)}'>{g_main}</span>"
+            footnotes.append(f"<strong>{_esc(R.SCEN[k])}:</strong> {_esc(tip_txt)}.")
+        else:
+            g_cell = g_main
         trs.append(f"<tr><td><strong>{_esc(R.SCEN[k])}</strong></td>"
                    f"<td class='num'>{_esc(F.pct(x['probability'], 0))}</td>"
                    f"<td class='num'>{g_cell}</td>"
@@ -348,11 +358,12 @@ def _scenario_table_html(d: Dict[str, Any]) -> str:
                    f"<td class='num'>{_esc(F.pct(s['value_mid'] / price - 1, 0, True))}</td>"
                    f"<td class='num'>{_esc(eps1)}</td><td class='num'>{_esc(pe)}</td>"
                    f"<td class='num'><strong>{_esc(R._pct(x.get('implied_return')))}</strong></td></tr>")
-    return ("<div class='table-wrap'><table><thead><tr>"
-            f"<th>Escenario</th><th class='num'>Prob.</th><th class='num'>Crec. anual ({_esc(span)})</th>"
-            "<th class='num'>Ingresos año 5</th><th class='num'>Margen año 5</th><th class='num'>Valor (tasa ±1)</th>"
-            "<th class='num'>Vs precio</th><th class='num'>BPA año 1</th><th class='num'>PER hoy / valor</th>"
-            "<th class='num'>Rent. implícita</th></tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>")
+    foot_html = f"<div class='hm-scenario-footnote'>{' · '.join(footnotes)}</div>" if footnotes else ""
+    return ("<div class='table-wrap'><table class='hm-scenario-table'><thead><tr>"
+            f"<th>Escenario</th><th class='num'>Prob.</th><th class='num'>Crec. ({_esc(span)})</th>"
+            "<th class='num'>Ingresos A5</th><th class='num'>Margen A5</th><th class='num'>Valor (tasa ±1 %)</th>"
+            "<th class='num'>Vs precio</th><th class='num'>BPA A1</th><th class='num'>PER hoy / val.</th>"
+            "<th class='num'>Rent. implícita</th></tr></thead><tbody>" + "".join(trs) + "</tbody></table></div>" + foot_html)
 
 
 def _lines_to_html(lines: List[str]) -> str:

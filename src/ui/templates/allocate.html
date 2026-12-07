@@ -47,26 +47,11 @@
   <div class="card"><div class="card-body text-secondary">Todavía no hay datos locales cargados.</div></div>
 {% else %}
 
-<!-- 2. Condensed 1-line Contexto Macro bar -->
-<div class="card mb-3 {% if m.alert_level %}border-warning{% endif %}">
-  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
-    <div class="d-flex flex-wrap align-items-center gap-2">
-      <strong>Contexto Macro</strong>
-      {% if m.available %}
-        {% if m.alert_level %}
-          <span class="fed-pill fed-pill-{{ 'red' if m.alert_level >= 3 else 'amber' }}">{{ m.alert_label }} (N{{ m.alert_level }})</span>
-        {% else %}
-          <span class="fed-pill fed-pill-green">Normal</span>
-        {% endif %}
-        <span class="text-secondary num">10A {{ m.us10y|pts(2) }} · HY {{ m.hy_oas|pts(2) }} · VIX {{ m.vix|num(1) }}</span>
-        <span class="fed-pill fed-pill-blue">Tramos: {{ m.tranche_scheme_label }}</span>
-      {% else %}
-        <span class="text-secondary">Sin corte Macro reciente</span>
-      {% endif %}
-    </div>
-    <a href="/macro" class="btn btn-sm btn-outline-secondary py-0">Ver Macro →</a>
-  </div>
-</div>
+<!-- 2. Condensed Contexto Macro bar (shared partial) -->
+{% set macro_ctx = m %}
+{% set macro_bar_show_link = True %}
+{% set macro_bar_show_note = False %}
+{% include "partials/macro_context_bar.html" %}
 
 <!-- 3. Actionable Opportunities (left 8 cols) + Strategy Weights & Donut (right 4 cols) -->
 <div class="row row-cards align-items-start">

@@ -34,10 +34,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
   <title>{{ page_title }} · Honey Money</title>
-  <link rel="icon" type="image/jpeg" href="/static/logo.jpg" />
+  <link rel="icon" type="image/png" href="/static/logo.png" />
   <link rel="stylesheet" href="/static/vendor/tabler.min.css" />
   <link rel="stylesheet" href="/static/vendor/tabulator_bootstrap5.min.css" />
-  <link rel="stylesheet" href="/static/app.css?v=6" />
+  <link rel="stylesheet" href="/static/app.css?v=7" />
   <script>
     (function() {
       var saved = localStorage.getItem("federales-bs-theme");
@@ -56,10 +56,10 @@
         </button>
         <h1 class="navbar-brand navbar-brand-autodark py-2 px-2">
           <a href="/" class="hm-brand-lockup">
-            <img src="/static/logo.jpg" width="40" height="40" alt="Honey Money" class="hm-brand-logo" />
+            <img src="/static/logo.png" width="44" height="44" alt="Honey Money" class="hm-brand-logo" />
             <div>
               <div class="hm-brand-name">Honey Money</div>
-              <div class="hm-brand-tag">Cartera · Análisis</div>
+              <div class="hm-brand-tag">Análisis · Cartera</div>
             </div>
           </a>
         </h1>
@@ -293,7 +293,7 @@
               ov.className = "hm-closed-overlay";
               ov.innerHTML =
                 '<div class="card p-4" style="max-width:420px;">' +
-                '<img src="/static/logo.jpg" width="64" height="64" alt="Honey Money" class="hm-brand-logo mx-auto mb-3" style="width:64px;height:64px;border-radius:16px;" />' +
+                '<img src="/static/logo.png" width="64" height="64" alt="Honey Money" class="hm-brand-logo mx-auto mb-3" style="width:64px;height:64px;border-radius:16px;" />' +
                 '<h3 class="mb-2" style="font-family:Georgia,serif;">Honey Money cerrado</h3>' +
                 '<p class="text-secondary small mb-0">El proceso local se ha detenido correctamente. Ya puedes cerrar esta pestaña.</p>' +
                 '</div>';
@@ -302,6 +302,78 @@
             });
         });
       }
+    })();
+  </script>
+  <script>
+    // 1. Auto-clear tab counter badges once the user visits that tab (reappear if new items arrive)
+    (function() {
+      var STORE_KEY = "hm-tab-seen-counts-v1";
+      var seen = {};
+      try { seen = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { seen = {}; }
+      var tabs = document.querySelectorAll(".hm-tabs .hm-tab");
+      var dirty = false;
+      tabs.forEach(function(tab) {
+        var badge = tab.querySelector(".hm-tab-count");
+        if (!badge) return;
+        var href = tab.getAttribute("href") || "";
+        var tabKey = href.replace(/[&?]show_resolved=[^&]*/g, "").replace(/[&?]controls=[^&]*/g, "");
+        var countNum = parseInt((badge.textContent || "").trim(), 10);
+        if (!tabKey || isNaN(countNum)) return;
+        if (tab.classList.contains("active")) {
+          seen[tabKey] = countNum;
+          dirty = true;
+          badge.style.display = "none";
+        } else if (seen[tabKey] !== undefined && countNum <= Number(seen[tabKey])) {
+          badge.style.display = "none";
+        }
+      });
+      if (dirty) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(seen)); } catch (e) {}
+      }
+    })();
+
+    // 2. Crisp integer-aligned ECharts HTML tooltips (eliminates GPU translate3d subpixel blur on Windows)
+    (function() {
+      if (!window.echarts || window.echarts.__hmTooltipPatched) return;
+      window.echarts.__hmTooltipPatched = true;
+      var origInit = window.echarts.init;
+      window.echarts.init = function() {
+        var inst = origInit.apply(this, arguments);
+        if (!inst || typeof inst.setOption !== "function") return inst;
+        var origSet = inst.setOption.bind(inst);
+        inst.setOption = function(opt) {
+          if (opt && typeof opt === "object" && opt.tooltip && typeof opt.tooltip === "object" && !Array.isArray(opt.tooltip)) {
+            var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+            var tip = opt.tooltip;
+            if (tip.confine === undefined) tip.confine = true;
+            if (tip.transitionDuration === undefined) tip.transitionDuration = 0;
+            if (!tip.backgroundColor) tip.backgroundColor = dark ? "#171c19" : "#ffffff";
+            if (!tip.borderColor) tip.borderColor = dark ? "#3b463f" : "#cfc5b4";
+            if (!tip.borderWidth) tip.borderWidth = 1;
+            if (!tip.textStyle) tip.textStyle = {};
+            if (!tip.textStyle.color) tip.textStyle.color = dark ? "#f1eee7" : "#1b1916";
+            if (!tip.textStyle.fontSize) tip.textStyle.fontSize = 12;
+            tip.className = (tip.className ? tip.className + " " : "") + "hm-echarts-tip";
+            var extra = "box-shadow:0 6px 18px rgba(0,0,0," + (dark ? "0.45" : "0.14") + ");border-radius:8px;padding:8px 11px;";
+            tip.extraCssText = (tip.extraCssText ? tip.extraCssText + ";" : "") + extra;
+            if (!tip.position) {
+              tip.position = function(point, _params, _dom, _rect, size) {
+                var vw = size.viewSize[0], vh = size.viewSize[1];
+                var cw = size.contentSize[0], ch = size.contentSize[1];
+                var x = point[0] + 14;
+                if (x + cw > vw - 8) x = point[0] - cw - 14;
+                if (x < 8) x = 8;
+                var y = point[1] - ch / 2;
+                if (y + ch > vh - 8) y = vh - ch - 8;
+                if (y < 8) y = 8;
+                return [Math.round(x), Math.round(y)];
+              };
+            }
+          }
+          return origSet.apply(this, arguments);
+        };
+        return inst;
+      };
     })();
   </script>
   {% block scripts %}{% endblock %}
