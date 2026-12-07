@@ -81,6 +81,32 @@ def code_signature() -> str:
     return h.hexdigest()
 
 
+def filed_dates(company_facts: Dict[str, Any]) -> List[str]:
+    """Sorted distinct filing dates (YYYY-MM-DD) of the facts the extraction reads."""
+    dates = set()
+    facts = company_facts.get("facts", {})
+    for tax in EXTRACTED_TAXONOMIES:
+        for node in facts.get(tax, {}).values():
+            if not isinstance(node, dict):
+                continue
+            for items in node.get("units", {}).values():
+                for item in items:
+                    filed = str(item.get("filed") or "")[:10]
+                    if filed:
+                        dates.add(filed)
+    return sorted(dates)
+
+
+def visible_max(dates: Sequence[str], data_cutoff: Optional[str]) -> str:
+    """Latest filing date <= cutoff ("" if none); without a cutoff every fact is visible."""
+    if not dates:
+        return ""
+    if not data_cutoff:
+        return dates[-1]
+    i = bisect_right(dates, str(data_cutoff)[:10])
+    return dates[i - 1] if i else ""
+
+
 class FactsCache:
     def __init__(self, spec: str, root: Optional[Path] = None) -> None:
         """spec: what is extracted (the version of config/financial_data.json); one folder per spec."""
