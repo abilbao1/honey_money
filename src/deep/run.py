@@ -423,10 +423,10 @@ def _peak_margin_lines(cf, start_margin: Optional[float]) -> List[str]:
     import statistics
 
     pm_cfg = (load().get("coherence") or {}).get("peak_margin") or {}
-    years = int(pm_cfg.get("history_years", 5))
-    min_ratio = float(pm_cfg.get("min_ratio", 1.5))
-    min_excess = float(pm_cfg.get("min_excess_pts", 0.05))
-    min_prior_median = float(pm_cfg.get("min_prior_median", 0.0))
+    years = int(pm_cfg["history_years"])
+    min_ratio = float(pm_cfg["min_ratio"])
+    min_excess = float(pm_cfg["min_excess_pts"])
+    min_prior_median = float(pm_cfg["min_prior_median"])
     rev_q = S.quarters(cf, "revenue")
     oi_q = S.quarters(cf, "operating_income")
     fcf_q = N._fcf_sbc(cf)
@@ -825,7 +825,7 @@ def analyse(
         if b is not None:
             rows = V.project(b, base_g, base_m, p_b, half_life=base_hl, recovery=rec)
             r1 = rows[0]
-            if run_rate_rev is not None and r1["revenue"] < run_rate_rev * (1 - cc.get("run_rate_max_below", 0.0)) - 1e-6:
+            if run_rate_rev is not None and r1["revenue"] < run_rate_rev * (1 - cc["run_rate_max_below"]) - 1e-6:
                 issues.append(("run_rate", f"los ingresos del año 1 normal ({F.usd(r1['revenue'])}) quedan por debajo del ritmo actual ({F.usd(run_rate_rev)})"))
             if ag:
                 for mk, rk in (("revenue", "revenue"), ("eps_gaap", "eps")):

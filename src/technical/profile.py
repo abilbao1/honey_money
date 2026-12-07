@@ -231,11 +231,11 @@ def calculate_trend_exit(
         return {"status": "INSUFFICIENT_DATA", "signals_count": 0, "signals": []}
 
     te = rules.get("trend_exit") or {}
-    buf_atr = float(te.get("support_buffer_atr", 0.5))
-    dist_vol_th = float(te.get("distribution_up_down_vol_below", 0.85))
-    adx_min = float(te.get("adx_min_trend", 20.0))
-    slope_neg = float(te.get("slope_negative_below", -0.02))
-    active_w = int(sma_weeks or te.get("default_sma_weeks", 40))
+    buf_atr = float(te["support_buffer_atr"])
+    dist_vol_th = float(te["distribution_up_down_vol_below"])
+    adx_min = float(te["adx_min_trend"])
+    slope_neg = float(te["slope_negative_below"])
+    active_w = int(sma_weeks or te["default_sma_weeks"])
 
     last = df_feat.iloc[-1]
     c = float(last["close"])

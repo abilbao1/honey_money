@@ -546,7 +546,7 @@
       <div class="card-header d-flex align-items-center justify-content-between">
         <div>
           <span class="hm-eyebrow">Agenda cercana</span>
-          <h3 class="card-title m-0">Próximos 15 días</h3>
+          <h3 class="card-title m-0">Próximos {{ summary.upcoming_days or 15 }} días</h3>
         </div>
         <a href="/news?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario →</a>
       </div>
@@ -569,7 +569,7 @@
       </div>
       {% else %}
       <div class="card-body text-secondary small">
-        Sin resultados, dividendos ni hitos en los próximos 15 días.
+        Sin resultados, dividendos ni hitos en los próximos {{ summary.upcoming_days or 15 }} días.
         <div class="mt-2"><a href="/news?tab=calendario">Abrir calendario →</a></div>
       </div>
       {% endif %}

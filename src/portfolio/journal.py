@@ -175,7 +175,7 @@ def freeze_buy_snapshot(
 
             vcfg = load_deep_cfg()["valuation"]
             pol_d = num.get("policy") or {}
-            disc = float(pol_d.get("discount_rate", 0.09))
+            disc = float(pol_d.get("discount_rate") or prof["scenarios"]["discount_rate"])   # rate of the strategy
             pol = deep_val.Policy(
                 disc,
                 float(pol_d.get("terminal_growth", vcfg["terminal_growth"])),

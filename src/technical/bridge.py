@@ -72,7 +72,7 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
         raise ValueError(f"El análisis DEEP de {a['ticker']} no tiene escenarios de valoración válidos")
     max_price = round(min(candidates_max), 2)
 
-    mult = float(vb.get("attractive_high_weighted_multiplier", 0.80))
+    mult = float(vb["attractive_high_weighted_multiplier"])
     att_hi_raw = (weighted_val * mult) if (weighted_val is not None and weighted_val > 0) else max_price
     att_hi = round(min(max_price, att_hi_raw), 2)
     att_lo = round(bear_mid, 2) if (bear_mid is not None and bear_mid > 0) else round(att_hi * 0.75, 2)

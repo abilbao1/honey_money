@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.db import connect, resolve_path
+from src.scoring.selection import gate_for, selection_config
 from src.deep import fmt as F
 from src.deep import html_report as HR
 from src.deep import llm as deep_llm
@@ -309,15 +310,6 @@ def list_fast_runs() -> List[Dict[str, Any]]:
         conn.close()
 
 
-def _strategy_selection_cfg(strategy_id: str) -> Dict[str, Any]:
-    """The FAST selection gate of a strategy (config/strategies/<id>.json `selection`)."""
-    for p in (REPO_ROOT / "config" / "strategies").glob("*.json"):
-        raw = json.loads(p.read_text(encoding="utf-8"))
-        if raw.get("strategy_id") == strategy_id:
-            return raw["selection"]
-    raise KeyError(f"No hay configuración de FAST para la estrategia {strategy_id} en config/strategies/")
-
-
 def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
     from src import state as st
 
@@ -334,7 +326,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
             "strategies": list_strategies(),
         }
 
-    sel_cfg = _strategy_selection_cfg(selected_meta["strategy_id"])
+    sel_cfg = selection_config(selected_meta["strategy_id"])
     qmin = float(sel_cfg["min_quality"])
     auto_t = float(sel_cfg["auto_threshold"])
     manual_t = float(sel_cfg["manual_threshold"])
@@ -370,18 +362,7 @@ def load_fast_run_view(run_name: Optional[str] = None) -> Dict[str, Any]:
             covered = bool(r["covered"])
             pstate = states_by_cik.get(r["cik"])
             veto = r["failure_reasons"] if r["failure_type"] == "ENTRY_VETO" else (pstate or {}).get("entry_veto")
-            if veto or not covered or qual is None or qual < qmin or comb is None or ten_k == "BLOCKED":
-                gate = "blocked"
-            elif comb >= auto_t:
-                if auto_used < max_auto:
-                    auto_used += 1
-                    gate = "auto"
-                else:
-                    gate = "manual"
-            elif comb >= manual_t:
-                gate = "manual"
-            else:
-                gate = "blocked"
+            gate, auto_used = gate_for(qual, comb, covered, bool(veto) or ten_k == "BLOCKED", sel_cfg, auto_used)
 
             pillars = json.loads(r["pillars_json"] or "{}")
             deep_id = pstate["current_analysis_id"] if pstate else None
@@ -1972,7 +1953,7 @@ def _build_company_tracking(
                 "note": f"Último corte FAST: {latest_fast['data_cutoff']}" if latest_fast else "Sin cortes FAST registrados todavía.",
             })
         elif mode == "quality_or_mandate":
-            qmin = float(sel.get("min_quality", 60.0))
+            qmin = float(sel["min_quality"])
             qual = latest_fast.get("quality") if latest_fast else None
             passed = bool(latest_fast.get("passed_filter")) if latest_fast else None
             if latest_fast is None:
@@ -2286,7 +2267,8 @@ def load_news_calendar_view(
             "tracked_count": 0,
         }
     try:
-        win_days = agenda_days if agenda_days in (15, 30, 60) else 30
+        windows = [int(d) for d in _calendar_cfg()["agenda_windows_days"]]
+        win_days = agenda_days if agenda_days in windows else windows[len(windows) // 2]
         agenda_end = (today_d + timedelta(days=win_days)).isoformat()
         agenda_raw = list_calendar_events(conn, today_iso, agenda_end, scope=scope, event_type=event_type)
         for ev in agenda_raw:
@@ -2328,6 +2310,7 @@ def load_news_calendar_view(
             "scope": scope,
             "event_type": event_type,
             "agenda_days": win_days,
+            "agenda_windows": windows,
             "agenda": agenda_raw,
             "fc_events": fc_events,
             "triggers": triggers,
@@ -2343,11 +2326,18 @@ def load_news_calendar_view(
         conn.close()
 
 
+def _calendar_cfg() -> Dict[str, Any]:
+    from src.monitoring.config import load as load_monitoring_cfg
+
+    return load_monitoring_cfg()["calendar"]
+
+
 def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> List[Dict[str, Any]]:
-    """Upcoming 15 days for Homepage: reads unified `calendar_event` first, falling back to DEEP milestones."""
+    """Upcoming days for Homepage (`calendar.upcoming_home_days`): reads unified `calendar_event` first,
+    falling back to DEEP milestones."""
     if conn is None:
         return []
-    horizon = (date.fromisoformat(today_iso) + timedelta(days=15)).isoformat()
+    horizon = (date.fromisoformat(today_iso) + timedelta(days=int(_calendar_cfg()["upcoming_home_days"]))).isoformat()
     try:
         from src.monitoring.calendar import list_calendar_events
 
@@ -2619,8 +2609,8 @@ def _discover() -> List[Dict[str, Any]]:
             rid = int(r["id"])
             sid = str(r["strategy_id"])
             rname = r["run_name"] or Path(str(r["run_dir"] or "")).name or f"run_{rid}"
-            sel_cfg = _strategy_selection_cfg(sid)
-            max_auto = int(sel_cfg.get("max_auto_companies", 10))
+            sel_cfg = selection_config(sid)
+            max_auto = int(sel_cfg["max_auto_companies"])
             raw_auto = counts_map[rid]["auto"]
             eff_auto = min(raw_auto, max_auto)
             eff_manual = counts_map[rid]["manual"] + max(0, raw_auto - max_auto)
@@ -2887,6 +2877,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
         "watchlist_count": len(wl["active"]),
         "deep_count": len(deep.get("rows") or []),
         "upcoming_15d": upcoming,
+        "upcoming_days": int(_calendar_cfg()["upcoming_home_days"]),
         "queue": pending_llm_queue(),
         "first_steps": _first_steps(last_update, len(deep.get("rows") or []), len(wl["active"]), len(pf.get("trades") or [])),
         "discover": _discover(),

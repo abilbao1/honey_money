@@ -335,18 +335,18 @@ def scenario_probabilities(
             elif sig.color == "amber":
                 crit_ambers += 1
     cr = dp.get("critical_reds") or {}
-    n_red = min(crit_reds, int(cr.get("max_count", 2)))
+    n_red = min(crit_reds, int(cr["max_count"]))
     if n_red > 0:
-        db_r = n_red * float(cr.get("bear_per_item", 0.04))
-        du_r = n_red * float(cr.get("bull_per_item", -0.04))
+        db_r = n_red * float(cr["bear_per_item"])
+        du_r = n_red * float(cr["bull_per_item"])
         bear += db_r
         bull += du_r
         reasons.append(f"{crit_reds} crítica(s) roja(s) ({db_r:+.0%} bajista)")
     ca = dp.get("critical_ambers") or {}
-    n_amb = min(crit_ambers, int(ca.get("max_count", 2)))
+    n_amb = min(crit_ambers, int(ca["max_count"]))
     if n_amb > 0:
-        db_a = n_amb * float(ca.get("bear_per_item", 0.02))
-        du_a = n_amb * float(ca.get("bull_per_item", -0.02))
+        db_a = n_amb * float(ca["bear_per_item"])
+        du_a = n_amb * float(ca["bull_per_item"])
         bear += db_a
         bull += du_a
         reasons.append(f"{crit_ambers} crítica(s) ámbar ({db_a:+.0%} bajista)")
@@ -357,11 +357,11 @@ def scenario_probabilities(
     ms = dp.get("margin_stability") or {}
     m_std = by.get(ms.get("signal", "operating_margin_5y_std"))
     if m_std is not None:
-        if m_std <= float(ms.get("stable_max", 0.035)):
+        if m_std <= float(ms["stable_max"]):
             sh = ms["stable_shift"]
             _shift(sh)
             reasons.append(f"margen operativo estable (desv. 5a {m_std:.1%}, {sh['base']:+.0%} normal)")
-        elif m_std >= float(ms.get("volatile_min", 0.10)):
+        elif m_std >= float(ms["volatile_min"]):
             sh = ms["volatile_shift"]
             _shift(sh)
             reasons.append(f"margen operativo volátil (desv. 5a {m_std:.1%}, {sh['bear']:+.0%} bajista)")
@@ -371,15 +371,15 @@ def scenario_probabilities(
     g_chk = by.get(gd.get("checked_signal", "guidance_checked"))
     g_miss = by.get(gd.get("miss_signal", "guidance_miss_share"))
     if g_chk is not None and g_miss is not None:
-        if g_chk >= int(gd.get("perfect_min_checked", 4)) and g_miss == 0.0:
+        if g_chk >= int(gd["perfect_min_checked"]) and g_miss == 0.0:
             sh = gd["perfect_shift"]
             _shift(sh)
             reasons.append(f"guía cumplida {int(g_chk)}/{int(g_chk)} ({sh['bear']:+.0%} bajista)")
-        elif g_chk >= int(gd.get("weak_min_checked", 2)) and g_miss >= float(gd.get("high_miss_min", 0.50)):
+        elif g_chk >= int(gd["weak_min_checked"]) and g_miss >= float(gd["high_miss_min"]):
             sh = gd["high_miss_shift"]
             _shift(sh)
             reasons.append(f"incumplimiento de guía {g_miss:.0%} en {int(g_chk)} periodos ({sh['bear']:+.0%} bajista)")
-        elif g_chk >= int(gd.get("weak_min_checked", 2)) and g_miss >= float(gd.get("mid_miss_min", 0.25)):
+        elif g_chk >= int(gd["weak_min_checked"]) and g_miss >= float(gd["mid_miss_min"]):
             sh = gd["mid_miss_shift"]
             _shift(sh)
             reasons.append(f"incumplimiento parcial de guía {g_miss:.0%} en {int(g_chk)} periodos ({sh['bear']:+.0%} bajista)")
@@ -392,11 +392,11 @@ def scenario_probabilities(
         s_total = len(st_rows)
         s_met = sum(1 for r in st_rows if r["met"])
         req_zero = bool(st_cfg.get("strong_requires_zero_critical_reds", True))
-        if s_met >= int(st_cfg.get("strong_min_met", 4)) and (not req_zero or crit_reds == 0):
+        if s_met >= int(st_cfg["strong_min_met"]) and (not req_zero or crit_reds == 0):
             sh = st_cfg["strong_shift"]
             _shift(sh)
             reasons.append(f"{s_met}/{s_total} fortalezas ({sh['bull']:+.0%} alcista)")
-        elif s_total > 0 and s_met <= int(st_cfg.get("weak_max_met", 1)):
+        elif s_total > 0 and s_met <= int(st_cfg["weak_max_met"]):
             sh = st_cfg["weak_shift"]
             _shift(sh)
             reasons.append(f"solo {s_met}/{s_total} fortalezas ({sh['bear']:+.0%} bajista)")
@@ -405,7 +405,7 @@ def scenario_probabilities(
     bounds = dp.get("bounds") or {}
     b_lo, b_hi = bounds.get("bear", [0.15, 0.45])
     u_lo, u_hi = bounds.get("bull", [0.10, 0.35])
-    base_min = float(bounds.get("base_min", 0.20))
+    base_min = float(bounds["base_min"])
     bear = round(min(float(b_hi), max(float(b_lo), bear)), 4)
     bull = round(min(float(u_hi), max(float(u_lo), bull)), 4)
     base = round(1.0 - bear - bull, 4)

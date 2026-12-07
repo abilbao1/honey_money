@@ -3,13 +3,15 @@
 Opens <run_dir>/company_scores.json (written by `federales score`) and returns, per company that
 survived the filter, its two scores (quality with its pillars and penalties, and valuation), its
 classification and its DEEP selection exactly as FAST wrote them. Nothing is recalculated, defaulted or
-repaired, and no FAST code is imported.
+repaired; only runs written before the gate existed get it from the single gate rule (src/scoring/selection.py).
 """
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Dict, Mapping, Optional, Tuple
+
+from src.scoring.selection import gate_for, selection_config
 
 
 @dataclass(frozen=True)
@@ -31,29 +33,21 @@ class FastCompanyResult:
     record: Mapping[str, Any]
 
 
-def _infer_gate(rec: Dict[str, Any], selection_cfg: Optional[Dict[str, Any]] = None) -> str:
+def _infer_gate(rec: Dict[str, Any], strategy_id: str) -> str:
     s = rec["selection"]
     if s.get("gate") in ("auto", "manual", "blocked"):
         return s["gate"]
-    # Backward-compatible classification for historical runs written before Phase 3
+    # Runs written before Phase 3 do not store the gate: the same rule with the strategy's thresholds
+    # (without the cap on automatic passes, which those runs did not have)
     q = rec["quality"]
-    comb = s.get("combined")
-    qmin = float((selection_cfg or {}).get("min_quality", 70))
-    auto_t = float((selection_cfg or {}).get("auto_threshold", 90))
-    manual_t = float((selection_cfg or {}).get("manual_threshold", 80))
     ten_k = (rec.get("ten_k_check") or {}).get("status")
-    if not q.get("covered") or q.get("score") is None or q["score"] < qmin or comb is None or ten_k == "BLOCKED":
-        return "blocked"
-    if comb >= auto_t:
-        return "auto"
-    if comb >= manual_t:
-        return "manual"
-    return "blocked"
+    return gate_for(q.get("score"), s.get("combined"), bool(q.get("covered")), ten_k == "BLOCKED",
+                    {**selection_config(strategy_id), "max_auto_companies": 10 ** 9}, 0)[0]
 
 
-def _company(rec: Dict[str, Any], selection_cfg: Optional[Dict[str, Any]] = None) -> FastCompanyResult:
+def _company(rec: Dict[str, Any], strategy_id: str) -> FastCompanyResult:
     q, s = rec["quality"], rec["selection"]
-    gate = _infer_gate(rec, selection_cfg)
+    gate = _infer_gate(rec, strategy_id)
     return FastCompanyResult(
         cik=str(rec["cik"]).zfill(10), ticker=rec["ticker"], name=rec["name"],
         quality=q["score"], quality_before_penalties=q["quality_before_penalties"],
@@ -63,18 +57,6 @@ def _company(rec: Dict[str, Any], selection_cfg: Optional[Dict[str, Any]] = None
         deep_selected=bool(s["selected"]), gate=gate, selection_reason=s["reason"],
         classification=MappingProxyType(rec["classification"]), record=MappingProxyType(rec),
     )
-
-
-def _strategy_selection_cfg(strategy_id: str) -> Optional[Dict[str, Any]]:
-    from src.strategy import STRATEGIES_DIR
-    for p in STRATEGIES_DIR.glob("*.json"):
-        try:
-            d = json.loads(p.read_text(encoding="utf-8"))
-            if d.get("strategy_id") == strategy_id:
-                return d.get("selection")
-        except Exception:
-            continue
-    return None
 
 
 class FastRun:
@@ -89,10 +71,9 @@ class FastRun:
         self.data_cutoff: str = payload["data_cutoff"]
         self.strategy_id: str = payload["strategy_id"]
         self.strategy_version: str = payload["strategy_version"]
-        sel_cfg = _strategy_selection_cfg(self.strategy_id)
         self.companies: Dict[str, FastCompanyResult] = {}
         for rec in payload["companies"]:
-            res = _company(rec, sel_cfg)
+            res = _company(rec, self.strategy_id)
             if res.cik in self.companies:
                 raise ValueError(f"Duplicate CIK {res.cik} in {path}")
             self.companies[res.cik] = res

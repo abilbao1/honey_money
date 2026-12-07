@@ -157,7 +157,7 @@ def _download(cik: str, r: Dict[str, Any]) -> Optional[Dict[str, str]]:
     if raw is None:
         return None
     text = D.html_to_text(raw.decode("utf-8", errors="replace"))
-    min_warn = int(cfg.get("min_section_warn_chars", 1000))
+    min_warn = int(cfg["min_section_warn_chars"])
     if r["role"].startswith("10-K"):
         out = D.tenk_sections(text, cfg["10-K"]["sections"])
         for sec in ("1", "1A", "7"):

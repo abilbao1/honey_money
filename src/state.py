@@ -25,6 +25,7 @@ from functools import lru_cache
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from src.db import stored_path, upsert
+from src.scoring.selection import gate_for, selection_config
 from src.labels import (
     VALID_STRATEGIES,
     action_label,
@@ -82,14 +83,14 @@ def freshness_config() -> Dict[str, int]:
 
     f = dict((load_mon_cfg().get("triggers") or {}).get("freshness") or {})
     return {
-        "macro_max_days": int(f.get("macro_max_days", 7)),
-        "fast_max_days": int(f.get("fast_max_days", 45)),
-        "portfolio_max_days": int(f.get("portfolio_max_days", 180)),
-        "watchlist_max_days": int(f.get("watchlist_max_days", 365)),
-        "candidate_max_days": int(f.get("candidate_max_days", 90)),
-        "technical_max_days": int(f.get("technical_max_days", 14)),
-        "retention_days": int(f.get("retention_days", 45)),
-        "macro_retention_days": int(f.get("macro_retention_days", 90)),
+        "macro_max_days": int(f["macro_max_days"]),
+        "fast_max_days": int(f["fast_max_days"]),
+        "portfolio_max_days": int(f["portfolio_max_days"]),
+        "watchlist_max_days": int(f["watchlist_max_days"]),
+        "candidate_max_days": int(f["candidate_max_days"]),
+        "technical_max_days": int(f["technical_max_days"]),
+        "retention_days": int(f["retention_days"]),
+        "macro_retention_days": int(f["macro_retention_days"]),
     }
 
 
@@ -972,9 +973,9 @@ def _fmt_bias_val(key: str, val: Any, kind: str = "auto") -> str:
 
 def _render_bias_html(bias_report: Any, scores_payload: Dict[str, Any], sel_cfg: Dict[str, Any]) -> str:
     """Renders a clean Spanish comparison table of FAST cohort statistics + selectable companies."""
-    auto_t = float(sel_cfg.get("auto_threshold", 85))
-    manual_t = float(sel_cfg.get("manual_threshold", 75))
-    qmin = float(sel_cfg.get("min_quality", 60))
+    auto_t = float(sel_cfg["auto_threshold"])
+    manual_t = float(sel_cfg["manual_threshold"])
+    qmin = float(sel_cfg["min_quality"])
     parts: List[str] = [
         f"<p class='small text-secondary mb-3'>Umbrales activos: calidad mínima <strong>{qmin:g}</strong> · "
         f"selección automática <strong>≥ {auto_t:g}</strong> · zona manual <strong>{manual_t:g}–{auto_t:g}</strong>.</p>"
@@ -1048,14 +1049,6 @@ def _render_bias_html(bias_report: Any, scores_payload: Dict[str, Any], sel_cfg:
     return "\n".join(parts)
 
 
-def _strategy_selection_cfg(strategy_id: str) -> Dict[str, Any]:
-    for p in (REPO_ROOT / "config" / "strategies").glob("*.json"):
-        raw = json.loads(p.read_text(encoding="utf-8"))
-        if str(raw.get("strategy_id") or "").upper() == strategy_id.upper():
-            return dict(raw.get("selection") or {})
-    return {"min_quality": 60, "auto_threshold": 85, "manual_threshold": 75, "max_auto_companies": 10}
-
-
 def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[int]:
     """Imports one FAST run directory (`run.json`, `company_scores.json`, `filter.json`) into SQLite."""
     rpath = Path(run_dir).resolve()
@@ -1075,11 +1068,11 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
     cf_mod = str(((run_meta.get("companyfacts_zip") or {}).get("sec_last_modified")) or "")
     is_control = 1 if "control_" in rpath.name.lower() or "control_" in str(rpath).lower() else 0
 
-    sel_cfg = _strategy_selection_cfg(sid)
-    qmin = float(sel_cfg.get("min_quality", 60))
-    auto_t = float(sel_cfg.get("auto_threshold", 85))
-    manual_t = float(sel_cfg.get("manual_threshold", 75))
-    max_auto = int(sel_cfg.get("max_auto_companies", 10))
+    sel_cfg = selection_config(sid)
+    qmin = float(sel_cfg["min_quality"])
+    auto_t = float(sel_cfg["auto_threshold"])
+    manual_t = float(sel_cfg["manual_threshold"])
+    max_auto = int(sel_cfg["max_auto_companies"])
 
     # Build funnel counts from filter.json if present
     filter_counts: Dict[str, Any] = {}
@@ -1131,18 +1124,7 @@ def import_fast_run_to_db(conn: sqlite3.Connection, run_dir: Path) -> Optional[i
         qual = q_d.get("score")
         comb = sel_d.get("combined")
         covered = bool(q_d.get("covered", True))
-        if not covered or qual is None or float(qual) < qmin or comb is None or ten_k_st == "BLOCKED":
-            gate = "blocked"
-        elif float(comb) >= auto_t:
-            if auto_used < max_auto:
-                auto_used += 1
-                gate = "auto"
-            else:
-                gate = "manual"
-        elif float(comb) >= manual_t:
-            gate = "manual"
-        else:
-            gate = "blocked"
+        gate, auto_used = gate_for(qual, comb, covered, ten_k_st == "BLOCKED", sel_cfg, auto_used)
 
         pen_list = q_d.get("penalties") or []
         if isinstance(pen_list, list):

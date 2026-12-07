@@ -207,7 +207,7 @@ def coherence_table(sc: Dict[str, Dict[str, Any]], b: V.Base, res: Dict[str, Any
     if run_rate_rev is not None and base_row1.get("revenue") is not None:
         r1_rev = base_row1["revenue"]
         diff_rr = r1_rev / run_rate_rev - 1 if run_rate_rev > 0 else 0.0
-        below_rr = diff_rr < -cfg_c.get("run_rate_max_below", 0.0) - 1e-6
+        below_rr = diff_rr < -cfg_c["run_rate_max_below"] - 1e-6
         rr_status = "justificado" if (below_rr and (just.get("run_rate") or {}).get("text")) else ("aviso" if below_rr else "ok")
         rr_detail = f"ingresos año 1 normal ({F.usd(r1_rev)}) frente al ritmo actual ({F.usd(run_rate_rev)}): {F.pct(diff_rr, 1, True)}"
         if rr_status == "justificado":
@@ -458,8 +458,8 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
     below_q = path_info.get("below_bear_quarters", 0)
     closest = path_info.get("closest")
     new_q = path_info.get("new_quarters", 0)
-    crit_l2 = cfg.get("new_critical_reds_level_2", 1)
-    crit_l3 = cfg.get("new_critical_reds_level_3", 2)
+    crit_l2 = cfg["new_critical_reds_level_2"]
+    crit_l3 = cfg["new_critical_reds_level_3"]
     crit_names = ", ".join((new_critical_red_labels or [])[:3])
     inv_info = _invalidation_group_summary(inv_triggered_metrics, cfg)
     cross_confirmed = inv_info["cross_confirmed"]

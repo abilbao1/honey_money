@@ -478,6 +478,6 @@ def test_trend_exit_uses_the_weekly_window_the_strategy_asks_for():
     feat = pd.DataFrame([{"close": 60.0, "sma50": 55.0, "sma50_slope_20d_ann": 0.1, "adx14": 25.0,
                           "adx14_plus_di": 30.0, "adx14_minus_di": 10.0, "up_down_volume_ratio_20d": 1.2}])
     for weeks in (40, 45, 50):
-        out = calculate_trend_exit(feat, weekly, [], [], [], 1.0, tcfg.load(), sma_weeks=weeks)
+        out = calculate_trend_exit(feat, weekly, [], [], [], 1.0, tcfg.load()["rules"], sma_weeks=weeks)
         assert out["strategy_sma_weeks"] == weeks
         assert out["strategy_sma_level"] == pytest.approx(sum(closes[-weeks:]) / weeks, abs=0.01)

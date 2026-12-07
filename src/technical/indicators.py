@@ -178,7 +178,7 @@ def calculate_returns(df_daily: pd.DataFrame, rules: Dict[str, Any]) -> Dict[str
         return round(last / base - 1.0, 4) if base > 0 else None
 
     r3y = _ret(756)
-    min_cov = float(rules.get("annualized_return_minimum_coverage", 0.90))
+    min_cov = float(rules["annualized_return_minimum_coverage"])
     ann_3y = None
     if r3y is not None and n >= int(756 * min_cov):
         ann_3y = round((1.0 + r3y) ** (1.0 / 3.0) - 1.0, 4)
@@ -204,7 +204,7 @@ def calculate_drawdowns(df_daily: pd.DataFrame, rules: Dict[str, Any]) -> Dict[s
     dd_52w = round(last / high_52w - 1.0, 4) if high_52w > 0 else None
     pos_52w = round((last - low_52w) / (high_52w - low_52w), 4) if high_52w > low_52w else None
 
-    min_3y = int(rules.get("drawdown_minimum_coverage_3y", 680))
+    min_3y = int(rules["drawdown_minimum_coverage_3y"])
     max_dd_3y = None
     if len(close) >= min_3y:
         w3y = close.tail(756)
@@ -270,8 +270,8 @@ def calculate_relative_strength(df_daily: pd.DataFrame, spy_daily: pd.DataFrame,
 def calculate_market_sensitivity(stock_weekly: pd.DataFrame, spy_weekly: pd.DataFrame,
                                  rules: Dict[str, Any]) -> Dict[str, Any]:
     """Real 2-year weekly beta, correlation and annualized residual volatility vs SPY."""
-    min_obs = int(rules.get("beta_minimum_observations", 78))
-    max_weeks = int(rules.get("beta_weeks", 104))
+    min_obs = int(rules["beta_minimum_observations"])
+    max_weeks = int(rules["beta_weeks"])
     if stock_weekly.empty or spy_weekly.empty:
         return {"status": "INSUFFICIENT_HISTORY", "benchmark": "SPY"}
 

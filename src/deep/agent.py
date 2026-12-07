@@ -154,8 +154,8 @@ def run_until_answered(step: Callable[[], None], echo: Callable[[str], None] = p
     with 0 newly written answers (avoids forcing the user to click multiple times on transient misses).
     """
     cfg = load()
-    max_rounds = int(cfg.get("max_rounds", 10))
-    max_zero_retries = int(cfg.get("max_zero_retries", 2))
+    max_rounds = int(cfg["max_rounds"])
+    max_zero_retries = int(cfg["max_zero_retries"])
     zero_streak = 0
     for _ in range(max_rounds):
         step()

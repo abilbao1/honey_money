@@ -14,13 +14,42 @@ quality pillar coverage, quality >= min_quality, valuation score present, and no
 10-K contrast (src/scoring/contrast.py). Companies already in Portfolio or Watchlist are never
 blocked from DEEP review (enforced in src/deep/run.py).
 """
-from typing import Any, Dict, List, Optional
+import json
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def combined(q: Optional[float], v: Optional[float], a: float) -> Optional[float]:
     if q is None or v is None:
         return None
     return round((max(q, 0.0) ** a) * (max(v, 0.0) ** (1.0 - a)), 2)
+
+
+def selection_config(strategy_id: str) -> Dict[str, Any]:
+    """The `selection` block of the strategy with that id (config/strategies/<file>.json): the only source of
+    the gate thresholds."""
+    from src.strategy import STRATEGIES_DIR
+
+    for path in sorted(STRATEGIES_DIR.glob("*.json")):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if str(raw.get("strategy_id") or "").upper() == str(strategy_id or "").upper():
+            return raw["selection"]
+    raise KeyError(f"No hay configuración de FAST para la estrategia {strategy_id} en config/strategies/")
+
+
+def gate_for(quality: Optional[float], comb: Optional[float], covered: bool, held: bool,
+             sel: Dict[str, Any], auto_used: int) -> Tuple[str, int]:
+    """The gate of one company, called in rank order (combined from high to low): 'auto' up to
+    `max_auto_companies`, then 'manual'; 'manual' in the manual zone; 'blocked' otherwise or when a safety
+    guarantee fails (`held`: 10-K contrast or entry veto). Returns (gate, automatic passes used so far)."""
+    if held or not covered or quality is None or float(quality) < float(sel["min_quality"]) or comb is None:
+        return "blocked", auto_used
+    if float(comb) >= float(sel["auto_threshold"]):
+        if auto_used < int(sel["max_auto_companies"]):
+            return "auto", auto_used + 1
+        return "manual", auto_used
+    if float(comb) >= float(sel["manual_threshold"]):
+        return "manual", auto_used
+    return "blocked", auto_used
 
 
 def select(companies: List[Dict[str, Any]], sel: Dict[str, Any],
@@ -35,6 +64,7 @@ def select(companies: List[Dict[str, Any]], sel: Dict[str, Any],
 
     out: Dict[str, Dict[str, Any]] = {}
     eligible: List[tuple] = []
+    quality = {c["ticker"]: c["quality"] for c in companies}
     for c in companies:
         s = combined(c["quality"], c["valuation"], a)
         why: List[str] = []
@@ -61,25 +91,15 @@ def select(companies: List[Dict[str, Any]], sel: Dict[str, Any],
     for rank, (s, t) in enumerate(eligible, 1):
         d = out[t]
         d["rank"] = rank
-        if s >= auto_t:
-            if auto_count < max_auto:
-                auto_count += 1
-                d["selected"] = True
-                d["gate"] = "auto"
-                d["reason"] = f"rank {rank}: auto DEEP (combined {s:.2f} >= {auto_t:g})"
-            else:
-                d["selected"] = False
-                d["gate"] = "manual"
-                d["reason"] = (
-                    f"rank {rank}: combined {s:.2f} >= {auto_t:g}, capped at top {max_auto} auto "
-                    "(eligible manually)"
-                )
-        elif s >= manual_t:
-            d["selected"] = False
-            d["gate"] = "manual"
+        gate, auto_count = gate_for(quality[t], s, True, False, sel, auto_count)   # guarantees already checked
+        d["gate"], d["selected"] = gate, gate == "auto"
+        if gate == "auto":
+            d["reason"] = f"rank {rank}: auto DEEP (combined {s:.2f} >= {auto_t:g})"
+        elif s >= auto_t:
+            d["reason"] = (f"rank {rank}: combined {s:.2f} >= {auto_t:g}, capped at top {max_auto} auto "
+                           "(eligible manually)")
+        elif gate == "manual":
             d["reason"] = f"rank {rank}: eligible manually ({manual_t:g} <= {s:.2f} < {auto_t:g})"
         else:
-            d["selected"] = False
-            d["gate"] = "blocked"
             d["reason"] = f"rank {rank}: combined {s:.2f} < {manual_t:g} (blocked for new DEEP)"
     return out
