@@ -135,3 +135,21 @@ def test_reconcile_python_diff_and_skill_queue(tmp_path: Path, monkeypatch):
     assert any("vender" in e for e in errs)
     assert any("F99" in e for e in errs)
     conn.close()
+
+
+def test_a_value_change_is_material_only_from_the_configured_threshold(tmp_path: Path, monkeypatch):
+    """Weighted value moving 12 % (above monitoring.reconcile.material_value_change_pct = 10 %) is a material
+    change; moving 5 % with everything else equal is not."""
+    from src.monitoring.config import load as load_mon_cfg
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    th = float(load_mon_cfg()["reconcile"]["material_value_change_pct"])
+    conn = connect(tmp_path / "m.db")
+    conn.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000910521', 'DECK', 'Deckers', '3140', 'NoDur')")
+    conn.execute("INSERT INTO fast_run (id, run_dir, strategy_id, strategy_version, data_cutoff) VALUES (1, 'r1', 'VALUE_INVESTING', '2.2.0', '2026-01-15')")
+    _insert_finished_analysis(conn, 1, "2026-01-15", 100.0, 120.0, 0.13, 0.10, 0.20, 0.28, "green", "Tesis.")
+    _insert_finished_analysis(conn, 2, "2026-05-25", 100.0, 120.0 * (1 + th + 0.02), 0.13, 0.10, 0.20, 0.28, "green", "Tesis.")
+    _insert_finished_analysis(conn, 3, "2026-06-25", 100.0, 120.0 * (1 + th + 0.02) * 1.05, 0.13, 0.10, 0.20, 0.28, "green", "Tesis.")
+    conn.commit()
+    assert any(m.startswith("Valor ponderado") for m in REC.compute_diff(conn, 1, 2)["material_changes"])
+    assert not any(m.startswith("Valor ponderado") for m in REC.compute_diff(conn, 2, 3)["material_changes"])

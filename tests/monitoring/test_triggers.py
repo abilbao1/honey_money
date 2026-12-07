@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from src.db import connect
 from src.monitoring.triggers import (
@@ -381,3 +382,30 @@ def test_fast_deterioration_and_overextension_exit_monitoring(tmp_path: Path, mo
         assert tuple(event) == ("context", 0)
     conn.close()
 
+
+
+@pytest.mark.parametrize("combined, triggers", [(75.0, False), (74.9, True), (79.0, False)])
+def test_value_exit_fires_exactly_below_the_configured_combined_score(tmp_path: Path, monkeypatch, combined, triggers):
+    """value_investing exit rule: combined < exit_monitoring.combined_below (75) and nothing else."""
+    import pandas as pd
+    from src.screening.config.settings import settings
+    from src import state as _st
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    run = tmp_path / "runs" / "2026-12-05_value-investing"
+    run.mkdir(parents=True)
+    (run / "company_scores.json").write_text(json.dumps({
+        "data_cutoff": "2026-12-05", "strategy_id": "VALUE_INVESTING",
+        "companies": [{"cik": "0000000001", "ticker": "VAL1", "quality": {"score": 78.0},
+                       "valuation": {"score": 60.0, "profitable_score": 55.0}, "selection": {"combined": combined}}],
+    }), encoding="utf-8")
+    conn = connect(tmp_path / "t.db")
+    _seed_tracked(conn, cik="0000000001", ticker="VAL1", strategy="VALUE_INVESTING", deep_cutoff="2026-10-01", in_portfolio=True)
+    _st.import_fast_run_to_db(conn, run)
+    fris = pd.date_range("2025-10-10", periods=60, freq="W-FRI")
+    flat = pd.DataFrame({"date": [d.strftime("%Y-%m-%d") for d in fris], "close": [100.0] * 60, "adj_close": [100.0] * 60})
+    evaluate_triggers(conn, "2026-12-05", {"VAL1": flat, "SPY": flat}, online=False, filings_fetcher=lambda *_: [])
+    fired = conn.execute("SELECT COUNT(*) FROM monitoring_event WHERE ticker='VAL1' AND event_type='fast_deterioration'"
+                         ).fetchone()[0] > 0
+    assert fired is triggers
+    conn.close()
