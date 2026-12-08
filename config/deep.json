@@ -1,5 +1,5 @@
 {
-  "version": "3.6.1",
+  "version": "3.6.2",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -280,7 +280,11 @@
     "sensitivity_drivers": [
       "revenue_growth",
       "fcf_margin"
-    ]
+    ],
+    "expansion_capex_peak": {
+      "min_capex_to_da": 1.5,
+      "min_margin_gap_pts": 0.03
+    }
   },
   "invalidation": {
     "metrics": [
@@ -829,7 +833,21 @@
   },
   "growth_triangulation": {
     "segment_min_coverage": 0.85,
-    "discrepancy_high_pts": 0.08
+    "discrepancy_high_pts": 0.08,
+    "terminal_hints": {
+      "min_rate": -0.025,
+      "fallback_min_rate": -0.02,
+      "max_base_rate": 0.025,
+      "max_hint_rate": 0.03,
+      "max_bull_rate": 0.032,
+      "default_mid_rate": 0.015,
+      "bear_offset": 0.02,
+      "bear_min_gap": 0.005,
+      "bull_min_gap": 0.004,
+      "bull_default_offset": 0.007,
+      "bull_slope_base": 0.018,
+      "bull_slope_factor": 0.20
+    }
   },
   "coherence": {
     "proposal": true,

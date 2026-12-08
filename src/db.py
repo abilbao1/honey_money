@@ -1288,13 +1288,20 @@ CREATE TABLE IF NOT EXISTS review_run_item (
 );
 """
 
+SCHEMA_14 = """
+-- v14: store DEEP strategy profile version (`config/deep_strategies/*.json`) alongside `deep_config_version`
+-- so DEEP version staleness compares against DEEP config + DEEP profile versions rather than FAST versions.
+ALTER TABLE analysis ADD COLUMN deep_profile_version TEXT NOT NULL DEFAULT '';
+ALTER TABLE company_strategy_state ADD COLUMN deep_profile_version TEXT;
+"""
+
 # Paths inside data/ are stored relative to it, so the database keeps working when the project folder moves
 # (stored_path / resolve_path). Converts the absolute paths written before.
 _PORTABLE_PATHS = (("fast_run", "run_dir"), ("document", "text_path"), ("data_quality_run", "run_dir"),
                    ("data_quality_case", "run_dir"), ("data_quality_proposal", "run_dir"),
                    ("deep_manual_request", "run_dir"))
 _TAIL = "substr(replace({c}, '\\', '/'), instr(replace({c}, '\\', '/'), '/data/') + 6)"
-SCHEMA_14 = "\n".join(
+SCHEMA_15 = "\n".join(
     f"UPDATE OR IGNORE {t} SET {c} = {_TAIL.format(c=c)} "
     f"WHERE instr(replace({c}, '\\', '/'), '/data/') > 0 "
     f"AND ({_TAIL.format(c=c)} LIKE 'runs/%' OR {_TAIL.format(c=c)} LIKE 'cache/%');"
@@ -1310,7 +1317,7 @@ END;
 """
 
 MIGRATIONS = [SCHEMA, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5, SCHEMA_6, SCHEMA_7, SCHEMA_8, SCHEMA_9, SCHEMA_10,
-              SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14]     # applied in order; an applied migration is never edited
+              SCHEMA_11, SCHEMA_12, SCHEMA_13, SCHEMA_14, SCHEMA_15]     # applied in order; an applied migration is never edited
 
 
 def db_path() -> Path:

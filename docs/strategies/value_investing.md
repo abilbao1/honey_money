@@ -1,6 +1,6 @@
 # Guía de diseño e implementación de estrategias: caso `value_investing`
 
-Este documento resume cómo se construyó, calibró y validó de punta a punta la estrategia **`value_investing`** (`FAST v2.0.0` + `DEEP 1.3.0`) en `federales`. Su objetivo es servir de contexto y plantilla práctica al diseñar las siguientes estrategias (`mid_large_compounder`, `small_cap` u otras) sin repetir errores ni volver a acoplar lógica específica al código Python.
+Este documento resume cómo se construyó, calibró y validó de punta a punta la estrategia **`value_investing`** (diseñada en `FAST v2.0.0` + `DEEP 1.3.0`; **versión activa en producción: `FAST v2.2.0` con puertas `90 / 80` y `DEEP 1.5.0`**) en `honey_money` (antes `federales`). Su objetivo es servir de contexto y plantilla práctica al diseñar las siguientes estrategias (`mid_large_compounder`, `small_cap` u otras) sin repetir errores ni volver a acoplar lógica específica al código Python.
 
 ---
 

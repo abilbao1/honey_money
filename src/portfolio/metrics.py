@@ -620,7 +620,13 @@ def evaluate_watchlist(
     fq_map = fast_quality if fast_quality is not None else latest_fast_quality_map(conn)
     fx_now = fx_on_date(fx_df, as_of)
 
-    all_rows = [dict(r) for r in conn.execute("SELECT * FROM watchlist_item ORDER BY ticker, strategy_id").fetchall()]
+    all_rows = [
+        dict(r) for r in conn.execute(
+            "SELECT w.*, COALESCE(NULLIF(c.name, ''), w.name) AS canonical_name "
+            "FROM watchlist_item w LEFT JOIN company c ON c.cik = w.cik "
+            "ORDER BY w.ticker, w.strategy_id"
+        ).fetchall()
+    ]
     active_items: List[Dict[str, Any]] = []
     archived_items: List[Dict[str, Any]] = []
     alerts: List[Dict[str, Any]] = []
@@ -674,6 +680,7 @@ def evaluate_watchlist(
         eff_tw = float(raw_tw) if (raw_tw is not None and float(raw_tw) > 0) else default_tw
         enriched = {
             **it,
+            "name": it.get("canonical_name") or it.get("name") or tk,
             "effective_target_weight": round(eff_tw, 4),
             "is_custom_target_weight": bool(raw_tw is not None and float(raw_tw) > 0),
             "strategy_label": c["strategies"].get(sid, sid),
@@ -739,6 +746,7 @@ def evaluate_watchlist(
     return {
         "as_of": as_of,
         "active": active_items,
+        "unique_companies_count": len({x["cik"] for x in active_items}),
         "archived": archived_items,
         "alerts": alerts,
     }

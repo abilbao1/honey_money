@@ -1682,7 +1682,7 @@ def load_company_360_view(
             strategy_id=sel_strat,
             as_of=today_iso,
             current_price_usd=cur_px,
-            portfolio_weight=real_weight if open_position and open_position["strategy_id"] == sel_strat else 0.0,
+            portfolio_weight=real_weight,
             target_position_weight=eff_target_w,
             macro_contract=macro_contract,
         )
@@ -1750,6 +1750,7 @@ def load_company_360_view(
         tracking_data = _build_company_tracking(
             conn, cik, sel_strat, sel_aid, pair_state,
             stock_df=mkt.get(ticker), cur_price=cur_px, as_of=today_iso, tech_panel=tech_panel,
+            ticker=ticker,
         )
 
         valid_tabs = ("resumen", "seguimiento", "deep", "tecnico", "novedades", "diario")
@@ -1827,13 +1828,15 @@ def _build_company_tracking(
     cur_price: Optional[float] = None,
     as_of: Optional[str] = None,
     tech_panel: Optional[Dict[str, Any]] = None,
+    ticker: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Centralized data for Tab 3 «Seguimiento» (3 structured blocks):
-    - Block A: Active strategy exit criteria from config/strategies/*.json vs live FAST/SMA readings.
+    - Block A: Active strategy exit criteria from config/strategies/*.json vs live FAST/overextension readings.
     - Block B: Company-specific DEEP invalidation rules (with cross-group tags) & confirmation milestones.
     - Block C: Thesis reviews history & FAST score trajectory (process timeline moved to Diario).
     """
-    from src.monitoring.triggers import _weekly_sma_check
+    from src.monitoring.config import load as load_mon_cfg
+    from src.monitoring.triggers import evaluate_overextension_state
 
     is_studied = bool(strategy_id and strategy_id not in ("EXTERNAL", "UNASSIGNED"))
     today_iso = (as_of or date.today().isoformat())[:10]
@@ -1921,10 +1924,14 @@ def _build_company_tracking(
         ).fetchall():
             fast_history.append(dict(fr))
 
-    # 3. Block A: Strategy exit criteria (read strictly from config/strategies/*.json)
+    # 3. Block A: Strategy exit criteria (read strictly from config/strategies/*.json + shared overextension evaluator)
     exit_criteria: List[Dict[str, Any]] = []
     strat_cfg = _strategy_full_cfg(strategy_id) if is_studied else None
     latest_fast = fast_history[0] if fast_history else None
+    watch_margins = ((load_mon_cfg().get("triggers") or {}).get("exit_watch_margins") or {})
+    comb_margin = float(watch_margins.get("combined_pts", 3.0))
+    qual_margin = float(watch_margins.get("quality_pts", 5.0))
+    ticker_sym = (ticker or (pair_state or {}).get("ticker") or cik).upper()
     if strat_cfg:
         em = strat_cfg.get("exit_monitoring") or {}
         sel = strat_cfg.get("selection") or {}
@@ -1933,13 +1940,16 @@ def _build_company_tracking(
             th = float(em.get("combined_below", 75.0))
             comb = latest_fast.get("combined") if latest_fast else None
             passed = bool(latest_fast.get("passed_filter")) if latest_fast else None
+            ftype = (latest_fast.get("failure_type") or "") if latest_fast else ""
             if latest_fast is None:
                 st_c, st_lbl, cur_txt = "none", "Sin corte FAST", "—"
+            elif not passed and ftype == "DATA_QUALITY":
+                st_c, st_lbl, cur_txt = "none", "Dato no disponible", latest_fast.get("failure_reasons") or "Datos insuficientes en el corte FAST"
             elif not passed:
                 st_c, st_lbl, cur_txt = "red", "Mandato incumplido", latest_fast.get("failure_reasons") or "Fuera de filtro"
             elif comb is not None and float(comb) < th:
                 st_c, st_lbl, cur_txt = "red", "Por debajo del umbral", f"{float(comb):.1f} / {th:.0f}"
-            elif comb is not None and float(comb) < th + 3.0:
+            elif comb is not None and float(comb) < th + comb_margin:
                 st_c, st_lbl, cur_txt = "amber", "Cerca del umbral", f"{float(comb):.1f} / {th:.0f}"
             elif comb is not None:
                 st_c, st_lbl, cur_txt = "green", "En rango", f"{float(comb):.1f} / {th:.0f}"
@@ -1958,13 +1968,16 @@ def _build_company_tracking(
             qmin = float(sel["min_quality"])
             qual = latest_fast.get("quality") if latest_fast else None
             passed = bool(latest_fast.get("passed_filter")) if latest_fast else None
+            ftype = (latest_fast.get("failure_type") or "") if latest_fast else ""
             if latest_fast is None:
                 st_c, st_lbl, cur_txt = "none", "Sin corte FAST", "—"
+            elif not passed and ftype == "DATA_QUALITY":
+                st_c, st_lbl, cur_txt = "none", "Dato no disponible", latest_fast.get("failure_reasons") or "Datos insuficientes en el corte FAST"
             elif not passed:
                 st_c, st_lbl, cur_txt = "red", "Mandato incumplido", latest_fast.get("failure_reasons") or "Fuera de filtro"
             elif qual is not None and float(qual) < qmin:
                 st_c, st_lbl, cur_txt = "red", "Calidad bajo mínimo", f"{float(qual):.1f} / {qmin:.0f}"
-            elif qual is not None and float(qual) < qmin + 5.0:
+            elif qual is not None and float(qual) < qmin + qual_margin:
                 st_c, st_lbl, cur_txt = "amber", "Margen estrecho", f"{float(qual):.1f} / {qmin:.0f}"
             elif qual is not None:
                 st_c, st_lbl, cur_txt = "green", "Calidad sólida", f"{float(qual):.1f} / {qmin:.0f}"
@@ -1980,40 +1993,43 @@ def _build_company_tracking(
                 "note": f"Último corte FAST: {latest_fast['data_cutoff']}" if latest_fast else "Sin cortes FAST registrados todavía.",
             })
 
-            vprof_th = float(em.get("overextension_vprof_below", 35.0))
-            sma_wks = int(em.get("overextension_sma_weeks", 50))
             vprof = latest_fast.get("vprof") if latest_fast else None
-            sma_info = _weekly_sma_check(stock_df, today_iso, sma_wks) if stock_df is not None else None
-            exit_plan = ((tech_panel or {}).get("plan") or {}).get("exit_monitoring_plan") if (tech_panel or {}).get("available") else None
-            struct_sup = (exit_plan or {}).get("structural_support_level")
+            ov = evaluate_overextension_state(ticker_sym, strategy_id, vprof, stock_df, today_iso, strat_cfg)
+            if ov["applicable"]:
+                sma_info = ov["sma_info"]
+                te_info = ov["te_info"]
+                sma_wks = ov["sma_weeks"]
+                vprof_th = ov["vprof_threshold"]
+                exit_plan = ((tech_panel or {}).get("plan") or {}).get("exit_monitoring_plan") if (tech_panel or {}).get("available") else None
+                struct_sup = (te_info or {}).get("structural_support_level")
+                if struct_sup is None and exit_plan:
+                    struct_sup = exit_plan.get("structural_support_level")
+                below_sma = bool(sma_info and sma_info.get("below_sma"))
 
-            v_exp = (vprof is not None and float(vprof) < vprof_th)
-            below_sma = bool(sma_info and sma_info.get("below_sma"))
-            if vprof is None:
-                ov_c, ov_lbl = "none", "Sin vProf"
-            elif v_exp and below_sma:
-                ov_c, ov_lbl = "red", "Sobreextendida + bajo SMA"
-            elif v_exp:
-                ov_c, ov_lbl = "amber", "Precio exigente · vigilar tendencia"
-            else:
-                ov_c, ov_lbl = "green", "Sin sobreextensión"
-
-            parts_cur: List[str] = []
-            parts_cur.append(f"vProf {float(vprof):.1f}" if vprof is not None else "vProf —")
-            if sma_info:
-                rel_s = "bajo" if below_sma else "sobre"
-                parts_cur.append(f"precio {rel_s} SMA {sma_wks}s ({sma_info['sma']:.2f} $)")
-            if struct_sup is not None:
-                parts_cur.append(f"soporte estruc. {float(struct_sup):.2f} $")
-            exit_criteria.append({
-                "key": "overextension",
-                "title": "Sobreextensión (doble llave)",
-                "rule_label": f"vProf < {vprof_th:.0f} + fin de tendencia (SMA {sma_wks}s / soporte)",
-                "current_text": " · ".join(parts_cur),
-                "status_label": ov_lbl,
-                "color": ov_c,
-                "note": "Solo solicita revisar salida si coinciden valoración exigente (vProf) y pérdida de tendencia técnica.",
-            })
+                parts_cur: List[str] = []
+                parts_cur.append(f"vProf {float(vprof):.1f}" if vprof is not None else "vProf —")
+                if sma_info:
+                    rel_s = "bajo" if below_sma else "sobre"
+                    parts_cur.append(f"precio {rel_s} SMA {sma_wks}s ({sma_info['sma']:.2f} $)")
+                if struct_sup is not None:
+                    parts_cur.append(f"soporte estruc. {float(struct_sup):.2f} $")
+                exit_criteria.append({
+                    "key": "overextension",
+                    "title": "Sobreextensión (2 escalones técnicos)",
+                    "rule_label": f"vProf < {vprof_th:.0f} + señal técnica de tendencia (2 escalones)",
+                    "current_text": " · ".join(parts_cur),
+                    "status_label": ov["label"],
+                    "color": ov["color"],
+                    "exit_steps": ov["exit_steps"],
+                    "exit_split": ov["exit_split"],
+                    "exit_split_reason": ov["exit_split_reason"],
+                    "recommends_technical": ov["recommends_technical"],
+                    "note": (
+                        f"Reparto sugerido: {ov['exit_split_reason']}."
+                        if ov.get("exit_split_reason")
+                        else "Solo activa vigilancia técnica cuando coincide valoración exigente (vProf) con el plan de salida en 2 escalones."
+                    ),
+                })
 
     # 4. Thesis reviews history
     reviews: List[Dict[str, Any]] = []
@@ -2652,8 +2668,13 @@ def _deep_progress() -> Dict[str, Any]:
         paused_items: List[Dict[str, Any]] = []
         for a in todo_raw:
             cur_done = current_analysis(conn, a["cik"], a["strategy_id"]) if conn else None
-            # Silently ignore abandoned incomplete runs superseded by a finished analysis on the same/newer facts
-            if cur_done is not None and (cur_done["facts_as_of"] or cur_done["cutoff"]) >= (a["facts_as_of"] or a["cutoff"]):
+            # Silently ignore abandoned incomplete runs that predate a finished analysis on the same/newer facts.
+            # Intentional newer reruns (a.id > cur_done.id) stay visible so the user knows they are in progress.
+            if (
+                cur_done is not None
+                and int(a["id"]) < int(cur_done["id"])
+                and (cur_done["facts_as_of"] or cur_done["cutoff"]) >= (a["facts_as_of"] or a["cutoff"])
+            ):
                 continue
             item = {
                 "id": a["id"],

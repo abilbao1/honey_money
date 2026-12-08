@@ -70,6 +70,19 @@ STAGE_COLORS: Dict[str, str] = {
     "exited": "none",
 }
 
+DEEP_STAGE_LABELS: Dict[str, str] = {
+    "collect": "Recogiendo documentos",
+    "reading": "Leyendo informes SEC",
+    "news": "Analizando noticias",
+    "growth_bottom_up": "Estimando crecimiento (abajo arriba)",
+    "growth_top_down": "Estimando crecimiento (sector)",
+    "thesis": "Construyendo tesis",
+    "antithesis": "Construyendo antítesis",
+    "smell_test": "Prueba de coherencia",
+    "write": "Redactando ficha",
+    "done": "Completado",
+}
+
 ACTION_LABELS: Dict[str, str] = {
     "run_deep": "Analizar DEEP",
     "continue_deep": "Continuar DEEP",

@@ -14,7 +14,100 @@ Hard rules (never overridden by any LLM):
 """
 from typing import Any, Dict, List, Optional
 
-from src.technical.config import exit_sma_weeks, load
+from src.technical.config import exit_sma_weeks, exit_split_base, load
+
+
+def evaluate_thesis_entry_gate(
+    thesis_state: Optional[str],
+    alert_level: Optional[int],
+    alert_cause: Optional[str] = "",
+    pending_review: bool = False,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Single source of truth for whether thesis status allows entries/averaging down.
+
+    Approved rule (2026-12-07):
+      - Pending DEEP review, weakened/broken thesis (`debilitada` / `rota`, even at Level 1),
+        or non-price alert >= `block_entry_alert_level_from` (2) -> BLOCKED.
+      - Intact/reinforced thesis with Level 1 alert -> CAUTION (prudent tranches allowed).
+      - Intact/reinforced thesis with Level 0 (or price-only alert) -> NORMAL (governed by ceiling).
+    """
+    c = cfg or load()
+    pcfg = c["planning"]
+    ts = str(thesis_state or "intacta").strip().lower()
+    lvl = int(alert_level or 0)
+    cause = str(alert_cause or "").strip().lower()
+    block_from = int(pcfg["block_entry_alert_level_from"])
+    caution_lvl = int(pcfg["caution_alert_level"])
+
+    thesis_alert_blocked = (ts in ("debilitada", "rota")) or (lvl >= block_from and cause != "precio")
+    blocked = bool(pending_review or thesis_alert_blocked)
+    caution = bool((lvl == caution_lvl) and not blocked and ts in ("intacta", "reforzada"))
+    return {
+        "thesis_state": ts,
+        "alert_level": lvl,
+        "alert_cause": cause,
+        "thesis_alert_blocked": thesis_alert_blocked,
+        "fundamental_blocked": blocked,
+        "fundamental_caution": caution,
+    }
+
+
+def compute_exit_steps(
+    te_raw: Dict[str, Any],
+    strategy_id: str,
+    atr_pct: float = 0.0,
+    cfg: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Builds the 2-step technical overextension exit plan (Step 1 earlier signal, Step 2 definitive trend signal).
+
+    Starts from strategy base split (Small Caps 60/40, Compounders 50/50) and adapts dynamically
+    to stock volatility (ATR%) from `config/technical.json -> rules.trend_exit`.
+    """
+    c = cfg or load()
+    te_cfg = (c.get("rules") or {}).get("trend_exit") or {}
+    base_s1, base_s2 = exit_split_base(c, strategy_id)
+    hi_atr = float(te_cfg.get("high_vol_atr_pct_exit_shift", 0.045))
+    lo_atr = float(te_cfg.get("low_vol_atr_pct_exit_shift", 0.020))
+    hi_add = float(te_cfg.get("high_vol_step1_add", 0.10))
+    lo_add = float(te_cfg.get("low_vol_step1_add", -0.10))
+    b_lo, b_hi = te_cfg.get("exit_split_bounds") or [0.35, 0.75]
+
+    adj = 0.0
+    reason = f"reparto base de la estrategia ({base_s1:.0%} / {base_s2:.0%})"
+    if atr_pct >= hi_atr:
+        adj = hi_add
+        reason = f"volatilidad alta (ATR {atr_pct:.1%} ≥ {hi_atr:.1%}): adelanta peso al 1.er escalón desde el base {base_s1:.0%}/{base_s2:.0%}"
+    elif 0.0 < atr_pct <= lo_atr:
+        adj = lo_add
+        reason = f"volatilidad baja (ATR {atr_pct:.1%} ≤ {lo_atr:.1%}): deja correr más hasta el 2.º escalón desde el base {base_s1:.0%}/{base_s2:.0%}"
+
+    s1 = round(max(float(b_lo), min(float(b_hi), base_s1 + adj)), 2)
+    s2 = round(1.0 - s1, 2)
+
+    s1_trig = bool(te_raw.get("step1_triggered"))
+    s2_trig = bool(te_raw.get("step2_triggered") or te_raw.get("status") == "TREND_BROKEN")
+    steps = [
+        {
+            "step": 1,
+            "label": "Escalón 1 · Reducción preventiva",
+            "share_pct": s1,
+            "trigger_level": te_raw.get("step1_level"),
+            "reference": te_raw.get("step1_reference") or te_raw.get("structural_support_source") or "soporte estructural / señal previa",
+            "triggered": s1_trig,
+            "status": "ACTIVADO" if s1_trig else "VIGILAR",
+        },
+        {
+            "step": 2,
+            "label": "Escalón 2 · Salida definitiva (fin de tendencia)",
+            "share_pct": s2,
+            "trigger_level": te_raw.get("step2_level") or te_raw.get("strategy_sma_level"),
+            "reference": te_raw.get("step2_reference") or f"SMA {te_raw.get('strategy_sma_weeks') or exit_sma_weeks(c, strategy_id)} semanas",
+            "triggered": s2_trig,
+            "status": "ACTIVADO" if s2_trig else "VIGILAR",
+        },
+    ]
+    return {"split": [s1, s2], "split_reason": reason, "steps": steps}
 
 
 def _alignment(price: float, val: Dict[str, Any]) -> Dict[str, Any]:
@@ -95,14 +188,11 @@ def build_position_plan(
             "Base DEEP mecánica por tasas base (fiabilidad baja): sin lectura de documentos ni tesis LLM."
         )
 
-    # 1. Fundamental gate & position-management permissions
-    # Block on: (a) active unresolved DEEP review trigger, (b) weakened/broken thesis, or
-    # (c) alert_level >= 2 caused by thesis deterioration (pure price alerts are governed by price <= max_p).
-    thesis_alert_blocked = (thesis_state in ("debilitada", "rota")) or (
-        alert_level >= block_from and alert_cause != "precio"
-    )
-    fundamental_blocked = pending_review or thesis_alert_blocked
-    fundamental_caution = (alert_level == int(pcfg["caution_alert_level"])) and not fundamental_blocked
+    # 1. Fundamental gate & position-management permissions (single shared contract)
+    gate = evaluate_thesis_entry_gate(thesis_state, alert_level, alert_cause, pending_review, cfg=c)
+    thesis_alert_blocked = gate["thesis_alert_blocked"]
+    fundamental_blocked = gate["fundamental_blocked"]
+    fundamental_caution = gate["fundamental_caution"]
 
     # Filter support zones strictly under maximum_acceptable_price first so permissions stay consistent
     valid_supports = [
@@ -338,7 +428,8 @@ def build_position_plan(
                 w_raw_step = raw_weights[idx] if idx < len(raw_weights) else 0.0
                 cum_next = cum_filled + w_raw_step
                 lo_s, hi_s = float(sup["lower_bound"]), float(sup["upper_bound"])
-                in_sup = (lo_s * 0.99 <= price <= hi_s * 1.01)
+                z_tol = float(pcfg["zone_hit_tolerance_pct"])
+                in_sup = (lo_s * (1.0 - z_tol) <= price <= hi_s * (1.0 + z_tol))
                 if pos_pct >= (cum_next * pcfg["next_tranche_filled_share"]) and w_raw_step > 0:
                     tranches.append({
                         "id": f"TRAMO_{idx + 1}_SOPORTE",
@@ -557,28 +648,40 @@ def build_position_plan(
             "invalidation": "Ruptura fallida o superación del precio máximo aceptable.",
         })
 
-    # 10. End-of-trend / overextension exit references (Option 2: structural support + strategy weekly SMA)
+    # 10. End-of-trend / overextension exit references (2-step volatility-adapted exit anchored on respected uptrend signal)
     te_raw = profile.get("trend_exit") or {}
-    strat_sma_w = exit_sma_weeks(c, deep_ctx.get("strategy_id") or "")
-    strat_sma_lvl = te_raw.get("sma_50w") if strat_sma_w == 50 else te_raw.get("sma_40w")
+    strat_id_cur = deep_ctx.get("strategy_id") or ""
+    strat_sma_w = exit_sma_weeks(c, strat_id_cur)
+    strat_sma_lvl = te_raw.get("strategy_sma_level") or (te_raw.get("sma_50w") if strat_sma_w == 50 else te_raw.get("sma_40w"))
     wk_c = te_raw.get("weekly_close")
     below_strat_sma = bool(wk_c is not None and strat_sma_lvl is not None and wk_c < strat_sma_lvl)
+    exit_2step = compute_exit_steps(te_raw, strat_id_cur, atr_pct=atr_pct, cfg=c)
+    s1_step, s2_step = exit_2step["steps"][0], exit_2step["steps"][1]
     exit_plan = {
         "trend_exit_status": te_raw.get("status", "INSUFFICIENT_DATA"),
         "signals": list(te_raw.get("signals") or []),
         "structural_support_level": te_raw.get("structural_support_level"),
         "structural_support_source": te_raw.get("structural_support_source"),
+        "respected_trend_signal": te_raw.get("respected_trend_signal"),
         "strategy_sma_weeks": strat_sma_w,
         "strategy_sma_level": strat_sma_lvl,
         "weekly_close": wk_c,
         "below_strategy_sma": below_strat_sma,
+        "exit_split": exit_2step["split"],
+        "exit_split_reason": exit_2step["split_reason"],
+        "exit_steps": exit_2step["steps"],
         "guidance": (
-            "Fin de tendencia confirmado técnicamente. Contrasta este nivel con la valoración y la regla de salida en Seguimiento."
-            if te_raw.get("status") == "TREND_BROKEN"
+            f"Escalón 2 activado (fin de tendencia definitivo, {s2_step['share_pct']:.0%} restante): "
+            "contrasta con la valoración en Seguimiento para cerrar la posición sobreextendida."
+            if s2_step["triggered"]
             else (
-                "Señal temprana de agotamiento técnico: vigilar el soporte estructural cercano y evitar perseguir el precio."
-                if te_raw.get("status") == "EARLY_WARNING"
-                else "Tendencia intacta: mantener como referencia de salida el soporte estructural cercano y la media semanal de la estrategia."
+                f"Escalón 1 activado (señal técnica previa, reducir {s1_step['share_pct']:.0%}): "
+                f"mantener el {s2_step['share_pct']:.0%} restante mientras respete el Escalón 2 ({s2_step['reference']})."
+                if s1_step["triggered"]
+                else (
+                    f"Tendencia intacta: plan de salida en 2 escalones ({s1_step['share_pct']:.0%} / {s2_step['share_pct']:.0%}, "
+                    f"{exit_2step['split_reason']})."
+                )
             )
         ),
     }

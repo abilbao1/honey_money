@@ -9,7 +9,7 @@
 > **Sección 5:** contraste con una auditoría independiente.
 > **Sección 6:** correcciones de los pasos 1 y 2 aprobados por el usuario.
 >
-> `PROJECT_MEMORY.md`, `ROADMAP.md` y tu `data/federales.db` real no se han tocado. La migración `SCHEMA_14` se aplicará a tu base de datos la primera vez que la app use este código.
+> `PROJECT_MEMORY.md`, `ROADMAP.md` y tu `data/federales.db` real no se han tocado. La migración `SCHEMA_15` se aplicará a tu base de datos la primera vez que la app use este código.
 
 ---
 
@@ -244,7 +244,7 @@ Cada paso se cierra con sus tests y, cuando toca `screening`, `scoring` o los da
 **Paso 2 — Corregir los errores reales, cada uno con un test que primero falle.**
 1. **B2 (rutas):**
    - Guardar en SQLite las rutas **relativas** a `data/` y resolverlas al leer.
-   - Una migración `SCHEMA_14` convierte las que ya existen (las 230 de `document`, las 8 de `fast_run`, etc.).
+   - Una migración `SCHEMA_15` convierte las que ya existen (las 230 de `document`, las 8 de `fast_run`, etc.).
    - `deep/run.py:_register` debe localizar la ejecución por nombre, como ya hace `state.import_fast_run_to_db`.
    - Test: copiar la base de datos a otra carpeta y reanudar un DEEP.
 2. **B1 (TWR):**
@@ -309,7 +309,7 @@ Rama `claude/plan-auditoria-tecnica-438142`, commits locales sin push:
 | Commit | Qué corrige |
 |---|---|
 | `2e8092f` | **Paso 1:** test de pantallas sobre copia de la base de datos (A7); marca `local_data` (A8); marca `slow` + opción `--slow` (suite diaria de 6,5 a ~1,5 min); `httpx` declarado y fuera `tenacity`/`sniffio`/`cryptography` (A3); código muerto retirado (O1–O3, O5, O6; `AGENTS.md` al día, O12). |
-| `e0813e0` | **B2:** rutas relativas a `data/` (`stored_path`/`resolve_path`) y migración `SCHEMA_14`; quitado el parche provisional que buscaba ejecuciones por nombre. |
+| `e0813e0` | **B2:** rutas relativas a `data/` (`stored_path`/`resolve_path`) y migración `SCHEMA_15`; quitado el parche provisional que buscaba ejecuciones por nombre. |
 | `607d95a` | **B1 + C3:** TWR con cada operación a su precio dentro del día; sin serie EUR/USD se usa el tipo de tu última operación (avisado en pantalla) y nunca 1:1; el Asistente avisa en vez de repartir a paridad. |
 | `469d1de` | **B3, C1, C2, B4:** Diario con el registro único de splits; `deep check` lee las instantáneas reales, no usa una más antigua que el análisis y deshace splits; disparador en SQLite que borra las comprobaciones de una regla borrada y limpieza de las 58 huérfanas. |
 | `0525622` | **C4, C6, C7:** cortes históricos sin datos del futuro; `federales technical` sale con código 1 si falla alguna empresa; FAST falla si no puede guardar el corte en SQLite; media semanal con la ventana pedida. |
@@ -326,7 +326,7 @@ Rama `claude/plan-auditoria-tecnica-438142`, commits locales sin push:
     - `small_cap` pasó de 4.3.0 a **4.4.0** (`bf5771f`), con un veto de entrada que hoy excluye 16 empresas, entre ellas **HRMY**;
     - en `mid_large`, la referencia del 05-12 es anterior al arreglo del contraste de INCY (Bloque F).
 - **Con tus datos reales (copia):**
-  - **Base de datos:** migra a la versión 14, las 230 rutas de documentos se resuelven y registrar de nuevo una ejecución FAST ya no la duplica.
+  - **Base de datos:** migra a la versión 15, las 230 rutas de documentos se resuelven y registrar de nuevo una ejecución FAST ya no la duplica.
   - **TWR de la cartera:** pasa de −42,3 % a **−15,2 %**. La ida y vuelta de prueba con AAPL perdió 250 $ sobre ~2.400 $ invertidos en ese tramo; si fue solo una prueba, anularla en Cartera deja la TWR en la de DECK (unos −4,6 %).
 
 **Queda para los pasos 3 y 4 (no ejecutados):**

@@ -850,7 +850,10 @@ def evaluate_no_llm(
                         sigs.append(Signal("reverse_dcf_growth", g, cutoff, ""))
                 maint_m = by_pre.get("maintenance_fcf_margin_ttm")
                 cap_da = by_pre.get("capex_to_da")
-                if cap_da is not None and cap_da > 1.5 and maint_m is not None and maint_m > b.margin + 0.03:
+                ecp = vcfg.get("expansion_capex_peak") or {}
+                min_cap_da = float(ecp.get("min_capex_to_da", 1.5))
+                min_m_gap = float(ecp.get("min_margin_gap_pts", 0.03))
+                if cap_da is not None and cap_da > min_cap_da and maint_m is not None and maint_m > b.margin + min_m_gap:
                     rev_mg = V.reverse_dcf(replace(b, margin=maint_m), pol, *vcfg["reverse_dcf_growth_bounds"])
                     if rev_mg is not None:
                         sigs.append(Signal("reverse_dcf_maintenance_growth", rev_mg, cutoff, ""))

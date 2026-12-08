@@ -510,7 +510,7 @@ def assess_alert(price: Optional[float], bull_mid: Optional[float], weighted_ret
         g_lbl = ", ".join(inv_info["groups_hit"]) if inv_info["groups_hit"] else "1 grupo"
         m_lbl = ", ".join(inv_triggered_metrics or [])
         thesis_why = (
-            f"aviso de vigilancia (1 criterio en un solo grupo: {g_lbl}"
+            f"tesis debilitada — bloquea promediación hasta revisar (1 criterio en un solo grupo: {g_lbl}"
             + (f" — {m_lbl}" if m_lbl else "")
             + "; sin doble confirmación cruzada)"
         )

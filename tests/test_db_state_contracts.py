@@ -474,7 +474,7 @@ def test_group_2_job_manager_conflict_lock_and_cancel(tmp_path, monkeypatch):
 
 
 def test_paths_are_stored_relative_to_data_and_survive_a_folder_move(tmp_path, monkeypatch):
-    """Absolute paths written before SCHEMA_14 (old project folder) become relative to data/, and a
+    """Absolute paths written before SCHEMA_15 (old project folder) become relative to data/, and a
     document text is read again after the project moves to another folder."""
     from src import db
     from src.deep import collect
@@ -482,7 +482,7 @@ def test_paths_are_stored_relative_to_data_and_survive_a_folder_move(tmp_path, m
 
     path = tmp_path / "t.db"
     old = sqlite3.connect(path)
-    for n, script in enumerate(db.MIGRATIONS[:13], start=1):
+    for n, script in enumerate(db.MIGRATIONS[:14], start=1):
         old.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {n};\nCOMMIT;")
     old.execute("INSERT INTO fast_run (run_dir, strategy_id) VALUES (?, 'VALUE_INVESTING')",
                 (r"C:\old\federales\data\runs\2026-12-07_value-investing",))

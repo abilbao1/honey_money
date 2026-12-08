@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
+  "version": "1.2.1",
   "description": "Deterministic technical analysis, valuation-constrained entry planning, position-management rules and optional LLM commentary for `federales technical`.",
   "data": {
     "provider_priority": ["TWELVE_DATA", "YFINANCE"],
@@ -96,10 +96,20 @@
     },
     "trend_exit": {
       "default_sma_weeks": 40,
+      "candidate_sma_weeks": [10, 20, 30, 40, 50],
+      "uptrend_lookback_weeks": 36,
+      "min_respected_share": 0.80,
+      "max_breaches_respected": 2,
       "support_buffer_atr": 0.5,
       "distribution_up_down_vol_below": 0.85,
       "adx_min_trend": 20.0,
-      "slope_negative_below": -0.02
+      "slope_negative_below": -0.02,
+      "default_exit_split": [0.50, 0.50],
+      "high_vol_atr_pct_exit_shift": 0.045,
+      "high_vol_step1_add": 0.10,
+      "low_vol_atr_pct_exit_shift": 0.020,
+      "low_vol_step1_add": -0.10,
+      "exit_split_bounds": [0.35, 0.75]
     }
   },
   "valuation_bridge": {
@@ -117,6 +127,7 @@
     "pyramid_requires_thesis_states": ["reforzada"],
     "pyramid_allowed_regimes": ["UPTREND", "STRONG_UPTREND", "RANGE", "UPTREND_PULLBACK"],
     "event_pause_sessions": 5,
+    "zone_hit_tolerance_pct": 0.01,
     "risk_stop_atr_multiplier": 2.0,
     "high_gap_risk_p95_pct": 0.05,
     "high_atr_pct_warning": 0.045,

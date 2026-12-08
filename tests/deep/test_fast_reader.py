@@ -24,7 +24,9 @@ def _third_strategy(tmp_path):
 
 
 @pytest.fixture()
-def run_dir(tmp_path):
+def run_dir(tmp_path, monkeypatch):
+    from src import db
+    monkeypatch.setattr(db, "db_path", lambda: tmp_path / "federales.db")   # scoring saves the cut: never in data/
     path, strat = _third_strategy(tmp_path)
     rows = universe_of(strat, n=120)
     sp, rec = specs(strat), strat["quality"]["recency"]

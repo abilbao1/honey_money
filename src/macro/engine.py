@@ -626,8 +626,9 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
     if tactical.get("qqq_state") in ("correccion", "mercado_bajista") and not credit_expanding:
         _apply("qqq_pullback_opportunity", "Corrección en Growth (QQQ ≥ 15 % bajo máximos) → oportunidad contraria para Compounders de calidad.")
 
-    # 4. Internal FAST/DEEP valuation thermometer (when strategies have real local runs / DEEP analyses)
+    # 4. Internal FAST/DEEP valuation thermometer (disabled by default in config/macro.json v2.3.0)
     itcfg = acfg["internal_thermometer"]
+    thermometer_on = bool(itcfg.get("enabled", False))
     min_deep = int(itcfg["min_deep_analysed"])
     att_ex = float(itcfg["attractive_excess_return_pts"])
     str_ex = float(itcfg["stretched_excess_return_pts"])
@@ -640,7 +641,7 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
     hurdles = rates["strategy_hurdle_rates_pct"]
     labels = acfg["strategy_labels"]
 
-    for sid in list(weights):
+    for sid in (list(weights) if thermometer_on else []):
         info = internal.get(sid)
         if not info:
             continue
@@ -703,10 +704,14 @@ def suggest_allocation(rates: Dict[str, Any], credit: Dict[str, Any], tactical: 
     if not reasons:
         reasons.append("Clima equilibrado sin extremos claros: se mantiene el reparto base.")
 
-    active_ids = [sid for sid in final_w if sid in internal]
+    active_ids = [sid for sid in final_w if sid in internal] if thermometer_on else []
     internal_note = (
         f"Estrategias con termómetro interno activo: {', '.join(active_ids)}."
-        if active_ids else "Sin ejecuciones FAST/DEEP locales cargadas; orientación basada solo en clima de mercado."
+        if active_ids else (
+            "Termómetro interno desactivado en configuración: orientación basada únicamente en variables de mercado."
+            if not thermometer_on
+            else "Sin ejecuciones FAST/DEEP locales cargadas; orientación basada solo en clima de mercado."
+        )
     )
 
     return {

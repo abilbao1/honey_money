@@ -433,8 +433,14 @@ def evaluate_new_money(
             _reject(f"A la espera de revisión DEEP ({t_txt}).")
             return
 
-        thesis_blocked = (thesis_state in ("debilitada", "rota")) or (alert_level > max_alert_ok and alert_cause != "precio")
-        if thesis_blocked:
+        gate = tech_planner.evaluate_thesis_entry_gate(
+            thesis_state=thesis_state,
+            alert_level=alert_level,
+            alert_cause=alert_cause,
+            pending_review=pending_rev,
+            cfg=tcfg,
+        )
+        if gate["thesis_alert_blocked"]:
             _reject(f"Tesis en estado «{thesis_state}» (alerta nivel {alert_level}): no cumple criterios de entrada/ampliación.")
             return
 

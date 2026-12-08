@@ -1,6 +1,6 @@
 # Estrategia `mid_large` (compounders): diseño, decisiones y diferencias con `value_investing`
 
-Estado: FAST `MID_LARGE_COMPOUNDER 4.1.0` (`config/strategies/mid_large.json`) y DEEP `2.2.0`
+Estado: FAST `MID_LARGE_COMPOUNDER 4.2.0` (`config/strategies/mid_large.json`, puertas `85 / 75`, salida por sobreextensión en 2 escalones con reparto base `50 % / 50 %`) y DEEP `2.2.0`
 (`config/deep_strategies/mid_large.json`; los prompts son comunes, en `config/deep_prompts/`). La guía general de cómo se
 construye una estrategia sigue siendo `docs/strategies/value_investing.md`; este documento explica qué se hizo distinto
 aquí y por qué.

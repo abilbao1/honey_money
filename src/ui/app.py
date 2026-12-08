@@ -153,7 +153,15 @@ def _fmt_term_es(v: Any) -> str:
     s = str(v or "").strip()
     if not s:
         return "—"
-    return _TERMS_ES.get(s, _TERMS_ES.get(s.upper(), s.replace("_", " ")))
+    if s in _TERMS_ES:
+        return _TERMS_ES[s]
+    if s.upper() in _TERMS_ES:
+        return _TERMS_ES[s.upper()]
+    from src.labels import DEEP_STAGE_LABELS
+
+    if s in DEEP_STAGE_LABELS:
+        return DEEP_STAGE_LABELS[s]
+    return s.replace("_", " ")
 
 
 def _fmt_state(v: Any) -> str:
