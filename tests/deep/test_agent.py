@@ -53,7 +53,8 @@ def test_cheap_model_for_readings_better_one_for_the_rest_and_no_api_key(tmp_pat
 def test_the_step_runs_again_until_the_queue_is_empty(tmp_path, monkeypatch):
     q = tmp_path / "queue"
     q.mkdir()
-    _fake_assistant(tmp_path, monkeypatch, q)
+    cfg = _fake_assistant(tmp_path, monkeypatch, q)
+    cfg["max_rounds"] = 2
     runs = []
 
     def step():                       # like DEEP: picks up the answers and asks the next stage once

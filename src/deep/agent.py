@@ -199,18 +199,19 @@ def run_until_answered(step: Callable[[], None], echo: Callable[[str], None] = p
     max_rounds = int(cfg["max_rounds"])
     max_zero_retries = int(cfg["max_zero_retries"])
     zero_streak = 0
+    step()
     for _ in range(max_rounds):
-        step()
         if not llm.is_llm_enabled() or not unanswered():
             return
         answered_now = answer_queue(echo)
         if answered_now > 0:
             zero_streak = 0
-            continue
-        zero_streak += 1
-        if zero_streak > max_zero_retries:
-            echo(f"El asistente no contestó nuevas peticiones tras {zero_streak} intentos; se detiene la cola.")
-            return
-        echo(f"  Reintentando automáticamente ({zero_streak}/{max_zero_retries}) las peticiones pendientes…")
+        else:
+            zero_streak += 1
+            if zero_streak > max_zero_retries:
+                echo(f"El asistente no contestó nuevas peticiones tras {zero_streak} intentos; se detiene la cola.")
+                return
+            echo(f"  Reintentando automáticamente ({zero_streak}/{max_zero_retries}) las peticiones pendientes…")
+        step()
     if unanswered():
         echo(f"Quedan {len(unanswered())} peticiones tras {max_rounds} vueltas; vuelve a lanzar la tarea.")
