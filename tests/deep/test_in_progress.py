@@ -25,3 +25,26 @@ def test_in_progress_skips_obsolete_and_control_runs(tmp_path):
     _analysis(conn, "C", control, "collect", "k4")    # study control run
     assert [a["cik"] for a in in_progress(conn)] == ["A"]
     conn.close()
+
+
+def test_relaunch_requests_a_fresh_answer_after_validation_fails(tmp_path, monkeypatch):
+    from src.deep import argue, llm
+
+    monkeypatch.setattr(llm, "queue_dir", lambda: tmp_path / "queue")
+    stage = "antithesis:EXAMPLE"
+    prompt = "Explica la antítesis."
+    check = lambda answer: [] if answer.get("valid") else ["Falta la evidencia"]
+    with db.connect(tmp_path / "f.db") as conn:
+        for _ in range(2):
+            key, answer, errors = argue.ask_valid(conn, stage, prompt, check)
+            assert answer is None and not errors
+            (llm.queue_dir() / f"{key}.response.json").write_text("{}", encoding="utf-8")
+        retry_key, _, errors = argue.ask_valid(conn, stage, prompt, check)
+        assert errors == ["Falta la evidencia"]
+
+        key, answer, errors = argue.ask_valid(conn, stage, prompt, check)
+        assert key == retry_key and answer is None and not errors
+        assert (llm.queue_dir() / f"{key}.request.json").is_file()
+        (llm.queue_dir() / f"{key}.response.json").write_text('{"valid": true}', encoding="utf-8")
+        _, answer, errors = argue.ask_valid(conn, stage, prompt, check)
+        assert answer == {"valid": True} and not errors

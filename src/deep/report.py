@@ -947,6 +947,11 @@ def _tracking_lines(d) -> List[str]:
     return L
 
 
+def fast_rank_caption(selection: Optional[sqlite3.Row]) -> str:
+    rank = selection["rank"] if selection else None
+    return f"Puesto {rank} en FAST" if rank else "Fuera de la selección de FAST (en seguimiento)"
+
+
 def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     a, sel, prof = d["a"], d["sel"], d["profile"]
     qs = prof["questions"]
@@ -965,8 +970,7 @@ def summary(d, fast, detail_link: str, text: Dict[str, str]) -> str:
     extra_hdr = "".join(f"  \n{x}" for x in (st_line, asym_line) if x)
     L = [f"# {a['ticker']} — {a['name']}",
          f"Corte {a['cutoff']} · {fast.strategy_id} {fast.strategy_version} · "
-         + (f"puesto {sel['rank']} en FAST" if sel["rank"] else "fuera de la selección de FAST (en seguimiento)")
-         + f" · precio {F.price(a['price'])}\n",
+         f"{fast_rank_caption(sel)} · precio {F.price(a['price'])}\n",
          f"**Tesis:** {_headline_of(d, text)}  ",
          f"**{framing.get('danger_title', 'Riesgo principal')}: {d['risk_level']}** ({_risk_detail(d, prof)})."
          + (f"{extra_hdr}\n" if extra_hdr else "\n")]

@@ -217,7 +217,7 @@ def test_xbrl_maturities_parses_all_six_tags_and_ignores_stale_debt(monkeypatch)
     assert m2["years"] == [10e6, 20e6, 0.0, 0.0, 50e6] and m2["after_year_five"] == 200e6 and "10-K" in m2["source"]
 
 
-def test_html_report_and_index_are_self_contained_with_svgs(tmp_path):
+def test_html_report_and_index_are_self_contained_with_svgs(tmp_path, monkeypatch):
     conn = db.connect(tmp_path / "t.db")
     run_dir = tmp_path / "2026-11-22_mid-large"
     run_dir.mkdir()
@@ -255,3 +255,14 @@ def test_html_report_and_index_are_self_contained_with_svgs(tmp_path):
     assert "http://" not in page.split("<body>")[0] and "https://" not in page.split("<body>")[0]  # no external CSS/JS
     idx = html_report.index_html(conn, fast)
     assert "DECK.html" in idx and "1.º" in idx and "Tesis breve." in idx
+
+    # A tracked company can be reviewed after it drops out of FAST.
+    monkeypatch.setattr(R.settings, "DATA_DIR", tmp_path)
+    conn.execute("UPDATE fast_run SET run_dir=? WHERE id=?", (db.stored_path(run_dir), rid))
+    conn.execute("DELETE FROM deep_selection WHERE fast_run_id=? AND cik=?", (rid, "0000910521"))
+    conn.commit()
+    summary = R.write(conn, aid, fast)
+    caption = "Fuera de la selección de FAST (en seguimiento)"
+    assert caption in summary.read_text(encoding="utf-8")
+    assert caption in summary.with_suffix(".html").read_text(encoding="utf-8")
+    assert "DECK.html" in (summary.parent / "index.html").read_text(encoding="utf-8")

@@ -573,11 +573,12 @@ def analyse(
     conn.execute("UPDATE analysis SET strategy_id=?, facts_as_of=?, mode=?, deep_profile_version=? WHERE id=?",
                  (fast.strategy_id, facts_dt, exec_mode, prof_ver, aid))
 
-    def stage(name: str) -> str:
+    def stage(name: str, *, commit: bool = True) -> str:
         from src import state as _st
         conn.execute("UPDATE analysis SET stage=?, updated_at=? WHERE id=?", (name, _now(), aid))
         _st.sync_pair_state(conn, comp.cik, fast.strategy_id, as_of=cutoff, commit=False)
-        conn.commit()
+        if commit:
+            conn.commit()
         return name
 
     pol = policy(profile)
@@ -988,8 +989,9 @@ def analyse(
             "la valoración",
             ["Faltan datos de mercado o flujo de caja para calcular escenarios y proyecciones; no se marca como completado."],
         )
-    stage("done")
+    stage("done", commit=False)
     report.write(conn, aid, fast)
+    conn.commit()
     return "done"
 
 

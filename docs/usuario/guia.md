@@ -34,7 +34,7 @@ La guía está dividida en siete capítulos cortos pensados para leerse en orden
 | [3. Con IA o en modo mecánico](ia-y-modo-mecanico.md) | Qué aporta el asistente de IA de tu suscripción (sin API de pago), cómo elegirlo, cómo leer un análisis mecánico de «fiabilidad baja» y qué ocurre al cambiar de modo. |
 | [4. Datos, privacidad y caducidad](datos-y-vigencia.md) | De dónde salen los datos, qué guarda tu base local, qué se conserva siempre y qué se limpia, copias de seguridad y plazos de vigencia de cada análisis. |
 | [5. Rutinas recomendadas](rutinas.md) | Qué hacer en una semana tranquila (en pocos minutos) y cómo actuar con disciplina en días de caídas fuertes o volatilidad alta. |
-| [6. Guía rápida de pantallas](pantallas.md) | Para qué sirve cada una de las 14 pantallas de la aplicación y qué acciones puedes realizar en ellas. |
+| [6. Guía rápida de pantallas](pantallas.md) | Para qué sirve cada pantalla y qué acciones puedes realizar desde ella. |
 | [7. Glosario y limitaciones](glosario-y-limites.md) | Explicación sencilla de los términos que verás en pantalla (CIK, vProf, DCF inverso, doble confirmación, TWR, TIR…) y límites conocidos de la herramienta. |
 
 ---

@@ -2,7 +2,7 @@
 
 # 6. Guía rápida de cada pantalla
 
-Honey Money organiza todo el flujo en **14 pantallas** accesibles desde el menú lateral y el buscador superior (*Buscar empresa*). Cada proceso tiene un único sitio desde donde se lanza, para evitar botones duplicados.
+Las pantallas de Honey Money están en el menú lateral. Usa **Buscar empresa** en la barra superior para abrir su Vista 360°.
 
 ---
 

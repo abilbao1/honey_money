@@ -549,7 +549,7 @@ def company_html(conn: sqlite3.Connection, d: Dict[str, Any], fast, text: Dict[s
         f"<div class='meta'>"
         f"<span>Corte {_esc(a['cutoff'])}</span>"
         f"<span>{_esc(fast.strategy_id)} {_esc(fast.strategy_version)}</span>"
-        f"<span>Puesto {_esc(sel['rank'])} en FAST</span>"
+        f"<span>{_esc(R.fast_rank_caption(sel))}</span>"
         f"<span>Precio en el corte <strong>{_esc(F.price(a['price']))}</strong></span>"
         f"<span>Análisis #{a['id']} · config {_esc(a['deep_config_version'])}</span>"
         f"</div>"
