@@ -345,7 +345,7 @@
               {% set ev_sub = ev.detail if (ev.detail and ev.event_type == 'milestone') else (ev.title if (ev.title and ev.title != ev.kind_es) else '') %}
               <li class="d-flex justify-content-between align-items-start gap-2 py-1 border-bottom">
                 <div style="min-width:0;">
-                  <div><strong>{{ ev.kind_es }}</strong> <span class="text-secondary">({{ ev.status_es }})</span></div>
+                  <div><strong>{{ ev.kind_es }}</strong>{% if ev.strategy_label %} <span class="badge bg-secondary-lt text-secondary">{{ ev.strategy_label }}</span>{% endif %} <span class="text-secondary">({{ ev.status_es }})</span></div>
                   {% if ev_sub %}
                     <div class="text-secondary text-truncate" style="font-size:0.75rem;max-width:290px;" title="{{ ev_sub }}">{{ ev_sub }}</div>
                   {% endif %}
@@ -468,7 +468,7 @@
                 <span class="fed-pill fed-pill-blue" style="font-size:0.68rem;">{{ rl.group_label }}</span>
                 <span class="fed-pill fed-pill-{{ rl.status_color }}">{{ rl.status }}</span>
               </div>
-              <div>{{ rl.description }}</div>
+              <div>{{ rl.description|clean_text }}</div>
             </div>
           </div>
           {% endfor %}
@@ -505,7 +505,7 @@
               <span class="fed-pill fed-pill-{{ m.color }}">{{ m.status_es }}</span>
               <span class="text-secondary num">Límite: {{ m.deadline or '—' }}</span>
             </div>
-            <div class="fw-medium">{{ m.description }}</div>
+            <div class="fw-medium">{{ m.description|clean_text }}</div>
             {% if m.rationale %}<div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ m.rationale }}</div>{% endif %}
           </div>
         </div>

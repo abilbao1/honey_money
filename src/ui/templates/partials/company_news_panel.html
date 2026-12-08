@@ -77,6 +77,7 @@
           <div class="d-flex justify-content-between align-items-center gap-2">
             <div>
               <strong>{{ ev.kind_es }}</strong>
+              {% if ev.strategy_label %}<span class="badge bg-secondary-lt text-secondary ms-1">{{ ev.strategy_label }}</span>{% endif %}
               <span class="badge {% if ev.status == 'confirmed' %}bg-primary-lt text-primary{% else %}bg-secondary-lt text-secondary{% endif %} ms-1">
                 {{ ev.status_es }}
               </span>

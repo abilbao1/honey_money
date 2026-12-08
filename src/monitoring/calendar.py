@@ -22,6 +22,7 @@ import pandas as pd
 import requests
 
 from src.db import upsert
+from src.deep import fmt as F
 from src.deep.collect import filings as sec_filings
 from src.monitoring.config import load as load_cfg
 from src.monitoring.triggers import latest_done_analysis, tracked_targets
@@ -463,7 +464,7 @@ def sync_calendar(
                     "event_type": "milestone", "event_date": dl, "time_hint": "",
                     "status": "confirmed", "source": "deep_rule",
                     "title": f"{ticker}: hito DEEP ({mr['metric']})",
-                    "detail": mr["description"] or "",
+                    "detail": F.clean_text(mr["description"]),
                     "payload": {"analysis_id": int(a["id"]), "rule_id": int(mr["id"]), "rule_source": mr["source"]},
                     "dedup_key": f"ms:{a['id']}:{mr['id']}",
                 })

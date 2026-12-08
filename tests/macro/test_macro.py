@@ -362,3 +362,14 @@ def test_macro_alert_has_three_levels():
     top = lv(vix=45.0)
     assert top["alert_level"] == 3 and top["alert_label"] == "Pánico"
     assert "disciplina" in top["note"]
+
+
+def test_bbb_spread_alone_can_put_credit_in_stress():
+    cfg = macro_cfg.load()
+    th = cfg["thresholds"]["credit"]
+    calm_hy = {"value": th["hy_relaxed"] - 0.5}
+    none = {"value": None}
+    stressed = engine._evaluate_credit(calm_hy, {"value": th["bbb_stress"]}, none, none, cfg)
+    tense = engine._evaluate_credit(calm_hy, {"value": th["bbb_tense"]}, none, none, cfg)
+    assert stressed["state"] == "estres"
+    assert tense["state"] == "tenso"

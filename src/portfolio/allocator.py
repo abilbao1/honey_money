@@ -410,8 +410,13 @@ def evaluate_new_money(
         if not has_deep and rec.get("basic"):
             _reject("Solo tiene la ficha básica de DEEP sin LLM: sin escenarios no hay techo de precio ni rentabilidad esperada.")
             return
-        if not has_deep or exp_ret is None or max_p is None:
+        if not has_deep or max_p is None:
             _reject("Sin tesis DEEP finalizada para esta estrategia.")
+            return
+        if exp_ret is None:
+            _reject("Rentabilidad implícita no calculable con el precio actual (fuera de rango, por encima del 100 % "
+                    "anual o por debajo del crecimiento terminal): suele indicar un dato anómalo de precio o de acciones, "
+                    "como un split sin aplicar. Revisa los datos antes de decidir.")
             return
 
         if px is None or px <= 0:

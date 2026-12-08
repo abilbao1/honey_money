@@ -239,7 +239,7 @@
         <div class="small fw-semibold mb-1">Reglas fundamentales (DEEP):</div>
         <ul class="small ps-3 mb-0">
           {% for r in inv.fundamental_invalidation_rules %}
-            <li><span class="badge bg-secondary-lt me-1">{{ r.status }}</span> {{ r.description }}</li>
+            <li><span class="badge bg-secondary-lt me-1">{{ r.status }}</span> {{ r.description|clean_text }}</li>
           {% endfor %}
         </ul>
         {% endif %}

@@ -14,6 +14,7 @@ Hard rules (never overridden by any LLM):
 """
 from typing import Any, Dict, List, Optional
 
+from src.deep import fmt as F
 from src.technical.config import exit_sma_weeks, exit_split_base, load
 
 
@@ -74,13 +75,13 @@ def compute_exit_steps(
     b_lo, b_hi = te_cfg.get("exit_split_bounds") or [0.35, 0.75]
 
     adj = 0.0
-    reason = f"reparto base de la estrategia ({base_s1:.0%} / {base_s2:.0%})"
+    reason = f"reparto base de la estrategia ({F.pct(base_s1, 0)} / {F.pct(base_s2, 0)})"
     if atr_pct >= hi_atr:
         adj = hi_add
-        reason = f"volatilidad alta (ATR {atr_pct:.1%} ≥ {hi_atr:.1%}): adelanta peso al 1.er escalón desde el base {base_s1:.0%}/{base_s2:.0%}"
+        reason = f"volatilidad alta (ATR {F.pct(atr_pct)} ≥ {F.pct(hi_atr)}): adelanta peso al 1.er escalón desde el base {F.pct(base_s1, 0)}/{F.pct(base_s2, 0)}"
     elif 0.0 < atr_pct <= lo_atr:
         adj = lo_add
-        reason = f"volatilidad baja (ATR {atr_pct:.1%} ≤ {lo_atr:.1%}): deja correr más hasta el 2.º escalón desde el base {base_s1:.0%}/{base_s2:.0%}"
+        reason = f"volatilidad baja (ATR {F.pct(atr_pct)} ≤ {F.pct(lo_atr)}): deja correr más hasta el 2.º escalón desde el base {F.pct(base_s1, 0)}/{F.pct(base_s2, 0)}"
 
     s1 = round(max(float(b_lo), min(float(b_hi), base_s1 + adj)), 2)
     s2 = round(1.0 - s1, 2)

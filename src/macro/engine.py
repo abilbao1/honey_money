@@ -169,7 +169,7 @@ def _evaluate_credit(hy: Dict[str, Any], bbb: Dict[str, Any], ccc: Dict[str, Any
 
     if v_hy is None:
         state = "sin_dato"
-    elif v_hy >= th["hy_stress"]:
+    elif v_hy >= th["hy_stress"] or (v_bbb is not None and v_bbb >= th["bbb_stress"]):
         state = "estres"
     elif v_hy >= th["hy_tense"] or (v_bbb is not None and v_bbb >= th["bbb_tense"]):
         state = "tenso"

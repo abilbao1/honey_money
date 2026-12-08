@@ -722,7 +722,7 @@ def evaluate_overextension_state(
             "status": "ok",
             "color": "green",
             "label": "Sin sobreextensión",
-            "reason": f"vProf {vprof_f:.1f} por encima del umbral exigente (< {vprof_th_f:.0f}).",
+            "reason": f"vProf {F.num(vprof_f, 1)} por encima del umbral exigente (< {vprof_th_f:.0f}).",
             "vprof": vprof_f,
             "vprof_threshold": vprof_th_f,
             "sma_weeks": sma_w_i,
@@ -821,7 +821,7 @@ def _evaluate_fast_and_overextension_exit(
         if scored is not None:
             comb = (scored.get("selection") or {}).get("combined")
             if comb is not None and float(comb) < th:
-                det_reason = f"puntuación combinada FAST {float(comb):.1f} < {th:.0f} (corte {fast_cut})"
+                det_reason = f"puntuación combinada FAST {F.num(float(comb), 1)} < {th:.0f} (corte {fast_cut})"
     elif det_mode == "quality_or_mandate":
         if filt is not None and filt.get("failure_type") == "ECONOMIC":
             ftype = filt.get("failure_type") or "mandato"
@@ -830,7 +830,7 @@ def _evaluate_fast_and_overextension_exit(
         elif scored is not None:
             q_sc = (scored.get("quality") or {}).get("score")
             if q_sc is not None and float(q_sc) < qmin:
-                det_reason = f"calidad FAST {float(q_sc):.1f} por debajo del mínimo {qmin:.0f} (corte {fast_cut})"
+                det_reason = f"calidad FAST {F.num(float(q_sc), 1)} por debajo del mínimo {qmin:.0f} (corte {fast_cut})"
 
     if det_reason:
         events.append({
@@ -893,7 +893,7 @@ def _evaluate_fast_and_overextension_exit(
                     "dedup_key": f"overext_exit:{cik}:{sid}:{ev_dt[:7]}",
                     "title": f"{ticker}: sobreextensión y fin de tendencia — escalón 2 ({s2_pct} restante)",
                     "detail": (
-                        f"Valoración entre rentables en percentil {ov['vprof']:.1f} (< {ov['vprof_threshold']:.0f}, corte FAST {fast_cut}) "
+                        f"Valoración entre rentables en percentil {F.num(ov['vprof'], 1)} (< {ov['vprof_threshold']:.0f}, corte FAST {fast_cut}) "
                         f"y pérdida de la señal técnica definitiva respetada en la tendencia: {s2_ref}{s2_lvl}. "
                         f"Reparto sugerido ({ov['exit_split_reason']}): salida definitiva del {s2_pct} restante. "
                         "Aviso no mecánico: revisa la salida en la pestaña Técnico."
@@ -914,7 +914,7 @@ def _evaluate_fast_and_overextension_exit(
                     "dedup_key": f"overext_step1:{cik}:{sid}:{ev_dt[:7]}",
                     "title": f"{ticker}: sobreextensión — primer escalón de salida ({s1_pct})",
                     "detail": (
-                        f"Valoración entre rentables en percentil {ov['vprof']:.1f} (< {ov['vprof_threshold']:.0f}, corte FAST {fast_cut}) "
+                        f"Valoración entre rentables en percentil {F.num(ov['vprof'], 1)} (< {ov['vprof_threshold']:.0f}, corte FAST {fast_cut}) "
                         f"con señal técnica previa activada: {s1_ref}{s1_lvl}. "
                         f"Reparto sugerido ({ov['exit_split_reason']}): reducir {s1_pct} y vigilar la salida definitiva en {s2_ref}{s2_lvl}."
                     ),

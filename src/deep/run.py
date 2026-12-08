@@ -530,6 +530,35 @@ def analyse(
     cutoff_override: Optional[str] = None,
     force_new: bool = False,
 ) -> str:
+    """Runs (or continues) one analysis. A calculation error is logged with its traceback and recorded as
+    the analysis failure, so the next companies still run and the app stops showing it as in progress."""
+    try:
+        return _analyse(conn, fast, run_id, comp, online, industry_rows, cutoff_override, force_new)
+    except llm.Unavailable:
+        raise
+    except Exception as exc:
+        logger.exception(f"  {comp.ticker}: error de cálculo en DEEP; el análisis se para aquí")
+        conn.rollback()
+        row = conn.execute(
+            "SELECT id, stage FROM analysis WHERE cik=? AND UPPER(strategy_id)=UPPER(?) AND stage != 'done' "
+            "ORDER BY updated_at DESC, id DESC LIMIT 1",
+            (comp.cik, fast.strategy_id),
+        ).fetchone()
+        if row:
+            record_failure(conn, int(row["id"]), row["stage"], "error de cálculo en Python", [f"{type(exc).__name__}: {exc}"])
+        return "error"
+
+
+def _analyse(
+    conn,
+    fast: FastRun,
+    run_id: int,
+    comp: FastCompanyResult,
+    online: bool,
+    industry_rows,
+    cutoff_override: Optional[str] = None,
+    force_new: bool = False,
+) -> str:
     from src.financials import store
 
     cutoff = cutoff_override or fast.data_cutoff
@@ -572,6 +601,8 @@ def analyse(
     aid = conn.execute("SELECT id FROM analysis WHERE cik=? AND fast_run_id=? AND inputs_key=?", (comp.cik, run_id, key)).fetchone()["id"]
     conn.execute("UPDATE analysis SET strategy_id=?, facts_as_of=?, mode=?, deep_profile_version=? WHERE id=?",
                  (fast.strategy_id, facts_dt, exec_mode, prof_ver, aid))
+    # Relaunching an analysis retries it: a previous failure is forgotten (it is recorded again if it repeats)
+    conn.execute("DELETE FROM result WHERE analysis_id=? AND name='failure'", (aid,))
 
     def stage(name: str) -> str:
         from src import state as _st
@@ -813,14 +844,14 @@ def analyse(
         if bu_llm is None:
             return stage("growth_bottom_up")
         if bu_errs:
-            return _stop(stage("growth_bottom_up"), comp.ticker, "la estimación abajo arriba", bu_errs)
+            return _stop(conn, aid, stage("growth_bottom_up"), comp.ticker, "la estimación abajo arriba", bu_errs)
         td_llm = None
         if td_py is not None:
             td_llm, td_errs = G.ask_top_down(conn, comp.cik, comp.name, comp.ticker, cutoff, doc_ids, td_py, profile)
             if td_llm is None:
                 return stage("growth_top_down")
             if td_errs:
-                return _stop(stage("growth_top_down"), comp.ticker, "la estimación arriba abajo", td_errs)
+                return _stop(conn, aid, stage("growth_top_down"), comp.ticker, "la estimación arriba abajo", td_errs)
         tri = G.assemble(bu_py, bu_llm, td_py, td_llm, hist, syms, b.revenue)
         _result(conn, aid, "growth_triangulation", tri)
         tri_text = G.prompt_text(tri)
@@ -895,12 +926,12 @@ def analyse(
     if the is None:
         return stage("thesis")
     if errors:
-        return _stop(stage("thesis"), comp.ticker, "la tesis", errors)
+        return _stop(conn, aid, stage("thesis"), comp.ticker, "la tesis", errors)
     anti, errors = argue.antithesis(conn, ctx, the, available)
     if anti is None:
         return stage("antithesis")
     if errors:
-        return _stop(stage("antithesis"), comp.ticker, "la antítesis", errors)
+        return _stop(conn, aid, stage("antithesis"), comp.ticker, "la antítesis", errors)
 
     auto_ms: List[Dict[str, Any]] = []
     if b and the.get("scenarios"):
@@ -913,7 +944,7 @@ def analyse(
             if smell is None:
                 return stage("smell_test")
             if errors:
-                return _stop(stage("smell_test"), comp.ticker, "la prueba de olfato", errors)
+                return _stop(conn, aid, stage("smell_test"), comp.ticker, "la prueba de olfato", errors)
             before_summary = {
                 k: {"year1_growth": res["scenarios"][k]["year1_growth"],
                     "recovery_growth": res["scenarios"][k].get("recovery_growth"),
@@ -981,13 +1012,13 @@ def analyse(
     if text is None:
         return stage("write")
     if errors:
-        return _stop(stage("write"), comp.ticker, "el texto de la ficha", errors)
+        return _stop(conn, aid, stage("write"), comp.ticker, "el texto de la ficha", errors)
     has_base_sc = bool(conn.execute(
         "SELECT 1 FROM scenario WHERE analysis_id=? AND name='base' LIMIT 1", (aid,)
     ).fetchone())
     if b is None or not has_base_sc:
         return _stop(
-            stage("numbers"),
+            conn, aid, "numbers",
             comp.ticker,
             "la valoración",
             ["Faltan datos de mercado o flujo de caja para calcular escenarios y proyecciones; no se marca como completado."],
@@ -1108,10 +1139,58 @@ def basic_changes(prev: Dict[str, Any], new: Dict[str, Any], prev_cutoff: str) -
     return {"since": prev_cutoff, "lines": lines}
 
 
-def _stop(stage_name: str, ticker: str, what: str, errors: List[str]) -> str:
+def _stop(conn, aid: int, stage_name: str, ticker: str, what: str, errors: List[str]) -> str:
     logger.warning(f"  {ticker}: {what} no pasa el validador tras los reintentos; el análisis se para aquí:\n    - "
                    + "\n    - ".join(errors))
+    record_failure(conn, aid, stage_name, f"{what} no pasa el validador tras los reintentos", errors)
     return f"{stage_name}-invalid"
+
+
+def record_failure(conn, aid: int, stage_name: str, reason: str, errors: Optional[List[str]] = None) -> None:
+    """Marks an unfinished analysis as failed (result `failure`): it stops showing as in progress and
+    `deep resume` skips it until the user relaunches it (same analysis) or cancels it (from scratch)."""
+    _result(conn, aid, "failure", {"stage": stage_name, "reason": reason, "errors": list(errors or []), "at": _now()})
+    conn.commit()
+
+
+# LLM stages that belong to one analysis (`<stage>:<ticker>`); readings and news depend only on the filings.
+_ANALYSIS_LLM_STAGES = ("growth_bu", "growth_td", "thesis", "antithesis", "smell_test", "write")
+
+
+def discard_unfinished(conn, cik: str, strategy_id: str) -> List[int]:
+    """Cancels the unfinished DEEP analyses of `(cik, strategy_id)`: deletes them from the database, their
+    pending queue requests and the cached LLM answers of their own stages, so relaunching starts from
+    scratch. Document readings and news tone are kept: they depend only on the filings."""
+    from src import state as _st
+
+    rows = conn.execute(
+        "SELECT a.id, a.created_at, c.ticker FROM analysis a LEFT JOIN company c ON c.cik = a.cik "
+        "WHERE a.cik = ? AND UPPER(a.strategy_id) = UPPER(?) AND a.stage != 'done'",
+        (cik, strategy_id),
+    ).fetchall()
+    if not rows:
+        return []
+    ticker = rows[0]["ticker"] or cik
+    since = min(str(r["created_at"] or "") for r in rows)
+    stages = [f"{p}:{ticker}" for p in _ANALYSIS_LLM_STAGES]
+    where = " OR ".join("stage = ? OR stage LIKE ?" for _ in stages)
+    params = [x for st in stages for x in (st, f"{st}:retry%")]
+    conn.execute(f"DELETE FROM llm_call WHERE created_at >= ? AND ({where})", (since, *params))
+    for r in rows:
+        _st.delete_analysis(conn, int(r["id"]))
+    _st.sync_pair_state(conn, cik, strategy_id, commit=False)
+    conn.commit()
+    qd = llm.queue_dir()
+    if qd.is_dir():
+        for req in qd.glob("*.request.json"):
+            try:
+                stage_name = str(json.loads(req.read_text(encoding="utf-8")).get("stage") or "")
+            except (OSError, ValueError):
+                continue
+            if any(stage_name == st or stage_name.startswith(st + ":") for st in stages):
+                req.unlink(missing_ok=True)
+                req.with_name(req.name.replace(".request.json", ".response.json")).unlink(missing_ok=True)
+    return [int(r["id"]) for r in rows]
 
 
 def _commit() -> Optional[str]:
@@ -1300,6 +1379,11 @@ def resume(online: bool = True) -> Dict[str, str]:
         if a.get("paused_needs_llm"):
             logger.info(f"  {tk} ({a['strategy_id']}): análisis con LLM en pausa en etapa '{a['stage']}' (activa el modo LLM en Ajustes para continuar).")
             out[tk] = "paused-needs-llm"
+            continue
+        if a.get("failure"):
+            logger.info(f"  {tk} ({a['strategy_id']}): análisis con error en '{a['failure'].get('stage')}' "
+                        f"({a['failure'].get('reason')}); se salta. Relánzalo desde su ficha o cancélalo en DEEP.")
+            out[tk] = "failed"
             continue
         if a["cutoff"] == a["data_cutoff"]:
             by_run.setdefault(a["run_dir"], []).append(a["cik"])

@@ -237,18 +237,24 @@
 </div>
 {% endif %}
 
-{% if dp.in_progress or dp.paused_in_progress %}
+{% if dp.in_progress or dp.unfinished or dp.failed or dp.paused_in_progress %}
 <div class="card mb-4" style="border-left:4px solid var(--fed-amber);">
   <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
     <div>
       {% if dp.in_progress %}
-        <strong>DEEP en curso:</strong> {{ dp.in_progress|join(', ') }}.
+        <div><strong>DEEP en curso:</strong> {{ dp.in_progress|join(', ') }}.</div>
+      {% endif %}
+      {% if dp.unfinished %}
+        <div><strong>DEEP a medias:</strong> {{ dp.unfinished|join(', ') }}. Pulsa «Continuar DEEP» o cancélalos en <a href="/deep">DEEP</a>.</div>
+      {% endif %}
+      {% if dp.failed %}
+        <div><strong>DEEP con error:</strong> {{ dp.failed|join(', ') }}. Revisa el motivo y cancélalos o relánzalos en <a href="/deep">DEEP</a>.</div>
       {% endif %}
       {% if dp.paused_in_progress %}
         <div><strong>DEEP en pausa (requiere LLM):</strong> {{ dp.paused_in_progress|join(', ') }}. Activa el modo con LLM en <a href="/settings">Ajustes</a> para reanudarlos.</div>
       {% endif %}
     </div>
-    {% if dp.in_progress and dp.llm_enabled and (dp.answered or not dp.waiting) %}
+    {% if dp.unfinished and not dp.in_progress and dp.llm_enabled and (dp.answered or not dp.waiting) %}
       <form hx-post="/jobs/run" hx-target="#home-update-banner" hx-swap="innerHTML" class="d-inline">
         <input type="hidden" name="action" value="deep_resume" />
         <input type="hidden" name="inline_banner" value="1" />

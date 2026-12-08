@@ -255,3 +255,11 @@ def test_html_report_and_index_are_self_contained_with_svgs(tmp_path):
     assert "http://" not in page.split("<body>")[0] and "https://" not in page.split("<body>")[0]  # no external CSS/JS
     idx = html_report.index_html(conn, fast)
     assert "DECK.html" in idx and "1.º" in idx and "Tesis breve." in idx
+
+
+def test_clean_text_drops_internal_citations_and_writes_spanish_decimals():
+    from src.deep import fmt as F
+
+    assert F.clean_text("Una caída de ventas del 12.0% o más. [S:revenue_yoy, S:revenue_ttm_yoy]") == "Una caída de ventas del 12,0 % o más."
+    assert F.clean_text("reforzarían el riesgo de liquidaciones. (S:dio_days, F1922, F1992)") == "reforzarían el riesgo de liquidaciones."
+    assert F.clean_text("ventas de 1.234 M$ (ver nota)") == "ventas de 1.234 M$ (ver nota)"

@@ -4,6 +4,7 @@ Format:
 - Thousands separator `.` and decimal `,`: `5.577 M$`, `6,3 %`, `77,94 $`.
 - Differences between two percentages in `puntos` (`3,3 puntos`, `-6,1 puntos`), not `%`.
 """
+import re
 from typing import Optional
 
 from src.deep.config import load
@@ -76,3 +77,19 @@ def signal_value(name: str, v: Optional[float]) -> str:
     if u == "pts":
         return pts(v, 1)
     return pct(v, 1)
+
+
+_CITATION = re.compile(r"\s*[\[(]\s*(?:[A-Z]{1,2}:[\w.\-]+|F\d+)(?:\s*,\s*(?:[A-Z]{1,2}:[\w.\-]+|F\d+))*\s*[\])]")
+_EN_DECIMAL = re.compile(r"(?<![\d.,])(\d+)\.(\d{1,2})(?![\d.])")
+_PCT_NO_SPACE = re.compile(r"(\d)%")
+
+
+def clean_text(s: Optional[str]) -> str:
+    """LLM-written prose for the screen: drops internal citation markers (`[S:dso_days]`,
+    `(S:dio_days, F1922)`) and writes decimals the Spanish way (`12.0%` -> `12,0 %`)."""
+    if not s:
+        return ""
+    out = _CITATION.sub("", s)
+    out = _EN_DECIMAL.sub(r"\1,\2", out)
+    out = _PCT_NO_SPACE.sub(r"\1 %", out)
+    return re.sub(r"\s+([.,;:])", r"\1", out).strip()

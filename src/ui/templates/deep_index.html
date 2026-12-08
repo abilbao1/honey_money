@@ -53,7 +53,7 @@
   <div class="card-header"><h3 class="card-title m-0">Análisis en curso ({{ view.in_progress|length }})</h3></div>
   <div class="table-responsive">
     <table class="table table-sm card-table">
-      <thead><tr><th>ID</th><th>Ticker</th><th>Empresa</th><th>Estrategia</th><th>Modo</th><th>Corte</th><th>Etapa actual</th></tr></thead>
+      <thead><tr><th>ID</th><th>Ticker</th><th>Empresa</th><th>Estrategia</th><th>Modo</th><th>Corte</th><th>Etapa actual</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         {% for ip in view.in_progress %}
         <tr>
@@ -66,6 +66,27 @@
           <td>
             <span class="fed-pill fed-pill-amber">{{ ip.stage }}</span>
             {% if ip.paused_needs_llm %}<span class="fed-pill fed-pill-red ms-1">En pausa: requiere LLM</span>{% endif %}
+          </td>
+          <td class="small">
+            {% if ip.failure %}
+              <span class="fed-pill fed-pill-red" title="{{ ip.failure.errors|join(' · ') }}">Con error</span>
+              <div class="text-secondary mt-1">{{ ip.failure.reason|capitalize }}.</div>
+            {% elif ip.running %}
+              <span class="fed-pill fed-pill-green">Ejecutándose</span>
+            {% else %}
+              <span class="fed-pill fed-pill-none">A medias</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if not ip.running %}
+            <form method="post" action="/deep/cancel" class="d-inline"
+                  onsubmit="return confirm('¿Cancelar el análisis a medias de {{ ip.ticker }}? Se borra lo guardado y, si lo relanzas, empezará de cero.');">
+              <input type="hidden" name="cik" value="{{ ip.cik }}" />
+              <input type="hidden" name="strategy_id" value="{{ ip.strategy_id }}" />
+              <input type="hidden" name="ticker" value="{{ ip.ticker }}" />
+              <button type="submit" class="btn btn-sm py-0 px-2 btn-ghost-secondary">Cancelar</button>
+            </form>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}

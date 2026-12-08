@@ -20,6 +20,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import Undefined
 
 from src.db import connect, resolve_path
+from src.deep import fmt as F
 from src.portfolio import store as pf_store
 from src.portfolio.market import industry_label, sector_label
 from src.screening.config.settings import settings
@@ -262,6 +263,7 @@ def create_app(
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["pct"] = _fmt_pct
+    templates.env.filters["clean_text"] = F.clean_text
     templates.env.filters["sector"] = sector_label
     templates.env.filters["industry"] = industry_label
     templates.env.filters["strategy"] = D.strategy_label
@@ -382,6 +384,23 @@ def create_app(
                 optimism_watch=optimism_watch,
             ),
         )
+
+    @app.post("/deep/cancel")
+    def deep_cancel(cik: str = Form(...), strategy_id: str = Form(...), ticker: str = Form("")):
+        from src.deep.current import in_progress_analyses
+        from src.deep.run import discard_unfinished
+
+        conn = connect()
+        try:
+            live = [a for a in in_progress_analyses(conn) if a["cik"] == cik and a["strategy_id"].upper() == strategy_id.upper()]
+            if any(a.get("running") for a in live):
+                return _redirect_msg("/deep", err=f"{ticker or cik}: el análisis se está ejecutando; espera a que termine o cancela la tarea.")
+            removed = discard_unfinished(conn, cik, strategy_id)
+        finally:
+            conn.close()
+        if not removed:
+            return _redirect_msg("/deep", err=f"{ticker or cik}: no hay análisis a medias que cancelar.")
+        return _redirect_msg("/deep", msg=f"{ticker or cik} ({D.strategy_label(strategy_id)}): análisis a medias cancelado. Si lo relanzas, empezará de cero.")
 
     @app.post("/deep/mark-read")
     def deep_mark_read(analysis_ids: str = Form(""), return_to: str = Form("/")):

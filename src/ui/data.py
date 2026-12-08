@@ -628,15 +628,7 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
         for idx, e in enumerate(entries, start=1):
             e["display_rank"] = idx
 
-        # Filter out abandoned incomplete rows superseded by a finished analysis on same/newer facts
-        from src.deep.current import current_analysis as _cur_a
-        live_in_prog = []
-        for x in in_prog:
-            xd = dict(x)
-            cd = _cur_a(conn, xd["cik"], xd["strategy_id"])
-            if cd is not None and (cd["facts_as_of"] or cd["cutoff"]) >= (xd.get("facts_as_of") or xd.get("cutoff") or ""):
-                continue
-            live_in_prog.append(xd)
+        live_in_prog = [dict(x) for x in in_prog if not _superseded_unfinished(conn, x)]
 
         return {
             "available": True,
@@ -1780,6 +1772,7 @@ def load_company_360_view(
         for cr in cal_rows:
             cr["kind_es"] = _CAL_KIND_ES.get(cr["event_type"], cr["event_type"])
             cr["status_es"] = "Confirmada" if cr["status"] == "confirmed" else "Estimada"
+            cr["strategy_label"] = strategy_label(cr["strategy_id"]) if cr["event_type"] == "milestone" and cr.get("strategy_id") else ""
 
         # Milestones traffic light & unified Day-1 timeline & closed positions for this company
         milestones = pf_journal.load_company_milestones(conn, sel_aid)
@@ -1990,11 +1983,11 @@ def _build_company_tracking(
             elif not passed:
                 st_c, st_lbl, cur_txt = "red", "Mandato incumplido", latest_fast.get("failure_reasons") or "Fuera de filtro"
             elif comb is not None and float(comb) < th:
-                st_c, st_lbl, cur_txt = "red", "Por debajo del umbral", f"{float(comb):.1f} / {th:.0f}"
+                st_c, st_lbl, cur_txt = "red", "Por debajo del umbral", f"{F.num(float(comb), 1)} / {th:.0f}"
             elif comb is not None and float(comb) < th + comb_margin:
-                st_c, st_lbl, cur_txt = "amber", "Cerca del umbral", f"{float(comb):.1f} / {th:.0f}"
+                st_c, st_lbl, cur_txt = "amber", "Cerca del umbral", f"{F.num(float(comb), 1)} / {th:.0f}"
             elif comb is not None:
-                st_c, st_lbl, cur_txt = "green", "En rango", f"{float(comb):.1f} / {th:.0f}"
+                st_c, st_lbl, cur_txt = "green", "En rango", f"{F.num(float(comb), 1)} / {th:.0f}"
             else:
                 st_c, st_lbl, cur_txt = "none", "Sin dato", "—"
             exit_criteria.append({
@@ -2018,11 +2011,11 @@ def _build_company_tracking(
             elif not passed:
                 st_c, st_lbl, cur_txt = "red", "Mandato incumplido", latest_fast.get("failure_reasons") or "Fuera de filtro"
             elif qual is not None and float(qual) < qmin:
-                st_c, st_lbl, cur_txt = "red", "Calidad bajo mínimo", f"{float(qual):.1f} / {qmin:.0f}"
+                st_c, st_lbl, cur_txt = "red", "Calidad bajo mínimo", f"{F.num(float(qual), 1)} / {qmin:.0f}"
             elif qual is not None and float(qual) < qmin + qual_margin:
-                st_c, st_lbl, cur_txt = "amber", "Margen estrecho", f"{float(qual):.1f} / {qmin:.0f}"
+                st_c, st_lbl, cur_txt = "amber", "Margen estrecho", f"{F.num(float(qual), 1)} / {qmin:.0f}"
             elif qual is not None:
-                st_c, st_lbl, cur_txt = "green", "Calidad sólida", f"{float(qual):.1f} / {qmin:.0f}"
+                st_c, st_lbl, cur_txt = "green", "Calidad sólida", f"{F.num(float(qual), 1)} / {qmin:.0f}"
             else:
                 st_c, st_lbl, cur_txt = "none", "Sin dato", "—"
             exit_criteria.append({
@@ -2049,12 +2042,12 @@ def _build_company_tracking(
                 below_sma = bool(sma_info and sma_info.get("below_sma"))
 
                 parts_cur: List[str] = []
-                parts_cur.append(f"vProf {float(vprof):.1f}" if vprof is not None else "vProf —")
+                parts_cur.append(f"vProf {F.num(float(vprof), 1)}" if vprof is not None else "vProf —")
                 if sma_info:
                     rel_s = "bajo" if below_sma else "sobre"
-                    parts_cur.append(f"precio {rel_s} SMA {sma_wks}s ({sma_info['sma']:.2f} $)")
+                    parts_cur.append(f"precio {rel_s} SMA {sma_wks}s ({F.price(sma_info['sma'])})")
                 if struct_sup is not None:
-                    parts_cur.append(f"soporte estruc. {float(struct_sup):.2f} $")
+                    parts_cur.append(f"soporte estruc. {F.price(float(struct_sup))}")
                 exit_criteria.append({
                     "key": "overextension",
                     "title": "Sobreextensión (2 escalones técnicos)",
@@ -2497,7 +2490,7 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
                 "event_type": "milestone",
                 "status": "confirmed",
                 "status_es": "Confirmada",
-                "title": r["description"],
+                "title": F.clean_text(r["description"]),
                 "url": f"/deep/{r['analysis_id']}",
             })
 
@@ -2747,10 +2740,23 @@ def _discover() -> List[Dict[str, Any]]:
         conn.close()
 
 
+def _superseded_unfinished(conn, a) -> bool:
+    """An unfinished analysis older than the finished one in force (same or newer facts) is an abandoned run:
+    hidden in Inicio and DEEP (retention cleans it). A newer rerun stays visible so it can be continued or cancelled."""
+    from src.deep.current import current_analysis
+
+    cur_done = current_analysis(conn, a["cik"], a["strategy_id"])
+    return (
+        cur_done is not None
+        and int(a["id"]) < int(cur_done["id"])
+        and (cur_done["facts_as_of"] or cur_done["cutoff"]) >= (a["facts_as_of"] or a["cutoff"])
+    )
+
+
 def _deep_progress() -> Dict[str, Any]:
     """Analyses genuinely in progress (ignoring stale abandoned runs superseded by a done run),
     plus the most recently finished DEEP analyses (last 7 days, newest first)."""
-    from src.deep.current import current_analysis, in_progress_analyses
+    from src.deep.current import in_progress_analyses
 
     conn = _connect_if_exists()
     try:
@@ -2758,15 +2764,10 @@ def _deep_progress() -> Dict[str, Any]:
         llm_on = deep_llm.is_llm_enabled(conn)
         active_items: List[Dict[str, Any]] = []
         paused_items: List[Dict[str, Any]] = []
+        unfinished_items: List[Dict[str, Any]] = []
+        failed_items: List[Dict[str, Any]] = []
         for a in todo_raw:
-            cur_done = current_analysis(conn, a["cik"], a["strategy_id"]) if conn else None
-            # Silently ignore abandoned incomplete runs that predate a finished analysis on the same/newer facts.
-            # Intentional newer reruns (a.id > cur_done.id) stay visible so the user knows they are in progress.
-            if (
-                cur_done is not None
-                and int(a["id"]) < int(cur_done["id"])
-                and (cur_done["facts_as_of"] or cur_done["cutoff"]) >= (a["facts_as_of"] or a["cutoff"])
-            ):
+            if _superseded_unfinished(conn, a):
                 continue
             item = {
                 "id": a["id"],
@@ -2775,10 +2776,14 @@ def _deep_progress() -> Dict[str, Any]:
                 "strategy_label": strategy_label(a["strategy_id"]),
                 "label": f"{a['ticker'] or a['cik']} ({strategy_label(a['strategy_id'])})",
             }
-            if a.get("paused_needs_llm"):
+            if a.get("failure"):
+                failed_items.append(item)
+            elif a.get("paused_needs_llm"):
                 paused_items.append(item)
-            else:
+            elif a.get("running"):
                 active_items.append(item)
+            else:
+                unfinished_items.append(item)
 
         ready_to_read: List[Dict[str, Any]] = []
         if conn is not None:
@@ -2820,6 +2825,8 @@ def _deep_progress() -> Dict[str, Any]:
         "in_progress": [x["label"] for x in active_items],
         "in_progress_items": active_items,
         "paused_in_progress": [x["label"] for x in paused_items],
+        "unfinished": [x["label"] for x in unfinished_items],
+        "failed": [x["label"] for x in failed_items],
         "ready_to_read": ready_to_read,
         "llm_enabled": llm_on,
         "answered": deep_llm.answered(),

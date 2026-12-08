@@ -1,5 +1,5 @@
 {
-  "version": "3.6.2",
+  "version": "3.6.3",
   "description": "DEEP common engine configuration: documents, reading base, LLM backends, common signal parameters, news, valuation bounds, invalidation metrics, common variable catalog (unit and role), capital, guidance, base rates, thesis catalogs, return color thresholds, writing rules, coherence, milestones and tracking. Strategy-specific questions, danger checklists, framing, scenario mode/discount rate, primary metrics and control cases live in config/deep_strategies/<strategy>.json.",
   "documents": {
     "10-K": {
@@ -80,7 +80,6 @@
   "signals": {
     "quarters_recent": 2,
     "quarters_before": 4,
-    "margin_history_quarters": 12,
     "industry_min_companies": 8,
     "text_sections": [
       "1A",
@@ -908,7 +907,6 @@
     "missed_milestones_level_2": 1,
     "new_critical_reds_level_2": 1,
     "new_critical_reds_level_3": 2,
-    "return_amber_above_rate_plus": 0.02,
     "thesis_states": [
       "intacta",
       "reforzada",

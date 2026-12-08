@@ -25,3 +25,49 @@ def test_in_progress_skips_obsolete_and_control_runs(tmp_path):
     _analysis(conn, "C", control, "collect", "k4")    # study control run
     assert [a["cik"] for a in in_progress(conn)] == ["A"]
     conn.close()
+
+
+def test_failed_analysis_is_flagged_and_skipped_as_running(tmp_path):
+    from src.deep.run import record_failure
+
+    conn = db.connect(tmp_path / "f.db")
+    value = _run(conn, "runs/2026-11-22_value-investing", "VALUE_INVESTING")
+    _analysis(conn, "A", value, "growth_top_down", "k1")
+    _analysis(conn, "B", value, "thesis", "k2")
+    aid = conn.execute("SELECT id FROM analysis WHERE cik='A'").fetchone()["id"]
+    record_failure(conn, aid, "growth_top_down", "la estimación arriba abajo no pasa el validador", ["evidence: falta evidencia citada"])
+    rows = {a["cik"]: a for a in in_progress(conn)}
+    assert rows["A"]["failure"]["stage"] == "growth_top_down"
+    assert rows["A"]["running"] is False
+    assert rows["B"]["failure"] is None and rows["B"]["running"] is False   # paused, no task is running it
+    conn.execute("INSERT INTO background_task (id, action, scope_key, cik, strategy_id, label, status, started_at) "
+                 "VALUES ('t1', 'deep_single', 'pair:B:VALUE_INVESTING', 'B', 'VALUE_INVESTING', 'DEEP (B)', 'running', 'n')")
+    assert {a["cik"]: a for a in in_progress(conn)}["B"]["running"] is True
+    conn.close()
+
+
+def test_cancel_deletes_unfinished_rows_and_their_own_llm_answers(tmp_path, monkeypatch):
+    from src.deep import llm
+    from src.deep.run import discard_unfinished
+
+    q = tmp_path / "queue"
+    q.mkdir()
+    monkeypatch.setattr(llm, "queue_dir", lambda: q)
+    conn = db.connect(tmp_path / "f.db")
+    value = _run(conn, "runs/2026-11-22_value-investing", "VALUE_INVESTING")
+    _analysis(conn, "A", value, "thesis", "k1")
+    _analysis(conn, "A", value, "done", "k0")
+    aid = conn.execute("SELECT id FROM analysis WHERE cik='A' AND stage='thesis'").fetchone()["id"]
+    conn.execute("INSERT INTO rule (analysis_id, cik, kind, metric, description) VALUES (?, 'A', 'invalidation', 'm', 'd')", (aid,))
+    for key, stage in (("x1", "thesis:A"), ("x2", "thesis:A:retry1"), ("x3", "reading:doc1:0"), ("x4", "thesis:B")):
+        conn.execute("INSERT INTO llm_call (key, stage, created_at, response) VALUES (?, ?, 'n', '{}')", (key, stage))
+    (q / "r1.request.json").write_text('{"stage": "antithesis:A"}', encoding="utf-8")
+    (q / "r2.request.json").write_text('{"stage": "reading:doc1:1"}', encoding="utf-8")
+    conn.commit()
+
+    assert discard_unfinished(conn, "A", "VALUE_INVESTING") == [aid]
+    assert [r["stage"] for r in conn.execute("SELECT stage FROM analysis WHERE cik='A'")] == ["done"]
+    assert conn.execute("SELECT COUNT(*) FROM rule WHERE analysis_id=?", (aid,)).fetchone()[0] == 0
+    assert sorted(r["key"] for r in conn.execute("SELECT key FROM llm_call")) == ["x3", "x4"]
+    assert sorted(p.name for p in q.iterdir()) == ["r2.request.json"]
+    conn.close()

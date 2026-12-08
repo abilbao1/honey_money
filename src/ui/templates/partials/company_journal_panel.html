@@ -65,7 +65,7 @@
                     <strong>Hitos y reglas vigentes ese día ({{ sn.milestones|length }}):</strong>
                     <ul class="mb-0 ps-3">
                       {% for ms in sn.milestones %}
-                        <li>[{{ ms.kind }} · {{ ms.status_at_entry }}] {{ ms.description }}{% if ms.deadline %} (límite {{ ms.deadline }}){% endif %}</li>
+                        <li>[{{ ms.kind }} · {{ ms.status_at_entry }}] {{ ms.description|clean_text }}{% if ms.deadline %} (límite {{ ms.deadline }}){% endif %}</li>
                       {% endfor %}
                     </ul>
                   </div>

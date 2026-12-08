@@ -8,6 +8,7 @@ and applies the exact same prevalence rule on historical cutoffs or mode-restric
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -249,6 +250,7 @@ def in_progress_analyses(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         "ORDER BY a.id DESC"
     ).fetchall()
     llm_on = llm.is_llm_enabled(conn)
+    running = _running_deep_scopes(conn)
     seen = set()
     out: List[Dict[str, Any]] = []
     for r in rows:
@@ -258,8 +260,30 @@ def in_progress_analyses(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         seen.add(key)
         d = dict(r)
         d["paused_needs_llm"] = bool(d["mode"] == "llm" and not llm_on)
+        fail = conn.execute("SELECT content FROM result WHERE analysis_id=? AND name='failure'", (d["id"],)).fetchone()
+        d["failure"] = json.loads(fail["content"]) if fail else None
+        d["running"] = d["failure"] is None and (
+            d["cik"] in running["ciks"] or running["all"] or key[1] in running["strategies"]
+        )
         out.append(d)
     return out
+
+
+# Background tasks that run DEEP: on one company, on every unfinished analysis, or FAST with its auto DEEP.
+_DEEP_PAIR_ACTIONS = ("deep_single", "deep_review")
+
+
+def _running_deep_scopes(conn: sqlite3.Connection) -> Dict[str, Any]:
+    """What a background task is running right now: companies (CIK), whole strategies (FAST + auto DEEP)
+    or every unfinished analysis (`deep resume`). An unfinished analysis outside these is paused, not running."""
+    rows = conn.execute(
+        "SELECT action, cik, strategy_id FROM background_task WHERE status = 'running'"
+    ).fetchall()
+    return {
+        "ciks": {r["cik"] for r in rows if r["action"] in _DEEP_PAIR_ACTIONS and r["cik"]},
+        "strategies": {_norm_strategy(r["strategy_id"]) for r in rows if r["action"] == "fast_run" and r["strategy_id"]},
+        "all": any(r["action"] == "deep_resume" for r in rows),
+    }
 
 
 def resolvable_without_llm_types() -> List[str]:

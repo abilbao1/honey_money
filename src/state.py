@@ -1489,6 +1489,26 @@ def save_macro_snapshot(
 # Retention policy cleanup (Decision D3 / point 45)
 # ---------------------------------------------------------------------------
 
+def delete_analysis(conn: sqlite3.Connection, aid: int) -> None:
+    """Deletes one DEEP analysis and every row that hangs from it (never `llm_call` or `reading`)."""
+    conn.execute("UPDATE company_strategy_state SET current_analysis_id = NULL WHERE current_analysis_id = ?", (aid,))
+    conn.execute("UPDATE company_strategy_state SET in_progress_analysis_id = NULL WHERE in_progress_analysis_id = ?", (aid,))
+    conn.execute(
+        "UPDATE company_strategy_state SET current_technical_plan_id = NULL "
+        "WHERE current_technical_plan_id IN (SELECT id FROM technical_plan WHERE analysis_id = ?)",
+        (aid,),
+    )
+    conn.execute("DELETE FROM technical_plan WHERE analysis_id = ?", (aid,))
+    conn.execute("DELETE FROM analysis_reconciliation WHERE prev_analysis_id = ? OR new_analysis_id = ?", (aid, aid))
+    conn.execute("DELETE FROM review WHERE analysis_id = ?", (aid,))
+    conn.execute("UPDATE monitoring_event SET resolved_by_analysis_id = NULL WHERE resolved_by_analysis_id = ?", (aid,))
+    conn.execute("DELETE FROM rule_check WHERE rule_id IN (SELECT id FROM rule WHERE analysis_id = ?)", (aid,))
+    conn.execute("DELETE FROM rule WHERE analysis_id = ?", (aid,))
+    for tbl in ("signal", "argument", "scenario", "assumption", "projection", "result", "narrative"):
+        conn.execute(f"DELETE FROM {tbl} WHERE analysis_id = ?", (aid,))
+    conn.execute("DELETE FROM analysis WHERE id = ?", (aid,))
+
+
 def cleanup_retention(
     conn: sqlite3.Connection,
     as_of: Optional[str] = None,
@@ -1581,21 +1601,7 @@ def cleanup_retention(
 
     # Delete stale analyses and their child rows (never touches `llm_call` or `reading`)
     for a in stale_analyses:
-        aid = int(a["id"])
-        conn.execute("UPDATE company_strategy_state SET current_analysis_id = NULL WHERE current_analysis_id = ?", (aid,))
-        conn.execute("UPDATE company_strategy_state SET in_progress_analysis_id = NULL WHERE in_progress_analysis_id = ?", (aid,))
-        conn.execute(
-            "UPDATE company_strategy_state SET current_technical_plan_id = NULL "
-            "WHERE current_technical_plan_id IN (SELECT id FROM technical_plan WHERE analysis_id = ?)",
-            (aid,),
-        )
-        conn.execute("DELETE FROM technical_plan WHERE analysis_id = ?", (aid,))
-        conn.execute("DELETE FROM analysis_reconciliation WHERE prev_analysis_id = ? OR new_analysis_id = ?", (aid, aid))
-        conn.execute("DELETE FROM review WHERE analysis_id = ?", (aid,))
-        conn.execute("DELETE FROM rule WHERE analysis_id = ?", (aid,))
-        for tbl in ("signal", "argument", "scenario", "assumption", "projection", "result", "narrative"):
-            conn.execute(f"DELETE FROM {tbl} WHERE analysis_id = ?", (aid,))
-        conn.execute("DELETE FROM analysis WHERE id = ?", (aid,))
+        delete_analysis(conn, int(a["id"]))
 
     # Prune old untracked FAST results
     conn.execute(
