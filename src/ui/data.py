@@ -540,7 +540,7 @@ def list_deep_analyses(strategy_filter: Optional[str] = None, latest_only: bool 
                 "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.mode, "
                 "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, a.price, a.deep_config_version, "
                 "c.ticker, c.name, c.industry, "
-                "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, "
+                "a.strategy_id, "
                 "f.strategy_version, f.run_dir "
                 "FROM analysis a "
                 "JOIN company c ON c.cik=a.cik "
@@ -658,8 +658,8 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
         row = conn.execute(
             "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.mode, "
             "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, "
-            "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
-            "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
+            "a.strategy_id "
+            "FROM analysis a WHERE a.id=?",
             (analysis_id,),
         ).fetchone()
         if not row:
@@ -745,8 +745,8 @@ def load_deep_company_view(analysis_id: int) -> Optional[Dict[str, Any]]:
 
         # Other analyses for the same ticker (history selector)
         siblings = conn.execute(
-            "SELECT a.id, a.cutoff, a.mode, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
-            "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "SELECT a.id, a.cutoff, a.mode, a.strategy_id "
+            "FROM analysis a "
             "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC",
             (a["cik"],),
         ).fetchall()
@@ -1606,8 +1606,8 @@ def load_company_360_view(
             dict(r) for r in conn.execute(
                 "SELECT a.id, a.cutoff, a.price, a.mode, "
                 "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, "
-                "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
-                "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+                "a.strategy_id "
+                "FROM analysis a "
                 "WHERE a.cik=? AND a.stage='done' ORDER BY a.id DESC",
                 (cik,),
             ).fetchall()
@@ -1934,10 +1934,10 @@ def _build_company_tracking(
                     "last_checked": r["last_checked"],
                 })
             else:
-                color = "red" if st_raw in ("TRIGGERED", "MISSED", "BROKEN") else ("green" if st_raw in ("MET", "CONFIRMED", "OK") else "amber")
+                color = "red" if st_raw in ("TRIGGERED", "MISSED", "BROKEN") else ("green" if st_raw == "MET" else "amber")
                 st_es = {
                     "MISSED": "Incumplido", "TRIGGERED": "Incumplido", "BROKEN": "Incumplido",
-                    "MET": "Cumplido", "CONFIRMED": "Cumplido", "OK": "Cumplido", "PENDING": "Pendiente",
+                    "MET": "Cumplido", "PENDING": "Pendiente",
                 }.get(st_raw, st_raw)
                 confirm_rules.append({
                     "id": r["id"],
@@ -2106,8 +2106,8 @@ def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = 
     try:
         cur = conn.execute(
             "SELECT a.id, a.cik, a.cutoff, a.mode, c.ticker, c.name, "
-            "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
-            "FROM analysis a JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+            "a.strategy_id "
+            "FROM analysis a JOIN company c ON c.cik=a.cik "
             "WHERE a.id=? AND a.stage='done'",
             (new_analysis_id,),
         ).fetchone()
@@ -2115,9 +2115,9 @@ def load_deep_diff_view(new_analysis_id: int, prev_analysis_id: Optional[int] = 
             return None
         sid = cur["strategy_id"]
         siblings = conn.execute(
-            "SELECT a.id, a.cutoff, a.mode, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id "
-            "FROM analysis a LEFT JOIN fast_run f ON f.id=a.fast_run_id "
-            "WHERE a.cik=? AND COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '')=? "
+            "SELECT a.id, a.cutoff, a.mode, a.strategy_id "
+            "FROM analysis a "
+            "WHERE a.cik=? AND a.strategy_id=? "
             "AND a.stage='done' AND a.mode='llm' ORDER BY a.id DESC",
             (cur["cik"], sid),
         ).fetchall()
@@ -2245,9 +2245,11 @@ def calendar_events_for_fullcalendar(
             est = r["status"] != "confirmed"
             prefix = "~ " if est else ""
             short_kind = _CAL_SHORT_ES.get(r["event_type"], r["title"])
+            strategy = strategy_label(r["strategy_id"]) if r["strategy_id"] else ""
+            caption = f"{short_kind} · {strategy} · {r['detail'] or r['title']}" if strategy else short_kind
             fc.append({
                 "id": str(r["id"]),
-                "title": f"{prefix}{r['ticker']} · {short_kind}",
+                "title": f"{prefix}{r['ticker']} · {caption}",
                 "start": r["event_date"],
                 "allDay": True,
                 "url": r["url"],
@@ -2256,6 +2258,7 @@ def calendar_events_for_fullcalendar(
                 "classNames": ["fc-ev-estimated"] if est else [],
                 "extendedProps": {
                     "ticker": r["ticker"],
+                    "strategy_label": strategy,
                     "full_title": r["title"],
                     "kind_es": _CAL_KIND_ES.get(r["event_type"], r["event_type"]),
                     "event_type": r["event_type"],
@@ -2384,6 +2387,7 @@ def load_news_calendar_view(
         for ev in agenda_raw:
             ev["kind_es"] = _CAL_KIND_ES.get(ev["event_type"], ev["event_type"])
             ev["status_es"] = "Confirmada" if ev["status"] == "confirmed" else "Estimada"
+            ev["strategy_label"] = strategy_label(ev["strategy_id"]) if ev["strategy_id"] else ""
 
         fc_start = (today_d - timedelta(days=30)).isoformat()
         fc_end = (today_d + timedelta(days=180)).isoformat()
@@ -2479,9 +2483,8 @@ def _upcoming_15_days(conn: Optional[sqlite3.Connection], today_iso: str) -> Lis
             marks = ",".join("?" for _ in cur_ids)
             ms = conn.execute(
                 "SELECT r.deadline, r.description, c.ticker, "
-                "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, a.id AS analysis_id "
+                "a.strategy_id, a.id AS analysis_id "
                 "FROM rule r JOIN analysis a ON a.id=r.analysis_id JOIN company c ON c.cik=a.cik "
-                "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
                 f"WHERE r.kind='confirm' AND r.deadline IS NOT NULL AND r.deadline >= ? AND r.deadline <= ? "
                 f"AND a.id IN ({marks}) "
                 "ORDER BY r.deadline ASC",

@@ -15,7 +15,6 @@ from src.deep import llm
 from src.labels import normalize_strategy_id
 
 
-_STRAT_EXPR = "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '')"
 _FACTS_EXPR = "COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff)"
 _PREVALENCE_ORDER = (
     f"{_FACTS_EXPR} DESC, "
@@ -26,7 +25,7 @@ _PREVALENCE_ORDER = (
 
 _SELECT_COLS = (
     "a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, "
-    f"{_STRAT_EXPR} AS strategy_id, "
+    "a.strategy_id, "
     f"{_FACTS_EXPR} AS facts_as_of, "
     "a.deep_config_version, a.deep_profile_version, a.inputs_key, a.code_commit, a.price, a.created_at, a.updated_at, "
     "c.ticker, c.name, c.industry, c.sic, f.run_dir, f.data_cutoff, f.strategy_version"
@@ -67,7 +66,7 @@ def current_analysis(
     where = ["a.cik = ?", "a.stage = 'done'"]
     params: List[Any] = [ck]
     if sid:
-        where.append(f"UPPER({_STRAT_EXPR}) = ?")
+        where.append("UPPER(a.strategy_id) = ?")
         params.append(sid)
     if cutoff:
         where.append("a.cutoff <= ?")
@@ -145,13 +144,13 @@ def current_analyses(
     if exclude_controls:
         where.append("COALESCE(f.is_control, 0) = 0 AND instr(COALESCE(f.run_dir, ''), 'control_') = 0")
     if sid:
-        where.append(f"UPPER({_STRAT_EXPR}) = ?")
+        where.append("UPPER(a.strategy_id) = ?")
         params.append(sid)
 
     sql = (
         "WITH ranked AS ("
         f"  SELECT {_SELECT_COLS}, "
-        f"         ROW_NUMBER() OVER (PARTITION BY a.cik, UPPER({_STRAT_EXPR}) ORDER BY {_PREVALENCE_ORDER}) AS rn "
+        f"         ROW_NUMBER() OVER (PARTITION BY a.cik, UPPER(a.strategy_id) ORDER BY {_PREVALENCE_ORDER}) AS rn "
         "  FROM analysis a "
         "  LEFT JOIN company c ON c.cik = a.cik "
         "  LEFT JOIN fast_run f ON f.id = a.fast_run_id "
@@ -197,13 +196,13 @@ def previous_analysis_id(
     params: List[Any] = [cik, before_id]
     sid = _norm_strategy(strategy_id)
     if sid:
-        where.append(f"UPPER({_STRAT_EXPR}) = ?")
+        where.append("UPPER(a.strategy_id) = ?")
         params.append(sid)
     if mode:
         where.append("a.mode = ?")
         params.append(mode)
     row = conn.execute(
-        "SELECT a.id FROM analysis a LEFT JOIN fast_run f ON f.id = a.fast_run_id "
+        "SELECT a.id FROM analysis a "
         f"WHERE {' AND '.join(where)} ORDER BY a.id DESC LIMIT 1",
         tuple(params),
     ).fetchone()
@@ -239,9 +238,9 @@ def in_progress_analyses(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         "AND COALESCE(f.is_control, 0) = 0 "
         "AND instr(COALESCE(f.run_dir, ''), 'control_') = 0 "
         "AND NOT EXISTS ("
-        "  SELECT 1 FROM analysis b LEFT JOIN fast_run fb ON fb.id = b.fast_run_id "
+        "  SELECT 1 FROM analysis b "
         "  WHERE b.cik = a.cik "
-        "    AND UPPER(COALESCE(NULLIF(b.strategy_id, ''), fb.strategy_id, '')) = UPPER(COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '')) "
+        "    AND UPPER(b.strategy_id) = UPPER(a.strategy_id) "
         "    AND b.stage = 'done' "
         "    AND b.id > a.id "
         "    AND (b.mode = a.mode OR COALESCE(NULLIF(b.facts_as_of, ''), b.cutoff) > COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff))"
@@ -275,24 +274,21 @@ def pending_llm_triggers(
     """Open DEEP-review triggers for `(cik, strategy_id)` that require reading documents with an LLM."""
     numeric = set(resolvable_without_llm_types())
     sid = _norm_strategy(strategy_id)
-    try:
-        if sid:
-            rows = conn.execute(
-                "SELECT id, event_type, event_date, title, detail, url "
-                "FROM monitoring_event "
-                "WHERE cik = ? AND (UPPER(strategy_id) = ? OR strategy_id = '') "
-                "AND recommends_deep = 1 AND status IN ('unread', 'read') "
-                "ORDER BY event_date DESC, id DESC",
-                (cik, sid),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT id, event_type, event_date, title, detail, url "
-                "FROM monitoring_event "
-                "WHERE cik = ? AND recommends_deep = 1 AND status IN ('unread', 'read') "
-                "ORDER BY event_date DESC, id DESC",
-                (cik,),
-            ).fetchall()
-    except sqlite3.OperationalError:
-        return []
+    if sid:
+        rows = conn.execute(
+            "SELECT id, event_type, event_date, title, detail, url "
+            "FROM monitoring_event "
+            "WHERE cik = ? AND (UPPER(strategy_id) = ? OR strategy_id = '') "
+            "AND recommends_deep = 1 AND status IN ('unread', 'read') "
+            "ORDER BY event_date DESC, id DESC",
+            (cik, sid),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, event_type, event_date, title, detail, url "
+            "FROM monitoring_event "
+            "WHERE cik = ? AND recommends_deep = 1 AND status IN ('unread', 'read') "
+            "ORDER BY event_date DESC, id DESC",
+            (cik,),
+        ).fetchall()
     return [dict(r) for r in rows if r["event_type"] not in numeric]

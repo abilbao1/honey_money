@@ -276,10 +276,10 @@ def s_curve_from_share_target(rev0: float, sector_rev0: float, sector_g: float,
     """Deterministic logistic S-curve given current company revenue, SEC listed sector size/growth,
     and target share at Year `horizon`. Computes year-by-year growth (A1..A5), 5y CAGR, and Year-5
     / saturated long-run growth."""
-    th = (_tri_cfg().get("terminal_hints") or {})
+    th = _tri_cfg()["terminal_hints"]
     if rev0 <= 0 or sector_rev0 <= 0:
-        lo_fb = float(th.get("fallback_min_rate", -0.02))
-        hi_h = float(th.get("max_hint_rate", 0.03))
+        lo_fb = float(th["fallback_min_rate"])
+        hi_h = float(th["max_hint_rate"])
         return {"cagr_5y": sector_g, "year5_growth": sector_g, "terminal_hint": min(hi_h, max(lo_fb, sector_g)), "path": []}
     s0 = max(1e-5, min(0.95, rev0 / sector_rev0))
     s_tgt = max(1e-5, min(0.90, target_share_5y))
@@ -306,7 +306,7 @@ def s_curve_from_share_target(rev0: float, sector_rev0: float, sector_g: float,
     y5_g = path[-1]["growth"] if path else sector_g
     # Long-run terminal hint: as share movement tapers, company converges toward sector growth
     term_raw = 0.65 * sector_g + 0.35 * y5_g
-    term_hint = max(float(th.get("min_rate", -0.025)), min(float(th.get("max_hint_rate", 0.03)), term_raw))
+    term_hint = max(float(th["min_rate"]), min(float(th["max_hint_rate"]), term_raw))
     return {
         "share0": s0,
         "target_share_5y": s_tgt,
@@ -480,7 +480,7 @@ def historical_analogs(cik: str, rev0: float, g1: Optional[float], g3: Optional[
     paths = [r["path5"] for r in top if r["path5"] is not None]
     curve5 = [statistics.median(p[i] for p in paths) for i in range(5)] if len(paths) >= 10 else None
     y5_med = curve5[-1] if curve5 else statistics.median(c5s)
-    th = (_tri_cfg().get("terminal_hints") or {})
+    th = _tri_cfg()["terminal_hints"]
     return {
         "mode": mode,
         "k": len(top),
@@ -491,7 +491,7 @@ def historical_analogs(cik: str, rev0: float, g1: Optional[float], g3: Optional[
         "cagr_5y_p75": c5s[int(0.75 * len(c5s))],
         "curve5": curve5,
         "year5_median_growth": y5_med,
-        "terminal_hint": max(float(th.get("min_rate", -0.025)), min(float(th.get("max_hint_rate", 0.03)), y5_med)),
+        "terminal_hint": max(float(th["min_rate"]), min(float(th["max_hint_rate"]), y5_med)),
     }
 
 
@@ -747,17 +747,17 @@ def assemble(bu_py: Dict[str, Any], bu_llm: Optional[Dict[str, Any]],
     high_disc = spread >= float(_tri_cfg()["discrepancy_high_pts"])
 
     # Data-anchored terminal growth hints for bear / base / bull (from config/deep.json)
-    th = (_tri_cfg().get("terminal_hints") or {})
-    min_r = float(th.get("min_rate", -0.025))
-    max_base = float(th.get("max_base_rate", 0.025))
-    max_bull = float(th.get("max_bull_rate", 0.032))
-    def_mid = float(th.get("default_mid_rate", 0.015))
-    bear_off = float(th.get("bear_offset", 0.02))
-    bear_gap = float(th.get("bear_min_gap", 0.005))
-    bull_gap = float(th.get("bull_min_gap", 0.004))
-    bull_def = float(th.get("bull_default_offset", 0.007))
-    bull_sb = float(th.get("bull_slope_base", 0.018))
-    bull_sf = float(th.get("bull_slope_factor", 0.20))
+    th = _tri_cfg()["terminal_hints"]
+    min_r = float(th["min_rate"])
+    max_base = float(th["max_base_rate"])
+    max_bull = float(th["max_bull_rate"])
+    def_mid = float(th["default_mid_rate"])
+    bear_off = float(th["bear_offset"])
+    bear_gap = float(th["bear_min_gap"])
+    bull_gap = float(th["bull_min_gap"])
+    bull_def = float(th["bull_default_offset"])
+    bull_sb = float(th["bull_slope_base"])
+    bull_sf = float(th["bull_slope_factor"])
 
     term_refs = [x for x in (w2_term, w3_term) if x is not None]
     raw_mid = statistics.mean(term_refs) if term_refs else def_mid

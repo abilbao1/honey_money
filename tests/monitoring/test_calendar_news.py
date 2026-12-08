@@ -4,10 +4,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
+from fastapi.testclient import TestClient
 
 from src.db import connect
 from src.monitoring.calendar import list_calendar_events, sync_calendar
 from src.monitoring.news import grouped_recent_news, sync_company_news
+from src.screening.config.settings import settings
+from src.ui.app import create_app
 
 
 def _seed_companies(conn):
@@ -62,6 +65,30 @@ def test_news_context_only_grouped_and_deduplicated(tmp_path: Path):
     assert groups[0]["ticker"] == "FHI"  # Portfolio prioritized
     assert groups[0]["total_count"] == 2
     conn.close()
+
+
+def test_calendar_identifies_each_same_day_milestone_by_strategy_and_rule(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    with connect(tmp_path / "federales.db") as conn:
+        _seed_companies(conn)
+        conn.executemany(
+            "INSERT INTO calendar_event (cik, ticker, strategy_id, event_type, event_date, status, "
+            "source, title, detail, dedup_key, updated_at) VALUES "
+            "('0000910521', 'DECK', ?, 'milestone', '2026-12-10', 'confirmed', "
+            "'deep_rule', 'Hito DEEP', ?, ?, '2026-11-30')",
+            [
+                ("VALUE_INVESTING", "Alcanzar la guía de ingresos", "ms:10:1"),
+                ("VALUE_INVESTING", "Alcanzar la guía de BPA", "ms:10:2"),
+                ("MID_LARGE_COMPOUNDER", "Alcanzar la guía de ingresos", "ms:12:3"),
+            ],
+        )
+    with TestClient(create_app()) as client:
+        response = client.get("/api/calendar/events", params={"start": "2026-12-01", "end": "2026-12-31"})
+    assert response.status_code == 200
+    events = response.json()
+    assert len({event["title"] for event in events}) == len(events) == 3
+    assert {event["extendedProps"]["strategy_label"] for event in events} == {"Value Investing", "Compounders"}
+    assert {event["url"].rsplit("=", 1)[-1] for event in events} == {"VALUE_INVESTING", "MID_LARGE_COMPOUNDER"}
 
 
 def test_unified_calendar_hierarchy_and_clean_dividends(tmp_path: Path):

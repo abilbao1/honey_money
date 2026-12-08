@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "federales"
 version = "0.1.0"
 description = "FAST: strategy filter, quality and valuation scores and DEEP selection for US equities"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 # Exact versions: FAST output depends on them (see requirements.txt for the full pinned set).
 dependencies = [
     "fastapi==0.165.0",

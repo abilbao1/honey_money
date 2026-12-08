@@ -95,14 +95,14 @@ def compute_diff(conn: sqlite3.Connection, prev_id: int, new_id: int) -> Dict[st
     rcfg = load_mon_cfg()["reconcile"]
     row_new = conn.execute(
         "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, a.price, a.deep_config_version, "
-        "c.ticker, c.name, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
-        "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
+        "c.ticker, c.name, a.strategy_id FROM analysis a "
+        "JOIN company c ON c.cik=a.cik WHERE a.id=?",
         (new_id,),
     ).fetchone()
     row_prev = conn.execute(
         "SELECT a.id, a.cik, a.fast_run_id, a.cutoff, a.stage, a.mode, a.price, a.deep_config_version, "
-        "c.ticker, c.name, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
-        "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
+        "c.ticker, c.name, a.strategy_id FROM analysis a "
+        "JOIN company c ON c.cik=a.cik WHERE a.id=?",
         (prev_id,),
     ).fetchone()
     if not row_new or not row_prev:
@@ -431,8 +431,8 @@ def reconcile(
     """Computes & persists deterministic diff and optionally runs/enqueues the `reconcile:` LLM stage."""
     row = conn.execute(
         "SELECT a.id, a.cik, a.cutoff, a.mode, c.ticker, c.name, "
-        "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
-        "JOIN company c ON c.cik=a.cik LEFT JOIN fast_run f ON f.id=a.fast_run_id WHERE a.id=?",
+        "a.strategy_id FROM analysis a "
+        "JOIN company c ON c.cik=a.cik WHERE a.id=?",
         (new_analysis_id,),
     ).fetchone()
     if not row or row["mode"] != "llm":
@@ -584,8 +584,7 @@ def load_reconciliation(conn: sqlite3.Connection, new_analysis_id: int) -> Optio
             "updated_at": row["updated_at"],
         }
     a = conn.execute(
-        "SELECT a.cik, a.mode, COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id FROM analysis a "
-        "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
+        "SELECT a.cik, a.mode, a.strategy_id FROM analysis a "
         "WHERE a.id=? AND a.stage='done' AND a.mode='llm'",
         (new_analysis_id,),
     ).fetchone()

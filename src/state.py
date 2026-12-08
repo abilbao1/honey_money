@@ -902,18 +902,15 @@ def recommended_tasks(conn: sqlite3.Connection, as_of: Optional[str] = None) -> 
         })
 
     # 5b. Overextension technical-exit tasks for open Portfolio positions (vProf < threshold -> run/check Technical)
-    try:
-        ov_rows = conn.execute(
-            "SELECT e.cik, e.strategy_id, e.ticker, e.event_type, e.event_date, e.title, e.payload_json "
-            "FROM monitoring_event e "
-            "JOIN portfolio_position p ON p.cik = e.cik AND p.strategy_id = e.strategy_id AND p.status = 'open' "
-            "WHERE e.event_type IN ('overextension_watch', 'overextension_step1', 'overextension_exit') "
-            "AND e.status IN ('unread', 'read') "
-            "ORDER BY CASE e.event_type WHEN 'overextension_exit' THEN 0 WHEN 'overextension_step1' THEN 1 ELSE 2 END, "
-            "e.event_date DESC, e.id DESC"
-        ).fetchall()
-    except sqlite3.OperationalError:
-        ov_rows = []
+    ov_rows = conn.execute(
+        "SELECT e.cik, e.strategy_id, e.ticker, e.event_type, e.event_date, e.title, e.payload_json "
+        "FROM monitoring_event e "
+        "JOIN portfolio_position p ON p.cik = e.cik AND p.strategy_id = e.strategy_id AND p.status = 'open' "
+        "WHERE e.event_type IN ('overextension_watch', 'overextension_step1', 'overextension_exit') "
+        "AND e.status IN ('unread', 'read') "
+        "ORDER BY CASE e.event_type WHEN 'overextension_exit' THEN 0 WHEN 'overextension_step1' THEN 1 ELSE 2 END, "
+        "e.event_date DESC, e.id DESC"
+    ).fetchall()
     seen_ov_pairs = set()
     for ovr in ov_rows:
         pair_key = (ovr["cik"], ovr["strategy_id"])
@@ -1494,18 +1491,18 @@ def cleanup_retention(
     as_of: Optional[str] = None,
     dry_run: bool = False,
 ) -> Dict[str, Any]:
-    """Applies approved retention policy (D3):
+    """Prune derived data using the windows in the monitoring configuration.
     - Keeps Portfolio (open & closed), active Watchlist, all DEEP analyses of Portfolio/Watchlist
-      companies, `llm_call` / `reading`, latest FAST cohort per strategy, and Macro <= 90 days.
-    - After `retention_days` (14d), prunes:
+      companies, `llm_call` / `reading`, latest FAST cohort per strategy, and the recent Macro history.
+    - After `retention_days`, prunes:
       * non-tracked companies from older FAST cohorts (keeping rows of tracked companies for Seguimiento);
-      * unfinished or untracked DEEP analyses + technical plans older than 14 days;
+      * unfinished or untracked DEEP analyses + technical plans past the cutoff;
       * control runs not linked to tracked companies;
-      * Macro snapshots older than `macro_retention_days` (90d), always keeping the latest one.
+      * Macro snapshots older than `macro_retention_days`, always keeping the latest one.
     """
     today = date.fromisoformat(_today_iso(as_of))
     fcfg = freshness_config()
-    cutoff_14d = (today - timedelta(days=fcfg["retention_days"])).isoformat()
+    retention_cutoff = (today - timedelta(days=fcfg["retention_days"])).isoformat()
     cutoff_macro = (today - timedelta(days=fcfg["macro_retention_days"])).isoformat()
     changes_before = conn.total_changes
 
@@ -1531,7 +1528,7 @@ def cleanup_retention(
         ).fetchall()
     }
 
-    # 1. Untracked or abandoned DEEP analyses older than 14 days
+    # 1. Untracked or abandoned DEEP analyses past the cutoff
     stale_analyses = [
         dict(r)
         for r in conn.execute(
@@ -1541,21 +1538,21 @@ def cleanup_retention(
         if int(r["id"]) not in protected_aids
         and (
             int(r["is_control"]) == 1
-            or (r["stage"] != "done" and str(r["updated_at"] or r["cutoff"] or "")[:10] < cutoff_14d)
-            or (r["cik"] not in protected_ciks and str(r["cutoff"] or "")[:10] < cutoff_14d)
+            or (r["stage"] != "done" and str(r["updated_at"] or r["cutoff"] or "")[:10] < retention_cutoff)
+            or (r["cik"] not in protected_ciks and str(r["cutoff"] or "")[:10] < retention_cutoff)
         )
     ]
 
-    # 2. Old FAST company results (not latest cohort, not protected CIK, older than 14 days)
+    # 2. Old FAST company results (not latest cohort, not protected CIK, past the cutoff)
     stale_fast_rows = int(conn.execute(
         "SELECT COUNT(*) FROM fast_company_result fr "
         "JOIN fast_run f ON f.id = fr.fast_run_id "
         "WHERE f.is_latest = 0 AND f.data_cutoff < ? "
         "AND fr.cik NOT IN (SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active')",
-        (cutoff_14d,),
+        (retention_cutoff,),
     ).fetchone()[0])
 
-    # 3. Old Macro snapshots (> 90 days, never deleting the latest one)
+    # 3. Old Macro snapshots (always keep the latest)
     latest_macro = conn.execute("SELECT cutoff FROM macro_snapshot ORDER BY cutoff DESC LIMIT 1").fetchone()
     latest_macro_cut = latest_macro["cutoff"] if latest_macro else ""
     stale_macros = [
@@ -1568,7 +1565,7 @@ def cleanup_retention(
 
     summary = {
         "dry_run": dry_run,
-        "cutoff_14d": cutoff_14d,
+        "retention_cutoff": retention_cutoff,
         "cutoff_macro": cutoff_macro,
         "pruned_analyses": [a["id"] for a in stale_analyses],
         "pruned_fast_company_results": stale_fast_rows,
@@ -1602,7 +1599,7 @@ def cleanup_retention(
         "DELETE FROM fast_company_result WHERE fast_run_id IN ("
         "  SELECT id FROM fast_run WHERE is_latest = 0 AND data_cutoff < ?"
         ") AND cik NOT IN (SELECT cik FROM portfolio_position UNION SELECT cik FROM watchlist_item WHERE status = 'active')",
-        (cutoff_14d,),
+        (retention_cutoff,),
     )
 
     # Remove empty non-latest / control fast_run rows no longer referenced by analysis or fast_company_result
@@ -1613,7 +1610,7 @@ def cleanup_retention(
             "WHERE (f.is_control = 1 OR (f.is_latest = 0 AND f.data_cutoff < ?)) "
             "AND NOT EXISTS (SELECT 1 FROM analysis a WHERE a.fast_run_id = f.id) "
             "AND NOT EXISTS (SELECT 1 FROM fast_company_result fr WHERE fr.fast_run_id = f.id)",
-            (cutoff_14d,),
+            (retention_cutoff,),
         ).fetchall()
     ]
     for rid in empty_runs:
@@ -1626,10 +1623,10 @@ def cleanup_retention(
     for mcut in stale_macros:
         conn.execute("DELETE FROM macro_snapshot WHERE cutoff = ?", (mcut,))
 
-    # Prune finished background_task logs older than 14 days
+    # Prune finished background_task logs past the cutoff
     conn.execute(
         "DELETE FROM background_task WHERE status != 'running' AND substr(started_at, 1, 10) < ?",
-        (cutoff_14d,),
+        (retention_cutoff,),
     )
 
     conn.commit()
