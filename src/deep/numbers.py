@@ -52,6 +52,8 @@ def _fcf_sbc_with_meta(cf: CompanyFacts) -> Tuple[List[Tuple[str, float]], Optio
     When an issuer reports fresh quarterly OCF (e.g. Harmony Biosciences / HRMY) but only discloses
     capex annually in its 10-K, recent missing quarters fall back to `latest_annual_capex / 4` as
     long as the annual capex end date is within 18 months (`_ANNUAL_CAPEX_FALLBACK_MAX_DAYS`).
+    Quarters inside the fiscal year that 10-K covers (e.g. Doximity / DOCS, whose Q3 and Q4 capex are
+    missing from companyfacts) get the same `annual / 4`.
     Companies with explicit quarterly capex are completely untouched.
     """
     ocf = quarters(cf, "operating_cash_flow")
@@ -75,7 +77,7 @@ def _fcf_sbc_with_meta(cf: CompanyFacts) -> Tuple[List[Tuple[str, float]], Optio
                 gap = (date.fromisoformat(str(e)[:10]) - ann_date).days
             except ValueError:
                 gap = _ANNUAL_CAPEX_FALLBACK_MAX_DAYS + 1
-            if 0 < gap <= _ANNUAL_CAPEX_FALLBACK_MAX_DAYS:
+            if -365 < gap <= _ANNUAL_CAPEX_FALLBACK_MAX_DAYS:
                 out.append((e, v - (ann[1] / 4.0) - sbc.get(e, 0.0)))
                 fallback_quarters += 1
     meta = (
@@ -116,6 +118,12 @@ def history(cf: CompanyFacts, tax: float) -> Dict[str, Optional[float]]:
             "reinvestment_rate": statistics.mean(rates) if full(rates) else None, "sales_to_capital": s2c}
 
 
+def has_starting_point(cf: CompanyFacts) -> bool:
+    """True when the last 12 months of revenue (positive) and of FCF − SBC are both available."""
+    rev, cash = ttm(quarters(cf, "revenue")), ttm(_fcf_sbc(cf))
+    return bool(rev and rev[1] > 0 and cash is not None)
+
+
 def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_offs: Dict[str, Any],
          share_change: Optional[float], tax: float) -> Tuple[V.Base, List[Signal]]:
     """Starting point and the signals of the starting margin (reported and without one-offs)."""
@@ -131,7 +139,7 @@ def base(cf: CompanyFacts, price: float, shares: float, net_debt: float, one_off
             margin,
             rev[0],
             f"(FCF − remuneración en acciones) / ingresos, 12 meses · "
-            f"capex trimestral ausente en {capex_fb['quarters_prorated']} trimestre(s) reciente(s): "
+            f"capex trimestral ausente en {capex_fb['quarters_prorated']} trimestre(s): "
             f"prorrateado del último 10-K ({capex_fb['annual_capex'] / 1e6:,.2f} M$ a {capex_fb['annual_as_of']})",
         ))
     if one_offs["items"]:

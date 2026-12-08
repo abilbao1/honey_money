@@ -614,6 +614,10 @@ def analyse(
     ngv_ps = by_pre.get("no_growth_value_per_share")
     has_ngv = "no_growth_value_per_share" in wanted
     b = reported = None
+    if market and not N.has_starting_point(cf):
+        logger.warning(f"  {comp.ticker}: sin 12 meses completos de ingresos y de flujo de caja (FCF - SBC); "
+                       "se sigue sin valoración (escenarios ni DCF inverso)")
+        market = None
     if market:
         rev_end = S.quarters(cf, "revenue")[0][0]
         if no_llm:

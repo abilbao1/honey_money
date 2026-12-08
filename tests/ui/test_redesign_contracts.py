@@ -183,6 +183,24 @@ def test_annual_capex_proration_fallback_and_quarterly_untouched():
     rows_stale, meta_stale = deep_numbers._fcf_sbc_with_meta(cf_stale)
     assert meta_stale is None
     assert len(rows_stale) == 1
+    # Case 4: DOCS-like gaps inside the fiscal year the latest 10-K covers -> also prorated
+    cap_in_year = [_mk_fact("2026-09-30", 3_000_000.0), _mk_fact("2026-06-30", 3_000_000.0)]
+    cf_in_year = CompanyFacts(
+        cik="0001516513", standard="US-GAAP", currency="USD", filer_category="large",
+        latest_period_end="2026-09-30", fiscal_years=["2026-03-31"],
+        quarters={"revenue": rev, "operating_cash_flow": ocf, "capex": cap_in_year, "stock_based_compensation": sbc},
+        annual={"capex": {"2026-03-31": _mk_fact("2026-03-31", 8_000_000.0, form="10-K")}},
+        instants={},
+    )
+    rows_in_year, meta_in_year = deep_numbers._fcf_sbc_with_meta(cf_in_year)
+    assert meta_in_year["quarters_prorated"] == 2
+    # 280M minus (3M + 3M actual + 2 * 2M prorated) = 270M
+    assert sum(v for _, v in rows_in_year) == pytest.approx(270_000_000.0)
+    assert deep_numbers.has_starting_point(cf_in_year)
+
+    # Without 12 months of FCF − SBC there is no starting point: DEEP must skip valuation instead of crashing
+    assert deep_numbers.has_starting_point(cf_full)
+    assert not deep_numbers.has_starting_point(cf_stale)
 
 
 def test_prune_orphan_queue_files_and_agent_retry(tmp_path: Path, monkeypatch):
