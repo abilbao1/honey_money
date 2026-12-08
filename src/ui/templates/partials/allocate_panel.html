@@ -163,7 +163,7 @@
                 <td><span class="fed-pill fed-pill-none">{{ ex.strategy_label }}</span></td>
                 <td class="text-end num">{{ ex.price_usd|usd(2) }} / {{ ex.max_acceptable_price|usd(2) }}</td>
                 <td class="text-end num">{{ ex.expected_return|pct(1) }}</td>
-                <td class="text-secondary">{{ ex.reason|replace('Portfolio', 'Cartera')|replace('LLM', 'IA') }}</td>
+                <td class="text-secondary">{{ ex.reason|replace('Portfolio', 'Cartera') }}</td>
               </tr>
               {% endfor %}
             </tbody>

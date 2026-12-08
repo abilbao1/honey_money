@@ -9,7 +9,7 @@
       <select class="form-select form-select-sm" style="width: auto;" onchange="window.location='/deep/' + this.value">
         {% for sib in view.siblings %}
           <option value="{{ sib.id }}" {% if sib.id == view.id %}selected{% endif %}>
-            Análisis #{{ sib.id }} · {{ sib.strategy_id|strategy }} ({{ sib.cutoff }} · {{ 'Mecánico' if sib.mode == 'mechanical' else 'Con IA' }})
+            Análisis #{{ sib.id }} · {{ sib.strategy_id|strategy }} ({{ sib.cutoff }} · {{ 'Mecánico' if sib.mode == 'mechanical' else 'Con LLM' }})
           </option>
         {% endfor %}
       </select>
@@ -38,7 +38,7 @@
                 class="btn btn-sm {% if ps.needs_deep_review %}btn-danger{% elif ps.can_upgrade_deep %}btn-outline-primary{% else %}btn-outline-secondary{% endif %}"
                 title="Rehace el análisis desde cero y muestra las diferencias"
                 {% if pair_busy %}disabled{% endif %}>
-          {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% elif ps.needs_deep_review %}Revisar DEEP de {{ view.ticker }}{% else %}Actualizar DEEP{% endif %}
+          {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con LLM{% elif ps.needs_deep_review %}Revisar DEEP de {{ view.ticker }}{% else %}Actualizar DEEP{% endif %}
         </button>
       </form>
     {% else %}

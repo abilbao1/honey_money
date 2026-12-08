@@ -858,10 +858,29 @@ details.q-detail[open] > summary {
   background-color: transparent !important;
   border-right-color: var(--hm-border) !important;
 }
+.tabulator .tabulator-header .tabulator-col.tabulator-sortable .tabulator-col-title {
+  padding-right: 18px !important;
+}
+.tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover {
+  background-color: var(--hm-surface-hover) !important;
+  color: var(--hm-ink) !important;
+}
+.tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover .tabulator-col-title {
+  color: var(--hm-ink) !important;
+}
 .tabulator .tabulator-header .tabulator-col .tabulator-col-title {
   font-size: 0.76rem;
   font-weight: 700;
   color: var(--hm-ink-muted);
+}
+.tabulator-tooltip,
+.tabulator-popup-container {
+  background: var(--hm-surface) !important;
+  color: var(--hm-ink) !important;
+  border: 1px solid var(--hm-border-strong) !important;
+  box-shadow: var(--hm-shadow-md) !important;
+  border-radius: 6px !important;
+  padding: 4px 8px !important;
 }
 .tabulator .tabulator-tableholder .tabulator-table {
   background-color: var(--hm-surface) !important;

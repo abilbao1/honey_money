@@ -1,17 +1,174 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% set cur_tab = active_tab|default('diario') %}
+{% set nv = news_view %}
+
+<!-- 3 clean tabs: Diario | Noticias | Calendario -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+  <nav class="hm-tabs mb-0 flex-grow-1" role="tablist" aria-label="Secciones de diario, noticias y calendario">
+    <a href="/journal?tab=diario" class="hm-tab {% if cur_tab == 'diario' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'diario' else 'false' }}">
+      Diario
+      {% if view.notes %}<span class="hm-tab-count">{{ view.notes|length }}</span>{% endif %}
+    </a>
+    <a href="/journal?tab=noticias&scope={{ nv.scope if nv else 'all' }}" class="hm-tab {% if cur_tab == 'noticias' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'noticias' else 'false' }}">
+      Noticias
+      {% if nv and nv.news_groups %}<span class="hm-tab-count">{{ nv.news_groups|length }}</span>{% endif %}
+    </a>
+    <a href="/journal?tab=calendario&scope={{ nv.scope if nv else 'all' }}&event_type={{ nv.event_type if nv else 'all' }}&agenda_days={{ nv.agenda_days if nv else 30 }}" class="hm-tab {% if cur_tab == 'calendario' %}active{% endif %}" role="tab" aria-selected="{{ 'true' if cur_tab == 'calendario' else 'false' }}">
+      Calendario
+      {% if nv and nv.agenda %}<span class="hm-tab-count">{{ nv.agenda|length }}</span>{% endif %}
+    </a>
+  </nav>
+  {% if cur_tab in ('noticias', 'calendario') %}
+  <div class="pb-2">
+    <a href="/?tab=revision" class="btn btn-sm btn-outline-secondary">Ver avisos y cambios en Inicio →</a>
+  </div>
+  {% endif %}
+</div>
+<div class="border-bottom mb-4" style="margin-top:-1px;"></div>
+
+{% if cur_tab == 'noticias' %}
+<!-- ==================== TAB 2: NOTICIAS ==================== -->
+<div class="card">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="card-title m-0">Noticias recientes</h3>
+    <span class="text-secondary small">{{ nv.tracked_count }} empresa(s) en Cartera y Watchlist</span>
+  </div>
+  {% if nv and nv.news_groups %}
+  <div class="card-body">
+    <div class="row row-cards">
+      {% for g in nv.news_groups %}
+      <div class="col-md-6">
+        <div class="border rounded p-3 h-100" style="background:var(--hm-surface-subtle);">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <a href="/company/{{ g.ticker }}?tab=novedades&from=journal" class="fw-bold text-decoration-none">{{ g.ticker }}</a>
+              <span class="text-secondary small">{{ g.name }}</span>
+              {% if g.has_active_trigger %}
+                <span class="fed-pill fed-pill-red ms-1" style="font-size:0.68rem;">Con aviso activo</span>
+              {% endif %}
+            </div>
+            <span class="fed-pill fed-pill-none" style="font-size:0.7rem;">{{ g.total_count }} {{ 'titular' if g.total_count == 1 else 'titulares' }}</span>
+          </div>
+          <ul class="list-unstyled mb-0 small">
+            {% for art in g.articles %}
+            <li class="mb-2 pb-2 {% if not loop.last %}border-bottom{% endif %}">
+              <span class="text-secondary num">{{ art.published_at }}</span>
+              {% if art.source %}<span class="text-secondary">· {{ art.source }}</span>{% endif %}
+              <div class="mt-1">
+                {% if art.url %}
+                  <a href="{{ art.url }}" target="_blank" rel="noopener" class="fw-medium">{{ art.headline }}</a>
+                {% else %}
+                  <span class="fw-medium">{{ art.headline }}</span>
+                {% endif %}
+              </div>
+              {% if art.summary %}<div class="text-secondary mt-1" style="font-size: 0.78rem;">{{ art.summary }}</div>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card-body text-secondary small">
+    Sin titulares recientes almacenados para tus empresas seguidas. Se actualizan automáticamente al iniciar la aplicación si tienes configurada tu clave de Finnhub en <code>.env</code>.
+  </div>
+  {% endif %}
+</div>
+
+{% elif cur_tab == 'calendario' %}
+<!-- ==================== TAB 3: CALENDARIO ==================== -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small">
+  <div class="btn-group btn-group-sm" role="group" aria-label="Ámbito">
+    <a href="/journal?tab=calendario&scope=all&event_type={{ nv.event_type }}&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.scope == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Todas</a>
+    <a href="/journal?tab=calendario&scope=portfolio&event_type={{ nv.event_type }}&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.scope == 'portfolio' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Cartera</a>
+    <a href="/journal?tab=calendario&scope=watchlist&event_type={{ nv.event_type }}&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.scope == 'watchlist' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Watchlist</a>
+  </div>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Tipo">
+    <a href="/journal?tab=calendario&scope={{ nv.scope }}&event_type=all&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.event_type == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Todo</a>
+    <a href="/journal?tab=calendario&scope={{ nv.scope }}&event_type=earnings&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.event_type == 'earnings' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Resultados</a>
+    <a href="/journal?tab=calendario&scope={{ nv.scope }}&event_type=dividend&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.event_type == 'dividend' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Dividendos</a>
+    <a href="/journal?tab=calendario&scope={{ nv.scope }}&event_type=milestone&agenda_days={{ nv.agenda_days }}" class="btn {% if nv.event_type == 'milestone' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Hitos DEEP</a>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h3 class="card-title m-0">Calendario de empresas seguidas</h3>
+        <div class="d-flex flex-wrap gap-2 small">
+          <span class="badge" style="background:#2563eb;color:#fff;">Resultados</span>
+          <span class="badge" style="background:#166534;color:#fff;">Ex-dividendo</span>
+          <span class="badge" style="background:#0f766e;color:#fff;">Pago div.</span>
+          <span class="badge" style="background:#8c5608;color:#fff;">Hito DEEP</span>
+          <span class="fed-pill fed-pill-none" style="font-size:0.68rem;">Discontinuo = Estimada</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="federales-calendar"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <h3 class="card-title m-0">Agenda ({{ nv.agenda_days }} d)</h3>
+        <div class="btn-group btn-group-sm">
+          {% for d in nv.agenda_windows or [nv.agenda_days] %}
+            <a href="/journal?tab=calendario&scope={{ nv.scope }}&event_type={{ nv.event_type }}&agenda_days={{ d }}" class="btn {% if nv.agenda_days == d %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ d }}d</a>
+          {% endfor %}
+        </div>
+      </div>
+      {% if nv.agenda %}
+      <div class="list-group list-group-flush" style="max-height: 540px; overflow-y: auto;">
+        {% for ev in nv.agenda %}
+        <a href="{{ ev.url }}" class="list-group-item list-group-item-action py-2">
+          <div class="d-flex justify-content-between align-items-center gap-2 small">
+            <div>
+              <strong>{{ ev.ticker }}</strong> · {{ ev.kind_es }}
+              <span class="fed-pill {% if ev.status == 'confirmed' %}fed-pill-green{% else %}fed-pill-none{% endif %} ms-1" style="font-size:0.66rem;">
+                {{ ev.status_es }}
+              </span>
+            </div>
+            <span class="num text-secondary">{{ ev.event_date }}</span>
+          </div>
+          <div class="small text-secondary mt-1">{{ ev.detail or ev.title }}</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card-body text-secondary small">
+        No hay eventos programados en los próximos {{ nv.agenda_days }} días para el filtro elegido.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% else %}
+<!-- ==================== TAB 1: DIARIO ==================== -->
 {% set ce = view.closed_eval %}
-{% set j_qs = [] %}
+{% set j_qs = ['tab=diario'] %}
 {% if view.ticker_filter %}{% set _ = j_qs.append('ticker=' ~ view.ticker_filter) %}{% endif %}
 {% if view.strategy_filter %}{% set _ = j_qs.append('strategy=' ~ view.strategy_filter) %}{% endif %}
-{% set journal_return_to = '/journal' ~ (('?' ~ (j_qs|join('&'))) if j_qs else '') %}
+{% set journal_return_to = '/journal?' ~ (j_qs|join('&')) %}
 
 <!-- Top Filters -->
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <form method="get" action="/journal" class="d-flex flex-wrap align-items-center gap-2">
-    <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
-           class="form-control form-control-sm text-uppercase" style="width: 150px;" placeholder="Buscar empresa…" />
+    <input type="hidden" name="tab" value="diario" />
+    <div class="hm-search-group" style="width: 225px;">
+      <input type="search" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
+             placeholder="Buscar ticker o nombre" aria-label="Buscar empresa por ticker o nombre" autocomplete="off" />
+      <button type="submit" class="hm-search-btn" aria-label="Filtrar diario" title="Filtrar diario">
+        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" stroke-width="2.4" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
+      </button>
+    </div>
     <datalist id="journal-tickers">
       {% for tk in view.known_tickers %}<option value="{{ tk }}"></option>{% endfor %}
     </datalist>
@@ -23,7 +180,7 @@
     </select>
     <button type="submit" class="btn btn-sm btn-outline-primary">Filtrar</button>
     {% if view.ticker_filter or view.strategy_filter %}
-      <a href="/journal" class="btn btn-sm btn-ghost-secondary">Limpiar</a>
+      <a href="/journal?tab=diario" class="btn btn-sm btn-ghost-secondary">Limpiar</a>
     {% endif %}
   </form>
   <div class="text-secondary small">
@@ -31,7 +188,7 @@
   </div>
 </div>
 
-<!-- 1. Deterministic Lessons Summary (condensed to 4 columns each so no horizontal scroll) -->
+<!-- 1. Deterministic Lessons Summary -->
 <div class="row row-cards mb-3">
   <div class="col-lg-6">
     <div class="card h-100">
@@ -107,7 +264,7 @@
   </div>
 </div>
 
-<!-- 2. Closed Positions & Post-Sale Evaluation (condensed 5-column layout without scroll) -->
+<!-- 2. Closed Positions & Post-Sale Evaluation -->
 <div class="card mb-3">
   <div class="card-header d-flex align-items-center justify-content-between">
     <h3 class="card-title m-0">Evaluación de posiciones cerradas ({{ ce.positions|length }})</h3>
@@ -162,17 +319,17 @@
   {% endif %}
 </div>
 
-<!-- 3. Personal Dated Notes (preserves active filters on submit/archive) -->
+<!-- 3. Personal Dated Notes -->
 <div class="row row-cards align-items-start">
   <div class="col-lg-5">
     <div class="card">
-      <div class="card-header"><h3 class="card-title m-0">Añadir nota personal</h3></div>
+      <div class="card-header"><h3 class="card-title m-0">Añadir nota</h3></div>
       <div class="card-body">
         <form method="post" action="/journal/note" class="row g-2">
           <input type="hidden" name="return_to" value="{{ journal_return_to }}" />
           <div class="col-4">
             <label class="form-label small mb-1">Ticker</label>
-            <input type="text" name="ticker" value="{{ view.ticker_filter }}" list="journal-tickers"
+            <input type="text" name="ticker" value="{{ view.resolved_ticker or '' }}" list="journal-tickers"
                    class="form-control form-control-sm text-uppercase" placeholder="DECK" required />
           </div>
           <div class="col-4">
@@ -228,4 +385,35 @@
     </div>
   </div>
 </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if active_tab|default('diario') == 'calendario' and news_view %}
+<script src="/static/vendor/fullcalendar.min.js"></script>
+<script src="/static/vendor/fullcalendar-es.min.js"></script>
+<script>
+(function() {
+  var el = document.getElementById("federales-calendar");
+  if (!el || typeof FullCalendar === "undefined") return;
+  var INITIAL_EVENTS = {{ news_view.fc_events|tojson_safe|safe }};
+  var cal = new FullCalendar.Calendar(el, {
+    locale: "es",
+    firstDay: 1,
+    initialView: "dayGridMonth",
+    height: "auto",
+    headerToolbar: { left: "prev,next today", center: "title", right: "dayGridMonth,listMonth" },
+    buttonText: { today: "Hoy", month: "Mes", list: "Agenda" },
+    events: INITIAL_EVENTS,
+    eventDidMount: function(info) {
+      var p = info.event.extendedProps || {};
+      var tip = (p.kind_es || "") + " (" + (p.status_es || "") + ")";
+      if (p.detail) tip += " — " + p.detail;
+      info.el.setAttribute("title", tip);
+    }
+  });
+  cal.render();
+})();
+</script>
+{% endif %}
 {% endblock %}

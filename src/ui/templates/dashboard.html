@@ -32,7 +32,7 @@
     <form hx-post="/jobs/run" hx-target="#home-update-banner" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="update_full" />
       <input type="hidden" name="inline_banner" value="1" />
-      <button type="submit" class="btn btn-sm btn-outline-secondary" {% if global_busy %}disabled{% endif %} title="Actualiza Macro (sin IA), precios y seguimiento de empresas seguidas">
+      <button type="submit" class="btn btn-sm btn-outline-secondary" {% if global_busy %}disabled{% endif %} title="Actualiza Macro (sin LLM), precios y seguimiento de empresas seguidas">
         {% if global_busy %}Actualizando…{% else %}Actualizar todo{% endif %}
       </button>
     </form>
@@ -150,8 +150,12 @@
     {% endif %}
 
     {% if wk and not wk.triggers and not wk.context %}
-      <div class="alert alert-success py-3 mb-3">
-        Sin novedades relevantes ni disparadores en tus empresas seguidas desde {{ wk.since_iso }}.
+      <div class="card mb-3 border-success">
+        <div class="card-body py-2 px-3 small d-flex flex-wrap align-items-center gap-2">
+          <strong>Seguimiento</strong>
+          <span class="fed-pill fed-pill-green">Sin novedades</span>
+          <span class="text-secondary">Sin novedades relevantes ni disparadores en tus empresas seguidas desde <span class="num text-body fw-medium">{{ wk.since_iso }}</span>.</span>
+        </div>
       </div>
     {% endif %}
 
@@ -241,7 +245,7 @@
         <strong>DEEP en curso:</strong> {{ dp.in_progress|join(', ') }}.
       {% endif %}
       {% if dp.paused_in_progress %}
-        <div><strong>DEEP en pausa (requiere IA):</strong> {{ dp.paused_in_progress|join(', ') }}. Activa el modo con IA en <a href="/settings">Ajustes</a> para reanudarlos.</div>
+        <div><strong>DEEP en pausa (requiere LLM):</strong> {{ dp.paused_in_progress|join(', ') }}. Activa el modo con LLM en <a href="/settings">Ajustes</a> para reanudarlos.</div>
       {% endif %}
     </div>
     {% if dp.in_progress and dp.llm_enabled and (dp.answered or not dp.waiting) %}
@@ -260,7 +264,10 @@
   <div class="col-lg-8">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Tu Cartera</h3>
+        <div>
+          <span class="hm-eyebrow">Resumen patrimonial</span>
+          <h3 class="card-title m-0">Tu Cartera</h3>
+        </div>
         <div class="d-flex flex-wrap gap-2">
           <a href="/portfolio?tab=dinero-nuevo" class="btn btn-sm btn-outline-primary">Dinero nuevo</a>
           <a href="/watchlist" class="btn btn-sm btn-outline-secondary">Watchlist ({{ summary.watchlist_count }})</a>
@@ -316,7 +323,10 @@
   <div class="col-lg-4">
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <h3 class="card-title m-0">Escenario Macro</h3>
+        <div>
+          <span class="hm-eyebrow">Clima de mercado</span>
+          <h3 class="card-title m-0">Escenario Macro</h3>
+        </div>
         <a href="/macro" class="btn btn-sm btn-outline-secondary">Ver informe →</a>
       </div>
       <div class="card-body d-flex flex-column justify-content-between">
@@ -418,7 +428,7 @@
           <div style="min-width:220px;flex:1;">
             <span class="fed-pill fed-pill-red me-2">{{ item.pill or ('Revisar DEEP' if item.recommends_deep else 'Atención') }}</span>
             {% if item.needs_llm_review %}
-              <span class="fed-pill fed-pill-amber me-1">Necesita IA</span>
+              <span class="fed-pill fed-pill-amber me-1">Necesita LLM</span>
             {% endif %}
             <strong>{{ item.title }}</strong>
             {% if item.event_date %}<span class="text-secondary small ms-2 num">{{ item.event_date }}</span>{% endif %}
@@ -499,7 +509,7 @@
     <div class="card h-100">
       <div class="card-header d-flex align-items-center justify-content-between">
         <h3 class="card-title m-0">Próximos {{ summary.upcoming_days or 15 }} días</h3>
-        <a href="/news?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario →</a>
+        <a href="/journal?tab=calendario" class="btn btn-sm btn-outline-secondary">Calendario →</a>
       </div>
       {% if summary.upcoming_15d %}
       <div class="list-group list-group-flush">
@@ -521,7 +531,7 @@
       {% else %}
       <div class="card-body text-secondary small">
         Sin resultados, dividendos ni hitos en los próximos {{ summary.upcoming_days or 15 }} días.
-        <div class="mt-2"><a href="/news?tab=calendario">Abrir calendario →</a></div>
+        <div class="mt-2"><a href="/journal?tab=calendario">Abrir calendario →</a></div>
       </div>
       {% endif %}
     </div>

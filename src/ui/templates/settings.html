@@ -22,7 +22,7 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small text-secondary">
   <span>Versión de catálogo de extracción SEC: <strong class="text-body">v{{ view.financial_data_version }}</strong></span>
   {% if view.no_model_why %}
-    <span class="fed-pill fed-pill-none">Revisión con IA: {{ view.no_model_why }}</span>
+    <span class="fed-pill fed-pill-none">Revisión con LLM: {{ view.no_model_why }}</span>
   {% endif %}
 </div>
 
@@ -131,8 +131,8 @@
             <input type="hidden" name="run_name" value="{{ r.run_name }}" />
             <input type="hidden" name="inline_banner" value="1" />
             <button type="submit" class="btn btn-sm btn-outline-primary w-100"
-                    {% if not llm_enabled %}disabled title="Activa el modo con IA para lanzar la revisión de calidad con IA"{% endif %}>
-              Revisar calidad con IA{% if not llm_enabled %} (requiere IA){% endif %}
+                    {% if not llm_enabled %}disabled title="Activa el modo con LLM para lanzar la revisión de calidad con LLM"{% endif %}>
+              Revisar calidad con LLM{% if not llm_enabled %} (requiere LLM){% endif %}
             </button>
           </form>
         </div>
@@ -178,7 +178,7 @@
 <form method="post" action="/settings/user" class="card mb-4">
   <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <h3 class="card-title m-0">Preferencias</h3>
-    <span class="text-secondary small">Pasa o pulsa en <strong>(i)</strong> para ver la explicación y el valor por defecto</span>
+    <span class="text-secondary small">Pasa o pulsa en <span class="hm-tip-btn" style="cursor:default;pointer-events:none;margin:0 2px;vertical-align:-1px;" aria-hidden="true">i</span> para ver la explicación y el valor por defecto</span>
   </div>
   <div class="card-body">
     {% for group, items in user.groups.items() %}
@@ -210,7 +210,7 @@
             {% endif %}
             {% if s.key == 'deep_llm_mode' and s.value == 'none' %}
               <details class="mt-1 small">
-                <summary class="text-warning" style="cursor:pointer;">Qué no se detecta sin IA</summary>
+                <summary class="text-warning" style="cursor:pointer;">Qué no se detecta sin LLM</summary>
                 <ul class="text-secondary mt-1 mb-0 ps-3">{% for r in no_llm_blind_spots %}<li>{{ r }}</li>{% endfor %}</ul>
               </details>
             {% endif %}

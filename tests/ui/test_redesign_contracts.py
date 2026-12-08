@@ -518,14 +518,18 @@ def test_weekly_review_dismiss_deep_read_news_filter_and_liquidity(tmp_path: Pat
 
     dia_html = client.get("/company/AAPL?strategy=VALUE_INVESTING&tab=diario").text
     assert "hm-timeline" in dia_html
-    assert "Línea temporal completa desde el día 1" in dia_html
+    assert "Línea temporal completa" in dia_html
+    assert "Añadir nota</h3>" in dia_html
 
-    # 8. Diario global search placeholder & Macro no internal thermometer
+    # 8. Diario global search placeholder, tabs (Diario/Noticias/Calendario) & Macro LLM-only button
     j_html = client.get("/journal").text
-    assert "Buscar empresa…" in j_html
+    assert "Buscar ticker o nombre" in j_html
     assert "Filtrar ticker" not in j_html
+    assert "/journal?tab=noticias" in j_html
+    assert "/journal?tab=calendario" in j_html
     m_html = client.get("/macro").text
     assert "Termómetro interno" not in m_html
+    assert "Actualizar Macro y seguidas" not in m_html
 
     # 9. Voiding a liquidity-funded trade restores cash_eur accurately
     conn_v = db.connect()

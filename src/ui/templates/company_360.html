@@ -22,7 +22,7 @@
           {% if view.pending_triggers %}
             <span class="fed-pill fed-pill-red">Revisar DEEP ({{ view.pending_triggers|length }})</span>
           {% elif view.needs_llm_review and not llm_enabled %}
-            <span class="fed-pill fed-pill-amber">Revisión pendiente (requiere IA)</span>
+            <span class="fed-pill fed-pill-amber">Revisión pendiente (requiere LLM)</span>
           {% endif %}
           {% if view.deep_view and view.deep_view.is_mechanical %}
             <span class="fed-pill fed-pill-amber">Mecánico · fiabilidad baja</span>
@@ -48,9 +48,9 @@
           <input type="hidden" name="inline_banner" value="1" />
           <button type="submit"
                   class="btn btn-sm {% if ps.needs_deep_review %}btn-danger{% elif ps.can_upgrade_deep %}btn-outline-primary{% else %}btn-outline-secondary{% endif %}"
-                  title="{% if ps.needs_deep_review %}Hay un disparador activo o el análisis ha caducado: rehace DEEP desde cero y muestra diferencias{% elif ps.can_upgrade_deep %}Mejora el análisis mecánico ejecutando la lectura completa con IA{% else %}Hay una versión más reciente de la estrategia o un corte FAST nuevo; opcional{% endif %}"
+                  title="{% if ps.needs_deep_review %}Hay un disparador activo o el análisis ha caducado: rehace DEEP desde cero y muestra diferencias{% elif ps.can_upgrade_deep %}Mejora el análisis mecánico ejecutando la lectura completa con LLM{% else %}Hay una versión más reciente de la estrategia o un corte FAST nuevo; opcional{% endif %}"
                   {% if pair_busy %}disabled{% endif %}>
-            {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con IA{% elif ps.needs_deep_review %}Revisar DEEP de {{ view.ticker }}{% else %}Actualizar DEEP{% endif %}
+            {% if pair_busy %}Revisando DEEP…{% elif ps.can_upgrade_deep %}Revisar DEEP con LLM{% elif ps.needs_deep_review %}Revisar DEEP de {{ view.ticker }}{% else %}Actualizar DEEP{% endif %}
           </button>
         </form>
         {% endif %}
@@ -613,7 +613,7 @@
                 onchange="window.location='/company/{{ view.ticker }}?strategy={{ view.selected_strategy }}&tab=deep&analysis_id=' + this.value">
           {% for sa in view.strat_analyses %}
             <option value="{{ sa.id }}" {% if sa.id == view.selected_analysis_id %}selected{% endif %}>
-              Análisis #{{ sa.id }} ({{ sa.cutoff }} · {{ 'Mecánico' if sa.mode == 'mechanical' else 'Con IA' }})
+              Análisis #{{ sa.id }} ({{ sa.cutoff }} · {{ 'Mecánico' if sa.mode == 'mechanical' else 'Con LLM' }})
             </option>
           {% endfor %}
         </select>

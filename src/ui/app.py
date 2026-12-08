@@ -466,7 +466,7 @@ def create_app(
                 return _redirect_msg(f"/deep/{analysis_id}", err="No existe un análisis anterior de la misma estrategia para comparar.")
             diff = REC.compute_diff(conn, pid, analysis_id)
             if not REC.needs_llm_reconciliation(diff):
-                return _redirect_msg(dest, msg="La comparación numérica no detecta cambios relevantes; no hace falta reconciliación con IA.")
+                return _redirect_msg(dest, msg="La comparación numérica no detecta cambios relevantes; no hace falta reconciliación con LLM.")
             llm_on = deep_llm.is_llm_enabled(conn)
             if not llm_on:
                 REC.reconcile(conn, analysis_id, prev_analysis_id=pid, run_llm=False)
@@ -1007,7 +1007,7 @@ def create_app(
         finally:
             conn.close()
 
-    # --- News & Unified Calendar (2 separate tabs: Noticias | Calendario) ---
+    # --- News & Unified Calendar (now tabs inside /journal; /news stays compatible) ---
     @app.get("/news", response_class=HTMLResponse)
     def news_calendar_page(
         request: Request,
@@ -1020,7 +1020,8 @@ def create_app(
         active_tab = tab if tab in ("noticias", "calendario") else "noticias"
         clean_scope = scope if scope in ("all", "portfolio", "watchlist") else "all"
         clean_type = event_type if event_type in ("all", "earnings", "dividend", "milestone") else "all"
-        view = D.load_news_calendar_view(
+        journal_view = D.load_journal_view()
+        news_view = D.load_news_calendar_view(
             scope=clean_scope,
             event_type=clean_type,
             agenda_days=agenda_days,
@@ -1028,8 +1029,15 @@ def create_app(
         )
         return templates.TemplateResponse(
             request,
-            "news_calendar.html",
-            _ctx(request, "news", "Noticias y calendario", view=view, active_tab=active_tab),
+            "journal.html",
+            _ctx(
+                request,
+                "journal",
+                "Diario, noticias y calendario",
+                view=journal_view,
+                news_view=news_view,
+                active_tab=active_tab,
+            ),
         )
 
     @app.get("/api/calendar/events")
@@ -1081,18 +1089,39 @@ def create_app(
         finally:
             conn.close()
 
-    # --- Phase 5: Investment Journal, New Money Assistant & 360° Company View ---
+    # --- Phase 5: Investment Journal, News & Calendar (3 tabs: Diario | Noticias | Calendario) ---
     @app.get("/journal", response_class=HTMLResponse)
     def journal_page(
         request: Request,
+        tab: str = "diario",
         ticker: Optional[str] = None,
         strategy: Optional[str] = None,
+        scope: str = "all",
+        event_type: str = "all",
+        agenda_days: int = 30,
+        show_resolved: bool = False,
     ):
+        active_tab = tab if tab in ("diario", "noticias", "calendario") else "diario"
+        clean_scope = scope if scope in ("all", "portfolio", "watchlist") else "all"
+        clean_type = event_type if event_type in ("all", "earnings", "dividend", "milestone") else "all"
         view = D.load_journal_view(ticker_filter=ticker, strategy_filter=strategy)
+        news_view = D.load_news_calendar_view(
+            scope=clean_scope,
+            event_type=clean_type,
+            agenda_days=agenda_days,
+            show_resolved=show_resolved,
+        )
         return templates.TemplateResponse(
             request,
             "journal.html",
-            _ctx(request, "journal", "Diario de inversión", view=view),
+            _ctx(
+                request,
+                "journal",
+                "Diario, noticias y calendario",
+                view=view,
+                news_view=news_view,
+                active_tab=active_tab,
+            ),
         )
 
     @app.post("/journal/note")
@@ -1173,8 +1202,10 @@ def create_app(
         return fallback
 
     def _infer_company_slug(request: Request, from_section: str, view: Dict[str, Any]) -> str:
-        valid = {"dashboard", "macro", "fast", "deep", "technical", "watchlist", "portfolio", "journal", "news", "track-record", "settings"}
+        valid = {"dashboard", "macro", "fast", "deep", "technical", "watchlist", "portfolio", "journal", "track-record", "settings"}
         cleaned = (from_section or "").strip().lower()
+        if cleaned == "news":
+            return "journal"
         if cleaned in valid:
             return cleaned
         ref = request.headers.get("Referer") or ""
@@ -1188,7 +1219,7 @@ def create_app(
                 ("/portfolio", "portfolio"),
                 ("/allocate", "portfolio"),
                 ("/journal", "journal"),
-                ("/news", "news"),
+                ("/news", "journal"),
                 ("/track-record", "track-record"),
                 ("/macro", "macro"),
                 ("/settings", "settings"),
@@ -1474,14 +1505,14 @@ def create_app(
             from src.deep import llm as _deep_llm
             # Follow Ajustes LLM mode automatically when explain is not explicitly forced off
             use_explain = _deep_llm.is_llm_enabled() if explain is None else is_explain
-            cli_args = ["macro", "--include-tracked"]
+            cli_args = ["macro"]
             if clean_cutoff:
                 cli_args += ["--cutoff", clean_cutoff]
             if is_offline:
                 cli_args.append("--offline")
             if use_explain:
                 cli_args.append("--explain")
-            label = "Actualizar Macro y empresas seguidas" + (" (con IA)" if use_explain else " (sin IA)")
+            label = "Actualizar Macro" + (" (con LLM)" if use_explain else " (sin LLM)")
             scope_key = "global:update"
         elif action == "deep_review":
             if not clean_tickers:

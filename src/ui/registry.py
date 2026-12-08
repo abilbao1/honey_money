@@ -24,12 +24,12 @@ class NavModule:
 
 
 MODULES: Tuple[NavModule, ...] = (
-    # Block 1: Overview & Market
+    # Block 1: General
     NavModule(
         slug="dashboard",
         title="Panel de inicio",
         short_title="Inicio",
-        block="Inicio y mercado",
+        block="General",
         url="/",
         icon="home",
         status="ready",
@@ -40,14 +40,14 @@ MODULES: Tuple[NavModule, ...] = (
         slug="macro",
         title="Macro y clima de mercado",
         short_title="Macro",
-        block="Inicio y mercado",
+        block="General",
         url="/macro",
         icon="world",
         status="ready",
         phase="Fase 2",
         summary="Las 5 variables diarias sin retardo (tipos 10A/real, crédito HY/BBB, curva, VIX/VIX3M y SPY), orientación para dinero nuevo y aviso táctico.",
     ),
-    # Block 2: Company Search & Analysis
+    # Block 2: Analysis
     NavModule(
         slug="fast",
         title="FAST · Filtro y puntuación",
@@ -81,12 +81,12 @@ MODULES: Tuple[NavModule, ...] = (
         phase="Fase 2",
         summary="Gráficos interactivos con soportes, techo de valoración DEEP, rango atractivo, régimen de tendencia y plan de entrada por tramos.",
     ),
-    # Block 3: Portfolio, Watchlist, Journal & News
+    # Block 3: Tracking (Watchlist, Portfolio, Journal + News & Calendar)
     NavModule(
         slug="watchlist",
         title="Watchlist · Lista de seguimiento",
         short_title="Watchlist",
-        block="Cartera y seguimiento",
+        block="Seguimiento",
         url="/watchlist",
         icon="eye",
         status="ready",
@@ -97,7 +97,7 @@ MODULES: Tuple[NavModule, ...] = (
         slug="portfolio",
         title="Cartera",
         short_title="Cartera",
-        block="Cartera y seguimiento",
+        block="Seguimiento",
         url="/portfolio",
         icon="briefcase",
         status="ready",
@@ -106,27 +106,16 @@ MODULES: Tuple[NavModule, ...] = (
     ),
     NavModule(
         slug="journal",
-        title="Diario de inversión",
+        title="Diario, noticias y calendario",
         short_title="Diario",
-        block="Cartera y seguimiento",
+        block="Seguimiento",
         url="/journal",
         icon="book",
         status="ready",
         phase="Fase 5",
-        summary="Registro automático de cada decisión: foto congelada de tesis al entrar, motivos estructurados al salir, notas fechadas y evaluación post-venta frente al S&P 500.",
+        summary="Registro de decisiones y evaluación post-venta frente al S&P 500, titulares recientes de contexto y calendario unificado de resultados, dividendos e hitos DEEP.",
     ),
-    NavModule(
-        slug="news",
-        title="Noticias y calendario",
-        short_title="Noticias y calendario",
-        block="Cartera y seguimiento",
-        url="/news",
-        icon="calendar",
-        status="ready",
-        phase="Fase 4",
-        summary="Titulares filtrados como contexto y calendario unificado de resultados, ex-dividendos e hitos DEEP.",
-    ),
-    # Block 4: Track record & Settings
+    # Block 4: Control (Track record & Settings)
     NavModule(
         slug="track-record",
         title="Registro del motor",
@@ -152,9 +141,9 @@ MODULES: Tuple[NavModule, ...] = (
 )
 
 BLOCK_ORDER: Tuple[str, ...] = (
-    "Inicio y mercado",
+    "General",
     "Análisis",
-    "Cartera y seguimiento",
+    "Seguimiento",
     "Control",
 )
 

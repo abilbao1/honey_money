@@ -229,9 +229,9 @@
     columnDefaults: { headerTooltip: true },
     initialSort: [{ column: "combined", dir: "desc" }],
     columns: [
-      { title: "#", field: "rank", width: 40, hozAlign: "right", sorter: "number" },
+      { title: "#", field: "rank", width: 58, hozAlign: "right", sorter: "number" },
       {
-        title: "Empresa", field: "ticker", minWidth: 145, widthGrow: 2,
+        title: "Empresa", field: "ticker", minWidth: 210, widthGrow: 2,
         formatter: function(cell) {
           var row = cell.getRow().getData();
           var u360 = '/company/' + encodeURIComponent(row.ticker) + '?strategy=' + encodeURIComponent(STRAT_ID) + '&from=fast';
@@ -249,14 +249,14 @@
         }
       },
       {
-        title: "Puerta", field: "gate", width: 100, hozAlign: "center",
+        title: "Puerta", field: "gate", width: 144, hozAlign: "center",
         formatter: function(cell) { return gateBadge(cell.getRow().getData()); }
       },
-      { title: "Comb.", headerTooltip: "Puntuación combinada", field: "combined", width: 72, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
-      { title: "Calidad", field: "quality", width: 70, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
-      { title: "Valor.", headerTooltip: "Puntuación de valoración", field: "valuation", width: 70, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
+      { title: "Combinado", headerTooltip: "Puntuación combinada", field: "combined", width: 118, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
+      { title: "Calidad", field: "quality", width: 98, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
+      { title: "Valoración", headerTooltip: "Puntuación de valoración", field: "valuation", width: 118, hozAlign: "right", sorter: "number", formatter: function(c) { return scorePill(c.getValue()); } },
       {
-        title: "Acción", field: "allowed_action", width: 118, hozAlign: "right", headerSort: false,
+        title: "Acción", field: "allowed_action", width: 128, hozAlign: "right", headerSort: false,
         formatter: function(cell) {
           var row = cell.getRow().getData();
           var pairBusy = Boolean(ACTIVE_SCOPES["pair:" + row.cik + ":" + STRAT_ID]);

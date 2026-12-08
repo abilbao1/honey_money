@@ -1417,13 +1417,31 @@ def load_journal_view(ticker_filter: Optional[str] = None, strategy_filter: Opti
         mkt = fetch_market_batch(sorted(set(closed_tks) | {bench}), today_iso, online=False, cfg=cfg)
         closed_eval = pf_journal.evaluate_closed_positions(conn, pf, mkt, mkt.get(bench), today_iso, cfg=cfg)
 
-        tk_f = (ticker_filter or "").strip().upper()
+        raw_f = (ticker_filter or "").strip()
+        tk_low = raw_f.lower()
         st_f = (strategy_filter or "").strip()
 
-        if tk_f or st_f:
+        # Map ticker -> company name so search accepts either ticker or partial company name
+        name_rows = conn.execute("SELECT ticker, name FROM company WHERE ticker IS NOT NULL").fetchall()
+        ticker_names: Dict[str, str] = {}
+        for nr in name_rows:
+            t_up = str(nr["ticker"]).upper()
+            if t_up and nr["name"]:
+                ticker_names[t_up] = str(nr["name"])
+
+        def _matches_query(ticker_val: str, extra_name: str = "") -> bool:
+            if not tk_low:
+                return True
+            t_up = (ticker_val or "").upper()
+            if tk_low in t_up.lower():
+                return True
+            nm = (extra_name or ticker_names.get(t_up) or "").lower()
+            return bool(nm and tk_low in nm)
+
+        if tk_low or st_f:
             closed_eval["positions"] = [
                 p for p in closed_eval["positions"]
-                if (not tk_f or p["ticker"].upper() == tk_f) and (not st_f or p["strategy_id"] == st_f)
+                if _matches_query(p["ticker"], p.get("name") or "") and (not st_f or p["strategy_id"] == st_f)
             ]
 
         snap_rows = conn.execute(
@@ -1434,7 +1452,7 @@ def load_journal_view(ticker_filter: Optional[str] = None, strategy_filter: Opti
         snapshots: List[Dict[str, Any]] = []
         for sr in snap_rows:
             d = pf_journal._hydrate_snapshot(dict(sr))
-            if tk_f and d["ticker"].upper() != tk_f:
+            if tk_low and not _matches_query(d["ticker"]):
                 continue
             if st_f and d["strategy_id"] != st_f:
                 continue
@@ -1442,8 +1460,8 @@ def load_journal_view(ticker_filter: Optional[str] = None, strategy_filter: Opti
             snapshots.append(d)
 
         notes = pf_journal.list_notes(conn)
-        if tk_f:
-            notes = [n for n in notes if n["ticker"].upper() == tk_f]
+        if tk_low:
+            notes = [n for n in notes if _matches_query(n["ticker"])]
         if st_f:
             notes = [n for n in notes if not n["strategy_id"] or n["strategy_id"] == st_f]
 
@@ -1454,6 +1472,7 @@ def load_journal_view(ticker_filter: Optional[str] = None, strategy_filter: Opti
             "UNION SELECT DISTINCT c.ticker FROM analysis a JOIN company c ON c.cik=a.cik WHERE a.stage='done'"
         ).fetchall()
         known_tickers = sorted({str(r["ticker"]).upper() for r in known_rows if r["ticker"]})
+        resolved_ticker = raw_f.upper() if raw_f.upper() in known_tickers else (search_company_token(raw_f) or "" if raw_f else "")
 
         return {
             "available": True,
@@ -1465,7 +1484,8 @@ def load_journal_view(ticker_filter: Optional[str] = None, strategy_filter: Opti
             "exit_reasons": pf_journal.exit_reasons(cfg),
             "note_tags": pf_journal.note_tags(cfg),
             "strategy_choices": [(k, v) for k, v in cfg["strategies"].items() if k != "UNASSIGNED"],
-            "ticker_filter": tk_f,
+            "ticker_filter": raw_f,
+            "resolved_ticker": resolved_ticker,
             "strategy_filter": st_f,
             "last_update": last_update,
         }
@@ -2872,7 +2892,7 @@ def load_dashboard_summary() -> Dict[str, Any]:
                     cur_a = current_analysis(conn, mr["cik"], mr["strategy_id"] or None) if mr["recommends_deep"] else None
                     rec_deep = bool(mr["recommends_deep"] and cur_a is not None)
                     needs_llm_ev = bool(rec_deep and mr["event_type"] not in numeric_ev and not llm_on_dash)
-                    dest_url = f"/deep/{cur_a['id']}" if rec_deep and cur_a else (mr["url"] or "/news")
+                    dest_url = f"/deep/{cur_a['id']}" if rec_deep and cur_a else (mr["url"] or "/journal?tab=noticias")
                     item = {
                         "event_id": mr["id"],
                         "kind": mr["event_type"],

@@ -1,30 +1,30 @@
 {# State of the AI queue, refreshed by polling: the assistant (src/deep/agent.py) answers it on its own. #}
 {% if compact %}
   {% if not llm_enabled %}
-    <a href="/settings" class="badge bg-secondary-lt text-secondary px-2 py-2 text-decoration-none" title="Modo mecánico activo en Ajustes (sin llamadas a la IA)">
+    <a href="/settings" class="badge bg-secondary-lt text-secondary px-2 py-2 text-decoration-none" title="Modo mecánico activo en Ajustes (sin llamadas al LLM)">
       Modo mecánico{% if queue %} · {{ queue|length }} en pausa{% endif %}
     </a>
   {% elif queue %}
-    <a href="/jobs" class="badge bg-amber-lt text-amber px-2 py-2 text-decoration-none" title="El asistente de IA está contestando estas peticiones">
-      IA: {{ queue|length }} en curso
+    <a href="/jobs" class="badge bg-amber-lt text-amber px-2 py-2 text-decoration-none" title="El asistente LLM está contestando estas peticiones">
+      LLM: {{ queue|length }} en curso
     </a>
   {% elif answered %}
     <a href="/jobs" class="badge bg-blue-lt text-blue px-2 py-2 text-decoration-none" title="Respuestas listas: «Continuar DEEP» las recoge">
-      IA: {{ answered }} lista(s)
+      LLM: {{ answered }} lista(s)
     </a>
   {% endif %}
 {% else %}
   {% if not llm_enabled %}
     {% if queue or answered %}
     <div class="alert alert-secondary mb-3">
-      <strong>Modo mecánico (sin IA) activo en Ajustes.</strong>
-      Hay {{ queue|length }} petición(es) pendiente(s) y {{ answered }} respuesta(s) de sesiones anteriores con IA en pausa.
-      No se lanzará el asistente hasta que vuelvas a activar el modo con IA en <a href="/settings">Ajustes</a>.
+      <strong>Modo mecánico (sin LLM) activo en Ajustes.</strong>
+      Hay {{ queue|length }} petición(es) pendiente(s) y {{ answered }} respuesta(s) de sesiones anteriores con LLM en pausa.
+      No se lanzará el asistente hasta que vuelvas a activar el modo con LLM en <a href="/settings">Ajustes</a>.
     </div>
     {% endif %}
   {% elif queue %}
   <div class="alert alert-info mb-3">
-    <strong>El asistente de IA ({{ agent_label }}) tiene {{ queue|length }} petición(es) por contestar.</strong>
+    <strong>El asistente LLM ({{ agent_label }}) tiene {{ queue|length }} petición(es) por contestar.</strong>
     {% if running %}
       La tarea en marcha las recogerá sola cuando termine; no hace falta hacer nada.
     {% else %}

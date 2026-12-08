@@ -18,14 +18,14 @@
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% set global_busy = active_scopes.get('global:update') %}
     {% if not llm_enabled %}
-      <span class="fed-pill fed-pill-none small">Modo mecánico (lectura narrativa requiere IA)</span>
+      <span class="fed-pill fed-pill-none small">Modo mecánico (lectura narrativa requiere LLM)</span>
     {% endif %}
     <form hx-post="/jobs/run" hx-target="#macro-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="action" value="macro" />
       <input type="hidden" name="inline_banner" value="1" />
       <button type="submit" class="btn btn-sm btn-primary" {% if global_busy %}disabled{% endif %}
-              title="Actualiza Macro, precios y seguimiento de empresas seguidas ({% if llm_enabled %}con lectura IA{% else %}sin IA{% endif %})">
-        {% if global_busy %}Actualizando…{% else %}Actualizar Macro y seguidas{% if llm_enabled %} (con IA){% endif %}{% endif %}
+              title="Actualiza el informe Macro ({% if llm_enabled %}con lectura LLM{% else %}sin LLM{% endif %})">
+        {% if global_busy %}Actualizando…{% else %}Actualizar Macro{% if llm_enabled %} (con LLM){% endif %}{% endif %}
       </button>
     </form>
   </div>
@@ -105,7 +105,7 @@
       <span class="hm-eyebrow">Interpretación del escenario</span>
       <h3 class="card-title m-0">Lectura narrativa e hitos de cambio</h3>
     </div>
-    <span class="fed-pill fed-pill-green" style="font-size:0.7rem;">Lectura con IA</span>
+    <span class="fed-pill fed-pill-green" style="font-size:0.7rem;">Lectura con LLM</span>
   </div>
   <div class="card-body">
     <p class="mb-4" style="line-height:1.6;">{{ s.llm_commentary.plain_reading }}</p>

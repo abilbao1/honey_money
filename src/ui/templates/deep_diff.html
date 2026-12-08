@@ -23,8 +23,8 @@
     <form hx-post="/deep/{{ view.new_id }}/reconcile" hx-target="#reconcile-job-status" hx-swap="innerHTML" class="d-inline">
       <input type="hidden" name="prev" value="{{ view.prev_id }}" />
       <button type="submit" class="btn btn-sm btn-outline-primary"
-              {% if not llm_enabled %}disabled title="Modo mecánico activo: activa el modo con IA en Ajustes para generar explicación"{% endif %}>
-        {% if view.reconciliation.status == 'done' %}Revalidar explicación con IA{% elif view.reconciliation.status == 'waiting' %}Recoger explicación pendiente{% else %}Explicar cambios con IA{% endif %}
+              {% if not llm_enabled %}disabled title="Modo mecánico activo: activa el modo con LLM en Ajustes para generar explicación"{% endif %}>
+        {% if view.reconciliation.status == 'done' %}Revalidar explicación con LLM{% elif view.reconciliation.status == 'waiting' %}Recoger explicación pendiente{% else %}Explicar cambios con LLM{% endif %}
       </button>
     </form>
   {% endif %}
@@ -61,7 +61,7 @@
             Veredicto: {{ vd|replace('_', ' ') }}
           </span>
         {% elif view.needs_llm and rec.status == 'waiting' %}
-          <span class="fed-pill fed-pill-amber">Explicación con IA pendiente</span>
+          <span class="fed-pill fed-pill-amber">Explicación con LLM pendiente</span>
         {% elif view.needs_llm %}
           <span class="fed-pill fed-pill-none">Comparación numérica</span>
         {% endif %}
@@ -79,7 +79,7 @@
     </div>
     {% else %}
     <div class="alert alert-success py-2 px-3 small mt-3 mb-0">
-      Sin cambios materiales en valoración, supuestos, peligros, fortalezas ni colores de las 10 preguntas. No hace falta conciliación con IA.
+      Sin cambios materiales en valoración, supuestos, peligros, fortalezas ni colores de las 10 preguntas. No hace falta conciliación con LLM.
     </div>
     {% endif %}
   </div>

@@ -19,18 +19,18 @@ def _client() -> TestClient:
 def test_registry_blocks_and_planned_modules():
     blocks = nav_blocks()
     assert [b["name"] for b in blocks] == list(BLOCK_ORDER)
-    assert len(MODULES) == 11
+    assert len(MODULES) == 10
     ready = [m for m in MODULES if m.status == "ready"]
     planned = [m for m in MODULES if m.status == "planned"]
     assert {m.slug for m in ready} == {
         "dashboard", "macro", "fast", "deep", "technical",
-        "watchlist", "portfolio", "journal", "news", "track-record", "settings",
+        "watchlist", "portfolio", "journal", "track-record", "settings",
     }
     assert planned == []
     assert get_module("watchlist") is not None
     assert get_module("portfolio") is not None
     assert get_module("journal") is not None
-    assert get_module("news") is not None
+    assert get_module("news") is None
     assert get_module("settings") is not None
     assert get_module("nonexistent") is None
 
@@ -303,14 +303,16 @@ def test_real_local_data_screens_render_completely(tmp_path, monkeypatch):
     deck_tech_strat = tech_view["selected"].get("strategy_id") or ""
     deck_tech_q = f"&strategy={deck_tech_strat}" if deck_tech_strat else ""
     for u5, tok5 in (
-        ("/journal", "Diario de inversión"),
+        ("/journal", "Diario, noticias y calendario"),
+        ("/journal?tab=noticias", "Noticias recientes"),
+        ("/journal?tab=calendario", "Calendario de empresas seguidas"),
         ("/allocate?amount=2500&currency=EUR", "porcentaje óptimo de liquidez"),
         ("/company/DECK", "Vista 360°"),
         ("/company/DECK?tab=deep", "chart-deep-scenarios"),
         (f"/company/DECK?tab=tecnico{deck_tech_q}", "tv-chart"),
         ("/company/DECK?tab=seguimiento", "Semáforo de hitos"),
         ("/company/DECK?tab=novedades", "Noticias de contexto"),
-        ("/company/DECK?tab=diario", "Línea temporal completa desde el día 1"),
+        ("/company/DECK?tab=diario", "Línea temporal completa"),
     ):
         r5 = client.get(u5)
         assert r5.status_code == 200, f"{u5} failed with {r5.status_code}"

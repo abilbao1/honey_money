@@ -187,7 +187,7 @@ def test_synthetic_portfolio_logic(tmp_path, monkeypatch):
     assert "veto de entrada fast" in client.get("/deep/" + str(aids["ZFF", SMALL])).text.lower()
     allocate = client.get("/allocate?amount=1000").text
     assert "Veto de entrada FAST" in allocate and "Tesis en estado «rota»" in allocate
-    assert "Revisar DEEP con IA" in client.get(f"/deep/{aids['ZFE', SMALL]}").text
+    assert "Revisar DEEP con LLM" in client.get(f"/deep/{aids['ZFE', SMALL]}").text
     assert "faltan escenarios de valoración utilizables" in client.get(f"/deep/{aids['ZFE', SMALL]}").text
     calendar = client.get("/api/calendar/events")
     assert calendar.text.count("Resultados ficticios de ZFA") == 1
@@ -199,7 +199,7 @@ def test_synthetic_portfolio_logic(tmp_path, monkeypatch):
         assert llm.ask(conn, "lectura:prueba", "Extrae el hecho", "Ventas: 10") == (key, {"ventas": 10})
         assert not (llm.queue_dir() / f"{key}.request.json").exists()
         user_settings.save(conn, {"deep_llm_mode": "none"})
-        assert "Revisar DEEP con IA" not in client.get(f"/deep/{aids['ZFE', SMALL]}").text
+        assert "Revisar DEEP con LLM" not in client.get(f"/deep/{aids['ZFE', SMALL]}").text
 
         stable = {VALUE: 0.4, MID: 0.4, SMALL: 0.2}
         tense = {VALUE: 0.5, MID: 0.35, SMALL: 0.15}
