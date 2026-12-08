@@ -6,11 +6,11 @@ Esta página resume el uso habitual de **Honey Money** y conecta con los siete c
 
 ## 1. El ciclo de una empresa (en 5 minutos)
 
-1. **Macro:** consulta el clima de mercado (tipos, crédito, volatilidad y tendencia del S&P 500) para saber si el entorno está en calma o conviene repartir entradas con más prudencia.
-2. **FAST:** filtra el universo estadounidense con datos de SEC EDGAR y puntúa cada empresa por **Calidad** y **Precio**. Las mejores pasan la puerta automática o manual hacia DEEP.
-3. **DEEP:** responde diez preguntas clave antes de invertir, calcula escenarios DCF en Python (bajista, normal y alcista) y fija un **precio máximo aceptable** junto con reglas medibles de invalidación e hitos.
-4. **Análisis técnico:** sobre empresas con DEEP terminado, define zonas de interés y entrada por tramos sin superar nunca el techo DEEP.
-5. **Watchlist, Cartera y Diario:** sigues las candidatas en Watchlist, registras tus operaciones en Cartera (con foto congelada de la tesis en el Diario) y dejas que el seguimiento automático vigile nuevos informes SEC, insiders, resultados y criterios de salida.
+1. **Clima de mercado (Macro):** consulta tipos, crédito, volatilidad y tendencia del S&P 500 para saber si el entorno está en calma o conviene repartir entradas con más prudencia.
+2. **Búsqueda y filtrado inicial (`FAST`):** filtra las cotizadas estadounidenses con datos de SEC EDGAR y puntúa cada empresa por **Calidad** y **Precio**. Las mejores quedan disponibles para pasar al análisis en profundidad.
+3. **Análisis en profundidad (`DEEP`):** responde diez preguntas clave antes de invertir, calcula escenarios DCF en Python (bajista, normal y alcista) y fija un **precio máximo aceptable** junto con reglas medibles de seguimiento e hitos.
+4. **Análisis técnico:** sobre empresas ya analizadas en profundidad, define zonas de interés y entrada por tramos sin superar nunca el techo estimado en la valoración.
+5. **Lista de vigilancia, Cartera (sin bróker) y Diario:** sigues las candidatas en Watchlist, registras manualmente las operaciones que ejecutas en tu bróker habitual (con foto congelada de la tesis en el Diario) y dejas que el seguimiento automático vigile nuevos informes SEC, insiders, resultados y criterios de salida.
 
 Detalle completo paso a paso: **[1. El recorrido de una empresa](usuario/recorrido.md)** y **[6. Guía rápida de pantallas](usuario/pantallas.md)**.
 

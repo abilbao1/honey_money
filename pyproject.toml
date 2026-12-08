@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "honey-money"
 version = "1.0.0"
-description = "Aplicación local y gratuita de análisis fundamental, valoración DCF y seguimiento de cartera para empresas de EE. UU."
+description = "Aplicación web local y gratuita para buscar empresas de EE. UU. con SEC EDGAR, analizarlas en profundidad y seguir tu cartera sin bróker."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

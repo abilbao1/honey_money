@@ -41,9 +41,9 @@ Si tu estrategia necesita un dato contable de la SEC que ninguna de las tres est
 
 ---
 
-### 3. Define el filtro inicial en FAST (higiene, sector y mandato)
+### 3. Define el filtro inicial (higiene, sector y mandato)
 
-En el primer fichero JSON (`config/strategies/mi_estrategia.json`) defines quién puede entrar en el embudo:
+En el primer fichero JSON (`config/strategies/mi_estrategia.json` —la etapa de búsqueda inicial `FAST`—) defines qué empresas pueden pasar el primer filtro:
 - **Higiene y universo:** capitalización mínima/máxima, liquidez mínima y qué **sectores o códigos SIC** quieres excluir o incluir explícitamente (por ejemplo, dejar fuera financieras, REIT o biotecnológicas en pérdidas, o justo enfocarte en un sector concreto).
 - **Mandato económico:** las condiciones mínimas que reflejan tu filosofía (crecimiento mínimo, caja positiva, límite de deuda o dilución, etc.).
 
