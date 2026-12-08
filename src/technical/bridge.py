@@ -32,7 +32,7 @@ def load_deep_context(conn: sqlite3.Connection, analysis_id: int, cutoff: str,
     a = conn.execute(
         "SELECT a.id, a.cik, c.ticker, c.name, a.cutoff, a.price, a.deep_config_version, "
         "a.mode, COALESCE(NULLIF(a.facts_as_of, ''), a.cutoff) AS facts_as_of, "
-        "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, f.strategy_version "
+        "a.strategy_id, f.strategy_version "
         "FROM analysis a "
         "JOIN company c ON c.cik = a.cik "
         "LEFT JOIN fast_run f ON f.id = a.fast_run_id "

@@ -61,8 +61,14 @@ def _strategy(strategy: str) -> Dict[str, Any]:
 
 
 def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
-    """What makes the run reproducible: cutoff, strategy and code versions, companyfacts.zip used."""
+    """Record the cutoff, strategy, policy and code versions, and the Company Facts snapshot."""
     import subprocess
+
+    from src.fetch.sec_universe import UNIVERSE_CONFIG
+    from src.financials.config import load_config as financial_config
+    from src.screening.distress import config as distress_config
+    from src.screening.sectors import sectors
+    from src.strategy import path_of
 
     def _git(*args: str) -> str:
         try:
@@ -70,7 +76,6 @@ def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
         except Exception:
             return ""
 
-    from src.strategy import path_of
     zip_path = settings.FACTS_ZIP_PATH
     st = zip_path.stat()
     strat = _strategy(strategy)
@@ -87,6 +92,12 @@ def _provenance(strategy: str, data_cutoff: str) -> Dict[str, Any]:
         "strategy_file": str(path_of(strategy)),
         "strategy_id": strat["strategy_id"],
         "strategy_version": strat["strategy_version"],
+        "policy_versions": {
+            "financial_data": financial_config().version,
+            "distress": distress_config()["version"],
+            "sectors": sectors()["version"],
+            "universe": json.loads(UNIVERSE_CONFIG.read_text(encoding="utf-8"))["version"],
+        },
         **veto_sources,
         "data_cutoff": data_cutoff,
         "code_commit": _git("rev-parse", "HEAD"),

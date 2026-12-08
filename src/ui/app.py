@@ -922,6 +922,7 @@ def create_app(
     async def settings_restore(backup_file: UploadFile = File(...)):
         """Validates an uploaded SQLite backup, saves a safety copy of the current DB and restores it."""
         from src import state as st
+        from src import user_settings
         from src.db import db_path, migrate
 
         if job_manager.running_count() > 0:
@@ -984,6 +985,7 @@ def create_app(
             # Apply any pending migrations & sync state cleanly
             with connect(db_path()) as c_new:
                 migrate(c_new)
+                user_settings.clear_caches()
                 st.sync_all_states(c_new)
             return _redirect_msg("/settings", msg=f"Copia restaurada correctamente.{safety_note}")
         except sqlite3.DatabaseError as exc:

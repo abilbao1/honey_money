@@ -71,3 +71,26 @@ def test_cancel_deletes_unfinished_rows_and_their_own_llm_answers(tmp_path, monk
     assert sorted(r["key"] for r in conn.execute("SELECT key FROM llm_call")) == ["x3", "x4"]
     assert sorted(p.name for p in q.iterdir()) == ["r2.request.json"]
     conn.close()
+
+
+def test_relaunch_requests_a_fresh_answer_after_validation_fails(tmp_path, monkeypatch):
+    from src.deep import argue, llm
+
+    monkeypatch.setattr(llm, "queue_dir", lambda: tmp_path / "queue")
+    stage = "antithesis:EXAMPLE"
+    prompt = "Explica la antítesis."
+    check = lambda answer: [] if answer.get("valid") else ["Falta la evidencia"]
+    with db.connect(tmp_path / "f.db") as conn:
+        for _ in range(2):
+            key, answer, errors = argue.ask_valid(conn, stage, prompt, check)
+            assert answer is None and not errors
+            (llm.queue_dir() / f"{key}.response.json").write_text("{}", encoding="utf-8")
+        retry_key, _, errors = argue.ask_valid(conn, stage, prompt, check)
+        assert errors == ["Falta la evidencia"]
+
+        key, answer, errors = argue.ask_valid(conn, stage, prompt, check)
+        assert key == retry_key and answer is None and not errors
+        assert (llm.queue_dir() / f"{key}.request.json").is_file()
+        (llm.queue_dir() / f"{key}.response.json").write_text('{"valid": true}', encoding="utf-8")
+        _, answer, errors = argue.ask_valid(conn, stage, prompt, check)
+        assert answer == {"valid": True} and not errors

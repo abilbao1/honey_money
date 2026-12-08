@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Deterministic technical analysis, valuation-constrained entry planning, position-management rules and optional LLM commentary for `federales technical`.",
   "data": {
     "provider_priority": ["TWELVE_DATA", "YFINANCE"],
@@ -133,7 +133,6 @@
     "high_atr_pct_warning": 0.045,
     "fallback_atr_pct": 0.02,
     "min_unallocated_tranche": 0.05,
-    "tranche_filled_share": 0.80,
     "next_tranche_filled_share": 0.90,
     "support_min_distance_atr": 0.35
   },

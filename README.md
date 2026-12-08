@@ -1,11 +1,11 @@
 # Honey Money
 
-![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B%20(probado%20en%203.14)-166534?style=flat-square)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B%20(probado%20en%203.14)-166534?style=flat-square)
 [![Licencia MIT](https://img.shields.io/badge/Licencia-MIT-a66a0f?style=flat-square)](LICENSE)
 [![Tests CI](https://github.com/abilbao1/honey_money/actions/workflows/tests.yml/badge.svg)](https://github.com/abilbao1/honey_money/actions/workflows/tests.yml)
 
 **Aplicación web local y gratuita para analizar empresas de Estados Unidos con datos de SEC EDGAR, estimar su valor (DCF) y seguir tu cartera.**
-Todo funciona en tu ordenador sobre una base de datos SQLite local, sin servidores externos, sin APIs de pago y con estrategias gobernadas por ficheros de configuración.
+Todo funciona sobre una base de datos SQLite en tu equipo, sin servidores externos, sin APIs de pago y con estrategias gobernadas por ficheros de configuración.
 
 ---
 
@@ -25,12 +25,12 @@ Las siguientes capturas están generadas directamente con `honey_money demo` sob
 
 ## El flujo completo
 
-Honey Money organiza el trabajo como un embudo: cada etapa reduce el número de empresas y guarda el estado en tu base SQLite local.
+Honey Money organiza el trabajo por etapas: cada paso reduce la lista de empresas y guarda el estado en tu base SQLite.
 
 ```text
 Macro (clima de mercado)
-  └──► FAST (filtro contable + nota de Calidad y Precio sobre todo EE. UU.)
-         └──► DEEP (10 preguntas + señales + escenarios DCF en Python)
+  └──► FAST (búsqueda y filtro contable + nota de Calidad y Precio sobre todo EE. UU.)
+         └──► DEEP (análisis en profundidad: 10 preguntas, señales y escenarios DCF en Python)
                 └──► Técnico (plan de entrada por tramos bajo el techo DEEP)
                        └──► Watchlist / Cartera / Diario
                               └──► Seguimiento, alertas SEC/Insiders y Calendario
@@ -44,7 +44,7 @@ Macro (clima de mercado)
 
 ## Inicio rápido
 
-Requiere **Python 3.11 o superior** (el entorno fijado en `requirements.txt` está probado en **Python 3.14**).
+Requiere **Python 3.12 o superior** (el entorno fijado en `requirements.txt` está probado en **Python 3.14**).
 
 ### 1. Probar la demo en 30 segundos (sin red ni claves)
 
@@ -71,7 +71,7 @@ Se creará una base SQLite temporal con **cuatro empresas ficticias** (`ALDR`, `
    ```bash
    honey_money run --strategy value-investing
    ```
-3. Abre la aplicación web local:
+3. Abre la aplicación web:
    ```bash
    honey_money ui
    ```
@@ -102,8 +102,10 @@ Para mantener este README ágil, el detalle está separado en guías cortas en e
 
 - **[Guía de uso diario y semanal](docs/guia_usuario.md)** — ritual semanal, días de volatilidad alta, recorrido de una empresa y flujo «Revisar DEEP» (enlazado a los 7 capítulos de [`docs/usuario/`](docs/usuario/guia.md)).
 - **[Las tres estrategias](docs/estrategias.md)** — cómo funcionan *Value Investing*, *Compounders* y *Small Caps*, y cómo ajustar parámetros en `config/` sin tocar Python.
-- **[Cómo diseñar una nueva estrategia](docs/crear_estrategia.md)** — explicación sencilla, sin tecnicismos innecesarios, sobre qué hace falta para investigar y añadir tus propios criterios de selección y salida.
+- **[Cómo diseñar una nueva estrategia](docs/crear_estrategia.md)** — explicación sencilla sobre qué hace falta para investigar y añadir tus propios criterios de selección y salida.
 - **[Preguntas frecuentes (FAQ)](docs/faq.md)** — por qué solo EE. UU., tiempos del primer `fetch`, uso sin LLM, límites gratuitos y dónde viven tus datos.
+
+Si prefieres leer la guía de [`docs/usuario/`](docs/usuario/guia.md) como web con buscador (`mkdocs.yml`), instala el extra opcional `pip install -e ".[docs]"` y ejecuta `python -m mkdocs serve`.
 
 ---
 
@@ -130,9 +132,9 @@ src/
   portfolio/      Cartera, Watchlist, TWR/TIR, Diario y Asistente de dinero nuevo
   monitoring/     Disparadores SEC/Insiders, noticias de contexto y Calendario
   study/          Laboratorio histórico sin sesgo de supervivencia y Registro del motor
-  ui/             Interfaz web local (FastAPI + Jinja2 + HTMX + Tabler + ECharts)
+  ui/             Interfaz web (FastAPI + Jinja2 + HTMX + Tabler + ECharts)
 config/           Estrategias FAST/DEEP, prompts y parámetros económicos
-docs/             Guías de usuario, estrategias, FAQ, imágenes y auditorías
+docs/             Guías de usuario, estrategias, FAQ e imágenes
 tests/            Suite de pruebas de comportamiento
 ```
 
@@ -140,5 +142,5 @@ tests/            Suite de pruebas de comportamiento
 
 ## Aviso importante
 
-> **Honey Money no ofrece asesoramiento financiero ni recomendaciones personalizadas de inversión.**
+> **Honey Money no es un bróker ni ofrece asesoramiento financiero.**
 > La herramienta aplica de forma transparente los criterios configurados por el usuario, muestra qué empresas cumplen dichos criterios y calcula rangos estimados de valor a partir de supuestos explícitos que pueden no cumplirse. Toda decisión de inversión es exclusivamente tuya y conlleva riesgo de pérdida de capital.

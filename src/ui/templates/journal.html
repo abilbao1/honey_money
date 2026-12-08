@@ -131,6 +131,7 @@
           <div class="d-flex justify-content-between align-items-center gap-2 small">
             <div>
               <strong>{{ ev.ticker }}</strong> · {{ ev.kind_es }}
+              {% if ev.strategy_label %} · {{ ev.strategy_label }}{% endif %}
               <span class="fed-pill {% if ev.status == 'confirmed' %}fed-pill-green{% else %}fed-pill-none{% endif %} ms-1" style="font-size:0.66rem;">
                 {{ ev.status_es }}
               </span>
@@ -408,6 +409,7 @@
     eventDidMount: function(info) {
       var p = info.event.extendedProps || {};
       var tip = (p.kind_es || "") + " (" + (p.status_es || "") + ")";
+      if (p.strategy_label) tip += " · " + p.strategy_label;
       if (p.detail) tip += " — " + p.detail;
       info.el.setAttribute("title", tip);
     }

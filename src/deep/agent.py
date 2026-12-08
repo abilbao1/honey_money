@@ -10,9 +10,11 @@ import json
 import os
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Callable, Dict, List, Optional
 
 from src.deep import llm
@@ -84,7 +86,7 @@ def _no_window_flags() -> int:
 def prompt(files: List[Path]) -> str:
     names = "\n".join(f"- {p.name}" for p in files)
     return (f"Ejecución automática de cola (NO leas PROJECT_MEMORY.md ni ROADMAP.md ni otros documentos del repositorio). "
-            f"Sigue SOLO {SKILL} y contesta estas peticiones de {llm.queue_dir()} "
+            f"Sigue SOLO el archivo `{ROOT / SKILL}` y contesta estas peticiones de `{llm.queue_dir()}` "
             f"escribiendo en disco cada <clave>.response.json y comprobando que el fichero existe:\n{names}\n"
             "No toques nada más: ni el código, ni la base de datos, ni las peticiones. No ejecutes `honey_money`.")
 
@@ -93,9 +95,40 @@ def _uses_prompt_arg(name: str) -> bool:
     return any("{prompt}" in a for a in load()["agents"][name]["args"])
 
 
-def command(name: str, exe: str, model: str, text: str = "") -> List[str]:
-    vals = {"project": str(ROOT), "queue": str(llm.queue_dir()), "model": model, "prompt": text}
+def command(name: str, exe: str, model: str, text: str = "", output: str = "") -> List[str]:
+    vals = {"project": str(ROOT), "queue": str(llm.queue_dir()), "model": model, "prompt": text, "output": output}
     return [exe] + [a.format(**vals) for a in load()["agents"][name]["args"]]
+
+
+def _answer_request(name: str, exe: str, model: str, req: Path, skill: str, env: Dict[str, str],
+                    log_dir: Path, timeout: int) -> Optional[str]:
+    """Send the complete request in stdin and publish Codex's JSON from the parent process."""
+    response = req.with_name(req.name.replace(".request.json", ".response.json"))
+    try:
+        item = json.loads(req.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None  # The job was cancelled or another worker already consumed the request.
+    text = ("Las reglas de contenido de deep-llm figuran abajo. La petición completa se entrega aquí. "
+            "Devuelve un solo objeto JSON como mensaje final. No leas ni escribas archivos ni ejecutes herramientas. "
+            f"\n\nSkill deep-llm:\n{skill}\n\nInstrucciones:\n{item['system']}\n\nPetición y evidencia:\n{item['user']}")
+    log = log_dir / f"{datetime.now():%Y%m%d-%H%M%S-%f}-{name}-{req.name.removesuffix('.request.json')}.log"
+    try:
+        with TemporaryDirectory(dir=log_dir) as scratch, log.open("w", encoding="utf-8") as out:
+            output = Path(scratch) / "answer.json"
+            proc = subprocess.run(command(name, exe, model, output=str(output)), input=text, encoding="utf-8",
+                                  cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                  timeout=timeout, creationflags=_no_window_flags())
+            if proc.returncode:
+                return f"{req.name}: error {proc.returncode}; detalle en {log}"
+            answer = llm.parse_json(output.read_text(encoding="utf-8-sig"))
+            if not isinstance(answer, dict):
+                return f"{req.name}: la respuesta debe ser un objeto JSON; detalle en {log}"
+            if req.is_file() and not response.exists():
+                output.write_text(json.dumps(answer, ensure_ascii=False), encoding="utf-8")
+                output.replace(response)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return f"{req.name}: {type(exc).__name__}; detalle en {log}"
+    return None
 
 
 def answer_queue(echo: Callable[[str], None] = print) -> int:
@@ -126,6 +159,15 @@ def answer_queue(echo: Callable[[str], None] = print) -> int:
             continue
         model = spec["models"][level]
         echo(f"{spec['label']} ({model}) contesta {len(files)} petición(es)…")
+        if "{output}" in spec["args"]:
+            skill = (ROOT / SKILL).read_text(encoding="utf-8")
+            with ThreadPoolExecutor(max_workers=spec["parallel_requests"]) as executor:
+                errors = executor.map(lambda req: _answer_request(name, exe, model, req, skill, env, log_dir,
+                                                                  cfg["timeout_seconds"]), files)
+                for error in errors:
+                    if error:
+                        echo(f"  {spec['label']}: {error}")
+            continue
         log = log_dir / f"{datetime.now():%Y%m%d-%H%M%S}-{name}-{level}.log"
         text = prompt(files)
         uses_arg = _uses_prompt_arg(name)
@@ -157,18 +199,19 @@ def run_until_answered(step: Callable[[], None], echo: Callable[[str], None] = p
     max_rounds = int(cfg["max_rounds"])
     max_zero_retries = int(cfg["max_zero_retries"])
     zero_streak = 0
+    step()
     for _ in range(max_rounds):
-        step()
         if not llm.is_llm_enabled() or not unanswered():
             return
         answered_now = answer_queue(echo)
         if answered_now > 0:
             zero_streak = 0
-            continue
-        zero_streak += 1
-        if zero_streak > max_zero_retries:
-            echo(f"El asistente no contestó nuevas peticiones tras {zero_streak} intentos; se detiene la cola.")
-            return
-        echo(f"  Reintentando automáticamente ({zero_streak}/{max_zero_retries}) las peticiones pendientes…")
+        else:
+            zero_streak += 1
+            if zero_streak > max_zero_retries:
+                echo(f"El asistente no contestó nuevas peticiones tras {zero_streak} intentos; se detiene la cola.")
+                return
+            echo(f"  Reintentando automáticamente ({zero_streak}/{max_zero_retries}) las peticiones pendientes…")
+        step()
     if unanswered():
         echo(f"Quedan {len(unanswered())} peticiones tras {max_rounds} vueltas; vuelve a lanzar la tarea.")

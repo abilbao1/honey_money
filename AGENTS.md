@@ -52,12 +52,12 @@ docs/<modulo>/     diseño de un módulo, si hace falta (corto)
 ```
 
 - Paquetes actuales de `src/`: `screening` (filtro), `scoring` (Company Score), `fetch` (descargas), `deep`; `pipeline.py` orquesta y `cli.py` define el comando.
-- Un único comando, `federales`, con un subcomando por etapa (`screen`, `score`, `run`, `fetch`…). Las etapas nuevas se añaden como subcomandos, no como scripts sueltos. La interfaz (Streamlit) es una capa fina que llama a la librería; no contiene lógica de negocio.
+- Un único comando, `federales`, con un subcomando por etapa (`screen`, `score`, `run`, `fetch`…). Las etapas nuevas se añaden como subcomandos. La interfaz local usa FastAPI y Jinja2 y delega la lógica de negocio en la librería.
 - Una política o estrategia nueva sustituye a la anterior en el mismo fichero con la versión incrementada, salvo que el usuario pida conservar ambas.
 
 ## Código
 
-- Python ≥ 3.11. Identificadores y comentarios en inglés; documentación y comunicación con el usuario en español.
+- Python ≥ 3.12. El entorno fijado en `requirements.txt` se verifica con Python 3.14. Identificadores y comentarios en inglés. Documentación y comunicación con el usuario en español.
 - Funciones pequeñas y legibles. Modelos de datos con pydantic donde haya un contrato real entre etapas, no por defecto.
 - Dependencias: usar las ya presentes (pandas, pyarrow, pydantic, httpx/requests, yfinance, fastapi…). Una nueva solo si ahorra código propio claramente, y se dice en el informe.
 - `requirements.txt` en UTF-8, sincronizado con `pyproject.toml`.

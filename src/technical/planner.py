@@ -66,12 +66,12 @@ def compute_exit_steps(
     to stock volatility (ATR%) from `config/technical.json -> rules.trend_exit`.
     """
     c = cfg or load()
-    te_cfg = (c.get("rules") or {}).get("trend_exit") or {}
+    te_cfg = c["rules"]["trend_exit"]
     base_s1, base_s2 = exit_split_base(c, strategy_id)
-    hi_atr = float(te_cfg.get("high_vol_atr_pct_exit_shift", 0.045))
-    lo_atr = float(te_cfg.get("low_vol_atr_pct_exit_shift", 0.020))
-    hi_add = float(te_cfg.get("high_vol_step1_add", 0.10))
-    lo_add = float(te_cfg.get("low_vol_step1_add", -0.10))
+    hi_atr = float(te_cfg["high_vol_atr_pct_exit_shift"])
+    lo_atr = float(te_cfg["low_vol_atr_pct_exit_shift"])
+    hi_add = float(te_cfg["high_vol_step1_add"])
+    lo_add = float(te_cfg["low_vol_step1_add"])
     b_lo, b_hi = te_cfg.get("exit_split_bounds") or [0.35, 0.75]
 
     adj = 0.0

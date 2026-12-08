@@ -408,10 +408,9 @@ def build_company_timeline(
     # 1. DEEP finished analyses (+ differential reconciliation if available)
     a_rows = conn.execute(
         "SELECT a.id, a.cutoff, a.price, a.mode, a.created_at, "
-        "COALESCE(NULLIF(a.strategy_id, ''), f.strategy_id, '') AS strategy_id, "
+        "a.strategy_id, "
         "ar.prev_analysis_id, ar.diff_json, r.content AS numbers_json "
         "FROM analysis a "
-        "LEFT JOIN fast_run f ON f.id=a.fast_run_id "
         "LEFT JOIN analysis_reconciliation ar ON ar.new_analysis_id=a.id "
         "LEFT JOIN result r ON r.analysis_id=a.id AND r.name='numbers' "
         "WHERE a.cik=? AND a.stage='done' ORDER BY a.cutoff DESC, a.id DESC",

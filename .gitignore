@@ -7,10 +7,12 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Local runtime data, SQLite databases, caches & generated outputs (never versioned)
+# Local runtime data, SQLite databases, internal notes, caches & generated outputs (never versioned)
 data/
 docs/audits/
+docs/project/
 outputs/
+site/
 *.bak
 *.db-wal
 *.db-shm

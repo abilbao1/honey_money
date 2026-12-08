@@ -160,6 +160,10 @@ def ask_valid(conn, stage: str, user: str, check, system_prompt: str = "argue_sy
         if again is None:
             return key, None, []
         answer, errors = again, check(again)
+    if errors:
+        # A manual relaunch must be able to request a fresh answer after the final rejection.
+        conn.execute("DELETE FROM llm_call WHERE key=?", (key,))
+        conn.commit()
     return key, answer, errors
 
 

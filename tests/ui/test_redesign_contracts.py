@@ -277,6 +277,8 @@ def test_heartbeat_and_shutdown_endpoints(tmp_path: Path, monkeypatch):
 
 
 def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch):
+    from src.portfolio.config import load as portfolio_config
+
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     monkeypatch.setattr(settings, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(user_settings, "db_path", lambda: tmp_path / "federales.db")
@@ -284,6 +286,7 @@ def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch
     live_path = tmp_path / "federales.db"
     c_live = db.connect(live_path)
     c_live.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000000001', 'OLD', 'Old Co', '3140', 'NoDur')")
+    user_settings.save(c_live, {"trades.default_commission_usd": 1.25})
     c_live.commit()
     c_live.close()
 
@@ -314,8 +317,10 @@ def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch
     good_bak = tmp_path / "good_backup.db"
     c_bak = db.connect(good_bak)
     c_bak.execute("INSERT INTO company (cik, ticker, name, sic, industry) VALUES ('0000000002', 'REST', 'Restored Co', '3140', 'NoDur')")
+    user_settings.save(c_bak, {"trades.default_commission_usd": 2.50})
     c_bak.commit()
     c_bak.close()
+    assert portfolio_config()["trades"]["default_commission_usd"] == 1.25
 
     r_ok = client.post(
         "/settings/restore",
@@ -323,6 +328,7 @@ def test_settings_restore_validation_and_backup_copy(tmp_path: Path, monkeypatch
         follow_redirects=False,
     )
     assert r_ok.status_code == 303 and "msg=" in r_ok.headers["location"]
+    assert portfolio_config()["trades"]["default_commission_usd"] == 2.50
     baks = list(tmp_path.glob("*.pre_restore_*.bak"))
     assert len(baks) == 1
 
